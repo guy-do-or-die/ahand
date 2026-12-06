@@ -73,6 +73,8 @@ export async function signInPrivy(page: Page, n: number, opener: Locator): Promi
     const code = page.getByTestId("login-code");
     await code.waitFor({ timeout: 30_000 });
     await page.waitForTimeout(800);
+    // A recording shows dots, not the test account's fixed code.
+    await code.evaluate((input) => input.style.setProperty("-webkit-text-security", "disc"));
     // Six digits enter by themselves: the sheet logs in once the sixth is typed.
     await code.pressSequentially(account.otp, { delay: 90 });
     await expect(page.locator('[data-testid="login-ways"]')).toHaveCount(0, { timeout: 45_000 });
