@@ -68,7 +68,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-uHUYDMyTXFE/BG+S1jj8M4rexEjkumIAF5TLG7vo5sA='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org wss://relay.primal.net wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io https://public.pimlico.io https://ethereum-rpc.publicnode.com https://*.dstack-pha1-prod5.phala.network https://pccs.phala.network https://api.trustedservices.intel.com https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-vu3dwA/+wAH+xoUQ26ZxIFDE49GJFUxdnZqnFVWQzeU='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org wss://relay.primal.net wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io https://public.pimlico.io https://ethereum-rpc.publicnode.com https://*.dstack-pha1-prod5.phala.network https://pccs.phala.network https://api.trustedservices.intel.com https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     },
