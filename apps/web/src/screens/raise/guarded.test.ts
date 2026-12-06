@@ -218,6 +218,15 @@ describe("what the swipe sends", () => {
     });
     expect(guardedTerms({ reward: 1n, days: 1, minClaimBps: 9000, payoutGasK: 300 }, NOW, CAP).minClaimBps).toBe(9000);
   });
+
+  test("with it on: a request the raiser marks as looking for a person goes marked, and unmarked it goes without the key", () => {
+    const marked = sendingOf(pieces(), { ...MOD, seeksPerson: true }, { now: NOW, cap: CAP });
+    if (marked.path !== "guarded") throw new Error("the Mod piece on sends a guarded raise");
+    expect(marked.form.seeksPerson).toBe(true);
+    const unmarked = sendingOf(pieces(), { ...MOD, seeksPerson: false }, { now: NOW, cap: CAP });
+    if (unmarked.path !== "guarded") throw new Error("the Mod piece on sends a guarded raise");
+    expect("seeksPerson" in unmarked.form).toBe(false);
+  });
 });
 
 /* ───────────────────────────────────────────── against a local chain ── */

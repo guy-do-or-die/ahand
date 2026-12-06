@@ -8,8 +8,10 @@ import { MAX_CHECK_CHARS, MAX_CHECKS, MAX_FACT_CHARS, MAX_FACTS, MAX_LABEL_CHARS
 /**
  * The Mod piece of /raise: off by default, and offered only where the configuration pins a mod.
  * On, it holds what the mod checks for the raiser before the thanks: the checks (suggested by the
- * mod or written, edited as lines, up to five), whether code looks for a way to reach someone, the
- * control question (up to two of the raiser's own questions, each with how its answer compares and
+ * mod or written, edited as lines, up to five), whether code looks for a way to reach someone,
+ * whether the raiser is looking for a person (then an answer that says where someone else is now is
+ * never thanked; off leaves it to the mod's own reading of the request, shown in one line once the
+ * mod has said it reads one there), the control question (up to two of the raiser's own questions, each with how its answer compares and
  * the answer only the mod sees), and whether the mod thanks by itself at the deadline. The reward,
  * the dates, who can see it and the preview are the screen's own pieces: nothing here repeats them.
  */
@@ -36,6 +38,7 @@ export function ModPiece({
   onSuggest,
   canSuggest,
   said,
+  readsPerson = false,
 }: {
   on: boolean;
   onOn: (on: boolean) => void;
@@ -46,6 +49,8 @@ export function ModPiece({
   /** The request is written: there is something to suggest checks for. */
   canSuggest: boolean;
   said: ModSaid | undefined;
+  /** The mod read this very request as looking for a person: said under the box while it is not ticked. */
+  readsPerson?: boolean;
 }) {
   const set = (part: Partial<ModForm>) => onForm({ ...form, ...part });
   const setCheck = (index: number, text: string) => set({ checks: form.checks.map((each, i) => (i === index ? text : each)) });
@@ -105,6 +110,17 @@ export function ModPiece({
               <span>{t("raise.mod.contact")}</span>
             </label>
             <p className="ah-label m-0">{t("raise.mod.contact.hint")}</p>
+            <label className="ah-check">
+              <input type="checkbox" data-testid={TID.raise.modSeeks} checked={form.seeksPerson === true} onChange={(event) => set({ seeksPerson: event.target.checked })} />
+              <span>{t("raise.mod.seeks")}</span>
+            </label>
+            {readsPerson && form.seeksPerson !== true ? (
+              <p className="ah-label m-0" data-testid={TID.raise.modSeeksRead} role="status">
+                {t("raise.mod.seeks.read")}
+              </p>
+            ) : (
+              <p className="ah-label m-0">{t("raise.mod.seeks.hint")}</p>
+            )}
           </Part>
 
           <Part label={t("raise.mod.facts")} hint={t("raise.mod.facts.hint")}>
