@@ -723,6 +723,15 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(2_500);
     }
 
+    case "no-own-card": {
+      const { page } = who!;
+      await expect(page.getByTestId(TID.give.guardHeld)).toHaveAttribute("data-value", "held", { timeout: 60_000 });
+      // The page asks for no card on such a Hand; a short wait shows none appears.
+      await page.waitForTimeout(1_500);
+      await expect(page.getByTestId(TID.give.guardHint)).toHaveCount(0);
+      return ctx.director.beat(1_000);
+    }
+
     case "improve": {
       const actor = who!;
       const { page } = actor;
@@ -863,6 +872,8 @@ export function captionOf(action: Action, name: string | undefined): string {
       return action.thanked ? `${name} sees the thanks went to their answer` : `${name} sees the thanks went to another answer, not theirs`;
     case "own-card":
       return action.improve ? `${name} sees which checks their own answer does not meet, and may improve it once` : `${name} sees their own answer meets every check`;
+    case "no-own-card":
+      return `${name} sees no card of their answer: the hand has a control question`;
     case "improve":
       return `${name} improves the answer once: “${action.words}”`;
     case "say":

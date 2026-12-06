@@ -128,6 +128,8 @@ export function captionRu(action: Action, name: string | undefined): string {
       return action.thanked ? `${name} видит у себя: спасибо сказали за этот ответ` : `${name} видит у себя: спасибо сказали за другой ответ`;
     case "improve":
       return `${name} один раз улучшает ответ: «${action.words}»`;
+    case "no-own-card":
+      return `${name} не видит карточки своего ответа: у руки есть контрольный вопрос`;
     case "own-card":
       return action.improve ? `${name} видит, какие проверки в своём ответе не выполнены, и может один раз его улучшить` : `${name} видит, что в своём ответе выполнены все проверки`;
     case "say":

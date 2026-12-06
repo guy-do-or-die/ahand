@@ -1074,10 +1074,10 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 4. Alex shakes it on with no margin
 5. Aigerim gets the link from Alex
 6. Aigerim answers, and answers the control question right
-7. Aigerim sees their own answer meets every check
+7. Aigerim sees no card of their answer: the hand has a control question
 8. Dana, Aigerim's sister, sees the link too
 9. Dana answers honestly and knows the control question, but has no way to reach Aigerim
-10. Dana sees which checks their own answer does not meet, and may improve it once
+10. Dana sees no card of their answer: the hand has a control question
 11. Ruslan finds the link too
 12. Ruslan pretends to be Aigerim and guesses the control question
 13. Anya sees how many answers came and which checks each meets, without reading any
@@ -1100,7 +1100,7 @@ Checked on the chain at the end:
 
 **A hand with a mod: the helper sees which checks their own answer misses and improves it once**
 
-Anya looks for Aigerim and raises a hand with a mod, with checks and a control question. Dana, Aigerim's sister, answers honestly and knows the control question, but leaves no way to reach anyone. The mod shows Dana, and only Dana, her own answer's card: one check is not met. She improves the answer once, with the same control answers and a way to reach her. Her new answer takes the place of the first, in line by its new time, and meets every check. Anya sees that two answers came and one card, the improved answer.
+Anya looks for Aigerim and raises a hand with a mod and checks, without a control question. Dana, Aigerim's sister, answers honestly but leaves no way to reach anyone. The mod shows Dana, and only Dana, her own answer's card: one check is not met. She improves the answer once, with a way to reach her. Her new answer takes the place of the first, in line by its new time, and meets every check. Anya sees that two answers came and one card, the improved answer.
 
 Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
 

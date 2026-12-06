@@ -63,7 +63,7 @@ export default defineScenario({
       caption: "Aigerim answers, and answers the control question right",
       captionRu: "Айгерим отвечает и верно отвечает на контрольный вопрос",
     },
-    { who: "aigerim", do: "own-card", notMet: [], improve: false },
+    { who: "aigerim", do: "no-own-card" },
     { who: "dana", do: "open", link: "aigerim", caption: "Dana, Aigerim's sister, sees the link too", captionRu: "Дана, сестра Айгерим, тоже видит ссылку" },
     {
       who: "dana",
@@ -75,8 +75,8 @@ export default defineScenario({
       caption: "Dana answers honestly and knows the control question, but has no way to reach Aigerim",
       captionRu: "Дана отвечает честно и знает ответ на контрольный вопрос, но связаться с Айгерим не может",
     },
-    // Only Dana sees her answer's card: the check she does not meet, and one chance to improve it.
-    { who: "dana", do: "own-card", notMet: ["c4"], improve: true },
+    // A Hand with a control question shows no helper a card: it would tell a guesser whether the guess was right.
+    { who: "dana", do: "no-own-card" },
     { who: "ruslan", do: "open", link: "aigerim", caption: "Ruslan finds the link too", captionRu: "Руслан тоже находит ссылку" },
     {
       who: "ruslan",

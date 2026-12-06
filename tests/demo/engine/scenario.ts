@@ -243,6 +243,8 @@ export type Action =
   | { do: "answer-outcome"; thanked: boolean }
   /** A helper of a Hand with a mod on their answer's page: their own card, the checks it does not meet by id, and whether it offers to improve the answer. */
   | { do: "own-card"; notMet: string[]; improve: boolean; revised?: boolean }
+  /** That helper's page, once the mod holds the answer, shows no card of it: the Hand has a control question. */
+  | { do: "no-own-card" }
   /** That helper presses to improve the answer: the form opens with their words and control answers, they write `words` instead and send it, to their wallet. */
   | { do: "improve"; words: string }
   /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
