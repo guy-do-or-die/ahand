@@ -373,8 +373,17 @@ export class Mod {
     // S7–S10, the verdict and the card run on the Hand's own chain, off this queue: a model call
     // (made only for right fields) must not delay the next answer's Held or counters (REVIEW-1 #4).
     h.judging = h.judging
-      .then(() => this.checkOne(h, answer, shakes.length))
+      .then(() => this.checkOne(h, answer, this.passers(shakes)))
       .catch((error) => log("E_PIPELINE", { hand: h.handId, kind: errorCode(error) }));
+  }
+
+  /**
+   * The people who passed an answer's link on: its route's passes without the raise's own first
+   * pass to J_id, which keeps the mod's share and is no person (the SDK's `encodeGuardedLive`).
+   */
+  passers(shakes: readonly SignedShake[]): number {
+    const own = shakes[0] !== undefined && isAddressEqual(shakes[0].shake.payee, this.keys.jid.address);
+    return shakes.length - (own ? 1 : 0);
   }
 
   /** The core's judgment of one held answer, in arrival order per Hand. */

@@ -372,7 +372,7 @@ export interface Card {
   /** One reason on a fail or can't verify card, none on a pass or partial one. */
   reasons: Reason[];
   consent?: Consent;
-  /** Passers on its route. */
+  /** People who passed it on along its route: the raise's own first pass to J_id (the mod's share) is not counted. */
   hops: number;
   /** Exact duplicates folded into it. */
   copies: number;

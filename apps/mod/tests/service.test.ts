@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { answerData, isAnswerOf } from "@ahand/sdk";
+import { answerData, isAnswerOf, type SignedShake } from "@ahand/sdk";
 import { unwrapEnvelope } from "@ahand/deliver";
 import { encrypt, getConversationKey } from "nostr-tools/nip44";
 import { hexToBytes } from "nostr-tools/utils";
@@ -9,7 +9,9 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 import type { Rule } from "../src/api.ts";
 import { keysWith } from "../src/keys.ts";
-import { configFrom, guardedGive, guardedWords, type Mod } from "../src/main.ts";
+import { configFrom, guardedGive, guardedWords, Mod, type Config } from "../src/main.ts";
+import type { ModChain } from "../src/chain.ts";
+import type { Tee } from "../src/tee.ts";
 import { httpAuth, newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
 import { CARDS_PLAIN_BYTES, authorizedBy, paddedCards, route } from "../src/http.ts";
 import { revealEnvelope } from "../src/award.ts";
@@ -145,6 +147,20 @@ describe("the core, its hidden facts by code", () => {
     expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("cant_verify");
     expect(await verdict(h, { h1: "Tuzik", h2: "12" })).toBe("fail");
     expect(h.mode()).toBe("code-only");
+  });
+});
+
+describe("hops on a card", () => {
+  test("count the people who passed the link on, not the raise's own pass to J_id", () => {
+    const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
+    const mod = new Mod({} as Config, keys, {} as ModChain, {} as Tee, coreEngine({ transport: null, now: () => 1 }));
+    const pass = (payee: Hex) => ({ shake: { payee } }) as SignedShake;
+    const someone = privateKeyToAccount(generatePrivateKey()).address;
+    expect(mod.passers([])).toBe(0);
+    expect(mod.passers([pass(keys.jid.address)])).toBe(0);
+    expect(mod.passers([pass(keys.jid.address), pass(someone), pass(someone)])).toBe(2);
+    // a route that does not start with the mod's share counts every pass
+    expect(mod.passers([pass(someone), pass(keys.jid.address)])).toBe(2);
   });
 });
 
