@@ -6,13 +6,16 @@
  *   - every persona's page carries an overlay in a closed shadow root: a badge with the persona's
  *     name and role, a caption at the top that shows for a few seconds as the step begins and then
  *     fades (at once when the bot's pointer or the field it types in reaches under it), so it never
- *     hides what the step presses, a ring drawn around the element about to be pressed, and a
- *     veil that recedes the window of every persona who is not acting in the step (DEMO_DIM=off:
- *     none), so the eye goes to the one who is; it lets every pointer through;
+ *     hides what the step presses, and a ring drawn around the element about to be pressed; it
+ *     lets every pointer through; recorded (DEMO_HEADLESS=1), it also hides the page's scrollbars;
+ *   - the acting persona's window shows the app in the show's theme (light unless DEMO_THEME=dark)
+ *     and every other window in the opposite one (DEMO_DIM=off: every window keeps its own), so the
+ *     eye goes to the one who acts; the page's words are the same in both, so no check minds;
  *   - a director window lists the steps, marks the current one, and has Pause, Step, Play and a
  *     speed control (keys: space, →, +, −); the engine waits at its gate before every step;
- *   - the windows are tiled left to right on the screen through the Chrome DevTools Protocol
- *     (Browser.setWindowBounds), so all personas are visible at once for a live show.
+ *   - live, the windows are tiled left to right on the screen through the Chrome DevTools Protocol
+ *     (Browser.setWindowBounds), so all personas are visible at once; recorded, they are left at
+ *     the viewport's size, so every video frame is exactly the page.
  */
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 
@@ -25,7 +28,7 @@ export interface DirectorOptions {
   speed: number;
   /** Start paused, waiting for Step or Play in the director window. */
   paused: boolean;
-  /** Recede the windows of the personas not acting in the step (DEMO_DIM=off: never). */
+  /** Show the windows of the personas not acting in the step in the opposite theme (DEMO_DIM=off: never). */
   dim: boolean;
 }
 
@@ -35,14 +38,29 @@ export function directorOptionsFromEnv(env = process.env): DirectorOptions {
   return { on, speed: speed > 0 ? speed : 1, paused: on && env.DEMO_PAUSED === "1", dim: env.DEMO_DIM !== "off" };
 }
 
+/** Recorded without windows (show.ts --record): no tiling, and no scrollbars in the picture. */
+const RECORDING = process.env.DEMO_HEADLESS === "1";
+
+/** The theme of the acting persona's window, and of every other one while someone acts. */
+const ACTING_THEME: "light" | "dark" = THEME === "dark" ? "dark" : "light";
+const RESTING_THEME: "light" | "dark" = ACTING_THEME === "dark" ? "light" : "dark";
+
 /** How long a step's caption stays before it fades: long enough to read, gone before most presses. */
 export const CAPTION_MS = 3_500;
 
 const COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#e67700", "#0c8599"];
 
 /** Installed before the app's scripts in every page of a persona's context. Draws nothing until called. */
-function overlayScript(me: { name: string; role: string; color: string }): void {
-  type Api = { caption(text: string, hold: number): void; ring(box: { x: number; y: number; width: number; height: number } | null): void; dim(on: boolean, instant?: boolean): void };
+function overlayScript(me: { name: string; role: string; color: string; bare: boolean }): void {
+  type Api = { caption(text: string, hold: number): void; ring(box: { x: number; y: number; width: number; height: number } | null): void };
+  if (me.bare) {
+    // Recorded: no scrollbar in the picture. The page's own document, not the app's stylesheets.
+    const style = document.createElement("style");
+    style.textContent = "* { scrollbar-width: none !important; } ::-webkit-scrollbar { display: none !important; }";
+    const add = () => (document.head ?? document.documentElement).appendChild(style);
+    if (document.documentElement) add();
+    document.addEventListener("DOMContentLoaded", add);
+  }
   const host = document.createElement("ahand-demo-overlay");
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
@@ -59,20 +77,12 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
       .caption.on { opacity: 1; }
       .ring { position: fixed; z-index: 2147483646; pointer-events: none; border: 3px solid ${me.color};
         border-radius: 10px; box-shadow: 0 0 0 4px ${me.color}44; transition: all .2s; display: none; }
-      /* Not this persona's turn: the page washed toward its own paper (light or dark) and greyed, under the badge and caption. */
-      .veil { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none;
-        background: color-mix(in srgb, var(--paper, #fafaf7) 55%, transparent); backdrop-filter: grayscale(.85);
-        opacity: 0; transition: opacity .35s; }
-      .veil.on { opacity: 1; }
-      .veil.instant { transition: none; }
     </style>
-    <div class="veil" aria-hidden="true"></div>
     <div class="badge">${me.name} · ${me.role}</div>
     <div class="caption"></div>
     <div class="ring"></div>`;
   const caption = root.querySelector(".caption") as HTMLElement;
   const ring = root.querySelector(".ring") as HTMLElement;
-  const veil = root.querySelector(".veil") as HTMLElement;
   let fade: ReturnType<typeof setTimeout> | undefined;
   /** The bot reaches under the caption (its pointer, or the field it types in): the caption goes, the press shows. */
   const clear = (box: { left: number; top: number; right: number; bottom: number }) => {
@@ -99,10 +109,6 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
       if (!box) return void (ring.style.display = "none");
       clear({ left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height });
       Object.assign(ring.style, { display: "block", left: `${box.x - 6}px`, top: `${box.y - 6}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
-    },
-    dim(on, instant = false) {
-      veil.classList.toggle("instant", instant);
-      veil.classList.toggle("on", on);
     },
   };
   (window as unknown as { __ahandDemo: Api }).__ahandDemo = api;
@@ -176,7 +182,7 @@ export class Director {
   /** Called by the engine for every new persona context, before its first page. */
   async dress(context: BrowserContext, persona: Persona & { color: string }): Promise<void> {
     if (!this.options.on) return;
-    await context.addInitScript(overlayScript, { name: nameIn(persona.name), role: roleIn(persona.role), color: persona.color });
+    await context.addInitScript(overlayScript, { name: nameIn(persona.name), role: roleIn(persona.role), color: persona.color, bare: RECORDING });
   }
 
   /** Opens the director window and tiles every persona's window beside it. */
@@ -199,7 +205,9 @@ export class Director {
     let left = width + 4;
     for (const one of cast) {
       const size = one.page.viewportSize() ?? { width: 390, height: 844 };
-      await tile(one.page, left, size.width + 16, size.height + 90);
+      // Headless, a window bigger than the viewport makes every video frame bigger than the page:
+      // the recorder shrinks it, and a grey strip and an empty band fill the rest.
+      if (!RECORDING) await tile(one.page, left, size.width + 16, size.height + 90);
       left += size.width + 20;
       // Playwright's own annotations (1.59+): an animated cursor and a box on every pressed element.
       await one.page.screencast.showActions({
@@ -210,9 +218,8 @@ export class Director {
         style: { highlight: `outline: 3px solid ${one.persona.color}; border-radius: 8px`, title: process.env.DEMO_ACTION_TITLES === "1" ? "font-size: 13px" : "display: none" },
       });
     }
-    // A chapter card on every phone: the scenario's title and story (Playwright 1.59+).
-    await Promise.all(cast.map((one) => one.page.screencast.showChapter(titleOf(this.scenario).title, { description: titleOf(this.scenario).story, duration: 4_000 / this.options.speed })));
-    await this.beat(4_000);
+    // The title and the pitch are one card before the phones (stitch.ts), not drawn into each window.
+    await this.beat(1_500);
   }
 
   private command(cmd: string): void {
@@ -264,12 +271,12 @@ export class Director {
    * navigation already gave it its time afresh.
    */
   private readonly shown = new Map<Page, { text: string; until: number; again: boolean }>();
-  private readonly dimmed = new Map<Page, boolean>();
+  private readonly themes = new Map<Page, "light" | "dark">();
   private readonly kept = new Set<Page>();
 
   /**
-   * A page's overlay is drawn afresh on every navigation: give it back its veil, and its caption
-   * if it had not faded yet. The browser holds the old page's picture while the new one loads, so
+   * A page's overlay is drawn afresh on every navigation: give it back its caption if it had not
+   * faded yet (its theme is the page's emulated colour scheme, which a navigation keeps). The browser holds the old page's picture while the new one loads, so
    * the caption was barely read there: the first navigation gives it its full time again.
    */
   private keep(p: Page): void {
@@ -283,7 +290,6 @@ export class Director {
       }
       const left = shown ? shown.until - Date.now() : 0;
       if (shown && left > 0) void showCaption(p, shown.text, left === Infinity ? 0 : left);
-      if (this.dimmed.get(p)) void showDim(p, true, true);
     });
   }
 
@@ -305,19 +311,20 @@ export class Director {
   }
 
   /**
-   * Recedes every page but the acting persona's; with none acting (a step of the clock or the
-   * stand, the end), every page is clear. A page already in the asked state is left alone, so a
-   * persona acting twice in a row does not blink.
+   * Shows the acting persona's page in the show's theme and every other page in the opposite one;
+   * with none acting (a step of the clock or the stand, the end), every page in the show's theme.
+   * The app follows the device's colour scheme, which Playwright emulates per page: it holds
+   * across navigations, and the app's own stored choice is not touched. A page already in the
+   * asked theme is left alone, so a persona acting twice in a row does not blink.
    */
   async focus(pages: Page[], acting: Page | undefined): Promise<void> {
     if (!this.options.on || !this.options.dim) return;
     await Promise.all(
       pages.map((p) => {
-        this.keep(p);
-        const on = acting !== undefined && p !== acting;
-        if ((this.dimmed.get(p) ?? false) === on) return;
-        this.dimmed.set(p, on);
-        return showDim(p, on, false);
+        const theme = acting !== undefined && p !== acting ? RESTING_THEME : ACTING_THEME;
+        if (this.themes.get(p) === theme) return;
+        this.themes.set(p, theme);
+        return p.emulateMedia({ colorScheme: theme }).catch(() => undefined);
       }),
     );
   }
@@ -342,9 +349,8 @@ export class Director {
   }
 }
 
-type OverlayApi = { caption(t: string, hold: number): void; dim(on: boolean, instant?: boolean): void };
+type OverlayApi = { caption(t: string, hold: number): void };
 const showCaption = (p: Page, text: string, hold: number) => p.evaluate(([t, h]) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.caption(t, h), [text, hold] as const).catch(() => undefined);
-const showDim = (p: Page, on: boolean, instant: boolean) => p.evaluate(([o, i]) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.dim(o, i), [on, instant] as const).catch(() => undefined);
 
 /** Moves and sizes a page's window (Chromium, headed). Fails quietly elsewhere. */
 async function tile(page: Page, left: number, width: number, height: number): Promise<void> {
