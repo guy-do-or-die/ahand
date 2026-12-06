@@ -150,8 +150,6 @@ export const TID = {
     modCheckRemove: "raise-mod-check-remove", // data-index
     modCheckAdd: "raise-mod-check-add",
     modContact: "raise-mod-contact", // the checkbox: code looks for a way to reach someone
-    modSeeks: "raise-mod-seeks", // the checkbox: the raiser is looking for a person
-    modSeeksRead: "raise-mod-seeks-read", // one line: the mod read the request as looking for a person, the raiser did not mark it
     modFact: "raise-mod-fact", // one hidden fact; data-index
     modFactLabel: "raise-mod-fact-label", // the raiser's own question
     modFactKind: "raise-mod-fact-kind", // a kind's chip; data-value: name | number | word

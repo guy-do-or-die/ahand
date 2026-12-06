@@ -178,9 +178,6 @@ export default function RaiseScreen() {
   const [modForm, setModForm] = useState<ModForm>(MOD_START);
   const [suggesting, setSuggesting] = useState<Suggesting>({ state: "idle" });
   const [modSaid, setModSaid] = useState<ModSaid | undefined>();
-  // The mod's reading of the request as it last took it (a raise stopped after the mod took the rule):
-  // whether it seeks a person. Any change to the request or the piece leaves it unsaid until it is asked again.
-  const [modRead, setModRead] = useState<{ question: string; seeksPerson: boolean } | undefined>();
   const [resending, setResending] = useState(false);
 
   const [phase, setPhase] = useState<Phase>({ kind: "looking" });
@@ -200,7 +197,6 @@ export default function RaiseScreen() {
     setModForm(MOD_START);
     setSuggesting({ state: "idle" });
     setModSaid(undefined);
-    setModRead(undefined);
     setLook("chat");
     setProblem(undefined);
   };
@@ -487,7 +483,6 @@ export default function RaiseScreen() {
     busy.current = true;
     setProblem(undefined);
     setModSaid(undefined);
-    setModRead(undefined);
     try {
       let owner: Address | undefined = wallet.status === "connected" ? wallet.address : undefined;
       if (!owner) {
@@ -505,7 +500,6 @@ export default function RaiseScreen() {
       if (outcome.ok) setPhase({ kind: "guarded", up: outcome.up });
       else {
         setModSaid(outcome.problem);
-        if (outcome.seeksPerson !== undefined) setModRead({ question: questionOf(title, content), seeksPerson: outcome.seeksPerson });
         setPhase({ kind: "compose" });
       }
     } finally {
@@ -610,12 +604,6 @@ export default function RaiseScreen() {
           <LinkPiece label={t("raise.mod.up.page")} line={t("raise.mod.up.pageLine")} testId={TID.raise.modPage}>
             <CopyRow value={up.raiserPage} link={false} />
           </LinkPiece>
-          {/* The mod read a person sought where the raiser did not mark one: said once, with what it changes. */}
-          {up.seeksPerson && modForm.seeksPerson !== true ? (
-            <p className="ah-label m-0" data-testid={TID.raise.modSeeksRead}>
-              {t("raise.mod.seeks.read")} {t("raise.mod.seeks.hint")}
-            </p>
-          ) : null}
           <Proof>
             <span className="ah-meta ah-meta--exact break-all">{t("raise.mod.up.lens.hand", { id: up.handId.toString(), guard: up.guard, k: up.letter.k })}</span>
           </Proof>
@@ -889,19 +877,16 @@ export default function RaiseScreen() {
               onOn={(on) => {
                 setModOn(on);
                 setModSaid(undefined);
-                setModRead(undefined);
               }}
               form={modForm}
               onForm={(form) => {
                 setModForm(form);
                 setModSaid(undefined);
-                setModRead(undefined);
               }}
               suggesting={suggesting}
               onSuggest={() => void suggest()}
               canSuggest={!noTitle}
               said={modSaid ?? (ruleSays && ruleSays.id !== "raise.swipe.needTitle" && ruleSays.item ? ruleSays : undefined)}
-              readsPerson={modRead?.seeksPerson === true && modRead.question === questionOf(title, content)}
             />
           </Section>
         ) : null}

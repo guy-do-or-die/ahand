@@ -18,15 +18,6 @@ export function sendingOf(pieces: Pieces, mod: ModForm | undefined, clock: { now
   if (!mod) return { path: "plain", draft: { title, content, reward, days, mode, minClaimBps, payoutGasK } };
   return {
     path: "guarded",
-    form: {
-      title,
-      content,
-      checks: mod.checks,
-      contact: mod.contact,
-      facts: mod.facts,
-      autoAward: mod.autoAward,
-      ...(mod.seeksPerson === true ? { seeksPerson: true } : {}),
-      terms: guardedTerms({ reward, days, minClaimBps, payoutGasK }, clock.now, clock.cap),
-    },
+    form: { title, content, checks: mod.checks, contact: mod.contact, facts: mod.facts, autoAward: mod.autoAward, terms: guardedTerms({ reward, days, minClaimBps, payoutGasK }, clock.now, clock.cap) },
   };
 }
