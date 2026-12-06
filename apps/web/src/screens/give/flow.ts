@@ -191,9 +191,14 @@ export function sealedWords(text: string, fields: HiddenFields): string {
   return guardedWords(text, fields);
 }
 
-/** A guarded answer's envelope; `giveLink` is the answer's link text with no attachment (answer.ts `bareGiveLink`). */
+/**
+ * A guarded answer's envelope; `giveLink` is the answer's link text with no attachment (answer.ts
+ * `bareGiveLink`). A Hand with no control question has no fields, and the envelope then carries
+ * none: @ahand/deliver refuses an empty `fields`.
+ */
 export function guardedEnvelope(hand: { chainId: number; core: Address; handId: string }, giveLink: string, text: string, fields: HiddenFields, salt: Hex, consent?: Hex) {
-  return { v: 1 as const, kind: "give" as const, hand, giveLink, text, fields: fields as Record<string, string>, salt, ...(consent ? { consent: { sig: consent } } : {}) };
+  const filled = Object.keys(fields).length > 0 ? { fields: fields as Record<string, string> } : {};
+  return { v: 1 as const, kind: "give" as const, hand, giveLink, text, ...filled, salt, ...(consent ? { consent: { sig: consent } } : {}) };
 }
 
 /**

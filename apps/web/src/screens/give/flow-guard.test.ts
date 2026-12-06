@@ -25,6 +25,13 @@ describe("a guarded answer on /give", () => {
     expect(isAnswerOf(answer.dataHash, sealedWords(envelope.text ?? "", envelope.fields ?? {}), envelope.salt as `0x${string}`)).toBe(true);
     expect(sealedWords("He lives by the lake.", fields)).toBe("He lives by the lake.\n\n[h1] Barsik");
   });
+
+  test("a Hand with no control question: the envelope carries no fields, which the transport would refuse empty", () => {
+    const answer = answerData(sealedWords("He lives by the lake.", {}));
+    const envelope = checkEnvelope({ ...guardedEnvelope(HAND, "http://x/#a", "He lives by the lake.", {}, answer.salt), replyTo: newChatKey().pub });
+    expect(envelope.fields).toBeUndefined();
+    expect(isAnswerOf(answer.dataHash, sealedWords(envelope.text ?? "", envelope.fields ?? {}), envelope.salt as `0x${string}`)).toBe(true);
+  });
 });
 
 describe("what the raiser learns before the thanks, as the helper reads it", () => {
