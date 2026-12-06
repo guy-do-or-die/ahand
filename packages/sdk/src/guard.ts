@@ -161,7 +161,8 @@ const chars = (text: string) => Array.from(text).length;
 /**
  * Parses and checks the shape of a public rule's JSON text (version 2: the question, one to five
  * checks of at most 160 characters, whether a contact is asked, none to two hidden facts each with
- * its label of at most 80 characters and its kind); throws on anything else.
+ * its label of at most 80 characters and its kind, and `consent` and `seeksPerson` only as true);
+ * throws on anything else.
  */
 export function parsePublicRule(text: string): PublicRule {
   const rule = JSON.parse(text) as PublicRule;
@@ -177,6 +178,7 @@ export function parsePublicRule(text: string): PublicRule {
   }
   if (!Number.isSafeInteger(rule.deadline) || typeof rule.autoAward !== "boolean") throw new Error("public rule: bad deadline");
   if (rule.consent !== undefined && rule.consent !== true) throw new Error("public rule: bad consent");
+  if (rule.seeksPerson !== undefined && rule.seeksPerson !== true) throw new Error("public rule: bad seeksPerson");
   return rule;
 }
 
@@ -272,8 +274,9 @@ export function slotValue(typed: string): string {
  *
  * "whereabouts": an answer that tells where a private person other than the writer can be found
  * now (an address, a phone, a handle, a workplace, a place described) is shown to the raiser only as
- * that, and the mod relays no thank for it: only the person may say where they are. The helper sees
- * this line before answering, on every guarded Hand.
+ * that, and the mod relays no thank for it: only the person may say where they are. Only on a Hand
+ * whose rule seeks a person (the mod's signed status, `HandBody.seeksPerson`): the helper sees this
+ * line before answering there, and on any other Hand a provider's contact is the answer.
  */
 export type CardField =
   | "verdict"
@@ -289,7 +292,8 @@ export type CardField =
   | "wrongGuesses"
   | "mode";
 
-export function cardFields(rule: PublicRule): CardField[] {
+/** `seeksPerson`: whether the Hand's rule seeks a person, as the mod's status says; unknown counts as yes. */
+export function cardFields(rule: PublicRule, seeksPerson = true): CardField[] {
   return [
     "verdict",
     ...rule.checks.map((check) => ({ check })),
@@ -297,7 +301,7 @@ export function cardFields(rule: PublicRule): CardField[] {
     ...(rule.slots.length > 0 ? (["facts"] as const) : []),
     "speaker",
     "commands",
-    "whereabouts",
+    ...(seeksPerson || rule.seeksPerson === true ? (["whereabouts"] as const) : []),
     "hops",
     "order",
     "copies",
@@ -436,6 +440,8 @@ export interface SealTarget {
   rule: PublicRule;
   slots: SlotId[];
   cardFields: CardField[];
+  /** The rule seeks a person, by the mod's signed status (true when the status does not say). */
+  seeksPerson: boolean;
   deadline: number;
 }
 
@@ -648,7 +654,8 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     }
   }
 
-  // 5. The rule is accepted: a status signed by K.
+  // 5. The rule is accepted: a status signed by K, which also says whether the rule seeks a person.
+  let seeksPerson = true;
   {
     let body: HandBody | undefined;
     try {
@@ -661,12 +668,14 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     const facts = { url: statusUrl, status: body.status, ruleAccepted: String(body.ruleAccepted) };
     if (!body.ruleAccepted) return fail(5, "rule-not-accepted", facts), stop();
     if (body.status !== "open") return fail(5, `status-${body.status}`, facts), stop();
+    seeksPerson = body.seeksPerson !== false;
     set(5, { state: "pass", facts });
   }
 
   // 7. What the raiser will learn: the public rule's card fields, shown before the button: how many
-  // checks, whether a contact and hidden facts count, and the bound in bits on what a card tells.
-  const fields = cardFields(said.rulePublic);
+  // checks, whether a contact and hidden facts count, whether another person's whereabouts are held
+  // back, and the bound in bits on what a card tells.
+  const fields = cardFields(said.rulePublic, seeksPerson);
   const bits = disclosureBits(said.rulePublic);
   if (bits > DISCLOSURE_CAP_BITS) return fail(7, "discloses-too-much", { bits: bits.toFixed(1) }), stop();
   set(7, {
@@ -696,6 +705,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       rule: said.rulePublic,
       slots: slotsOf(said.rulePublic),
       cardFields: fields,
+      seeksPerson,
       deadline,
     },
   };

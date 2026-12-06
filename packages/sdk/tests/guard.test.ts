@@ -118,6 +118,12 @@ describe("a guarded Hand's description", () => {
     expect(cardFields(RULE)).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "contact", "facts", "speaker", "commands", "whereabouts", "hops", "order", "copies", "wrongGuesses", "mode"]);
     expect(cardFields({ ...RULE, contact: false, slots: [] })).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "speaker", "commands", "whereabouts", "hops", "order", "copies", "wrongGuesses", "mode"]);
   });
+
+  test("another person's whereabouts are a field only on a rule that seeks a person, by the mod's status or the raiser's mark", () => {
+    expect(cardFields(RULE, false)).not.toContain("whereabouts");
+    expect(cardFields(RULE, true)).toContain("whereabouts");
+    expect(cardFields({ ...RULE, seeksPerson: true }, false)).toContain("whereabouts");
+  });
 });
 
 describe("a public rule, version 2", () => {
@@ -125,6 +131,7 @@ describe("a public rule, version 2", () => {
     expect(parsePublicRule(RULE_TEXT)).toEqual(RULE);
     expect(parsePublicRule(JSON.stringify({ ...RULE, slots: [] })).slots).toEqual([]);
     expect(parsePublicRule(JSON.stringify({ ...RULE, consent: true })).consent).toBe(true);
+    expect(parsePublicRule(JSON.stringify({ ...RULE, seeksPerson: true })).seeksPerson).toBe(true);
   });
   test.each([
     ["the template rule", { v: 1, question: "q", public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: DEADLINE, autoAward: true }],
@@ -136,6 +143,7 @@ describe("a public rule, version 2", () => {
     ["three hidden facts", { ...RULE, slots: [1, 2, 3].map((i) => ({ id: `h${i}`, label: "x", kind: "name" })) }],
     ["an unknown kind", { ...RULE, slots: [{ id: "h1", label: "x", kind: "pet_name" }] }],
     ["a label over 80 characters", { ...RULE, slots: [{ id: "h1", label: "x".repeat(81), kind: "word" }] }],
+    ["seeksPerson other than true", { ...RULE, seeksPerson: false }],
   ])("refuses %s", (_, rule) => {
     expect(() => parsePublicRule(JSON.stringify(rule))).toThrow(/public rule/);
   });
@@ -286,6 +294,16 @@ describe("checkSealTarget", () => {
     // line 7: what the raiser learns, the number of checks and the bound in bits
     expect(result.lines[6]).toMatchObject({ name: "learns", state: "pass", facts: { checks: "2", contact: "asked", slots: "h1", bits: disclosureBits(RULE).toFixed(1) } });
     expect(result.target?.cardFields.filter((f) => typeof f === "object")).toEqual(RULE.checks.map((check) => ({ check })));
+    // a status that does not say whether the rule seeks a person counts as one that does
+    expect(result.target).toMatchObject({ seeksPerson: true });
+    expect(result.target?.cardFields).toContain("whereabouts");
+  });
+
+  test("the mod's status says the rule seeks no person: another person's whereabouts are no field the helper reads", async () => {
+    const result = await checkSealTarget(inputOf(world({ status: { seeksPerson: false } })));
+    expect(result.ok).toBe(true);
+    expect(result.target).toMatchObject({ seeksPerson: false });
+    expect(result.target?.cardFields).not.toContain("whereabouts");
   });
 
   test("off a stand, the operator's machine is a red line 3 and nothing after it runs", async () => {
