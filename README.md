@@ -14,7 +14,7 @@ Track: Continuity, with no partner prize.
 
 - **Problem.** A raiser reads an answer before saying thanks, so a raiser can read it and take the
   reward back at the expiry.
-- **The mod.** A guarded Hand seals answers not to the raiser but to the mod, the raiser's own
+- **The mod.** A guarded Hand seals answers not to the raiser but to the mod, an AI
   moderator: an agent in an Intel TDX enclave on Phala Cloud. It checks each answer against a rule
   fixed at the raise (hidden facts compared by code; a model in a TEE may only veto) and shows the
   raiser cards with no content. The raiser's guard clone pays on the raiser's Pick, or on the mod's
