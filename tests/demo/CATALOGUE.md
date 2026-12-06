@@ -36,13 +36,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
 | uc:walletless-shake Walletless paid shake | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
-| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer), [guarded-hand](#guarded-hand) |  |
+| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer), [guarded-hand](#guarded-hand), [guarded-revision](#guarded-revision) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver), [guarded-hand](#guarded-hand) |  |
 | flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
 | flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email), [guarded-hand](#guarded-hand) | give-words-survive-social-login |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [guarded-hand](#guarded-hand) |  |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [guarded-hand](#guarded-hand), [guarded-revision](#guarded-revision) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
@@ -1074,18 +1074,20 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 4. Alex shakes it on with no margin
 5. Aigerim gets the link from Alex
 6. Aigerim answers, and answers the control question right
-7. Dana, Aigerim's sister, sees the link too
-8. Dana answers honestly and knows the control question, but has no way to reach Aigerim
-9. Ruslan finds the link too
-10. Ruslan pretends to be Aigerim and guesses the control question
-11. Anya sees how many answers came and which checks each meets, without reading any
-12. Under the lens: the answers are sealed to the mod; Anya's own key opens none of them before saying thanks
-13. Anya says thanks for the answer that met every check: the reward goes out
-14. Only now Anya reads the words: the very answer the thanks went to
-15. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
-16. Aigerim sees the thanks went to their answer
-17. Dana sees the thanks went to another answer, not theirs
-18. Ruslan sees the thanks went to another answer, not theirs
+7. Aigerim sees their own answer meets every check
+8. Dana, Aigerim's sister, sees the link too
+9. Dana answers honestly and knows the control question, but has no way to reach Aigerim
+10. Dana sees which checks their own answer does not meet, and may improve it once
+11. Ruslan finds the link too
+12. Ruslan pretends to be Aigerim and guesses the control question
+13. Anya sees how many answers came and which checks each meets, without reading any
+14. Under the lens: the answers are sealed to the mod; Anya's own key opens none of them before saying thanks
+15. Anya says thanks for the answer that met every check: the reward goes out
+16. Only now Anya reads the words: the very answer the thanks went to
+17. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
+18. Aigerim sees the thanks went to their answer
+19. Dana sees the thanks went to another answer, not theirs
+20. Ruslan sees the thanks went to another answer, not theirs
 
 Checked on the chain at the end:
 
@@ -1093,6 +1095,31 @@ Checked on the chain at the end:
 - Aigerim received 4.95 test dollars
 - Dana received 0 test dollars
 - Ruslan received 0 test dollars
+
+### guarded-revision
+
+**A hand with a mod: the helper sees which checks their own answer misses and improves it once**
+
+Anya looks for Aigerim and raises a hand with a mod, with checks and a control question. Dana, Aigerim's sister, answers honestly and knows the control question, but leaves no way to reach anyone. The mod shows Dana, and only Dana, her own answer's card: one check is not met. She improves the answer once, with the same control answers and a way to reach her. Her new answer takes the place of the first, in line by its new time, and meets every check. Anya sees that two answers came and one card, the improved answer.
+
+Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Anya | raiser | dev account 1 |
+| Dana | giver | dev account 3 |
+
+1. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty”, with checks for every answer and a control question only the right person can answer
+2. Dana, Aigerim's sister, sees the link
+3. Dana answers honestly, but leaves no way to reach anyone
+4. Dana sees which checks their own answer does not meet, and may improve it once
+5. Dana improves the answer once: “I'm her sister Dana. Aigerim moved away. Write to me at dana.k@example.com and I will pass it on.”
+6. Dana sees their own answer meets every check
+7. Anya sees how many answers came and which checks each meets, without reading any
+
+Checked on the chain at the end:
+
+- Hand "aigerim" is open
 
 ## Planned
 

@@ -10,6 +10,7 @@ import { longChain } from "./long-chain";
 import { privyEmail } from "./privy";
 import expired from "./expired";
 import guardedHand from "./guarded";
+import guardedRevision from "./guarded-revision";
 import { withRussian } from "./ru";
 
 /** The same story with the giver on an injected EIP-6963 wallet (the kind used on a fork or a branch site). */
@@ -25,4 +26,4 @@ const injectedGiver: Scenario = variantOf(firstThanks, {
 });
 
 export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedGiver, expired, longChain(3, "hidden"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appShake, blockedPayee,
-  withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail, guardedHand].map(withRussian);
+  withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail, guardedHand, guardedRevision].map(withRussian);
