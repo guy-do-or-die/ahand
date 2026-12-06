@@ -18,8 +18,9 @@ import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
 import { AWARD_WRONG_BEFORE, conflictingIdentity } from "./cards.ts";
 import { awardable } from "./ensname.ts";
 import { errorCode, log } from "./log.ts";
-import type { Mod, ServedHand } from "./main.ts";
+import type { Answer, Mod, ServedHand } from "./main.ts";
 import { publish, sealTo } from "./nostr.ts";
+import { pointsAtOther } from "./observe.ts";
 import { ensureName, nameDue } from "./spawn.ts";
 
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
@@ -60,6 +61,8 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
   if (!h.published.has(req.cardsHash.toLowerCase())) return { ...scope, refused: "unknown-cards" };
   const answer = h.answers.get(req.giveHash.toLowerCase());
   if (!answer) return { ...scope, refused: "unknown-give" };
+  // Someone else's whereabouts are given only by that person: no thank through the mod reveals them.
+  if (locatesOther(answer)) return { ...scope, refused: "third-party-locator" };
   try {
     const txHash = await mod.chain.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
     h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
@@ -69,6 +72,17 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
     log("E_PICK", { hand: h.handId, kind: errorCode(error) });
     throw error;
   }
+}
+
+/**
+ * Whether an answer tells where a private person other than the writer can be found now: its card
+ * says so (`third_party_locator`), or, on a card the model did not read (or none yet), code finds a
+ * contact pointed at someone else. A checked card keeps the verdict that weighed who speaks.
+ */
+export function locatesOther(answer: Pick<Answer, "card" | "envelope">): boolean {
+  const card = answer.card;
+  if (card?.reasons.includes("third_party_locator")) return true;
+  return card?.verdict !== "checked" && pointsAtOther(answer.envelope.text);
 }
 
 /**

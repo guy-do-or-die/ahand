@@ -532,7 +532,13 @@ export interface PickRequest extends HandScoped {
   sig: Hex;
 }
 
-export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give";
+/**
+ * "third-party-locator": the answer tells where a private person other than the writer can be found
+ * now (its card's reason `third_party_locator`, or, on a card the model did not read, code's own
+ * finding). Only that person may share it, so the mod relays no thank that would reveal those words.
+ * Told only to the owner, after the signature.
+ */
+export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give" | "third-party-locator";
 export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal });
 
 /**
