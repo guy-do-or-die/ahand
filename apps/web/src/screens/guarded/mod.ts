@@ -178,7 +178,7 @@ export class CardsRefused extends Error {
 const REASON = /^[a-z][a-z0-9_.:]{0,47}$/;
 const CHECK_ID = /^c[1-5]$/;
 
-function cardOf(value: unknown): Card {
+export function cardOf(value: unknown): Card {
   if (!value || typeof value !== "object") throw new CardsRefused("malformed");
   const c = value as Record<string, unknown>;
   if (typeof c.giveHash !== "string" || !BYTES32.test(c.giveHash)) throw new CardsRefused("malformed");
