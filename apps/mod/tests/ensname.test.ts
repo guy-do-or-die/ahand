@@ -76,10 +76,10 @@ describe("the card and the award", () => {
 describe("the rule", () => {
   const rule: Rule = {
     v: 2,
-    question: "Find my school friend from Almaty.",
+    question: "Find my school friend from São Paulo.",
     checks: [{ id: "c1", text: "Says how to reach my friend" }],
     slots: [
-      { id: "h1", label: "Our cat's name?", kind: "name", value: "Barsik", variants: [] },
+      { id: "h1", label: "Our cat's name?", kind: "name", value: "Leon", variants: [] },
       { id: "h2", label: "My flat's number?", kind: "number", value: "12", variants: [] },
     ],
     reveal: `0x${"52".repeat(32)}`,

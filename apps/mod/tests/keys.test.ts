@@ -69,11 +69,11 @@ describe("log", () => {
   test("prints codes, numbers and hex; never a word", () => {
     const lines: string[] = [];
     setLogSink((l) => lines.push(l));
-    log("I_HELD", { seq: 3, hand: "0x07", word: "barsik", code: "BAD_NONCE", obj: { x: 1 } as unknown as string });
+    log("I_HELD", { seq: 3, hand: "0x07", word: "leon", code: "BAD_NONCE", obj: { x: 1 } as unknown as string });
     expect(lines[0]).toContain("seq=3");
     expect(lines[0]).toContain("hand=0x07");
     expect(lines[0]).toContain("code=BAD_NONCE");
-    expect(lines[0]).not.toContain("barsik");
-    expect(safeValue("Barsik")).toBe("<string>");
+    expect(lines[0]).not.toContain("leon");
+    expect(safeValue("Leon")).toBe("<string>");
   });
 });

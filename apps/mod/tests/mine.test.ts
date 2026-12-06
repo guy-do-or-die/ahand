@@ -31,7 +31,7 @@ describe("GET /v1/mine: the helper's own card", () => {
     const give = await s.answer(a, words(2), NONE);
     const plain = await s.open(await s.ask(give, a), a);
     for (const leak of ["order", "copies", "hops", "wrongGuessesBefore", "speaker", "consent"]) expect(plain.card).not.toHaveProperty(leak);
-    expect(plain.raw).not.toContain("Barsik");
+    expect(plain.raw).not.toContain("Leon");
     expect(plain.raw).not.toContain("Murzik");
   });
 

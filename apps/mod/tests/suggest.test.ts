@@ -13,7 +13,7 @@ import { STUB_SUGGESTIONS, stubSuggestions, stubTransport } from "../src/stub.ts
 import { parseSuggestion, suggestChecks, suggestMessages, SuggestLimits, SUGGEST_CHECK_CHARS, SUGGEST_PROMPT, SUGGEST_RETRY_NOTE } from "../src/suggest.ts";
 
 const CHECKS = ["Names a place to buy the exact panel or a monitor to rent in December", "Says how to get it to the city the request names", "Fits the budget the request states"];
-const Q = "I need a 27-inch 4K monitor in Astana for December, to buy or to rent, under the budget I set.";
+const Q = "I need a 27-inch 4K monitor in Toronto for December, to buy or to rent, under the budget I set.";
 
 function fake(reply: object | string | Error = { checks: CHECKS }, seen: ChatBody[] = []): Transport & { calls: number } {
   const t = {

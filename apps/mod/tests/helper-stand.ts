@@ -60,9 +60,9 @@ export async function stand(opts: { facts?: boolean } = {}) {
   const mod = new Mod(config, keys, chain as unknown as ModChain, {} as Tee, engine);
   const rule: Rule = {
     v: 2,
-    question: "Looking for Aigerim, my neighbour on Abay street in Almaty",
-    checks: [{ id: "c1", text: "Says how to reach Aigerim" }, { id: "c2", text: "Agrees with the years on Abay street" }],
-    slots: withFacts ? [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }] : [],
+    question: "Looking for Martina, my neighbour on Augusta street in São Paulo",
+    checks: [{ id: "c1", text: "Says how to reach Martina" }, { id: "c2", text: "Agrees with the years on Augusta street" }],
+    slots: withFacts ? [{ id: "h1", label: "The cat's name?", kind: "name", value: "Leon", variants: [] }] : [],
     reveal: keys.n,
     deadline: 2_000,
     autoAward: withFacts,
@@ -114,6 +114,6 @@ export async function stand(opts: { facts?: boolean } = {}) {
   return { mod, h, keys, owner, answer, ask, open };
 }
 
-export const RIGHT = { h1: "Barsik" };
+export const RIGHT = { h1: "Leon" };
 export const WRONG = { h1: "Murzik" };
-export const words = (n: number) => `It is me, her sister. We lived on Abay street together from 2009 to 2015 and she moved to Astana after that, number ${n}.`;
+export const words = (n: number) => `It is me, her sister. We lived on Augusta street together from 2009 to 2015 and she moved to Toronto after that, number ${n}.`;

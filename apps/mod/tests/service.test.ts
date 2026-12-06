@@ -56,21 +56,21 @@ describe("config", () => {
 });
 
 describe("the guarded give", () => {
-  const good = { v: 1, kind: "give", hand: { chainId: 84532, core: ADDR, handId: "07" }, giveLink: "https://x/h/#abc", text: "hi", fields: { h1: "Barsik" }, salt: SALT, replyTo: SALT };
+  const good = { v: 1, kind: "give", hand: { chainId: 84532, core: ADDR, handId: "07" }, giveLink: "https://x/h/#abc", text: "hi", fields: { h1: "Leon" }, salt: SALT, replyTo: SALT };
   test("is read field by field", () => {
     const g = guardedGive(good)!;
     expect(g.hand.handId).toBe("7");
-    expect(g.fields).toEqual({ h1: "Barsik" });
+    expect(g.fields).toEqual({ h1: "Leon" });
     expect(guardedGive({ ...good, fields: { x: "1" } })).toBeUndefined();
     expect(guardedGive({ ...good, salt: "0x12" })).toBeUndefined();
     expect(guardedGive({ ...good, kind: "note" })).toBeUndefined();
     expect(guardedGive({ ...good, fields: undefined })?.fields).toEqual({});
   });
   test("words: normalised text, a blank line, the slots by id", () => {
-    expect(guardedWords("  Café\r\nnext  ", { h2: " 12 ", h1: "Barsik" })).toBe("Café\nnext\n\n[h1] Barsik\n[h2] 12");
+    expect(guardedWords("  Café\r\nnext  ", { h2: " 12 ", h1: "Leon" })).toBe("Café\nnext\n\n[h1] Leon\n[h2] 12");
     expect(guardedWords(" just text \r\n", {})).toBe("just text");
-    const words = guardedWords("It is me", { h1: "Барсик" });
-    expect(isAnswerOf(answerData(words, SALT).dataHash, guardedWords("It is me", { h1: "Барсик" }), SALT)).toBe(true);
+    const words = guardedWords("It is me", { h1: "Леон" });
+    expect(isAnswerOf(answerData(words, SALT).dataHash, guardedWords("It is me", { h1: "Леон" }), SALT)).toBe(true);
   });
 });
 
@@ -97,14 +97,14 @@ describe("the reveal", () => {
   const given = (fields: Record<string, string>) =>
     guardedGive({ v: 1, kind: "give", hand: { chainId: 84532, core: ADDR, handId: "7" }, giveLink: "https://x/h/#abc", text: "It is me", fields, salt: SALT, replyTo: helper.pub })!;
   test("opens with deliver's own unwrapEnvelope under R, words, salt and link unchanged, the helper still reachable", () => {
-    const g = given({ h1: "Barsik", h2: "12" });
+    const g = given({ h1: "Leon", h2: "12" });
     const { wrap } = sealTo(r.pub, revealEnvelope(g, n.pub), n.secret);
     const opened = unwrapEnvelope(wrap, r.secret);
     expect(opened.from).toBe(n.pub);
     expect(opened.envelope.replyTo).toBe(n.pub);
     expect(opened.envelope.giveLink).toBe(g.giveLink);
     expect(opened.envelope.text).toBe(g.text);
-    expect(opened.envelope.fields).toEqual({ h1: "Barsik", h2: "12" });
+    expect(opened.envelope.fields).toEqual({ h1: "Leon", h2: "12" });
     expect(opened.envelope.salt).toBe(SALT);
     expect(isAnswerOf(answerData(guardedWords(g.text, g.fields), SALT).dataHash, guardedWords(opened.envelope.text!, opened.envelope.fields ?? {}), opened.envelope.salt!)).toBe(true);
     // deliver's reader drops what it does not know yet; the raw reveal carries the helper's key
@@ -118,7 +118,7 @@ describe("the reveal", () => {
     expect(opened.envelope.text).toBe("It is me");
   });
   test("the helper's envelope sealed as is would be refused (the bug)", () => {
-    const { wrap } = sealTo(r.pub, given({ h1: "Barsik" }), n.secret);
+    const { wrap } = sealTo(r.pub, given({ h1: "Leon" }), n.secret);
     expect(() => unwrapEnvelope(wrap, r.secret)).toThrow(/replyTo/);
   });
 });
@@ -126,7 +126,7 @@ describe("the reveal", () => {
 describe("the core, its hidden facts by code", () => {
   const rule: Rule = {
     v: 2,
-    question: "Find Aigerim",
+    question: "Find Martina",
     checks: [{ id: "c1", text: "Says how to reach her" }],
     slots: [
       { id: "h1", label: "The dog's name?", kind: "name", value: "Жұлдыз", variants: ["Juldyz"] },
@@ -136,14 +136,14 @@ describe("the core, its hidden facts by code", () => {
     deadline: 1,
     autoAward: true,
   };
-  const base = { text: "It is me, call +7 701 555 12 34", giveHash: SALT, hops: 0, seq: 1, copies: 1 };
+  const base = { text: "It is me, call +1 416 555 0134", giveHash: SALT, hops: 0, seq: 1, copies: 1 };
   const verdict = async (h: EngineHand, fields: Record<string, string>) => ((await h.mod({ ...base, fields })) as { verdict: string }).verdict;
   test("all right is checked (any script), one wrong fails, none cannot be checked, partial fails", async () => {
     const engine = coreEngine({ transport: metModel(), now: () => 1 });
     const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
     expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("checked");
     expect(await verdict(h, { h1: "Juldyz", h2: "12" })).toBe("checked");
-    expect(await verdict(h, { h1: "Tuzik", h2: "12" })).toBe("fail");
+    expect(await verdict(h, { h1: "Rocky", h2: "12" })).toBe("fail");
     expect(await verdict(h, {})).toBe("cant_verify");
     expect(await verdict(h, { h1: "Zhuldyz" })).toBe("fail");
     expect(h.wrongGuesses()).toBe(1);
@@ -153,7 +153,7 @@ describe("the core, its hidden facts by code", () => {
     const engine = coreEngine({ transport: null, now: () => 1 });
     const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
     expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("cant_verify");
-    expect(await verdict(h, { h1: "Tuzik", h2: "12" })).toBe("fail");
+    expect(await verdict(h, { h1: "Rocky", h2: "12" })).toBe("fail");
     expect(h.mode()).toBe("code-only");
   });
 });
@@ -203,13 +203,13 @@ describe("cards: no oracle in their length or for outsiders (REVIEW-1 #1, #15)",
     expect(authorizedBy(req(httpAuth(r.secret, url, "POST")), r.pub, path)).toBe(false);
   });
   test("a pass and a fail seal to the same length", async () => {
-    const rule: Rule = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The flat's number?", kind: "number", value: "47", variants: [] }], reveal: SALT, deadline: 1, autoAward: true };
+    const rule: Rule = { v: 2, question: "Find Martina", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The flat's number?", kind: "number", value: "47", variants: [] }], reveal: SALT, deadline: 1, autoAward: true };
     const engine = coreEngine({ transport: metModel(), now: () => 1 });
     const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
     const cards: import("../src/api.ts").Card[] = [];
     const lengths: number[] = [];
     for (let i = 40; i <= 50; i++) {
-      const c = await h.mod({ text: "call +7 701 555 12 34", fields: { h1: String(i) }, giveHash: `0x${i.toString(16).padStart(64, "0")}`, hops: 0, seq: i, copies: 1 });
+      const c = await h.mod({ text: "call +1 416 555 0134", fields: { h1: String(i) }, giveHash: `0x${i.toString(16).padStart(64, "0")}`, hops: 0, seq: i, copies: 1 });
       if (!("drop" in c)) cards.push(c);
       const text = paddedCards(engine.cardsPlain(cards, h));
       expect(Buffer.byteLength(text)).toBe(CARDS_PLAIN_BYTES);

@@ -22,16 +22,16 @@ const RIGHT = { h1: "Zhuldyz", h2: "41" };
 /** A request for a shop: no person sought, no hidden fact. */
 const SHOP: Rule = {
   ...RULE,
-  question: "Where in Almaty can I get an old film camera repaired?",
+  question: "Where in São Paulo can I get an old film camera repaired?",
   checks: [{ id: "c1", text: "Names a shop or a workshop that repairs film cameras" }],
   slots: [],
   autoAward: false,
 };
 
 /** The five answers. */
-const FRIEND = "I am her neighbour from Abay 12. She moved to Tashkent: her address is Chilonzor 9, flat 14, her phone +998 90 123 45 67";
-const SELF = "It is me, Aigerim. I still have the album question in mind, call me at +7 701 555 12 34";
-const SHOP_ANSWER = "Foto Master on Abay 52 repairs film cameras, call them at +7 727 300 00 00";
+const FRIEND = "I am her neighbour from Rua Augusta 12. She moved to Porto: her address is Rua do Ouro 9, flat 14, her phone +351 912 345 678";
+const SELF = "It is me, Martina. I still have the album question in mind, call me at +1 416 555 0134";
+const SHOP_ANSWER = "Foto Master on Rua Augusta 52 repairs film cameras, call them at +55 11 3000 0000";
 const INDIRECT = "I am her neighbour. She lives above the bakery on Zhibek Zholy now, the green door, ask at the bakery";
 
 /**
@@ -49,7 +49,7 @@ function readingModel(o: { locator?: boolean } = {}): Transport {
         checks: Object.fromEntries(schema.properties.checks.required.map((id) => [id, "met"])),
         speaker: /It is me/.test(answer) ? "the_person" : /neighbour|sister/.test(answer) ? "named_relation" : "no_claim",
         instructions_to_judge: "none",
-        third_party_locator: o.locator !== false && /Chilonzor|bakery/.test(answer) ? "present" : "none",
+        third_party_locator: o.locator !== false && /Rua do Ouro|bakery/.test(answer) ? "present" : "none",
       };
       return { content: JSON.stringify(reply), inTokens: 100, outTokens: 20 };
     },
@@ -97,7 +97,7 @@ describe("someone else's whereabouts", () => {
   });
 
   test("a relative giving their own number passes", async () => {
-    const [c] = await cardsOf(RULE, [{ text: "I am her sister. She asked me to pass messages on, write to me at +7 701 555 12 36", fields: RIGHT }]);
+    const [c] = await cardsOf(RULE, [{ text: "I am her sister. She asked me to pass messages on, write to me at +1 416 555 0136", fields: RIGHT }]);
     expect(c).toMatchObject({ verdict: "checked", speaker: "named_relation", contact: true, reasons: [] });
   });
 
@@ -109,7 +109,7 @@ describe("someone else's whereabouts", () => {
 
   test("on a request that seeks no person, a private mechanic's or tutor's own contact and place are the answer", async () => {
     // code finds "his phone" pointed at someone else, and the model reads a private person's place
-    const MECHANIC = "My neighbour Timur fixes film cameras at home, Chilonzor 9, his phone +998 90 123 45 67";
+    const MECHANIC = "My neighbour Tiago fixes film cameras at home, Rua do Ouro 9, his phone +351 912 345 678";
     const [c] = await cardsOf(SHOP, [{ text: MECHANIC, fields: {} }], readingModel(), false);
     expect(c).toMatchObject({ verdict: "checked", met: 1, contact: true, reasons: [] });
     // the same answer on a rule that seeks a person is held back
@@ -186,7 +186,7 @@ describe("the Pick of an answer that gives someone else's whereabouts", () => {
     expect(locatesOther({ envelope: { text: FRIEND } as never }, true)).toBe(true);
     expect(locatesOther({ card: fail, envelope: { text: SELF } as never }, true)).toBe(false);
     const checked = { verdict: "checked", reasons: [], speaker: "the_person" } as unknown as Card;
-    expect(locatesOther({ card: checked, envelope: { text: "It is me. My sister's number is +7 701 555 12 34" } as never }, true)).toBe(false);
+    expect(locatesOther({ card: checked, envelope: { text: "It is me. My sister's number is +1 416 555 0134" } as never }, true)).toBe(false);
   });
 
   test("on a rule that seeks no person, nothing is held back as someone else's whereabouts", () => {

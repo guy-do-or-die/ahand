@@ -22,13 +22,13 @@ function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
   const chain = { block: 100n, thankIn: 90n as bigint | undefined, asked: [] as ("safe" | "finalized" | "latest" | bigint)[] };
   const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
   const r = newNostrKey();
-  const env: GuardedGive = { v: 1, kind: "give", hand: { chainId: 84532, core: zeroHash.slice(0, 42) as Hex, handId: "7" }, giveLink: "x#y", text: "It is me", fields: { h1: "Barsik" }, salt: SALT, replyTo: newNostrKey().pub };
+  const env: GuardedGive = { v: 1, kind: "give", hand: { chainId: 84532, core: zeroHash.slice(0, 42) as Hex, handId: "7" }, giveLink: "x#y", text: "It is me", fields: { h1: "Leon" }, salt: SALT, replyTo: newNostrKey().pub };
   let allCheckedCalls = 0;
   let sends = 0;
   const card = { giveHash: GIVE, verdict: "checked" } as Card;
   const h = {
     chainId: 84532, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true },
-    rule: { reveal: r.pub, slots: [{ id: "h1", value: "Barsik", variants: ["Барсик"] }] },
+    rule: { reveal: r.pub, slots: [{ id: "h1", value: "Leon", variants: ["Леон"] }] },
     answers: new Map([[GIVE, { giveHash: GIVE, envelope: env, shakes: [], give: {} }]]),
     links: new Set(["x#y"]), exact: new Map([["k", 1]]), copies: new Map(),
     engine: { wrongGuesses: () => 3, mode: () => "code-only", autoAwardOff: () => false, mod: async () => card },

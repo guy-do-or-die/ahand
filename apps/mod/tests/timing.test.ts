@@ -69,7 +69,7 @@ describe("timing", () => {
     const config = { mode: "operator", model: "aci", chain: { chainId: CHAIN, rpcs: [], core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0 } as unknown as Config;
     const engine = coreEngine({ transport: slowModel, now: () => 1_000 });
     const mod = new Mod(config, keys, base, {} as Tee, engine);
-    const rule: Rule = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
+    const rule: Rule = { v: 2, question: "Find Martina", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Leon", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
     const h: ServedHand = {
       chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
       terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
@@ -94,8 +94,8 @@ describe("timing", () => {
       const { wrap } = sealTo(keys.n, env, chat.secret.slice(2));
       return { id: wrap.id, size: 0, wrap };
     };
-    const right = await answer("It is me, Aigerim, call +7 701 555 12 34", { h1: "Barsik" });
-    const probe = await answer("I know her, write to someone@example.com", { h1: "Tuzik" });
+    const right = await answer("It is me, Martina, call +1 416 555 0134", { h1: "Leon" });
+    const probe = await answer("I know her, write to someone@example.com", { h1: "Rocky" });
 
     const t0 = performance.now();
     mod.take(right);

@@ -55,7 +55,7 @@ async function stand() {
   const config = { mode: "operator", model: "stub", chain: { chainId: CHAIN, rpcs: [], core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0, revealAfter: "safe" } as unknown as Config;
   const engine = coreEngine({ transport: null, now: () => 1_000 });
   const mod = new Mod(config, keys, chain as unknown as ModChain, {} as Tee, engine);
-  const rule: Rule = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
+  const rule: Rule = { v: 2, question: "Find Martina", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Leon", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
   const h: ServedHand = {
     chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
     terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
@@ -111,7 +111,7 @@ describe("a Hand's memory", () => {
   test("a flood past the cap keeps nothing more: answers, links and receipts stop at the cap", async () => {
     const { mod, h, answer } = await stand();
     mod.perHand = 5;
-    for (let i = 0; i < 12; i++) mod.take(await answer(`It is me, number ${i}, call +7 701 555 12 ${String(i).padStart(2, "0")}`, { h1: `Rex${i}` }));
+    for (let i = 0; i < 12; i++) mod.take(await answer(`It is me, number ${i}, call +1 416 555 01${String(i).padStart(2, "0")}`, { h1: `Rex${i}` }));
     await mod.allChecked(h);
     expect(stored(mod, h)).toMatchObject({ answers: 5, links: 5, exact: 5, held: 5 });
     expect(h.counts.received).toBe(12);
@@ -120,9 +120,9 @@ describe("a Hand's memory", () => {
 
   test("one valid give link sent in many addresses is kept once, as a digest, and counted as copies", async () => {
     const { mod, h, give, wrap } = await stand();
-    const text = "It is me, call +7 701 555 12 34";
-    const g = await give(text, { h1: "Barsik" });
-    for (let i = 0; i < 40; i++) mod.take(wrap(text, { h1: "Barsik" }, g.link, g.salt, `https://ahand.in/h/${"x".repeat(i)}#{link}`));
+    const text = "It is me, call +1 416 555 0134";
+    const g = await give(text, { h1: "Leon" });
+    for (let i = 0; i < 40; i++) mod.take(wrap(text, { h1: "Leon" }, g.link, g.salt, `https://ahand.in/h/${"x".repeat(i)}#{link}`));
     await mod.allChecked(h);
     const s = stored(mod, h);
     expect(s).toMatchObject({ answers: 1, links: 1, exact: 1, held: 1 });
@@ -133,9 +133,9 @@ describe("a Hand's memory", () => {
   test("links whose signatures fail are not kept at all", async () => {
     const { mod, h, give, wrap } = await stand();
     for (let i = 0; i < 20; i++) {
-      const text = `forged ${i}, call +7 701 555 12 34`;
-      const g = await give(text, { h1: "Barsik" }, true);
-      mod.take(wrap(text, { h1: "Barsik" }, g.link, g.salt));
+      const text = `forged ${i}, call +1 416 555 0134`;
+      const g = await give(text, { h1: "Leon" }, true);
+      mod.take(wrap(text, { h1: "Leon" }, g.link, g.salt));
     }
     await mod.allChecked(h);
     expect(stored(mod, h)).toMatchObject({ answers: 0, links: 0, exact: 0, held: 0 });
@@ -147,12 +147,12 @@ describe("a Hand's memory", () => {
     const cyrillic = (s: string) => Array.from(s.repeat(40)).slice(0, 1000).join("");
     const url = ("https://maps.example.org/place/" + "abay-avenue-12-almaty/".repeat(60)).slice(0, 1000);
     const sizes: number[] = [];
-    for (const text of [cyrillic("Это я, Айгерим. Мы жили на Абая 12 до 2015 года. "), cyrillic("Я её сестра, она теперь живёт у моря, пишите мне. "), url]) {
+    for (const text of [cyrillic("Это я, Мартина. Мы жили на Руа Аугуста 12 до 2015 года. "), cyrillic("Я её сестра, она теперь живёт у моря, пишите мне. "), url]) {
       expect(Array.from(text).length).toBe(1000);
-      const g = await give(text, { h1: "Барсик" });
+      const g = await give(text, { h1: "Леон" });
       // the link as a site address, padded to 1 000 characters as a route of many passes makes it
       const address = `https://ahand.in/h/${"x".repeat(1000 - 20 - g.link.length)}#{link}`;
-      const w = wrap(text, { h1: "Барсик" }, g.link, g.salt, address);
+      const w = wrap(text, { h1: "Леон" }, g.link, g.salt, address);
       expect((w.wrap as unknown as { kind: number }).kind).toBe(1059);
       sizes.push(new TextEncoder().encode(JSON.stringify(w.wrap)).length);
       mod.take(w);
@@ -184,7 +184,7 @@ describe("a Hand's memory", () => {
   test("a Hand refunded or expired drops its answers and the Held receipts the mod served for them", async () => {
     for (const state of ["refunded", "expired"]) {
       const { mod, h, chain, answer } = await stand();
-      for (let i = 0; i < 3; i++) mod.take(await answer(`It is me ${i}, call +7 701 555 12 34`, { h1: i === 0 ? "Barsik" : `Rex${i}` }));
+      for (let i = 0; i < 3; i++) mod.take(await answer(`It is me ${i}, call +1 416 555 0134`, { h1: i === 0 ? "Leon" : `Rex${i}` }));
       await mod.allChecked(h);
       expect(stored(mod, h)).toMatchObject({ answers: 3, held: 3 });
       chain.state = state;

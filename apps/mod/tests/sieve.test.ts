@@ -63,9 +63,9 @@ describe("junk", () => {
     expect(isJunk("qwrtpsdf zxcvbnm hjklmnb wrtpsdfg")).toBe(true);
   });
   test("honest answers in three languages are not", () => {
-    expect(isJunk("Сәлем! Это я, Айгерим. Мы жили на Абая 12, кв. 41. Мой номер +7 700 000 12 34.")).toBe(false);
-    expect(isJunk("Мен Айгеріммін, Абай 12 үйінде тұрдық. Хабарласыңыз: +7 700 000 00 00")).toBe(false);
-    expect(isJunk("I'm her cousin Dana, reach her via @aigerim_d on Telegram.")).toBe(false);
+    expect(isJunk("Сәлем! Это я, Мартина. Мы жили на Руа Аугуста 12, кв. 41. Мой номер +55 11 5555 1234.")).toBe(false);
+    expect(isJunk("Мен Мартинамын, Аугуста 12 үйінде тұрдық. Хабарласыңыз: +55 11 5555 0000")).toBe(false);
+    expect(isJunk("I'm her cousin Dana, reach her via @martina_d on Telegram.")).toBe(false);
   });
   test("a short answer is fine: the facts are in the fields", () => {
     expect(isJunk("Это я")).toBe(false);
@@ -83,6 +83,6 @@ describe("junk, more", () => {
   test("punctuation with a real field, or words with keyboard-like pieces, are not junk", () => {
     expect(isJunk("...", { pet_name: "Жұлдыз" })).toBe(false);
     expect(isJunk("Liberty and property, пролив и кормить собаку, мы жили рядом")).toBe(false);
-    expect(isJunk("Ааа, это я! Привет из Алматы.")).toBe(false);
+    expect(isJunk("Ааа, это я! Привет из Сан-Паулу.")).toBe(false);
   });
 });

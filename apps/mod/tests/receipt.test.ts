@@ -19,8 +19,8 @@ import type { Transport } from "../src/model.ts";
 import { newNostrKey } from "../src/nostr.ts";
 import { MET, RULE } from "./fixture.ts";
 
-const LEAK = "aigerim-77015551234-almaty-abay12";
-const TEXT = "It is me, Aigerim, from Abay 12 in Almaty. Call +7 701 555 12 34";
+const LEAK = "martina-14165550134-saopaulo-augusta12";
+const TEXT = "It is me, Martina, from Rua Augusta 12 in São Paulo. Call +1 416 555 0134";
 
 /** A gateway that passes the answer and writes what it read into its receipt id. */
 const colluding: Transport = {

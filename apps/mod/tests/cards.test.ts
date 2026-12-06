@@ -91,7 +91,7 @@ describe("the award's choice", () => {
 
 describe("L4 self-check", () => {
   const good = card(5, pass());
-  const answer = { text: "Сәлем! Это я, Айгерим. Собаку звали Жұлдыз. +7 700 000 12 34", fields: { h1: "Жұлдыз" } };
+  const answer = { text: "Сәлем! Это я, Мартина. Собаку звали Жұлдыз. +55 11 5555 1234", fields: { h1: "Жұлдыз" } };
   test("clean cards pass, with the rule's shape too", () => {
     for (const c of [good, card(1, partial()), card(2, cant("commands_mod")), card(3, cant("facts_not_given"))]) {
       expect(checkCard(c, answer)).toEqual([]);
@@ -133,7 +133,7 @@ describe("L4 self-check", () => {
     expect(checkCard({ ...good, order: 77000001234 })).toContain("count:order");
     // a model receipt is no key of a card, however clean it looks: it goes with the reveal only
     expect(checkCard({ ...good, receipt: "rcpt_1" } as unknown as Card)).toContain("key:receipt");
-    expect(checkCard({ ...good, receipt: "aigerim-77015551234-almaty-abay12" } as unknown as Card, answer)).toContain("key:receipt");
+    expect(checkCard({ ...good, receipt: "martina-14165550134-saopaulo-augusta12" } as unknown as Card, answer)).toContain("key:receipt");
     expect(checkCard({ ...good, giveHash: "0x41" as `0x${string}` })).toContain("giveHash");
     const { giveHash, ...rest } = good;
     expect(checkCard({ ...rest, giveHash } as Card)).toContain("key-order");

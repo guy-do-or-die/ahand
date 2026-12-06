@@ -6,10 +6,10 @@ import { shapeOf } from "../src/verdict.ts";
 /** An invented guarded rule: two checks, a contact asked, h1 a dog's name, h2 a flat number. */
 export const RULE: Rule = {
   v: 2,
-  question: "Ищу Айгерим, соседку по дому на Абая 12 в Алматы. Хочу вернуть ей альбом.",
+  question: "Ищу Мартину, соседку по дому на Руа Аугуста 12 в Сан-Паулу. Хочу вернуть ей альбом.",
   checks: [
-    { id: "c1", text: "Says how to reach Aigerim or someone close to her" },
-    { id: "c2", text: "Agrees with what the request says about the years on Abay 12" },
+    { id: "c1", text: "Says how to reach Martina or someone close to her" },
+    { id: "c2", text: "Agrees with what the request says about the years on Rua Augusta 12" },
   ],
   contact: true,
   slots: [
@@ -38,7 +38,7 @@ export function gateReply(r: unknown, schema?: unknown): unknown {
   return gateWire({ why: {}, ...a, checks: only(a.checks, asked.checks.required), slots: only(a.slots, asked.slots.required) });
 }
 export const SLOTS = compileSlots(RULE);
-/** RULE seeks a person (Aigerim, a former neighbour), as the gate reads its request. */
+/** RULE seeks a person (Martina, a former neighbour), as the gate reads its request. */
 export const SHAPE = shapeOf(PUBLIC, true);
 export const GIVE = `0x${"ab".repeat(32)}` as const;
 /** The model's observation of an answer that meets every check of RULE. */

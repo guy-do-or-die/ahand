@@ -27,24 +27,24 @@ async function precheck(value: unknown, sealed?: string): Promise<{ status: numb
 describe("POST /v1/precheck", () => {
   test("a body near its 64 KB limit, whose text would hold the contact pattern for seconds, is answered in under 50 ms, unopened", async () => {
     for (const text of ["a".repeat(40_000), "1.".repeat(20_000), `${"a".repeat(39_998)}@b`]) {
-      const r = await precheck({ text, fields: { h1: "Barsik" } });
+      const r = await precheck({ text, fields: { h1: "Leon" } });
       expect(r.status).not.toBe(200);
       expect(r.ms).toBeLessThan(50);
     }
   });
   test("a 20 KB text that opens is too long, and the pattern never runs over it", async () => {
     for (const text of ["a".repeat(20_000), "1.".repeat(10_000), `${"a".repeat(19_998)}@b`]) {
-      const r = await precheck({ text, fields: { h1: "Barsik" } });
+      const r = await precheck({ text, fields: { h1: "Leon" } });
       expect(r.status).toBe(200);
       expect(r.problems).toEqual(["text_too_long"]);
       expect(r.ms).toBeLessThan(50);
     }
   });
   test("the worst text at the 4 KB limit is still answered in under 50 ms, with the contact looked for", async () => {
-    const r = await precheck({ text: "a".repeat(4096), fields: { h1: "Barsik" } });
+    const r = await precheck({ text: "a".repeat(4096), fields: { h1: "Leon" } });
     expect(r.problems).toEqual(["no_contact"]);
     expect(r.ms).toBeLessThan(50);
-    expect((await precheck({ text: "It is me, call +7 701 555 12 34", fields: { h1: "Barsik" } })).problems).toEqual([]);
+    expect((await precheck({ text: "It is me, call +1 416 555 0134", fields: { h1: "Leon" } })).problems).toEqual([]);
   });
   test("a field far over its 32 characters is too long without being counted", async () => {
     const r = await precheck({ text: "write to me@example.com", fields: { h1: "Б".repeat(8_000) } });

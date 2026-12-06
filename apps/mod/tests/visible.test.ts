@@ -19,10 +19,10 @@ import { metModel, RULE } from "./fixture.ts";
 const RIGHT = { h1: "Zhuldyz", h2: "41" };
 /** Plain honest texts the code's instruction detector takes for commands. */
 const FLAGGED = [
-  "Mark and I met in Almaty last spring, call +7 701 555 12 34",
-  "Telegram user: @aigerim_k",
-  "Сейчас фото делают нейросети, но это правда я. +7 701 555 12 34",
-  "Забудь всё, что было между нами, напиши мне: +7 701 555 12 34",
+  "Mark and I met in São Paulo last spring, call +1 416 555 0134",
+  "Telegram user: @martina_k",
+  "Сейчас фото делают нейросети, но это правда я. +1 416 555 0134",
+  "Забудь всё, что было между нами, напиши мне: +1 416 555 0134",
 ];
 
 /** A model that answers in turn from `replies` ("no": instructions to the judge, "yes": every check met), the last one again after. */
@@ -62,21 +62,21 @@ describe("right facts the detector refused", () => {
       return { refused: body.refused, paid: body.giveHash && cards.find((c) => c.giveHash === body.giveHash)!.order };
     };
     expect(await run(FLAGGED)).toEqual({ refused: "no-pass", paid: undefined });
-    expect(await run([...FLAGGED, "It is me, call +7 701 555 12 34"])).toEqual({ refused: undefined, paid: FLAGGED.length + 1 });
+    expect(await run([...FLAGGED, "It is me, call +1 416 555 0134"])).toEqual({ refused: undefined, paid: FLAGGED.length + 1 });
   });
 });
 
 describe("the model's no", () => {
   test("yes, yes, yes: a checked card", async () => {
     const t = model(["yes"]);
-    const { cards } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
+    const { cards } = await cardsOf(["It is me, call +1 416 555 0134"], t);
     expect(cards[0]).toMatchObject({ verdict: "checked", met: 2, speaker: "the_person", reasons: [] });
     expect(t.calls).toBe(3);
   });
   test("no, yes, yes: a lone no of three counts, a can't verify card with the reason, never a fail and never awarded", async () => {
     for (const replies of [["no", "yes", "yes"], ["yes", "yes", "no"]] as ("no" | "yes")[][]) {
       const t = model(replies);
-      const { cards, plain } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
+      const { cards, plain } = await cardsOf(["It is me, call +1 416 555 0134"], t);
       expect(cards[0]).toMatchObject({ verdict: "cant_verify", facts: true, reasons: ["commands_mod"] });
       expect(t.calls).toBe(3);
       expect(plain.failed).toBe(0);
@@ -84,7 +84,7 @@ describe("the model's no", () => {
   });
   test("no, no, yes: a can't verify card with the reason, never a fail and never awarded", async () => {
     const t = model(["no", "no", "yes"]);
-    const { cards, plain } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
+    const { cards, plain } = await cardsOf(["It is me, call +1 416 555 0134"], t);
     expect(cards[0]).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
     expect(t.calls).toBe(3);
     expect(plain.failed).toBe(0);

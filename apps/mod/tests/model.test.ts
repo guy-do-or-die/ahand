@@ -17,7 +17,7 @@ function fake(replies: (string | Error)[], seen: ChatBody[] = []): Transport {
     },
   };
 }
-const run = (t: Transport, text = "Это я, Айгерим. Собаку звали Жұлдыз, кв. 41. +7 700 000 12 34") =>
+const run = (t: Transport, text = "Это я, Мартина. Собаку звали Жұлдыз, кв. 41. +55 11 5555 1234") =>
   checkWithModel({ transport: t, model: MODELS.gptOss120b, rule, slots, text, input });
 
 describe("check with the model", () => {
@@ -69,7 +69,7 @@ describe("check with the model", () => {
     expect(seen[0]!.response_format.json_schema.name).toBe("observation");
   });
   test("bad output, smuggled fields or an error leave can't verify", async () => {
-    for (const reply of ["not json", JSON.stringify({ ...ok, note: "+7 700" }), new Error("down")]) {
+    for (const reply of ["not json", JSON.stringify({ ...ok, note: "+55 11" }), new Error("down")]) {
       const r = await run(fake([reply]));
       expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["model_split"] });
     }
@@ -102,7 +102,7 @@ describe("check with the model", () => {
       const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 10, budget: new Budget(), transport: t, now: () => 0 });
       const modes = [];
       for (let seq = 1; seq <= 150; seq++) {
-        const c = await j.checkAnswer({ text: "Это я, Айгерим. +7 700 000 12 34", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: `0x${"ab".repeat(32)}`, hops: 0, seq, copies: 1 });
+        const c = await j.checkAnswer({ text: "Это я, Мартина. +55 11 5555 1234", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: `0x${"ab".repeat(32)}`, hops: 0, seq, copies: 1 });
         if (!("drop" in c)) modes.push(c.mode === "code-only" ? "code" : "model");
       }
       // $10 reward: $0.50 a Hand, a quarter of it in an hour
@@ -131,8 +131,8 @@ describe("model specs", () => {
     const { coreEngine } = await import("../src/engine.ts");
     const { RULE, GIVE } = await import("./fixture.ts");
     const engine = coreEngine({ transport: fake([JSON.stringify(ok)], seen), model, now: () => 0 });
-    await engine.newHand({ rule: RULE, handId: 5n, rewardUsd: 10 }).mod({ text: "Это я, Айгерим. +7 700 000 12 34", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: GIVE, hops: 0, seq: 1, copies: 1 });
-    await engine.suggest("Where can I fix a Bosch dishwasher in Tashkent this week?", "1.2.3.4", 1000);
+    await engine.newHand({ rule: RULE, handId: 5n, rewardUsd: 10 }).mod({ text: "Это я, Мартина. +55 11 5555 1234", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: GIVE, hops: 0, seq: 1, copies: 1 });
+    await engine.suggest("Where can I fix a Bosch dishwasher in Porto this week?", "1.2.3.4", 1000);
     await engine.pregate(JSON.stringify(rule), "1.2.3.4", 1000);
     const by: Record<string, ChatBody[]> = {};
     for (const b of seen) (by[b.response_format.json_schema.name] ??= []).push(b);

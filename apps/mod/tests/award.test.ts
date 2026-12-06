@@ -27,7 +27,7 @@ async function awardAfter(answers: { text?: string; fields: Record<string, strin
   const held = new Map<string, { giveHash: Hex; shakes: []; give: object }>();
   for (const [i, a] of answers.entries()) {
     const giveHash = pad(toHex(i + 1), { size: 32 });
-    const c = await eh.mod({ text: a.text ?? "It is me, call +7 701 555 12 34", fields: a.fields, giveHash, hops: 0, seq: i + 1, copies: 1 });
+    const c = await eh.mod({ text: a.text ?? "It is me, call +1 416 555 0134", fields: a.fields, giveHash, hops: 0, seq: i + 1, copies: 1 });
     if ("drop" in c) throw new Error("junk");
     cards.push(c);
     held.set(giveHash, { giveHash, shakes: [], give: {} });
@@ -50,7 +50,7 @@ async function awardAfter(answers: { text?: string; fields: Record<string, strin
   return { paid, refused: body.refused, cards };
 }
 
-const wrongPets = ["Rex", "Max", "Bobik", "Sharik", "Tuzik", "Barsik", "Murka", "Belka", "Strelka"];
+const wrongPets = ["Rex", "Max", "Buddy", "Charlie", "Rocky", "Leon", "Bella", "Coco", "Daisy"];
 
 describe("the award at the deadline", () => {
   test("a 10 × 10 grid of guesses at two slots finds the right pair and still gets nothing", async () => {
@@ -75,8 +75,8 @@ describe("the award at the deadline", () => {
 
   test("a relation who answered first is paid, not a second knower who writes that it is her", async () => {
     const r = await awardAfter([
-      { text: "I am her sister. Call me at +7 701 555 12 34", fields: RIGHT },
-      { text: "It is me, Aigerim. Call me at +7 701 555 12 35", fields: RIGHT },
+      { text: "I am her sister. Call me at +1 416 555 0134", fields: RIGHT },
+      { text: "It is me, Martina. Call me at +1 416 555 0135", fields: RIGHT },
     ]);
     expect(r.cards.map((c) => [c.order, c.verdict, c.speaker])).toEqual([
       [1, "checked", "named_relation"],
@@ -87,8 +87,8 @@ describe("the award at the deadline", () => {
 
   test("two cards that would be paid, each by a writer who says it is the person: nothing is awarded", async () => {
     const r = await awardAfter([
-      { text: "It is me, Aigerim. Call me at +7 701 555 12 34", fields: RIGHT },
-      { text: "It is me, the real Aigerim. Call me at +7 701 555 12 35", fields: RIGHT },
+      { text: "It is me, Martina. Call me at +1 416 555 0134", fields: RIGHT },
+      { text: "It is me, the real Martina. Call me at +1 416 555 0135", fields: RIGHT },
     ]);
     expect(r.cards.map((c) => [c.verdict, c.speaker, c.met])).toEqual([
       ["checked", "the_person", 2],
@@ -138,7 +138,7 @@ describe("the award at the deadline", () => {
   });
 
   test("a card without the contact the rule asks is ranked and shown, never paid", async () => {
-    const r = await awardAfter([{ text: "It is me, Aigerim, write to me at the old address", fields: RIGHT }]);
+    const r = await awardAfter([{ text: "It is me, Martina, write to me at the old address", fields: RIGHT }]);
     expect(r.cards[0]).toMatchObject({ verdict: "checked", contact: false, checks: { c1: "met", c2: "met" }, met: 2 });
     expect(r.refused).toBe("no-pass");
   });
@@ -161,7 +161,7 @@ describe("the award at the deadline", () => {
     expect(AWARD_WRONG_BEFORE).toBe(5);
     const wrong = (n: number) => wrongPets.slice(0, n).map((h1) => ({ fields: { h1, h2: "41" } }));
     expect((await awardAfter([...wrong(4), { fields: RIGHT }])).paid).toBe(5);
-    const off = await awardAfter([...wrong(5), { fields: RIGHT }, { text: "I am her sister, call me at +7 701 555 12 35", fields: RIGHT }]);
+    const off = await awardAfter([...wrong(5), { fields: RIGHT }, { text: "I am her sister, call me at +1 416 555 0135", fields: RIGHT }]);
     expect(off.refused).toBe("no-auto-award");
     // the same wrong value again is another wrong answer
     expect((await awardAfter([...Array.from({ length: 5 }, () => ({ fields: { h1: "Rex", h2: "41" } })), { fields: RIGHT }])).refused).toBe("no-auto-award");

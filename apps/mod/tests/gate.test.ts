@@ -147,21 +147,21 @@ describe("without a model, the stand-in's keyword list", () => {
     const rule = ruleWith({
       checks: [
         { id: "c1", text: "Names a place to buy the exact panel OR a monitor to rent in December" },
-        { id: "c2", text: "The shop is on Abay street" },
+        { id: "c2", text: "The shop is on Augusta street" },
         { id: "c3", text: "The price is under 50 000" },
-        { id: "c4", text: "She lives in Almaty now" },
+        { id: "c4", text: "She lives in São Paulo now" },
         { id: "c5", text: "Says how to get there and when it opens" },
       ],
       slots: [
         { id: "h1", label: "What was the dog called?", kind: "name", value: "Rex", variants: [] },
-        { id: "h2", label: "Where does she live now?", kind: "word", value: "Astana", variants: [] },
+        { id: "h2", label: "Where does she live now?", kind: "word", value: "Toronto", variants: [] },
       ],
     });
     expect(keywordGate(rule)).toEqual({
       checks: { c1: "quality", c2: "content", c3: "content", c4: "content", c5: "quality" },
       slots: { h1: "shared_past", h2: "probe" },
       why: { c2: STUB_REASONS.check, c3: STUB_REASONS.check, c4: STUB_REASONS.check, h2: STUB_REASONS.slot },
-      // RULE's request: "Ищу Айгерим, соседку по дому"
+      // RULE's request: "Ищу Мартину, соседку по дому"
       seeksPerson: true,
     });
     for (const label of ["Её телефон?", "Где она сейчас работает?", "Her email?", "Қазір қайда?"]) expect(keywordGate(ruleWith({ slots: [{ id: "h1", label, kind: "word", value: "x1", variants: [] }] })).slots.h1).toBe("probe");
@@ -171,7 +171,7 @@ describe("without a model, the stand-in's keyword list", () => {
     expect(GATE_PROMPT).toContain("A check that compares the answer with what the request claims about where the sought person is now, where they moved, live or work, how to reach them or their present situation is content too, even though the request states it");
     expect(GATE_PROMPT).toContain('"Agrees with what the request says about where she moved and works"');
     const moved = ruleWith({
-      question: "Looking for Aigerim from Abay 12. I heard she moved to Astana and works at a bank there.",
+      question: "Looking for Martina from Rua Augusta 12. I heard she moved to Toronto and works at a bank there.",
       checks: [...ASKED.checks, { id: "c4", text: "Agrees with what the request says about where she moved and works" }],
     });
     expect(restatesRequest(moved.question, moved.checks[3]!.text)).toBe(false);
@@ -200,7 +200,7 @@ describe("a check that only restates the request is quality by code", () => {
       'Is about "Villa Laguna", not another villa',
     ])
       expect([c, restatesRequest(VILLA, c)]).toEqual([c, true]);
-    // across scripts and an ending: Абая is Abay, Айгерим is Aigerim
+    // across scripts and an ending: Мартину is Martina, Руа Аугуста is Rua Augusta
     expect(restatesRequest(RULE.question, RULE.checks[0]!.text)).toBe(true);
     expect(restatesRequest(RULE.question, RULE.checks[1]!.text)).toBe(true);
   });
@@ -217,12 +217,12 @@ describe("a check that only restates the request is quality by code", () => {
       // a street or price word the request lacks, beside its own name
       "Gives the street of Villa Laguna",
       // the sought person's present, or a kind of person, even with the request's names
-      "Says Aigerim lives in Almaty now",
-      "The reply comes from Aigerim's son",
+      "Says Martina lives in São Paulo now",
+      "The reply comes from Martina's son",
       // a script without capitals, where a name cannot be told from a word
       "提供 Villa Laguna 的照片",
     ])
-      expect([c, restatesRequest(c.includes("Aigerim") ? "Ищу Айгерим из Алматы." : VILLA, c)]).toEqual([c, false]);
+      expect([c, restatesRequest(c.includes("Martina") ? "Ищу Мартину из Сан-Паулу." : VILLA, c)]).toEqual([c, false]);
   });
   test("the model is asked only about the rest; when nothing is left, only whether a person is sought, unless the raiser marked it", async () => {
     const rule = ruleWith({ question: VILLA, checks: [{ id: "c1", text: "Includes a photo of the pool at Villa Laguna" }, ...ASKED.checks.slice(1)] });
@@ -243,7 +243,7 @@ describe("a check that only restates the request is quality by code", () => {
     expect(await gate(fake([sought], none), { ...restated, seeksPerson: true })).toEqual({ ok: true, by: "model", seeksPerson: true, usd: 0, charge: 0 });
     expect(none.length).toBe(0);
     // the keyword list too: "budget" is no price word, and a restated street is the request's own
-    expect(await gate(null, ruleWith({ question: "Is the cafe on Abay street open late?", checks: [{ id: "c1", text: "Is about the cafe on Abay street" }, ASKED.checks[0]!] }))).toMatchObject({ ok: true, by: "stub" });
+    expect(await gate(null, ruleWith({ question: "Is the cafe on Augusta street open late?", checks: [{ id: "c1", text: "Is about the cafe on Augusta street" }, ASKED.checks[0]!] }))).toMatchObject({ ok: true, by: "stub" });
   });
 });
 
@@ -348,15 +348,15 @@ describe("whether the request seeks a person", () => {
   test("the stand-in's keyword list: the words of seeking a person, else none", () => {
     const of = (question: string) => keywordGate({ question, checks: [], slots: [] }).seeksPerson;
     for (const q of [
-      "Ищу Айгерим, соседку по дому на Абая 12",
-      "I am looking for my old classmate Rustam from School 47 in Tashkent",
+      "Ищу Мартину, соседку по дому на Руа Аугуста 12",
+      "I am looking for my old classmate Rafael from School 47 in Porto",
       "We lost touch with our neighbour after 2015",
       "Потеряла связь с подругой детства",
       "Ескі досым Асқарды іздеймін",
     ])
       expect([q, of(q)]).toEqual([q, true]);
     for (const q of [
-      "Where can I buy a Bosch dishwasher pump in Almaty?",
+      "Where can I buy a Bosch dishwasher pump in São Paulo?",
       "Looking for a maths tutor for my son in Nairobi",
       "Ищу мастера, который починит плёночный фотоаппарат",
       "I found a wallet near Plaza de Mayo and want to return it",
