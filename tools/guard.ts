@@ -110,6 +110,7 @@ import {
   checkGive,
   checkQuote,
   checkSealTarget,
+  COLLATERAL_SOURCES,
   consentTypedData,
   domain as domainOf,
   ENS_MAINNET,
@@ -147,6 +148,7 @@ import {
   type ModRecords,
   type QuoteCheck,
   type SealCheck,
+  verifyWithCollateral,
 } from "../packages/sdk/src/index.ts";
 import { standHandNameReaderAbi } from "../packages/sdk/src/abi-guard.ts";
 import { ANVIL_KEYS } from "../packages/sdk/tests/helpers/anvil.ts";
@@ -426,17 +428,16 @@ function printLines(lines: CheckLine[]): void {
 
 /**
  * Line 3's signature check, as the helper's app runs it (apps/web screens/give/seal.ts): the quote's
- * chain to Intel's root and its TCB status, by @phala/dcap-qvl with collateral from Phala's PCCS.
+ * chain to Intel's root and its TCB status, by @phala/dcap-qvl with collateral from Phala's PCCS,
+ * or Intel's PCS when that fails or is slow, as the site configurations name them (@ahand/sdk
+ * `COLLATERAL_SOURCES`).
  */
 async function verifyQuote(quote: Uint8Array): Promise<{ status: string }> {
-  const { getCollateralAndVerify } = await import("@phala/dcap-qvl");
-  const verified = await getCollateralAndVerify(quote, PCCS);
+  const qvl = await import("@phala/dcap-qvl");
+  const verified = await verifyWithCollateral(qvl, quote, COLLATERAL_SOURCES);
   if (!verified.report.asTd10()) throw new Error("not a TDX TD report");
   return { status: verified.status };
 }
-
-/** Where line 3 fetches a quote's collateral: the PCCS the site configurations name. */
-const PCCS = "https://pccs.phala.network";
 
 /**
  * Why a raise must not go to this mod, or undefined: its quote passes (operator mode only on a

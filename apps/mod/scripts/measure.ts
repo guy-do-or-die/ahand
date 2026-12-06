@@ -4,7 +4,8 @@
  *
  *   bun apps/mod/scripts/measure.ts <mod base URL> [--compose FILE] [--json]
  *
- * Prints: TCB status of the quote (Intel collateral through Phala's PCCS), MRTD, RTMR0–3,
+ * Prints: TCB status of the quote (Intel collateral through Phala's PCCS, or Intel's PCS when it
+ * does not answer: @ahand/sdk `verifyWithCollateral`), MRTD, RTMR0–3,
  * mr_config_id, whether report_data = sha256("ahand-mod/v1"‖K‖N‖J_id) ‖ nonce, the RTMRs
  * replayed from the event log against the quote's, the compose-hash and key-provider events,
  * sha256(app_compose), allowed_envs and the other app-compose flags, the OS image from vm_config,
@@ -14,7 +15,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { Quote, getCollateralAndVerify } from "@phala/dcap-qvl";
+import * as qvl from "@phala/dcap-qvl";
+import { COLLATERAL_SOURCES, verifyWithCollateral } from "@ahand/sdk";
 import { recoverMessageAddress, toBytes, type Hex } from "viem";
 
 import { REPORT_DATA_TAG, type AttestBody, type InfoBody } from "../src/api.ts";
@@ -101,9 +103,9 @@ async function main(argv: string[]): Promise<number> {
     checks.push(["a TEE quote", false]);
   } else {
     const quoteBytes = Buffer.from(a.quote.slice(2), "hex");
-    const td = Quote.parse(quoteBytes).report.asTd10() ?? Quote.parse(quoteBytes).report.asTd15()?.base;
+    const td = qvl.Quote.parse(quoteBytes).report.asTd10() ?? qvl.Quote.parse(quoteBytes).report.asTd15()?.base;
     if (!td) throw new Error("not a TDX quote");
-    const verified = await getCollateralAndVerify(quoteBytes).catch((e: Error) => ({ status: `ERROR ${e.message}` }) as { status: string });
+    const verified = await verifyWithCollateral(qvl, quoteBytes, COLLATERAL_SOURCES).catch((e: Error) => ({ status: `ERROR ${e.message}` }) as { status: string });
     const m = {
       tcbStatus: verified.status,
       mrtd: hex(td.mrTd),

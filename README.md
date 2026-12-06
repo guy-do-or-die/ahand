@@ -77,7 +77,7 @@ The records: [`84532.json`](contracts/deployments/84532.json),
 
 1. **The running image.** `bun apps/mod/scripts/measure.ts <the mod's origin> --compose
    apps/mod/compose.yml` asks the mod for a quote over a fresh nonce and checks it: Intel's root
-   through Phala's PCCS, TCB up to date, not a debug TD, RTMR0–3 replayed from the event log, the
+   through Phala's PCCS (Intel's PCS when it does not answer), TCB up to date, not a debug TD, RTMR0–3 replayed from the event log, the
    compose hash equal to `sha256(app_compose)`, exactly two encrypted variables, and the docker
    compose byte for byte `apps/mod/compose.yml`. The MRTD, RTMR0–2 and compose hash it prints are
    the ones `quote.ts` pins.
