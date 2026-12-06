@@ -3,17 +3,17 @@ import { zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from
 
 /**
  * What the page reads from the guard clone that raised the Hand (IAHandGuard): its owner, who alone
- * may pick, and the terms set once at the raise, whose `mod` is the K every mod body must
+ * may pick, and the terms set once at the raise, whose `modKey` is the K every mod body must
  * be signed by.
  */
 
 export interface GuardTerms {
   guard: Address;
   owner: Address;
-  mod: Address;
+  modKey: Address;
   /** Seconds. */
   deadline: number;
-  autoAward: boolean;
+  modThanks: boolean;
   ruleHash: Hex;
 }
 
@@ -24,8 +24,8 @@ export async function readGuard(client: PublicClient, guard: Address, handId: bi
       client.readContract({ address: guard, abi: aHandGuardAbi, functionName: "owner" }),
       client.readContract({ address: guard, abi: aHandGuardAbi, functionName: "terms", args: [handId] }),
     ]);
-    if (terms.mod === zeroAddress) return undefined;
-    return { guard, owner, mod: terms.mod, deadline: Number(terms.deadline), autoAward: terms.autoAward, ruleHash: terms.ruleHash };
+    if (terms.modKey === zeroAddress) return undefined;
+    return { guard, owner, modKey: terms.modKey, deadline: Number(terms.deadline), modThanks: terms.modThanks, ruleHash: terms.ruleHash };
   } catch (error) {
     // A raiser without these functions (a person, not a guard) reverts or returns nothing.
     if (isNoGuard(error)) return undefined;

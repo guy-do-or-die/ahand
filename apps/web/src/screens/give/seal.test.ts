@@ -59,7 +59,8 @@ describe("the mod's records a build pins", () => {
     const records = pinnedRecords(parseConfig(sepolia));
     expect(records).toEqual({
       core: deployed.core,
-      token: deployed.usdc,
+      // The record of the factory deployed there says `usdc`; one written by today's DeployGuard says `measure`.
+      token: deployed.measure ?? deployed.usdc,
       jId: sepolia.guard.pinned.jId,
       endpoint: sepolia.guard.pinned.endpoint,
       factory: deployed.factory,

@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 
 import { aHandGuardAbi, checkQuote, isGuarded, MOD_SHARE_BPS, openAddress, readGuardDescription, readHand, type Call, type QuoteCheck } from "@ahand/sdk";
-import { createTestClient, createWalletClient, decodeFunctionData, erc20Abi, getAddress, http, parseAbi, zeroAddress, type Abi, type Address, type Hex } from "viem";
+import { createTestClient, createWalletClient, decodeFunctionData, erc20Abi, getAddress, http, parseAbi, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -20,7 +20,7 @@ import {
   AWARD_WINDOW_SECONDS,
   gateProblem,
   guardedTerms,
-  MIN_AWARD_WINDOW_SECONDS,
+  MIN_MOD_WINDOW_SECONDS,
   MIN_CLAIM_BPS,
   nextAsk,
   PAYOUT_GAS_K,
@@ -305,7 +305,7 @@ describe("what the swipe sends", () => {
           const { terms } = sent.form;
           expect(terms.minClaimBps).toBe(Math.max(minClaimBps, MIN_CLAIM_BPS));
           expect(terms.payoutGasK).toBe(Math.max(payoutGasK, PAYOUT_GAS_K));
-          expect(terms.expiry - terms.deadline).toBeGreaterThanOrEqual(MIN_AWARD_WINDOW_SECONDS);
+          expect(terms.expiry - terms.deadline).toBeGreaterThanOrEqual(MIN_MOD_WINDOW_SECONDS);
           expect(terms.deadline).toBeGreaterThan(NOW);
           expect(terms.expiry).toBeLessThanOrEqual(NOW + CAP);
           expect(terms.reward).toBe(20_000_000n);
@@ -348,7 +348,7 @@ beforeAll(async () => {
   usd = chain.tokens.find((token) => token.kind === "usd")!.address;
   const artifact = JSON.parse(readFileSync(join(REPO, "contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json"), "utf8"));
   const deployer = createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[0]!), chain: foundry, transport: http(chain.rpc) });
-  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd, zeroAddress] });
+  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd] });
   factory = getAddress((await chain.client.waitForTransactionReceipt({ hash })).contractAddress!);
 
   const relayPort = await freePort();
@@ -466,10 +466,10 @@ describe("raising a guarded hand against a local chain", () => {
     // The guard is the raiser's clone; its terms name the mod's K, the deadline and the expiry after the award window.
     const guard = (await chain.client.readContract({ address: factory, abi: parseAbi(["function guardOf(address) view returns (address)"]), functionName: "guardOf", args: [raiser.address] })) as Address;
     expect(up.guard).toBe(guard);
-    const terms = (await chain.client.readContract({ address: guard, abi: aHandGuardAbi, functionName: "terms", args: [up.handId] })) as { mod: Address; deadline: number; autoAward: boolean };
-    expect(terms.mod).toBe(up.letter.k);
+    const terms = (await chain.client.readContract({ address: guard, abi: aHandGuardAbi, functionName: "terms", args: [up.handId] })) as { modKey: Address; deadline: number; modThanks: boolean };
+    expect(terms.modKey).toBe(up.letter.k);
     expect(terms.deadline).toBe(now + 86_400);
-    expect(terms.autoAward).toBe(true);
+    expect(terms.modThanks).toBe(true);
     const { coreHand } = await readHand(chain.client, chain.core, up.handId);
     expect(coreHand.raiser).toBe(guard);
     expect(Number(coreHand.expiry)).toBe(now + 86_400 + AWARD_WINDOW_SECONDS);
