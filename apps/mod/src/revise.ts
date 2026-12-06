@@ -69,12 +69,7 @@ export function noteHeld(mod: Mod, h: ServedHand, answer: Answer, revises: Answe
   // No copy folds into it any more: a later answer with the same words is an answer of its own.
   const exact = digest(mod.engine.exactKey(revises.envelope.text, revises.envelope.fields));
   if (h.exact.get(exact) === revises.seq) h.exact.delete(exact);
+  // A replaced answer's wrong guess still counts toward the award's five-wrong limit: taking it
+  // back would hand every fresh key one free guess the raiser never sees.
   mod.refreshCards(h);
-  h.judging = h.judging.then(() => {
-    if (!h.engine.forget?.(revises.giveHash)) return;
-    for (const a of h.answers.values()) {
-      if (a.card && a.card.order > revises.seq && a.card.wrongGuessesBefore > 0) a.card = { ...a.card, wrongGuessesBefore: a.card.wrongGuessesBefore - 1 };
-    }
-    mod.refreshCards(h);
-  });
 }

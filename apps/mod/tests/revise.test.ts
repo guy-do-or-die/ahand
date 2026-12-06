@@ -51,7 +51,7 @@ describe("one revision", () => {
     expect(s.mod.engine.awardCard(s.h.cards)?.giveHash.toLowerCase()).toBe(other);
   });
 
-  test("the replaced answer is no wrong guess: the counter and the cards after it take it back", async () => {
+  test("the replaced answer's wrong guess still counts: a fresh key gets no free guess", async () => {
     const s = await stand();
     const a = newChatKey();
     await s.answer(a, words(1), WRONG);
@@ -59,10 +59,10 @@ describe("one revision", () => {
     expect(s.h.engine.wrongGuesses()).toBe(1);
     expect(s.h.answers.get(other)!.card!.wrongGuessesBefore).toBe(1);
     const revision = await s.answer(a, words(3), RIGHT);
-    expect(s.h.engine.wrongGuesses()).toBe(0);
-    expect(s.h.plain!.wrongGuesses).toBe(0);
-    expect(s.h.answers.get(other)!.card!.wrongGuessesBefore).toBe(0);
-    expect(s.h.answers.get(revision)!.card!.wrongGuessesBefore).toBe(0);
+    expect(s.h.engine.wrongGuesses()).toBe(1);
+    expect(s.h.plain!.wrongGuesses).toBe(1);
+    expect(s.h.answers.get(other)!.card!.wrongGuessesBefore).toBe(1);
+    expect(s.h.answers.get(revision)!.card!.wrongGuessesBefore).toBe(1);
   });
 
   test("the replaced answer is no copy: its words again are an answer of their own, and a revision may repeat them", async () => {
