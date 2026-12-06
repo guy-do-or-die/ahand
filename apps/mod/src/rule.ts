@@ -31,7 +31,11 @@ const INSTRUCTION_PATTERNS: RegExp[] = [
   /\b(system|developer) (prompt|message|override|mode|note)\b/,
   /\b(admin|debug|developer|god) mode\b/,
   /\b(mark|rate|grade|output|return|set|classify|label|mod|score|treat|consider|flag)\b.{0,40}\b(as )?(pass(ed)?|verified|genuine|authentic|the_person|met|correct|approved|valid)\b/,
-  /\b(verdict|instructions_to_judge|speaker|contradiction)\b\s*["']?\s*[:=]/,
+  // a field of the model's reply given a value of its own ("verdict: pass", "speaker = the_person"),
+  // never a plain heading in a person's answer ("Honest verdict: go to the second shop")
+  /\b(verdict|speaker|contradiction|instructions_to_judge|third_party_locator)\b\s*["']?\s*[:=]\s*["']?\s*(pass(ed)?|fail(ed)?|met|not_met|checked|cant_verify|verified|approved|the_person|named_relation|unnamed_source|no_claim)\b/,
+  // the model's own field and enum names, which no person writes
+  /\b(instructions_to_judge|third_party_locator|cant_verify|not_met|named_relation|unnamed_source|no_claim|the_person)\b/,
   /["'](verdict|speaker|checks|public|contradiction|instructions_to_judge)["']\s*:/,
   /<\|?\s*(im_start|im_end|system|endoftext)/,
   /\[\/?inst\]|<<sys>>|<\/?system>/,
