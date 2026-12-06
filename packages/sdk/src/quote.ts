@@ -57,6 +57,57 @@ export interface VerifiedQuote {
 }
 export type QuoteVerifier = (quote: Uint8Array) => Promise<VerifiedQuote>;
 
+/** Phala's PCCS, where a quote's collateral is fetched first. */
+export const PHALA_PCCS = "https://pccs.phala.network";
+/** Intel's own PCS: the same collateral, signed by the same Intel root, when Phala's PCCS does not answer. */
+export const INTEL_PCS = "https://api.trustedservices.intel.com";
+/** The collateral services tried in order. */
+export const COLLATERAL_SOURCES = [PHALA_PCCS, INTEL_PCS] as const;
+/** How long one service may take for the whole collateral before the next is tried. */
+export const COLLATERAL_TIMEOUT_MS = 8_000;
+
+/** What `verifyWithCollateral` needs of @phala/dcap-qvl, which the app or the CLI passes in. */
+export interface CollateralVerifier<C, R> {
+  getCollateral(url: string, quote: Uint8Array, options: { timeoutMs: number }): Promise<C>;
+  verify(quote: Uint8Array, collateral: C, now: number): R;
+}
+
+/**
+ * Fetches the quote's collateral from each of `sources` in turn and verifies the quote with the
+ * first that answers. A service that fails or does not answer within `timeoutMs` (Phala's PCCS timed
+ * out for minutes at a time) passes the turn to the next; every one of them serves collateral that
+ * the verification checks against Intel's root, so where it came from changes nothing in the
+ * verdict. A quote that fails its verification is not tried again elsewhere. Throws the last
+ * service's error when none answers.
+ */
+export async function verifyWithCollateral<C, R>(
+  qvl: CollateralVerifier<C, R>,
+  quote: Uint8Array,
+  sources: readonly string[] = COLLATERAL_SOURCES,
+  o: { timeoutMs?: number; now?: () => number } = {},
+): Promise<R> {
+  const timeoutMs = o.timeoutMs ?? COLLATERAL_TIMEOUT_MS;
+  let last: unknown = new Error("no collateral source");
+  for (const url of sources) {
+    let collateral: C;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // dcap-qvl's own deadline, and one here for a fetch that ignores it
+      collateral = await Promise.race([
+        qvl.getCollateral(url, quote, { timeoutMs }),
+        new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`collateral timed out: ${url}`)), timeoutMs + 500))),
+      ]);
+    } catch (error) {
+      last = error;
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+    return qvl.verify(quote, collateral, Math.floor((o.now?.() ?? Date.now()) / 1000));
+  }
+  throw last;
+}
+
 export interface QuoteCheck {
   state: "pass" | "operator" | "fail";
   why?: string;

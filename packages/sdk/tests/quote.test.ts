@@ -5,7 +5,7 @@ import { bytesToHex, hexToBytes, sha256, stringToBytes, stringToHex, type Addres
 const sha384Hex = (text: string) => `0x${createHash("sha384").update(text).digest("hex")}`;
 
 import type { AttestBody, InfoBody } from "../../../apps/mod/src/api.ts";
-import { checkAppCompose, checkQuote, eventsBound, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, type QuotePins } from "../src/quote.js";
+import { checkAppCompose, checkQuote, COLLATERAL_SOURCES, COLLATERAL_TIMEOUT_MS, eventsBound, INTEL_PCS, PHALA_PCCS, readTdReport, replayRtmr3, reportDataOf, runtimeEventDigests, verifyWithCollateral, type QuotePins } from "../src/quote.js";
 import { addressIn, chainIn, fixtureEns, pinnedEns, sepoliaReader } from "../src/ens.js";
 import { coinTypeOf, ENS_CHAIN_ID, HANDS_CHAIN_ID, HANDS_COIN_TYPE, handLabel } from "../src/guard-names.js";
 
@@ -154,6 +154,55 @@ describe("line 3: the quote", () => {
   test("app_compose must carry ENS's Core, factory and USDC as literals", () => {
     expect(checkAppCompose(APP_COMPOSE, ens)).toBeUndefined();
     expect(checkAppCompose(APP_COMPOSE, { ...ens, core: FACTORY.replace("FAC", "FAD") as Address })).toBe("compose-core");
+  });
+});
+
+describe("line 3: the quote's collateral, Phala's PCCS then Intel's PCS", () => {
+  const QUOTE = new Uint8Array([1, 2, 3]);
+  /** A dcap-qvl stand-in: each service answers as `answers` says, and `verify` reports which collateral it got. */
+  const qvl = (answers: Record<string, "ok" | "down" | "hangs" | "500">) => {
+    const asked: string[] = [];
+    return {
+      asked,
+      async getCollateral(url: string, _quote: Uint8Array, o: { timeoutMs: number }) {
+        asked.push(url);
+        const a = answers[url] ?? "down";
+        if (a === "down") throw new TypeError("fetch failed");
+        if (a === "500") throw new Error(`Failed to fetch ${url}/tdx/certification/v4/tcb: 500`);
+        if (a === "hangs") return new Promise<string>((_, reject) => setTimeout(() => reject(new Error(`Collateral fetch timed out: ${url}`)), o.timeoutMs));
+        return `collateral of ${url}`;
+      },
+      verify: (_quote: Uint8Array, collateral: string, now: number) => ({ status: "UpToDate", collateral, now }),
+    };
+  };
+
+  test("the order: Phala's PCCS first, Intel's PCS after, eight seconds each", () => {
+    expect(COLLATERAL_SOURCES).toEqual(["https://pccs.phala.network", "https://api.trustedservices.intel.com"]);
+    expect([PHALA_PCCS, INTEL_PCS]).toEqual([...COLLATERAL_SOURCES]);
+    expect(COLLATERAL_TIMEOUT_MS).toBe(8_000);
+  });
+  test("Phala's PCCS answers: Intel's PCS is never asked", async () => {
+    const q = qvl({ [PHALA_PCCS]: "ok", [INTEL_PCS]: "ok" });
+    expect(await verifyWithCollateral(q, QUOTE, COLLATERAL_SOURCES, { now: () => 5_000 })).toEqual({ status: "UpToDate", collateral: `collateral of ${PHALA_PCCS}`, now: 5 });
+    expect(q.asked).toEqual([PHALA_PCCS]);
+  });
+  test("Phala's PCCS down, failing or timing out: Intel's PCS is asked next", async () => {
+    for (const phala of ["down", "500", "hangs"] as const) {
+      const q = qvl({ [PHALA_PCCS]: phala, [INTEL_PCS]: "ok" });
+      expect(await verifyWithCollateral(q, QUOTE, COLLATERAL_SOURCES, { timeoutMs: 20 })).toMatchObject({ collateral: `collateral of ${INTEL_PCS}` });
+      expect(q.asked).toEqual([PHALA_PCCS, INTEL_PCS]);
+    }
+  });
+  test("a service that ignores its deadline is left after it", async () => {
+    const q = { ...qvl({ [INTEL_PCS]: "ok" }), getCollateral: (url: string) => (url === PHALA_PCCS ? new Promise<string>(() => undefined) : Promise.resolve(`collateral of ${url}`)) };
+    expect(await verifyWithCollateral(q, QUOTE, COLLATERAL_SOURCES, { timeoutMs: 10 })).toMatchObject({ collateral: `collateral of ${INTEL_PCS}` });
+  });
+  test("none answers: the last one's error; a quote that fails its verification is not tried elsewhere", async () => {
+    await expect(verifyWithCollateral(qvl({}), QUOTE)).rejects.toThrow("fetch failed");
+    const q = qvl({ [PHALA_PCCS]: "ok", [INTEL_PCS]: "ok" });
+    const bad = { ...q, verify: () => { throw new Error("TCB info signature is invalid"); } };
+    await expect(verifyWithCollateral(bad, QUOTE)).rejects.toThrow("TCB info signature is invalid");
+    expect(q.asked).toEqual([PHALA_PCCS]);
   });
 });
 
