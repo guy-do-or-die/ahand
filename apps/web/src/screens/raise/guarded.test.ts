@@ -91,7 +91,7 @@ describe("the rule", () => {
     }
   });
 
-  test("a control question's kind is read from its answer: a number only where the answer is one, a name where each word has a capital", () => {
+  test("a control question's kind is read from its answer: a number only where the answer is one or a flat's or a house's, a name where each word has a capital", () => {
     const kinds: [string, (typeof SLOT_KINDS)[number]][] = [
       ["47", "number"],
       [" 047 ", "number"],
@@ -106,7 +106,12 @@ describe("the rule", () => {
       ["O'Neill", "name"],
       ["baitik", "word"],
       ["RTX 3090", "word"],
-      ["flat 47", "word"],
+      ["кв 47", "number"],
+      ["квартира 47", "number"],
+      ["flat 47", "number"],
+      ["Flat 47", "number"],
+      ["дом 12", "number"],
+      ["Абая 12", "word"],
       ["the blue one", "word"],
       ["", "word"],
     ];
@@ -118,6 +123,8 @@ describe("the rule", () => {
     const cases: [string, string[], string[]][] = [
       ["47", ["47", "047", "№47", "кв. 47", "kv47"], ["470", "4 7 0", "48"]],
       ["кв. 47", ["47", "кв 47", "№ 47"], ["48"]],
+      ["кв 47", ["47", "квартира 47", "кв. 47", "flat 47"], ["48", "470"]],
+      ["Абая 12", ["абая 12", "Abaya 12"], ["12", "Сатпаева 12"]],
       ["12б", ["12б", "12 б", "12b"], ["12", "12в"]],
       ["Baitik", ["baitik", "Байтик", "BAITIK", "Bai-tik"], ["Baitik2", "Rex"]],
       ["Sabina Abenova", ["sabina abenova", "Сабина Абенова"], ["Sabina"]],
