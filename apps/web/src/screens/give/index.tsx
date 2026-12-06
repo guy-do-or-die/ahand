@@ -52,7 +52,7 @@ import { isListed, useDecimals } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
 import { AnswerThread } from "./Thread";
-import { GuardedAnswer, SealLines } from "./Guarded";
+import { GuardChecks, GuardedAnswer, SealLines } from "./Guarded";
 import { consentLinkOf, pastedConsent } from "../consent/consent";
 import { guardOf, runSealCheck, waitHeld } from "./seal";
 import { chainName } from "../../i18n/common/chain";
@@ -601,6 +601,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </Proof>
             ) : null}
           </div>
+          {/* A hand with a mod: what the raiser asks of an answer, read before the first word. */}
+          {rule ? <GuardChecks rule={rule} /> : null}
           {/* The giver's own words, typed as one thing as a Hand's are on /raise (raise/parts.tsx,
               Poster): the first line goes at once with the Give, the details under it wait for the
               asker's reply. One line under the block says both, so no hint stands between the two. */}

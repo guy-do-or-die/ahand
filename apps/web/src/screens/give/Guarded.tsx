@@ -1,4 +1,4 @@
-import type { CardField, CheckLine, PublicRule, SlotId, SlotTemplate } from "@ahand/sdk";
+import type { CardField, CheckLine, PublicRule, SlotId } from "@ahand/sdk";
 
 import { t } from "../../i18n";
 import { TID } from "../../testids";
@@ -6,9 +6,35 @@ import { Proof } from "../../ui";
 import { MAX_SLOT_CHARS, pinnedLine, shownLines } from "./flow";
 
 /**
+ * What a hand with a mod asks of an answer, before the helper writes a word: the raiser's checks in
+ * the raiser's own words, the contact when code looks for one, and one line saying the raiser learns
+ * only whether the answer meets them before the thanks.
+ */
+export function GuardChecks({ rule }: { rule: PublicRule }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid={TID.give.guardChecks}>
+      <h2 className="ah-field__label m-0">{t("give.guard.checks")}</h2>
+      <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
+        {rule.checks.map((check) => (
+          <li key={check.id} className="m-0" data-testid={TID.give.guardCheck} data-value={check.id}>
+            {check.text}
+          </li>
+        ))}
+        {rule.contact ? (
+          <li className="m-0" data-testid={TID.give.guardCheck} data-value="contact">
+            {t("give.guard.checks.contact")}
+          </li>
+        ) : null}
+      </ol>
+      <p className="ah-label m-0">{t("give.guard.checks.line")}</p>
+    </div>
+  );
+}
+
+/**
  * A guarded Hand's part of the answer (a Hand with a mod), under the helper's words: one field per
- * hidden-fact slot, then what the asker sees before paying, field by field. Nothing beyond that
- * list reaches the asker until the thanks.
+ * control question, labelled with the raiser's own question, then what the raiser sees before
+ * paying, field by field. Nothing beyond that list reaches the raiser until the thanks.
  */
 export function GuardedAnswer({
   rule,
@@ -32,10 +58,10 @@ export function GuardedAnswer({
 }) {
   return (
     <div className="flex flex-col gap-5">
-      {rule.slots.map(({ id, template }) => (
+      {rule.slots.map(({ id, label }) => (
         <div key={id} className="ah-field" data-testid={TID.give.guardSlot} data-value={id}>
           <label htmlFor={`give-guard-${id}`} className="ah-field__label">
-            {t(`give.guard.slot.${template satisfies SlotTemplate}`)}
+            {label}
           </label>
           <input
             id={`give-guard-${id}`}
@@ -56,8 +82,8 @@ export function GuardedAnswer({
         <p className="ah-label m-0">{t("give.guard.card")}</p>
         <ul className="ah-label m-0 flex list-disc flex-col gap-1 pl-5">
           {fields.map((field) => (
-            <li key={typeof field === "string" ? field : field.publicItem.id}>
-              {typeof field === "string" ? t(`give.guard.card.${field}`) : t("give.guard.card.publicItem", { item: t(`give.guard.public.${field.publicItem.template}`) })}
+            <li key={typeof field === "string" ? field : field.check.id}>
+              {typeof field === "string" ? t(`give.guard.card.${field}`) : t("give.guard.card.check", { n: Number(field.check.id.slice(1)) })}
             </li>
           ))}
         </ul>
