@@ -59,6 +59,8 @@ export interface EngineHand {
   mod(input: AnswerInput): Promise<Card | { drop: "junk" }>;
   /** The model's receipt id for an answer it checked: never on a card, it goes to R with the reveal. */
   receiptOf?(giveHash: Hex): string | undefined;
+  /** A revision replaced the answer `giveHash`: its wrong guess no longer counts; whether it was one (revise.ts). */
+  forget?(giveHash: Hex): boolean;
 }
 
 export interface Engine {
@@ -147,6 +149,7 @@ export function coreEngine(o: {
         mode: () => j.mode,
         mod: (a) => j.checkAnswer(a),
         receiptOf: (giveHash) => j.receiptOf(giveHash),
+        forget: (giveHash) => j.forget(giveHash),
       };
     },
     cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),

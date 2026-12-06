@@ -65,17 +65,33 @@ export class GuessLedger {
   private bySlot = new Map<string, number>();
   constructor(private readonly slots: readonly CompiledSlot[]) {}
 
-  /** Record one checked answer; returns the wrong answers that came before it. */
-  record(check: FieldsCheck, _fields?: Readonly<Partial<Record<string, string>>>): number {
+  /** The slots each wrong answer had wrong, by the key `record` was given: what `forget` takes back. */
+  private byKey = new Map<string, string[]>();
+
+  /** Record one checked answer; returns the wrong answers that came before it. `key`: the answer's, for `forget`. */
+  record(check: FieldsCheck, _fields?: Readonly<Partial<Record<string, string>>>, key?: string): number {
     const before = this.wrong;
-    let any = false;
+    const wrong: string[] = [];
     for (const s of this.slots) {
       if (check.perSlot[s.id] !== "wrong") continue;
       this.bySlot.set(s.id, (this.bySlot.get(s.id) ?? 0) + 1);
-      any = true;
+      wrong.push(s.id);
     }
-    if (any) this.wrong++;
+    if (wrong.length) {
+      this.wrong++;
+      if (key !== undefined) this.byKey.set(key, wrong);
+    }
     return before;
+  }
+
+  /** Takes back the wrong answer recorded under `key` (one a revision replaced); whether there was one. */
+  forget(key: string): boolean {
+    const wrong = this.byKey.get(key);
+    if (!wrong) return false;
+    this.byKey.delete(key);
+    this.wrong--;
+    for (const id of wrong) this.bySlot.set(id, (this.bySlot.get(id) ?? 1) - 1);
+    return true;
   }
 
   /** Wrong answers so far, all slots. */

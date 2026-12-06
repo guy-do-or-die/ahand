@@ -468,6 +468,11 @@ export class HandMod {
     return this.ledger.wrongGuesses;
   }
 
+  /** A revision replaced the answer `giveHash`: its wrong guess, if it was one, no longer counts (revise.ts). */
+  forget(giveHash: string): boolean {
+    return this.ledger.forget(giveHash.toLowerCase());
+  }
+
   /**
    * S7 fields, S8 junk, S9 budget, S10 redaction and the model, the verdict, the card and its L4
    * check. `committed` is the S5 result (default true: the service drops a failed S5 before Held).
@@ -475,7 +480,7 @@ export class HandMod {
    */
   async checkAnswer(a: { text: string; fields: HiddenFields; giveHash: Hex; hops: number; seq: number; copies: number; committed?: boolean }): Promise<Card | { drop: "junk" }> {
     const fields = checkFields(this.slots, a.fields);
-    const wrongGuessesBefore = this.ledger.record(fields, a.fields);
+    const wrongGuessesBefore = this.ledger.record(fields, a.fields, a.giveHash.toLowerCase());
     if (isJunk(a.text, a.fields as Record<string, string>)) return { drop: "junk" };
     const code = codeFacts(a.text, a.fields);
     const input = { committed: a.committed ?? true, fields: fields.outcome, code, shape: this.shape };
