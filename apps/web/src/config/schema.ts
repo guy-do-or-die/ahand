@@ -228,8 +228,11 @@ export interface GuardConfig {
    * is refused.
    */
   endpoints: string[];
-  /** The PCCS `@phala/dcap-qvl` fetches a quote's collateral from: "https://pccs.phala.network". */
-  pccs: string;
+  /**
+   * Where `@phala/dcap-qvl` fetches a quote's collateral, tried in order (@ahand/sdk
+   * `verifyWithCollateral`): Phala's PCCS, then Intel's PCS when it fails or is slow.
+   */
+  pccs: string[];
 }
 
 /**

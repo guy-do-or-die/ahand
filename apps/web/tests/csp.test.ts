@@ -113,6 +113,7 @@ describe("guarded Hands in the CSP", () => {
       const connect = connectOf(appCsp(cspSourcesOf(base), delivery));
       expect(connect).toContain("https://*.dstack-pha1-prod5.phala.network");
       expect(connect).toContain("https://pccs.phala.network");
+      expect(connect).toContain("https://api.trustedservices.intel.com");
       expect(connect).toContain("https://ethereum-rpc.publicnode.com");
       expect(connect.join(" ")).not.toMatch(/ethereum-sepolia|tenderly/);
     }
@@ -127,6 +128,7 @@ describe("guarded Hands in the CSP", () => {
       "https://ethereum-rpc.publicnode.com",
       ...config.guard.endpoints,
       "https://pccs.phala.network",
+      "https://api.trustedservices.intel.com",
     ]);
     const connect = connectOf(appCsp(cspSourcesOf(config)));
     for (const source of guardSourcesOf(config.guard)) expect(connect).toContain(source);
@@ -138,7 +140,7 @@ describe("guarded Hands in the CSP", () => {
   });
 
   test("a guard whose records the build fixes (pinned, no ens) names no Sepolia RPC, and nothing for the pinned endpoint beyond its gateway", () => {
-    expect(guardSourcesOf(pinned)).toEqual(["https://ethereum-rpc.publicnode.com", ...pinned.endpoints, "https://pccs.phala.network"]);
+    expect(guardSourcesOf(pinned)).toEqual(["https://ethereum-rpc.publicnode.com", ...pinned.endpoints, "https://pccs.phala.network", "https://api.trustedservices.intel.com"]);
     const connect = connectOf(appCsp(cspSourcesOf(fixed)));
     for (const source of guardSourcesOf(pinned)) expect(connect).toContain(source);
     for (const rpc of guard.ens.rpcUrls as string[]) expect(connect.some((source) => sourceAllows(source, rpc))).toBe(false);
@@ -148,7 +150,7 @@ describe("guarded Hands in the CSP", () => {
     // Exactly the named guard's policy without its two Sepolia RPCs.
     expect(connect).toEqual(connectOf(appCsp(cspSourcesOf(config))).filter((source) => !(guard.ens.rpcUrls as string[]).includes(source)));
     // The mainnet RPC is the rule's that names a person by an ENS name: without it only the mod and the PCCS are left.
-    expect(guardSourcesOf({ ...pinned, mainnet: undefined })).toEqual([...pinned.endpoints, "https://pccs.phala.network"]);
+    expect(guardSourcesOf({ ...pinned, mainnet: undefined })).toEqual([...pinned.endpoints, "https://pccs.phala.network", "https://api.trustedservices.intel.com"]);
   });
 
   test("never Phala's model gateway (ACI): no source of any page lets it be reached from the browser", () => {

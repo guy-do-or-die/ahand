@@ -82,7 +82,7 @@ const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$/;
 
 /**
  * `guard`: the mod's name, its records (`ens`, the RPCs the name resolves on, or `pinned`, the
- * records themselves), where it answers, and Phala's PCCS.
+ * records themselves), where it answers, and where its quote's collateral comes from, in order.
  */
 function guardOf(value: unknown, local: boolean): GuardConfig {
   const g = object(value, "guard");
@@ -99,6 +99,11 @@ function guardOf(value: unknown, local: boolean): GuardConfig {
     const urls = list(v, at, (item, itemAt) => url(item, itemAt, local ? ["http:", "https:"] : ["https:"]));
     if (urls.length === 0) throw new ConfigError(`${at} must name at least one RPC`);
     return urls;
+  };
+  const collateral = () => {
+    const origins = list(g.pccs, "guard.pccs", (item, at) => new URL(url(item, at, ["https:"])).origin);
+    if (origins.length === 0) throw new ConfigError("guard.pccs must name at least one collateral service");
+    return origins;
   };
   const endpoints = list(g.endpoints, "guard.endpoints", (item, at) => {
     const source = string(item, at);
@@ -129,7 +134,7 @@ function guardOf(value: unknown, local: boolean): GuardConfig {
     ...(given(g.ens) ? { ens: ensOf() } : { pinned: pinnedOf() }),
     ...(g.mainnet === undefined || g.mainnet === null ? {} : { mainnet: { rpcUrls: rpcs(object(g.mainnet, "guard.mainnet").rpcUrls, "guard.mainnet.rpcUrls") } }),
     endpoints,
-    pccs: new URL(url(g.pccs, "guard.pccs", ["https:"])).origin,
+    pccs: collateral(),
   };
 }
 

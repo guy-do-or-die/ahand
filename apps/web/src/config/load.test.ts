@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 import { usdcOf } from "@ahand/abi";
-import { ENS_CHAIN_ID, MOD_NAME, endpointAllowed } from "@ahand/sdk";
+import { COLLATERAL_SOURCES, ENS_CHAIN_ID, MOD_NAME, endpointAllowed } from "@ahand/sdk";
 import { getContractAddress, type Hex } from "viem";
 
 import { ConfigError, parseConfig } from "./load";
@@ -238,7 +238,7 @@ describe("guarded Hands (guard)", () => {
     expect(parseConfig(example).guard).toBeUndefined();
   });
 
-  test("a guard that reads the mod's name: Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways and Phala's PCCS", () => {
+  test("a guard that reads the mod's name: Ethereum Sepolia with two RPCs, a mainnet RPC, Phala gateways, and Phala's PCCS then Intel's PCS", () => {
     const parsed = parseConfig(withGuard({})).guard!;
     expect(parsed.mod).toBe(MOD_NAME);
     expect(parsed.ens?.chainId).toBe(ENS_CHAIN_ID);
@@ -247,7 +247,15 @@ describe("guarded Hands (guard)", () => {
     expect(new Set(parsed.ens?.rpcUrls.map((url) => new URL(url).host)).size).toBe(2);
     expect(parsed.mainnet?.rpcUrls.length).toBe(1);
     for (const endpoint of parsed.endpoints) expect(endpoint).toMatch(/^https:\/\/\*\.dstack-[a-z0-9-]+\.phala\.network$/);
-    expect(parsed.pccs).toBe("https://pccs.phala.network");
+    // the order the collateral is fetched in: Phala's PCCS, then Intel's PCS when it fails or is slow
+    expect(parsed.pccs).toEqual(["https://pccs.phala.network", "https://api.trustedservices.intel.com"]);
+  });
+
+  test("both public configurations fetch collateral from Phala's PCCS first and Intel's PCS after, as the SDK does", () => {
+    for (const file of ["base-sepolia.json", "ethereum-sepolia.json"]) {
+      const site = JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"));
+      expect(parseConfig(site).guard?.pccs).toEqual([...COLLATERAL_SOURCES]);
+    }
   });
 
   test("the mod and its chain are the ones the SDK pins, and nothing else", () => {
@@ -307,7 +315,9 @@ describe("guarded Hands (guard)", () => {
     expect(() => parseConfig(withGuard({ endpoints: [] }))).toThrow(/guard.endpoints must name/);
     const stand = { ...on(LOCAL_CHAIN_ID, true), guard: { ...guard, ens: { chainId: ENS_CHAIN_ID, rpcUrls: ["http://127.0.0.1:18546"] }, endpoints: ["http://127.0.0.1:18590"] } };
     expect(parseConfig(stand).guard?.endpoints).toEqual(["http://127.0.0.1:18590"]);
-    expect(() => parseConfig(withGuard({ pccs: "http://pccs.phala.network" }))).toThrow(/guard.pccs/);
+    expect(() => parseConfig(withGuard({ pccs: ["http://pccs.phala.network"] }))).toThrow(/guard.pccs\[0\]/);
+    expect(() => parseConfig(withGuard({ pccs: "https://pccs.phala.network" }))).toThrow(/guard.pccs must be a list/);
+    expect(() => parseConfig(withGuard({ pccs: [] }))).toThrow(/guard.pccs must name at least one/);
   });
 });
 

@@ -150,7 +150,7 @@ describe("configuration and stand.json", () => {
     const factory = "0x6f00000000000000000000000000000000000001";
     const guarded = configOf(DEPLOYMENT, ports, "http://127.0.0.1:18390", { guard: { factory, jId: STAND_JID } });
     const mod = `http://127.0.0.1:${ports.chain + 5}`;
-    expect(guarded.guard).toEqual({ mod: "mod.ahand.eth", pinned: { factory, endpoint: mod, jId: STAND_JID }, endpoints: [mod], pccs: "https://pccs.phala.network" });
+    expect(guarded.guard).toEqual({ mod: "mod.ahand.eth", pinned: { factory, endpoint: mod, jId: STAND_JID }, endpoints: [mod], pccs: ["https://pccs.phala.network", "https://api.trustedservices.intel.com"] });
     const parsed = parseConfig(guarded).guard!;
     expect("ens" in parsed).toBe(false);
     expect(parsed.pinned).toEqual({ factory, endpoint: mod, jId: STAND_JID });

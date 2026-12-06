@@ -229,7 +229,7 @@ export function configOf(
             mod: MOD_NAME,
             pinned: { factory: options.guard.factory, endpoint: mod, jId: options.guard.jId },
             endpoints: [mod],
-            pccs: "https://pccs.phala.network",
+            pccs: ["https://pccs.phala.network", "https://api.trustedservices.intel.com"],
           },
         }
       : {}),

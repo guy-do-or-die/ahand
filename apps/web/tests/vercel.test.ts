@@ -234,12 +234,12 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
       pinned: { factory: "0x6f00000000000000000000000000000000000001", endpoint: "https://0123456789abcdef0123456789abcdef01234567-8090.dstack-pha-prod7.phala.network", jId: "0x1d00000000000000000000000000000000000001" },
       mainnet: { rpcUrls: ["https://ethereum-rpc.publicnode.com"] },
       endpoints: ["https://*.dstack-pha-prod7.phala.network"],
-      pccs: "https://pccs.phala.network",
+      pccs: ["https://pccs.phala.network", "https://api.trustedservices.intel.com"],
     };
     const on = vercelJson({ ...bare, guard: pinned }, exit);
     for (const source of pages) {
       const connect = cspOf(on, source).split("; ").find((directive) => directive.startsWith("connect-src "))!.split(" ").slice(1);
-      for (const named of ["https://ethereum-rpc.publicnode.com", "https://*.dstack-pha-prod7.phala.network", "https://pccs.phala.network"]) expect(connect).toContain(named);
+      for (const named of ["https://ethereum-rpc.publicnode.com", "https://*.dstack-pha-prod7.phala.network", "https://pccs.phala.network", "https://api.trustedservices.intel.com"]) expect(connect).toContain(named);
       // The pinned endpoint is reached through the gateway's source, and no Sepolia RPC is named: the build reads no name.
       expect(connect).not.toContain(pinned.pinned.endpoint);
       expect(connect.filter((named) => /sepolia/.test(named) && !config.chain.rpcUrls.includes(named))).toEqual([]);

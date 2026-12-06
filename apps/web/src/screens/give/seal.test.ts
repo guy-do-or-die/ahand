@@ -25,7 +25,7 @@ describe("the mod's records a build pins", () => {
     endpoint: "https://0123456789abcdef0123456789abcdef01234567-8080.dstack-pha1-prod5.phala.network",
     jId: "0x1d00000000000000000000000000000000000001",
   } as const;
-  const guard = { mod: "mod.ahand.eth", endpoints: ["https://*.dstack-pha1-prod5.phala.network"], pccs: "https://pccs.phala.network" };
+  const guard = { mod: "mod.ahand.eth", endpoints: ["https://*.dstack-pha1-prod5.phala.network"], pccs: ["https://pccs.phala.network", "https://api.trustedservices.intel.com"] };
 
   test("are Core, the configuration's USDC, J_id, the endpoint and the factory on the build's own chain", () => {
     const config = parseConfig({ ...sepolia, guard: { ...guard, pinned } });

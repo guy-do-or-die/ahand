@@ -24,7 +24,7 @@ import type { ViewConfig } from "./config.ts";
  *
  * With `guard` (guarded Hands) the app's pages also name what a helper's check reaches, as the
  * app's csp.ts `guardSourcesOf` writes it: the mod's ENS RPCs when the build reads its name, its
- * Phala gateway, Phala's PCCS.
+ * Phala gateway, Phala's PCCS and Intel's PCS.
  */
 
 /** What logging in through Privy needs beyond the app's own policy (the app's CSP holds the same sources). */
