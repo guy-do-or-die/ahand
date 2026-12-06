@@ -30,8 +30,10 @@ inference with a verified receipt; a whole set costs about $0.26.
 
 ## Where it is weak
 
-- Judgment requests and finding a specific person rank worst: what makes a good answer there is
-  least checkable from the words.
+- On set 3, finding a specific person ranks at chance (46%): there the mod holds back by design
+  any answer that tells where someone other than its writer is now, so good answers are not
+  thanked through it. Making a text or a file is next weakest (70%). Eleven of the sixteen kinds
+  rank above 90%.
 - Checks say whether an answer fits the request, not whether it is true: a confident, specific,
   wrong answer can meet every check (4.4% above). The control question, compared by code, is what
   stops a guesser; the raiser's thanks is still the payment.
