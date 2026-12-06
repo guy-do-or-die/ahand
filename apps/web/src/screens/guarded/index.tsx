@@ -262,7 +262,8 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
   const mine = picking.state !== "idle" && picking.giveHash === card.giveHash;
   const busy = picking.state === "asking";
   return (
-    <div className="flex flex-col gap-2 pt-2">
+    // Room above the swipe, as under an answer in My hands: the hand rises out of the button into it.
+    <div className="flex flex-col gap-3 pt-4">
       {picking.state === "sent" && mine ? (
         <p className="m-0 font-semibold" role="status" data-testid={GTID.picked}>
           {t("guarded.picked")}
