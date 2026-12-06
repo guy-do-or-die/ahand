@@ -5,7 +5,7 @@
 #   [HAND_NAMES=<reader>] bash script/deploy-guard.sh <rpc-url> [forge script arguments, e.g. --account <name> --sender <address>]
 #
 # Environment: HAND_NAMES (required off the local chain and Base Sepolia: a reader, or the zero
-# address for none; unset on Base Sepolia: no name reader, the record's "names" the zero address),
+# address for none; unset on those two: no name reader, the record's "names" the zero address),
 # GUARD_CORE, GUARD_USDC as DeployGuard.s.sol reads them;
 # FOUNDRY_BIN (default ~/.foundry/bin). Needs bash, cast and jq.
 # Off the local chain it adds --skip-simulation --slow, as script/deploy.sh does: forge's simulation

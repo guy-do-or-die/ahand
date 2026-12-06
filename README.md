@@ -98,8 +98,13 @@ The records: [`84532.json`](contracts/deployments/84532.json),
 
 ### Names
 
-The ENSv2 code is in the tree and off: the per-Hand name spawner (`periphery/`), the guard's name
-reader (`ENSv2HandNameReader`), the SDK's readers and the mod's writer. The money lives on Base and
+Per-Hand ENSv2 names were built during the weekend and are off. Their contracts, which nothing
+deployed uses, were then taken out of the tree and stand in the branch's history, last at
+[`1936ed42`](https://github.com/guy-do-or-die/ahand/tree/1936ed42): the spawner of one name per guarded Hand
+([`periphery/src/AHandSpawner.sol`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/periphery/src/AHandSpawner.sol)) and the guard's name reader
+([`ENSv2HandNameReader`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/contracts/src/guard/ENSv2HandNameReader.sol)), with their tests. The
+SDK's readers and the mod's writer are in the tree, off, and the guard keeps its slot for a name
+reader, empty on Base Sepolia. The money lives on Base and
 ENSv2 on Ethereum, and a guard on one chain cannot read a name on the other, so a name would add no
 security: the quote and the build's pins are what make the mod trustworthy. Names would serve
 discovery, letting any wallet or agent find the mod and its records, never authority. The guard
@@ -116,7 +121,7 @@ read only, among decoys; only an answer the person confirmed is awarded.
 | aHand as it stood before the hackathon: Core, the SDK, the app, the site | up to `bdd6de08` (3 Dec 16:29 UTC), tag `pre-agentic-markets` | no |
 | Registering `ahand.eth` on ENSv2 Sepolia, inside the window | `c57f12b7` (author date 3 Dec 21:39 UTC; its hash changed when the branch was rebased) and `7f5021a3` | yes |
 | Work on the site inside the window, before aHand mod: bare addresses under `/h/`, paths without the site's chain, the site's own card | [`bdd6de08...0f4129e3`](https://github.com/guy-do-or-die/ahand/compare/bdd6de08...0f4129e3): `07f956ed`, `a3bd2b60`, `287ffb52`, `1d1ac187`, `0cb1e0fc`, `d95ee1f0`, `0f4129e3`, all 4 Dec | no |
-| This submission: the guard, the mod, the names (built, off), the guarded raise and give, the demo | [`0f4129e3...am`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...am) | yes |
+| This submission: the guard, the mod, the names (built, off, their contracts in the history at `1936ed42`), the guarded raise and give, the demo | [`0f4129e3...am`](https://github.com/guy-do-or-die/ahand/compare/0f4129e3...am) | yes |
 
 Parallel sessions worked on their own branches; their commits were replayed one by one onto `am`
 as a linear history, so each step is its own commit. How AI was used, in building it and inside
@@ -144,13 +149,13 @@ The quote is what makes the mod trustworthy; the site's build says which mod a h
 
 ### Where it is in the tree
 
-- The guard, one clone per raiser, and its ENS name reader (unused here): `contracts/src/guard/`.
+- The guard, one clone per raiser: `contracts/src/guard/`.
 - The mod, its service and its core: `apps/mod`; its HTTP interface: `apps/mod/src/api.ts`; the
   compose writer and the measuring script: `apps/mod/scripts/`.
 - The helper's check before sealing: `packages/sdk/src/guard.ts`, the quote's part in
   `packages/sdk/src/quote.ts`.
-- ENS names and record keys, off: `packages/sdk/src/guard-names.ts`; the per-Hand name spawner:
-  `periphery/`.
+- ENS names and record keys, off: `packages/sdk/src/guard-names.ts`; the script that registered
+  `ahand.eth` on ENSv2 Sepolia: `periphery/`.
 - The demo scripts: `tools/mod/` ([what each shows](tools/mod/README.md)).
 
 ### Honest limits
