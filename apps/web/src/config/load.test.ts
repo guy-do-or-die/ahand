@@ -157,11 +157,11 @@ describe("sign-in through Privy", () => {
     expect(() => parseConfig(elsewhere)).toThrow(/no EntryPoint and paymaster for chain 1$/);
   });
 
-  test("an app id is letters and digits only, and a local chain cannot have Privy", () => {
+  test("an app id is letters and digits only, and a local chain may have Privy (a stand brought up with --privy-port)", () => {
     expect(() => parseConfig({ ...sepolia, privy: { appId: "x" } })).toThrow(/privy.appId/);
     expect(() => parseConfig({ ...sepolia, privy: { appId: "clt69jwp204btq1o3q72cupji\"; script-src *" } })).toThrow(/privy.appId/);
     expect(() => parseConfig({ ...sepolia, privy: {} })).toThrow(/privy.appId must be a string/);
-    expect(() => parseConfig({ ...example, privy: { appId: "clt69jwp204btq1o3q72cupji" } })).toThrow(/privy belongs to a public network/);
+    expect(parseConfig({ ...example, privy: { appId: "clt69jwp204btq1o3q72cupji" } }).privy?.appId).toBe("clt69jwp204btq1o3q72cupji");
   });
 });
 

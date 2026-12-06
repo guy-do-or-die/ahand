@@ -251,7 +251,6 @@ export function parseConfig(input: unknown): AppConfig {
 
   const localProblem = localChainProblem(config.chain);
   if (localProblem) throw new ConfigError(localProblem);
-  if (config.privy && config.chain.local) throw new ConfigError("privy belongs to a public network: Privy's wallets cannot reach a local chain");
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
   if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
   if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
