@@ -905,8 +905,10 @@ function Done({
   onImprove?: (() => void) | undefined;
 }) {
   const { result } = phase;
-  // A guarded answer the mod holds: its own card, read with the answer's chat key.
-  const hint = useHint(phase.guarded?.held === "held" ? phase.guarded.mod : undefined, phase.chatKey, result.giveHash);
+  // A guarded answer the mod holds: its own card, read with the answer's chat key. A Hand with a
+  // control question shows no writer a card (the mod says not found), so none is asked for.
+  const hintable = phase.guarded?.held === "held" && !(rule && slotsOf(rule).length > 0);
+  const hint = useHint(hintable ? phase.guarded?.mod : undefined, phase.chatKey, result.giveHash);
   const entry = useEntry(phase.entryKey);
   const delivery = deliveryState(inbox, relayCount(), entry);
   const [showQr, setShowQr] = useState(false);

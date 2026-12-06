@@ -6,8 +6,8 @@
  * it without any new secret.
  *
  * A key's second answer to the same Hand takes the place of its first. The first leaves the
- * raiser's cards, the Pick and the award, its wrong guess (if it was one) no longer counts, and it
- * is no copy target. The revision is held, checked and ranked as any answer is, by its own arrival:
+ * raiser's cards, the Pick and the award and is no copy target, but its wrong guess (if it was one)
+ * still counts toward the award's five. The revision is held, checked and ranked as any answer is, by its own arrival:
  * revising never moves an answer up the line. A key's third answer is refused and counted in the
  * public `dropped.revision`.
  */
@@ -46,8 +46,7 @@ export function revisionOf(h: ServedHand, replyTo: Hex): Answer | undefined | "r
 
 /**
  * Right after `answer` is held: notes a key's first answer, or puts a revision in the place of the
- * first. The wrong guess is taken back on the Hand's judging chain, after every answer before the
- * revision was checked, and the cards that counted it count it no more.
+ * first, and refreshes the raiser's cards.
  */
 export function noteHeld(mod: Mod, h: ServedHand, answer: Answer, revises: Answer | undefined): void {
   const helpers = helpersOf(h);
