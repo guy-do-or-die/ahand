@@ -70,8 +70,9 @@ ends in a refund: that is the price of a new image never reading old answers.
    any hidden fact is compared, so it leaks nothing.
 4. **Check.** The cheap stages first, the model last (the sieve, below). Code decides the hidden
    fields and the contact; the model reports each check as met, not met or unclear.
-5. **Cards.** The raiser reads the top three checked cards, most checks met first, "N more did not
-   pass" and "M cannot be checked", sealed to R and signed by K.
+5. **Cards.** As in any Hand, the raiser sees every answer, here as a card with the mod's marks:
+   checked cards first, most checks met first, then those that cannot be checked, then those that
+   did not pass, each with its reason, sealed to R and signed by K. The raiser may thank any of them.
 6. **Pick.** The raiser signs the EIP-712 `Pick(handId, giveHash, cardsHash)`. The mod relays
    `G.thankPicked`, with the route and Give only it holds. One transaction pays the helper and
    everyone on the route.
@@ -356,9 +357,9 @@ Cheap first, the model last. Public counters never depend on hidden values.
 | S9 | budget per Hand (5% of the reward, at least $0.25 and at most $1, a quarter of it an hour) and a daily ceiling; past it, code only |
 | S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right and in which code found no instruction |
 
-The verdict is a pure function, first rule wins. **Fails** (counted, never shown): no commitment, any
-field wrong, fields half filled, and the code's instruction detector on an answer without every
-field right. **Cannot be checked** (shown with its reason, never awarded): every field not given,
+The verdict is a pure function, first rule wins. **Fails** (shown with its reason, never awarded):
+no commitment, any field wrong, fields half filled, and the code's instruction detector on an
+answer without every field right. A failed card says which, never the value given. **Cannot be checked** (shown with its reason, never awarded): every field not given,
 the model asked and giving no valid answer, no model answering (the day's budget spent: code only),
 instructions to the mod, by the detector or the model, in an answer with every field right, and, on
 a rule that seeks a person, an answer that tells where a private person other than the writer is
@@ -386,13 +387,17 @@ A card is that fixed vector and counters, and nothing else: the verdict (checked
 or fail), each check's result by id and the count met,
 the contact found or not (if the rule asks), the hidden facts right or not (if it has them), who
 speaks (the person, a relation, an unnamed source, no claim), a reason on a card that cannot be
-checked (another person's whereabouts among them), hops (people who passed the link on, the mod's own first pass not counted), copies, wrong
+checked or failed (another person's whereabouts among them), hops (people who passed the link on, the mod's own first pass not counted), copies, wrong
 guesses before it, order of arrival, code or model. Each check has three states, the contact and the
 facts two each, who speaks four; the SDK's `disclosureBits` bounds what one card can tell, 14 bits
 at most for the largest rule, and the mod counts the exact number by enumerating its verdict
 function (`apps/mod/src/leak.ts`). The ranking: checked cards first, more checks met first, then the
-contact, then who speaks, then arrival. Every word comes from a phrase table; a self-check refuses a card holding any
-token of the answer or any field outside the rule's vector. The model's receipt id is a string from
+contact, then who speaks, then arrival; then the cards that cannot be checked, then the fails, each
+by arrival. The raiser gets every held answer's card in that one list (up to 32, as many as fit the
+body's fixed size; the rest counted), and `cardsHash` covers the list as sent, so a Pick may name
+any card in it, a fail too. Only the Award asks more: a checked card with every check met and the
+hidden facts right. Every word comes from a phrase table; a self-check refuses a card, a fail too,
+holding any token of the answer or any field outside the rule's vector. The model's receipt id is a string from
 the model's gateway, which reads the text, so it is never on a card: it goes to the raiser with the
 reveal.
 
