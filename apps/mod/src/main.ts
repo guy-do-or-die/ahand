@@ -56,7 +56,7 @@ import { listen, openWrap, type Arrived } from "./nostr.ts";
 import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
 import { PersonCheck, withConsent } from "./ensname.ts";
-import { isJunk } from "./sieve.ts";
+import { isJunk, LIMITS as SIEVE_LIMITS } from "./sieve.ts";
 import { aciTransport, Budget, MODELS, type Transport } from "./model.ts";
 import { stubTransport } from "./stub.ts";
 import { Tee, type Mode } from "./tee.ts";
@@ -65,11 +65,11 @@ import { watchPaid } from "./award.ts";
 /* ------------------------------------------------------------------ limits */
 
 /**
- * S0 (READER.md §7.4): wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps, kind 1059.
+ * S0 (READER.md §7.4, sieve.ts `LIMITS`): wrap ≤ 24 KiB, text ≤ 4 KiB, a field ≤ 32 characters, ≤ 8 route steps, kind 1059.
  * A Hand keeps at most `perHand` answers and give links: past that a wrap is dropped as over size,
  * so a flood of answers cannot grow the mod's memory without end.
  */
-export const LIMITS = { wrapBytes: 8 * 1024, textBytes: 4 * 1024, fieldChars: 32, routeHops: 8, wrapKind: 1059, perHand: 2_000 } as const;
+export const LIMITS = { ...SIEVE_LIMITS, perHand: 2_000 } as const;
 
 /** A short fixed-size key for a set that only answers "seen before?". */
 function digest(data: string | Uint8Array): string {
@@ -436,7 +436,7 @@ export function guardedGive(value: unknown): GuardedGive | undefined {
   const h = e.hand;
   if (!h || typeof h !== "object" || !Number.isSafeInteger(h.chainId) || typeof h.core !== "string" || !isAddress(h.core)) return undefined;
   if (typeof h.handId !== "string" || !/^[0-9]{1,78}$/.test(h.handId)) return undefined;
-  if (typeof e.giveLink !== "string" || e.giveLink.length === 0 || e.giveLink.length > 4096) return undefined;
+  if (typeof e.giveLink !== "string" || e.giveLink.length === 0 || e.giveLink.length > LIMITS.giveLinkChars) return undefined;
   if (typeof e.text !== "string") return undefined;
   if (typeof e.salt !== "string" || !HEX32.test(e.salt)) return undefined;
   if (typeof e.replyTo !== "string" || !HEX32.test(e.replyTo)) return undefined;

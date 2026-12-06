@@ -296,7 +296,7 @@ Cheap first, the model last. Public counters never depend on hidden values.
 
 | Stage | Rule |
 |---|---|
-| S0 | wrap ≤ 8 KB, text ≤ 4 KB, a field ≤ 32 characters, ≤ 8 route steps |
+| S0 | wrap ≤ 24 KiB, text ≤ 4 KiB, a field ≤ 32 characters, ≤ 8 route steps |
 | S1 | open the NIP-17 wrap |
 | S2 | the give is for this Hand, the rule is accepted, the chain's block is before the deadline |
 | S3 | byte-identical give link: keep the first |

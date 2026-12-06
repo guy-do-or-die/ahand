@@ -23,7 +23,7 @@ const SEAL_KIND = 13;
 const RUMOR_KIND = 14;
 /** NIP-59 back-dates wraps by up to two days. */
 const BACKDATE = 2 * 24 * 60 * 60;
-/** Larger frames are dropped before parsing: S0 allows 8 KB, this only keeps a relay from making us parse megabytes. */
+/** Larger frames are dropped before parsing: S0 allows 24 KiB, this only keeps a relay from making us parse megabytes. */
 const MAX_FRAME = 64 * 1024;
 /**
  * How many wrap ids the listener remembers to take each wrap once: the oldest is forgotten past

@@ -22,6 +22,7 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
 import { answerLink, bareGiveLink, confirmWithKey, confirmWithWallet, type AnswerStep, type GiveTyped } from "./answer";
 import { awaitsDelivery, claimAmount, claimText, deliveryState, onAppChain, fromInbox, keyFileOf, MAX_WORDS, shareText, signatureKind, wordsOf } from "./flow";
 import { stillDelivering } from "./waiting";
+import { LIMITS as MOD_LIMITS } from "../../../../../apps/mod/src/sieve";
 
 const SITE = "https://ahand.test";
 const WORDS = "Ask for Rosa at the bakery on Calle 8, she fixes them";
@@ -57,6 +58,10 @@ describe("the words", () => {
     expect(wordsOf("  Café\r\nnext line  ")).toBe("Café\nnext line");
     expect(wordsOf("")).toBe("");
     expect(wordsOf("x".repeat(MAX_WORDS + 50)).length).toBe(MAX_WORDS);
+  });
+  test("at the limit in any script they fit the mod's text limit, so a guarded answer is never dropped for its size", () => {
+    const heaviest = wordsOf("𝔸".repeat(MAX_WORDS + 50));
+    expect(new TextEncoder().encode(heaviest).length).toBeLessThanOrEqual(MOD_LIMITS.textBytes);
   });
   test("share text keeps the address on its own line", () => {
     expect(shareText("I can help.", "https://a.test/#E1")).toBe("I can help.\n\nhttps://a.test/#E1\n");

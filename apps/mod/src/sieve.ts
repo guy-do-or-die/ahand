@@ -3,10 +3,16 @@
 // Signature and fingerprint stages (S1, S4, S5) need keys and chains and live in the service.
 import { createHash } from "node:crypto";
 
-/** S0 limits. */
+/**
+ * S0 limits. The text limit holds the Give screen's 1 000 characters in any script (at most four
+ * bytes each). The wrap limit holds such a text beside the longest give link the mod reads (4 096
+ * characters) and both hidden facts, after the rumor, the seal and the wrap each pad, encrypt and
+ * base64 it (about 20 KiB at worst): at 8 KiB a 1 000-character answer in Cyrillic was dropped unheard.
+ */
 export const LIMITS = {
-  wrapBytes: 8 * 1024,
+  wrapBytes: 24 * 1024,
   textBytes: 4 * 1024,
+  giveLinkChars: 4096,
   fieldChars: 32,
   routeHops: 8,
   wrapKind: 1059,

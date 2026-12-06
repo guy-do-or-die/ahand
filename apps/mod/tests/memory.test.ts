@@ -21,7 +21,7 @@ import {
   type Give,
   type Hand,
 } from "@ahand/sdk";
-import { newChatKey } from "@ahand/deliver";
+import { newChatKey, wrapEnvelope } from "@ahand/deliver";
 import { zeroHash, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
@@ -140,6 +140,45 @@ describe("a Hand's memory", () => {
     expect(stored(mod, h)).toMatchObject({ answers: 0, links: 0, exact: 0, held: 0 });
     expect(h.counts.dropped.route).toBe(20);
   }, 30_000);
+
+  test("an answer at the Give screen's 1 000 characters in Cyrillic with a 1 000-character give link is heard, not dropped for its size", async () => {
+    const { mod, h, give, wrap } = await stand();
+    const cyrillic = (s: string) => Array.from(s.repeat(40)).slice(0, 1000).join("");
+    const url = ("https://maps.example.org/place/" + "abay-avenue-12-almaty/".repeat(60)).slice(0, 1000);
+    const sizes: number[] = [];
+    for (const text of [cyrillic("Это я, Айгерим. Мы жили на Абая 12 до 2015 года. "), cyrillic("Я её сестра, она теперь живёт у моря, пишите мне. "), url]) {
+      expect(Array.from(text).length).toBe(1000);
+      const g = await give(text, { h1: "Барсик" });
+      // the link as a site address, padded to 1 000 characters as a route of many passes makes it
+      const address = `https://ahand.in/h/${"x".repeat(1000 - 20 - g.link.length)}#{link}`;
+      const w = wrap(text, { h1: "Барсик" }, g.link, g.salt, address);
+      expect((w.wrap as unknown as { kind: number }).kind).toBe(1059);
+      sizes.push(new TextEncoder().encode(JSON.stringify(w.wrap)).length);
+      mod.take(w);
+    }
+    // the old 8 KiB dropped the Cyrillic ones unheard
+    expect(sizes[0]).toBeGreaterThan(8 * 1024);
+    expect(sizes[1]).toBeGreaterThan(8 * 1024);
+    await mod.allChecked(h);
+    expect(mod.loose.size).toBe(0);
+    expect(h.counts.dropped.size).toBe(0);
+    expect(stored(mod, h)).toMatchObject({ answers: 3 });
+  }, 30_000);
+
+  test("the heaviest honest answer fits the wrap limit with room: 1 000 four-byte characters, the longest give link and both facts", () => {
+    // the Give screen's MAX_WORDS (apps/web/src/screens/give/flow.ts) at four bytes a character fits the text limit
+    expect(1000 * 4).toBeLessThanOrEqual(LIMITS.textBytes);
+    const chat = newChatKey();
+    const env: GuardedGive = {
+      v: 1, kind: "give", hand: { chainId: CHAIN, core: CORE, handId: "7" },
+      giveLink: "h".repeat(LIMITS.giveLinkChars), text: "𝔸".repeat(1000), fields: { h1: "Ж".repeat(LIMITS.fieldChars), h2: "Ж".repeat(LIMITS.fieldChars) },
+      salt: `0x${"11".repeat(32)}`, replyTo: chat.pub, consent: { sig: `0x${"22".repeat(65)}` },
+    };
+    expect(new TextEncoder().encode(env.text).length).toBeLessThanOrEqual(LIMITS.textBytes);
+    const { wrap: w } = wrapEnvelope(newChatKey().pub, env as Parameters<typeof wrapEnvelope>[1], chat.secret);
+    const bytes = new TextEncoder().encode(JSON.stringify(w)).length;
+    expect(bytes).toBeLessThanOrEqual(LIMITS.wrapBytes - 2 * 1024);
+  });
 
   test("a Hand refunded or expired drops its answers and the Held receipts the mod served for them", async () => {
     for (const state of ["refunded", "expired"]) {
