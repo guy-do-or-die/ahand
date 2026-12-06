@@ -155,6 +155,11 @@ describe("a card's words come from the phrase table only", () => {
     expect(unknownReasons({ ...card, reasons: ["item_not_met_2"] })).toEqual(["item_not_met_2"]);
   });
 
+  test("the mod's own pass, the route's first, is not said as the answer passed on", () => {
+    expect(cardPhrases({ ...card, reasons: [], hops: 1 }, say)).toEqual(["guarded.contact.none"]);
+    expect(cardPhrases({ ...card, reasons: [], hops: 3 }, say)).toEqual(["guarded.contact.none", 'guarded.card.hops({"n":2})']);
+  });
+
   test("an unknown code stays off the calm line", () => {
     const shown = cardPhrases({ ...card, reasons: ["she_lives_in_astana"] }, say);
     expect(shown.join(" ")).not.toContain("astana");

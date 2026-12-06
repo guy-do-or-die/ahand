@@ -58,6 +58,17 @@ function reasonText(code: string, say: Say): string | null | undefined {
 }
 
 /**
+ * The first pass of every guarded Hand's route is the raise's own: it pays the mod its share (the
+ * SDK's MOD_SHARE_BPS), and no person passed the link there.
+ */
+const MOD_HOPS = 1;
+
+/** How many people passed the answer's link on: the card's hops without the mod's own pass. */
+export function passersOf(card: Pick<Card, "hops">): number {
+  return Math.max(0, card.hops - MOD_HOPS);
+}
+
+/**
  * The answer's line after its verdict, in the table's order: why, who, contact, how often it was
  * passed on. Its place in the order of arrival is its name ("Answer 5"); copies, wrong guesses
  * before it and who checked it are the lens's (`lensFacts`).
@@ -69,7 +80,8 @@ export function cardPhrases(card: Card, say: Say): string[] {
     if (text && !parts.includes(text)) parts.push(text);
   }
   parts.push(say(CONTACT_KEYS[card.contact]));
-  if (card.hops > 0) parts.push(say("guarded.card.hops", { n: card.hops }));
+  const passers = passersOf(card);
+  if (passers > 0) parts.push(say("guarded.card.hops", { n: passers }));
   return parts;
 }
 
