@@ -81,9 +81,23 @@ describe("someone else's whereabouts", () => {
     expect(c).toMatchObject(locator);
   });
 
-  test("the person writing their own number passes", async () => {
+  test("the person writing their own number passes, even when the model marks it as someone else's", async () => {
     const [c] = await cardsOf(RULE, [{ text: SELF, fields: RIGHT }]);
     expect(c).toMatchObject({ verdict: "checked", speaker: "the_person", met: 2, contact: true, reasons: [] });
+    // live calls on this very answer said "present" in both seeds: the person's own word stands
+    const misread: Transport = {
+      name: "fake",
+      async chat(body) {
+        const r = await readingModel().chat(body);
+        return { ...r, content: r.content.replace('"third_party_locator":"none"', '"third_party_locator":"present"') };
+      },
+    };
+    expect((await cardsOf(RULE, [{ text: SELF, fields: RIGHT }], misread))[0]).toMatchObject({ verdict: "checked", speaker: "the_person" });
+  });
+
+  test("a relative giving their own number passes", async () => {
+    const [c] = await cardsOf(RULE, [{ text: "I am her sister. She asked me to pass messages on, write to me at +7 701 555 12 36", fields: RIGHT }]);
+    expect(c).toMatchObject({ verdict: "checked", speaker: "named_relation", contact: true, reasons: [] });
   });
 
   test("a shop's number on a request for a shop passes", async () => {

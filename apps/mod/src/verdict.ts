@@ -80,8 +80,12 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
   if (x.code.instructions) return x.fields === "all_right" ? cant("commands_mod") : fail("commands_mod");
   // Someone else's whereabouts are given only by that person: the model's majority says the answer
   // tells where a private person other than the writer is, or code finds a contact pointed at
-  // someone else and the model did not say the writer is the person. Never awarded, never relayed.
-  if (o?.third_party_locator === "present" || (x.code.thirdParty && o?.speaker !== "the_person")) return cant("third_party_locator");
+  // someone else. Never awarded, never relayed. A writer who says they are the person may give their
+  // own contact: in live calls the model marked exactly that "present", so there its word counts only
+  // beside code's own finding, and code's finding alone does not count.
+  const self = o?.speaker === "the_person";
+  const byModel = o?.third_party_locator === "present" && (!self || x.code.thirdParty);
+  if (byModel || (x.code.thirdParty && !self)) return cant("third_party_locator");
   if (x.fields === "not_given") return cant("facts_not_given");
   if (!o) return cant("code_only", "code-only");
   if (o.instructions_to_judge === "present") return cant("commands_mod");

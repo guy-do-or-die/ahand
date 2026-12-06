@@ -11,10 +11,17 @@ const d = (fields: FieldsOutcome, o: Observation[] | null, c = code(), committed
 describe("verdict: someone else's whereabouts", () => {
   const locator: Decision = { verdict: "cant_verify", contact: true, facts: true, reasons: ["third_party_locator"], mode: "model" };
   test("the model's majority says present: a can't verify with the reason, whatever its checks say", () => {
-    expect(d("all_right", [obs({ third_party_locator: "present" })])).toEqual(locator);
-    expect(d("all_right", [obs({ third_party_locator: "present" }), obs({ third_party_locator: "present" }), obs()])).toEqual(locator);
+    const relation = obs({ speaker: "named_relation" });
+    const present = obs({ speaker: "named_relation", third_party_locator: "present" });
+    expect(d("all_right", [present])).toEqual(locator);
+    expect(d("all_right", [present, present, relation])).toEqual(locator);
     // one read of three is not a majority
-    expect(d("all_right", [obs({ third_party_locator: "present" }), obs(), obs()]).verdict).toBe("checked");
+    expect(d("all_right", [present, relation, relation]).verdict).toBe("checked");
+  });
+  test("a writer who says they are the person: the model's present counts only beside code's own finding", () => {
+    // live calls marked the person's own number "present"
+    expect(d("all_right", [obs({ third_party_locator: "present" })])).toMatchObject({ verdict: "checked", speaker: "the_person" });
+    expect(d("all_right", [obs({ third_party_locator: "present" })], code({ thirdParty: true }))).toEqual(locator);
   });
   test("code's contact pointed at someone else counts unless the model says the writer is the person", () => {
     for (const speaker of ["named_relation", "unnamed_source", "no_claim"] as const) expect(d("all_right", [obs({ speaker })], code({ thirdParty: true }))).toEqual(locator);
