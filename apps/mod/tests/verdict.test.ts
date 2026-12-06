@@ -39,6 +39,24 @@ describe("verdict: someone else's whereabouts", () => {
     expect(combine([p, p, obs()], ["c1", "c2"]).third_party_locator).toBe("present");
     expect(combine([p, obs(), obs()], ["c1", "c2"]).third_party_locator).toBe("none");
   });
+  test("on a rule that seeks no person, a seller's, a mechanic's or a tutor's contact is the answer: never a can't verify for it", () => {
+    const provider: CardShape = { ...SHAPE, seeksPerson: false };
+    const present = obs({ speaker: "no_claim", third_party_locator: "present" });
+    expect(d("all_right", [present, present, present], code({ thirdParty: true }), true, provider)).toEqual({
+      verdict: "checked",
+      checks: { c1: "met", c2: "met" },
+      met: 2,
+      contact: true,
+      facts: true,
+      speaker: "no_claim",
+      reasons: [],
+      mode: "model",
+    });
+    // code alone, too: no model, the card is a code only can't verify, never a locator
+    expect(d("all_right", null, code({ thirdParty: true }), true, provider)).toMatchObject({ verdict: "cant_verify", reasons: ["code_only"] });
+    // the person's own contact stays fine on either rule
+    expect(d("all_right", [obs({ third_party_locator: "present" })], code(), true, provider).verdict).toBe("checked");
+  });
 });
 
 describe("verdict: a vector of check results", () => {
@@ -50,7 +68,7 @@ describe("verdict: a vector of check results", () => {
     expect(d("all_right", [obs()], code({ contact: "none" }))).toMatchObject({ verdict: "checked", contact: false, met: 2 });
   });
   test("a rule without a contact or hidden facts: those fields are absent", () => {
-    const shape = { checks: ["c1"] as const, contact: false, slots: 0 };
+    const shape = { checks: ["c1"] as const, contact: false, slots: 0, seeksPerson: true };
     expect(d("all_right", [obs({ checks: { c1: "met" } })], code({ contact: "none" }), true, { ...shape, checks: ["c1"] })).toEqual({
       verdict: "checked",
       checks: { c1: "met" },

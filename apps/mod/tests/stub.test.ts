@@ -33,7 +33,10 @@ describe("the stand-in model", () => {
   });
   test("its gate is the keyword list, said as stub", async () => {
     const t = stubTransport();
-    expect(await runGate({ rule: PUBLIC, transport: t, model: MODELS.stub })).toEqual({ ok: true, by: "stub", usd: 0, charge: 0 });
+    // it reads the request too: "Ищу Айгерим, соседку" seeks a person
+    expect(await runGate({ rule: PUBLIC, transport: t, model: MODELS.stub })).toEqual({ ok: true, by: "stub", seeksPerson: true, usd: 0, charge: 0 });
+    const shop = { ...PUBLIC, question: "Where in Almaty can I get an old film camera repaired?" };
+    expect(await runGate({ rule: shop, transport: t, model: MODELS.stub })).toMatchObject({ ok: true, seeksPerson: false });
     const probe: Rule = { ...RULE, slots: [{ id: "h1", label: "Where does she live now?", kind: "word", value: "Astana", variants: [] }] };
     expect(await runGate({ rule: publicOf(probe), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "fact-probe:h1", by: "stub" });
     const content: Rule = { ...RULE, checks: [...RULE.checks, { id: "c3", text: "The price is under 50 000" }] };

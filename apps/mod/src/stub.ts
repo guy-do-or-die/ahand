@@ -2,7 +2,7 @@
 // no network and no cost, so a stand and the tests run the same path as the real model. It reads
 // only what the real one would: the messages and the schema's name.
 //
-//   gate         the fixed keyword list (gate.ts `keywordGate`) over the checks and labels it is sent
+//   gate         the fixed keyword list (gate.ts `keywordGate`) over the request, checks and labels it is sent
 //   observation  every check met, except a check cN the answer marks "(no cN)", not met; who speaks
 //                by a few words ("it is me", "sister", "сестра"…); never instructions (code finds those);
 //                another person's whereabouts only in an answer marked "(locator)" (code finds the
@@ -33,15 +33,16 @@ function speakerOf(text: string): Speaker {
   return "no_claim";
 }
 
-/** The lines `c1: …` and `h1: …` of a gate's message. */
-function itemsOf(user: string): { checks: { id: CheckId; text: string }[]; slots: { id: SlotId; label: string }[] } {
+/** The request and the lines `c1: …` and `h1: …` of a gate's message. */
+function itemsOf(user: string): { question: string; checks: { id: CheckId; text: string }[]; slots: { id: SlotId; label: string }[] } {
   const checks: { id: CheckId; text: string }[] = [];
   const slots: { id: SlotId; label: string }[] = [];
   for (const m of user.matchAll(/^(c[1-5]|h[12]): (.*)$/gm)) {
     if (m[1]!.startsWith("c")) checks.push({ id: m[1] as CheckId, text: m[2]! });
     else slots.push({ id: m[1] as SlotId, label: m[2]! });
   }
-  return { checks, slots };
+  const question = /^REQUEST:\n([\s\S]*?)\n\nCHECKS:$/m.exec(user)?.[1] ?? "";
+  return { question, checks, slots };
 }
 
 /** The answer between its boundary lines. */

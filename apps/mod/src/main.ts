@@ -183,6 +183,11 @@ export interface ServedHand {
   publicRule: PublicRule;
   /** Which probe gate passed the rule: the model, or the stand-in's keyword list. */
   gate: GateBy;
+  /**
+   * Whether the rule seeks a specific private person, recorded at its acceptance (the raiser's mark
+   * or the gate's reading): only then is an answer that tells where someone else is now refused.
+   */
+  seeksPerson: boolean;
   engine: EngineHand;
   counts: PublicCounts;
   /** S3: a digest of each give link's bytes that checked out (S4, S5); never the link itself. */

@@ -61,7 +61,7 @@ describe("the gate before the raise", () => {
   test("its answer is kept: POST /v1/rules gives the same for the same public rule, with no second call", async () => {
     const t = fake([QUALITY]);
     const e = engineWith(t);
-    expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: true, gate: "model" } });
+    expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: true, gate: "model", seeksPerson: false } });
     expect(t.calls).toBe(3);
     expect(await e.checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, gate: "model" });
     expect(t.calls).toBe(3);
@@ -86,7 +86,7 @@ describe("the gate before the raise", () => {
     expect(await e.checkRule(...sealedFor(RULE))).toEqual({ ok: false, error: "gate-unavailable" });
     expect(t.calls).toBe(3);
     clock.now = 1000 + UNAVAILABLE_TTL_SEC;
-    expect(await e.pregate(TEXT, "a", 1002)).toEqual({ ok: true, body: { ok: true, gate: "model" } });
+    expect(await e.pregate(TEXT, "a", 1002)).toEqual({ ok: true, body: { ok: true, gate: "model", seeksPerson: false } });
     const other = JSON.stringify(publicOf({ ...RULE, question: RULE.question + " Спасибо." }));
     await e.pregate(other, "a", 1003);
     expect(t.calls).toBe(9);
@@ -157,7 +157,7 @@ describe("the gate before the raise", () => {
   });
   test("without a model, the keyword list, unlimited", async () => {
     const e = engineWith(null);
-    for (let i = 0; i < 10; i++) expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: true, gate: "stub" } });
+    for (let i = 0; i < 10; i++) expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: true, gate: "stub", seeksPerson: true } });
   });
   test("the public checks: no hidden value is needed", () => {
     expect(checkPublicRule(PUBLIC)).toEqual({ ok: true });
@@ -167,7 +167,7 @@ describe("the gate before the raise", () => {
   });
   test("the cache holds at most its size", () => {
     const c = new GateCache({ max: 3 });
-    for (let i = 0; i < 10; i++) c.set(`r${i}`, { ok: true, by: "model", usd: 0, charge: 0 }, 0);
+    for (let i = 0; i < 10; i++) c.set(`r${i}`, { ok: true, by: "model", seeksPerson: false, usd: 0, charge: 0 }, 0);
     expect(c.size).toBe(3);
     expect(c.get("r9", 0)).toBeDefined();
     expect(c.get("r0", 0)).toBeUndefined();
@@ -180,7 +180,7 @@ describe("over HTTP", () => {
     const handle = route({ keys, engine: engineWith(fake([QUALITY])), config: { chain: { chainId: 84532 } } } as unknown as Mod);
     const r = await handle(new Request("http://x/v1/gate", { method: "POST", body: JSON.stringify({ rule: TEXT }) }));
     expect(r.status).toBe(200);
-    expect(JSON.parse(((await r.json()) as { body: string }).body)).toEqual({ ok: true, gate: "model" });
+    expect(JSON.parse(((await r.json()) as { body: string }).body)).toEqual({ ok: true, gate: "model", seeksPerson: false });
     expect((await handle(new Request("http://x/v1/gate", { method: "POST", body: JSON.stringify({ rule: 5 }) }))).status).toBe(400);
   });
 });

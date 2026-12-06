@@ -110,7 +110,7 @@ describe("L4 self-check", () => {
     expect(checkCard({ ...good, checks: { c1: "met", c3: "met" } } as unknown as Card)).toContain("checks");
     const { contact: _c, ...noContact } = good;
     expect(checkCard(noContact as Card, undefined, SHAPE)).toContain("contact-rule");
-    const shape: CardShape = { checks: ["c1", "c2"], contact: false, slots: 0 };
+    const shape: CardShape = { checks: ["c1", "c2"], contact: false, slots: 0, seeksPerson: false };
     expect(checkCard(good, undefined, shape)).toEqual(expect.arrayContaining(["contact-rule", "facts-rule"]));
   });
   test("the count met is the vector's; a checked card has right facts and no reason, a can't verify one", () => {
@@ -145,7 +145,7 @@ describe("L4 self-check", () => {
 
 describe("L3: what a card can disclose, counted", () => {
   const shapes: CardShape[] = [];
-  for (let n = 1; n <= 5; n++) for (const contact of [false, true]) for (const slots of [0, 1, 2]) shapes.push({ checks: (["c1", "c2", "c3", "c4", "c5"] as const).slice(0, n), contact, slots });
+  for (let n = 1; n <= 5; n++) for (const contact of [false, true]) for (const slots of [0, 1, 2]) shapes.push({ checks: (["c1", "c2", "c3", "c4", "c5"] as const).slice(0, n), contact, slots, seeksPerson: true });
   test("each check three states, contact two, facts two, speaker four: the count stays under the SDK's bound", () => {
     for (const s of shapes) {
       const counted = contentBits(s);
@@ -154,15 +154,17 @@ describe("L3: what a card can disclose, counted", () => {
     }
   });
   test("the vector is all of it: one check, no contact, no facts is 3 × 4 cards and a few reasons", () => {
-    const c = contentBits({ checks: ["c1"], contact: false, slots: 0 });
+    const c = contentBits({ checks: ["c1"], contact: false, slots: 0, seeksPerson: true });
     // 12 vectors (checked); can't verify: commands, model split, code only, another person's
     // whereabouts; fail: no commit (without hidden facts every answer has them "right", so
     // instructions are never a fail)
     expect(c.outcomes).toBe(12 + 4 + 1);
+    // a rule that seeks no person has no card for another person's whereabouts
+    expect(contentBits({ checks: ["c1"], contact: false, slots: 0, seeksPerson: false }).outcomes).toBe(12 + 3 + 1);
   });
   test("the hard cap holds for the largest rule, with a named person too", () => {
     const largest = { checks: (["c1", "c2", "c3", "c4", "c5"] as const).map((id) => ({ id, text: "x" })), contact: true, slots: [{ id: "h1" as const, label: "x", kind: "name" as const }, { id: "h2" as const, label: "x", kind: "number" as const }], consent: true as const };
     expect(disclosureBits(largest)).toBeLessThanOrEqual(DISCLOSURE_CAP_BITS);
-    expect(contentBits({ checks: ["c1", "c2", "c3", "c4", "c5"], contact: true, slots: 2 }, true).bits).toBeLessThanOrEqual(disclosureBits(largest));
+    expect(contentBits({ checks: ["c1", "c2", "c3", "c4", "c5"], contact: true, slots: 2, seeksPerson: true }, true).bits).toBeLessThanOrEqual(disclosureBits(largest));
   });
 });

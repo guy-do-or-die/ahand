@@ -56,8 +56,9 @@ function readingModel(o: { locator?: boolean } = {}): Transport {
   };
 }
 
-async function cardsOf(rule: Rule, answers: { text: string; fields: Record<string, string> }[], transport = readingModel()): Promise<Card[]> {
-  const eh = coreEngine({ transport, now: () => 1 }).newHand({ rule: structuredClone(rule), handId: 7n, rewardUsd: 100 });
+/** The cards of `answers`, on a rule that seeks a person (as the gate reads RULE) unless `seeksPerson` is false. */
+async function cardsOf(rule: Rule, answers: { text: string; fields: Record<string, string> }[], transport = readingModel(), seeksPerson = true): Promise<Card[]> {
+  const eh = coreEngine({ transport, now: () => 1 }).newHand({ rule: structuredClone(rule), handId: 7n, rewardUsd: 100, seeksPerson });
   const cards: Card[] = [];
   for (const [i, a] of answers.entries()) {
     const c = await eh.mod({ text: a.text, fields: a.fields, giveHash: pad(toHex(i + 1), { size: 32 }), hops: 0, seq: i + 1, copies: 1 });
@@ -106,6 +107,15 @@ describe("someone else's whereabouts", () => {
     expect(c!.facts).toBeUndefined();
   });
 
+  test("on a request that seeks no person, a private mechanic's or tutor's own contact and place are the answer", async () => {
+    // code finds "his phone" pointed at someone else, and the model reads a private person's place
+    const MECHANIC = "My neighbour Timur fixes film cameras at home, Chilonzor 9, his phone +998 90 123 45 67";
+    const [c] = await cardsOf(SHOP, [{ text: MECHANIC, fields: {} }], readingModel(), false);
+    expect(c).toMatchObject({ verdict: "checked", met: 1, contact: true, reasons: [] });
+    // the same answer on a rule that seeks a person is held back
+    expect((await cardsOf(SHOP, [{ text: MECHANIC, fields: {} }], readingModel(), true))[0]).toMatchObject(locator);
+  });
+
   test("an indirect description of where she lives, with no contact at all, is blocked by the model's majority", async () => {
     const [c] = await cardsOf(RULE, [{ text: INDIRECT, fields: RIGHT }]);
     expect(c).toMatchObject({ ...locator, contact: false });
@@ -140,7 +150,7 @@ describe("the Pick of an answer that gives someone else's whereabouts", () => {
     const texts = [FRIEND, SELF, INDIRECT];
     const answers = new Map(cards.map((card, i) => [card.giveHash.toLowerCase(), { card, envelope: { text: texts[i] }, shakes: [], give: {} }]));
     const relayed: Hex[] = [];
-    const h = { chainId: 84532, handId: 7n, guard, owner: owner.address, published: new Set([cardsHash]), answers };
+    const h = { chainId: 84532, handId: 7n, guard, owner: owner.address, published: new Set([cardsHash]), answers, seeksPerson: true };
     const mod = {
       served: () => h,
       chain: {
@@ -163,14 +173,25 @@ describe("the Pick of an answer that gives someone else's whereabouts", () => {
     expect(relayed).toEqual([]);
     expect((await ask(owner, cards[1]!.giveHash)).txHash).toBe(`0x${"ee".repeat(32)}`);
     expect(relayed.length).toBe(1);
+    // on a rule that seeks no person, an answer that code alone finds pointed at someone else is relayed
+    h.seeksPerson = false;
+    answers.get(cards[0]!.giveHash.toLowerCase())!.card = { ...cards[0]!, verdict: "checked", reasons: [] };
+    expect((await ask(owner, cards[0]!.giveHash)).txHash).toBe(`0x${"ee".repeat(32)}`);
+    expect(relayed.length).toBe(2);
   });
 
   test("an answer the model did not read is held back by code's own finding; a checked card by the person is not", () => {
     const fail = { verdict: "fail", reasons: ["facts_wrong"] } as unknown as Card;
-    expect(locatesOther({ card: fail, envelope: { text: FRIEND } as never })).toBe(true);
-    expect(locatesOther({ envelope: { text: FRIEND } as never })).toBe(true);
-    expect(locatesOther({ card: fail, envelope: { text: SELF } as never })).toBe(false);
+    expect(locatesOther({ card: fail, envelope: { text: FRIEND } as never }, true)).toBe(true);
+    expect(locatesOther({ envelope: { text: FRIEND } as never }, true)).toBe(true);
+    expect(locatesOther({ card: fail, envelope: { text: SELF } as never }, true)).toBe(false);
     const checked = { verdict: "checked", reasons: [], speaker: "the_person" } as unknown as Card;
-    expect(locatesOther({ card: checked, envelope: { text: "It is me. My sister's number is +7 701 555 12 34" } as never })).toBe(false);
+    expect(locatesOther({ card: checked, envelope: { text: "It is me. My sister's number is +7 701 555 12 34" } as never }, true)).toBe(false);
+  });
+
+  test("on a rule that seeks no person, nothing is held back as someone else's whereabouts", () => {
+    const fail = { verdict: "fail", reasons: ["facts_wrong"] } as unknown as Card;
+    expect(locatesOther({ card: fail, envelope: { text: FRIEND } as never }, false)).toBe(false);
+    expect(locatesOther({ envelope: { text: FRIEND } as never }, false)).toBe(false);
   });
 });

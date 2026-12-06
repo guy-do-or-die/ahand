@@ -61,8 +61,9 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
   if (!h.published.has(req.cardsHash.toLowerCase())) return { ...scope, refused: "unknown-cards" };
   const answer = h.answers.get(req.giveHash.toLowerCase());
   if (!answer) return { ...scope, refused: "unknown-give" };
-  // Someone else's whereabouts are given only by that person: no thank through the mod reveals them.
-  if (locatesOther(answer)) return { ...scope, refused: "third-party-locator" };
+  // On a rule that seeks a person, someone else's whereabouts are given only by that person: no
+  // thank through the mod reveals them.
+  if (locatesOther(answer, h.seeksPerson)) return { ...scope, refused: "third-party-locator" };
   try {
     const txHash = await mod.chain.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
     h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
@@ -75,11 +76,14 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
 }
 
 /**
- * Whether an answer tells where a private person other than the writer can be found now: its card
- * says so (`third_party_locator`), or, on a card the model did not read (or none yet), code finds a
- * contact pointed at someone else. A checked card keeps the verdict that weighed who speaks.
+ * On a rule that seeks a person (`seeksPerson`, recorded at the rule's acceptance), whether an
+ * answer tells where a private person other than the writer can be found now: its card says so
+ * (`third_party_locator`), or, on a card the model did not read (or none yet), code finds a contact
+ * pointed at someone else. A checked card keeps the verdict that weighed who speaks. On any other
+ * rule, never: a seller's or a mechanic's contact is what the request asked for.
  */
-export function locatesOther(answer: Pick<Answer, "card" | "envelope">): boolean {
+export function locatesOther(answer: Pick<Answer, "card" | "envelope">, seeksPerson: boolean): boolean {
+  if (!seeksPerson) return false;
   const card = answer.card;
   if (card?.reasons.includes("third_party_locator")) return true;
   return card?.verdict !== "checked" && pointsAtOther(answer.envelope.text);

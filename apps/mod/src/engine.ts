@@ -38,8 +38,8 @@ export interface RuleContext {
  */
 export const GATE_RUNS_PER_HAND = { max: 5, windowSec: 3600 } as const;
 
-/** `gate`: which gate passed it, the model or the stand-in's keyword list. */
-export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule; gate: GateBy } | { ok: false; error: RulesError; reason?: string };
+/** `gate`: which gate passed it, the model or the stand-in's keyword list; `seeksPerson`: the raiser's mark or the gate's reading. */
+export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule; gate: GateBy; seeksPerson: boolean } | { ok: false; error: RulesError; reason?: string };
 
 export interface AnswerInput {
   text: string;
@@ -69,7 +69,8 @@ export interface Engine {
   checkRule(sealed: RulesSealed, ctx: RuleContext): Promise<RuleResult>;
   /** S6: the key exact duplicates share (normalised text and fields). */
   exactKey(text: string, fields: HiddenFields): string;
-  newHand(o: { rule: Rule; handId: bigint; rewardUsd: number }): EngineHand;
+  /** `seeksPerson`: as the rule's acceptance recorded it (RuleResult); without it, the raiser's mark alone. */
+  newHand(o: { rule: Rule; handId: bigint; rewardUsd: number; seeksPerson?: boolean }): EngineHand;
   /** Top cards, counts and cardsHash (api.ts); throws if a card would leak (L4). */
   cardsPlain(cards: readonly Card[], hand: EngineHand): CardsPlain;
   /** The card `award` may pay: the earliest with every check met (cards.ts `awardCard`). */
@@ -138,11 +139,13 @@ export function coreEngine(o: {
       // cannot block a raise.
       const g = await gate(JSON.stringify(r.publicRule), r.publicRule, ctx.handId);
       if (g.charge > 0) budget.spendDay(g.charge, o.now());
-      return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) };
+      return g.ok
+        ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by, seeksPerson: g.seeksPerson }
+        : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) };
     },
     exactKey: (text, fields) => exactKey(text, fields as Record<string, string>),
-    newHand({ rule, handId, rewardUsd }) {
-      const j = new HandMod({ rule, handId: handId.toString(), rewardUsd, budget, transport: o.transport, model, now: o.now });
+    newHand({ rule, handId, rewardUsd, seeksPerson }) {
+      const j = new HandMod({ rule, handId: handId.toString(), rewardUsd, budget, transport: o.transport, model, now: o.now, ...(seeksPerson !== undefined ? { seeksPerson } : {}) });
       return {
         wrongGuesses: () => j.wrongGuesses,
         autoAwardOff: () => false,
@@ -174,7 +177,7 @@ export function coreEngine(o: {
       }
       const g = kept ?? (await gate(ruleText, rule));
       if (limited) limits.spend(g.charge, now, GATE_READS);
-      return { ok: true, body: g.ok ? { ok: true, gate: g.by } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) } };
+      return { ok: true, body: g.ok ? { ok: true, gate: g.by, seeksPerson: g.seeksPerson } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) } };
     },
   };
 }

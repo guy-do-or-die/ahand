@@ -477,11 +477,13 @@ export class HandMod {
       /** Base block time, seconds. */
       now: () => number;
       seed?: number;
+      /** Whether the rule seeks a person, as its acceptance recorded (gate.ts); without it, the raiser's mark alone. */
+      seeksPerson?: boolean;
     },
   ) {
     this.slots = compileSlots(o.rule);
     this.publicRule = publicOf(o.rule);
-    this.shape = shapeOf(this.publicRule);
+    this.shape = shapeOf(this.publicRule, o.seeksPerson);
     this.ledger = new GuessLedger(this.slots);
   }
 

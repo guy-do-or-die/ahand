@@ -206,6 +206,13 @@ export interface Rule {
    * named shows, in PublicRule.consent.
    */
   person?: RulePerson;
+  /**
+   * The raiser says the request seeks a specific private person (a lost contact, a relative, a
+   * former neighbour), so an answer that tells where someone other than its writer is now is never
+   * thanked (Reason `third_party_locator`). true turns that rule on whatever the gate says; false or
+   * absent leaves it to the gate's own reading of the request. Public: PublicRule.seeksPerson.
+   */
+  seeksPerson?: boolean;
 }
 
 /** A person named by ENS name: the name and what it said at the raise. */
@@ -235,6 +242,8 @@ export interface PublicRule {
   autoAward: boolean;
   /** Step C5a: the rule names a person, whose signed consent counts. Absent otherwise. */
   consent?: true;
+  /** The raiser marked the request as seeking a specific private person (Rule.seeksPerson). Absent otherwise. */
+  seeksPerson?: true;
 }
 
 /** What `sealed` of RulesRequest opens to. */
@@ -301,8 +310,11 @@ export type RulesError =
  * most 160 characters in the request's language (the stand-in's in English), so the raiser can
  * rephrase it. The gate reads only the public rule, so the reason holds no hidden value. With
  * `few-checks`, the code's own line in English, naming the checks the gate refused, if any.
+ * `seeksPerson`: whether the rule seeks a specific private person, so that an answer telling where
+ * someone other than its writer is now is never thanked: the raiser marked it (Rule.seeksPerson),
+ * or the gate read it in the request (the stand-in by a keyword list). Recorded with the rule.
  */
-export type RulesBody = HandScoped & ({ ok: true; gate: GateBy } | { ok: false; error: RulesError; reason?: string });
+export type RulesBody = HandScoped & ({ ok: true; gate: GateBy; seeksPerson: boolean } | { ok: false; error: RulesError; reason?: string });
 
 // ---------------------------------------------------------------------------------------------
 // POST /v1/suggest: checks the mod suggests for a question, before the raise
@@ -342,8 +354,12 @@ export interface GateRequest {
   rule: string;
 }
 
-/** The gate's answer for this public rule, or the code's refusal (shape, instructions); `reason` as in RulesBody. */
-export type GateBody = { ok: true; gate: GateBy } | { ok: false; error: RulesError; reason?: string };
+/**
+ * The gate's answer for this public rule, or the code's refusal (shape, instructions); `reason` and
+ * `seeksPerson` as in RulesBody, so the raiser sees before the raise whether the rule will count
+ * as seeking a person and may mark it in the rule when the gate did not.
+ */
+export type GateBody = { ok: true; gate: GateBy; seeksPerson: boolean } | { ok: false; error: RulesError; reason?: string };
 
 // ---------------------------------------------------------------------------------------------
 // GET /v1/hands/:chain/:id: public status, nothing that depends on hidden facts
@@ -392,6 +408,11 @@ export interface Outcome {
 export interface HandBody extends HandScoped {
   status: HandStatus;
   ruleAccepted: boolean;
+  /**
+   * Once the rule is accepted: whether it seeks a specific private person (RulesBody.seeksPerson),
+   * so the helper knows before answering that an answer telling where someone else is now is never thanked.
+   */
+  seeksPerson?: boolean;
   /** terms.deadline, unix seconds. */
   deadline: number;
   counts: PublicCounts;
@@ -416,8 +437,9 @@ export interface HandBody extends HandScoped {
  * fail         no commitment, a hidden fact wrong or half given, or instructions to the mod without
  *              the facts: counted only
  * cant_verify  the model was not asked or gave no answer, the facts were not given, the answer
- *              instructs the mod with the facts right, or it tells where a private person other
- *              than the writer can be found now: shown with its reason, never awarded
+ *              instructs the mod with the facts right, or, on a rule that seeks a person, it tells
+ *              where a private person other than the writer can be found now: shown with its
+ *              reason, never awarded
  */
 export type Verdict = "checked" | "fail" | "cant_verify";
 /** A check's result on a card. */
@@ -442,9 +464,11 @@ export type Reason =
   | "model_split"
   | "code_only"
   /**
-   * The answer tells where a private person other than the writer can be found now (address,
-   * phone, handle, workplace, whereabouts), by the model's majority or by code. Only that person
-   * may share it: the card is never awarded and the mod refuses a Pick of it.
+   * On a rule that seeks a person (RulesBody.seeksPerson) only: the answer tells where a private
+   * person other than the writer can be found now (address, phone, handle, workplace,
+   * whereabouts), by the model's majority or by code. Only that person may share it: the card is
+   * never awarded and the mod refuses a Pick of it. On any other rule, a seller's, a mechanic's or a
+   * tutor's contact is what a good answer gives, and no card carries this reason.
    */
   | "third_party_locator";
 
@@ -544,9 +568,10 @@ export interface PickRequest extends HandScoped {
 }
 
 /**
- * "third-party-locator": the answer tells where a private person other than the writer can be found
- * now (its card's reason `third_party_locator`, or, on a card the model did not read, code's own
- * finding). Only that person may share it, so the mod relays no thank that would reveal those words.
+ * "third-party-locator": on a rule that seeks a person, the answer tells where a private person
+ * other than the writer can be found now (its card's reason `third_party_locator`, or, on a card the
+ * model did not read, code's own finding). Only that person may share it, so the mod relays no
+ * thank that would reveal those words.
  * Told only to the owner, after the signature.
  */
 export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give" | "third-party-locator";

@@ -127,7 +127,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   const done = (value: RulesBody) => ok(mod, req, value);
 
   const existing = mod.served(r.chainId, handId);
-  if (existing) return done({ ...scope, ok: true, gate: existing.gate });
+  if (existing) return done({ ...scope, ok: true, gate: existing.gate, seeksPerson: existing.seeksPerson });
 
   const sealed = openSealed<RulesSealed>(mod, r.from as Hex, r.sealed);
   if (!sealed) return done({ ...scope, ok: false, error: "rule-hash" });
@@ -167,7 +167,8 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
     rule: checked.rule,
     publicRule: checked.publicRule,
     gate: checked.gate,
-    engine: mod.engine.newHand({ rule: checked.rule, handId, rewardUsd: Number(facts.reward) / 1e6 }),
+    seeksPerson: checked.seeksPerson,
+    engine: mod.engine.newHand({ rule: checked.rule, handId, rewardUsd: Number(facts.reward) / 1e6, seeksPerson: checked.seeksPerson }),
     counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
     links: new Set(),
     exact: new Map(),
@@ -187,7 +188,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   log("I_RULE", { hand: handId });
 
   void ensureName(mod, h);
-  return done({ ...scope, ok: true, gate: checked.gate });
+  return done({ ...scope, ok: true, gate: checked.gate, seeksPerson: checked.seeksPerson });
 }
 
 async function statusOf(mod: Mod, h: ServedHand): Promise<HandStatus> {
@@ -209,6 +210,7 @@ async function hand(mod: Mod, req: Request, chainId: number, handId: bigint): Pr
     ...scope,
     status: await statusOf(mod, h),
     ruleAccepted: true,
+    seeksPerson: h.seeksPerson,
     deadline: h.terms.deadline,
     counts: h.counts,
     ...(h.pick ? { pick: h.pick } : {}),

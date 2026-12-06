@@ -63,8 +63,15 @@ describe("the gate's call", () => {
   });
   test("the schema is strict and the reply is read strictly", () => {
     const read = (r: unknown) => parseGate(JSON.stringify(gateReply(r)), ["c1", "c2", "c3"], ["h1", "h2"]);
-    expect(read(QUALITY)).toEqual({ ...QUALITY, why: {} } as never);
+    expect(read(QUALITY)).toEqual({ ...QUALITY, why: {}, seeksPerson: false } as never);
+    expect(read({ ...QUALITY, seeksPerson: true })).toEqual({ ...QUALITY, why: {}, seeksPerson: true } as never);
     expect(parseGate(JSON.stringify({ ...(gateReply(QUALITY) as object), note: "x" }), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
+    // whether a person is sought is required, and a boolean
+    const { seeks_person: _s, ...without } = gateReply(QUALITY) as { seeks_person: boolean };
+    expect(parseGate(JSON.stringify(without), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
+    expect(parseGate(JSON.stringify({ ...without, seeks_person: "yes" }), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
+    expect(gateSchema(["c1"], []).required).toEqual(["checks", "slots", "seeks_person"]);
+    expect(gateSchema(["c1"], []).properties.seeks_person).toEqual({ type: "boolean" });
     expect(read({ ...QUALITY, checks: { c1: "quality" } })).toBeNull();
     // the flat classes of the old schema, without a why, are no answer
     expect(parseGate(JSON.stringify(QUALITY), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
@@ -85,7 +92,7 @@ describe("the gate's verdict", () => {
     expect(await gate(fake([{ ...QUALITY, slots: { h1: "probe", h2: "shared_past" } }]))).toMatchObject({ ok: false, error: "fact-probe:h1" });
   });
   test("checks are named before hidden facts", () => {
-    expect(gateRefusal(ASKED, { checks: { ...QUALITY.checks, c2: "content" }, slots: { h1: "probe", h2: "probe" }, why: {} })).toEqual({ error: "check-reveals:c2" });
+    expect(gateRefusal(ASKED, { checks: { ...QUALITY.checks, c2: "content" }, slots: { h1: "probe", h2: "probe" }, why: {}, seeksPerson: false })).toEqual({ error: "check-reveals:c2" });
   });
   test("a refusal says why for the item it names, so the raiser can rephrase it; why on other items is dropped", async () => {
     const why = { c1: "whatever", c2: "Это назвало бы улицу,\n  где  магазин" };
@@ -154,6 +161,8 @@ describe("without a model, the stand-in's keyword list", () => {
       checks: { c1: "quality", c2: "content", c3: "content", c4: "content", c5: "quality" },
       slots: { h1: "shared_past", h2: "probe" },
       why: { c2: STUB_REASONS.check, c3: STUB_REASONS.check, c4: STUB_REASONS.check, h2: STUB_REASONS.slot },
+      // RULE's request: "Ищу Айгерим, соседку по дому"
+      seeksPerson: true,
     });
     for (const label of ["Её телефон?", "Где она сейчас работает?", "Her email?", "Қазір қайда?"]) expect(keywordGate(ruleWith({ slots: [{ id: "h1", label, kind: "word", value: "x1", variants: [] }] })).slots.h1).toBe("probe");
     for (const label of ["Номер нашей квартиры?", "Кличка собаки?", "Our teacher's name?"]) expect(keywordGate(ruleWith({ slots: [{ id: "h1", label, kind: "word", value: "x1", variants: [] }] })).slots.h1).toBe("shared_past");
@@ -171,7 +180,7 @@ describe("without a model, the stand-in's keyword list", () => {
       expect(keywordGate(ruleWith({ checks: [{ id: "c1", text }] })).checks.c1).toBe("content");
   });
   test("is the gate when no model is configured, said as stub", async () => {
-    expect(await gate(null)).toEqual({ ok: true, by: "stub", usd: 0, charge: 0 });
+    expect(await gate(null)).toEqual({ ok: true, by: "stub", seeksPerson: true, usd: 0, charge: 0 });
     const price = ruleWith({ checks: [...ASKED.checks, { id: "c4", text: "The price is under 50 000" }] });
     expect(await gate(null, price)).toMatchObject({ ok: false, error: "check-reveals:c4", reason: STUB_REASONS.check, by: "stub" });
   });
@@ -215,7 +224,7 @@ describe("a check that only restates the request is quality by code", () => {
     ])
       expect([c, restatesRequest(c.includes("Aigerim") ? "Ищу Айгерим из Алматы." : VILLA, c)]).toEqual([c, false]);
   });
-  test("the model is asked only about the rest, and not at all when nothing is left", async () => {
+  test("the model is asked only about the rest; when nothing is left, only whether a person is sought, unless the raiser marked it", async () => {
     const rule = ruleWith({ question: VILLA, checks: [{ id: "c1", text: "Includes a photo of the pool at Villa Laguna" }, ...ASKED.checks.slice(1)] });
     const seen: ChatBody[] = [];
     // the model would call c1 content, but it is never asked
@@ -223,9 +232,15 @@ describe("a check that only restates the request is quality by code", () => {
     const schema = seen[0]!.response_format.json_schema.schema as { properties: { checks: { required: string[] } } };
     expect(schema.properties.checks.required).toEqual(["c2", "c3"]);
     expect(seen[0]!.messages[1]!.content).not.toContain("c1:");
-    const none: ChatBody[] = [];
+    const all: ChatBody[] = [];
     const restated = ruleWith({ question: VILLA, slots: [], autoAward: false, checks: [{ id: "c1", text: "Includes a photo of the pool at Villa Laguna" }, { id: "c2", text: "Covers the dates 12–15 March" }] });
-    expect(await gate(fake([QUALITY], none), restated)).toEqual({ ok: true, by: "model", usd: 0, charge: 0 });
+    // the model calls both content: code's classes stand, and only its seeks_person counts
+    const sought = { checks: { c1: "content", c2: "content" }, slots: {}, seeksPerson: true };
+    expect(await gate(fake([sought], all), restated)).toMatchObject({ ok: true, by: "model", seeksPerson: true });
+    expect(all.length).toBe(3);
+    expect((all[0]!.response_format.json_schema.schema as { properties: { checks: { required: string[] } } }).properties.checks.required).toEqual(["c1", "c2"]);
+    const none: ChatBody[] = [];
+    expect(await gate(fake([sought], none), { ...restated, seeksPerson: true })).toEqual({ ok: true, by: "model", seeksPerson: true, usd: 0, charge: 0 });
     expect(none.length).toBe(0);
     // the keyword list too: "budget" is no price word, and a restated street is the request's own
     expect(await gate(null, ruleWith({ question: "Is the cafe on Abay street open late?", checks: [{ id: "c1", text: "Is about the cafe on Abay street" }, ASKED.checks[0]!] }))).toMatchObject({ ok: true, by: "stub" });
@@ -298,5 +313,55 @@ describe("POST /v1/rules through the engine", () => {
   });
   test("without a model the keyword list passes the fixture, said as stub", async () => {
     expect(await coreEngine({ transport: null, now: () => 1 }).checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, gate: "stub" });
+  });
+  test("the acceptance records whether a person is sought: the gate's reading, or the raiser's mark whatever it says", async () => {
+    const sought = coreEngine({ transport: fake([{ ...QUALITY, seeksPerson: true }]), now: () => 1 });
+    expect(await sought.checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, seeksPerson: true });
+    const provider = coreEngine({ transport: fake([QUALITY]), now: () => 1 });
+    expect(await provider.checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, seeksPerson: false });
+    const marked = coreEngine({ transport: fake([QUALITY]), now: () => 1 });
+    expect(await marked.checkRule(...sealedFor({ ...RULE, seeksPerson: true }))).toMatchObject({ ok: true, seeksPerson: true, publicRule: { seeksPerson: true } });
+    // the mark is public, and false is the same rule as none
+    expect(publicOf({ ...RULE, seeksPerson: false })).toEqual(PUBLIC);
+    expect(JSON.stringify(publicOf({ ...RULE, seeksPerson: true })).endsWith(',"seeksPerson":true}')).toBe(true);
+    expect(await provider.checkRule(...sealedFor({ ...RULE, seeksPerson: "yes" as unknown as boolean }))).toEqual({ ok: false, error: "rule-shape" });
+  });
+});
+
+describe("whether the request seeks a person", () => {
+  const sought = { ...QUALITY, seeksPerson: true };
+  test("the prompt asks it: a lost contact, a relative or a former neighbour is one; a provider to hire or the owner of a found thing is not", () => {
+    expect(GATE_PROMPT).toContain('"seeks_person" is true when the person wants to find or reach one specific private individual');
+    expect(GATE_PROMPT).toContain("a seller, a mechanic, a tutor, a landlord");
+    expect(GATE_PROMPT).toContain("when the person found a thing and seeks its owner");
+  });
+  test("by the reads that answered: at least half of them, so a tie keeps the person's whereabouts", async () => {
+    expect(await gate(fake([sought, sought, QUALITY]))).toMatchObject({ ok: true, seeksPerson: true });
+    expect(await gate(fake([sought, QUALITY, QUALITY]))).toMatchObject({ ok: true, seeksPerson: false });
+    expect(await gate(fake([sought, QUALITY, new Error("down")]))).toMatchObject({ ok: true, seeksPerson: true });
+    expect(await gate(fake([QUALITY]))).toMatchObject({ ok: true, seeksPerson: false });
+  });
+  test("the raiser's mark turns it on whatever the reads say; a refused rule says nothing of it", async () => {
+    expect(await gate(fake([QUALITY]), { ...ASKED, seeksPerson: true })).toMatchObject({ ok: true, seeksPerson: true });
+    expect(await gate(fake([{ ...sought, slots: { h1: "probe", h2: "shared_past" } }]))).not.toHaveProperty("seeksPerson");
+  });
+  test("the stand-in's keyword list: the words of seeking a person, else none", () => {
+    const of = (question: string) => keywordGate({ question, checks: [], slots: [] }).seeksPerson;
+    for (const q of [
+      "Ищу Айгерим, соседку по дому на Абая 12",
+      "I am looking for my old classmate Rustam from School 47 in Tashkent",
+      "We lost touch with our neighbour after 2015",
+      "Потеряла связь с подругой детства",
+      "Ескі досым Асқарды іздеймін",
+    ])
+      expect([q, of(q)]).toEqual([q, true]);
+    for (const q of [
+      "Where can I buy a Bosch dishwasher pump in Almaty?",
+      "Looking for a maths tutor for my son in Nairobi",
+      "Ищу мастера, который починит плёночный фотоаппарат",
+      "I found a wallet near Plaza de Mayo and want to return it",
+      "",
+    ])
+      expect([q, of(q)]).toEqual([q, false]);
   });
 });

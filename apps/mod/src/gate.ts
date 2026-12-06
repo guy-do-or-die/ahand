@@ -4,7 +4,9 @@
 // content check, or a hidden fact the raiser cannot already know (where the person is now, their
 // contact, their situation), refuses the rule, naming the item and saying why in one line. The
 // card then discloses only a fixed vector of quality results, and the control question asks only
-// what the raiser already knew. Without a model the stand-in's fixed keyword list answers instead.
+// what the raiser already knew. The same call says whether the request seeks a specific private
+// person, recorded with the rule: only then is an answer that tells where someone else is now never
+// thanked. Without a model the stand-in's fixed keyword list answers instead.
 import { createHash, randomBytes } from "node:crypto";
 import type { CheckClass, CheckId, GateBy, PublicRule, RulesError, SlotClass, SlotId } from "./api.ts";
 import { callModel, type ModelSpec, type Transport } from "./model.ts";
@@ -14,11 +16,16 @@ import { fold } from "./sieve.ts";
 export const CHECK_CLASSES = ["quality", "content"] as const satisfies readonly CheckClass[];
 export const SLOT_CLASSES = ["shared_past", "probe"] as const satisfies readonly SlotClass[];
 
-/** The gate's classes by item, and for an item it refuses, why, in a sentence the raiser can act on. */
+/**
+ * The gate's classes by item, and for an item it refuses, why, in a sentence the raiser can act on;
+ * and whether the request seeks a specific private person, which turns on the rule that an answer
+ * telling where someone other than its writer is now is never thanked (verdict.ts).
+ */
 export type GateAnswer = {
   checks: Partial<Record<CheckId, CheckClass>>;
   slots: Partial<Record<SlotId, SlotClass>>;
   why: Partial<Record<CheckId | SlotId, string>>;
+  seeksPerson: boolean;
 };
 
 /** The most characters of a refusal's reason: one line, the length of a check. */
@@ -33,6 +40,8 @@ Class each check by one test: would every fully good answer to the request meet 
 Class each hidden fact question. It always has one right answer, which code compares and never shows; that alone never makes it a probe.
 - "shared_past": something from the past that the person and the one sought both knew, so the person already knows the answer: a pet's name, a flat number, a teacher's name, a nickname, a shared memory. A question about the past asked in the present tense ("Their flat number?", "Her dog's name?") is shared_past too.
 - "probe": anything the person cannot already know: where someone is, lives or works now, their contact, their present situation or plans, or any fact about the helper or the answer.
+
+Say whether the request seeks a person: "seeks_person" is true when the person wants to find or reach one specific private individual: someone they lost contact with, a relative, a former neighbour, classmate or colleague, someone they met once. It is false when the request asks for a thing, a place, a service or information, also when good answers would name someone who sells, repairs, teaches, rents or is hired (a seller, a mechanic, a tutor, a landlord), and when the person found a thing and seeks its owner.
 
 For every item also write "why": for a "content" check or a "probe" question, one short sentence in plain words, in the language the request is written in, that tells the person what in it would single out the answer, so they can rephrase it; for any other item an empty string.
 
@@ -59,7 +68,7 @@ export function gateMessages(rule: Pick<PublicRule, "question" | "checks" | "slo
   ];
 }
 
-/** JSON schema for structured output: every check and every slot by id, its class from an enum and a short why. */
+/** JSON schema for structured output: every check and every slot by id, its class from an enum and a short why, and whether the request seeks a person. */
 export function gateSchema(checkIds: readonly string[], slotIds: readonly string[]) {
   const item = (values: readonly string[]) => ({
     type: "object",
@@ -76,8 +85,8 @@ export function gateSchema(checkIds: readonly string[], slotIds: readonly string
   return {
     type: "object",
     additionalProperties: false,
-    required: ["checks", "slots"],
-    properties: { checks: group(checkIds, CHECK_CLASSES), slots: group(slotIds, SLOT_CLASSES) },
+    required: ["checks", "slots", "seeks_person"],
+    properties: { checks: group(checkIds, CHECK_CLASSES), slots: group(slotIds, SLOT_CLASSES), seeks_person: { type: "boolean" } },
   } as const;
 }
 
@@ -88,10 +97,11 @@ export function reasonLine(text: string): string | undefined {
   return line.length <= MAX_REASON_CHARS ? line.join("") : line.slice(0, MAX_REASON_CHARS - 1).join("").trimEnd() + "…";
 }
 
-/** Strict validation: exactly the rule's ids, each a class from its enum and a string why, nothing extra. */
+/** Strict validation: exactly the rule's ids, each a class from its enum and a string why, a boolean seeks_person, nothing extra. */
 export function parseGate(content: string, checkIds: readonly string[], slotIds: readonly string[]): GateAnswer | null {
   const x = jsonOf(content);
-  if (!exactKeys(x, ["checks", "slots"]) || !exactKeys(x.checks, checkIds) || !exactKeys(x.slots, slotIds)) return null;
+  if (!exactKeys(x, ["checks", "slots", "seeks_person"]) || !exactKeys(x.checks, checkIds) || !exactKeys(x.slots, slotIds)) return null;
+  if (typeof x.seeks_person !== "boolean") return null;
   const read = (group: unknown, ids: readonly string[], values: readonly string[]) => {
     const g = group as Record<string, unknown>;
     const out: [string, string, string][] = [];
@@ -114,13 +124,14 @@ export function parseGate(content: string, checkIds: readonly string[], slotIds:
     checks: Object.fromEntries(c.map(([id, k]) => [id, k as CheckClass])),
     slots: Object.fromEntries(s.map(([id, k]) => [id, k as SlotClass])),
     why,
+    seeksPerson: x.seeks_person,
   };
 }
 
 /** The answer as the model writes it in the "gate" schema: what the stand-in model replies. */
 export function gateWire(a: GateAnswer): unknown {
   const group = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).map(([id, k]) => [id, { class: k, why: a.why[id as CheckId | SlotId] ?? "" }]));
-  return { checks: group(a.checks as Record<string, string>), slots: group(a.slots as Record<string, string>) };
+  return { checks: group(a.checks as Record<string, string>), slots: group(a.slots as Record<string, string>), seeks_person: a.seeksPerson };
 }
 
 /**
@@ -134,6 +145,14 @@ const CONTENT_WORDS =
 const PROBE_WORDS =
   /\b(where|now|current|currently|today|these days|lives?|living|address|phone|e-?mail|contact|works?|working|job|married|city)\b|(?<!\p{L})(где|сейчас|теперь|живёт|живет|адрес|телефон|почт|контакт|работает|работа|замуж|город|қазір|қайда|мекенжай)/iu;
 
+/**
+ * The stand-in's words of a request that seeks a person: seeking, then a person sought as such ("I
+ * am looking for my old neighbour", "ищу Айгерим, соседку", "lost touch with"). Anything else,
+ * a tutor for a son included, is no person sought: false is the default.
+ */
+const SEEKS_WORDS =
+  /\b(looking for|searching for|trying to find|find|track down|reconnect with|lost (touch|contact) with)\s+(my|our|an old|a former|a long-lost)\s+(\p{L}+\s+)?(friend|neighbou?r|classmate|schoolmate|cousin|sister|brother|aunt|uncle|relative|niece|nephew|colleague|teacher)s?\b|\blost (touch|contact) with\b|(?<!\p{L})(ищу|разыскиваю|найти)(?!\p{L})[^.!?]{0,30}(?<!\p{L})(соседк|соседа|подругу|друга|одноклассни|однокурсни|сестру|брата|родственни|тётю|тетю|дядю|племянни|коллегу)|(?<!\p{L})потерял\p{L}*\s+(с\s+\p{L}+\s+)?связь|(?<!\p{L})(досым|көрші|сыныптас|туыс|әпке)\p{L}*(?!\p{L})[^.!?]{0,30}(іздеймін|іздеп жүрмін)/iu;
+
 /** The stand-in's reasons, fixed: it knows only its keywords. */
 export const STUB_REASONS = {
   check: "It names a street, a price or where someone lives or works, so its result would say what the answer holds",
@@ -142,16 +161,17 @@ export const STUB_REASONS = {
 
 /**
  * The stand-in's gate, deterministic: "content" for a check, "probe" for a label, only when its text
- * has one of a few keywords; "quality" and "shared_past" otherwise. MODEL=stub on the stand, and the
+ * has one of a few keywords; "quality" and "shared_past" otherwise; a person sought only when the
+ * request has the words of seeking one (SEEKS_WORDS), else none. MODEL=stub on the stand, and the
  * gate when no model is configured at all. Never the gate where a model is configured.
  */
-export function keywordGate(rule: { checks: readonly { id: CheckId; text: string }[]; slots: readonly { id: SlotId; label: string }[] }): GateAnswer {
+export function keywordGate(rule: { question?: string; checks: readonly { id: CheckId; text: string }[]; slots: readonly { id: SlotId; label: string }[] }): GateAnswer {
   const why: GateAnswer["why"] = {};
   const checks = Object.fromEntries(rule.checks.map((c) => [c.id, CONTENT_WORDS.test(c.text) ? "content" : "quality"])) as GateAnswer["checks"];
   const slots = Object.fromEntries(rule.slots.map((s) => [s.id, PROBE_WORDS.test(s.label) ? "probe" : "shared_past"])) as GateAnswer["slots"];
   for (const c of rule.checks) if (checks[c.id] === "content") why[c.id] = STUB_REASONS.check;
   for (const s of rule.slots) if (slots[s.id] === "probe") why[s.id] = STUB_REASONS.slot;
-  return { checks, slots, why };
+  return { checks, slots, why, seeksPerson: SEEKS_WORDS.test(rule.question ?? "") };
 }
 
 // --------------------------------------------------------------------------------- a check that restates the request
@@ -260,8 +280,9 @@ export function gateRefusal(rule: Pick<PublicRule, "checks" | "slots">, a: GateA
   return undefined;
 }
 
+/** `seeksPerson`: the raiser marked it in the rule, or the gate read it in the request. */
 export type GateResult =
-  | { ok: true; by: GateBy; usd: number; charge: number }
+  | { ok: true; by: GateBy; seeksPerson: boolean; usd: number; charge: number }
   | { ok: false; error: RulesError; reason?: string; by?: GateBy; usd: number; charge: number };
 
 /** The name of the stand-in model's transport (stub.ts): its gate is the keyword list, said as "stub". */
@@ -273,22 +294,31 @@ export const STUB_NAME = "stub";
  * is "gate-unavailable", never a pass. Without one, the keyword
  * list. `by` says which ran, and the accepted rule records it. Before either, code: a rule with
  * fewer than MIN_CHECKS checks is refused, and a check that only restates the request
- * (`restatesRequest`) is quality without asking.
+ * (`restatesRequest`) is quality without asking. The same reads say whether the request seeks a
+ * person (`seeksPerson`), which the raiser's own `seeksPerson: true` turns on whatever they say;
+ * when code classed every check and there is no hidden fact, the model is still asked over all the
+ * checks for that, unless the raiser marked it.
  */
 export async function runGate(o: { rule: PublicRule; transport: Transport | null; model: ModelSpec; seed?: number; extra?: Record<string, unknown> }): Promise<GateResult> {
   const by: GateBy = !o.transport || o.transport.name === STUB_NAME ? "stub" : "model";
+  const marked = o.rule.seeksPerson === true;
   if (o.rule.checks.length < MIN_CHECKS) return { ok: false, error: "few-checks", reason: fewChecksReason([]), by, usd: 0, charge: 0 };
   // a check that only restates the request is quality by code, and the model is not asked about it
   const restated = o.rule.checks.filter((c) => restatesRequest(o.rule.question, c.text)).map((c) => c.id);
-  const asked = { ...o.rule, checks: o.rule.checks.filter((c) => !restated.includes(c.id)) };
+  let asked = { ...o.rule, checks: o.rule.checks.filter((c) => !restated.includes(c.id)) };
   const withCode = (a: GateAnswer): GateAnswer => ({ ...a, checks: { ...a.checks, ...Object.fromEntries(restated.map((id) => [id, "quality"])) } });
+  if (!o.transport) {
+    const a = withCode(keywordGate(asked));
+    const no = gateRefusal(o.rule, a);
+    return no ? { ok: false, ...no, by, usd: 0, charge: 0 } : { ok: true, by, seeksPerson: marked || a.seeksPerson, usd: 0, charge: 0 };
+  }
+  if (asked.checks.length === 0 && asked.slots.length === 0) {
+    if (marked) return { ok: true, by, seeksPerson: true, usd: 0, charge: 0 };
+    // nothing to class, but whether a person is sought: code's classes stand over what the model says of them
+    asked = o.rule;
+  }
   const checkIds = asked.checks.map((c) => c.id);
   const slotIds = asked.slots.map((s) => s.id);
-  if (!o.transport) {
-    const no = gateRefusal(o.rule, withCode(keywordGate(asked)));
-    return no ? { ok: false, ...no, by, usd: 0, charge: 0 } : { ok: true, by, usd: 0, charge: 0 };
-  }
-  if (checkIds.length === 0 && slotIds.length === 0) return { ok: true, by, usd: 0, charge: 0 };
   const messages = gateMessages(asked);
   const seed = o.seed ?? 7;
   const rs = await Promise.all(
@@ -309,8 +339,9 @@ export async function runGate(o: { rule: PublicRule; transport: Transport | null
   const charge = rs.reduce((a, r) => a + r.charge, 0);
   const reads = rs.map((r) => r.value).filter((v): v is GateAnswer => typeof v !== "string");
   if (reads.length * 2 <= GATE_READS) return { ok: false, error: "gate-unavailable", usd, charge };
-  const no = gateRefusal(o.rule, withCode(gateMajority(reads, checkIds, slotIds)));
-  return no ? { ok: false, ...no, by, usd, charge } : { ok: true, by, usd, charge };
+  const a = withCode(gateMajority(reads, checkIds, slotIds));
+  const no = gateRefusal(o.rule, a);
+  return no ? { ok: false, ...no, by, usd, charge } : { ok: true, by, seeksPerson: marked || a.seeksPerson, usd, charge };
 }
 
 /** The gate reads each rule this many times, seeds one apart: in live calls one read alone flipped items between seeds. */
@@ -319,7 +350,8 @@ export const GATE_READS = 3;
 /**
  * The reads as one answer, item by item: "quality" or "shared_past" only when a strict majority of
  * all GATE_READS reads said so (a read that failed says no), otherwise the refusing class with the
- * first reason a refusing read gave.
+ * first reason a refusing read gave. A person is sought when at least half the reads that answered
+ * say so: a tie leans to the person sought, whose whereabouts the rule keeps.
  */
 export function gateMajority(reads: readonly GateAnswer[], checkIds: readonly CheckId[], slotIds: readonly SlotId[]): GateAnswer {
   const passes = (pick: (a: GateAnswer) => string | undefined, ok: string) => reads.filter((a) => pick(a) === ok).length * 2 > GATE_READS;
@@ -340,7 +372,8 @@ export function gateMajority(reads: readonly GateAnswer[], checkIds: readonly Ch
     slots[id] = passes(pick, "shared_past") ? "shared_past" : "probe";
     if (slots[id] === "probe") reason(id, "shared_past", pick);
   }
-  return { checks, slots, why };
+  const seeksPerson = reads.length > 0 && reads.filter((a) => a.seeksPerson).length * 2 >= reads.length;
+  return { checks, slots, why, seeksPerson };
 }
 
 /** How long a "gate-unavailable" is kept for its rule's text: the model is not asked again for it sooner. */

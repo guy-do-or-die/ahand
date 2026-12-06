@@ -196,15 +196,26 @@ one Multicall3 batch, in random order. Code: `packages/sdk/src/ensname.ts`,
 
 ## Someone else's whereabouts
 
-Only the person sought may say where they are. On every guarded Hand, an answer that tells where a
-private person other than the writer can be found now (an address, a phone, a messenger handle, a
-workplace, or a place only described, "she lives above the bakery on X street") is a card that
-cannot be checked, with the reason `third_party_locator`, whatever its checks say. It is never
-awarded, and the mod refuses to relay a Pick of it (`third-party-locator`, told only to the owner
-after the signature), so its words are never revealed through the mod. The writer's own contact is
-not someone else's: the person writing their own number passes, and so does a relative who gives
-their own. A shop's or a business's phone is not a private person's whereabouts, so a request for a
-shop is not affected.
+Only the person sought may say where they are. On a guarded Hand whose rule seeks a person, an
+answer that tells where a private person other than the writer can be found now (an address, a
+phone, a messenger handle, a workplace, or a place only described, "she lives above the bakery on X
+street") is a card that cannot be checked, with the reason `third_party_locator`, whatever its
+checks say. It is never awarded, and the mod refuses to relay a Pick of it (`third-party-locator`,
+told only to the owner after the signature), so its words are never revealed through the mod. The
+writer's own contact is not someone else's: the person writing their own number passes, and so does
+a relative who gives their own.
+
+A rule seeks a person when its request wants to find or reach one specific private individual: a
+lost contact, a relative, a former neighbour. The gate's reads say so at the rule's acceptance
+(`seeks_person`, true when at least half the reads that answered say so; the stand-in's keyword
+list without a model), and the raiser can mark it in the rule (`seeksPerson: true`, public in
+`rule.public`), which turns it on whatever the gate says. The acceptance records it, and
+`POST /v1/gate`, `POST /v1/rules` and `GET /v1/hands/:chain/:id` say it (`seeksPerson`). A request
+for a thing, a place or a service, one whose good answers name a seller, a mechanic, a tutor or a
+landlord to hire, and one that returns a found thing to its owner seek no person: there a private
+provider's contact is what a good answer gives, and no card carries the reason. In a held-out set,
+the rule over every request turned 57 answers into cards that cannot be checked, 19 of them
+excellent, nearly all to requests for a provider.
 
 Two things decide it. The model's observation has one more enum, `third_party_locator`, read three
 times with the same seeds and taken by majority like the others. Code adds the obvious cases
@@ -319,9 +330,9 @@ The verdict is a pure function, first rule wins. **Fails** (counted, never shown
 field wrong, fields half filled, and the code's instruction detector on an answer without every
 field right. **Cannot be checked** (shown with its reason, never awarded): every field not given,
 the model asked and giving no valid answer, no model answering (the day's budget spent: code only),
-instructions to the mod, by the detector or the model, in an answer with every field right, and an
-answer that tells where a private person other than the writer is now ([someone else's
-whereabouts](#someone-elses-whereabouts)).
+instructions to the mod, by the detector or the model, in an answer with every field right, and, on
+a rule that seeks a person, an answer that tells where a private person other than the writer is
+now ([someone else's whereabouts](#someone-elses-whereabouts)).
 **Otherwise a checked card:** the vector, each check met, not met or unclear, and how many were met.
 A checked card does not pass or fail as a whole: in live trials on eleven kinds of request, "every
 check met" refused most honest answers (a change since the request, a partial but useful answer, an
@@ -437,6 +448,9 @@ with one line under it: once only, and the new answer stands in line by its new 
   pass, and a relative's own number written as "her number" is held back. A card the model did not
   read (past the day's budget, a wrong fact) is held back only by code's finding. The card itself
   tells the raiser that the answer knows where the person is.
+- Whether a rule seeks a person is the gate's reading of the request, unless the raiser marks it: a
+  request for a person worded like one for a service can be read as seeking none, and then someone
+  else's whereabouts in an answer are not held back.
 - Two answers that each say "it is me" and both qualify stop the Award: an impostor who knows the
   hidden fact can turn the Award off, never take it.
 - If the mod is down at the deadline, the helper loses; if it is down before, the raiser cannot pay

@@ -122,6 +122,7 @@ export function publicOf(rule: Rule): PublicRule {
     deadline: rule.deadline,
     autoAward: rule.autoAward,
     ...(rule.person ? { consent: true as const } : {}),
+    ...(rule.seeksPerson === true ? { seeksPerson: true as const } : {}),
   };
 }
 
@@ -174,6 +175,7 @@ function shaped(rule: Rule): boolean {
   if (rule.question.trim() === "" || new TextEncoder().encode(rule.question).length > MAX_QUESTION_BYTES) return false;
   if (typeof rule.autoAward !== "boolean" || !Number.isSafeInteger(rule.deadline)) return false;
   if (rule.contact !== undefined && typeof rule.contact !== "boolean") return false;
+  if (rule.seeksPerson !== undefined && typeof rule.seeksPerson !== "boolean") return false;
   if (rule.checks.length === 0 || rule.checks.length > MAX_CHECKS) return false;
   const texts = new Set<string>();
   for (const [i, c] of rule.checks.entries()) {
@@ -236,6 +238,7 @@ export function checkRule(rule: Rule): RuleCheck {
  */
 export function checkPublicRule(pub: PublicRule): { ok: true } | { ok: false; error: RuleRefusal } {
   if (!pub || pub.v !== 2 || typeof pub.contact !== "boolean" || !Array.isArray(pub.slots) || (pub.consent !== undefined && pub.consent !== true)) return { ok: false, error: "rule-shape" };
+  if (pub.seeksPerson !== undefined && pub.seeksPerson !== true) return { ok: false, error: "rule-shape" };
   const rule = { ...pub, reveal: "0x", slots: pub.slots.map((s) => ({ ...s, value: "0", variants: [] })) } as unknown as Rule;
   if (!shaped({ ...rule, person: undefined })) return { ok: false, error: "rule-shape" };
   if (awardWithoutFact(rule)) return { ok: false, error: "award-needs-fact" };

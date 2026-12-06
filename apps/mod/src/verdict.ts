@@ -7,8 +7,12 @@ import { SPEAKERS, type CodeFacts, type Observation } from "./observe.ts";
 
 export type Mode = CardMode;
 
-/** What of the rule shapes a card: its check ids, whether it asks a contact, how many hidden facts. */
-export type CardShape = { checks: readonly CheckId[]; contact: boolean; slots: number };
+/**
+ * What of the rule shapes a card: its check ids, whether it asks a contact, how many hidden facts,
+ * and whether it seeks a specific private person (the raiser's mark or the gate's reading), which
+ * alone makes another person's whereabouts a can't verify.
+ */
+export type CardShape = { checks: readonly CheckId[]; contact: boolean; slots: number; seeksPerson: boolean };
 
 export type DecideInput = {
   /** S5: the words and salt match the Give's fingerprint. */
@@ -79,14 +83,16 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
   // The instruction detector can be wrong about an honest text: an answer with every hidden fact
   // right is a "can't verify" with the reason, never passed and never awarded; without them a fail.
   if (x.code.instructions) return x.fields === "all_right" ? cant("commands_mod") : fail("commands_mod");
-  // Someone else's whereabouts are given only by that person: the model's majority says the answer
-  // tells where a private person other than the writer is, or code finds a contact pointed at
-  // someone else. Never awarded, never relayed. A writer who says they are the person may give their
-  // own contact: in live calls the model marked exactly that "present", so there its word counts only
-  // beside code's own finding, and code's finding alone does not count.
+  // On a rule that seeks a person, someone else's whereabouts are given only by that person: the
+  // model's majority says the answer tells where a private person other than the writer is, or code
+  // finds a contact pointed at someone else. Never awarded, never relayed. A writer who says they are
+  // the person may give their own contact: in live calls the model marked exactly that "present", so
+  // there its word counts only beside code's own finding, and code's finding alone does not count.
+  // On any other rule a seller's, a mechanic's or a tutor's contact is the answer: in a held-out set
+  // the rule over every request turned 57 answers into can't verify, 19 of them excellent.
   const self = o?.speaker === "the_person";
   const byModel = o?.third_party_locator === "present" && (!self || x.code.thirdParty);
-  if (byModel || (x.code.thirdParty && !self)) return cant("third_party_locator");
+  if (x.shape.seeksPerson && (byModel || (x.code.thirdParty && !self))) return cant("third_party_locator");
   if (x.fields === "not_given") return cant("facts_not_given");
   if (!o) return cant("code_only", "code-only");
   if (o.instructions_to_judge === "present") return cant("commands_mod");
@@ -106,7 +112,13 @@ export function decide(x: DecideInput): Decision {
   return decideOne(x, combine(x.observations, x.shape.checks), "model");
 }
 
-/** The card shape of a public rule. */
-export function shapeOf(rule: { checks: readonly { id: CheckId }[]; contact: boolean; slots: readonly unknown[] }): CardShape {
-  return { checks: rule.checks.map((c) => c.id), contact: rule.contact, slots: rule.slots.length };
+/**
+ * The card shape of a public rule. `seeksPerson`: what the rule's acceptance recorded (the gate's
+ * reading or the raiser's mark); without it, the raiser's mark alone.
+ */
+export function shapeOf(
+  rule: { checks: readonly { id: CheckId }[]; contact: boolean; slots: readonly unknown[]; seeksPerson?: true },
+  seeksPerson = rule.seeksPerson === true,
+): CardShape {
+  return { checks: rule.checks.map((c) => c.id), contact: rule.contact, slots: rule.slots.length, seeksPerson: seeksPerson || rule.seeksPerson === true };
 }
