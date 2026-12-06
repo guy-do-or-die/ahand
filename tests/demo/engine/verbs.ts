@@ -677,11 +677,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       // Ranked as the mod ranks them: the first card met every check (under the stand-in), each shown with the raiser's own words.
       const first = checked.first();
       await expect(first.locator(`[data-testid="${TID.guarded.check}"]`).first()).toBeVisible();
-      // The real model's verdict on each check is its own: only the counts and the order are asserted.
-      if (!REAL_MODEL) {
-        await expect(first.locator(`[data-testid="${TID.guarded.check}"]:not([data-state="met"])`)).toHaveCount(0);
-        if ((action.checked ?? 1) > 1) await expect(checked.last().locator(`[data-testid="${TID.guarded.check}"][data-state="not_met"]`)).not.toHaveCount(0);
-      }
+      // The real model's verdict on each check is its own: the counts, and that the last card misses some check.
+      if (!REAL_MODEL) await expect(first.locator(`[data-testid="${TID.guarded.check}"]:not([data-state="met"])`)).toHaveCount(0);
+      if ((action.checked ?? 1) > 1) await expect(checked.last().locator(`[data-testid="${TID.guarded.check}"]${REAL_MODEL ? ':not([data-state="met"])' : '[data-state="not_met"]'}`)).not.toHaveCount(0);
       await ctx.director.point(first);
       return ctx.director.beat(2_500);
     }
@@ -901,7 +899,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "asker-sealed":
       return `Under the lens: the answers are sealed to the mod; ${name}'s own key opens none of them before saying thanks`;
     case "say-thanks-guarded":
-      return `${name} says thanks for the answer that met every check: the reward goes out`;
+      return REAL_MODEL ? `${name} says thanks for the answer the mod ranked first: the reward goes out` : `${name} says thanks for the answer that met every check: the reward goes out`;
     case "reveal":
       return `Only now ${name} reads the words: the very answer the thanks went to`;
     case "write-helper":
@@ -909,7 +907,9 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "answer-outcome":
       return action.thanked ? `${name} sees the thanks went to their answer` : `${name} sees the thanks went to another answer, not theirs`;
     case "own-card":
-      return action.improve ? `${name} sees which checks their own answer does not meet, and may improve it once` : `${name} sees their own answer meets every check`;
+      if (action.improve) return `${name} sees which checks their own answer does not meet, and may improve it once`;
+      // The real model is asserted only to meet more checks after the improvement (own-card).
+      return REAL_MODEL && action.revised ? `${name} sees the improved answer meets more checks than the first` : `${name} sees their own answer meets every check`;
     case "no-own-card":
       return `${name} sees no card of their answer: the hand has a control question`;
     case "improve":

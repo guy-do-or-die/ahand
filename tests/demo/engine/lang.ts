@@ -119,7 +119,7 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "asker-sealed":
       return `Под лупой: ответы запечатаны модератору, собственный ключ поднявшего руку не открывает ни один до спасибо`;
     case "say-thanks-guarded":
-      return `${name} говорит спасибо за ответ, где выполнены все проверки: награда уходит`;
+      return REAL_MODEL ? `${name} говорит спасибо за ответ, который модератор поставил первым: награда уходит` : `${name} говорит спасибо за ответ, где выполнены все проверки: награда уходит`;
     case "reveal":
       return `Только теперь ${name} читает слова: это тот самый ответ, за который сказали спасибо`;
     case "write-helper":
@@ -131,7 +131,8 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "no-own-card":
       return `${name} не видит карточки своего ответа: у руки есть контрольный вопрос`;
     case "own-card":
-      return action.improve ? `${name} видит, какие проверки в своём ответе не выполнены, и может один раз его улучшить` : `${name} видит, что в своём ответе выполнены все проверки`;
+      if (action.improve) return `${name} видит, какие проверки в своём ответе не выполнены, и может один раз его улучшить`;
+      return REAL_MODEL && action.revised ? `${name} видит, что в улучшенном ответе выполнено больше проверок, чем в первом` : `${name} видит, что в своём ответе выполнены все проверки`;
     case "say":
       return "";
   }
