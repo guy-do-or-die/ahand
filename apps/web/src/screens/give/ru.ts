@@ -120,9 +120,8 @@ const ru: Record<keyof typeof en, string> = {
   "give.lens.delivery": "NIP-17 gift wrap · kind 1059 · на inbox.n1 {inbox}",
   "give.lens.noInbox": "в описании руки нет inbox.n1",
 
-  "give.guard.paidOnly": "Поднявший руку увидит ваш ответ только после спасибо.",
+  "give.guard.paidOnly": "До спасибо поднявший руку узнаёт только, проходит ли ваш ответ каждую проверку.",
   "give.guard.checks": "Чего поднявший руку ждёт от ответа",
-  "give.guard.checks.line": "До спасибо поднявший руку узнает только, выполнена ли в вашем ответе каждая проверка.",
   "give.guard.checks.contact": "Есть способ связаться (его ищет код)",
   "give.guard.slot.hint": "Ответ на контрольный вопрос: одно значение, как вы его знаете.",
   "give.guard.card": "До спасибо поднявший руку увидит о вашем ответе только это:",

@@ -120,9 +120,8 @@ const en = {
   "give.lens.delivery": "NIP-17 gift wrap · kind 1059 · to inbox.n1 {inbox}",
   "give.lens.noInbox": "no inbox.n1 in the Hand's description",
 
-  "give.guard.paidOnly": "The raiser sees your answer only after saying thanks.",
+  "give.guard.paidOnly": "Before saying thanks, the raiser learns only whether your answer meets each check.",
   "give.guard.checks": "What the raiser asks of an answer",
-  "give.guard.checks.line": "Before saying thanks, the raiser learns only whether your answer meets each check.",
   "give.guard.checks.contact": "Gives a way to reach someone (code looks for it)",
   "give.guard.slot.hint": "The answer to a control question: one value, as you know it.",
   "give.guard.card": "Until they say thanks, the raiser sees only this about your answer:",
