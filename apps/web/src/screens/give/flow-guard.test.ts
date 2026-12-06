@@ -3,7 +3,7 @@ import { checkEnvelope, newChatKey } from "@ahand/deliver";
 import { answerData, endpointAllowed, isAnswerOf, type CheckLine } from "@ahand/sdk";
 
 import { cardFields, type PublicRule } from "@ahand/sdk";
-import { filledFields, fromAsker, guardedEnvelope, pinnedLine, replyTarget, sealedWords, shownLines } from "./flow";
+import { filledFields, fromAsker, guardedEnvelope, learnedFields, pinnedLine, replyTarget, sealedWords, shownLines } from "./flow";
 import en from "./en";
 import ru from "./ru";
 
@@ -45,6 +45,17 @@ describe("what the raiser learns before the thanks, as the helper reads it", () 
     }
     expect(en["give.guard.card.whereabouts"]).toBe("whether it says where someone else is now. Such an answer is never thanked. Pass the hand on to that person instead");
     expect(ru["give.guard.card.whereabouts"]).toBe("говорит ли он, где сейчас другой человек. За такой ответ спасибо не сказать. Лучше передайте руку дальше, этому человеку");
+  });
+
+  test("another person's whereabouts are listed unless the mod's status, in the seal check, says the rule seeks no person", () => {
+    const rule: PublicRule = { v: 2, question: "q", checks: [{ id: "c1", text: "a" }], contact: true, slots: [], deadline: 1, autoAward: false };
+    const checked = (seeksPerson: boolean) => ({ target: { seeksPerson } }) as unknown as Parameters<typeof learnedFields>[1];
+    expect(learnedFields(rule, undefined)).toContain("whereabouts");
+    expect(learnedFields(rule, { target: undefined } as Parameters<typeof learnedFields>[1])).toContain("whereabouts");
+    expect(learnedFields(rule, checked(true))).toContain("whereabouts");
+    expect(learnedFields(rule, checked(false))).not.toContain("whereabouts");
+    expect(learnedFields({ ...rule, seeksPerson: true }, checked(false))).toContain("whereabouts");
+    expect(learnedFields(rule, checked(false))).toEqual(cardFields(rule).filter((field) => field !== "whereabouts"));
   });
 });
 

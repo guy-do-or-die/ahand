@@ -1,4 +1,4 @@
-import { cardFields, marginOf, newKey, raiserShakes, readDescription, readThank, slotsOf, walletKind, type CheckLine, type OpenedAddress, type PublicRule, type SealCheck, type SlotId } from "@ahand/sdk";
+import { marginOf, newKey, raiserShakes, readDescription, readThank, slotsOf, walletKind, type CheckLine, type OpenedAddress, type PublicRule, type SealCheck, type SlotId } from "@ahand/sdk";
 import { publicKeyOf, type Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
@@ -46,7 +46,7 @@ import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, u
 import { answerLink, bareGiveLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
-import { claimAmount, claimText, deliveryState, draftOf, filledFields, fromDraft, guardedEnvelope, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, sealedWords, shareText, signatureKind, wordsOf } from "./flow";
+import { claimAmount, claimText, deliveryState, draftOf, filledFields, fromDraft, guardedEnvelope, keyFileOf, learnedFields, MAX_HOOK, MAX_WORDS, onAppChain, sealedWords, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
@@ -700,7 +700,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               rule={rule}
               values={slotValues}
               onValue={(slot, value) => setSlotValues((before) => ({ ...before, [slot]: value }))}
-              fields={cardFields(rule)}
+              fields={learnedFields(rule, check)}
               operator={check?.lines.some((line) => line.state === "operator") ?? false}
               {...(rule.consent
                 ? {
