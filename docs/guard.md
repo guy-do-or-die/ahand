@@ -117,7 +117,7 @@ Version 2 of the rule (`apps/mod/src/api.ts` `Rule`) holds:
   public; values and spellings never leave the enclave. `/raise` asks no kind: it reads it from the
   value typed (`factKind` in `apps/web/src/screens/raise/rule.ts`), a number only where the value
   is one, written alone or behind a word for a flat, a house or a room ("47", "кв 47", "flat 47",
-  "№41"), a name where each word has a capital, else a word ("Абая 12", "RTX 3090");
+  "№41"), a name where each word has a capital, else a word ("Руа Аугуста 12", "RTX 3090");
 - the deadline and `autoAward`, as the guard's terms; `autoAward` needs at least one hidden fact.
   `/raise` turns it on with the first control question and off with the last one removed; the
   raiser changes it only in the reward's fine-tune, and only with a control question.
@@ -130,8 +130,8 @@ own words only, and no hidden value or accepted
 spelling in any of them (`hidden-in:<item>`). Then **the probe gate** (`apps/mod/src/gate.ts`),
 which classes each check as quality (every fully good answer to the request would meet it, so its
 result says whether the answer is useful, not which good answer it is) or content (it names which
-one, so its result would single out the hidden answer: "the shop is on Abay Avenue", "the price is
-under 50 000", "she lives in Almaty now"), and each label as shared past (the raiser and the person
+one, so its result would single out the hidden answer: "the shop is on Orchard Road", "the price is
+under 50 000", "she lives in Toronto now"), and each label as shared past (the raiser and the person
 both knew it, so the raiser already knows the answer) or probe (the person's present place, contact
 or situation, anything the raiser cannot know). A check that only restates the request (its
 conditions, names, places, dates or numbers, or the very thing it asks for: "names the song",
