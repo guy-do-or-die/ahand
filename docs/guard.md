@@ -451,7 +451,7 @@ with one line under it: once only, and the new answer stands in line by its new 
   toward refusing). What a card can tell stays bounded in bits whatever
   the gate says; what each bit means is the raiser's wording. Code passes a check that only
   restates the request without the model, and it knows a name by its capital: a place written in
-  small letters beside the request's own name or number ("says the abay mall has the iPhone 15")
+  small letters beside the request's own name or number ("says the augusta mall has the iPhone 15")
   passes as a restatement.
 - Past the day's model budget, answers are "cannot be checked" until the next day: nothing is
   checked and nothing is awarded on code alone. An answer takes three calls, and the budget must
