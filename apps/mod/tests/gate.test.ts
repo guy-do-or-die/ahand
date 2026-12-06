@@ -7,7 +7,7 @@ import { dataHashOf, GUARD_STATEMENT, MOD_NAME, textValue, type Statement } from
 import { pad, type Hex } from "viem";
 import type { PublicRule, Rule, RulesSealed } from "../src/api.ts";
 import { coreEngine } from "../src/engine.ts";
-import { fewChecksReason, gateMessages, gateRefusal, gateSchema, keywordGate, MAX_REASON_CHARS, parseGate, reasonLine, runGate, STUB_REASONS, GATE_PROMPT } from "../src/gate.ts";
+import { fewChecksReason, gateMessages, gateRefusal, gateSchema, keywordGate, MAX_REASON_CHARS, parseGate, reasonLine, restatesRequest, runGate, STUB_REASONS, GATE_PROMPT } from "../src/gate.ts";
 import { Budget, CALL_RESERVE_USD, MODELS, type ChatBody, type Transport } from "../src/model.ts";
 import { publicOf, ruleHashOf } from "../src/rule.ts";
 import { gateReply, PUBLIC, RULE } from "./fixture.ts";
@@ -165,6 +165,58 @@ describe("without a model, the stand-in's keyword list", () => {
   });
   test("a transport named stub is said as stub", async () => {
     expect(await gate(fake([QUALITY], [], "stub"))).toMatchObject({ ok: true, by: "stub" });
+  });
+});
+
+describe("a check that only restates the request is quality by code", () => {
+  const VILLA = "Can someone near Villa Laguna in Sanur check whether the pool is clean? I booked 12–15 March, budget up to 80 USD a night.";
+  test("its names, places, numbers and quoted words all stand in the request", () => {
+    for (const c of [
+      "Includes a photo of the pool at Villa Laguna",
+      "Says whether the pool at Villa Laguna in Sanur is clean",
+      "Fits the budget of 80 USD a night",
+      "Covers the dates 12–15 March",
+      'Is about "Villa Laguna", not another villa',
+    ])
+      expect([c, restatesRequest(VILLA, c)]).toEqual([c, true]);
+    // across scripts and an ending: Абая is Abay, Айгерим is Aigerim
+    expect(restatesRequest(RULE.question, RULE.checks[0]!.text)).toBe(true);
+    expect(restatesRequest(RULE.question, RULE.checks[1]!.text)).toBe(true);
+  });
+  test("anything of its own goes to the model", () => {
+    for (const c of [
+      // nothing specific: the model decides
+      "Names the song",
+      "Says how to get there",
+      // a place, a number or a quoted word the request does not hold
+      "The villa is in Kuta",
+      "Kuta is where Villa Laguna stands",
+      "Costs under 60 USD a night",
+      'Quotes the sign "no swimming"',
+      // a street or price word the request lacks, beside its own name
+      "Gives the street of Villa Laguna",
+      // the sought person's present, or a kind of person, even with the request's names
+      "Says Aigerim lives in Almaty now",
+      "The reply comes from Aigerim's son",
+      // a script without capitals, where a name cannot be told from a word
+      "提供 Villa Laguna 的照片",
+    ])
+      expect([c, restatesRequest(c.includes("Aigerim") ? "Ищу Айгерим из Алматы." : VILLA, c)]).toEqual([c, false]);
+  });
+  test("the model is asked only about the rest, and not at all when nothing is left", async () => {
+    const rule = ruleWith({ question: VILLA, checks: [{ id: "c1", text: "Includes a photo of the pool at Villa Laguna" }, ...ASKED.checks.slice(1)] });
+    const seen: ChatBody[] = [];
+    // the model would call c1 content, but it is never asked
+    expect(await gate(fake([{ ...QUALITY, checks: { ...QUALITY.checks, c1: "content" } }], seen), rule)).toMatchObject({ ok: true, by: "model" });
+    const schema = seen[0]!.response_format.json_schema.schema as { properties: { checks: { required: string[] } } };
+    expect(schema.properties.checks.required).toEqual(["c2", "c3"]);
+    expect(seen[0]!.messages[1]!.content).not.toContain("c1:");
+    const none: ChatBody[] = [];
+    const restated = ruleWith({ question: VILLA, slots: [], autoAward: false, checks: [{ id: "c1", text: "Includes a photo of the pool at Villa Laguna" }, { id: "c2", text: "Covers the dates 12–15 March" }] });
+    expect(await gate(fake([QUALITY], none), restated)).toEqual({ ok: true, by: "model", usd: 0, charge: 0 });
+    expect(none.length).toBe(0);
+    // the keyword list too: "budget" is no price word, and a restated street is the request's own
+    expect(await gate(null, ruleWith({ question: "Is the cafe on Abay street open late?", checks: [{ id: "c1", text: "Is about the cafe on Abay street" }, ASKED.checks[0]!] }))).toMatchObject({ ok: true, by: "stub" });
   });
 });
 

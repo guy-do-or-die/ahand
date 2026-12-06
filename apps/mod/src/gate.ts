@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { CheckClass, CheckId, GateBy, PublicRule, RulesError, SlotClass, SlotId } from "./api.ts";
 import { callModel, type ModelSpec, type Transport } from "./model.ts";
 import { exactKeys, isOf, jsonOf, type ChatMessage } from "./observe.ts";
+import { fold } from "./sieve.ts";
 
 export const CHECK_CLASSES = ["quality", "content"] as const satisfies readonly CheckClass[];
 export const SLOT_CLASSES = ["shared_past", "probe"] as const satisfies readonly SlotClass[];
@@ -149,6 +150,83 @@ export function keywordGate(rule: { checks: readonly { id: CheckId; text: string
   return { checks, slots, why };
 }
 
+// --------------------------------------------------------------------------------- a check that restates the request
+
+/**
+ * Capitalised first words that are a check's own verb or article, not a name (folded). Any other
+ * capitalised first word counts as a name, so a check that opens with a place goes to the model.
+ */
+const OPENERS = new Set(
+  [
+    "a an the this it its answer answers reply response names name gives give says say states includes include mentions provides describes confirms shows lists explains identifies offers reports contains specifies points tells agrees matches fits keeps is has does comes refers notes suggests recommends covers concerns uses discusses addresses answers must should either both any each if when photo photos video media only no not",
+    "ответ указывает называет содержит даёт дает описывает сообщает приводит подтверждает есть если фото",
+    "el la los las un una indica incluye menciona da describe nombra dice confirma",
+    "o os as um uma inclui informa diz descreve nomeia cita",
+    "le les une des donne indique mentionne nomme décrit précise",
+    "der die das ein eine nennt gibt enthält beschreibt sagt",
+  ]
+    .join(" ")
+    .split(" ")
+    .map(fold),
+);
+/** The sought person's present, a check code never decides: the request's names say nothing of it ("she lives in Almaty now"). */
+const PRESENT =
+  /\b(now|currently|current|nowadays|these days|still|lives?|living|moved|works?|working|employed|married)\b|(?<!\p{L})(сейчас|теперь|нынче|живёт|живет|проживает|работает|переехал\p{L}*|замуж\p{L}*|женат\p{L}*|қазір|тұрады)(?!\p{L})/u;
+/** A kind of person, which no capital shows ("the reply comes from her son"): the model decides it. */
+const PEOPLE =
+  /\b(sons?|daughters?|husbands?|wife|wives|mother|mom|mum|father|dad|parents?|sisters?|brothers?|cousins?|aunts?|uncles?|nieces?|nephews?|grand\p{L}*|relatives?|family|neighbou?rs?|friends?|colleagues?|classmates?|boss|landlord|landlady|owner|manager|staff|employees?)\b|(?<!\p{L})(сын|доч|муж|жен|мать|матер|мам|отец|отц|пап|родител|сестр|брат|родствен|семь|сосед|друг|друз|подруг|коллег|начальн|хозя)/u;
+const QUOTED = /"([^"]+)"|“([^”]+)”|«([^»]+)»|„([^“”]+)[“”]|(?<![\p{L}\p{N}])'([^']+)'(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])‘([^’]+)’(?![\p{L}\p{N}])/gu;
+const CONTENT_ALL = new RegExp(CONTENT_WORDS.source, "giu");
+
+/** Two folded words are one name: the same, or, from four letters, one an ending away from the other ("abai", "abaya"). */
+function sameName(a: string, b: string): boolean {
+  if (a === b) return true;
+  const short = Math.min(a.length, b.length);
+  let p = 0;
+  while (p < short && a[p] === b[p]) p++;
+  return short >= 4 && p >= short - 1 && p >= 3;
+}
+
+/**
+ * Whether a check only restates the request, so code may class it quality without the model: it
+ * has specific content (a number, a quoted string, a capitalised name or place, a model code), and
+ * every piece of it stands in the request, which is public, so its result cannot say which good
+ * answer is hidden. Never for a check about the sought person's present or about a kind of person,
+ * nor for one with a street, price or address word the request lacks, nor in a script without
+ * capitals, where a name cannot be told from a word: those go to the model. A name written in small
+ * letters is not seen as one; the model still reads every check this does not pass.
+ */
+export function restatesRequest(question: string, check: string): boolean {
+  const t = check.normalize("NFKC");
+  if (/[^\p{Script=Latin}\p{Script=Cyrillic}\P{L}]|(?![0-9])\p{Nd}/u.test(t)) return false;
+  const c = t.toLowerCase();
+  if (PRESENT.test(c) || PEOPLE.test(c)) return false;
+  const q = fold(question);
+  const qWords = q.split(" ").filter(Boolean);
+  const qStream = q.replace(/ /g, "");
+  const number = (n: string) => n.replace(/^0+(?=\d)/, "");
+  const qNumbers = new Set((question.normalize("NFKC").match(/[0-9]+/g) ?? []).map(number));
+  let specifics = 0;
+  for (const n of t.match(/[0-9]+/g) ?? []) {
+    specifics++;
+    if (!qNumbers.has(number(n))) return false;
+  }
+  for (const m of t.matchAll(QUOTED)) {
+    const inner = fold(m.slice(1).find((x) => x !== undefined)!).replace(/ /g, "");
+    specifics++;
+    if (inner !== "" && !qStream.includes(inner)) return false;
+  }
+  const runs = [...t.matchAll(/[\p{L}\p{M}]+/gu)].map((m) => m[0]);
+  for (const [i, w] of runs.entries()) {
+    if (!/[\p{Lu}\p{Lt}]/u.test(w) || w === "I") continue;
+    if (i === 0 && /^\p{Lu}[\p{Ll}\p{M}]*$/u.test(w) && OPENERS.has(fold(w))) continue;
+    specifics++;
+    if (!fold(w).split(" ").filter(Boolean).every((f) => qWords.some((x) => sameName(f, x)))) return false;
+  }
+  for (const m of t.matchAll(CONTENT_ALL)) if (!qStream.includes(fold(m[0]).replace(/ /g, ""))) return false;
+  return specifics > 0;
+}
+
 /** What the gate refuses: the first item, checks before hidden facts, and why, when the gate said. */
 export type GateRefusal = { error: RulesError; reason?: string };
 
@@ -189,19 +267,25 @@ export const STUB_NAME = "stub";
  * Runs the gate over a rule that passed the code checks. With a transport, GATE_READS calls at once
  * in the "gate" schema, taken item by item by `gateMajority`; fewer than a majority of usable reads
  * is "gate-unavailable", never a pass. Without one, the keyword
- * list. `by` says which ran, and the accepted rule records it. Before either, code refuses a
- * rule with fewer than MIN_CHECKS checks.
+ * list. `by` says which ran, and the accepted rule records it. Before either, code: a rule with
+ * fewer than MIN_CHECKS checks is refused, and a check that only restates the request
+ * (`restatesRequest`) is quality without asking.
  */
 export async function runGate(o: { rule: PublicRule; transport: Transport | null; model: ModelSpec; seed?: number; extra?: Record<string, unknown> }): Promise<GateResult> {
   const by: GateBy = !o.transport || o.transport.name === STUB_NAME ? "stub" : "model";
   if (o.rule.checks.length < MIN_CHECKS) return { ok: false, error: "few-checks", reason: fewChecksReason([]), by, usd: 0, charge: 0 };
-  const checkIds = o.rule.checks.map((c) => c.id);
-  const slotIds = o.rule.slots.map((s) => s.id);
+  // a check that only restates the request is quality by code, and the model is not asked about it
+  const restated = o.rule.checks.filter((c) => restatesRequest(o.rule.question, c.text)).map((c) => c.id);
+  const asked = { ...o.rule, checks: o.rule.checks.filter((c) => !restated.includes(c.id)) };
+  const withCode = (a: GateAnswer): GateAnswer => ({ ...a, checks: { ...a.checks, ...Object.fromEntries(restated.map((id) => [id, "quality"])) } });
+  const checkIds = asked.checks.map((c) => c.id);
+  const slotIds = asked.slots.map((s) => s.id);
   if (!o.transport) {
-    const no = gateRefusal(o.rule, keywordGate(o.rule));
+    const no = gateRefusal(o.rule, withCode(keywordGate(asked)));
     return no ? { ok: false, ...no, by, usd: 0, charge: 0 } : { ok: true, by, usd: 0, charge: 0 };
   }
-  const messages = gateMessages(o.rule);
+  if (checkIds.length === 0 && slotIds.length === 0) return { ok: true, by, usd: 0, charge: 0 };
+  const messages = gateMessages(asked);
   const seed = o.seed ?? 7;
   const rs = await Promise.all(
     Array.from({ length: GATE_READS }, (_, i) =>
@@ -221,7 +305,7 @@ export async function runGate(o: { rule: PublicRule; transport: Transport | null
   const charge = rs.reduce((a, r) => a + r.charge, 0);
   const reads = rs.map((r) => r.value).filter((v): v is GateAnswer => typeof v !== "string");
   if (reads.length * 2 <= GATE_READS) return { ok: false, error: "gate-unavailable", usd, charge };
-  const no = gateRefusal(o.rule, gateMajority(reads, checkIds, slotIds));
+  const no = gateRefusal(o.rule, withCode(gateMajority(reads, checkIds, slotIds)));
   return no ? { ok: false, ...no, by, usd, charge } : { ok: true, by, usd, charge };
 }
 
