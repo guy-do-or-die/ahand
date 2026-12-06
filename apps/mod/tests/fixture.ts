@@ -24,12 +24,18 @@ export const PUBLIC = publicOf(RULE);
 
 /**
  * The gate's reply on the wire from its classes, `{ checks: { c1: "quality" }, slots: {…}, why? }`:
- * each item `{ class, why }`. Anything else (a broken reply in a test) is returned as it is.
+ * each item `{ class, why }`. Anything else (a broken reply in a test) is returned as it is. Given
+ * the call's schema, only the items it asks about: code classes a check that restates the request
+ * itself, and the model is not asked about it.
  */
-export function gateReply(r: unknown): unknown {
+export function gateReply(r: unknown, schema?: unknown): unknown {
   const flat = (g: unknown) => g !== null && typeof g === "object" && Object.values(g).every((v) => typeof v === "string");
   if (r === null || typeof r !== "object" || !("checks" in r) || !("slots" in r) || !flat(r.checks) || !flat(r.slots)) return r;
-  return gateWire({ why: {}, ...(r as Omit<GateAnswer, "why">) });
+  const a = r as Omit<GateAnswer, "why">;
+  if (!schema) return gateWire({ why: {}, ...a });
+  const asked = (schema as { properties: Record<"checks" | "slots", { required: string[] }> }).properties;
+  const only = <T extends object>(m: T, ids: string[]) => Object.fromEntries(Object.entries(m).filter(([id]) => ids.includes(id))) as T;
+  return gateWire({ why: {}, ...a, checks: only(a.checks, asked.checks.required), slots: only(a.slots, asked.slots.required) });
 }
 export const SLOTS = compileSlots(RULE);
 export const SHAPE = shapeOf(PUBLIC);

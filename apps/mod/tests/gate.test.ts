@@ -7,12 +7,22 @@ import { dataHashOf, GUARD_STATEMENT, MOD_NAME, textValue, type Statement } from
 import { pad, type Hex } from "viem";
 import type { PublicRule, Rule, RulesSealed } from "../src/api.ts";
 import { coreEngine } from "../src/engine.ts";
-import { gateMessages, gateRefusal, gateSchema, keywordGate, MAX_REASON_CHARS, parseGate, reasonLine, runGate, STUB_REASONS, GATE_PROMPT } from "../src/gate.ts";
+import { fewChecksReason, gateMessages, gateRefusal, gateSchema, keywordGate, MAX_REASON_CHARS, parseGate, reasonLine, runGate, STUB_REASONS, GATE_PROMPT } from "../src/gate.ts";
 import { Budget, CALL_RESERVE_USD, MODELS, type ChatBody, type Transport } from "../src/model.ts";
 import { publicOf, ruleHashOf } from "../src/rule.ts";
 import { gateReply, PUBLIC, RULE } from "./fixture.ts";
 
-const QUALITY = { checks: { c1: "quality", c2: "quality" }, slots: { h1: "shared_past", h2: "shared_past" } };
+/** Three checks with nothing of the request's own in them, so the model is asked about each. */
+const ASKED_RULE: Rule = {
+  ...RULE,
+  checks: [
+    { id: "c1", text: "Says how to reach her or someone close to her" },
+    { id: "c2", text: "Says when and where the album can be handed over" },
+    { id: "c3", text: "Gives a detail of those years that a neighbour would know" },
+  ],
+};
+const ASKED = publicOf(ASKED_RULE);
+const QUALITY = { checks: { c1: "quality", c2: "quality", c3: "quality" }, slots: { h1: "shared_past", h2: "shared_past" } } as const;
 
 function fake(replies: (object | string | Error)[], seen: ChatBody[] = [], name = "fake"): Transport {
   let i = 0;
@@ -22,11 +32,11 @@ function fake(replies: (object | string | Error)[], seen: ChatBody[] = [], name 
       seen.push(body);
       const r = replies[Math.min(i++, replies.length - 1)]!;
       if (r instanceof Error) throw r;
-      return { content: typeof r === "string" ? r : JSON.stringify(gateReply(r)), inTokens: 1500, outTokens: 300 };
+      return { content: typeof r === "string" ? r : JSON.stringify(gateReply(r, body.response_format.json_schema.schema)), inTokens: 1500, outTokens: 300 };
     },
   };
 }
-const gate = (t: Transport | null, rule: PublicRule = PUBLIC) => runGate({ rule, transport: t, model: MODELS.gptOss120b });
+const gate = (t: Transport | null, rule: PublicRule = ASKED) => runGate({ rule, transport: t, model: MODELS.gptOss120b });
 const ruleWith = (over: Partial<Rule>) => publicOf({ ...RULE, ...over });
 
 describe("the gate's call", () => {
@@ -38,7 +48,7 @@ describe("the gate's call", () => {
     expect(seen[0]!.response_format.json_schema.name).toBe("gate");
     expect(seen[0]!.messages[0]!.content).toBe(GATE_PROMPT);
     const user = seen[0]!.messages[1]!.content;
-    for (const t of [PUBLIC.question, "c1: " + PUBLIC.checks[0]!.text, "c2: " + PUBLIC.checks[1]!.text, "h1: Как звали их собаку?", "h2: Номер их квартиры?"]) expect(user).toContain(t);
+    for (const t of [ASKED.question, ...ASKED.checks.map((c) => `${c.id}: ${c.text}`), "h1: Как звали их собаку?", "h2: Номер их квартиры?"]) expect(user).toContain(t);
     // the public rule only: no hidden value reaches the gate (the random boundary lines aside, which may hold any digits)
     const said = JSON.stringify(seen[0]).replace(/----- rule [0-9a-f]+ (begins|ends) -----/g, "");
     for (const v of ["Жұлдыз", "Zhuldyz", "41"]) expect(said).not.toContain(v);
@@ -52,37 +62,37 @@ describe("the gate's call", () => {
     expect(gateSchema(["c1"], []).properties.slots.required).toEqual([]);
   });
   test("the schema is strict and the reply is read strictly", () => {
-    const read = (r: unknown) => parseGate(JSON.stringify(gateReply(r)), ["c1", "c2"], ["h1", "h2"]);
+    const read = (r: unknown) => parseGate(JSON.stringify(gateReply(r)), ["c1", "c2", "c3"], ["h1", "h2"]);
     expect(read(QUALITY)).toEqual({ ...QUALITY, why: {} } as never);
-    expect(parseGate(JSON.stringify({ ...(gateReply(QUALITY) as object), note: "x" }), ["c1", "c2"], ["h1", "h2"])).toBeNull();
+    expect(parseGate(JSON.stringify({ ...(gateReply(QUALITY) as object), note: "x" }), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
     expect(read({ ...QUALITY, checks: { c1: "quality" } })).toBeNull();
     // the flat classes of the old schema, without a why, are no answer
-    expect(parseGate(JSON.stringify(QUALITY), ["c1", "c2"], ["h1", "h2"])).toBeNull();
+    expect(parseGate(JSON.stringify(QUALITY), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
     const extra = gateReply(QUALITY) as { checks: Record<string, object> };
     extra.checks.c1 = { class: "quality", why: "", note: "x" };
-    expect(parseGate(JSON.stringify(extra), ["c1", "c2"], ["h1", "h2"])).toBeNull();
+    expect(parseGate(JSON.stringify(extra), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
     expect(gateSchema(["c1"], []).properties.checks.properties.c1).toMatchObject({ required: ["class", "why"], additionalProperties: false });
     expect(read({ ...QUALITY, slots: { h1: "shared_past", h2: "maybe" } })).toBeNull();
-    expect(parseGate("Sure: " + JSON.stringify(QUALITY), ["c1", "c2"], ["h1", "h2"])).toBeNull();
+    expect(parseGate("Sure: " + JSON.stringify(QUALITY), ["c1", "c2", "c3"], ["h1", "h2"])).toBeNull();
   });
 });
 
 describe("the gate's verdict", () => {
   test("a content check refuses the rule, naming the check", async () => {
-    expect(await gate(fake([{ ...QUALITY, checks: { c1: "quality", c2: "content" } }]))).toMatchObject({ ok: false, error: "check-reveals:c2" });
+    expect(await gate(fake([{ ...QUALITY, checks: { ...QUALITY.checks, c2: "content" } }]))).toMatchObject({ ok: false, error: "check-reveals:c2" });
   });
   test("a probe refuses the rule, naming the hidden fact", async () => {
     expect(await gate(fake([{ ...QUALITY, slots: { h1: "probe", h2: "shared_past" } }]))).toMatchObject({ ok: false, error: "fact-probe:h1" });
   });
   test("checks are named before hidden facts", () => {
-    expect(gateRefusal(PUBLIC, { checks: { c1: "quality", c2: "content" }, slots: { h1: "probe", h2: "probe" }, why: {} })).toEqual({ error: "check-reveals:c2" });
+    expect(gateRefusal(ASKED, { checks: { ...QUALITY.checks, c2: "content" }, slots: { h1: "probe", h2: "probe" }, why: {} })).toEqual({ error: "check-reveals:c2" });
   });
   test("a refusal says why for the item it names, so the raiser can rephrase it; why on other items is dropped", async () => {
     const why = { c1: "whatever", c2: "Это назвало бы улицу,\n  где  магазин" };
-    expect(await gate(fake([{ ...QUALITY, checks: { c1: "quality", c2: "content" }, why }]))).toMatchObject({ ok: false, error: "check-reveals:c2", reason: "Это назвало бы улицу, где магазин" });
+    expect(await gate(fake([{ ...QUALITY, checks: { ...QUALITY.checks, c2: "content" }, why }]))).toMatchObject({ ok: false, error: "check-reveals:c2", reason: "Это назвало бы улицу, где магазин" });
     expect(await gate(fake([{ ...QUALITY, slots: { h1: "shared_past", h2: "probe" }, why: { h2: "Asks where they live now" } }]))).toMatchObject({ error: "fact-probe:h2", reason: "Asks where they live now" });
     // an empty why leaves no reason, never an empty one
-    const r = await gate(fake([{ ...QUALITY, checks: { c1: "content", c2: "quality" }, why: { c1: "  " } }]));
+    const r = await gate(fake([{ ...QUALITY, checks: { ...QUALITY.checks, c1: "content" }, why: { c1: "  " } }]));
     expect(r).toEqual({ ok: false, error: "check-reveals:c1", by: "model", usd: expect.any(Number), charge: expect.any(Number) });
   });
   test("a reason is one line of at most 160 characters", () => {
@@ -112,7 +122,7 @@ describe("the gate's verdict", () => {
     expect(r.charge).toBeCloseTo(3 * CALL_RESERVE_USD, 12);
   });
   test("each item by the majority of three reads; a read that failed says no, so a split leaves the item refused", async () => {
-    const content = { ...QUALITY, checks: { c1: "quality", c2: "content" }, why: { c2: "Names a shop" } };
+    const content = { ...QUALITY, checks: { ...QUALITY.checks, c2: "content" }, why: { c2: "Names a shop" } };
     // one read of three says content: outvoted
     expect(await gate(fake([content, QUALITY, QUALITY]))).toMatchObject({ ok: true });
     expect(await gate(fake([QUALITY, content, QUALITY]))).toMatchObject({ ok: true });
@@ -150,10 +160,33 @@ describe("without a model, the stand-in's keyword list", () => {
   });
   test("is the gate when no model is configured, said as stub", async () => {
     expect(await gate(null)).toEqual({ ok: true, by: "stub", usd: 0, charge: 0 });
-    expect(await gate(null, ruleWith({ checks: [{ id: "c1", text: "The price is under 50 000" }] }))).toMatchObject({ ok: false, error: "check-reveals:c1", reason: STUB_REASONS.check, by: "stub" });
+    const price = ruleWith({ checks: [...ASKED.checks, { id: "c4", text: "The price is under 50 000" }] });
+    expect(await gate(null, price)).toMatchObject({ ok: false, error: "check-reveals:c4", reason: STUB_REASONS.check, by: "stub" });
   });
   test("a transport named stub is said as stub", async () => {
     expect(await gate(fake([QUALITY], [], "stub"))).toMatchObject({ ok: true, by: "stub" });
+  });
+});
+
+describe("a rule needs two checks the gate passes", () => {
+  test("one check is refused with the code's reason, before any model call", async () => {
+    const seen: ChatBody[] = [];
+    const one = ruleWith({ checks: [ASKED.checks[0]!] });
+    expect(await gate(fake([QUALITY], seen), one)).toEqual({ ok: false, error: "few-checks", reason: fewChecksReason([]), by: "model", usd: 0, charge: 0 });
+    expect(seen.length).toBe(0);
+    expect(await gate(null, one)).toMatchObject({ ok: false, error: "few-checks", by: "stub" });
+  });
+  test("when the checks it refuses leave fewer than two, the rule is refused as a whole, naming them", async () => {
+    const r = await gate(fake([{ ...QUALITY, checks: { c1: "content", c2: "quality", c3: "content" } }]));
+    expect(r).toMatchObject({ ok: false, error: "few-checks", reason: fewChecksReason(["c1", "c3"]) });
+    expect(fewChecksReason(["c1", "c3"])).toContain("c1, c3");
+    const two = ruleWith({ checks: ASKED.checks.slice(0, 2) });
+    expect(await gate(fake([{ ...QUALITY, checks: { c1: "quality", c2: "content" } }]), two)).toMatchObject({ ok: false, error: "few-checks" });
+    // two left: the first refused check is named, as before
+    expect(await gate(fake([{ ...QUALITY, checks: { ...QUALITY.checks, c3: "content" } }]))).toMatchObject({ ok: false, error: "check-reveals:c3" });
+  });
+  test("the reason is one line of at most 160 characters", () => {
+    for (const ids of [[], ["c1"], ["c1", "c2", "c3", "c4"]] as const) expect(reasonLine(fewChecksReason(ids))).toBe(fewChecksReason(ids));
   });
 });
 
@@ -191,8 +224,8 @@ describe("POST /v1/rules through the engine", () => {
     expect(budget.canSpendDay(1)).toBe(false);
     const probe = coreEngine({ transport: fake([{ ...QUALITY, slots: { h1: "shared_past", h2: "probe" } }]), now: () => 1 });
     expect(await probe.checkRule(...sealedFor(RULE))).toEqual({ ok: false, error: "fact-probe:h2" });
-    const said = coreEngine({ transport: fake([{ ...QUALITY, checks: { c1: "quality", c2: "content" }, why: { c2: "Names a year" } }]), now: () => 1 });
-    expect(await said.checkRule(...sealedFor(RULE))).toEqual({ ok: false, error: "check-reveals:c2", reason: "Names a year" });
+    const said = coreEngine({ transport: fake([{ ...QUALITY, checks: { ...QUALITY.checks, c2: "content" }, why: { c2: "Names a year" } }]), now: () => 1 });
+    expect(await said.checkRule(...sealedFor(ASKED_RULE))).toEqual({ ok: false, error: "check-reveals:c2", reason: "Names a year" });
     // a spent day does not block a raise: the gate is still asked
     const seen: ChatBody[] = [];
     const late = coreEngine({ transport: fake([QUALITY], seen), budget, now: () => 1 });

@@ -283,6 +283,11 @@ export type RulesError =
   | `check-reveals:${CheckId}`
   /** The gate: the hidden fact asks what the raiser cannot know, the person's present place, contact or situation. */
   | `fact-probe:${SlotId}`
+  /**
+   * The gate: fewer than two of the rule's checks pass it, as written or once those it refuses are
+   * taken out. One check alone is met even by an empty answer, so the rule is refused, never kept with one.
+   */
+  | "few-checks"
   /** The gate's model did not answer (down, or a reply outside its schema): the rule may be sent again. */
   | "gate-unavailable";
 
@@ -290,7 +295,8 @@ export type RulesError =
  * `gate`: which gate passed the rule; on a rule accepted before, the one that passed it then.
  * `reason`: with `check-reveals:*` and `fact-probe:*`, why the gate refused the item, one line of at
  * most 160 characters in the request's language (the stand-in's in English), so the raiser can
- * rephrase it. The gate reads only the public rule, so the reason holds no hidden value.
+ * rephrase it. The gate reads only the public rule, so the reason holds no hidden value. With
+ * `few-checks`, the code's own line in English, naming the checks the gate refused, if any.
  */
 export type RulesBody = HandScoped & ({ ok: true; gate: GateBy } | { ok: false; error: RulesError; reason?: string });
 

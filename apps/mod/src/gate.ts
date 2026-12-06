@@ -152,9 +152,27 @@ export function keywordGate(rule: { checks: readonly { id: CheckId; text: string
 /** What the gate refuses: the first item, checks before hidden facts, and why, when the gate said. */
 export type GateRefusal = { error: RulesError; reason?: string };
 
-/** The first item the gate refuses, checks before hidden facts, with its reason, or undefined. */
+/**
+ * A rule stands only with at least this many checks the gate passes: in a held-out set, a rule the
+ * gate had cut to one check ("does not ask for payment") was met by an empty answer.
+ */
+export const MIN_CHECKS = 2;
+
+/** Why a rule with too few checks is refused, in the code's words: no model wrote it. */
+export function fewChecksReason(refused: readonly CheckId[]): string {
+  const write = "write two or more on what the request asks for";
+  if (refused.length === 0) return `One check alone is met even by an empty answer: ${write}`;
+  return `Fewer than two checks are left without ${refused.join(", ")}, which would single out the answer: ${write}`;
+}
+
+/**
+ * The first item the gate refuses, with its reason, or undefined: "few-checks" when fewer than
+ * MIN_CHECKS of the rule's checks are quality, then checks before hidden facts.
+ */
 export function gateRefusal(rule: Pick<PublicRule, "checks" | "slots">, a: GateAnswer): GateRefusal | undefined {
   const refuse = (error: RulesError, id: CheckId | SlotId): GateRefusal => ({ error, ...(a.why[id] ? { reason: a.why[id] } : {}) });
+  const refused = rule.checks.filter((c) => a.checks[c.id] !== "quality").map((c) => c.id);
+  if (rule.checks.length - refused.length < MIN_CHECKS) return { error: "few-checks", reason: fewChecksReason(refused) };
   for (const c of rule.checks) if (a.checks[c.id] !== "quality") return refuse(`check-reveals:${c.id}`, c.id);
   for (const s of rule.slots) if (a.slots[s.id] !== "shared_past") return refuse(`fact-probe:${s.id}`, s.id);
   return undefined;
@@ -171,16 +189,18 @@ export const STUB_NAME = "stub";
  * Runs the gate over a rule that passed the code checks. With a transport, GATE_READS calls at once
  * in the "gate" schema, taken item by item by `gateMajority`; fewer than a majority of usable reads
  * is "gate-unavailable", never a pass. Without one, the keyword
- * list. `by` says which ran, and the accepted rule records it.
+ * list. `by` says which ran, and the accepted rule records it. Before either, code refuses a
+ * rule with fewer than MIN_CHECKS checks.
  */
 export async function runGate(o: { rule: PublicRule; transport: Transport | null; model: ModelSpec; seed?: number; extra?: Record<string, unknown> }): Promise<GateResult> {
+  const by: GateBy = !o.transport || o.transport.name === STUB_NAME ? "stub" : "model";
+  if (o.rule.checks.length < MIN_CHECKS) return { ok: false, error: "few-checks", reason: fewChecksReason([]), by, usd: 0, charge: 0 };
   const checkIds = o.rule.checks.map((c) => c.id);
   const slotIds = o.rule.slots.map((s) => s.id);
   if (!o.transport) {
     const no = gateRefusal(o.rule, keywordGate(o.rule));
-    return no ? { ok: false, ...no, by: "stub", usd: 0, charge: 0 } : { ok: true, by: "stub", usd: 0, charge: 0 };
+    return no ? { ok: false, ...no, by, usd: 0, charge: 0 } : { ok: true, by, usd: 0, charge: 0 };
   }
-  const by: GateBy = o.transport.name === STUB_NAME ? "stub" : "model";
   const messages = gateMessages(o.rule);
   const seed = o.seed ?? 7;
   const rs = await Promise.all(

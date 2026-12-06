@@ -24,10 +24,10 @@ function fake(replies: (object | Error)[]): Transport & { calls: number } {
   const t = {
     name: "fake",
     calls: 0,
-    async chat(_: ChatBody) {
+    async chat(body: ChatBody) {
       const r = replies[Math.min(t.calls++, replies.length - 1)]!;
       if (r instanceof Error) throw r;
-      return { content: JSON.stringify(gateReply(r)), inTokens: 1500, outTokens: 300 };
+      return { content: JSON.stringify(gateReply(r, body.response_format.json_schema.schema)), inTokens: 1500, outTokens: 300 };
     },
   };
   return t;

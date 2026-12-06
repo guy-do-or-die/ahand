@@ -36,8 +36,8 @@ describe("the stand-in model", () => {
     expect(await runGate({ rule: PUBLIC, transport: t, model: MODELS.stub })).toEqual({ ok: true, by: "stub", usd: 0, charge: 0 });
     const probe: Rule = { ...RULE, slots: [{ id: "h1", label: "Where does she live now?", kind: "word", value: "Astana", variants: [] }] };
     expect(await runGate({ rule: publicOf(probe), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "fact-probe:h1", by: "stub" });
-    const content: Rule = { ...RULE, checks: [{ id: "c1", text: "The price is under 50 000" }] };
-    expect(await runGate({ rule: publicOf(content), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "check-reveals:c1" });
+    const content: Rule = { ...RULE, checks: [...RULE.checks, { id: "c3", text: "The price is under 50 000" }] };
+    expect(await runGate({ rule: publicOf(content), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "check-reveals:c3" });
   });
   test("suggests three fixed checks that a rule can take and its gate passes", async () => {
     const engine = coreEngine({ transport: stubTransport(), model: MODELS.stub, now: () => 0, suggestLimits: new SuggestLimits(new Budget()) });
