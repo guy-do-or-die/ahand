@@ -304,8 +304,11 @@ export type Action =
   | { do: "refund" }
   /** A stranger opens /waiting for an address and delivers what waits there. */
   | { do: "withdraw-to-payee"; for: string; token: Token }
-  /** Nothing is pressed: the persona looks (the step's `expect` says at what). */
-  | { do: "look" }
+  /**
+   * Nothing is pressed: the persona looks (the step's `expect` says at what). With `reply`, a giver
+   * looks at their thread until the raiser's note with these words is there, in either lens mode.
+   */
+  | { do: "look"; reply?: string }
   /** Moves the chain's clock (anvil) forward; the browsers keep their own clock. */
   | { do: "clock"; days: number }
   /** A fault: the BlacklistToken blocks or unblocks an address. */

@@ -88,6 +88,7 @@ export default defineScenario({
     {
       who: "tomas",
       do: "look",
+      reply: LANG === "ru" ? NOTE_RU : NOTE,
       caption: "Tomás sees Maya's thanks and her note",
       captionRu: "Томаш видит спасибо Майи и её сообщение",
       expect: [{ assert: "reply-reached-giver", arg: LANG === "ru" ? NOTE_RU : NOTE }],

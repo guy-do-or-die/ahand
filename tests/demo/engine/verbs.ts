@@ -167,8 +167,14 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "say":
       return ctx.director.beat(2_500);
 
-    case "look":
-      return ctx.director.beat(1_500);
+    case "look": {
+      if (!action.reply) return ctx.director.beat(1_500);
+      // The note comes through the relay: wait for it, bring it into view and point at it.
+      const note = who!.page.getByTestId(TID.give.thread).locator('[data-from="raiser"]').filter({ hasText: action.reply });
+      await expect(note.first(), "the raiser's note in the giver's thread").toBeVisible({ timeout: 30_000 });
+      await ctx.director.point(note.first());
+      return ctx.director.beat(2_000);
+    }
 
     case "clock":
       await world.moveClock(action.days);
