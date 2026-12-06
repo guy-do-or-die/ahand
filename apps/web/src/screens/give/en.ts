@@ -132,6 +132,7 @@ const en = {
   "give.guard.card.speaker": "who is speaking",
   "give.guard.card.contact": "whether it gives a way to reach someone",
   "give.guard.card.commands": "whether it gives the mod orders",
+  "give.guard.card.whereabouts": "whether it says where someone else is now. Such an answer is never thanked. Pass the hand on to that person instead",
   "give.guard.card.hops": "how many times it was passed on",
   "give.guard.card.order": "which in line it came",
   "give.guard.card.copies": "how many same answers came",

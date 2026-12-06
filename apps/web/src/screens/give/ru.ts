@@ -132,6 +132,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.guard.card.speaker": "от чьего лица",
   "give.guard.card.contact": "есть ли в нём способ связаться",
   "give.guard.card.commands": "пытается ли он командовать модератором",
+  "give.guard.card.whereabouts": "говорит ли он, где сейчас другой человек. За такой ответ спасибо не сказать. Лучше передайте руку дальше, этому человеку",
   "give.guard.card.hops": "сколько раз его передали дальше",
   "give.guard.card.order": "каким по счёту он пришёл",
   "give.guard.card.copies": "сколько пришло таких же ответов",

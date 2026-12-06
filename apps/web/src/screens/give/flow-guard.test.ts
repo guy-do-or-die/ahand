@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { checkEnvelope, newChatKey } from "@ahand/deliver";
 import { answerData, endpointAllowed, isAnswerOf, type CheckLine } from "@ahand/sdk";
 
+import { cardFields, type PublicRule } from "@ahand/sdk";
 import { filledFields, fromAsker, guardedEnvelope, pinnedLine, replyTarget, sealedWords, shownLines } from "./flow";
+import en from "./en";
+import ru from "./ru";
 
 const HAND = { chainId: 84532, core: "0x62B2000000000000000000000000000000008251" as const, handId: "7" };
 
@@ -21,6 +24,20 @@ describe("a guarded answer on /give", () => {
     expect(envelope.fields).toEqual(fields);
     expect(isAnswerOf(answer.dataHash, sealedWords(envelope.text ?? "", envelope.fields ?? {}), envelope.salt as `0x${string}`)).toBe(true);
     expect(sealedWords("He lives by the lake.", fields)).toBe("He lives by the lake.\n\n[h1] Barsik");
+  });
+});
+
+describe("what the raiser learns before the thanks, as the helper reads it", () => {
+  test("every line the mod's card can carry has its words in both languages, the whereabouts one included", () => {
+    const rule: PublicRule = { v: 2, question: "q", checks: [{ id: "c1", text: "a" }], contact: true, slots: [{ id: "h1", label: "l", kind: "name" }], deadline: 1, autoAward: true };
+    const keys = cardFields(rule).filter((field): field is Exclude<typeof field, { check: unknown }> => typeof field === "string").map((field) => `give.guard.card.${field}`);
+    expect(keys).toContain("give.guard.card.whereabouts");
+    for (const key of keys) {
+      expect((en as Record<string, string>)[key]).toBeString();
+      expect((ru as Record<string, string>)[key]).toBeString();
+    }
+    expect(en["give.guard.card.whereabouts"]).toBe("whether it says where someone else is now. Such an answer is never thanked. Pass the hand on to that person instead");
+    expect(ru["give.guard.card.whereabouts"]).toBe("говорит ли он, где сейчас другой человек. За такой ответ спасибо не сказать. Лучше передайте руку дальше, этому человеку");
   });
 });
 
