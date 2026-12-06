@@ -99,6 +99,17 @@ const oneLine = (text: string) => text.replace(/[\r\n\t\u2028\u2029]+/g, " ").re
 /** Two checks that read the same to the mod (apps/mod/src/sieve.ts `canon`). */
 const same = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
+/**
+ * The form with its control questions as `facts`: the first one turns on the mod's own thanks at
+ * the deadline (the fine-tune can turn it off), the last one removed turns it off, as the mod
+ * thanks by itself only where a control question is right.
+ */
+export function withFacts(form: ModForm, facts: ModFact[]): ModForm {
+  if (facts.length === 0) return { ...form, facts, autoAward: false };
+  if (form.facts.length === 0) return { ...form, facts, autoAward: true };
+  return { ...form, facts };
+}
+
 /** The checks the form holds: each line on one line, the empty ones left out. */
 export function checksOf(lines: readonly string[]): string[] {
   return lines.map(oneLine).filter((line) => line !== "");

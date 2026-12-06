@@ -16,11 +16,13 @@ import { checkRule, hiddenInText, publicOf as modPublicOf } from "../../../../..
 import type { SendResult, StepInfo } from "../../wallet";
 import type { Draft } from "./flow";
 import {
+  AUTO_ASKS,
   AWARD_WINDOW_SECONDS,
   gateProblem,
   guardedTerms,
   MIN_AWARD_WINDOW_SECONDS,
   MIN_CLAIM_BPS,
+  nextAsk,
   PAYOUT_GAS_K,
   raiseGuarded,
   raiserPage,
@@ -29,9 +31,10 @@ import {
   suggestChecks,
   type GuardedContext,
   type GuardedForm,
+  type AskState,
   type GuardedStep,
 } from "./guarded";
-import { buildRule, factIn, factKind, publicOf, ruleProblem, SLOT_KINDS, type RuleForm } from "./rule";
+import { buildRule, factIn, factKind, publicOf, ruleProblem, SLOT_KINDS, withFacts, type ModForm, type RuleForm } from "./rule";
 import { sendingOf, type Pieces } from "./send";
 import { publicPartOf, ruleOfPart } from "../guarded/mod";
 
@@ -221,6 +224,58 @@ describe("the rule", () => {
     // the code's own English line stays off the screen: the page says it in its own words
     expect(gateProblem("few-checks", "Fewer than two checks are left without c2")).toEqual({ id: "raise.mod.error.fewChecks", code: "few-checks" });
     expect(gateProblem("rule-shape")).toEqual({ id: "raise.mod.error.refused", code: "rule-shape" });
+  });
+});
+
+describe("asking the mod for checks", () => {
+  const A = "Lost my dog Baitik";
+  const B = "Lost my dog Baitik near Abay 12";
+  const at = (part: Partial<AskState>): AskState => ({ on: true, question: A, titled: true, justOn: false, edited: false, failed: false, suggestedFor: undefined, autoAsks: 0, ...part });
+
+  test("switched on with a request: asked at once; a press on the switch already on, or a request already asked about, asks nothing", () => {
+    expect(nextAsk(at({ justOn: true }))).toBe("now");
+    expect(nextAsk(at({ justOn: true, suggestedFor: A, autoAsks: 1 }))).toBe("none");
+    expect(nextAsk(at({ suggestedFor: A, autoAsks: 1 }))).toBe("none");
+  });
+
+  test("off, without a title or with nothing written, never asked", () => {
+    expect(nextAsk(at({ on: false, justOn: true }))).toBe("none");
+    expect(nextAsk(at({ titled: false, justOn: true }))).toBe("none");
+    expect(nextAsk(at({ question: " ", justOn: true }))).toBe("none");
+  });
+
+  test("the request changed after the mod's checks: asked again once the typing settles, then only by the raiser's press", () => {
+    expect(nextAsk(at({ question: B, suggestedFor: A, autoAsks: 1 }))).toBe("settle");
+    expect(nextAsk(at({ question: B, suggestedFor: A, autoAsks: AUTO_ASKS }))).toBe("offer");
+    // The switch turned off and on again is the raiser's own press: asked at once.
+    expect(nextAsk(at({ question: B, suggestedFor: A, autoAsks: AUTO_ASKS, justOn: true }))).toBe("now");
+    expect(AUTO_ASKS).toBeLessThan(6 - 1);
+  });
+
+  test("the raiser's own checks stand: never asked over them, an action offers to ask again", () => {
+    expect(nextAsk(at({ question: B, suggestedFor: A, autoAsks: 1, edited: true }))).toBe("offer");
+    expect(nextAsk(at({ question: B, suggestedFor: A, autoAsks: 1, edited: true, justOn: true }))).toBe("offer");
+    expect(nextAsk(at({ suggestedFor: A, autoAsks: 1, edited: true }))).toBe("none");
+  });
+
+  test("after a failure (limited, unavailable, budget) never asked by itself again: an action offers it once the request changed", () => {
+    expect(nextAsk(at({ suggestedFor: A, autoAsks: 1, failed: true }))).toBe("none");
+    expect(nextAsk(at({ question: B, suggestedFor: A, autoAsks: 1, failed: true }))).toBe("offer");
+  });
+
+  test("a kept draft with the mod's checks for its request asks nothing on reload", () => {
+    expect(nextAsk(at({ suggestedFor: A }))).toBe("none");
+    expect(nextAsk(at({ suggestedFor: A, edited: true }))).toBe("none");
+  });
+
+  test("the first control question turns on the mod's own thanks, the last one removed turns it off, a choice in between stays", () => {
+    const start: ModForm = { checks: [], contact: false, facts: [], autoAward: false };
+    const one = withFacts(start, [{ label: "", value: "" }]);
+    expect(one.autoAward).toBe(true);
+    const off = { ...one, autoAward: false };
+    expect(withFacts(off, [...off.facts, { label: "", value: "" }]).autoAward).toBe(false);
+    expect(withFacts({ ...one, facts: [one.facts[0]!, one.facts[0]!] }, [one.facts[0]!]).autoAward).toBe(true);
+    expect(withFacts(one, []).autoAward).toBe(false);
   });
 });
 

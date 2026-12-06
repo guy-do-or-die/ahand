@@ -43,12 +43,14 @@ import { onStand, pinnedRecords, verifyQuote } from "../give/seal";
 import {
   AWARD_WINDOW_SECONDS,
   guardedTerms,
+  nextAsk,
   MIN_CLAIM_BPS,
   minReward,
   PAYOUT_GAS_K,
   questionOf,
   raiseGuarded,
   sendRule,
+  SUGGEST_SETTLE_MS,
   suggestChecks,
   type GuardedContext,
   type GuardedStep,
@@ -110,8 +112,6 @@ type Phase =
 const PINNED = config.guard?.pinned;
 /** The Mod piece as it starts: off, no checks yet, no control question, nobody thanked by the mod. No contact flag: the screen has none, the mod's suggestion writes a check for it where the request needs one. */
 const MOD_START: ModForm = { checks: [], contact: false, facts: [], autoAward: false };
-/** How long the request stays as typed before the mod is asked again for checks: a pause, not every key. */
-const SUGGEST_SETTLE_MS = 1_200;
 
 interface Facts {
   cap: number;
@@ -180,12 +180,14 @@ export default function RaiseScreen() {
   const [modOn, setModOn] = useState(false);
   const [modForm, setModForm] = useState<ModForm>(MOD_START);
   const [suggesting, setSuggesting] = useState<Suggesting>({ state: "idle" });
-  // The checks are the raiser's own once changed: the mod is then not asked again by itself.
+  // The checks are the raiser's own once opened with Change or written: the mod is then not asked again by itself.
   const [checksEdited, setChecksEdited] = useState(false);
   const edited = useRef(false);
   edited.current = checksEdited;
   // The request the mod was last asked about, whatever it answered.
   const [suggestedFor, setSuggestedFor] = useState<string | undefined>();
+  // The asks the screen made by itself on this raise (guarded.ts `AUTO_ASKS`).
+  const [autoAsks, setAutoAsks] = useState(0);
   const [modSaid, setModSaid] = useState<ModSaid | undefined>();
   const [resending, setResending] = useState(false);
 
@@ -207,6 +209,7 @@ export default function RaiseScreen() {
     setSuggesting({ state: "idle" });
     setChecksEdited(false);
     setSuggestedFor(undefined);
+    setAutoAsks(0);
     setModSaid(undefined);
     setLook("chat");
     setProblem(undefined);
@@ -488,8 +491,8 @@ export default function RaiseScreen() {
 
   /**
    * The mod's checks for the request as written, in place of the lines: asked by itself when the
-   * piece goes on and when the request settles after a change, until the raiser changes the
-   * checks; asked again by the raiser's own press after that. Only the last ask's answer is taken.
+   * piece goes on and once after the request changes (guarded.ts `nextAsk`), by the raiser's own
+   * press after that. Only the last ask's answer is taken, and none once the swipe has started.
    */
   const asks = useRef(0);
   const suggest = async (again = false) => {
@@ -508,20 +511,32 @@ export default function RaiseScreen() {
     setModForm((form) => ({ ...form, checks: got.checks.slice(0, MAX_CHECKS) }));
   };
   const question = questionOf(title, content);
+  const askState = { on: !!PINNED && modOn, question, titled: title !== "", edited: checksEdited, failed: suggesting.state === "failed", suggestedFor, autoAsks };
   // Just switched on: asked at once; a change in the request: once the typing settles.
   const switchedOn = useRef(false);
   useEffect(() => {
-    const atOnce = switchedOn.current;
+    const ask = nextAsk({ ...askState, justOn: switchedOn.current });
     switchedOn.current = false;
-    if (!PINNED || !modOn || title === "" || checksEdited || question === suggestedFor) return;
-    const timer = setTimeout(() => void suggest(), atOnce ? 0 : SUGGEST_SETTLE_MS);
+    if (ask !== "now" && ask !== "settle") return;
+    const go = () => {
+      setAutoAsks((n) => n + 1);
+      void suggest();
+    };
+    if (ask === "now") return go();
+    const timer = setTimeout(go, SUGGEST_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [modOn, question, checksEdited, suggestedFor]);
+  }, [modOn, question, checksEdited, suggestedFor, askState.failed, autoAsks]);
+  // Not yet asked for this request, or asked and not yet answered: the checks on the screen are not the ones to send.
+  const nextFromMod = nextAsk({ ...askState, justOn: false });
+  const modAsking = mod !== undefined && (suggesting.state === "asking" || nextFromMod === "now" || nextFromMod === "settle");
 
   const swipeGuarded = async (form: ModForm) => {
     const gctx = guardedCtx();
     if (busy.current || !gctx || !facts || !now || reward === undefined) return;
     busy.current = true;
+    // A suggestion still on its way is for the form as it was: the checks sent stay on the screen.
+    asks.current++;
+    if (suggesting.state === "asking") setSuggesting({ state: "idle" });
     setProblem(undefined);
     setModSaid(undefined);
     try {
@@ -745,14 +760,16 @@ export default function RaiseScreen() {
       ? sentence(tooLong)
       : !now
         ? t("raise.swipe.noClock")
-        : ruleSays
-          ? t(ruleSays.id)
-          : rewardLow
-            ? t("raise.mod.floor.reward", { amount: money(minReward(decimals), decimals, lang) })
-            : undefined;
+        : modAsking
+          ? t("raise.mod.suggesting")
+          : ruleSays
+            ? t(ruleSays.id)
+            : rewardLow
+              ? t("raise.mod.floor.reward", { amount: money(minReward(decimals), decimals, lang) })
+              : undefined;
   // One meter for one limit: a public Hand's address before `#`, as weigh() counts it against MAX_BEFORE_HASH.
   const addressOver = weighed.over === "address";
-  const canSwipe = phase.kind === "compose" && !noTitle && !tooLong && reward !== undefined && expiry !== undefined && !failed && (!mod || (!ruleSays && !rewardLow && terms !== undefined));
+  const canSwipe = phase.kind === "compose" && !noTitle && !tooLong && reward !== undefined && expiry !== undefined && !failed && (!mod || (!modAsking && !ruleSays && !rewardLow && terms !== undefined));
   const titleOver = weighed.over === "title";
   const detailsOver = weighed.over === "details";
   // With a mod the date chosen is when answers stop: the hand's end follows it by the award window.
@@ -919,7 +936,8 @@ export default function RaiseScreen() {
             <ModPiece
               on={modOn}
               onOn={(on) => {
-                switchedOn.current = on;
+                // A press on the switch already on asks nothing: only the switch going on asks at once.
+                if (on && !modOn) switchedOn.current = true;
                 setModOn(on);
                 setModSaid(undefined);
               }}
@@ -933,9 +951,10 @@ export default function RaiseScreen() {
                 setChecksEdited(true);
                 setModSaid(undefined);
               }}
+              edited={checksEdited}
               suggesting={suggesting}
               onSuggest={() => void suggest(true)}
-              stale={checksEdited && suggestedFor !== undefined && question !== suggestedFor && !noTitle}
+              stale={nextFromMod === "offer"}
               said={modSaid ?? (ruleSays && ruleSays.id !== "raise.swipe.needTitle" && ruleSays.item ? ruleSays : undefined)}
             />
           </Section>

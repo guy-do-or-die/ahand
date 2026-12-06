@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ChipRow, ErrorBand, Proof, QuietButton } from "../../ui";
-import { MAX_CHECK_CHARS, MAX_CHECKS, MAX_FACT_CHARS, MAX_FACTS, MAX_LABEL_CHARS, type ModFact, type ModForm, type RuleItem } from "./rule";
+import { MAX_CHECK_CHARS, MAX_CHECKS, MAX_FACT_CHARS, MAX_FACTS, MAX_LABEL_CHARS, withFacts, type ModFact, type ModForm, type RuleItem } from "./rule";
 
 /**
  * The Mod piece of /raise: off by default, and offered only where the configuration pins a mod.
@@ -35,6 +35,7 @@ export function ModPiece({
   form,
   onForm,
   onChecks,
+  edited,
   suggesting,
   onSuggest,
   stale,
@@ -45,25 +46,29 @@ export function ModPiece({
   form: ModForm;
   /** The control question and the award: the checks go through `onChecks`. */
   onForm: (form: ModForm) => void;
-  /** The raiser's own edit of the checks: from then on theirs, not asked for again. */
+  /** The raiser's own edit of the checks, or Change pressed: from then on theirs, not asked for again. */
   onChecks: (checks: string[]) => void;
+  /** The checks are the raiser's own: they stay open to edit until the mod's next suggestion takes their place. */
+  edited: boolean;
   suggesting: Suggesting;
   /** Asks the mod again for the request as it is now, in place of the raiser's checks. */
   onSuggest: () => void;
-  /** The raiser's checks stand while the request changed since the mod suggested: one action offers to ask again. */
+  /** The request changed since the mod was asked and the screen does not ask by itself: one action offers to ask again. */
   stale: boolean;
   said: ModSaid | undefined;
 }) {
-  const [editing, setEditing] = useState(false);
   const set = (part: Partial<ModForm>) => onForm({ ...form, ...part });
   const setCheck = (index: number, text: string) => onChecks(form.checks.map((each, i) => (i === index ? text : each)));
   const setFact = (index: number, part: Partial<ModFact>) => set({ facts: form.facts.map((each, i) => (i === index ? { ...each, ...part } : each)) });
+  // The first control question turns on the mod's own thanks at the deadline, the last one removed turns it off (rule.ts `withFacts`).
+  const setFacts = (facts: ModFact[]) => onForm(withFacts(form, facts));
   const under = (item: RuleItem | undefined) => (said && said.item === item ? <Said said={said} /> : null);
 
   const asking = suggesting.state === "asking";
   const failed = suggesting.state === "failed";
-  // The lines open to edit: asked for, when the mod could not suggest, or where a check is what stops the rule.
-  const open = !asking && (editing || failed || (said?.item?.startsWith("c") ?? false));
+  // The lines open to edit: the raiser's own, when the mod could not suggest, or where a check is what
+  // stops the rule. A line typed in makes them the raiser's own, so they stay open as the problem clears.
+  const open = !asking && (edited || failed || (said?.item?.startsWith("c") ?? false));
   const checksState = asking ? "asking" : open ? (failed ? "failed" : "editing") : form.checks.length > 0 ? "list" : "none";
 
   return (
@@ -141,7 +146,7 @@ export function ModPiece({
                       </li>
                     ))}
                   </ul>
-                  <QuietButton compact className="self-start" data-testid={TID.raise.modChecksChange} onClick={() => setEditing(true)}>
+                  <QuietButton compact className="self-start" data-testid={TID.raise.modChecksChange} onClick={() => onChecks(form.checks)}>
                     {t("raise.mod.checks.change")}
                   </QuietButton>
                 </>
@@ -188,14 +193,13 @@ export function ModPiece({
                   />
                 </div>
                 {under(`h${index + 1}` as RuleItem)}
-                <QuietButton compact variant="text" className="self-start" data-testid={TID.raise.modFactRemove} data-index={index} onClick={() => set({ facts: form.facts.filter((_, i) => i !== index), ...(form.facts.length === 1 ? { autoAward: false } : {}) })}>
+                <QuietButton compact variant="text" className="self-start" data-testid={TID.raise.modFactRemove} data-index={index} onClick={() => setFacts(form.facts.filter((_, i) => i !== index))}>
                   {t("raise.mod.fact.remove")}
                 </QuietButton>
               </div>
             ))}
             {form.facts.length < MAX_FACTS ? (
-              // The first control question turns on the mod's own thanks at the deadline (the fine-tune can turn it off); the last one removed turns it off.
-              <QuietButton compact className="self-start" data-testid={TID.raise.modFactAdd} onClick={() => set({ facts: [...form.facts, { ...FIRST_FACT }], ...(form.facts.length === 0 ? { autoAward: true } : {}) })}>
+              <QuietButton compact className="self-start" data-testid={TID.raise.modFactAdd} onClick={() => setFacts([...form.facts, { ...FIRST_FACT }])}>
                 {t("raise.mod.fact.add")}
               </QuietButton>
             ) : null}

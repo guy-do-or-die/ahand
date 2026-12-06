@@ -320,6 +320,48 @@ export async function suggestChecks(question: string, ctx: GuardedContext): Prom
 }
 
 /**
+ * How many times the screen asks the mod for checks by itself on one raise: the first time the
+ * request is there with the piece on, and once more after the request changed. Then only by the
+ * raiser's press. POST /v1/suggest and POST /v1/gate share one small limit a client (6 calls in 10
+ * minutes, apps/mod/src/suggest.ts `SuggestLimits`), and the gate before the raise needs room in it.
+ */
+export const AUTO_ASKS = 2;
+/** How long the request stays as typed before the mod is asked by itself: a pause in writing, not between words. */
+export const SUGGEST_SETTLE_MS = 3_000;
+
+/** What the Mod piece knows when it decides whether to ask the mod for checks. */
+export interface AskState {
+  on: boolean;
+  /** The request as the mod gets it (`questionOf`), and whether it has a title. */
+  question: string;
+  titled: boolean;
+  /** The piece was switched on just now (not pressed again while on). */
+  justOn: boolean;
+  /** The checks are the raiser's own: opened with Change or written after a failure. */
+  edited: boolean;
+  /** The last ask failed (limited, unavailable, out of budget). */
+  failed: boolean;
+  /** The request the mod was last asked about, whatever it answered. */
+  suggestedFor: string | undefined;
+  /** The asks made by the screen itself so far. */
+  autoAsks: number;
+}
+
+/**
+ * Whether to ask the mod for checks now: at once as the piece is switched on, after a pause in the
+ * typing while the screen still asks by itself, else an action that offers to ask again ("offer"),
+ * or nothing where the checks are for the request as it is. Never by itself after a failure or
+ * past AUTO_ASKS, and never over the raiser's own checks.
+ */
+export function nextAsk(s: AskState): "now" | "settle" | "offer" | "none" {
+  if (!s.on || !s.titled || s.question.trim() === "" || s.question === s.suggestedFor) return "none";
+  if (s.edited) return "offer";
+  if (s.justOn) return "now";
+  if (s.failed || s.autoAsks >= AUTO_ASKS) return "offer";
+  return "settle";
+}
+
+/**
  * Step 3: the gate on the public rule's exact text. A rule it takes comes with whether it seeks a
  * person: a rule the raiser marked does whatever the body says, and a body that does not say
  * counts as one that does, as the helper's check counts it (the SDK's `checkSealTarget`).
