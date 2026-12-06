@@ -263,8 +263,14 @@ export function slotValue(typed: string): string {
  * Every field a card can carry, in the order the helper's line lists them (§7.6): the verdict,
  * each of the rule's checks met, not met or unclear, whether a contact was found (when the rule
  * asks), whether the hidden facts were right (when it has them), who speaks, commands to the mod,
- * hops, order of arrival, copies and wrong guesses before it, code or model. The checks are the
- * rule's own. Nothing outside this list reaches the raiser before payment.
+ * whether it tells where another person is now, hops, order of arrival, copies and wrong guesses
+ * before it, code or model. The checks are the rule's own. Nothing outside this list reaches the
+ * raiser before payment.
+ *
+ * "whereabouts": an answer that tells where a private person other than the writer can be found
+ * now (an address, a phone, a handle, a workplace, a place described) is shown to the raiser only as
+ * that, and the mod relays no thank for it: only the person may say where they are. The helper sees
+ * this line before answering, on every guarded Hand.
  */
 export type CardField =
   | "verdict"
@@ -273,6 +279,7 @@ export type CardField =
   | "facts"
   | "speaker"
   | "commands"
+  | "whereabouts"
   | "hops"
   | "order"
   | "copies"
@@ -287,6 +294,7 @@ export function cardFields(rule: PublicRule): CardField[] {
     ...(rule.slots.length > 0 ? (["facts"] as const) : []),
     "speaker",
     "commands",
+    "whereabouts",
     "hops",
     "order",
     "copies",

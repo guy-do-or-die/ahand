@@ -115,8 +115,8 @@ describe("a guarded Hand's description", () => {
   });
 
   test("the card's fields name every check of the rule, the contact and the facts when it has them", () => {
-    expect(cardFields(RULE)).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "contact", "facts", "speaker", "commands", "hops", "order", "copies", "wrongGuesses", "mode"]);
-    expect(cardFields({ ...RULE, contact: false, slots: [] })).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "speaker", "commands", "hops", "order", "copies", "wrongGuesses", "mode"]);
+    expect(cardFields(RULE)).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "contact", "facts", "speaker", "commands", "whereabouts", "hops", "order", "copies", "wrongGuesses", "mode"]);
+    expect(cardFields({ ...RULE, contact: false, slots: [] })).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "speaker", "commands", "whereabouts", "hops", "order", "copies", "wrongGuesses", "mode"]);
   });
 });
 
