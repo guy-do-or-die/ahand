@@ -10,7 +10,11 @@
  * The slot's chain and relay must be up (`bun infra/stand/stand.ts up --slot N --no-view`).
  * `round` uses the running mod of `up` when there is one, else starts one in this process.
  *
- * Keys: anvil's public test accounts (the asker is account 1, the passer 2, helpers 4 and 5); the
+ * The stand's rule is version 2: two checks, a contact and two hidden facts. Round one has four
+ * answers: every check met with the facts right, one check met (the stand-in model's "(no c2)"), a
+ * hidden fact wrong and none given; the owner picks the first. Round two is paid by K's award.
+ *
+ * Keys: anvil's public test accounts (the asker is account 1, the passer 2, helpers 3 to 6); the
  * factory is deployed by `forge script --unlocked` from account 0, no key on a command line, with
  * no name reader (guard-factory.ts). J_id is the stand's public one (guard-factory.ts
  * `STAND_JID_KEY`), the one the stand's configuration pins; it reaches the detached mod only
@@ -60,7 +64,8 @@ import {
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "../../packages/sdk/src/abi-guard.ts";
-import type { CardsPlain, GuardedGive, HiddenFields, Rule, RulesSealed } from "../../apps/mod/src/api.ts";
+import type { Card, CardsPlain, GateBody, GuardedGive, HiddenFields, Rule, RulesBody, RulesSealed } from "../../apps/mod/src/api.ts";
+import { awardsAs } from "../../apps/mod/src/cards.ts";
 import { bodySigner } from "../../apps/mod/src/keys.ts";
 import { guardedWords, start } from "../../apps/mod/src/main.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../apps/mod/src/nostr.ts";
@@ -74,6 +79,7 @@ const PASSER = 2;
 const HELPER = 4;
 const WRONG_HELPER = 5;
 const SILENT_HELPER = 3;
+const PARTIAL_HELPER = 6;
 
 /** The mod's port on slot N (ports.ts `modPortOf`). */
 export const modPort = (slot: number) => modPortOf(portsOf(slot));
@@ -258,10 +264,22 @@ interface GuardedHand {
   rule: Rule;
 }
 
-const RULE_SLOTS = [
-  { id: "h1" as const, template: "pet_name" as const, value: "Barsik", variants: ["Барсик"] },
-  { id: "h2" as const, template: "apartment_number" as const, value: "47", variants: ["forty-seven"] },
+const RULE_CHECKS: Rule["checks"] = [
+  { id: "c1", text: "Says how to reach Aigerim or someone close to her" },
+  { id: "c2", text: "Agrees with what the request says about Abay 12" },
 ];
+
+const RULE_SLOTS: Rule["slots"] = [
+  { id: "h1", label: "What was the dog called?", kind: "name", value: "Barsik", variants: ["Барсик"] },
+  { id: "h2", label: "What was their flat number?", kind: "number", value: "47", variants: ["forty-seven"] },
+];
+
+/** A card as the round prints it: the verdict, each check's result, contact, facts, who speaks. */
+function cardText(c: Card): string {
+  const checks = c.checks ? ` ${c.met}/${Object.keys(c.checks).length} met (${Object.entries(c.checks).map(([id, state]) => `${id} ${state}`).join(", ")})` : "";
+  const reasons = c.reasons.length > 0 ? ` [${c.reasons.join(",")}]` : "";
+  return `${c.verdict}${checks}${reasons}; contact ${c.contact}; facts ${c.facts}; ${c.speaker ?? "-"}; hops ${c.hops}; #${c.order}`;
+}
 
 async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex; jId: Address }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
   const o = world.account(ASKER);
@@ -276,14 +294,19 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
   const deadline = now.timestamp + deadlineIn;
   const expiry = deadline + 7 * 3600;
   const rule: Rule = {
-    v: 1,
+    v: 2,
     question: "Find Aigerim, my neighbour from Abay 12 in Almaty, born 1998.",
-    public: [{ id: "p1", template: "has_contact" }],
+    checks: RULE_CHECKS.map((c) => ({ ...c })),
+    contact: true,
     slots: RULE_SLOTS.map((s) => ({ ...s, variants: [...s.variants] })),
     reveal: rPub,
     deadline,
     autoAward: true,
   };
+  // The probe gate before anything is raised, on the public rule exactly as it will stand.
+  const publicText = JSON.stringify(publicOf(rule));
+  const gated = await call<GateBody>(`${mod.url}/v1/gate`, mod.k, post({ rule: publicText }));
+  check(gated.value?.ok === true && gated.value.gate === "stub", `the gate refused the rule: ${JSON.stringify(gated.value ?? gated.status)}`);
   const ruleText = JSON.stringify(rule);
   const ruleSalt = answerSalt();
   const ruleHash = keccak256(concat([ruleSalt, stringToHex(ruleText)]));
@@ -297,7 +320,7 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
     { name: "guard", value: word(guard) },
     { name: "mod", value: textValue(MOD_NAME) },
     { name: "rule.hash", value: ruleHash },
-    { name: "rule.public", value: textValue(JSON.stringify(publicOf(rule))) },
+    { name: "rule.public", value: textValue(publicText) },
     { name: "author", value: word(o.address) },
   ];
   const dataHash = dataHashOf(statements);
@@ -312,13 +335,13 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
   });
   const handId = raisedIn(receipt, world.core);
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements };
-  const res = await call<{ ok: boolean; error?: string }>(`${mod.url}/v1/rules`, mod.k, post({
+  const res = await call<RulesBody>(`${mod.url}/v1/rules`, mod.k, post({
     chainId: world.stand.chainId,
     handId: handId.toString(),
     from: rPub,
     sealed: sealPayload(r.secret, mod.n, sealed),
   }));
-  check(res.value?.ok === true, `rule refused: ${res.value?.error ?? res.status}`);
+  check(res.value?.ok === true && res.value.gate === "stub", `rule refused: ${res.value && !res.value.ok ? res.value.error : res.status}`);
   const { hand } = await readHand(world.client, world.core, handId);
   // Passed on once to the mod's J_id, which keeps its share, as the site and tools/guard.ts publish it.
   const link = await encodeGuardedLive({ domain: world.domain, hand, seed, jId: mod.jId }, world.options);
@@ -453,6 +476,12 @@ async function round(slot: number): Promise<void> {
     check(att.value?.report_data.endsWith("ab".repeat(32)) && att.value.quote === "0x", "attest in operator mode: report_data bound to the nonce, no quote");
     say(`info: K ${mod.k} N ${mod.n.slice(0, 10)}… J_id ${info.value!.jId} mode ${info.value!.mode}`);
 
+    // The gate refuses a check whose result would tell what the answer says, naming it, before any raise.
+    const leaky = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }, { id: "c2", text: "The flat is on Abay Avenue" }], contact: false, slots: [], deadline: 2_000_000_000, autoAward: false };
+    const refused = await call<GateBody>(`${jf.url}/v1/gate`, mod.k, post({ rule: JSON.stringify(leaky) }));
+    check(refused.value?.ok === false && refused.value.error === "check-reveals:c2", `the gate let a revealing check through: ${JSON.stringify(refused.value)}`);
+    say(`gate: refused ${refused.value.error} (${refused.value.reason})`);
+
     /* ---------- round 1: paid by the owner's Pick */
     const since = Math.floor(Date.now() / 1000) - 60;
     const h1 = await raiseGuarded(world, mod, jf.factory, jf.usdc, 3600);
@@ -460,11 +489,13 @@ async function round(slot: number): Promise<void> {
     const right = await answer(world, mod, h1, passed.address, HELPER, "It is me, Aigerim. Call +7 701 555 12 34.", { h1: "Барсик", h2: "47" });
     const wrong = await answer(world, mod, h1, h1.address, WRONG_HELPER, "I am her, write to aigerim98@example.com", { h1: "Tuzik", h2: "47" });
     const silent = await answer(world, mod, h1, h1.address, SILENT_HELPER, "My cousin knows her, ask on @aigerim_alm", {});
-    const seqs = [await heldOf(mod, h1, stand.chainId, right.giveHash), await heldOf(mod, h1, stand.chainId, wrong.giveHash), await heldOf(mod, h1, stand.chainId, silent.giveHash)];
+    // The stand-in model meets every check but one the answer marks "(no cN)": here a sister who has the facts but not the years.
+    const partial = await answer(world, mod, h1, h1.address, PARTIAL_HELPER, "I am her sister, write to me at dana.k@example.org (no c2)", { h1: "Barsik", h2: "47" });
+    const seqs = [];
+    for (const sent of [right, wrong, silent, partial]) seqs.push(await heldOf(mod, h1, stand.chainId, sent.giveHash));
     say(`Held receipts, K-signed, seq ${seqs.join(", ")}`);
-    // a duplicate of the wrong one by the same helper is folded; junk to N is dropped
     const status0 = await call<{ counts: { received: number } }>(`${jf.url}/v1/hands/${stand.chainId}/${h1.handId}`, mod.k);
-    check(status0.value?.counts.received === 3, `received ${status0.value?.counts.received}`);
+    check(status0.value?.counts.received === 4, `received ${status0.value?.counts.received}`);
 
     // the asker's own key cannot open what the helper sealed to N
     let askerOpened = true;
@@ -477,9 +508,12 @@ async function round(slot: number): Promise<void> {
     say("R cannot open an answer sealed to N (invalid MAC)");
 
     const plain = await cardsOf(mod, h1, stand.chainId);
-    check(plain.cards[0]?.verdict === "pass" && plain.cards[0].giveHash === right.giveHash, "the top card is not the right answer's pass");
-    check(plain.failed === 1 && plain.cantVerify === 1, `cards: one fail, one cant_verify, not ${plain.failed} and ${plain.cantVerify}`);
-    say(`cards: ${plain.cards.map((c) => `${c.verdict}[${c.reasons.join(",")}; ${c.contact}; hops ${c.hops}; #${c.order}]`).join(" | ")}; cant verify ${plain.cantVerify}; wrong guesses ${plain.wrongGuesses}`);
+    const [top, second] = plain.cards;
+    check(top?.giveHash === right.giveHash && awardsAs(top) && top.met === 2 && top.speaker === "the_person", `the top card is not the right answer with every check met: ${top && cardText(top)}`);
+    check(second?.giveHash === partial.giveHash && second.verdict === "checked" && second.met === 1 && second.checks?.c2 === "not_met" && !awardsAs(second), `the second card is not the sister's, one check met: ${second && cardText(second)}`);
+    check(plain.cards.length === 2 && plain.failed === 1 && plain.cantVerify === 1, `cards: two checked, one fail, one cant_verify, not ${plain.cards.length}, ${plain.failed} and ${plain.cantVerify}`);
+    for (const c of plain.cards) say(`card ${cardText(c)}`);
+    say(`${plain.failed} did not pass, ${plain.cantVerify} cannot be checked, wrong guesses ${plain.wrongGuesses}`);
 
     // Pick: too early for award first
     const early = await call<{ refused?: string }>(`${jf.url}/v1/award/${stand.chainId}/${h1.handId}`, mod.k, { method: "POST" });
@@ -533,7 +567,7 @@ async function round(slot: number): Promise<void> {
     const r2 = await answer(world, mod, h2, h2.address, HELPER, "This is Aigerim, +7 701 555 12 34", { h1: "barsik", h2: "forty-seven" });
     await heldOf(mod, h2, stand.chainId, r2.giveHash);
     const plain2 = await cardsOf(mod, h2, stand.chainId);
-    check(plain2.cards[0]?.verdict === "pass", "round 2: no pass");
+    check(plain2.cards[0] !== undefined && awardsAs(plain2.cards[0]), `round 2: no card with every check met: ${plain2.cards[0] && cardText(plain2.cards[0])}`);
     const revealed2 = revealOf(world, h2, mod.n, since);
     const helperBefore2 = await world.balance(jf.usdc, world.address(HELPER));
     const modBefore2 = await world.balance(jf.usdc, mod.jId);
