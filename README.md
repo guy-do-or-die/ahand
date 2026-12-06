@@ -50,7 +50,7 @@ Everything is on Base Sepolia (chain 84532), the test network aHand already live
 | Core, the Core this tree builds | `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` |
 | Tip, over that Core | `0xe12Cc0ced85226da8b88d1045d6b21474ab688d6` |
 | Signals, over that Core (owner `0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434`) | `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A` |
-| The guard factory, with one thank and no name reader | `0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1` |
+| The guard factory | `0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1` |
 | The guard's implementation, which every clone copies | `0x53727bb5A0b7ed66c76b6f3AC4C36BABf8f5b89a` |
 | USDC, Circle's test USDC | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
 | J_id, the mod's gas key | `0xe582c074684e29Eae0cC5c6Be7EBD7502D92a204` |
@@ -90,11 +90,13 @@ The records: [`84532.json`](contracts/deployments/84532.json),
    [Signals](https://repo.sourcify.dev/84532/0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A),
    [the guard factory](https://repo.sourcify.dev/84532/0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1),
    [the guard's implementation](https://repo.sourcify.dev/84532/0x53727bb5A0b7ed66c76b6f3AC4C36BABf8f5b89a).
-4. **A live round.** Hand 1 on that Core, a guarded Hand, took two answers; one passed, with the
-   model's observation on its card. The raiser's Pick, relayed by the mod from J_id, is
-   [`0xba16ff37…0e1612`](https://sepolia.basescan.org/tx/0xba16ff37b0b46de60e31fde3c78a20a4f86f8dc02cd6b8947e6a062aea1e0612):
-   the guard's `Picked` (in this tree the event is `Thanked`), then Core's `Thanked` and `Paid`, 5 USDC to the helper. The words were
-   revealed after it and matched the fingerprint Core holds for that Give.
+4. **A live round on the guard with one thank.** Hand 7, the lost dog Bruno, a guarded Hand with a
+   control question on the guard factory above, took two answers: the finder's met 4 of 4 checks with
+   the control answer right, a scammer's failed it. The raiser's signed Thank, relayed by the mod from
+   J_id, is [`0x29097ac9…a4bda9`](https://base-sepolia.blockscout.com/tx/0x29097ac9ce859bfce45b1b0e614edcd7573ec733c882b9c9afbfeba4c7a4bda9):
+   the guard's `Thanked`, then Core's `Thanked` and `Paid`, the helper's share and the mod's 1%. The
+   words were revealed after it and matched the fingerprint Core holds for that Give. Hand 8 stays
+   open for a week for anyone to answer.
 
 ### Names
 
@@ -103,8 +105,7 @@ deployed uses, were then taken out of the tree and stand in the branch's history
 [`1936ed42`](https://github.com/guy-do-or-die/ahand/tree/1936ed42): the spawner of one name per guarded Hand
 ([`periphery/src/AHandSpawner.sol`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/periphery/src/AHandSpawner.sol)) and the guard's name reader
 ([`ENSv2HandNameReader`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/contracts/src/guard/ENSv2HandNameReader.sol)), with their tests. The
-SDK's readers and the mod's writer are in the tree, off. The guard in this tree reads no name; the
-factory on Base Sepolia is its earlier build, whose slot for a name reader is empty. The money lives on Base and
+SDK's readers and the mod's writer are in the tree, off. The guard reads no name. The money lives on Base and
 ENSv2 on Ethereum, and a guard on one chain cannot read a name on the other, so a name would add no
 security: the quote and the build's pins are what make the mod trustworthy. Names would serve
 discovery, letting any wallet or agent find the mod and its records, never authority. The guard

@@ -284,10 +284,7 @@ in Core and forwards the USDC to the owner in one call; if anyone refunded the H
 directly, the reward waits at the guard and `sweep` sends it on. Anyone may sweep to the owner;
 only the owner may name another address, the way out if the token refuses the owner's own.
 
-The guard reads no name. The factory on Base Sepolia is an earlier build of it, with a slot for a
-Hand name reader that is empty there (its `NAMES()` is the zero address), so its thank on K's signature checks no
-name either; that slot is gone from this tree, and the next deployment is this tree's guard at a
-new address.
+The guard reads no name: the factory on Base Sepolia is this tree's guard.
 
 ## Names
 
