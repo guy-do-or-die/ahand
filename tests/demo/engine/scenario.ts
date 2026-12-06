@@ -209,9 +209,11 @@ export type Action =
   /**
    * A Hand with a mod, raised on /raise with its Mod piece on, by the acting persona's test
    * account through its guard clone, after the slot's mod is started (infra/stand/mod.ts). The
-   * checks are the mod's suggestions when `suggest` is set, then `checks` added as lines; each fact
-   * is the raiser's own question, its kind and its answer. Its live link is named `as`, the
-   * raiser's page (`/g/…#r=…&d=…`) `<as>-asker`; the persona then opens that page.
+   * piece asks the mod for checks by itself as it goes on; `checks` are added to them as lines
+   * through Change. Each fact is the raiser's own question and its answer (the screen reads its
+   * kind from the answer). `autoAward` only where it differs from the screen's own choice (on
+   * with a control question, off without): it is set in the reward's fine-tune. Its live link is
+   * named `as`, the raiser's page (`/g/…#r=…&d=…`) `<as>-asker`; the persona then opens that page.
    */
   | {
       do: "raise-guarded";
@@ -219,11 +221,9 @@ export type Action =
       titleRu?: string;
       details?: string;
       detailsRu?: string;
-      suggest?: boolean;
       checks?: string[];
       checksRu?: string[];
-      contact?: boolean;
-      facts: { label: string; labelRu?: string; kind: "name" | "number" | "word"; value: string }[];
+      facts: { label: string; labelRu?: string; value: string }[];
       autoAward?: boolean;
       reward?: string;
       days?: number;

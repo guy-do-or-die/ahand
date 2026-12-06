@@ -1109,7 +1109,7 @@ Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
 | Anya | raiser | dev account 1 |
 | Dana | giver | dev account 3 |
 
-1. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty”, with checks for every answer and a control question only the right person can answer
+1. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty”, with checks for every answer
 2. Dana, Aigerim's sister, sees the link
 3. Dana answers honestly, but leaves no way to reach anyone
 4. Dana sees which checks their own answer does not meet, and may improve it once

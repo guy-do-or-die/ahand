@@ -600,27 +600,32 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(page.getByTestId(TID.raise.what)).toBeVisible({ timeout: 30_000 });
       await type(ctx, page.getByTestId(TID.raise.what), ru ? (action.titleRu ?? action.title) : action.title);
       if (action.details) await type(ctx, page.getByTestId(TID.raise.details), ru ? (action.detailsRu ?? action.details) : action.details);
-      // The Mod piece: off until it is switched on.
+      // The Mod piece: off until it is switched on, and then it asks the mod for checks by itself.
       await press(ctx, page.locator(`[data-testid="${TID.raise.mod}"][data-value="on"]`));
-      const lines = page.getByTestId(TID.raise.modCheck);
-      if (action.suggest) {
-        await press(ctx, page.getByTestId(TID.raise.modSuggest));
-        await expect(lines.first()).toBeVisible({ timeout: 30_000 });
-        await ctx.director.beat(1_200);
+      const checks = page.getByTestId(TID.raise.modChecks);
+      await expect(checks).toHaveAttribute("data-state", "list", { timeout: 30_000 });
+      await ctx.director.point(checks);
+      await ctx.director.beat(1_500);
+      const own = (ru ? (action.checksRu ?? action.checks) : action.checks) ?? [];
+      if (own.length > 0) {
+        await press(ctx, page.getByTestId(TID.raise.modChecksChange));
+        const lines = page.getByTestId(TID.raise.modCheck);
+        for (const check of own) {
+          await press(ctx, page.getByTestId(TID.raise.modCheckAdd));
+          await type(ctx, lines.last(), check);
+        }
       }
-      for (const check of (ru ? (action.checksRu ?? action.checks) : action.checks) ?? []) {
-        await press(ctx, page.getByTestId(TID.raise.modCheckAdd));
-        await type(ctx, lines.last(), check);
-      }
-      if (action.contact) await page.getByTestId(TID.raise.modContact).check();
       for (const [index, fact] of action.facts.entries()) {
         await press(ctx, page.getByTestId(TID.raise.modFactAdd));
         const row = page.locator(`[data-testid="${TID.raise.modFact}"][data-index="${index}"]`);
         await type(ctx, row.getByTestId(TID.raise.modFactLabel), ru ? (fact.labelRu ?? fact.label) : fact.label);
-        await press(ctx, row.locator(`[data-testid="${TID.raise.modFactKind}"][data-value="${fact.kind}"]`));
         await type(ctx, row.getByTestId(TID.raise.modFactValue), fact.value);
       }
-      if (action.autoAward) await press(ctx, page.locator(`[data-testid="${TID.raise.modAuto}"][data-value="on"]`));
+      // The mod's own thanks at the deadline is on with a control question and off without: a scenario that wants the other opens the fine-tune.
+      if (action.autoAward !== undefined && action.autoAward !== action.facts.length > 0) {
+        await press(ctx, page.getByTestId(TID.raise.fineTune));
+        await press(ctx, page.locator(`[data-testid="${TID.raise.modAuto}"][data-value="${action.autoAward ? "on" : "off"}"]`));
+      }
       await press(ctx, page.locator(`[data-testid="${TID.raise.rewardChip}"][data-value="${action.reward ?? "5"}"]`));
       await press(ctx, page.locator(`[data-testid="${TID.raise.expiryChip}"][data-value="${action.days ?? 7}"]`));
       const raiser = walletOf(wallet).address(wallet as never);
@@ -857,7 +862,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "service":
       return action.on ? `The ${action.service} is back` : `The ${action.service} goes down`;
     case "raise-guarded":
-      return `${name} raises a hand with a mod: “${action.title}”, with checks for every answer and a control question only the right person can answer`;
+      return `${name} raises a hand with a mod: “${action.title}”, with checks for every answer${action.facts.length > 0 ? " and a control question only the right person can answer" : ""}`;
     case "asker-answers":
       return `${name} sees how many answers came and which checks each meets, without reading any`;
     case "asker-sealed":

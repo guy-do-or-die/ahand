@@ -113,7 +113,7 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "service":
       return `${action.service === "relay" ? "Ретранслятор" : "Сайт"} ${action.on ? "снова работает" : "выключается"}`;
     case "raise-guarded":
-      return `${name} поднимает руку с модератором: «${action.titleRu ?? action.title}», с проверками для каждого ответа и контрольным вопросом, на который ответит только тот самый человек`;
+      return `${name} поднимает руку с модератором: «${action.titleRu ?? action.title}», с проверками для каждого ответа${action.facts.length > 0 ? " и контрольным вопросом, на который ответит только тот самый человек" : ""}`;
     case "asker-answers":
       return `${name} видит, сколько пришло ответов и какие проверки выполнены в каждом, не читая ни одного`;
     case "asker-sealed":
