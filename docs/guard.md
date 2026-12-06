@@ -195,7 +195,11 @@ J_id and which keeps `MOD_SHARE_BPS` = 100 (`packages/sdk/src/guard-names.ts`, b
 `encodeGuardedLive`), on `/raise` with its Mod piece on and in `tools/guard.ts raise` alike. Helpers
 answer at that next key, so a Give claims at most 99%, above the guard's floor of 80%. Core pays the
 share at the thank like any pass-on margin, so the mod earns only when the Hand ends in a thank, a
-Pick or an Award; a refund pays it nothing. No contract changed. The screens say it as the mod's
+Pick or an Award; a refund pays it nothing. No contract changed. The mod serves an answer only on
+such a route: one whose first pass is to its J_id and keeps at least the share. An answer on the
+root link, or on a link first passed on to someone else, is dropped and counted as `route`
+(`keepsModShare` in `apps/mod/src/main.ts`). The guard does not check this, so a raiser and a
+helper who settle between themselves, without the mod, pay it nothing. The screens say it as the mod's
 share under the reward, never as someone who passed the link on. What it does not pay for yet: the
 enclave's rent on Phala and the model's calls, which the operator pays whatever the Hands earn.
 
