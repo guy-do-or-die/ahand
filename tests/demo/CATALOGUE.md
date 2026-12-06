@@ -1068,8 +1068,8 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 | Priya | giver | dev account 3 |
 | Rick | giver | dev account 5 |
 
-1. Maya lost her dog in a big park in Lisbon. A mod will read the answers so that nobody, Maya included, reads one for free.
-2. Maya raises a hand with a mod: “Lost dog in Belém, Lisbon: Bruno, ginger, blue collar”, with checks for every answer and a control question only the right person can answer
+1. Maya lost her dog in a big park in Lisbon. An AI moderator will read the answers so that nobody, Maya included, reads one for free.
+2. Maya raises a hand with an AI moderator: “Lost dog in Belém, Lisbon: Bruno, ginger, blue collar”, with checks for every answer and a control question only the right person can answer
 3. Alex, Maya's neighbour, opens the link she sent him
 4. Alex shakes it on with no margin
 5. Tomás gets the link from Alex
@@ -1109,7 +1109,7 @@ Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
 | Maya | raiser | dev account 1 |
 | Priya | giver | dev account 3 |
 
-1. Maya raises a hand with a mod: “Lost dog in Belém, Lisbon: Bruno, ginger, blue collar”, with checks for every answer
+1. Maya raises a hand with an AI moderator: “Lost dog in Belém, Lisbon: Bruno, ginger, blue collar”, with checks for every answer
 2. Priya sees the link
 3. Priya saw Bruno an hour ago, but leaves no way to reach her
 4. Priya sees which checks their own answer does not meet, and may improve it once

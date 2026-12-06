@@ -893,7 +893,7 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "service":
       return action.on ? `The ${action.service} is back` : `The ${action.service} goes down`;
     case "raise-guarded":
-      return `${name} raises a hand with a mod: “${action.title}”, with checks for every answer${action.facts.length > 0 ? " and a control question only the right person can answer" : ""}`;
+      return `${name} raises a hand with an AI moderator: “${action.title}”, with checks for every answer${action.facts.length > 0 ? " and a control question only the right person can answer" : ""}`;
     case "asker-answers":
       return `${name} sees how many answers came and which checks each meets, without reading any`;
     case "asker-sealed":

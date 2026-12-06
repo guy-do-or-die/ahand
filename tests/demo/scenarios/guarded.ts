@@ -34,7 +34,7 @@ export default defineScenario({
   steps: [
     {
       do: "say",
-      caption: "Maya lost her dog in a big park in Lisbon. A mod will read the answers so that nobody, Maya included, reads one for free.",
+      caption: "Maya lost her dog in a big park in Lisbon. An AI moderator will read the answers so that nobody, Maya included, reads one for free.",
       captionRu: "Майя потеряла собаку в большом парке в Лиссабоне. Ответы прочитает модератор: так никто, и сама Майя тоже, не прочитает ответ бесплатно.",
     },
     {
