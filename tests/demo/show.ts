@@ -6,6 +6,7 @@
  *   bun run show first-thanks                 # live, English
  *   bun run show first-thanks --ru            # live, Russian (app, captions, names, checks)
  *   bun run show first-thanks --record --ru   # no windows: tests/demo/videos/first-thanks.ru.mp4
+ *   bun run show guarded-hand --record --ru --real-model   # the mod reads with the real model: guarded-hand.ru.real.mp4
  *   bun run show model-give-fund-thank        # a path of the Hand model (tests/demo/model)
  *   bun run show --list                       # every scenario id
  *   bun run show                              # the launcher: every scenario, the settings, a button
@@ -13,7 +14,9 @@
  * Options: --theme light|dark (the device's colour scheme), --lens on|off (off: the calm view a
  * person first sees; the checks that read the proof are left out), --width 390|1280 (a phone or a
  * desktop), --speed N (pace, 1 by default), --paused (wait for Step or Play), --slot N (a stand
- * slot; the first free one from 1 to 8 otherwise), --keep (leave the stand up). Ports come from
+ * slot; the first free one from 1 to 8 otherwise), --keep (leave the stand up), --real-model (the
+ * stand's mod reads answers with the real model through the gateway, as the enclave does, not the
+ * stand-in: STAND_MODEL=aci, infra/stand/mod.ts; it costs cents). Ports come from
  * STAND_PORT_BASE (47000 when unset, so the default layout's ports and 3000 stay free). A scenario that
  * runs on the stand only; the fork and the site keep their own commands (README, Targets).
  */
@@ -76,7 +79,8 @@ const lang = flag("--ru") ? "ru" : "en";
 const theme = value("--theme") === "dark" ? "dark" : value("--theme") === "light" ? "light" : undefined;
 const lens = value("--lens") === "off" ? "off" : "on";
 const width = Number(value("--width") ?? 390) >= 768 ? 1280 : 390;
-console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
+const real = flag("--real-model");
+console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${real ? "the real model" : "the stand-in model"}, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
 if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);
 
 const output = join(REPO, "tests/demo/test-results", `show-${id}`);
@@ -94,6 +98,8 @@ try {
     ...(theme ? { DEMO_THEME: theme } : {}),
     STAND_SLOT: String(slot),
     ...(isModel ? { DEMO_MODEL: "simple" } : {}),
+    // The stand's mod, which the scenario starts (world.ts modUp), runs the real model.
+    ...(real ? { STAND_MODEL: "aci" } : {}),
     ...(record ? { DEMO_HEADLESS: "1", DEMO_VIDEO: "1" } : {}),
     ...(value("--speed") ? { DEMO_SPEED: value("--speed")! } : {}),
     ...(flag("--paused") ? { DEMO_PAUSED: "1" } : {}),
@@ -104,7 +110,7 @@ try {
     if (run(bun, ["tests/demo/stitch.ts", folder]) !== 0) throw new Error("stitching failed");
     mkdirSync(VIDEOS, { recursive: true });
     // The name says how it was shown (videos.ts); the stamp next to it, which code it shows.
-    const video = join(VIDEOS, videoName(id, { lang, theme, lens, width }));
+    const video = join(VIDEOS, videoName(id, { lang, theme, lens, width, real }));
     renameSync(join(folder, "demo.mp4"), video);
     writeFileSync(video.replace(/\.mp4$/, ".json"), `${JSON.stringify({ stamp, recorded: new Date().toISOString(), commit: spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPO, encoding: "utf8" }).stdout.trim() })}\n`);
     console.log(`show: ${video}`);

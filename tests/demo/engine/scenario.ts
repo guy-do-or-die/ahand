@@ -205,6 +205,16 @@ export type Action =
       delivery?: "relay" | "by-hand";
       /** A Hand with a mod: the answer to each security question by slot id ("h1"); the give then waits for the mod's receipt instead of a relay's. */
       fields?: Record<string, string>;
+      /** The answers to the security questions typed in a Russian show, by slot id; `fields` for a slot it does not name. */
+      fieldsRu?: Record<string, string>;
+      /** What the helper writes in a Russian show (DEMO_LANG=ru); the English when absent. */
+      wordsRu?: string;
+      /**
+       * A Hand with a mod: the checks the stand-in model marks not met in this answer ("c4"). The
+       * verb writes its "(no c4)" mark after the words only when the stand runs the stand-in
+       * (lang.ts REAL_MODEL); the real model reads the words alone.
+       */
+      stubNotMet?: string[];
     }
   /**
    * A Hand with a mod, raised on /raise with its Mod piece on, by the acting persona's test
@@ -235,18 +245,27 @@ export type Action =
   | { do: "asker-sealed"; hand: string }
   /** On the asker's page: Say thanks on the first card, every check met (the owner's Pick, relayed by the mod). */
   | { do: "say-thanks-guarded"; hand: string }
-  /** On the asker's page after the thanks: the answer's words, "the very answer you said thanks for". */
-  | { do: "reveal"; hand: string; words: string }
-  /** On the asker's page: a note to the helper, sent from the asker's key. */
-  | { do: "write-helper"; hand: string; words: string }
+  /** On the asker's page after the thanks: the answer's words, "the very answer you said thanks for" (`wordsRu` in a Russian show). */
+  | { do: "reveal"; hand: string; words: string; wordsRu?: string }
+  /** On the asker's page: a note to the helper, sent from the asker's key (`wordsRu` in a Russian show). */
+  | { do: "write-helper"; hand: string; words: string; wordsRu?: string }
   /** A helper on their own answer page once the Hand is thanked: the thanks is theirs (`thanked`), or another answer's. */
   | { do: "answer-outcome"; thanked: boolean }
-  /** A helper of a Hand with a mod on their answer's page: their own card, the checks it does not meet by id, and whether it offers to improve the answer. */
+  /**
+   * A helper of a Hand with a mod on their answer's page: their own card, the checks it does not
+   * meet by id, and whether it offers to improve the answer. With the real model (lang.ts
+   * REAL_MODEL) the ids are the model's own: a `notMet` with ids asks only that some check is not
+   * met, an empty one that fewer are not met than on this helper's card before (none, if no card before).
+   */
   | { do: "own-card"; notMet: string[]; improve: boolean; revised?: boolean }
   /** That helper's page, once the mod holds the answer, shows no card of it: the Hand has a control question. */
   | { do: "no-own-card" }
-  /** That helper presses to improve the answer: the form opens with their words and control answers, they write `words` instead and send it, to their wallet. */
-  | { do: "improve"; words: string }
+  /**
+   * That helper presses to improve the answer: the form opens with their words and control
+   * answers, they write `words` (`wordsRu` in a Russian show) instead and send it, to their wallet;
+   * `stubNotMet` as on give.
+   */
+  | { do: "improve"; words: string; wordsRu?: string; stubNotMet?: string[] }
   /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
   | { do: "read-answers"; hand: string; words?: string; total?: number }
   /** The raiser replies to the answer open on /my. */

@@ -37,6 +37,7 @@ bun run show --list
 `--theme light|dark`, `--lens on|off`, `--width 390|1280`, `--speed N`, `--paused` (wait for Step
 or Play), `--slot N`, `--keep` (leave the stand up). A recording's name says the settings that are
 not the default: `first-thanks.ru.dark.calm.desktop.mp4`.
+`--real-model`: the stand's mod reads the answers with the real model through the gateway (as the enclave does; it costs cents, the key from `~/.config/ahand-demo/aci-key` or `ACI_KEY_FILE`), not the stand-in, and the recording is named `….real.mp4`.
 
 The gallery: every stand scenario recorded and one static page with its video, story, people,
 steps and checks, in `tests/demo/.gallery/` (`index.html`, `ru.html`, `videos/`); the `gallery`

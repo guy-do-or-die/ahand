@@ -123,11 +123,11 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "reveal":
       return `Только теперь ${name} читает слова: это тот самый ответ, за который сказали спасибо`;
     case "write-helper":
-      return `${name} пишет помощнику: «${action.words}»`;
+      return `${name} пишет помощнику: «${action.wordsRu ?? action.words}»`;
     case "answer-outcome":
       return action.thanked ? `${name} видит у себя: спасибо сказали за этот ответ` : `${name} видит у себя: спасибо сказали за другой ответ`;
     case "improve":
-      return `${name} один раз улучшает ответ: «${action.words}»`;
+      return `${name} один раз улучшает ответ: «${action.wordsRu ?? action.words}»`;
     case "no-own-card":
       return `${name} не видит карточки своего ответа: у руки есть контрольный вопрос`;
     case "own-card":
@@ -146,6 +146,12 @@ export function captionRu(action: Action, name: string | undefined): string {
 export const THEME: "light" | "dark" | undefined = process.env.DEMO_THEME === "dark" ? "dark" : process.env.DEMO_THEME === "light" ? "light" : undefined;
 export const LENS: "on" | "off" = process.env.DEMO_LENS === "off" ? "off" : "on";
 export const WIDTH = Number(process.env.DEMO_WIDTH ?? 390) >= 768 ? 1280 : 390;
+/**
+ * Whether the stand's mod reads answers with the real model (STAND_MODEL=aci, show.ts
+ * --real-model), not the stand-in: its check ids and verdicts are then the model's own, so a
+ * scenario asserts no specific check id and the stand-in's "(no cN)" marks are not written.
+ */
+export const REAL_MODEL = process.env.STAND_MODEL === "aci";
 /** The window a persona's page gets: a phone, or a desktop browser. */
 export const VIEWPORT = WIDTH >= 768 ? { width: 1280, height: 800 } : { width: 390, height: 844 };
 export const PHONE_LIKE = WIDTH < 768;

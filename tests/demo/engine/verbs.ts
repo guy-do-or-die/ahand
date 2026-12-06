@@ -21,7 +21,7 @@ import type { Director } from "./director";
 import type { Action, Payee, Persona } from "./scenario";
 import { walletOf } from "./wallets";
 import type { Watched } from "./watch";
-import { LANG, LENS } from "./lang";
+import { LANG, LENS, REAL_MODEL } from "./lang";
 import { phrase } from "./words";
 import type { World } from "./world";
 
@@ -31,6 +31,16 @@ export interface Actor {
   page: Page;
   watched: Watched;
 }
+
+/** A step's words in the show's language: `wordsRu` in a Russian show, else the English. */
+const wordsIn = (action: { words: string; wordsRu?: string }): string => (LANG === "ru" ? (action.wordsRu ?? action.words) : action.words);
+
+/**
+ * The words a helper types on a Hand with a mod: under the stand-in model, each check it should
+ * mark not met as its "(no cN)" mark after them (apps/mod/src/stub.ts); the real model reads the words alone.
+ */
+const typedWords = (action: { words: string; wordsRu?: string; stubNotMet?: string[] }): string =>
+  [wordsIn(action), ...(REAL_MODEL ? [] : (action.stubNotMet ?? []).map((id) => `(no ${id})`))].join(" ");
 
 /** What a verb saw that a later check needs (the rail's states, the predicted rows, the chain time before a raise). */
 export interface Notes {
@@ -43,6 +53,8 @@ export interface Notes {
   expiryBefore?: { hand: string; expiry: number };
   /** The words each giver gave, by persona key (for the thread's own side). */
   gave: Record<string, string>;
+  /** How many checks each helper's own card last showed not met, by persona key (`own-card` under the real model). */
+  notMet?: Record<string, number>;
 }
 
 export interface Ctx {
@@ -269,12 +281,13 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "give": {
       const actor = who!;
       const { page } = actor;
-      ctx.notes.gave[actor.key] = action.words;
+      const words = typedWords(action);
+      ctx.notes.gave[actor.key] = words;
       await press(ctx, page.getByTestId(TID.hand.give));
       await expect(page).toHaveURL(/\/give$/);
-      await type(ctx, page.getByTestId(TID.give.words), action.words);
+      await type(ctx, page.getByTestId(TID.give.words), words);
       // A Hand with a mod: one field per security question, answered with one value each.
-      for (const [slot, value] of Object.entries(action.fields ?? {})) {
+      for (const [slot, value] of Object.entries({ ...action.fields, ...(LANG === "ru" ? action.fieldsRu : {}) })) {
         await type(ctx, page.locator(`[data-testid="${TID.give.guardSlot}"][data-value="${slot}"] input`), value);
       }
       const choice = action.payee ?? "wallet";
@@ -610,6 +623,13 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       if (own.length > 0) {
         await press(ctx, page.getByTestId(TID.raise.modChecksChange));
         const lines = page.getByTestId(TID.raise.modCheck);
+        // A rule takes at most five checks: the last suggestions give way to the raiser's own (the real model suggests up to five).
+        await expect(lines.first()).toBeVisible();
+        while ((await lines.count()) + own.length > 5) {
+          const before = await lines.count();
+          await press(ctx, page.locator(`[data-testid="${TID.raise.modCheckRemove}"][data-index="${before - 1}"]`));
+          await expect(lines).toHaveCount(before - 1);
+        }
         for (const check of own) {
           await press(ctx, page.getByTestId(TID.raise.modCheckAdd));
           await type(ctx, lines.last(), check);
@@ -654,11 +674,14 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(page.getByTestId(TID.guarded.counts)).toHaveAttribute("data-received", String(action.count), { timeout: 60_000 });
       const checked = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="checked"]`);
       await expect(checked).toHaveCount(action.checked ?? 1, { timeout: 60_000 });
-      // Ranked as the mod ranks them: the first card met every check, each shown with the raiser's own words.
+      // Ranked as the mod ranks them: the first card met every check (under the stand-in), each shown with the raiser's own words.
       const first = checked.first();
       await expect(first.locator(`[data-testid="${TID.guarded.check}"]`).first()).toBeVisible();
-      await expect(first.locator(`[data-testid="${TID.guarded.check}"]:not([data-state="met"])`)).toHaveCount(0);
-      if ((action.checked ?? 1) > 1) await expect(checked.last().locator(`[data-testid="${TID.guarded.check}"][data-state="not_met"]`)).not.toHaveCount(0);
+      // The real model's verdict on each check is its own: only the counts and the order are asserted.
+      if (!REAL_MODEL) {
+        await expect(first.locator(`[data-testid="${TID.guarded.check}"]:not([data-state="met"])`)).toHaveCount(0);
+        if ((action.checked ?? 1) > 1) await expect(checked.last().locator(`[data-testid="${TID.guarded.check}"][data-state="not_met"]`)).not.toHaveCount(0);
+      }
       await ctx.director.point(first);
       return ctx.director.beat(2_500);
     }
@@ -697,7 +720,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await expect(page.getByTestId(TID.guarded.status)).toHaveAttribute("data-value", "thanked", { timeout: 60_000 });
       await expect(page.getByTestId(TID.guarded.match)).toBeVisible({ timeout: 60_000 });
       const words = page.getByTestId(TID.guarded.words);
-      await expect(words).toContainText(action.words);
+      await expect(words).toContainText(wordsIn(action));
       await ctx.director.point(words);
       return ctx.director.beat(3_000);
     }
@@ -705,10 +728,11 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "write-helper": {
       const { page } = who!;
       const input = page.getByTestId(TID.guarded.replyInput);
-      await type(ctx, input, action.words);
+      const note = wordsIn(action);
+      await type(ctx, input, note);
       await ctx.form();
       await press(ctx, page.getByTestId(TID.guarded.replySend));
-      const mine = page.getByTestId(TID.guarded.words).locator('[data-from="you"]').filter({ hasText: action.words });
+      const mine = page.getByTestId(TID.guarded.words).locator('[data-from="you"]').filter({ hasText: note });
       await expect(mine).toHaveAttribute("data-state", "sent", { timeout: 30_000 });
       return ctx.director.beat(2_000);
     }
@@ -720,7 +744,15 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const rows = own.getByTestId(TID.guarded.check);
       await expect(rows.first()).toBeVisible();
       const notMet = await rows.evaluateAll((items) => items.filter((item) => item.getAttribute("data-state") !== "met").map((item) => item.getAttribute("data-value")));
-      expect(notMet).toEqual(action.notMet);
+      if (!REAL_MODEL) expect(notMet).toEqual(action.notMet);
+      else {
+        // The real model's ids are its own: some check not met, or fewer than on this helper's card before.
+        const before = ctx.notes.notMet?.[who!.key];
+        if (action.notMet.length > 0) expect(notMet.length).toBeGreaterThan(0);
+        else if (before !== undefined) expect(notMet.length).toBeLessThan(before);
+        else expect(notMet).toEqual([]);
+      }
+      ctx.notes.notMet = { ...ctx.notes.notMet, [who!.key]: notMet.length };
       const improve = own.getByTestId(TID.give.guardImprove);
       await expect(improve).toHaveCount(action.improve ? 1 : 0);
       if (action.revised !== undefined) await expect(own).toHaveAttribute("data-revision", action.revised ? "used" : "open");
@@ -748,8 +780,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       for (const slot of await page.getByTestId(TID.give.guardSlot).all()) await expect(slot.locator("input")).not.toHaveValue("");
       await expect(page.locator('[data-value="revising"]')).toContainText(phrase("give.guard.hint.once"));
       await page.getByTestId(TID.give.words).fill("");
-      await type(ctx, page.getByTestId(TID.give.words), action.words);
-      ctx.notes.gave[actor.key] = action.words;
+      const words = typedWords(action);
+      await type(ctx, page.getByTestId(TID.give.words), words);
+      ctx.notes.gave[actor.key] = words;
       const payee = payeeAddress(ctx, actor, "wallet");
       await press(ctx, page.getByRole("radio", { name: phrase("kit.payee.me"), exact: true }));
       if ((await page.getByTestId(TID.give.payee).getAttribute("data-value")) !== payee) await choose(actor);
