@@ -1,20 +1,24 @@
+import { LANG } from "../engine/lang";
 import { defineScenario } from "../engine/scenario";
+
+const NOTE = "Thank you, Tomás! I am calling you now.";
+const NOTE_RU = "Спасибо, Томаш! Звоню вам прямо сейчас.";
 
 /**
  * guarded-hand cut short for a pitch video: the raiser logs in by email (Privy) and raises with the
  * mod, a shaker passes the link on and keeps a share, one finder and one scammer, the raiser's
- * cards, the thanks, and the words open. No witness without a contact, no reply and no outcome
- * pages: the video leaves time to explain aHand over it. The stand logs in through Privy here
+ * cards, the thanks, the words open, and she writes back to the finder, who sees it. No witness
+ * without a contact and no outcome pages: the video leaves time to explain aHand over it. The stand logs in through Privy here
  * (show passes --privy-port). The people and facts are invented, as in guarded-hand.
  */
 export default defineScenario({
   id: "mod-pitch",
   title: "A lost dog and an AI moderator, short: the owner sees every answer as a card, a scammer fails, words only after thanks",
   story:
-    "Maya lost her dog Bruno, a ginger mixed-breed with a blue collar, in the park by the river in Belém, Lisbon, and offers $50 to whoever finds him. She has no crypto app: she logs in with her email, and Privy makes her a wallet. On the raise screen she switches on the mod, takes the checks it suggests, adds one of her own (gives a way to reach them) and sets a control question only the finder can answer: what is written on his tag. Alex, her neighbour, passes the link on and keeps 10% of the reward if it leads to the finder. Tomás found Bruno and has him at home: he answers through Alex, with a phone and the tag right. Rick, a scammer, wants the $50 first and gets the tag wrong. Maya sees both answers as cards: Tomás's meets the checks, Rick's failed the control question. She cannot read either: they are sealed to the mod. She says thanks for Tomás's, Alex gets his share, and only then she reads Tomás's words.",
+    "Maya lost her dog Bruno, a ginger mixed-breed with a blue collar, in the park by the river in Belém, Lisbon, and offers $50 to whoever finds him. She has no crypto app: she logs in with her email, and Privy makes her a wallet. On the raise screen she switches on the mod, takes the checks it suggests, adds one of her own (gives a way to reach them) and sets a control question only the finder can answer: what is written on his tag. Alex, her neighbour, passes the link on and keeps 10% of the reward if it leads to the finder. Tomás found Bruno and has him at home: he answers through Alex, with a phone and the tag right. Rick, a scammer, wants the $50 first and gets the tag wrong. Maya sees both answers as cards: Tomás's meets the checks, Rick's failed the control question. She cannot read either: they are sealed to the mod. She says thanks for Tomás's, Alex gets his share, and only then she reads Tomás's words. She writes back that she is calling him, and Tomás sees it.",
   titleRu: "Пропала собака, ответы читает модератор, коротко: хозяйка видит каждый ответ карточкой, мошенник не проходит, слова только после спасибо",
   storyRu:
-    "Майя потеряла собаку Бруно, рыжую дворнягу в синем ошейнике, в парке у реки в Белене, в Лиссабоне, и обещает 50 долларов тому, кто его найдёт. Криптокошелька у неё нет: она входит по почте, и Privy делает ей кошелёк. На экране руки она включает модератора, берёт предложенные им проверки, добавляет свою (даёт способ связаться) и задаёт контрольный вопрос, на который ответит только нашедший: что написано на его жетоне. Алекс, её сосед, передаёт ссылку дальше и оставляет себе 10% награды, если она приведёт к нашедшему. Томаш нашёл Бруно, пёс у него дома: он отвечает через Алекса, с телефоном и верно отвечает про жетон. Рик, мошенник, хочет сначала получить 50 долларов и ошибается с жетоном. Майя видит оба ответа карточками: ответ Томаша проходит проверки, ответ Рика не прошёл контрольный вопрос. Прочитать она не может ни один: они запечатаны модератору. Она говорит спасибо за ответ Томаша, Алекс получает свою долю, и только тогда Майя читает слова Томаша.",
+    "Майя потеряла собаку Бруно, рыжую дворнягу в синем ошейнике, в парке у реки в Белене, в Лиссабоне, и обещает 50 долларов тому, кто его найдёт. Криптокошелька у неё нет: она входит по почте, и Privy делает ей кошелёк. На экране руки она включает модератора, берёт предложенные им проверки, добавляет свою (даёт способ связаться) и задаёт контрольный вопрос, на который ответит только нашедший: что написано на его жетоне. Алекс, её сосед, передаёт ссылку дальше и оставляет себе 10% награды, если она приведёт к нашедшему. Томаш нашёл Бруно, пёс у него дома: он отвечает через Алекса, с телефоном и верно отвечает про жетон. Рик, мошенник, хочет сначала получить 50 долларов и ошибается с жетоном. Майя видит оба ответа карточками: ответ Томаша проходит проверки, ответ Рика не прошёл контрольный вопрос. Прочитать она не может ни один: они запечатаны модератору. Она говорит спасибо за ответ Томаша, Алекс получает свою долю, и только тогда Майя читает слова Томаша. Она пишет ему, что уже звонит, и Томаш это видит.",
   headline: "A lost dog and an AI moderator",
   pitch: "A lost dog, a $50 reward and a scammer. An AI moderator checks every answer, and the owner reads them only after she pays.",
   headlineRu: "Пропала собака, ответы читает модератор",
@@ -80,6 +84,14 @@ export default defineScenario({
     { who: "maya", do: "asker-sealed", hand: "bruno" },
     { who: "maya", do: "say-thanks-guarded", hand: "bruno" },
     { who: "maya", do: "reveal", hand: "bruno", words: "I found Bruno", wordsRu: "Я нашёл Бруно" },
+    { who: "maya", do: "write-helper", hand: "bruno", words: NOTE, wordsRu: NOTE_RU },
+    {
+      who: "tomas",
+      do: "look",
+      caption: "Tomás sees Maya's thanks and her note",
+      captionRu: "Томаш видит спасибо Майи и её сообщение",
+      expect: [{ assert: "reply-reached-giver", arg: LANG === "ru" ? NOTE_RU : NOTE }],
+    },
   ],
   checks: [
     { hand: "bruno", state: "thanked" },
