@@ -2,6 +2,7 @@
 // MODEL_ID in a GPU TEE, a signed receipt per answer), Venice E2EE as a fallback. The only network code of the mod core.
 // Keys come from the caller; nothing here reads or writes a key file.
 import type { Hex } from "viem";
+import { COLLATERAL_SOURCES } from "@ahand/sdk";
 import type { Card, CardMode, HiddenFields, Rule } from "./api.ts";
 import { makeCard } from "./cards.ts";
 import { checkFields, GuessLedger, type CompiledSlot } from "./fields.ts";
@@ -429,26 +430,39 @@ export async function checkWithModel(o: {
 /**
  * The Phala ACI transport with TLS pinned to the attested key and every receipt verified
  * (`@phala/aci-verifier`). `unpinned` is for a local smoke run only: plain
- * TLS, the receipt id is kept but not verified.
+ * TLS, the receipt id is kept but not verified. The gateway's quote is verified with its collateral
+ * from Phala's PCCS, and from Intel's PCS when that fails (`COLLATERAL_SOURCES`, as the helper's
+ * check does): Phala's PCCS timed out or reset the connection on several starts in a row.
  */
 export async function aciTransport(apiKey: string, o: { unpinned?: boolean; baseURL?: string } = {}): Promise<Transport & { close(): Promise<void> }> {
   const baseURL = o.baseURL ?? PHALA_ACI_URL;
   if (o.unpinned) return { ...openAiTransport({ name: "phala-aci-unpinned", baseURL, apiKey }), close: async () => {} };
   // a literal import, so `bun build` puts the verifier into the image's single file
   const { connectAci } = await import("@phala/aci-verifier/bun");
-  const conn = await connectAci({ baseURL: new URL(baseURL).origin, timeoutMs: 20_000 });
+  let conn: Awaited<ReturnType<typeof connectAci>> | undefined;
+  let failed: unknown;
+  for (const pccsUrl of COLLATERAL_SOURCES) {
+    try {
+      conn = await connectAci({ baseURL: new URL(baseURL).origin, timeoutMs: 20_000, pccsUrl });
+      break;
+    } catch (error) {
+      failed = error;
+    }
+  }
+  if (!conn) throw failed;
+  const c = conn;
   const t = openAiTransport({
     name: "phala-aci",
     baseURL,
     apiKey,
-    fetch: (i, init) => conn.fetch(i, init),
+    fetch: (i, init) => c.fetch(i, init),
     requireReceipt: true,
     verifyReceipt: async (id) => {
-      const a = await conn.verifyReceipt(id);
+      const a = await c.verifyReceipt(id);
       return a.transcript.verdict.verified === true;
     },
   });
-  return { ...t, close: () => conn.close() };
+  return { ...t, close: () => c.close() };
 }
 
 // --------------------------------------------------------------------------------- one Hand
