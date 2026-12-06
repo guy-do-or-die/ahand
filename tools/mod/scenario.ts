@@ -112,7 +112,9 @@ for (const persona of people) {
   const giveHash = sdk.giveHash(live.hand, give);
   const giveLink = toText(await encodeGive({ domain: live.domain, hand: live.hand, signedShakes: live.signedShakes, signedGive }, options));
   const chat = newChatKey();
-  const envelope = { v: 1, kind: "give", hand: handRef, giveLink, text: persona.text, fields: persona.fields, salt } as unknown as Omit<Envelope, "replyTo">;
+  // An answer with no hidden fact carries no fields: the envelope refuses an empty set.
+  const fields = Object.keys(persona.fields).length > 0 ? { fields: persona.fields } : {};
+  const envelope = { v: 1, kind: "give", hand: handRef, giveLink, text: persona.text, ...fields, salt } as unknown as Omit<Envelope, "replyTo">;
   const result = await transport.send(inbox as Hex, envelope, chat.secret);
   const acks = result.relays.filter((r) => r.ok).length;
   sent.push({ persona, giveHash });
