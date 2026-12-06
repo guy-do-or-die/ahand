@@ -116,7 +116,8 @@ Version 2 of the rule (`apps/mod/src/api.ts` `Rule`) holds:
   only chooses how code folds and compares, one value and the spellings accepted. Labels are
   public; values and spellings never leave the enclave. `/raise` asks no kind: it reads it from the
   value typed (`factKind` in `apps/web/src/screens/raise/rule.ts`), a number only where the value
-  is one ("47", "кв. 47", "№41"), a name where each word has a capital, else a word;
+  is one, written alone or behind a word for a flat, a house or a room ("47", "кв 47", "flat 47",
+  "№41"), a name where each word has a capital, else a word ("Абая 12", "RTX 3090");
 - the deadline and `autoAward`, as the guard's terms; `autoAward` needs at least one hidden fact.
   `/raise` turns it on with the first control question and off with the last one removed; the
   raiser changes it only in the reward's fine-tune, and only with a control question.
@@ -172,12 +173,17 @@ gate. Its prompt asks each check as something a good answer does, since a vague 
 least one check that pins what the request names (the place, the date or time, the model, the
 person or thing), so that an answer about another district, day or model fails it.
 
-On `/raise` the Mod piece asks for the suggestion by itself: as the switch goes on, and again once
-the request settles after a change. It shows the checks as lines to read under "The mod will
-check", with one Change that opens the same lines to edit, add and remove. Once the raiser changes
-them they are the raiser's: the mod is not asked again by itself, and one action asks it again for
-the request as it is. Where it cannot suggest (busy, over its budget, not answering), the lines
-open with "Add a check" and one line that says so. The stand-in model (`MODEL=stub`,
+On `/raise` the Mod piece asks for the suggestion by itself twice at most: as the switch goes on,
+and once more when the request settles (3 s without typing) after a change; after that, and after
+a failure, one action asks it again for the request as it is. `/v1/suggest` and `/v1/gate` share
+one limit of six calls a client in ten minutes, and the gate before the raise needs room in it
+(`nextAsk` in `apps/web/src/screens/raise/guarded.ts`). It shows the checks as lines to read under
+"The mod will check", with one Change that opens the same lines to edit, add and remove. Once the
+raiser opens them they are the raiser's: they stay open, the mod is not asked again by itself, and
+the action asks it again. While the mod is being asked, or a change waits to be asked about, the
+swipe waits with "Asking the mod…", and an answer that comes after the swipe is dropped. Where it
+cannot suggest (busy, over its budget, not answering), the lines open with "Add a check" and one
+line that says so. The stand-in model (`MODEL=stub`,
 `apps/mod/src/stub.ts`) suggests three short checks in the request's language, Russian where it
 has Cyrillic and English otherwise, the first quoting a few of its words.
 
