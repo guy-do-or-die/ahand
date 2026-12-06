@@ -112,12 +112,12 @@ describe("the receiver's card as the route", () => {
       <HandCard state="open" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={claimBps} raiser={fx.ASKER} handId={12n} block={fx.BLOCK} timeZone="UTC" route={{ hands, shares }} />
     );
     const alone = text(draw(false, withMod([{ role: "raiser", address: fx.ASKER }, mod], [fx.dollars(40) / 100n], 9_900)));
-    expect(alone).toContain("the mod's share $0.40, paid only if someone is thanked");
+    expect(alone).toContain("the AI moderator's (the mod's) share $0.40, paid only if someone is thanked");
     expect(alone).not.toContain("passed it on");
     expect(alone).not.toContain("kept");
     expect(alone).toMatch(/It reached you \$39\.60 If you help and they thank you/);
     const passed = draw(false, withMod([{ role: "raiser", address: fx.ASKER }, mod, { role: "shaker", address: fx.HOLDER_A }], [fx.dollars(40) / 100n, fx.dollars(4)], 8_900));
-    expect(text(passed)).toContain("the mod's share $0.40");
+    expect(text(passed)).toContain("(the mod's) share $0.40");
     expect(text(passed)).toContain("Someone passed it on");
     expect(text(passed)).toContain("kept $4");
     expect(passed).toContain(`data-testid="kit-route-fold" data-value="1"`);

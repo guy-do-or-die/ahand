@@ -144,10 +144,10 @@ const en = {
   "raise.my.dropped": "This raise didn't go through: nothing left your account.",
 
   // The Mod piece: a hand with a mod, where the build pins one
-  "raise.mod.label": "Mod",
+  "raise.mod.label": "AI moderator",
   "raise.mod.nav.on": "on",
   "raise.mod.nav.off": "off",
-  "raise.mod.what": "A mod reads every answer before you say thanks and tells you only whether it meets your checks. You read the words after the thanks.",
+  "raise.mod.what": "An AI moderator, the mod for short, reads every answer before you say thanks and tells you only whether it meets your checks. You read the words after the thanks.",
   "raise.mod.off": "Without a mod",
   "raise.mod.on": "With a mod",
   "raise.mod.checks": "The mod will check",

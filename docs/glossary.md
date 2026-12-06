@@ -19,6 +19,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
 | Down | Put a 👎 | Поставить 👎 | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
 | Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
+| Mod | AI moderator | модератор | `raise.mod.label` | the mod (`apps/mod`), its keys K, N and J_id; "AI moderator" where a person meets it first, "mod" after |
 | Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
 | Fund | Add to the reward | Добавить к награде | `care.fund.title` | `fund`, `Funded` |

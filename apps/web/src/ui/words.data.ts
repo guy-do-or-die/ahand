@@ -73,7 +73,7 @@ const EN = {
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
     margin: (amount: string, _n: number) => `kept ${amount}`,
     /** Under the reward of a guarded Hand: the mod's share, which Core pays only at a thank. */
-    modShare: (amount: string) => `the mod's share ${amount}, paid only if someone is thanked`,
+    modShare: (amount: string) => `the AI moderator's (the mod's) share ${amount}, paid only if someone is thanked`,
     flagged: "A pass here named",
     /** The viewer's own beat: the hand has come to them. */
     you: "It reached you",

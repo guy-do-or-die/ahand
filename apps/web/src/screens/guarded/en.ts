@@ -26,7 +26,7 @@ const en = {
   "guarded.mod.refused": "What the mod sent didn't pass the check. Nothing of it is shown",
   "guarded.mod.gone": "The mod no longer looks after this hand. If nobody is thanked in time, the reward can be sent back",
 
-  "guarded.demo.title": "A hand with a mod, to show how it works",
+  "guarded.demo.title": "A hand with an AI moderator, to show how it works",
   "guarded.demo.body": "Its answers are made up, so anyone can read them",
   "guarded.demo.none": "No hand to show right now",
   "guarded.demo.live": "The hand to show is {n}",
