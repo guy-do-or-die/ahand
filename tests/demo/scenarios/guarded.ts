@@ -94,7 +94,15 @@ export default defineScenario({
     { who: "maya", do: "asker-sealed", hand: "bruno" },
     { who: "maya", do: "say-thanks-guarded", hand: "bruno" },
     { who: "maya", do: "reveal", hand: "bruno", words: "I found Bruno", wordsRu: "Я нашёл Бруно" },
-    { who: "maya", do: "write-helper", hand: "bruno", words: "Thank you, Tomás! I am calling you now.", wordsRu: "Спасибо, Томаш! Звоню вам прямо сейчас." },
+    {
+      who: "maya",
+      do: "write-helper",
+      hand: "bruno",
+      words: "Thank you, Tomás! I am calling you now.",
+      wordsRu: "Спасибо, Томаш! Звоню вам прямо сейчас.",
+      // Once the words open, the page offers a tip to the paid answer, as a closed answer in My hands does.
+      expect: [{ see: "guarded.tip" }],
+    },
     { who: "tomas", do: "answer-outcome", thanked: true },
     { who: "priya", do: "answer-outcome", thanked: false },
     { who: "rick", do: "answer-outcome", thanked: false },
