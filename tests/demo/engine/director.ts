@@ -5,8 +5,8 @@
  * On (DEMO=1, headed):
  *   - every persona's page carries an overlay in a closed shadow root: a badge with the persona's
  *     name and role, a caption at the top that shows for a few seconds as the step begins and then
- *     fades (at once when the element about to be pressed lies under it), so it never hides what
- *     the step presses, a ring drawn around the element about to be pressed, and a
+ *     fades (at once when the bot's pointer or the field it types in reaches under it), so it never
+ *     hides what the step presses, a ring drawn around the element about to be pressed, and a
  *     veil that recedes the window of every persona who is not acting in the step (DEMO_DIM=off:
  *     none), so the eye goes to the one who is; it lets every pointer through;
  *   - a director window lists the steps, marks the current one, and has Pause, Step, Play and a
@@ -74,6 +74,19 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
   const ring = root.querySelector(".ring") as HTMLElement;
   const veil = root.querySelector(".veil") as HTMLElement;
   let fade: ReturnType<typeof setTimeout> | undefined;
+  /** The bot reaches under the caption (its pointer, or the field it types in): the caption goes, the press shows. */
+  const clear = (box: { left: number; top: number; right: number; bottom: number }) => {
+    if (!caption.classList.contains("on")) return;
+    const c = caption.getBoundingClientRect();
+    if (box.top < c.bottom && box.bottom > c.top && box.left < c.right && box.right > c.left) {
+      clearTimeout(fade);
+      caption.classList.remove("on");
+    }
+  };
+  const at = (e: PointerEvent) => clear({ left: e.clientX, top: e.clientY, right: e.clientX + 1, bottom: e.clientY + 1 });
+  addEventListener("pointermove", at, true);
+  addEventListener("pointerdown", at, true);
+  addEventListener("focusin", (e) => e.target instanceof Element && clear(e.target.getBoundingClientRect()), true);
   const api: Api = {
     /** Shows the text, then fades it after `hold` ms (0: it stays). */
     caption(text, hold) {
@@ -84,12 +97,7 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
     },
     ring(box) {
       if (!box) return void (ring.style.display = "none");
-      // The element about to be pressed lies under the caption: the caption goes, the press shows.
-      const c = caption.getBoundingClientRect();
-      if (caption.classList.contains("on") && box.y < c.bottom && box.y + box.height > c.top && box.x < c.right && box.x + box.width > c.left) {
-        clearTimeout(fade);
-        caption.classList.remove("on");
-      }
+      clear({ left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height });
       Object.assign(ring.style, { display: "block", left: `${box.x - 6}px`, top: `${box.y - 6}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
     },
     dim(on, instant = false) {
@@ -256,12 +264,25 @@ export class Director {
   private readonly dimmed = new Map<Page, boolean>();
   private readonly kept = new Set<Page>();
 
-  /** A page's overlay is drawn afresh on every navigation: give it back its veil, and its caption for the time it has left. */
+  /** When each page's last navigation left the old document. */
+  private readonly loading = new Map<Page, number>();
+
+  /**
+   * A page's overlay is drawn afresh on every navigation: give it back its veil, and its caption
+   * for the time it has left, plus the time the page was loading (a caption is not read on a page
+   * that is not drawn yet).
+   */
   private keep(p: Page): void {
     if (this.kept.has(p)) return;
     this.kept.add(p);
+    p.on("request", (r) => {
+      if (r.isNavigationRequest() && r.frame() === p.mainFrame()) this.loading.set(p, Date.now());
+    });
     p.on("domcontentloaded", () => {
       const shown = this.shown.get(p);
+      const gone = this.loading.get(p);
+      this.loading.delete(p);
+      if (shown && gone !== undefined && shown.until !== Infinity && shown.until > gone) shown.until += Math.min(Date.now() - gone, CAPTION_MS);
       const left = shown ? shown.until - Date.now() : 0;
       if (shown && left > 0) void showCaption(p, shown.text, left === Infinity ? 0 : left);
       if (this.dimmed.get(p)) void showDim(p, true, true);
