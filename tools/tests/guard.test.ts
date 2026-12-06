@@ -224,6 +224,7 @@ describe("a guarded Hand off a stand", () => {
     const handId = /^Hand (\d+) raised/m.exec(raised.stdout)?.[1];
     expect(handId).toBeDefined();
     expect(raised.stdout).toMatch(new RegExp(`^live link:\\s+${SITE.replace(/[.]/g, "\\.")}/`, "m"));
+    expect(raised.stdout).toContain(`passed on once to the mod's J_id ${jid}, which keeps 1% of the reward if the Hand is thanked`);
     expect(raised.stdout).toMatch(new RegExp(`^asker page:\\s+\\S+/g/31337/${handId}\\?j=\\S+#r=[0-9a-f]{64}$`, "m"));
     // The helper's check with the pinned records: line 2 pinned, line 6 not run (names off), the seal ready.
     expect(raised.stdout).toMatch(/2\. ens\s+pass\s+source=pinned/);
@@ -251,8 +252,11 @@ describe("a guarded Hand off a stand", () => {
     expect(picked.status, picked.out).toBe(0);
     expect(picked.stdout).toMatch(/card 0x[0-9a-f]+… pass/);
     expect(picked.stdout).toMatch(new RegExp(`^Pick by ${raiser} relayed by J_id: tx 0x[0-9a-f]{64}$`, "m"));
+    // The link was passed on once to the mod's J_id, keeping 1%: Core paid it that at the thank, the helper the rest.
     const helperPaid = await chain.client.readContract({ address: usd, abi: mockUsdAbi, functionName: "balanceOf", args: [privateKeyToAddress(helperKey)] });
-    expect(helperPaid > 0n).toBe(true);
+    const modPaid = await chain.client.readContract({ address: usd, abi: mockUsdAbi, functionName: "balanceOf", args: [jid] });
+    expect(helperPaid).toBe(4_950_000n);
+    expect(modPaid).toBe(50_000n);
 
     // The mod reveals once the thanks is in the safe head: anvil's lags 32 blocks.
     await test.mine({ blocks: 40 });

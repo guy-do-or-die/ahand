@@ -107,7 +107,7 @@ import {
   readPerson,
   describeGuarded,
   encodeGive,
-  encodeLive,
+  encodeGuardedLive,
   fetchHeld,
   fixtureEns,
   getHandFor,
@@ -115,6 +115,7 @@ import {
   guardedWords,
   isAnswerOf,
   keyOfSeed,
+  MOD_SHARE_BPS,
   newSeed,
   openAddress,
   openSigned,
@@ -560,7 +561,9 @@ async function raise(net: Net, argv: string[]): Promise<void> {
 
   const { hand } = await readHand(net.client, net.core, handId);
   const publicPart = packAttachments(described.publicPart);
-  const link = await encodeLive({ domain: net.domain, hand, signedShakes: [], seed }, { ...net.options, publicPart });
+  // The link helpers get is the root link passed on once to the mod's J_id, the one the quote named,
+  // keeping its share: Core pays it at the thank, and only then.
+  const link = await encodeGuardedLive({ domain: net.domain, hand, seed, jId: info.jId }, { ...net.options, publicPart });
   const address = toAddress({ site: net.site, link, shape: "described", publicPart: described.publicPart }, net.options);
 
   const state: HandState = {
@@ -583,6 +586,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   say(`Hand ${handId} raised by guard ${guard} for ${owner.account.address}; rule accepted by K ${info.k}`);
   say(`deadline ${new Date(deadline * 1000).toISOString()}, reward ${Number(reward) / 1e6} USD, auto-award ${rule.autoAward}`);
   say(`live link:   ${address}`);
+  say(`             passed on once to the mod's J_id ${info.jId}, which keeps ${MOD_SHARE_BPS / 100}% of the reward if the Hand is thanked`);
   say(`asker page:  ${raiserPage(net.site, net.chainId, handId, mod.url, r.secret)}`);
   if (!net.world) {
     // What a helper's app will see of this link, with the records the flags pin.
