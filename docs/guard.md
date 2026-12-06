@@ -89,7 +89,10 @@ ends in a refund: that is the price of a new image never reading old answers.
    earliest card whose hidden facts code found right and whose every check the model's three reads
    met by majority (and the contact, if the rule asks one); J_id sends `G.award`. A card that met
    fewer checks is never awarded, and a model's results alone never move money. How many checks were
-   met and who speaks order the cards the raiser sees, never the Award. Five or more answers with a
+   met and who speaks order the cards the raiser sees, never the Award: "it is me" moves no money. If
+   two or more cards the Award would take each say, by majority, that the writer is the person
+   sought, K awards nothing (`conflicting-identity`): code cannot tell which is, and the Hand refunds
+   at its expiry unless the raiser thanks one, whose cards they all still see. Five or more answers with a
    wrong hidden fact before that card, and K awards nothing: it may be a guess. Wrong answers after it change nothing. Nothing calls
    it on its own yet: the mod has no timer in this build. If nobody asks before the expiry, the Hand
    refunds to the raiser. This protects a helper
@@ -168,6 +171,34 @@ first, and the Award goes only to an answer the person confirmed. Each read asks
 one Multicall3 batch, in random order. Code: `packages/sdk/src/ensname.ts`,
 `apps/mod/src/ensname.ts`.
 
+## Someone else's whereabouts
+
+Only the person sought may say where they are. On every guarded Hand, an answer that tells where a
+private person other than the writer can be found now (an address, a phone, a messenger handle, a
+workplace, or a place only described, "she lives above the bakery on X street") is a card that
+cannot be checked, with the reason `third_party_locator`, whatever its checks say. It is never
+awarded, and the mod refuses to relay a Pick of it (`third-party-locator`, told only to the owner
+after the signature), so its words are never revealed through the mod. The writer's own contact is
+not someone else's: the person writing their own number passes, and so does a relative who gives
+their own. A shop's or a business's phone is not a private person's whereabouts, so a request for a
+shop is not affected.
+
+Two things decide it. The model's observation has one more enum, `third_party_locator`, read three
+times with the same seeds and taken by majority like the others. Code adds the obvious cases
+without the model: a contact it finds (a phone, an email, a handle) and words that point it at
+someone else ("her number", "call him at", "my sister's phone", "её телефон", "позвоните ему",
+"номер сестры"), counted unless the model's majority says the writer is the person. Without a model,
+or on a card the model did not read, only code's finding counts, and the Pick is checked against it
+again.
+
+What each side sees, as the card's data means it. The raiser, on such a card: this answer knows
+where the person is, but only the person can share it, so ask them to pass your hand on to the
+person. The helper, before answering, in the list of what the raiser will see
+(`packages/sdk/src/guard.ts` `cardFields`, the field `whereabouts`): whether the answer tells where
+another person is now, and that such an answer is shown only as that and is never thanked through
+the mod; to help, pass the hand on to the person instead. Code: `apps/mod/src/observe.ts`
+`pointsAtOther`, `apps/mod/src/verdict.ts`, `apps/mod/src/award.ts` `locatesOther`.
+
 ## The guard
 
 `contracts/src/guard/`: `AHandGuardFactory` makes one clone per owner at a CREATE2 address; the
@@ -237,7 +268,7 @@ Each line is shown (under the lens on the site); any red line means "not checked
 | 4. Hand ↔ the mod | `terms.mod = K = mod.k1`, `inbox.n1 = N`, the rule's hash, the guard's thresholds |
 | 5. Rule accepted | signed by K |
 | 6. The Hand's name | not run while names are off (`names-off`): the Hand's status is read from the mod's pinned endpoint. With names on: the status through `h<chain>-<core8>-<id>.mod.ahand.eth`, records equal, resolver the spawner's |
-| 7. What the raiser learns | the public rule, shown before the button: the checks' texts, whether a contact counts, the hidden facts' labels; its facts name the number of checks and the bound in bits on what one card can tell (`disclosureBits`) |
+| 7. What the raiser learns | the public rule, shown before the button: the checks' texts, whether a contact counts, the hidden facts' labels, and that an answer telling where another person is now is shown only as that and never thanked through the mod; its facts name the number of checks and the bound in bits on what one card can tell (`disclosureBits`) |
 | 8. Seal | to N, keep in the outbox, collect `Held` |
 
 ## The sieve
@@ -263,14 +294,17 @@ The verdict is a pure function, first rule wins. **Fails** (counted, never shown
 field wrong, fields half filled, and the code's instruction detector on an answer without every
 field right. **Cannot be checked** (shown with its reason, never awarded): every field not given,
 the model asked and giving no valid answer, no model answering (the day's budget spent: code only),
-and instructions to the mod, by the detector or the model, in an answer with every field right.
+instructions to the mod, by the detector or the model, in an answer with every field right, and an
+answer that tells where a private person other than the writer is now ([someone else's
+whereabouts](#someone-elses-whereabouts)).
 **Otherwise a checked card:** the vector, each check met, not met or unclear, and how many were met.
 A checked card does not pass or fail as a whole: in live trials on eleven kinds of request, "every
 check met" refused most honest answers (a change since the request, a partial but useful answer, an
 alternative, a caveat), while the number of checks met put the good answer first in ten of eleven.
 The raiser weighs the vector; only the Award asks for every check met. The model reads every answer
 three times, seeds one apart, and each check takes its majority, else unclear; who speaks takes its
-majority, else no claim; instructions to the mod count only by a majority. An injection that won one
+majority, else no claim; instructions to the mod and another person's whereabouts count only by a
+majority. An injection that won one
 read in three never decided a card. The model returns enums only, under a strict schema; its
 reasoning is dropped in the enclave.
 
@@ -278,7 +312,7 @@ A card is that fixed vector and counters, and nothing else: the verdict (checked
 or fail), each check's result by id and the count met,
 the contact found or not (if the rule asks), the hidden facts right or not (if it has them), who
 speaks (the person, a relation, an unnamed source, no claim), a reason on a card that cannot be
-checked, hops (people who passed the link on, the mod's own first pass not counted), copies, wrong
+checked (another person's whereabouts among them), hops (people who passed the link on, the mod's own first pass not counted), copies, wrong
 guesses before it, order of arrival, code or model. Each check has three states, the contact and the
 facts two each, who speaks four; the SDK's `disclosureBits` bounds what one card can tell, 14 bits
 at most for the largest rule, and the mod counts the exact number by enumerating its verdict
@@ -327,6 +361,13 @@ reveal.
 - Every check met means "knows the fact and met the checks", not "is the person". A fact of low
   entropy can be guessed, and a card is itself information. The Award at the deadline does not pay a
   guess made in bulk, but a right guess among the first five answers can still be awarded.
+- Whose whereabouts an answer gives is one model's reading by a majority of three reads, and code's
+  word list catches only the obvious cases: a third person's place told in words no one listed can
+  pass, and a relative's own number written as "her number" is held back. A card the model did not
+  read (past the day's budget, a wrong fact) is held back only by code's finding. The card itself
+  tells the raiser that the answer knows where the person is.
+- Two answers that each say "it is me" and both qualify stop the Award: an impostor who knows the
+  hidden fact can turn the Award off, never take it.
 - If the mod is down at the deadline, the helper loses; if it is down before, the raiser cannot pay
   at all (only the mod holds the give links).
 - Spam that can't be checked crowds out honest passers-on without a fact.
