@@ -465,8 +465,10 @@ describe("raising a guarded hand against a local chain", () => {
     const raiser = await funded();
     const sender = keySender(raiser.key);
     const now = Number((await chain.client.getBlock()).timestamp);
-    const outcome = await raiseGuarded(guardedForm(now + 86_400, 5_000_000n, { checks: ["Says how to reach her", "The shop is on Abay Avenue"] }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
-    expect(outcome.ok ? undefined : { ...outcome.problem, reason: typeof outcome.problem.reason }).toEqual({ id: "raise.mod.error.reveals", item: "c2", reason: "string", code: "check-reveals:c2" });
+    // a street the request does not name (Abai Avenue, which it names, would only restate it), beside the two checks the gate passes, so few-checks does not answer first
+    const checks = [...guardedForm(0, 0n).checks, "The shop is on Dostyk Avenue"];
+    const outcome = await raiseGuarded(guardedForm(now + 86_400, 5_000_000n, { checks }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
+    expect(outcome.ok ? undefined : { ...outcome.problem, reason: typeof outcome.problem.reason }).toEqual({ id: "raise.mod.error.reveals", item: "c3", reason: "string", code: "check-reveals:c3" });
     const probe = await raiseGuarded(guardedForm(now + 86_400, 5_000_000n, { facts: [{ label: "Which city is she in now?", kind: "word", value: "Astana" }] }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
     expect(probe.ok ? undefined : [probe.problem.id, probe.problem.item]).toEqual(["raise.mod.error.probe", "h1"]);
     expect(sender.seen).toHaveLength(0);
