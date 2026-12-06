@@ -286,8 +286,21 @@ export interface KeptRaise {
   mode: Mode;
   minClaimBps: number;
   payoutGasK: number;
+  /** The Mod piece, where the build pins a mod: the raiser's words for the mod, as the swipe would send them. */
+  mod?: KeptMod;
   /** When it was written (the device's clock, ms). */
   at: number;
+}
+
+/** The Mod piece of a kept raise form (screens/raise/kept.ts reads it, older shapes included). */
+export interface KeptMod {
+  on: boolean;
+  checks: string[];
+  /** The raiser changed the mod's suggested checks: they are theirs, and the mod is not asked again by itself. */
+  edited: boolean;
+  /** The control questions: the raiser's question and the answer only the mod sees. */
+  facts: { label: string; value: string }[];
+  autoAward: boolean;
 }
 
 interface EscrowRecord {

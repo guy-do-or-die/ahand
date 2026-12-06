@@ -1,4 +1,4 @@
-import { deviceClock, loadPrefs, setPref, type KeptRaise } from "../../store/db";
+import { deviceClock, loadPrefs, setPref, type KeptMod, type KeptRaise } from "../../store/db";
 
 /**
  * The raise form across a social login (docs/app.md "Logging in through Privy"). Google, Apple and
@@ -9,7 +9,8 @@ import { deviceClock, loadPrefs, setPref, type KeptRaise } from "../../store/db"
  * `KEPT_MS` by this device's clock (store/db.ts `deviceClock`: the trip is this device's own, not
  * the chain's). The raiser's own words only, the same that `hands` keeps once a Hand is raised: no seed,
  * no key, no link (an opened link crosses the same trip on its own, in this tab's session storage
- * only: link-carry.ts).
+ * only: link-carry.ts). With the Mod piece, its switch, the checks and whether the raiser changed
+ * them, the control questions and the mod's own thanks go too (`KeptMod`).
  */
 
 export type RaiseForm = Omit<KeptRaise, "at">;
@@ -35,6 +36,24 @@ export async function takeKeptRaise(now: number = deviceClock()): Promise<RaiseF
   if (!kept) return undefined;
   await dropKeptRaise();
   if (!(kept.at <= now && now - kept.at < KEPT_MS)) return undefined;
-  const { at: _at, ...form } = kept;
-  return form;
+  const { at: _at, mod, ...form } = kept;
+  const piece = keptMod(mod);
+  return piece ? { ...form, mod: piece } : form;
+}
+
+const strings = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((each): each is string => typeof each === "string") : []);
+
+/**
+ * The Mod piece as a kept form holds it, or undefined where it holds none that reads. Shapes an
+ * older build wrote still load: a contact flag and a kind for each control question are left out
+ * (the screen has neither: the kind is read from the answer, rule.ts `factKind`).
+ */
+export function keptMod(raw: unknown): KeptMod | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const mod = raw as Record<string, unknown>;
+  const facts = (Array.isArray(mod.facts) ? mod.facts : [])
+    .filter((fact): fact is Record<string, unknown> => !!fact && typeof fact === "object")
+    .map((fact) => ({ label: typeof fact.label === "string" ? fact.label : "", value: typeof fact.value === "string" ? fact.value : "" }))
+    .slice(0, 2);
+  return { on: mod.on === true, checks: strings(mod.checks).slice(0, 5), edited: mod.edited === true, facts, autoAward: mod.autoAward === true && facts.length > 0 };
 }
