@@ -1,17 +1,19 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { ChipRow, ErrorBand, QuietButton } from "../../ui";
-import { MAX_CHECK_CHARS, MAX_CHECKS, MAX_FACT_CHARS, MAX_FACTS, MAX_LABEL_CHARS, SLOT_KINDS, type ModFact, type ModForm, type RuleItem } from "./rule";
+import { ChipRow, ErrorBand, Proof, QuietButton } from "../../ui";
+import { MAX_CHECK_CHARS, MAX_CHECKS, MAX_FACT_CHARS, MAX_FACTS, MAX_LABEL_CHARS, type ModFact, type ModForm, type RuleItem } from "./rule";
 
 /**
  * The Mod piece of /raise: off by default, and offered only where the configuration pins a mod.
- * On, it holds what the mod checks for the raiser before the thanks: the checks (suggested by the
- * mod or written, edited as lines, up to five), whether code looks for a way to reach someone, the
- * control question (up to two of the raiser's own questions, each with how its answer compares and
- * the answer only the mod sees), and whether the mod thanks by itself at the deadline. The reward,
- * the dates, who can see it and the preview are the screen's own pieces: nothing here repeats them.
+ * On, the raiser writes nothing more than without it: the mod suggests checks for the request by
+ * itself (the screen asks it, index.tsx), and the piece shows them as lines to read, with one
+ * button that opens them to edit (each line, add, remove). Under them, folded to one action, the
+ * control question: the raiser's own question and the answer only the mod sees, up to two. How the
+ * answer compares is read from it (rule.ts `factKind`); whether the mod thanks by itself at the
+ * deadline is in the reward's fine-tune. The reward, the dates, who can see it and the preview are
+ * the screen's own pieces: nothing here repeats them.
  */
 
 /** A sentence that stops the rule, and the item it stands under (none: under the piece). */
@@ -25,32 +27,44 @@ export interface ModSaid {
 
 export type Suggesting = { state: "idle" } | { state: "asking" } | { state: "failed"; said: ModSaid };
 
-const FIRST_FACT: ModFact = { label: "", kind: "name", value: "" };
+const FIRST_FACT: ModFact = { label: "", value: "" };
 
 export function ModPiece({
   on,
   onOn,
   form,
   onForm,
+  onChecks,
   suggesting,
   onSuggest,
-  canSuggest,
+  stale,
   said,
 }: {
   on: boolean;
   onOn: (on: boolean) => void;
   form: ModForm;
+  /** The control question and the award: the checks go through `onChecks`. */
   onForm: (form: ModForm) => void;
+  /** The raiser's own edit of the checks: from then on theirs, not asked for again. */
+  onChecks: (checks: string[]) => void;
   suggesting: Suggesting;
+  /** Asks the mod again for the request as it is now, in place of the raiser's checks. */
   onSuggest: () => void;
-  /** The request is written: there is something to suggest checks for. */
-  canSuggest: boolean;
+  /** The raiser's checks stand while the request changed since the mod suggested: one action offers to ask again. */
+  stale: boolean;
   said: ModSaid | undefined;
 }) {
+  const [editing, setEditing] = useState(false);
   const set = (part: Partial<ModForm>) => onForm({ ...form, ...part });
-  const setCheck = (index: number, text: string) => set({ checks: form.checks.map((each, i) => (i === index ? text : each)) });
+  const setCheck = (index: number, text: string) => onChecks(form.checks.map((each, i) => (i === index ? text : each)));
   const setFact = (index: number, part: Partial<ModFact>) => set({ facts: form.facts.map((each, i) => (i === index ? { ...each, ...part } : each)) });
   const under = (item: RuleItem | undefined) => (said && said.item === item ? <Said said={said} /> : null);
+
+  const asking = suggesting.state === "asking";
+  const failed = suggesting.state === "failed";
+  // The lines open to edit: asked for, when the mod could not suggest, or where a check is what stops the rule.
+  const open = !asking && (editing || failed || (said?.item?.startsWith("c") ?? false));
+  const checksState = asking ? "asking" : open ? (failed ? "failed" : "editing") : form.checks.length > 0 ? "list" : "none";
 
   return (
     <>
@@ -67,47 +81,80 @@ export function ModPiece({
       />
       {on ? (
         <>
-          <Part label={t("raise.mod.checks")} hint={t("raise.mod.checks.hint")}>
-            <QuietButton compact className="self-start" disabled={!canSuggest || suggesting.state === "asking"} data-testid={TID.raise.modSuggest} data-state={suggesting.state} onClick={onSuggest}>
-              {suggesting.state === "asking" ? t("raise.mod.suggesting") : t("raise.mod.suggest")}
-            </QuietButton>
-            {suggesting.state === "failed" ? <Said said={suggesting.said} /> : null}
-            {form.checks.map((check, index) => (
-              <div key={index} className="flex flex-col gap-1">
-                <div className="ah-field">
-                  <label htmlFor={`raise-mod-check-${index}`} className="ah-field__label">
-                    {t("raise.mod.check.label", { n: index + 1 })}
-                  </label>
-                  <input
-                    id={`raise-mod-check-${index}`}
-                    className="ah-input"
-                    value={check}
-                    maxLength={MAX_CHECK_CHARS}
-                    autoComplete="off"
-                    data-testid={TID.raise.modCheck}
-                    data-index={index}
-                    onChange={(event) => setCheck(index, event.target.value)}
-                  />
-                </div>
-                {under(`c${index + 1}` as RuleItem)}
-                <QuietButton compact variant="text" className="self-start" data-testid={TID.raise.modCheckRemove} data-index={index} onClick={() => set({ checks: form.checks.filter((_, i) => i !== index) })}>
-                  {t("raise.mod.check.remove")}
+          {checksState !== "none" ? (
+            <div className="flex flex-col gap-3 pt-2" data-testid={TID.raise.modChecks} data-state={checksState}>
+              <h3 className="ah-field__label m-0">{t("raise.mod.checks")}</h3>
+              {asking ? (
+                <p className="ah-label m-0" role="status">
+                  {t("raise.mod.suggesting")}
+                </p>
+              ) : open ? (
+                <>
+                  {failed ? (
+                    // One quiet line: the raiser writes the checks. Why the mod could not, under the lens.
+                    <div className="flex flex-col gap-1" data-testid={TID.raise.modProblem} data-value="raise.mod.suggest.failed" data-item="">
+                      <p className="ah-label m-0" role="status">
+                        {t("raise.mod.suggest.failed")}
+                      </p>
+                      {suggesting.said.code ? (
+                        <Proof>
+                          <span className="ah-meta ah-meta--exact">{suggesting.said.code}</span>
+                        </Proof>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {form.checks.map((check, index) => (
+                    <div key={index} className="flex flex-col gap-1">
+                      <div className="ah-field">
+                        <label htmlFor={`raise-mod-check-${index}`} className="ah-field__label">
+                          {t("raise.mod.check.label", { n: index + 1 })}
+                        </label>
+                        <input
+                          id={`raise-mod-check-${index}`}
+                          className="ah-input"
+                          value={check}
+                          maxLength={MAX_CHECK_CHARS}
+                          autoComplete="off"
+                          data-testid={TID.raise.modCheck}
+                          data-index={index}
+                          onChange={(event) => setCheck(index, event.target.value)}
+                        />
+                      </div>
+                      {under(`c${index + 1}` as RuleItem)}
+                      <QuietButton compact variant="text" className="self-start" data-testid={TID.raise.modCheckRemove} data-index={index} onClick={() => onChecks(form.checks.filter((_, i) => i !== index))}>
+                        {t("raise.mod.check.remove")}
+                      </QuietButton>
+                    </div>
+                  ))}
+                  {form.checks.length < MAX_CHECKS ? (
+                    <QuietButton compact className="self-start" data-testid={TID.raise.modCheckAdd} onClick={() => onChecks([...form.checks, ""])}>
+                      {t("raise.mod.check.add")}
+                    </QuietButton>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                    {form.checks.map((check, index) => (
+                      <li key={index} data-testid={TID.raise.modCheckLine} data-index={index}>
+                        {check}
+                      </li>
+                    ))}
+                  </ul>
+                  <QuietButton compact className="self-start" data-testid={TID.raise.modChecksChange} onClick={() => setEditing(true)}>
+                    {t("raise.mod.checks.change")}
+                  </QuietButton>
+                </>
+              )}
+              {stale && !asking ? (
+                <QuietButton compact variant="text" className="self-start" data-testid={TID.raise.modSuggest} onClick={onSuggest}>
+                  {t("raise.mod.suggest")}
                 </QuietButton>
-              </div>
-            ))}
-            {form.checks.length < MAX_CHECKS ? (
-              <QuietButton compact className="self-start" data-testid={TID.raise.modCheckAdd} onClick={() => set({ checks: [...form.checks, ""] })}>
-                {t("raise.mod.check.add")}
-              </QuietButton>
-            ) : null}
-            <label className="ah-check">
-              <input type="checkbox" data-testid={TID.raise.modContact} checked={form.contact} onChange={(event) => set({ contact: event.target.checked })} />
-              <span>{t("raise.mod.contact")}</span>
-            </label>
-            <p className="ah-label m-0">{t("raise.mod.contact.hint")}</p>
-          </Part>
+              ) : null}
+            </div>
+          ) : null}
 
-          <Part label={t("raise.mod.facts")} hint={t("raise.mod.facts.hint")}>
+          <div className="flex flex-col gap-3 pt-2">
             {form.facts.map((fact, index) => (
               <div key={index} className="flex flex-col gap-2" data-testid={TID.raise.modFact} data-index={index}>
                 <div className="ah-field">
@@ -125,13 +172,6 @@ export function ModPiece({
                     onChange={(event) => setFact(index, { label: event.target.value })}
                   />
                 </div>
-                <ChipRow
-                  label={t("raise.mod.fact.kind")}
-                  testId={TID.raise.modFactKind}
-                  selectedKey={fact.kind}
-                  onSelect={(key) => setFact(index, { kind: key as ModFact["kind"] })}
-                  options={SLOT_KINDS.map((kind) => ({ key: kind, label: t(`raise.mod.kind.${kind}`) }))}
-                />
                 <div className="ah-field">
                   <label htmlFor={`raise-mod-fact-value-${index}`} className="ah-field__label">
                     {t("raise.mod.fact.value")}
@@ -154,25 +194,13 @@ export function ModPiece({
               </div>
             ))}
             {form.facts.length < MAX_FACTS ? (
-              <QuietButton compact className="self-start" data-testid={TID.raise.modFactAdd} onClick={() => set({ facts: [...form.facts, { ...FIRST_FACT }] })}>
+              // The first control question turns on the mod's own thanks at the deadline (the fine-tune can turn it off); the last one removed turns it off.
+              <QuietButton compact className="self-start" data-testid={TID.raise.modFactAdd} onClick={() => set({ facts: [...form.facts, { ...FIRST_FACT }], ...(form.facts.length === 0 ? { autoAward: true } : {}) })}>
                 {t("raise.mod.fact.add")}
               </QuietButton>
             ) : null}
-          </Part>
-
-          <Part label={t("raise.mod.auto.label")}>
-            <ChipRow
-              label={t("raise.mod.auto.label")}
-              testId={TID.raise.modAuto}
-              selectedKey={form.autoAward ? "on" : "off"}
-              onSelect={(key) => set({ autoAward: key === "on" })}
-              options={[
-                { key: "on", label: t("raise.mod.auto.on"), disabled: form.facts.length === 0 },
-                { key: "off", label: t("raise.mod.auto.off") },
-              ]}
-            />
-            {form.facts.length === 0 ? <p className="ah-label m-0">{t("raise.mod.award.needsFact")}</p> : null}
-          </Part>
+            {form.facts.length === 0 ? <p className="ah-label m-0">{t("raise.mod.facts.hint")}</p> : null}
+          </div>
           {said && (said.item === undefined || said.item === "question") ? <Said said={said} /> : null}
         </>
       ) : null}
@@ -180,19 +208,8 @@ export function ModPiece({
   );
 }
 
-/** One part of the piece: its name, what goes in it, one line under it. No frame of its own. */
-function Part({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3 pt-2">
-      <h3 className="ah-field__label m-0">{label}</h3>
-      {hint ? <p className="ah-label m-0">{hint}</p> : null}
-      {children}
-    </div>
-  );
-}
-
 /** What stops the rule, where it stands; the mod's own reason after it, its code under the lens (ErrorBand). */
-function Said({ said }: { said: ModSaid }) {
+function Said({ said }: { said: ModSaid }): ReactNode {
   return (
     <div className="flex flex-col gap-1" data-testid={TID.raise.modProblem} data-value={said.id} data-item={said.item ?? ""}>
       {said.code ? <ErrorBand what={t(said.id)} code={said.code} /> : <p className="ah-note m-0" role="status">{t(said.id)}</p>}

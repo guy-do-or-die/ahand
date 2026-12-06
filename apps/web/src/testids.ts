@@ -145,18 +145,19 @@ export const TID = {
     allowSent: "raise-allow-sent",
     // The Mod piece, offered where the configuration pins a mod.
     mod: "raise-mod", // the piece's switch; a chip's data-value: off | on
-    modSuggest: "raise-mod-suggest", // asks the mod for checks; data-state: idle | asking
+    modChecks: "raise-mod-checks", // the checks; data-state: asking | list | editing | failed
+    modCheckLine: "raise-mod-check-line", // one check as the list shows it; data-index
+    modChecksChange: "raise-mod-checks-change", // opens the checks to edit
+    modSuggest: "raise-mod-suggest", // asks the mod again for the request as it is now, in place of the raiser's checks
     modCheck: "raise-mod-check", // one check's line, an input; data-index
     modCheckRemove: "raise-mod-check-remove", // data-index
     modCheckAdd: "raise-mod-check-add",
-    modContact: "raise-mod-contact", // the checkbox: code looks for a way to reach someone
     modFact: "raise-mod-fact", // one hidden fact; data-index
     modFactLabel: "raise-mod-fact-label", // the raiser's own question
-    modFactKind: "raise-mod-fact-kind", // a kind's chip; data-value: name | number | word
     modFactValue: "raise-mod-fact-value", // the answer only the mod sees
     modFactAdd: "raise-mod-fact-add",
     modFactRemove: "raise-mod-fact-remove",
-    modAuto: "raise-mod-auto", // a chip; data-value: on | off
+    modAuto: "raise-mod-auto", // in the reward's fine-tune, with a control question: a chip; data-value: on | off
     modProblem: "raise-mod-problem", // what stops the rule, under its item; data-value: the catalogue id, data-item
     modFloor: "raise-mod-floor", // a line where the mod's terms differ from the plain raise's; data-value: reward | claim | room | expiry | who | money
     modUp: "raise-mod-up", // the two links after a raise with a mod; data-hand, data-rule: taken | not-taken

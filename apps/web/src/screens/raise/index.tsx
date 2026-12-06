@@ -56,6 +56,7 @@ import {
 } from "./guarded";
 import { ModPiece, type ModSaid, type Suggesting } from "./mod-piece";
 import { MAX_CHECKS, ruleProblem, type ModForm } from "./rule";
+import type { KeptMod } from "../../store/db";
 import { sendingOf } from "./send";
 
 /** This build logs in through Privy: the way in is "Log in", not "Connect a wallet". */
@@ -107,8 +108,10 @@ type Phase =
 
 /** The mod this build pins, where it pins one: the Mod piece is offered only then. */
 const PINNED = config.guard?.pinned;
-/** The Mod piece as it starts: off, no checks yet, no control question, nobody thanked by the mod. */
+/** The Mod piece as it starts: off, no checks yet, no control question, nobody thanked by the mod. No contact flag: the screen has none, the mod's suggestion writes a check for it where the request needs one. */
 const MOD_START: ModForm = { checks: [], contact: false, facts: [], autoAward: false };
+/** How long the request stays as typed before the mod is asked again for checks: a pause, not every key. */
+const SUGGEST_SETTLE_MS = 1_200;
 
 interface Facts {
   cap: number;
@@ -177,6 +180,12 @@ export default function RaiseScreen() {
   const [modOn, setModOn] = useState(false);
   const [modForm, setModForm] = useState<ModForm>(MOD_START);
   const [suggesting, setSuggesting] = useState<Suggesting>({ state: "idle" });
+  // The checks are the raiser's own once changed: the mod is then not asked again by itself.
+  const [checksEdited, setChecksEdited] = useState(false);
+  const edited = useRef(false);
+  edited.current = checksEdited;
+  // The request the mod was last asked about, whatever it answered.
+  const [suggestedFor, setSuggestedFor] = useState<string | undefined>();
   const [modSaid, setModSaid] = useState<ModSaid | undefined>();
   const [resending, setResending] = useState(false);
 
@@ -196,6 +205,8 @@ export default function RaiseScreen() {
     setModOn(false);
     setModForm(MOD_START);
     setSuggesting({ state: "idle" });
+    setChecksEdited(false);
+    setSuggestedFor(undefined);
     setModSaid(undefined);
     setLook("chat");
     setProblem(undefined);
@@ -225,6 +236,14 @@ export default function RaiseScreen() {
       setMode(form.mode);
       setMinClaimBps(form.minClaimBps);
       setPayoutGasK(form.payoutGasK);
+      if (PINNED && form.mod) {
+        const piece = form.mod;
+        setModOn(piece.on);
+        setModForm({ checks: piece.checks, contact: false, facts: piece.facts, autoAward: piece.autoAward });
+        setChecksEdited(piece.edited);
+        // Checks the mod suggested were for the request as kept: not asked again for it.
+        if (piece.checks.length > 0) setSuggestedFor(questionOf(kept.title, kept.content));
+      }
     });
     return () => {
       open = false;
@@ -413,6 +432,7 @@ export default function RaiseScreen() {
           mode,
           minClaimBps,
           payoutGasK,
+          ...(PINNED ? { mod: keptPiece() } : {}),
         });
       }
       const raiser = await ensureWallet();
@@ -463,19 +483,40 @@ export default function RaiseScreen() {
         }
       : undefined;
 
-  /** "Suggest checks": the mod's checks for the request as written, in the lines, replacing the empty ones. */
-  const suggest = async () => {
+  /** The Mod piece as a kept form carries it across a social login (kept.ts). */
+  const keptPiece = (): KeptMod => ({ on: modOn, checks: modForm.checks, edited: checksEdited, facts: modForm.facts, autoAward: modForm.autoAward });
+
+  /**
+   * The mod's checks for the request as written, in place of the lines: asked by itself when the
+   * piece goes on and when the request settles after a change, until the raiser changes the
+   * checks; asked again by the raiser's own press after that. Only the last ask's answer is taken.
+   */
+  const asks = useRef(0);
+  const suggest = async (again = false) => {
     const gctx = guardedCtx();
-    if (!gctx || suggesting.state === "asking") return;
+    const question = questionOf(title, content);
+    if (!gctx || title === "") return;
+    const mine = ++asks.current;
+    setSuggestedFor(question);
     setSuggesting({ state: "asking" });
-    const got = await suggestChecks(questionOf(title, content), gctx);
+    const got = await suggestChecks(question, gctx);
+    if (mine !== asks.current) return;
     if (!got.ok) return setSuggesting({ state: "failed", said: got.problem });
     setSuggesting({ state: "idle" });
-    setModForm((form) => {
-      const kept = form.checks.filter((line) => line.trim() !== "");
-      return { ...form, checks: [...kept, ...got.checks.filter((line) => !kept.includes(line))].slice(0, MAX_CHECKS) };
-    });
+    if (edited.current && !again) return;
+    setChecksEdited(false);
+    setModForm((form) => ({ ...form, checks: got.checks.slice(0, MAX_CHECKS) }));
   };
+  const question = questionOf(title, content);
+  // Just switched on: asked at once; a change in the request: once the typing settles.
+  const switchedOn = useRef(false);
+  useEffect(() => {
+    const atOnce = switchedOn.current;
+    switchedOn.current = false;
+    if (!PINNED || !modOn || title === "" || checksEdited || question === suggestedFor) return;
+    const timer = setTimeout(() => void suggest(), atOnce ? 0 : SUGGEST_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [modOn, question, checksEdited, suggestedFor]);
 
   const swipeGuarded = async (form: ModForm) => {
     const gctx = guardedCtx();
@@ -487,7 +528,10 @@ export default function RaiseScreen() {
       let owner: Address | undefined = wallet.status === "connected" ? wallet.address : undefined;
       if (!owner) {
         setPhase({ kind: "guarding", step: "connect" });
+        // A social login leaves the page and comes back by a fresh load: the form goes with it (kept.ts).
+        if (LOG_IN) void keepRaise({ poster, details, rewardKey, ...(rewardKey === "custom" && custom.status === "ok" ? { custom: custom.amount.toString() } : {}), days, mode, minClaimBps, payoutGasK, mod: keptPiece() });
         owner = await new Promise<Address | undefined>((answer) => setConnectAsk({ answer }));
+        if (LOG_IN) void dropKeptRaise();
       }
       if (!owner) return setPhase({ kind: "compose" });
       const sending = sendingOf({ title, content, reward, days, mode, minClaimBps, payoutGasK }, form, { now: now.timestamp, cap: facts.cap });
@@ -875,6 +919,7 @@ export default function RaiseScreen() {
             <ModPiece
               on={modOn}
               onOn={(on) => {
+                switchedOn.current = on;
                 setModOn(on);
                 setModSaid(undefined);
               }}
@@ -883,9 +928,14 @@ export default function RaiseScreen() {
                 setModForm(form);
                 setModSaid(undefined);
               }}
+              onChecks={(checks) => {
+                setModForm((form) => ({ ...form, checks }));
+                setChecksEdited(true);
+                setModSaid(undefined);
+              }}
               suggesting={suggesting}
-              onSuggest={() => void suggest()}
-              canSuggest={!noTitle}
+              onSuggest={() => void suggest(true)}
+              stale={checksEdited && suggestedFor !== undefined && question !== suggestedFor && !noTitle}
               said={modSaid ?? (ruleSays && ruleSays.id !== "raise.swipe.needTitle" && ruleSays.item ? ruleSays : undefined)}
             />
           </Section>
@@ -974,6 +1024,22 @@ export default function RaiseScreen() {
             </div>
             <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(claimShown), k: String(roomShown) })}</span>
             </Proof>
+            {/* The mod's own thanks at the deadline: only with a control question, on by default with one (ModPiece). */}
+            {mod && mod.facts.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <span className="ah-field__label">{t("raise.mod.auto.label")}</span>
+                <ChipRow
+                  label={t("raise.mod.auto.label")}
+                  testId={TID.raise.modAuto}
+                  selectedKey={mod.autoAward ? "on" : "off"}
+                  onSelect={(key) => setModForm((form) => ({ ...form, autoAward: key === "on" }))}
+                  options={[
+                    { key: "on", label: t("raise.mod.auto.on") },
+                    { key: "off", label: t("raise.mod.auto.off") },
+                  ]}
+                />
+              </div>
+            ) : null}
           </Opens>
         </Section>
 

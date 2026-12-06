@@ -66,7 +66,6 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^print\.format\.\w+$/, file: "screens/print/index.tsx", template: "`print.format.${item}`" },
   { family: /^print\.closed\.\w+$/, file: "screens/print/index.tsx", template: "`print.closed.${closing.how}`" },
   { family: /^hand\.code\.link\.[a-z-]+$/, file: "screens/hand/held.ts", template: "`hand.code.link.${error.code}`" },
-  { family: /^raise\.mod\.kind\.[a-z]+$/, file: "screens/raise/mod-piece.tsx", template: "`raise.mod.kind.${kind}`" },
   { family: /^give\.guard\.card\.\w+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.card.${field}`" },
   { family: /^give\.guard\.line\.\w+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.line.${line.name}`" },
   { family: /^give\.guard\.state\.[\w-]+$/, file: "screens/give/Guarded.tsx", template: "`give.guard.state.${line.state}`" },

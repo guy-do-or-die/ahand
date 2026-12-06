@@ -11,7 +11,7 @@ import { foundry } from "viem/chains";
 
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../../packages/sdk/tests/helpers/anvil";
 import { SLOT_KINDS as MOD_SLOT_KINDS, type Rule } from "../../../../../apps/mod/src/api";
-import { compileSlot } from "../../../../../apps/mod/src/fields";
+import { checkField, compileSlot } from "../../../../../apps/mod/src/fields";
 import { checkRule, hiddenInText, publicOf as modPublicOf } from "../../../../../apps/mod/src/rule";
 import type { SendResult, StepInfo } from "../../wallet";
 import type { Draft } from "./flow";
@@ -31,7 +31,7 @@ import {
   type GuardedForm,
   type GuardedStep,
 } from "./guarded";
-import { buildRule, factIn, publicOf, ruleProblem, SLOT_KINDS, type RuleForm } from "./rule";
+import { buildRule, factIn, factKind, publicOf, ruleProblem, SLOT_KINDS, type RuleForm } from "./rule";
 import { sendingOf, type Pieces } from "./send";
 import { publicPartOf, ruleOfPart } from "../guarded/mod";
 
@@ -53,7 +53,7 @@ const form = (over: Partial<RuleForm> = {}): RuleForm => ({
   question: QUESTION,
   checks: ["Says how to reach her or someone close to her", "Fits the years the request states"],
   contact: true,
-  facts: [{ label: "What was her dog called?", kind: "name", value: "Baitik" }],
+  facts: [{ label: "What was her dog called?", value: "Baitik" }],
   deadline: 1_900_000_000,
   autoAward: true,
   ...over,
@@ -66,7 +66,7 @@ describe("the rule", () => {
 
   test("every rule the piece can build passes the mod's own check, its public part the mod's to the byte", () => {
     const checkSets = [["Says how to reach her", "Fits the years the request states"], ["Says how to reach her", "Names a place to buy the exact panel OR a monitor to rent in December"], ["a", "b", "c", "d", "e"].map((x) => `Check ${x} holds`)];
-    const factSets = [[], [{ label: "What was the dog called?", kind: "name" as const, value: "Zhuldyz" }], [{ label: "Which flat number was hers?", kind: "number" as const, value: "47" }, { label: "Our teacher's word for us?", kind: "word" as const, value: "Sabina Abenova" }]];
+    const factSets = [[], [{ label: "What was the dog called?", value: "Zhuldyz" }], [{ label: "Which flat number was hers?", value: "47" }, { label: "Our teacher's word for us?", value: "Sabina Abenova" }]];
     for (const checks of checkSets)
       for (const facts of factSets)
         for (const contact of [false, true])
@@ -91,8 +91,48 @@ describe("the rule", () => {
     }
   });
 
+  test("a control question's kind is read from its answer: a number only where the answer is one, a name where each word has a capital", () => {
+    const kinds: [string, (typeof SLOT_KINDS)[number]][] = [
+      ["47", "number"],
+      [" 047 ", "number"],
+      ["кв. 47", "number"],
+      ["№41", "number"],
+      ["#9", "number"],
+      ["12б", "number"],
+      ["701 555 0142", "number"],
+      ["Baitik", "name"],
+      ["Sabina Abenova", "name"],
+      ["Жұлдыз", "name"],
+      ["O'Neill", "name"],
+      ["baitik", "word"],
+      ["RTX 3090", "word"],
+      ["flat 47", "word"],
+      ["the blue one", "word"],
+      ["", "word"],
+    ];
+    for (const [typed, kind] of kinds) expect(factKind(typed), typed).toBe(kind);
+  });
+
+  test("with the kind read from the answer, the mod takes the spellings a right helper writes and no other", () => {
+    // [the raiser's answer, what a helper may write and is taken, what is not taken]
+    const cases: [string, string[], string[]][] = [
+      ["47", ["47", "047", "№47", "кв. 47", "kv47"], ["470", "4 7 0", "48"]],
+      ["кв. 47", ["47", "кв 47", "№ 47"], ["48"]],
+      ["12б", ["12б", "12 б", "12b"], ["12", "12в"]],
+      ["Baitik", ["baitik", "Байтик", "BAITIK", "Bai-tik"], ["Baitik2", "Rex"]],
+      ["Sabina Abenova", ["sabina abenova", "Сабина Абенова"], ["Sabina"]],
+      ["RTX 3090", ["rtx 3090", "RTX3090"], ["GTX 3090", "3090"]],
+      ["the blue one", ["The Blue One"], ["blue"]],
+    ];
+    for (const [typed, taken, refused] of cases) {
+      const slot = compileSlot("h1", factKind(typed), [buildRule(form({ facts: [{ label: "Which?", value: typed }] }), R).slots[0]!.value]);
+      for (const given of taken) expect(checkField(slot, given), `${typed} <- ${given}`).toBe("all_right");
+      for (const given of refused) expect(checkField(slot, given), `${typed} <- ${given}`).toBe("wrong");
+    }
+  });
+
   test("ids are in order, empty lines left out, labels on one line, values folded as a helper's field is", () => {
-    const rule = buildRule(form({ checks: ["  Says how to reach her ", "", "Fits the\nyears the request states"], facts: [{ label: " What was the dog\ncalled? ", kind: "name", value: "  Baitik " }, { label: "Flat?", kind: "number", value: "47" }] }), R);
+    const rule = buildRule(form({ checks: ["  Says how to reach her ", "", "Fits the\nyears the request states"], facts: [{ label: " What was the dog\ncalled? ", value: "  Baitik " }, { label: "Flat?", value: "47" }] }), R);
     expect(rule.checks).toEqual([
       { id: "c1", text: "Says how to reach her" },
       { id: "c2", text: "Fits the years the request states" },
@@ -113,22 +153,22 @@ describe("the rule", () => {
     expect(ruleProblem(form({ checks: ["ok check", "x".repeat(161)] }))).toEqual({ id: "raise.mod.checks.tooLong", item: "c2" });
     expect(ruleProblem(form({ checks: ["Says how", "says  HOW"] }))).toEqual({ id: "raise.mod.checks.same", item: "c2" });
     expect(ruleProblem(form({ checks: ["1", "2", "3", "4", "5", "6"].map((n) => `check ${n}`) }))).toEqual({ id: "raise.mod.checks.tooLong", item: "c5" });
-    expect(ruleProblem(form({ facts: [{ label: "", kind: "name", value: "Rex" }] }))).toEqual({ id: "raise.mod.fact.fill", item: "h1" });
-    expect(ruleProblem(form({ facts: [{ label: "Dog?", kind: "name", value: " " }] }))).toEqual({ id: "raise.mod.fact.fill", item: "h1" });
-    expect(ruleProblem(form({ facts: [{ label: "x".repeat(81), kind: "name", value: "Rex" }] }))).toEqual({ id: "raise.mod.fact.labelLong", item: "h1" });
-    expect(ruleProblem(form({ facts: [{ label: "Dog?", kind: "name", value: "x".repeat(33) }] }))).toEqual({ id: "raise.mod.fact.tooLong", item: "h1" });
+    expect(ruleProblem(form({ facts: [{ label: "", value: "Rex" }] }))).toEqual({ id: "raise.mod.fact.fill", item: "h1" });
+    expect(ruleProblem(form({ facts: [{ label: "Dog?", value: " " }] }))).toEqual({ id: "raise.mod.fact.fill", item: "h1" });
+    expect(ruleProblem(form({ facts: [{ label: "x".repeat(81), value: "Rex" }] }))).toEqual({ id: "raise.mod.fact.labelLong", item: "h1" });
+    expect(ruleProblem(form({ facts: [{ label: "Dog?", value: "x".repeat(33) }] }))).toEqual({ id: "raise.mod.fact.tooLong", item: "h1" });
     expect(ruleProblem(form({ facts: [], autoAward: true }))).toEqual({ id: "raise.mod.award.needsFact" });
     expect(ruleProblem(form({ facts: [], autoAward: false }))).toBeUndefined();
     expect(ruleProblem(form())).toBeUndefined();
   });
 
   test("a hidden value in the request, a check or a label is refused where the mod would refuse it, after the raise", () => {
-    const fact = { label: "What was the dog called?", kind: "name" as const, value: "Baitik" };
+    const fact = { label: "What was the dog called?", value: "Baitik" };
     // In another script, as the mod folds it.
     expect(ruleProblem(form({ question: "Ищу Айгерим, у неё был пёс Байтик", facts: [fact] }))).toEqual({ id: "raise.mod.fact.given", item: "question" });
     expect(ruleProblem(form({ checks: ["Mentions baitik", "Says how to reach her"], facts: [fact] }))).toEqual({ id: "raise.mod.fact.given", item: "c1" });
     expect(ruleProblem(form({ facts: [{ ...fact, label: "Was it Baitik?" }] }))).toEqual({ id: "raise.mod.fact.given", item: "h1" });
-    const flat = { label: "Her flat number?", kind: "number" as const, value: "кв. 47" };
+    const flat = { label: "Her flat number?", value: "кв. 47" };
     expect(ruleProblem(form({ question: "Neighbours from flat 47", facts: [flat] }))).toEqual({ id: "raise.mod.fact.given", item: "question" });
     // A short number counts as a whole word only, so a year does not hit it.
     expect(ruleProblem(form({ question: "We lost touch in 1947", facts: [flat] }))).toBeUndefined();
@@ -181,7 +221,7 @@ describe("what the swipe sends", () => {
   const CAP = 180 * 86_400;
   const NOW = 1_800_000_000;
   const pieces = (over: Partial<Pieces> = {}): Pieces => ({ title: "A monitor for December", content: "In Astana, any 27-inch", reward: 20_000_000n, days: 30, mode: "unlisted", minClaimBps: 5000, payoutGasK: 250, ...over });
-  const MOD = { checks: ["Says where to rent one"], contact: true, facts: [{ label: "Dog?", kind: "name" as const, value: "Rex" }], autoAward: true };
+  const MOD = { checks: ["Says where to rent one"], contact: true, facts: [{ label: "Dog?", value: "Rex" }], autoAward: true };
 
   test("with the Mod piece off: exactly the draft the plain raise has always sent, and nothing of the piece", () => {
     for (const over of [{}, { reward: 0n, mode: "hidden" as const, days: 7 }, { minClaimBps: 10_000, payoutGasK: 200, mode: "public" as const }, { content: "", days: 90 }]) {
@@ -327,7 +367,7 @@ const guardedForm = (deadline: number, reward: bigint, over: Partial<GuardedForm
   content: "My neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015.",
   checks: ["Says how to reach her or someone close to her", "Agrees with what the request says about the years"],
   contact: true,
-  facts: [{ label: "What was her dog called?", kind: "name", value: "Baitik" }],
+  facts: [{ label: "What was her dog called?", value: "Baitik" }],
   autoAward: true,
   terms: { reward, minClaimBps: MIN_CLAIM_BPS, payoutGasK: PAYOUT_GAS_K, deadline, expiry: deadline + AWARD_WINDOW_SECONDS },
   ...over,
@@ -405,7 +445,7 @@ describe("raising a guarded hand against a local chain", () => {
 
     // A second raise by the same person: the guard is there, the allowance was spent: approve and raise.
     // Marked as seeking a person: the public rule says so, and so do the gate and the mod's status.
-    const again = await raiseGuarded(guardedForm(now + 3 * 86_400, 5_000_000n, { autoAward: false, title: "Looking for Rustam from school 5 in Lagos", content: "", contact: false, facts: [{ label: "Our class teacher's name?", kind: "name", value: "Ngozi" }], seeksPerson: true }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
+    const again = await raiseGuarded(guardedForm(now + 3 * 86_400, 5_000_000n, { autoAward: false, title: "Looking for Rustam from school 5 in Lagos", content: "", contact: false, facts: [{ label: "Our class teacher's name?", value: "Ngozi" }], seeksPerson: true }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
     expect(again.ok ? "ok" : again.problem.id + " " + again.problem.code).toBe("ok");
     expect(names(sender.seen[1]!.calls)).toEqual(["approve", "raise"]);
     if (!again.ok) return;
@@ -496,7 +536,7 @@ describe("raising a guarded hand against a local chain", () => {
     const checks = [...guardedForm(0, 0n).checks, "The shop is on Dostyk Avenue"];
     const outcome = await raiseGuarded(guardedForm(now + 86_400, 5_000_000n, { checks }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
     expect(outcome.ok ? undefined : { ...outcome.problem, reason: typeof outcome.problem.reason }).toEqual({ id: "raise.mod.error.reveals", item: "c3", reason: "string", code: "check-reveals:c3" });
-    const probe = await raiseGuarded(guardedForm(now + 86_400, 5_000_000n, { facts: [{ label: "Which city is she in now?", kind: "word", value: "Astana" }] }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
+    const probe = await raiseGuarded(guardedForm(now + 86_400, 5_000_000n, { facts: [{ label: "Which city is she in now?", value: "Astana" }] }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
     expect(probe.ok ? undefined : [probe.problem.id, probe.problem.item]).toEqual(["raise.mod.error.probe", "h1"]);
     expect(sender.seen).toHaveLength(0);
   });

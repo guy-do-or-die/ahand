@@ -6,7 +6,7 @@ import type { Hex } from "viem";
  * mod reads it (apps/mod/src/api.ts `Rule`, version 2): the request the raiser publishes, one to
  * five checks the raiser writes or takes from the mod's suggestion, whether code should look for
  * a way to reach someone, none to two hidden facts (the control question: the raiser's own
- * question, a kind that says how code compares, and the value only the mod sees), the deadline,
+ * question and the value only the mod sees, its kind read from that value: `factKind`), the deadline,
  * whether the mod may thank by itself after it, and, when the raiser marks it, that the request
  * seeks a person. Pure: no React, no network.
  *
@@ -32,8 +32,7 @@ export const MAX_QUESTION_BYTES = 1024;
 export interface ModFact {
   /** The raiser's own question, public: "What was the dog called?". */
   label: string;
-  kind: SlotKind;
-  /** The answer only the mod sees. */
+  /** The answer only the mod sees; how code compares it is read from it (`factKind`). */
   value: string;
 }
 
@@ -41,6 +40,7 @@ export interface ModFact {
 export interface ModForm {
   /** The lines as typed; an empty line is no check. */
   checks: string[];
+  /** Whether code looks for a way to reach someone. The screen has no control for it and leaves it off: the mod's suggestion writes a check for a contact where the request needs one. */
   contact: boolean;
   facts: ModFact[];
   autoAward: boolean;
@@ -107,6 +107,26 @@ export function checksOf(lines: readonly string[]): string[] {
 /** A form's fact as the mod compares it: the SDK's `slotValue`, the same fold a helper's field gets. */
 export const factValue = (typed: string) => slotValue(typed);
 
+/** Digits (spaces or dashes between them), one letter after at most, a "№", "#" or a short word with a dot before at most: "47", "047", "кв. 47", "№41", "12б". */
+const NUMBER = /^(?:[№#]\s*|\p{L}{1,4}\.\s*)?\d(?:[\d\s-]*\d)?\s*\p{L}?$/u;
+/** Each word with a capital first: "Baitik", "Sabina Abenova", "Жұлдыз". */
+const NAME = /^\p{Lu}[\p{L}\p{M}'’-]*(?:\s+\p{Lu}[\p{L}\p{M}'’-]*)*$/u;
+
+/**
+ * How code compares a fact, read from the answer the raiser typed (the screen asks no kind). The
+ * mod compares a name and a word alike, folded across scripts, and a number by its digits with
+ * any letters before them dropped ("kv41", "№41", "041" all "41": apps/mod/src/fields.ts
+ * `compact`). So a number only where the answer is one, and a letter before it only behind "№",
+ * "#" or a short word with a dot ("кв. 47"): "RTX 3090" stays a word, so "GTX 3090" is not taken
+ * for it. Else a name when each word has a capital first, a word otherwise, which compare the same.
+ */
+export function factKind(typed: string): SlotKind {
+  const value = factValue(typed);
+  if (NUMBER.test(value)) return "number";
+  if (NAME.test(value)) return "name";
+  return "word";
+}
+
 /* ── a hidden value in a public text, as the mod looks for it (apps/mod/src/rule.ts `hiddenInText`) ── */
 
 // Cyrillic (Russian and Kazakh) to Latin, as the mod folds a text (apps/mod/src/sieve.ts): for matching only.
@@ -135,7 +155,7 @@ function compact(kind: SlotKind, raw: string): string {
 }
 
 /** Whether a hidden fact's value stands in `text`: long names anywhere in the folded letters, short ones and numbers as whole words. */
-export function factIn(text: string, fact: Pick<ModFact, "kind" | "value">): boolean {
+export function factIn(text: string, fact: { kind: SlotKind; value: string }): boolean {
   const value = compact(fact.kind, fact.value);
   if (value === "") return false;
   const folded = fold(text);
@@ -173,7 +193,7 @@ export function ruleProblem(form: Pick<RuleForm, "question" | "checks" | "facts"
   }
   // A hidden value said in a public text is no secret: the mod refuses it (`hidden-in:<item>`), after the raise. Refused here first.
   const texts: [RuleItem, string][] = [["question", question], ...checks.map((text, i): [RuleItem, string] => [`c${i + 1}` as CheckId, text]), ...form.facts.map((fact, i): [RuleItem, string] => [`h${i + 1}` as SlotId, oneLine(fact.label)])];
-  for (const [item, text] of texts) if (form.facts.some((fact) => factIn(text, { kind: fact.kind, value: factValue(fact.value) }))) return { id: "raise.mod.fact.given", item };
+  for (const [item, text] of texts) if (form.facts.some((fact) => factIn(text, { kind: factKind(fact.value), value: factValue(fact.value) }))) return { id: "raise.mod.fact.given", item };
   if (form.autoAward && form.facts.length === 0) return { id: "raise.mod.award.needsFact" };
   return undefined;
 }
@@ -187,7 +207,7 @@ export function buildRule(form: RuleForm, reveal: Hex): GuardedRule {
     question: form.question.trim(),
     checks: checksOf(form.checks).map((text, i) => ({ id: `c${i + 1}` as CheckId, text })),
     contact: form.contact,
-    slots: form.facts.map((fact, i) => ({ id: `h${i + 1}` as SlotId, label: oneLine(fact.label), kind: fact.kind, value: factValue(fact.value), variants: [] })),
+    slots: form.facts.map((fact, i) => ({ id: `h${i + 1}` as SlotId, label: oneLine(fact.label), kind: factKind(fact.value), value: factValue(fact.value), variants: [] })),
     reveal: reveal.toLowerCase() as Hex,
     deadline: form.deadline,
     autoAward: form.autoAward,
