@@ -44,7 +44,7 @@ not "you will be paid".
 | `O` | the raiser's account | owns the guard; signs the Pick |
 | `G` | the raiser's guard, an EIP-1167 clone | raises the Hand in Core; thanks on a Pick or an Award |
 | `R` | the raiser's reveal key, a Nostr key made at the raise | cards and paid words are sealed to it; the raiser's page `/g/` keeps it in the address fragment, `tools/guard.ts` in the stand's state file |
-| `K` | the mod's instance, an EVM key drawn in RAM at each start | signs every answer, `Held`, `Award`; is `terms.mod` |
+| `K` | the mod's instance, an EVM key drawn in RAM at each start | signs every answer, `Held` and the mod's `Thank`; is `terms.modKey` |
 | `N` | the mod's instance, a Nostr key drawn in RAM at each start | answers and the rule are sealed to it; is the Hand's `inbox.n1` |
 | `J_id` | the mod's gas key, in the CVM's encrypted environment | relays the Pick and the Award; with names on, also writes two ENS records |
 
@@ -73,8 +73,8 @@ ends in a refund: that is the price of a new image never reading old answers.
 5. **Cards.** As in any Hand, the raiser sees every answer, here as a card with the mod's marks:
    checked cards first, most checks met first, then those that cannot be checked, then those that
    did not pass, each with its reason, sealed to R and signed by K. The raiser may thank any of them.
-6. **Pick.** The raiser signs the EIP-712 `Pick(handId, giveHash, cardsHash)`. The mod relays
-   `G.thankPicked`, with the route and Give only it holds. One transaction pays the helper and
+6. **Pick.** The raiser signs the EIP-712 `Thank(handId, giveHash, cardsHash)`. The mod relays
+   `G.thank`, with the route and Give only it holds. One transaction pays the helper and
    everyone on the route.
 7. **Reveal.** Once `Thanked` is deep enough in the chain (below), the mod seals the words, the salt and the give link to R and erases the
    Hand's answers and rule. The raiser's words are checked against the paid Give before they are
@@ -83,12 +83,12 @@ ends in a refund: that is the price of a new image never reading old answers.
    compose (`REVEAL_AFTER`): the mod waits for Base Sepolia's safe head, the blocks whose batch
    Ethereum already holds, two to three minutes behind the latest at 200 ms a block. A number N
    instead would reveal N blocks under the latest head and trust Base's sequencer not to reorg it.
-8. **Deadline.** With `autoAward`, from `terms.deadline` (at least six hours before the expiry)
+8. **Deadline.** With `autoAward` (`terms.modThanks` in the guard), from `terms.deadline` (at least a day before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
    calls. The Award pays without a human, so it rests on what code checked: a rule with `autoAward`
-   has at least one hidden fact (`award-needs-fact` otherwise), and K signs `Award` only for the
+   has at least one hidden fact (`award-needs-fact` otherwise), and K signs its own `Thank`, the Award, only for the
    earliest card whose hidden facts code found right and whose every check the model's three reads
-   met by majority (and the contact, if the rule asks one); J_id sends `G.award`. A card that met
+   met by majority (and the contact, if the rule asks one); J_id sends `G.thank`. A card that met
    fewer checks is never awarded, and a model's results alone never move money. How many checks were
    met and who speaks order the cards the raiser sees, never the Award: "it is me" moves no money. If
    two or more cards the Award would take each say, by majority, that the writer is the person
@@ -119,7 +119,7 @@ Version 2 of the rule (`apps/mod/src/api.ts` `Rule`) holds:
   value typed (`factKind` in `apps/web/src/screens/raise/rule.ts`), a number only where the value
   is one, written alone or behind a word for a flat, a house or a room ("47", "кв 47", "flat 47",
   "№41"), a name where each word has a capital, else a word ("Руа Аугуста 12", "RTX 3090");
-- the deadline and `autoAward`, as the guard's terms; `autoAward` needs at least one hidden fact.
+- the deadline and `autoAward`, as the guard's terms (`deadline`, `modThanks`); `autoAward` needs at least one hidden fact.
   `/raise` turns it on with the first control question and off with the last one removed; the
   raiser changes it only in the reward's fine-tune, and only with a control question.
 
@@ -271,18 +271,23 @@ clone raises in Core as the Hand's raiser. Its checks:
 
 | Call | Refuses with |
 |---|---|
-| `raise` | `NotOwner`, `NotToken` (only USDC), `BelowReward` (< 1 USDC), `BelowGas`, `BelowFloor` (`minClaimBps` < 8000), `DeadlineOutOfRange` (deadline + 6 h past the expiry), `NoMod` |
-| `thankPicked` | `NotGuarded`, `OwnerGive` (the Give is the owner's or the mod's, or pays the owner), `BadPick` (not the owner's signature, EOA, EIP-7702 or ERC-1271) |
-| `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature), `NameGone` (only with a name reader: the Hand's ENS name no longer points at K, or cannot be read) |
+| `raise` | `NotOwner`, `TokenNotMeasure` (only the measure, USDC here), `RewardTooLow` (< 1 USDC), `PayoutGasTooLow`, `MinClaimTooLow` (`minClaimBps` < 8000), `ZeroModKey`, `DeadlineTooEarly` (not later than now), `DeadlineTooLate` (deadline + 1 day past the expiry) |
+| `thank` | `NotGuarded`, `GiverIsOwner`, `GiverIsMod`, `PayeeIsOwner` (the Give pays the owner or the guard; a Shake on its route may pay anyone, as in Core), `InvalidThankSig` (neither the owner's signature, EOA, EIP-7702 or ERC-1271, nor K's), and for K's signature `ModThanksOff` and `BeforeDeadline` |
+| `sweep`, `withdrawPending` | `NotOwner` (to another address than the owner's, by someone else), `ZeroDestination` |
 
-The thank's data hash names its cause: `keccak256(abi.encode("ahand.guard/pick", cardsHash))` or
-`"ahand.guard/award"`. `refund` refunds in Core and forwards the USDC to the owner in one call.
+One call thanks, `thank`, on one signed message, `Thank`, and who signed it decides when: the
+owner's signature at any time before the expiry, K's only from the deadline on and only with
+`modThanks`. A signed `Thank` has no deadline of its own and cannot be withdrawn, as a Shake and
+a Give in Core cannot. The thank's data hash names who signed:
+`keccak256(abi.encode("aHand.guard/owner", cardsHash))` or `"aHand.guard/mod"`. `refund` refunds
+in Core and forwards the USDC to the owner in one call; if anyone refunded the Hand in Core
+directly, the reward waits at the guard and `sweep` sends it on. Anyone may sweep to the owner;
+only the owner may name another address, the way out if the token refuses the owner's own.
 
-The guard's implementation fixes a name reader at deploy (the factory's `NAMES()`). The factory on
-Base Sepolia has none, the zero address, so `award` there checks no name. With a reader, a contract
-that answers `keyOf(handId)`, `award` asks it which key the Hand's name points at now and fails
-closed with `NameGone` on anything but that key. This tree holds no reader. `thankPicked` and
-`refund` never read a name.
+The guard reads no name. The factory on Base Sepolia is an earlier build of it, with a slot for a
+Hand name reader that is empty there (its `NAMES()` is the zero address), so its thank on K's signature checks no
+name either; that slot is gone from this tree, and the next deployment is this tree's guard at a
+new address.
 
 ## Names
 
@@ -312,7 +317,7 @@ Ethereum mainnet.
 | In code (the SDK and the mod's image) | the pins of the OS measurements and the compose hash (`packages/sdk/src/quote.ts`), the security anchor; the mod's name in the description, `mod.ahand.eth`; the card's phrase table |
 | In the compose the quote attests (`apps/mod/compose.yml`) | the chain and its two RPCs, Core, the guard factory, USDC, the relays, the mainnet RPC, `ENS: "off"`, `REVEAL_AFTER`, `MODEL: aci` and `MODEL_ID: google/gemma-4-31b-it`; the enclave's `package.json` and `bun.lock`; only `ACI_KEY` (the model) and `MOD_ID_KEY` (J_id) come from the encrypted environment |
 | In the site's build (`apps/web/src/config/base-sepolia.json`) | `guard.pinned`: the guard factory, the mod's origin and J_id; Core and USDC; the origins a mod may have (`guard.endpoints`), where Intel's collateral is fetched in order (`guard.pccs`: Phala's PCCS, then Intel's PCS when it fails or takes over eight seconds), the mainnet RPC |
-| On chain, at run time | the Hand, its guard and the guard's terms, the factory's `IMPL` and `isGuard`, Core's thanks |
+| On chain, at run time | the Hand, its guard and the guard's terms, the factory's `implementation` and `isGuard`, Core's thanks |
 | From the mod, at run time | its quote over the helper's nonce, K, N and J_id, signed by K |
 | From ENS | nothing, while names are off |
 
@@ -332,7 +337,7 @@ Each line is shown (under the lens on the site); any red line means "not checked
 | 1. Hand | open, before the deadline, raised by the guard the description names, whose code is the clone of the factory's implementation |
 | 2. The mod's records | pinned by the site's build (`guard.pinned`), read from no chain: the description names `mod.ahand.eth`; J_id and the endpoint are set and the endpoint is an allowed origin; Core is the link's, the token the Hand's, the factory of the Hand's chain. A build that reads names takes the same values from `mod.ahand.eth` through the UniversalResolver, from two RPCs |
 | 3. Quote | a fresh nonce; TDX status up to date, not debug; OS measurements in the SDK's pin; RTMR3 replayed from the event log to the compose hash C; `sha256(app_compose) = C`, and C pinned; exactly two encrypted variables; Core, factory and USDC in the compose equal line 2's; `report_data = sha256("ahand-mod/v1" ‖ K ‖ N ‖ J_id) ‖ nonce`, with line 2's J_id |
-| 4. Hand ↔ the mod | `terms.mod = K = mod.k1`, `inbox.n1 = N`, the rule's hash, the guard's thresholds |
+| 4. Hand ↔ the mod | `terms.modKey = K = mod.k1`, `inbox.n1 = N`, the rule's hash, the guard's thresholds |
 | 5. Rule accepted | signed by K |
 | 6. The Hand's name | not run while names are off (`names-off`): the Hand's status is read from the mod's pinned endpoint. With names on: the status through `h<chain>-<core8>-<id>.mod.ahand.eth`, records equal, resolver the spawner's |
 | 7. What the raiser learns | the public rule, shown before the button: the checks' texts, whether a contact counts, the hidden facts' labels, and that an answer telling where another person is now is shown only as that and never thanked through the mod; its facts name the number of checks and the bound in bits on what one card can tell (`disclosureBits`) |
