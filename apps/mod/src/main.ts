@@ -355,13 +355,14 @@ export class Mod {
     } catch {
       return void h.counts.dropped.route++;
     }
-    // Hygiene the guard enforces anyway: no Give by the owner or K, none paying the owner or the
-    // guard itself, whose money anyone may sweep to the owner.
+    // Hygiene the guard enforces anyway: no Give by the owner or K, and neither the Give nor a
+    // Shake on its route paying the owner or the guard itself, whose money anyone may sweep to the owner.
+    const paysOwner = (payee: Address) => isAddressEqual(payee, h.owner) || isAddressEqual(payee, h.guard);
     if (
       isAddressEqual(give.give.signer, h.owner) ||
       isAddressEqual(give.give.signer, this.keys.k.address) ||
-      isAddressEqual(give.give.payee, h.owner) ||
-      isAddressEqual(give.give.payee, h.guard)
+      paysOwner(give.give.payee) ||
+      shakes.some((s) => paysOwner(s.shake.payee))
     ) {
       return void h.counts.dropped.route++;
     }
