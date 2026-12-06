@@ -7,17 +7,9 @@ import {VmSafe} from "forge-std/Vm.sol";
 import {AHandCore} from "../src/AHandCore.sol";
 import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
 import {IHandNameReader} from "../src/guard/IAHandGuard.sol";
-import {ENSv2HandNameReader, IHandSpawnerNames} from "../src/guard/ENSv2HandNameReader.sol";
 import {StandHandNameReader} from "../src/guard/StandHandNameReader.sol";
 
-/// @notice What the deploy scripts ask the mod's AHandSpawner (periphery/src/AHandSpawner.sol): the
-///         chain and the Core whose Hands it names. A name it spawns is h<HANDS_CHAIN_ID>-<core8>-<id>.
-interface IHandSpawnerOrigin {
-    function HANDS_CHAIN_ID() external view returns (uint256);
-    function CORE() external view returns (address);
-}
-
-/// @dev Both deployments go by CREATE2 through the deterministic deployer, so an address follows
+/// @dev A deployment goes by CREATE2 through the deterministic deployer, so its address follows
 ///      from its constructor arguments and this commit's code, not from who sends it, and running
 ///      again changes nothing.
 abstract contract Create2Once is Script {
@@ -28,21 +20,6 @@ abstract contract Create2Once is Script {
         if (deployed.code.length != 0) return deployed;
         (bool ok,) = CREATE2_FACTORY.call(abi.encodePacked(salt, initcode));
         require(ok && deployed.code.length != 0, "the contract did not deploy");
-    }
-
-    /// @notice The chain and the Core whose Hands `spawner` names; reverts if it does not say.
-    function spawnerOrigin(address spawner) public view returns (uint256 chainId, address spawnerCore) {
-        require(spawner.code.length != 0, "no spawner at that address on this chain");
-        try IHandSpawnerOrigin(spawner).HANDS_CHAIN_ID() returns (uint256 c) {
-            chainId = c;
-        } catch {
-            revert("the spawner does not say its HANDS_CHAIN_ID");
-        }
-        try IHandSpawnerOrigin(spawner).CORE() returns (address c) {
-            spawnerCore = c;
-        } catch {
-            revert("the spawner does not say its CORE");
-        }
     }
 
     function _writes() internal view returns (bool) {
@@ -60,9 +37,9 @@ abstract contract Create2Once is Script {
 ///         stand (31337) an unset HAND_NAMES deploys a StandHandNameReader whose namer is STAND_NAMER
 ///         (default: the sender) and uses that, and on Base Sepolia (84532) it means no reader, as
 ///         the factory there was deployed.
-///         A HAND_NAMES that names a reader must, off the local chain, be an ENSv2HandNameReader over
-///         a spawner that names this Core's Hands (`checkNames`): a reader over another Core's spawner
-///         would read names the mod never spawns, and every award would revert NameGone, for good.
+///         A HAND_NAMES that names a reader must have code there (`checkNames`). This tree holds no
+///         reader: whoever names one answers for what it reads, since a reader that never says the
+///         mod's key makes every award revert NameGone, for good.
 ///
 ///         The record is written while forge runs the script, before it broadcasts: off the local
 ///         chain deploy it with script/deploy-guard.sh, which puts back what stood there if the
@@ -89,7 +66,7 @@ contract DeployGuard is Create2Once {
         (bool stand, IHandNameReader names) = chosenNames(vm.envOr("HAND_NAMES", string("")));
         require(address(core).code.length != 0, "DeployGuard: no Core at that address on this chain");
         require(usdc.code.length != 0, "DeployGuard: no USDC at that address on this chain");
-        checkNames(core, names);
+        checkNames(names);
         if (!stand && address(names) == address(0)) {
             console.log("no Hand name reader on chain %s: the mod's award will check no name", chain);
         }
@@ -158,21 +135,10 @@ contract DeployGuard is Create2Once {
         names = IHandNameReader(vm.parseAddress(handNames));
     }
 
-    /// @notice Passes no reader, the zero address. Refuses a reader with no code, and off the local
-    ///         chain one that is not an ENSv2HandNameReader over a spawner of `core`'s Hands on this chain.
-    function checkNames(AHandCore core, IHandNameReader names) public view {
+    /// @notice Passes no reader, the zero address. Refuses a reader with no code.
+    function checkNames(IHandNameReader names) public view {
         if (address(names) == address(0)) return;
         require(address(names).code.length != 0, "DeployGuard: no reader at HAND_NAMES on this chain");
-        if (block.chainid == LOCAL_CHAIN_ID) return;
-        address spawner;
-        try ENSv2HandNameReader(address(names)).SPAWNER() returns (IHandSpawnerNames s) {
-            spawner = address(s);
-        } catch {
-            revert("DeployGuard: HAND_NAMES is not an ENSv2HandNameReader");
-        }
-        (uint256 chainId, address spawnerCore) = spawnerOrigin(spawner);
-        require(chainId == block.chainid, "DeployGuard: HAND_NAMES reads a spawner of another chain's Hands");
-        require(spawnerCore == address(core), "DeployGuard: HAND_NAMES reads a spawner of another Core's Hands");
     }
 
     /// @notice The local stand's reader for `namer`, deployed if it is not there yet. Chain 31337 only.
