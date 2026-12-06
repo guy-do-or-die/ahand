@@ -10,7 +10,8 @@
  * The slot's chain and relay must be up (`bun infra/stand/stand.ts up --slot N --no-view`).
  * The mod runs the stand-in model; with STAND_MODEL=aci, the real one through the gateway, as the
  * enclave does (`modelEnv`: STAND_MODEL_ID, and the key from ACI_KEY_FILE or ~/.config/ahand-demo/aci-key).
- * `round` uses the running mod of `up` when there is one, else starts one in this process.
+ * `up` records the model in the slot's mod.json; `round` uses the running mod of `up` when there is
+ * one (and stops if it runs another model than STAND_MODEL asks), else starts one in this process.
  *
  * The stand's rule is version 2: two checks, a contact and two hidden facts. Round one has four
  * answers: every check met with the facts right, one check met (the stand-in model's "(no c2)"), a
@@ -74,6 +75,7 @@ import { guardedWords, start } from "../../apps/mod/src/main.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../apps/mod/src/nostr.ts";
 import { publicOf } from "../../apps/mod/src/rule.ts";
 import { deployStandGuard, NO_NAMES, STAND_JID, STAND_JID_KEY } from "./guard-factory.ts";
+import { modelName, sameModel, standModel, type StandModel } from "./model.ts";
 import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
 
@@ -116,7 +118,7 @@ const ACI_KEY_DEFAULT = join(homedir(), ".config/ahand-demo/aci-key");
  * The key goes only into the mod's own environment, which deletes it at start (main.ts).
  */
 function modelEnv(): Record<string, string> {
-  if (process.env.STAND_MODEL !== "aci") return { MODEL: "stub" };
+  if (standModel().model !== "aci") return { MODEL: "stub" };
   const file = process.env.ACI_KEY_FILE ?? ACI_KEY_DEFAULT;
   if (!existsSync(file)) throw new Error(`STAND_MODEL=aci: no model gateway key file at ${file.replace(homedir(), "~")} (set ACI_KEY_FILE)`);
   const key = readFileSync(file, "utf8").trim();
@@ -141,7 +143,7 @@ function modEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex,
   };
 }
 
-interface ModFile {
+interface ModFile extends StandModel {
   url: string;
   pid: number;
   factory: Address;
@@ -227,7 +229,7 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
     if (!answered) await sleep(100);
   }
   if (!answered) say(`the mod does not answer on ${url} yet: see ${log}`);
-  const record: ModFile = { url, pid, factory, usdc, names, jid };
+  const record: ModFile = { url, pid, factory, usdc, names, jid, ...standModel() };
   writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
   say(pid < 0 ? `mod (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `mod (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
@@ -481,6 +483,7 @@ async function round(slot: number): Promise<void> {
   let jf: ModFile;
   if (existsSync(modFile(slot))) {
     jf = JSON.parse(readFileSync(modFile(slot), "utf8"));
+    if (!sameModel(jf, standModel())) throw new Error(`the running mod on slot ${slot} reads with ${modelName(jf)}, STAND_MODEL asks for ${modelName(standModel())}: bun infra/stand/mod.ts down --slot ${slot}`);
     say(`using the running mod ${jf.url}`);
   } else {
     const { factory, usdc, names } = await deployGuard(stand);
@@ -489,7 +492,7 @@ async function round(slot: number): Promise<void> {
     const port = modPort(slot);
     const started = await start(modEnv(stand, factory, usdc, jidKey, port));
     stopInProcess = started.stop;
-    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, names, jid: STAND_JID };
+    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, names, jid: STAND_JID, ...standModel() };
     say(`mod started in this process on ${jf.url}`);
   }
   try {
