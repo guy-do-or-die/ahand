@@ -158,6 +158,18 @@ describe("without a model, the stand-in's keyword list", () => {
     for (const label of ["Её телефон?", "Где она сейчас работает?", "Her email?", "Қазір қайда?"]) expect(keywordGate(ruleWith({ slots: [{ id: "h1", label, kind: "word", value: "x1", variants: [] }] })).slots.h1).toBe("probe");
     for (const label of ["Номер нашей квартиры?", "Кличка собаки?", "Our teacher's name?"]) expect(keywordGate(ruleWith({ slots: [{ id: "h1", label, kind: "word", value: "x1", variants: [] }] })).slots.h1).toBe("shared_past");
   });
+  test("a check comparing the answer with the request's claim about where the person is now is content, in the prompt and the stand-in", async () => {
+    expect(GATE_PROMPT).toContain("A check that compares the answer with what the request claims about where the sought person is now, where they moved, live or work, how to reach them or their present situation is content too, even though the request states it");
+    expect(GATE_PROMPT).toContain('"Agrees with what the request says about where she moved and works"');
+    const moved = ruleWith({
+      question: "Looking for Aigerim from Abay 12. I heard she moved to Astana and works at a bank there.",
+      checks: [...ASKED.checks, { id: "c4", text: "Agrees with what the request says about where she moved and works" }],
+    });
+    expect(restatesRequest(moved.question, moved.checks[3]!.text)).toBe(false);
+    expect(await gate(null, moved)).toMatchObject({ ok: false, error: "check-reveals:c4", reason: STUB_REASONS.check, by: "stub" });
+    for (const text of ["Совпадает с тем, куда она переехала по словам запроса", "Says she still works at the bank the request names", "Сұраудағы жұмыс орнымен сәйкес келеді"])
+      expect(keywordGate(ruleWith({ checks: [{ id: "c1", text }] })).checks.c1).toBe("content");
+  });
   test("is the gate when no model is configured, said as stub", async () => {
     expect(await gate(null)).toEqual({ ok: true, by: "stub", usd: 0, charge: 0 });
     const price = ruleWith({ checks: [...ASKED.checks, { id: "c4", text: "The price is under 50 000" }] });

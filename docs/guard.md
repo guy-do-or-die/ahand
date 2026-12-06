@@ -130,7 +130,10 @@ both knew it, so the raiser already knows the answer) or probe (the person's pre
 or situation, anything the raiser cannot know). A check that only restates the request (its
 conditions, names, places, dates or numbers, or the very thing it asks for: "names the song",
 "includes a photo of the pool at the villa it names") is quality: the request is public, so
-restating it reveals nothing. Code decides the plain cases before the model: a check whose numbers,
+restating it reveals nothing. The exception is the sought person's present: a check that compares
+the answer with what the request claims about where they are now, where they moved or work, their
+contact or situation ("agrees with what the request says about where she moved and works") is
+content, since its result would tell the raiser whether the hidden answer agrees. Code decides the plain cases before the model: a check whose numbers,
 quoted words and capitalised names all stand in the request is quality, and the model is not asked
 about it, unless it speaks of the sought person's present or of a kind of person ("her son"), or
 is written in a script without capitals. The gate reads the rest three times, seeds one
