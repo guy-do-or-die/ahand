@@ -187,7 +187,9 @@ Two things decide it. The model's observation has one more enum, `third_party_lo
 times with the same seeds and taken by majority like the others. Code adds the obvious cases
 without the model: a contact it finds (a phone, an email, a handle) and words that point it at
 someone else ("her number", "call him at", "my sister's phone", "её телефон", "позвоните ему",
-"номер сестры"), counted unless the model's majority says the writer is the person. Without a model,
+"номер сестры"), counted unless the model's majority says the writer is the person. When it says
+so, the model's own "present" counts only beside code's finding: in live calls it marked the
+person's own number as someone else's whereabouts, on both seeds. Without a model,
 or on a card the model did not read, only code's finding counts, and the Pick is checked against it
 again.
 
