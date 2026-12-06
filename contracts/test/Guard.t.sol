@@ -587,6 +587,50 @@ abstract contract GuardBase is Test {
         _assertPaid(id, _ownerTag(CARDS));
     }
 
+    /// One Dollar Audit 1292, finding 2: a contract owner that names as the mod's key the very key
+    /// its wallet accepts still thanks as the owner, with `modThanks` off and before the deadline.
+    function test_oda1292_2_aContractOwnersOwnKeyAsTheModKeyThanksAsTheOwner() public {
+        KeyAccount wallet = new KeyAccount(owner);
+        AHandGuard g = AHandGuard(factory.create(address(wallet)));
+        _fundOwner(address(wallet), address(g));
+        for (uint256 i; i < 2; i++) {
+            uint256 snap = vm.snapshotState();
+            Terms memory t = _terms(i == 1);
+            t.modKey = owner;
+            vm.prank(address(wallet));
+            uint256 id = g.raise(_args(), t);
+            SignedShake[] memory shakes = _route(id);
+            SignedGive memory sg = _giveFrom(id, shakes, GIVER_PK, giver);
+            bytes32 giveHash = _giveHash(id, sg);
+
+            vm.expectEmit(address(g));
+            emit IAHandGuard.Thanked(id, giveHash, CARDS, false);
+            g.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(g), id, giveHash, CARDS));
+            _assertPaid(id, _ownerTag(CARDS));
+            vm.revertToState(snap);
+        }
+    }
+
+    /// The same shared key from the deadline on, with `modThanks`: the thank is recorded as the mod's.
+    function test_oda1292_2_aSharedKeyThanksAsTheModFromTheDeadline() public {
+        KeyAccount wallet = new KeyAccount(owner);
+        AHandGuard g = AHandGuard(factory.create(address(wallet)));
+        _fundOwner(address(wallet), address(g));
+        Terms memory t = _terms(true);
+        t.modKey = owner;
+        vm.prank(address(wallet));
+        uint256 id = g.raise(_args(), t);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _giveFrom(id, shakes, GIVER_PK, giver);
+        bytes32 giveHash = _giveHash(id, sg);
+
+        vm.warp(deadline);
+        vm.expectEmit(address(g));
+        emit IAHandGuard.Thanked(id, giveHash, CARDS, true);
+        g.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(g), id, giveHash, CARDS));
+        _assertPaid(id, _modTag(CARDS));
+    }
+
     /// The delegate an EIP-7702 owner points at in `test_thankByOwner_eip7702Owner`.
     function _delegate() internal virtual returns (address);
 
@@ -909,6 +953,13 @@ abstract contract GuardBase is Test {
         impl.sweep(usdc, address(0));
         vm.expectRevert(IAHandGuard.NotOwner.selector);
         impl.sweep(usdc, relayer);
+
+        // One Dollar Audit 1292, finding 5: nor does its refund of someone's expired Hand
+        uint256 id = _raise();
+        vm.warp(expiry);
+        vm.expectRevert(IAHandGuard.ZeroDestination.selector);
+        impl.refund(id);
+        assertEq(IERC20(usdc).balanceOf(address(impl)), REWARD);
     }
 
     function test_withdrawPending_toTheOwner() public virtual {

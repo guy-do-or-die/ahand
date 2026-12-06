@@ -111,7 +111,6 @@ contract AHandGuard is IAHandGuard, EIP712 {
     /// @inheritdoc IAHandGuard
     function sweep(address token, address to) external {
         if (to != owner && msg.sender != owner) revert NotOwner();
-        if (to == address(0)) revert ZeroDestination();
         _sweep(IERC20(token), to);
     }
 
@@ -155,22 +154,25 @@ contract AHandGuard is IAHandGuard, EIP712 {
     }
 
     /// @dev Whose `Thank` `sig` is: true for the mod's key's, false for the owner's. Reverts if it
-    ///      is neither's, and if it is the mod's where the mod may not thank or not yet.
-    ///      One recovery tells whose key signed. The mod's key counts as the mod only if it is not
-    ///      the owner's too: an owner who named its own key thanks as the owner, at any time.
-    function _signedByMod(Terms storage t, bytes32 digest, bytes calldata sig) private view returns (bool byMod) {
+    ///      is neither's, and if it is the mod's key's alone where the mod may not thank or not yet.
+    ///      One recovery tells whose key signed. Where the mod may thank now, its key's signature
+    ///      is the mod's, and the owner's code is never asked: a contract owner cannot stand in
+    ///      the way of the mod's thank. Otherwise the owner is asked first, so an owner that named
+    ///      a key of its own as the mod's still thanks as the owner, whether it is that key's
+    ///      address or a contract that accepts that key. From the deadline on, with `modThanks`,
+    ///      such a shared key's thank is recorded as the mod's.
+    function _signedByMod(Terms storage t, bytes32 digest, bytes calldata sig) private view returns (bool) {
         address owner_ = owner;
         address modKey = t.modKey;
         (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, sig);
         bool byKey = err == ECDSA.RecoverError.NoError;
 
-        byMod = byKey && signer == modKey && modKey != owner_;
-        if (byMod) {
-            if (!t.modThanks) revert ModThanksOff();
-            if (block.timestamp < t.deadline) revert BeforeDeadline();
-        } else if (!_signedByOwner(owner_, byKey && signer == owner_, digest, sig)) {
-            revert InvalidThankSig();
-        }
+        bool byModKey = byKey && signer == modKey && modKey != owner_;
+        if (byModKey && t.modThanks && block.timestamp >= t.deadline) return true;
+        if (_signedByOwner(owner_, byKey && signer == owner_, digest, sig)) return false;
+        if (!byModKey) revert InvalidThankSig();
+        if (!t.modThanks) revert ModThanksOff();
+        revert BeforeDeadline();
     }
 
     /// @dev As Core checks a giver: the owner's own key counts while it can act for the address
@@ -189,8 +191,10 @@ contract AHandGuard is IAHandGuard, EIP712 {
         return SignatureChecker.isValidERC1271SignatureNowCalldata(owner_, digest, sig);
     }
 
-    /// @dev Sends the guard's whole balance of `token` to `to`, if it has any.
+    /// @dev Sends the guard's whole balance of `token` to `to`, if it has any; never to the zero
+    ///      address, which is the owner of the implementation.
     function _sweep(IERC20 token, address to) private {
+        if (to == address(0)) revert ZeroDestination();
         uint256 balance = token.balanceOf(address(this));
         if (balance == 0) return;
         token.safeTransfer(to, balance);

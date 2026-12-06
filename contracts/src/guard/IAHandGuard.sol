@@ -53,7 +53,9 @@ interface IAHandGuard {
     /// @notice The guard thanked the Give `giveHash` of Hand `handId`: on the mod's signature if
     ///         `byMod`, else on the owner's. Core's `Thanked` and its payouts follow.
     event Thanked(uint256 indexed handId, bytes32 giveHash, bytes32 cardsHash, bool byMod);
-    /// @notice `amount` of `token` that the guard held left for `to`.
+    /// @notice `amount` of `token` that the guard held left for `to`. `token` is whatever address the
+    ///         caller of `sweep` named and `amount` what it answered: only a token the reader
+    ///         trusts makes this mean anything.
     event Swept(address indexed token, uint256 amount, address to);
 
     // initialize
@@ -100,7 +102,7 @@ interface IAHandGuard {
     /// @notice The signature is neither the owner's nor the mod's key's `Thank` of this Give.
     error InvalidThankSig();
 
-    // sweep
+    // refund and sweep
     /// @notice The destination is the zero address.
     error ZeroDestination();
 
@@ -114,6 +116,9 @@ interface IAHandGuard {
     ///         `MIN_CLAIM_FLOOR_BPS`, a mod key, and a deadline later than now and at least
     ///         `MIN_MOD_WINDOW` before the expiry. The deadline may be as close to now as the
     ///         owner likes.
+    ///         An owner that can call but cannot sign, a contract without ERC-1271, raises a
+    ///         Hand it can never thank itself. The Hand's data should name the owner as its
+    ///         author: Core knows only the guard as the raiser, and so do its readers.
     function raise(RaiseArgs calldata r, Terms calldata t) external returns (uint256 handId);
 
     /// @notice Thanks a Give of a Hand this guard raised: Core pays the reward along its route.
@@ -121,7 +126,8 @@ interface IAHandGuard {
     ///         the owner's (its own key while its address has no code or is an EIP-7702
     ///         delegation, else ERC-1271, read when this is called), at any time before the
     ///         Hand's expiry; or the mod's key's, from the deadline on and only with
-    ///         `modThanks`. Anyone may submit it.
+    ///         `modThanks`. Anyone may submit it. A key that is both the mod's and one the owner
+    ///         accepts thanks as the owner until the mod may thank, and as the mod from then on.
     ///         Refused if the Give is the owner's or the mod's own, or if it or a Shake on its
     ///         route pays the owner or the guard.
     ///         The thank's data hash in Core says who signed:
@@ -137,7 +143,9 @@ interface IAHandGuard {
 
     /// @notice Refunds an expired Hand in Core and sends the measure the guard then holds to the
     ///         owner. Anyone may call. If the Hand was refunded in Core directly, this reverts as
-    ///         Core does and the reward waits at the guard for `sweep`.
+    ///         Core does and the reward waits at the guard for `sweep`. If Core could not pay the
+    ///         guard, the reward waits in Core as pending, for `withdrawPending`, and this call
+    ///         sends nothing: Core's `Pending` says so.
     function refund(uint256 handId) external;
 
     /// @notice Sends the guard's whole balance of `token` to `to`. Anyone may send it to the
