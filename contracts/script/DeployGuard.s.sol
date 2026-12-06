@@ -5,8 +5,9 @@ import {Script, console} from "forge-std/Script.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 
 import {AHandCore} from "../src/AHandCore.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
 import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
-import {IHandNameReader} from "../src/guard/IAHandGuard.sol";
 
 /// @dev A deployment goes by CREATE2 through the deterministic deployer, so its address follows
 ///      from its constructor arguments and this commit's code, not from who sends it, and running
@@ -26,53 +27,37 @@ abstract contract Create2Once is Script {
     }
 }
 
-/// @notice Deploys AHandGuardFactory (and with it the guard implementation) over the chain's Core,
-///         Circle's USDC and the Hand name reader HAND_NAMES, if the chain has one. Core is read from
-///         deployments/<chainId>.json if there is one, else its CREATE2 address, the same on every
-///         chain; GUARD_CORE / GUARD_USDC override. Writes deployments/<chainId>-guard.json on
-///         --broadcast; its "names" is the reader, the zero address when there is none.
-///         HAND_NAMES must be set on every chain but two, to a reader or to the zero address for
-///         none (with none the mod's award checks no name on that chain). The two: on the local
-///         stand (31337) and on Base Sepolia (84532) an unset HAND_NAMES means no reader, as the
-///         factory on Base Sepolia was deployed.
-///         A HAND_NAMES that names a reader must have code there (`checkNames`). This tree holds no
-///         reader: whoever names one answers for what it reads, since a reader that never says the
-///         mod's key makes every award revert NameGone, for good.
+/// @notice Deploys AHandGuardFactory (and with it the guard implementation) over the chain's Core
+///         and a measure, Circle's USDC where the chain has it. Core is read from deployments/<chainId>.json
+///         if there is one, else its CREATE2 address, the same on every chain; GUARD_CORE / GUARD_MEASURE override. Writes
+///         deployments/<chainId>-guard.json on --broadcast.
 ///
 ///         The record is written while forge runs the script, before it broadcasts: off the local
 ///         chain deploy it with script/deploy-guard.sh, which puts back what stood there if the
 ///         broadcast fails, so the record never names a factory with no code:
-///         [HAND_NAMES=<reader>] bash script/deploy-guard.sh <rpc-url> --account default --sender <owner>
+///         bash script/deploy-guard.sh <rpc-url> --account default --sender <owner>
 contract DeployGuard is Create2Once {
     /// @notice The salt of the factory's CREATE2 deployment.
     bytes32 public constant SALT = keccak256("aHand.guard/1");
     /// @notice Core's CREATE2 address as this tree builds it (script/Deploy.s.sol), where no deployment
-    ///         record names one: Ethereum Sepolia.
+    ///         record names one.
     address public constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
-    uint256 constant LOCAL_CHAIN_ID = 31337;
-    /// @dev Base Sepolia, whose factory was deployed with no reader before HAND_NAMES was required.
-    uint256 constant BASE_SEPOLIA_CHAIN_ID = 84532;
 
     function run() external returns (AHandGuardFactory factory) {
         string memory chain = vm.toString(block.chainid);
         string memory record = string.concat("deployments/", chain, ".json");
         address coreDefault = vm.isFile(record) ? vm.parseJsonAddress(vm.readFile(record), ".core") : CORE;
         AHandCore core = AHandCore(vm.envOr("GUARD_CORE", coreDefault));
-        address usdc = vm.envOr("GUARD_USDC", circleUsdc(block.chainid));
-        IHandNameReader names = chosenNames(vm.envOr("HAND_NAMES", string("")));
+        address measure = vm.envOr("GUARD_MEASURE", circleUsdc(block.chainid));
         require(address(core).code.length != 0, "DeployGuard: no Core at that address on this chain");
-        require(usdc.code.length != 0, "DeployGuard: no USDC at that address on this chain");
-        checkNames(names);
-        if (address(names) == address(0)) {
-            console.log("no Hand name reader on chain %s: the mod's award will check no name", chain);
-        }
+        require(measure.code.length != 0, "DeployGuard: no measure at that address on this chain");
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
-        factory = deploy(core, usdc, names);
+        factory = deploy(core, measure);
         vm.stopBroadcast();
 
-        string memory json = _json(chain, factory, core, usdc, names, startBlock);
+        string memory json = _json(chain, factory, core, measure, startBlock);
         if (!_writes()) {
             console.log("dry run: nothing written; with --broadcast deployments/%s-guard.json would hold:", chain);
             console.log(json);
@@ -85,8 +70,7 @@ contract DeployGuard is Create2Once {
         string memory chain,
         AHandGuardFactory factory,
         AHandCore core,
-        address usdc,
-        IHandNameReader names,
+        address measure,
         uint256 startBlock
     ) internal view returns (string memory) {
         string memory head = string.concat(
@@ -94,56 +78,33 @@ contract DeployGuard is Create2Once {
             chain,
             ',"factory":"',
             vm.toString(address(factory)),
-            '","impl":"',
-            vm.toString(factory.IMPL()),
+            '","implementation":"',
+            vm.toString(factory.implementation()),
             '","core":"',
             vm.toString(address(core)),
-            '","usdc":"',
-            vm.toString(usdc)
+            '","measure":"',
+            vm.toString(measure)
         );
         return string.concat(
             head,
-            '","names":"',
-            vm.toString(address(names)),
             '","salt":"',
             vm.toString(SALT),
-            '","implCodeHash":"',
-            vm.toString(factory.IMPL().codehash),
+            '","implementationCodeHash":"',
+            vm.toString(factory.implementation().codehash),
             '","deployBlock":',
             vm.toString(startBlock),
             "}"
         );
     }
 
-    /// @notice What HAND_NAMES chooses. Unset or empty: no reader on chain 31337 and on Base Sepolia
-    ///         (84532), and a refusal on any other chain, where leaving it out must not quietly deploy
-    ///         a factory that checks no name. Set: the reader at that address, and the zero address is
-    ///         no reader on any chain.
-    function chosenNames(string memory handNames) public view returns (IHandNameReader names) {
-        if (bytes(handNames).length == 0) {
-            require(
-                block.chainid == LOCAL_CHAIN_ID || block.chainid == BASE_SEPOLIA_CHAIN_ID,
-                "DeployGuard: set HAND_NAMES on this chain: a reader, or the zero address for none"
-            );
-            return IHandNameReader(address(0));
-        }
-        names = IHandNameReader(vm.parseAddress(handNames));
+    /// @notice Where `deploy(core, measure)` puts the factory.
+    function predict(AHandCore core, address measure) public pure returns (address) {
+        return vm.computeCreate2Address(SALT, keccak256(_initcode(core, measure)), CREATE2_FACTORY);
     }
 
-    /// @notice Passes no reader, the zero address. Refuses a reader with no code.
-    function checkNames(IHandNameReader names) public view {
-        if (address(names) == address(0)) return;
-        require(address(names).code.length != 0, "DeployGuard: no reader at HAND_NAMES on this chain");
-    }
-
-    /// @notice Where `deploy(core, usdc, names)` puts the factory.
-    function predict(AHandCore core, address usdc, IHandNameReader names) public pure returns (address) {
-        return vm.computeCreate2Address(SALT, keccak256(_initcode(core, usdc, names)), CREATE2_FACTORY);
-    }
-
-    /// @notice Deploys the factory over `core`, `usdc` and `names`, or returns it if it is already there.
-    function deploy(AHandCore core, address usdc, IHandNameReader names) public returns (AHandGuardFactory) {
-        return AHandGuardFactory(_once(SALT, _initcode(core, usdc, names)));
+    /// @notice Deploys the factory over `core` and `measure`, or returns it if it is already there.
+    function deploy(AHandCore core, address measure) public returns (AHandGuardFactory) {
+        return AHandGuardFactory(_once(SALT, _initcode(core, measure)));
     }
 
     /// @notice Circle's USDC on Base, Base Sepolia and Ethereum Sepolia; the zero address elsewhere.
@@ -154,7 +115,7 @@ contract DeployGuard is Create2Once {
         return address(0);
     }
 
-    function _initcode(AHandCore core, address usdc, IHandNameReader names) private pure returns (bytes memory) {
-        return abi.encodePacked(type(AHandGuardFactory).creationCode, abi.encode(core, usdc, names));
+    function _initcode(AHandCore core, address measure) private pure returns (bytes memory) {
+        return abi.encodePacked(type(AHandGuardFactory).creationCode, abi.encode(core, IERC20(measure)));
     }
 }
