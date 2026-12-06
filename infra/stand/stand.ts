@@ -2,7 +2,7 @@
  * The local stand: one command brings up a whole aHand on this machine,
  * and ten can run side by side, one per slot.
  *
- *   bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS]
+ *   bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS] [--privy-port PORT]
  *   bun infra/stand/stand.ts down [--slot N | --all]
  *   bun infra/stand/stand.ts status [--slot N] [--json]
  *   bun infra/stand/stand.ts build --slot N
@@ -19,7 +19,10 @@
  * then builds the app and serves it (through the view server when it is there and healthy, else through
  * static.ts), or with --dev runs the Vite dev server instead. With --keep the built site keeps
  * itself in the browser, as a public build does (the configuration's `keep`); without it a stand's
- * /sw.js only removes what an earlier build kept.
+ * /sw.js only removes what an earlier build kept. With --privy-port the build also logs in through
+ * Privy (the public configuration's `privy`), and static.ts serves it on http://localhost:<PORT>,
+ * which must be one of the origins Privy's dashboard allows (`privy.origins`), in place of the
+ * slot's site port; the dev wallet stays.
  *
  * Every service runs detached in its own process group, with one process id in pids.json and one
  * log in logs/; stopping a service kills its group and waits until its port is free. The slot
@@ -82,6 +85,8 @@ export interface Args {
   /** --keep: the built site keeps itself in the browser, as a public build does (the app configuration's `keep`). */
   keep: boolean;
   ahead: number;
+  /** --privy-port: the site logs in through Privy and is served on http://localhost:<port>, an origin Privy allows. */
+  privyPort?: number;
   all: boolean;
   json: boolean;
   service: Service | StartTarget | undefined;
@@ -90,7 +95,7 @@ export interface Args {
 }
 
 export const USAGE = `usage:
-  bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS]
+  bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS] [--privy-port PORT]
   bun infra/stand/stand.ts down [--slot N | --all]
   bun infra/stand/stand.ts status [--slot N] [--json]
   bun infra/stand/stand.ts build --slot N
@@ -116,6 +121,11 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     else if (word === "--keep") args.keep = true;
     else if (word === "--all") args.all = true;
     else if (word === "--json") args.json = true;
+    else if (word === "--privy-port") {
+      const text = value();
+      if (!/^\d+$/.test(text)) throw new Error(`--privy-port takes a port, not ${text}`);
+      args.privyPort = Number(text);
+    }
     else if (word === "--ahead") {
       const text = value();
       const seconds = Number(text);
@@ -178,6 +188,8 @@ export interface DeploymentIn {
 export const rpcUrl = (ports: SlotPorts) => `http://${HOST}:${ports.chain}`;
 export const relayUrl = (ports: SlotPorts) => `ws://${HOST}:${ports.relay}`;
 export const siteUrl = (ports: SlotPorts) => `http://${HOST}:${ports.site}`;
+/** A slot's built site: on localhost when it logs in through Privy, whose dashboard names localhost. */
+const builtSiteOf = (slot: number, ports: SlotPorts = slotPorts(slot)) => (readStand(slot)?.privy ? `http://localhost:${ports.site}` : siteUrl(ports));
 export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
 
 /**
@@ -192,7 +204,7 @@ export function configOf(
   deployment: DeploymentIn,
   ports: SlotPorts,
   site: string,
-  options: { keep?: boolean; signals?: Hex; guard?: { factory: Hex; jId: Hex } } = {},
+  options: { keep?: boolean; signals?: Hex; guard?: { factory: Hex; jId: Hex }; privy?: AppConfigInput["privy"] } = {},
 ): AppConfigInput {
   const prices: AppConfigInput["prices"] = { ...PRICES };
   const usd = deployment.tokens.find((t) => t.kind === "usd");
@@ -220,6 +232,7 @@ export function configOf(
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address } } : {}),
     ...(options.keep ? { keep: true } : {}),
+    ...(options.privy ? { privy: options.privy } : {}),
     // Hands with a mod: the slot's mod (infra/stand/mod.ts) answers on this machine over http.
     // Names are off, as on the public build: the configuration pins the mod's records, the
     // slot's guard factory and the stand mod's J_id (guard-factory.ts), and nothing reads ENS.
@@ -252,6 +265,8 @@ export interface StandRecord {
   accountFactory: Hex | null;
   aheadSeconds: number;
   ports: SlotPorts;
+  /** The build logs in through Privy, and its site is on localhost (up --privy-port). */
+  privy?: boolean;
   /** What serves the site port in built mode; null in dev mode. */
   server: SiteServer | null;
   /** Why it is that server (e.g. "the view server is off: --no-view"). */
@@ -648,7 +663,7 @@ async function build(slot: number): Promise<string> {
   const paths = pathsOf(slot);
   // A build is for the site port. On a dev stand the configuration keeps the dev server's address,
   // because Vite watches the file and would reload with the wrong one.
-  if (readStand(slot)?.mode !== "dev") setConfigSite(slot, siteUrl(slotPorts(slot)));
+  if (readStand(slot)?.mode !== "dev") setConfigSite(slot, builtSiteOf(slot));
   mkdirSync(paths.logs, { recursive: true });
   const log = join(paths.logs, "build.log");
   const fd = openSync(log, "w");
@@ -700,7 +715,7 @@ async function startView(slot: number): Promise<{ ok: true } | { ok: false; why:
       VIEW_CHAIN: String(stand.chainId),
       VIEW_CORES: trusted.join(","),
       VIEW_CANONICAL: stand.core,
-      VIEW_SITE: siteUrl(ports),
+      VIEW_SITE: builtSiteOf(slot, ports),
       // Not a stand field, but the view server reads it: the relays go into its CSP's connect-src.
       VIEW_RELAYS: (config?.relays ?? [stand.relay]).join(","),
       // The tokens the app lists: the view server writes an amount only in one of them.
@@ -724,6 +739,11 @@ async function serveBuilt(slot: number, noView: boolean): Promise<{ server: Site
   if (noView) {
     await startStatic(slot);
     return { server: "static", note: "the view server is off: --no-view" };
+  }
+  // The view server's policy names none of Privy's sources; static.ts adds them from the configuration.
+  if (readStand(slot)?.privy) {
+    await startStatic(slot);
+    return { server: "static", note: "the site logs in through Privy: static.ts" };
   }
   const view = await startView(slot);
   if (view.ok) return { server: "view", note: "the view server answered /healthz" };
@@ -763,10 +783,12 @@ export async function slotInUse(slot: number): Promise<string[]> {
 
 export async function up(args: Args, say: (line: string) => void = console.log): Promise<StandRecord> {
   const { slot } = args;
-  const ports = portsOf(slot);
+  const privy = args.privyPort === undefined ? undefined : privyOf(args.privyPort, args.dev);
+  const ports = privy ? { ...portsOf(slot), site: args.privyPort! } : portsOf(slot);
   const paths = pathsOf(slot);
   const busy = await slotInUse(slot);
   if (busy.length) throw new Error(`slot ${slot} is in use: ${busy.join(", ")}. bun infra/stand/stand.ts down --slot ${slot}`);
+  if (privy && (await portBusy(ports.site))) throw new Error(`port ${ports.site} (--privy-port) is in use`);
 
   mkdirSync(paths.logs, { recursive: true });
   for (const stale of [paths.pids, paths.stand, paths.deployment]) rmSync(stale, { force: true });
@@ -786,10 +808,10 @@ export async function up(args: Args, say: (line: string) => void = console.log):
     step(guard ? `deploy: guard factory ${guard.factory}, no name reader; the mod's J_id ${guard.jId}` : "deploy: no test USD, so no guarded Hands");
 
     const mode = args.dev ? "dev" : "built";
-    const site = args.dev ? devUrl(ports) : siteUrl(ports);
+    const site = args.dev ? devUrl(ports) : privy ? `http://localhost:${ports.site}` : siteUrl(ports);
     if (args.keep && args.dev) throw new Error("--keep is for a built site: a dev server has no build to keep");
-    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, ...(signals ? { signals } : {}), ...(guard ? { guard } : {}) }));
-    const record = standOf({ slot, mode, site, ports, deployment, aheadSeconds: args.ahead, server: null, serverNote: "", deploymentFile: paths.deployment, deploymentSha256: sha256 });
+    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, ...(signals ? { signals } : {}), ...(guard ? { guard } : {}), ...(privy ? { privy } : {}) }));
+    const record = { ...standOf({ slot, mode, site, ports, deployment, aheadSeconds: args.ahead, server: null, serverNote: "", deploymentFile: paths.deployment, deploymentSha256: sha256 }), ...(privy ? { privy: true } : {}) };
     writeJson(paths.stand, record);
 
     await startRelay(slot);
@@ -803,7 +825,7 @@ export async function up(args: Args, say: (line: string) => void = console.log):
       step(`build: ${paths.dist}, build.json hash ${hash}`);
       const served = await serveBuilt(slot, args.noView);
       updateStand(slot, { server: served.server, serverNote: served.note });
-      step(`site: ${served.server === "view" ? "view" : "static.ts"} on ${siteUrl(ports)} (${served.note})`);
+      step(`site: ${served.server === "view" ? "view" : "static.ts"} on ${site} (${served.note})`);
     }
     return needStand(slot);
   } catch (error) {
@@ -811,6 +833,16 @@ export async function up(args: Args, say: (line: string) => void = console.log):
     await down(slot, () => {});
     throw error;
   }
+}
+
+/** The public configuration's Privy settings, for a stand served on http://localhost:<port>, which they must allow. */
+function privyOf(port: number, dev: boolean): NonNullable<AppConfigInput["privy"]> {
+  if (dev) throw new Error("--privy-port is for a built site: the dev server keeps its own port");
+  const privy = readJson<{ privy?: AppConfigInput["privy"] }>(join(APP_DIR, "src/config/base-sepolia.json"))?.privy;
+  if (!privy) throw new Error("the public configuration has no privy");
+  const site = `http://localhost:${port}`;
+  if (!(privy.origins ?? []).includes(site)) throw new Error(`${site} is not one of privy.origins in apps/web/src/config/base-sepolia.json`);
+  return privy;
 }
 
 export async function down(slot: number, say: (line: string) => void = console.log): Promise<void> {
