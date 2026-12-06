@@ -81,7 +81,8 @@ export function coreEngine(o: { transport: Transport | null; budget?: Budget; mo
       if (!r.ok) return r;
       // One call per Hand raised on chain with this mod (an accepted rule is never gated again):
       // counted in the day's spend, never refused by it, so a spent day cannot block a raise.
-      const g = await runGate({ rule: r.publicRule, transport: o.transport, model, extra });
+      // The gate thinks harder than an observation: at low effort its classes flipped between runs.
+      const g = await runGate({ rule: r.publicRule, transport: o.transport, model, extra: model.seed && !model.free ? { reasoning_effort: "medium" } : {} });
       if (g.charge > 0) budget.spendDay(g.charge, o.now());
       return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error };
     },

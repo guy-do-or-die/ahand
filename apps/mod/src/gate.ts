@@ -16,9 +16,9 @@ export type GateAnswer = { checks: Partial<Record<CheckId, CheckClass>>; slots: 
 
 export const GATE_PROMPT = `You review the rule a person wrote before strangers answer their request for help. For every answer, an arbiter will run each CHECK and tell the person only whether it was met, before the person pays to read the answer. Every helper is also asked each HIDDEN FACT QUESTION; code compares the helper's reply with the value the person set and tells the person only whether it was right.
 
-Class each check:
-- "quality": its result says only whether the answer is useful for the request: specific, actionable, matching what the request itself states (its constraints, its budget, its dates, alternatives it allows). Whatever the answer says, a met or not met tells nothing more.
-- "content": its result would tell the person something the answer contains that the request does not state: a particular place, street, shop, price range, date, person, or where someone is, lives or works now. Examples: "the shop is on Abay Avenue", "the price is under 50 000", "she lives in Almaty now", "the helper is a woman".
+Class each check by this test. First list the particular values the check itself names: a particular place, street, shop, city, price, amount, date, person or kind of person ("Abay Avenue", "Technodom", "50 000", "a woman"). A word for any one of a kind ("a place", "a shop", "a monitor", "a way to reach") is no value.
+- "content" if it names any such value that the request does not state, or if it asks where someone is, lives or works now, or who the helper is: "met" would tell the person something the answer says. Examples: "The shop is on Abay Avenue", "The price is under 50 000" (when the request states no such limit), "She lives in Almaty now", "The helper is a woman".
+- "quality" otherwise: it names no such value, or only values the request already states. "Met" tells only that the answer has something useful (a place, a way to reach someone, a next step, one of the alternatives the request allows, a price within the limit the request states), never which one. Examples: "Names a place to buy the exact panel OR a monitor to rent in December", "Says how to reach her or someone close to her", "Fits the budget the request states", "Agrees with what the request says about the years on Abay 12".
 
 Class each hidden fact question:
 - "shared_past": something from the past that the person and the one sought both knew, so the person already knows the answer: a pet's name, a flat number, a teacher's name, a nickname, a shared memory.
