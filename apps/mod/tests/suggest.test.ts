@@ -33,14 +33,22 @@ describe("a suggestion", () => {
     expect(await ask(fake(undefined, seen))).toEqual({ ok: true, checks: CHECKS });
     expect(seen.length).toBe(1);
     expect(seen[0]!.messages[0]!.content).toBe(SUGGEST_PROMPT);
-    // the kept prompt, then the forms a good answer takes, changes since, any language, what the request forbids
+    // the kept prompt, then the forms a good answer takes, changes since, any language
     expect(SUGGEST_PROMPT).toStartWith("You help a person who asked strangers for help write the checks");
     expect(SUGGEST_PROMPT).toEndWith(
-      "Reply as JSON {\"checks\":[...]}. A good answer can take different forms: 'that's me', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes. If the request forbids something, one check may be that the answer does not do it.",
+      "Reply as JSON {\"checks\":[...]}. A good answer can take different forms: 'that's me', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes.",
     );
     expect(seen[0]!.messages[1]!.content).toContain(Q);
     expect(seen[0]!.response_format.json_schema.name).toBe("suggest");
     expect(seen[0]!.temperature).toBe(0);
+  });
+  test("the prompt allows at most one negative check, only for what the request forbids, and asks one that pins the request's specifics", () => {
+    expect(SUGGEST_PROMPT).toContain('a vague answer meets every "does not" check');
+    expect(SUGGEST_PROMPT).toContain("At most one check may be negative, and only when the request itself forbids something");
+    expect(SUGGEST_PROMPT).toContain("At least one check must pin the key specifics the request names");
+    expect(SUGGEST_PROMPT).toContain("an answer about another district, day, model or person fails it");
+    // a shop or person the request itself names may be pinned
+    expect(SUGGEST_PROMPT).toContain("no check naming a shop, street, price or person that the request does not name");
   });
   test("each check one line of at most 160 characters, none the detector flags, none twice; fewer than three is no answer", () => {
     expect(parseSuggestion(JSON.stringify({ checks: [...CHECKS, "  Says  when\nit opens "] }))).toEqual([...CHECKS, "Says when it opens"]);

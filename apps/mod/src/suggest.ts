@@ -10,12 +10,15 @@ import { askerTextHasInstructions, MAX_CHECK_CHARS, MAX_CHECKS, MAX_QUESTION_BYT
 import { canon } from "./sieve.ts";
 
 /**
- * The first part was tested live and is kept as it was; the second comes from live trials on eleven
- * kinds of request, where checks that took one form of a good answer for the only one refused most
- * honest answers (a change since the request, an alternative, a caveat, an answer in another language).
+ * The first part was tested live; the paragraph on the forms of a good answer comes from live trials
+ * on eleven kinds of request, where checks that took one form of a good answer for the only one
+ * refused most honest answers (a change since the request, an alternative, a caveat, an answer in
+ * another language). The part on negative and pinning checks comes from a held-out set, where over a
+ * third of the checks kept were "does not …", which a vague answer meets, and answers about another
+ * district, day or model met every check.
  */
 export const SUGGEST_PROMPT =
-  'You help a person who asked strangers for help write the checks an arbiter will run on each answer before the person pays for it. The person sees only the results of the checks, never the answer, until they pay. Write 3 to 5 checks. Each check is one short sentence that an answer either meets or does not, about whether the answer is useful for THIS request: specific, actionable, matching the stated constraints. When the request allows alternatives (buy OR rent), write one check that accepts either. Never a check whose result would reveal the content of the answer (no check naming a particular shop, street, price or person). Reply as JSON {"checks":[...]}. A good answer can take different forms: \'that\'s me\', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes. If the request forbids something, one check may be that the answer does not do it.';
+  'You help a person who asked strangers for help write the checks an arbiter will run on each answer before the person pays for it. The person sees only the results of the checks, never the answer, until they pay. Write 3 to 5 checks. Each check is one short sentence that an answer either meets or does not, about whether the answer is useful for THIS request: specific, actionable, matching the stated constraints. When the request allows alternatives (buy OR rent), write one check that accepts either. Never a check whose result would reveal the content of the answer (no check naming a shop, street, price or person that the request does not name). Write each check as something a good answer does, not something it avoids: a vague answer meets every "does not" check. At least one check must pin the key specifics the request names (the exact place, the date or time, the model or part number, the person or thing), so that an answer about another district, day, model or person fails it. At most one check may be negative, and only when the request itself forbids something: it forbids only that, in the request\'s own terms. Reply as JSON {"checks":[...]}. A good answer can take different forms: \'that\'s me\', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes.';
 
 export const MIN_SUGGESTED = 3;
 
