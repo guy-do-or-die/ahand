@@ -9,18 +9,12 @@ import {EIP7702Utils} from "@openzeppelin/contracts/account/utils/EIP7702Utils.s
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandGuard} from "../src/guard/AHandGuard.sol";
 import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
-import {
-    IAHandGuard,
-    IAHandGuardFactory,
-    RaiseArgs,
-    Terms,
-    PICK_TYPEHASH,
-    AWARD_TYPEHASH
-} from "../src/guard/IAHandGuard.sol";
+import {IAHandGuard, IAHandGuardFactory, RaiseArgs, Terms, THANK_TYPEHASH} from "../src/guard/IAHandGuard.sol";
 import {DeployGuard} from "../script/DeployGuard.s.sol";
 
 import {BlacklistToken} from "./mocks/BlacklistToken.sol";
 import {HookToken} from "./mocks/HookToken.sol";
+import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {digestOf, giveStructHash, shakeStructHash, handOf, thankOf, HandView, ThankView} from "./Helpers.sol";
 
@@ -83,7 +77,7 @@ abstract contract GuardBase is Test {
         expiry = uint40(block.timestamp + 7 days);
         deadline = uint40(block.timestamp + 3 days);
 
-        factory = new AHandGuardFactory(core, usdc);
+        factory = new AHandGuardFactory(core, IERC20(usdc));
         guard = AHandGuard(factory.create(owner));
         _fundOwner(owner, address(guard));
     }
@@ -98,17 +92,17 @@ abstract contract GuardBase is Test {
         return RaiseArgs(usdc, REWARD, expiry, root, GAS_K, FLOOR, ASK);
     }
 
-    function _terms(bool autoAward) internal view returns (Terms memory) {
-        return Terms(k, deadline, autoAward, RULE);
+    function _terms(bool modThanks) internal view returns (Terms memory) {
+        return Terms(k, deadline, modThanks, RULE);
     }
 
     function _raise() internal returns (uint256) {
         return _raiseWith(guard, owner, true);
     }
 
-    function _raiseWith(AHandGuard g, address who, bool autoAward) internal returns (uint256 id) {
+    function _raiseWith(AHandGuard g, address who, bool modThanks) internal returns (uint256 id) {
         vm.prank(who);
-        id = g.raise(_args(), _terms(autoAward));
+        id = g.raise(_args(), _terms(modThanks));
     }
 
     function _sign(uint256 key, bytes32 digest) internal pure returns (bytes memory) {
@@ -145,7 +139,7 @@ abstract contract GuardBase is Test {
         return giveStructHash(core, id, sg.give);
     }
 
-    /// The guard's EIP-712 digest of a Pick or an Award, written out by hand.
+    /// The guard's EIP-712 digest of a `Thank`, written out by hand.
     function _guardDigest(
         address g,
         bytes32 typeHash,
@@ -157,7 +151,7 @@ abstract contract GuardBase is Test {
             abi.encode(
                 keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
                 keccak256("aHand"),
-                keccak256("guard/1"),
+                keccak256("guard"),
                 block.chainid,
                 g
             )
@@ -165,34 +159,20 @@ abstract contract GuardBase is Test {
         return keccak256(abi.encodePacked("\x19\x01", domain, keccak256(abi.encode(typeHash, id, giveHash, cards))));
     }
 
-    function _pick(
+    /// A `Thank` of the Give `giveHash` of Hand `id` under the guard `g`, signed with `key`.
+    function _thankSig(
         uint256 key,
         address g,
         uint256 id,
         bytes32 giveHash,
         bytes32 cards
     ) internal view returns (bytes memory) {
-        return _sign(key, _guardDigest(g, PICK_TYPEHASH, id, giveHash, cards));
-    }
-
-    function _award(uint256 key, uint256 id, bytes32 giveHash, bytes32 cards) internal view returns (bytes memory) {
-        return _awardOf(key, address(guard), id, giveHash, cards);
-    }
-
-    /// An Award of the guard `g`.
-    function _awardOf(
-        uint256 key,
-        address g,
-        uint256 id,
-        bytes32 giveHash,
-        bytes32 cards
-    ) internal view returns (bytes memory) {
-        return _sign(key, _guardDigest(g, AWARD_TYPEHASH, id, giveHash, cards));
+        return _sign(key, _guardDigest(g, THANK_TYPEHASH, id, giveHash, cards));
     }
 
     /// A second factory over the same Core and USDC, and the owner's guard from it, funded.
     function _secondGuard() internal returns (AHandGuardFactory f, AHandGuard g) {
-        f = new AHandGuardFactory(core, usdc);
+        f = new AHandGuardFactory(core, IERC20(usdc));
         g = AHandGuard(f.create(owner));
         _fundOwner(owner, address(g));
     }
@@ -205,12 +185,12 @@ abstract contract GuardBase is Test {
         assertEq(t.giver, giver);
     }
 
-    function _pickTag(bytes32 cards) internal pure returns (bytes32) {
-        return keccak256(abi.encode("ahand.guard/pick", cards));
+    function _ownerTag(bytes32 cards) internal pure returns (bytes32) {
+        return keccak256(abi.encode("aHand.guard/owner", cards));
     }
 
-    function _awardTag(bytes32 cards) internal pure returns (bytes32) {
-        return keccak256(abi.encode("ahand.guard/award", cards));
+    function _modTag(bytes32 cards) internal pure returns (bytes32) {
+        return keccak256(abi.encode("aHand.guard/mod", cards));
     }
 
     /*//////////////////////////// factory ////////////////////////////*/
@@ -231,7 +211,7 @@ abstract contract GuardBase is Test {
         // EIP-1167: 45 bytes that name the implementation
         assertEq(
             predicted.code,
-            abi.encodePacked(hex"363d3d373d3d3d363d73", factory.IMPL(), hex"5af43d82803e903d91602b57fd5bf3")
+            abi.encodePacked(hex"363d3d373d3d3d363d73", factory.implementation(), hex"5af43d82803e903d91602b57fd5bf3")
         );
     }
 
@@ -245,8 +225,8 @@ abstract contract GuardBase is Test {
     /// A second factory makes its own clones: one per owner, at its own addresses, and they raise.
     function test_factory_aSecondFactoryMakesItsOwnClones() public {
         (AHandGuardFactory f, AHandGuard g) = _secondGuard();
-        assertEq(address(f.CORE()), address(core));
-        assertEq(f.USDC(), usdc);
+        assertEq(address(f.core()), address(core));
+        assertEq(address(f.measure()), usdc);
 
         assertEq(address(g), f.guardOf(owner));
         assertTrue(address(g) != address(guard));
@@ -255,7 +235,8 @@ abstract contract GuardBase is Test {
         assertEq(g.owner(), owner);
         assertEq(g.factory(), address(f));
         assertEq(
-            address(g).code, abi.encodePacked(hex"363d3d373d3d3d363d73", f.IMPL(), hex"5af43d82803e903d91602b57fd5bf3")
+            address(g).code,
+            abi.encodePacked(hex"363d3d373d3d3d363d73", f.implementation(), hex"5af43d82803e903d91602b57fd5bf3")
         );
 
         address other = makeAddr("other");
@@ -270,8 +251,8 @@ abstract contract GuardBase is Test {
 
         uint256 id = _raiseWith(g, owner, true);
         assertEq(handOf(core, id).raiser, address(g));
-        assertEq(g.terms(id).mod, k);
-        assertTrue(g.terms(id).autoAward);
+        assertEq(g.terms(id).modKey, k);
+        assertTrue(g.terms(id).modThanks);
     }
 
     function test_factory_refusesZeroOwner() public {
@@ -279,17 +260,24 @@ abstract contract GuardBase is Test {
         factory.create(address(0));
     }
 
+    /// The guard's least reward is in millionths of a whole token: a measure of other decimals is refused.
+    function test_factory_refusesAMeasureNotOfSixDecimals() public {
+        MockDollar18 eighteen = new MockDollar18();
+        vm.expectRevert(IAHandGuardFactory.MeasureNotSixDecimals.selector);
+        new AHandGuardFactory(core, IERC20(address(eighteen)));
+    }
+
     function test_factory_showsTheFloors() public view {
-        assertEq(factory.FLOOR_BPS(), 8000);
-        assertEq(factory.MIN_GAS_K(), 250);
-        assertEq(factory.MIN_REWARD(), 1e6);
-        assertEq(factory.MIN_AWARD_WINDOW(), 6 hours);
-        assertEq(address(factory.CORE()), address(core));
-        assertEq(factory.USDC(), usdc);
+        assertEq(guard.MIN_CLAIM_FLOOR_BPS(), 8000);
+        assertEq(guard.MIN_PAYOUT_GAS_K(), 250);
+        assertEq(guard.MIN_REWARD(), 1e6);
+        assertEq(guard.MIN_MOD_WINDOW(), 6 hours);
+        assertEq(address(factory.core()), address(core));
+        assertEq(address(factory.measure()), usdc);
         assertEq(address(guard.core()), address(core));
-        assertEq(guard.usdc(), usdc);
+        assertEq(address(guard.measure()), usdc);
         assertEq(guard.factory(), address(factory));
-        assertFalse(factory.isGuard(factory.IMPL()));
+        assertFalse(factory.isGuard(factory.implementation()));
     }
 
     function test_initialize_onlyFactoryOnlyOnce() public {
@@ -297,10 +285,10 @@ abstract contract GuardBase is Test {
         guard.initialize(relayer);
 
         vm.prank(address(factory));
-        vm.expectRevert(IAHandGuard.Initialized.selector);
+        vm.expectRevert(IAHandGuard.OwnerAlreadySet.selector);
         guard.initialize(relayer);
 
-        AHandGuard impl = AHandGuard(factory.IMPL());
+        AHandGuard impl = AHandGuard(factory.implementation());
         vm.expectRevert(IAHandGuard.NotFactory.selector);
         impl.initialize(relayer);
         assertEq(impl.owner(), address(0));
@@ -313,7 +301,7 @@ abstract contract GuardBase is Test {
         uint256 expected = core.handsCount() + 1;
 
         vm.expectEmit(address(guard));
-        emit IAHandGuard.GuardedRaise(expected, _terms(true));
+        emit IAHandGuard.Guarded(expected, _terms(true));
         uint256 id = _raise();
 
         assertEq(id, expected);
@@ -331,9 +319,9 @@ abstract contract GuardBase is Test {
         assertEq(IERC20(usdc).allowance(address(guard), address(core)), 0);
 
         Terms memory t = guard.terms(id);
-        assertEq(t.mod, k);
+        assertEq(t.modKey, k);
         assertEq(t.deadline, deadline);
-        assertTrue(t.autoAward);
+        assertTrue(t.modThanks);
         assertEq(t.ruleHash, RULE);
     }
 
@@ -350,36 +338,36 @@ abstract contract GuardBase is Test {
         vm.startPrank(owner);
 
         r.token = address(core);
-        vm.expectRevert(IAHandGuard.NotToken.selector);
+        vm.expectRevert(IAHandGuard.TokenNotMeasure.selector);
         guard.raise(r, t);
         r = _args();
 
         r.reward = 1e6 - 1;
-        vm.expectRevert(IAHandGuard.BelowReward.selector);
+        vm.expectRevert(IAHandGuard.RewardTooLow.selector);
         guard.raise(r, t);
         r = _args();
 
         r.payoutGasK = 249;
-        vm.expectRevert(IAHandGuard.BelowGas.selector);
+        vm.expectRevert(IAHandGuard.PayoutGasTooLow.selector);
         guard.raise(r, t);
         r = _args();
 
         r.minClaimBps = 7999;
-        vm.expectRevert(IAHandGuard.BelowFloor.selector);
+        vm.expectRevert(IAHandGuard.MinClaimTooLow.selector);
         guard.raise(r, t);
         r = _args();
 
         t.deadline = uint40(block.timestamp);
-        vm.expectRevert(IAHandGuard.DeadlineOutOfRange.selector);
+        vm.expectRevert(IAHandGuard.DeadlineTooEarly.selector);
         guard.raise(r, t);
 
         t.deadline = expiry - 6 hours + 1;
-        vm.expectRevert(IAHandGuard.DeadlineOutOfRange.selector);
+        vm.expectRevert(IAHandGuard.DeadlineTooLate.selector);
         guard.raise(r, t);
         t = _terms(true);
 
-        t.mod = address(0);
-        vm.expectRevert(IAHandGuard.NoMod.selector);
+        t.modKey = address(0);
+        vm.expectRevert(IAHandGuard.ZeroModKey.selector);
         guard.raise(r, t);
         t = _terms(true);
 
@@ -390,143 +378,143 @@ abstract contract GuardBase is Test {
         vm.stopPrank();
     }
 
-    /*//////////////////////////// pick ////////////////////////////*/
+    /*//////////////////////////// thank by the owner ////////////////////////////*/
 
-    function test_pick_relayerSubmits() public {
+    function test_thankByOwner_relayerSubmits() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
         assertEq(
-            guard.pickDigest(id, giveHash, CARDS), _guardDigest(address(guard), PICK_TYPEHASH, id, giveHash, CARDS)
+            guard.thankDigest(id, giveHash, CARDS), _guardDigest(address(guard), THANK_TYPEHASH, id, giveHash, CARDS)
         );
 
         vm.expectEmit(address(guard));
-        emit IAHandGuard.Picked(id, giveHash, CARDS, false);
+        emit IAHandGuard.Thanked(id, giveHash, CARDS, false);
         vm.prank(relayer);
-        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, giveHash, CARDS));
+        guard.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(guard), id, giveHash, CARDS));
 
-        _assertPaid(id, _pickTag(CARDS));
+        _assertPaid(id, _ownerTag(CARDS));
         assertEq(thankOf(core, id).giveHash, giveHash);
     }
 
-    function test_pick_giverSubmits() public {
+    function test_thankByOwner_giverSubmits() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
 
         vm.prank(giver);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _pickTag(CARDS));
+        guard.thank(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    function test_pick_ownerSubmits() public {
+    function test_thankByOwner_ownerSubmits() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
 
         vm.prank(owner);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _pickTag(CARDS));
+        guard.thank(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    function test_pick_badPick() public {
+    function test_thank_wrongOwnerSignature() public {
         uint256 id = _raise();
         uint256 other = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
 
-        // the Pick of another Hand
-        bytes memory sig = _pick(OWNER_PK, address(guard), other, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        // the owner's signature for another Hand
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), other, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         // another cardsHash
-        sig = _pick(OWNER_PK, address(guard), id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, keccak256("other cards"), sig);
+        sig = _thankSig(OWNER_PK, address(guard), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, keccak256("other cards"), sig);
 
         // another Give
-        sig = _pick(OWNER_PK, address(guard), id, keccak256("other give"), CARDS);
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        sig = _thankSig(OWNER_PK, address(guard), id, keccak256("other give"), CARDS);
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
-        // signed by someone else, the mod included
-        sig = _pick(STRANGER_PK, address(guard), id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
-        sig = _pick(K_PK, address(guard), id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        // signed by someone else; the mod's own waits for the deadline
+        sig = _thankSig(STRANGER_PK, address(guard), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
+        sig = _thankSig(K_PK, address(guard), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.BeforeDeadline.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         // for another guard: the domain names the guard
-        sig = _pick(OWNER_PK, factory.guardOf(relayer), id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        sig = _thankSig(OWNER_PK, factory.guardOf(relayer), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         // garbage
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, hex"1234");
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, hex"1234");
 
         // the right one still passes
-        sig = _pick(OWNER_PK, address(guard), id, giveHash, CARDS);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _pickTag(CARDS));
+        sig = _thankSig(OWNER_PK, address(guard), id, giveHash, CARDS);
+        guard.thank(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    function test_pick_replayRefused() public {
+    function test_thankByOwner_replayRefused() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         vm.expectRevert(AHandCore.NotOpen.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        guard.thank(id, shakes, sg, CARDS, sig);
     }
 
-    function test_pick_ownerGive() public {
+    function test_thank_refusesTheOwnersAndTheModsOwnGive() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
 
         // the owner signs the Give
         SignedGive memory sg = _giveFrom(id, shakes, OWNER_PK, giver);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        vm.expectRevert(IAHandGuard.GiverIsOwner.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         // the mod signs the Give
         sg = _giveFrom(id, shakes, K_PK, giver);
-        sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        vm.expectRevert(IAHandGuard.GiverIsMod.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         // the owner is the payee
         sg = _giveFrom(id, shakes, GIVER_PK, owner);
-        sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        vm.expectRevert(IAHandGuard.PayeeIsOwner.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
     }
 
     /// One Dollar Audit 1291, finding 1: a Give that pays the guard itself would reach the owner by
-    /// anyone's sweep, so it is refused as a Give that pays the owner is, on a Pick and on an Award.
+    /// anyone's sweep, so it is refused as a Give that pays the owner is, whoever signs the thank.
     function test_oda1291_1_aGiveThatPaysTheGuardIsRefused() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _giveFrom(id, shakes, GIVER_PK, address(guard));
         bytes32 giveHash = _giveHash(id, sg);
 
-        bytes memory pickSig = _pick(OWNER_PK, address(guard), id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, pickSig);
+        bytes memory ownerSig = _thankSig(OWNER_PK, address(guard), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.PayeeIsOwner.selector);
+        guard.thank(id, shakes, sg, CARDS, ownerSig);
 
         vm.warp(deadline);
-        bytes memory awardSig = _award(K_PK, id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        guard.award(id, shakes, sg, CARDS, awardSig);
+        bytes memory modSig = _thankSig(K_PK, address(guard), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.PayeeIsOwner.selector);
+        guard.thank(id, shakes, sg, CARDS, modSig);
     }
 
     /// One Dollar Audit 1291, finding 5: once anyone has refunded the Hand in Core, the guard's refund
@@ -539,49 +527,49 @@ abstract contract GuardBase is Test {
         guard.refund(id);
         assertEq(IERC20(usdc).balanceOf(address(guard)), REWARD);
         vm.expectRevert(AHandCore.NothingPending.selector);
-        guard.withdrawPending(usdc);
-        guard.sweep(usdc);
+        guard.withdrawPending(usdc, owner);
+        guard.sweep(usdc, owner);
         assertEq(IERC20(usdc).balanceOf(address(guard)), 0);
     }
 
-    function test_pick_notGuarded() public {
+    function test_thankByOwner_notGuarded() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
 
         // a Hand this guard never raised
         vm.expectRevert(IAHandGuard.NotGuarded.selector);
-        guard.thankPicked(id + 1000, shakes, sg, CARDS, sig);
+        guard.thank(id + 1000, shakes, sg, CARDS, sig);
     }
 
-    function test_pick_coreRefusesABrokenRoute() public {
+    function test_thankByOwner_coreRefusesABrokenRoute() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
         sg.giverSig = _sign(STRANGER_PK, keccak256("x"));
         vm.expectRevert(AHandCore.InvalidGiverSig.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        guard.thank(id, shakes, sg, CARDS, sig);
     }
 
-    function test_pick_afterDeadlineUntilExpiry() public {
+    function test_thankByOwner_afterDeadlineUntilExpiry() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
 
         vm.warp(expiry);
         vm.expectRevert(AHandCore.Expired.selector);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         vm.warp(expiry - 1);
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _pickTag(CARDS));
+        guard.thank(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
     /// The owner's account is an ERC-1271 contract wallet: its key's signature passes through the wallet.
-    function test_pick_erc1271Owner() public {
+    function test_thankByOwner_erc1271Owner() public {
         KeyAccount wallet = new KeyAccount(owner);
         AHandGuard g = AHandGuard(factory.create(address(wallet)));
         _fundOwner(address(wallet), address(g));
@@ -591,20 +579,20 @@ abstract contract GuardBase is Test {
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
 
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        g.thankPicked(id, shakes, sg, CARDS, _pick(STRANGER_PK, address(g), id, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, CARDS, _thankSig(STRANGER_PK, address(g), id, giveHash, CARDS));
 
         vm.prank(relayer);
-        g.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(g), id, giveHash, CARDS));
-        _assertPaid(id, _pickTag(CARDS));
+        g.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(g), id, giveHash, CARDS));
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    /// The delegate an EIP-7702 owner points at in `test_pick_eip7702Owner`.
+    /// The delegate an EIP-7702 owner points at in `test_thankByOwner_eip7702Owner`.
     function _delegate() internal virtual returns (address);
 
     /// The owner's address is delegated by EIP-7702: its own key's plain EIP-712 signature counts,
     /// whatever the delegate's ERC-1271 would say.
-    function test_pick_eip7702Owner() public {
+    function test_thankByOwner_eip7702Owner() public {
         uint256 pk = 0x7702;
         address eoa = vm.addr(pk);
         address delegate = _delegate();
@@ -620,101 +608,135 @@ abstract contract GuardBase is Test {
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
 
-        vm.expectRevert(IAHandGuard.BadPick.selector);
-        g.thankPicked(id, shakes, sg, CARDS, _pick(STRANGER_PK, address(g), id, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, CARDS, _thankSig(STRANGER_PK, address(g), id, giveHash, CARDS));
 
         vm.prank(relayer);
-        g.thankPicked(id, shakes, sg, CARDS, _pick(pk, address(g), id, giveHash, CARDS));
-        _assertPaid(id, _pickTag(CARDS));
+        g.thank(id, shakes, sg, CARDS, _thankSig(pk, address(g), id, giveHash, CARDS));
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    /*//////////////////////////// award ////////////////////////////*/
+    /*//////////////////////////// thank by the mod ////////////////////////////*/
 
-    function test_award_fromTheDeadline() public {
+    function test_thankByMod_fromTheDeadline() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
-        bytes memory sig = _award(K_PK, id, giveHash, CARDS);
+        bytes memory sig = _thankSig(K_PK, address(guard), id, giveHash, CARDS);
         assertEq(
-            guard.awardDigest(id, giveHash, CARDS), _guardDigest(address(guard), AWARD_TYPEHASH, id, giveHash, CARDS)
+            guard.thankDigest(id, giveHash, CARDS), _guardDigest(address(guard), THANK_TYPEHASH, id, giveHash, CARDS)
         );
 
         vm.warp(deadline - 1);
-        vm.expectRevert(IAHandGuard.TooEarly.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
+        vm.expectRevert(IAHandGuard.BeforeDeadline.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
         vm.warp(deadline);
         vm.expectEmit(address(guard));
-        emit IAHandGuard.Picked(id, giveHash, CARDS, true);
+        emit IAHandGuard.Thanked(id, giveHash, CARDS, true);
         vm.prank(relayer);
-        guard.award(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _awardTag(CARDS));
+        guard.thank(id, shakes, sg, CARDS, sig);
+        _assertPaid(id, _modTag(CARDS));
 
         // paid once
         vm.expectRevert(AHandCore.NotOpen.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
+        guard.thank(id, shakes, sg, CARDS, sig);
     }
 
-    function test_award_noAutoAward() public {
+    function test_thankByMod_modThanksOff() public {
         uint256 id = _raiseWith(guard, owner, false);
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(K_PK, address(guard), id, _giveHash(id, sg), CARDS);
 
         vm.warp(deadline);
-        vm.expectRevert(IAHandGuard.NoAutoAward.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
+        vm.expectRevert(IAHandGuard.ModThanksOff.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
 
-        // a Hand this guard never raised has no autoAward either
-        vm.expectRevert(IAHandGuard.NoAutoAward.selector);
-        guard.award(id + 1000, shakes, sg, CARDS, sig);
+        // a Hand this guard never raised is not guarded
+        vm.expectRevert(IAHandGuard.NotGuarded.selector);
+        guard.thank(id + 1000, shakes, sg, CARDS, sig);
 
-        // the owner's Pick still works
-        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS));
-        _assertPaid(id, _pickTag(CARDS));
+        // the owner's signature still thanks
+        guard.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS));
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    function test_award_badAward() public {
+    /// A signature that is neither the owner's nor the mod's `Thank` of this Give is refused.
+    function test_thank_invalidSignature() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
         vm.warp(deadline);
 
-        // the owner cannot award; only K
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        guard.award(id, shakes, sg, CARDS, _award(OWNER_PK, id, giveHash, CARDS));
+        // a stranger's
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, _thankSig(STRANGER_PK, address(guard), id, giveHash, CARDS));
 
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        guard.award(id, shakes, sg, keccak256("other"), _award(K_PK, id, giveHash, CARDS));
+        // the mod's, of other cards
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, keccak256("other"), _thankSig(K_PK, address(guard), id, giveHash, CARDS));
 
-        // a Pick signature by K is not an Award
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        guard.award(id, shakes, sg, CARDS, _pick(K_PK, address(guard), id, giveHash, CARDS));
-
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        guard.award(id, shakes, sg, CARDS, hex"00");
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        guard.thank(id, shakes, sg, CARDS, hex"00");
 
         // the mod's own Give is refused
         SignedGive memory own = _giveFrom(id, shakes, K_PK, k);
-        bytes memory ownSig = _award(K_PK, id, _giveHash(id, own), CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        guard.award(id, shakes, own, CARDS, ownSig);
+        bytes memory ownSig = _thankSig(K_PK, address(guard), id, _giveHash(id, own), CARDS);
+        vm.expectRevert(IAHandGuard.GiverIsMod.selector);
+        guard.thank(id, shakes, own, CARDS, ownSig);
     }
 
-    function test_award_notAtExpiry() public {
+    /// One signed message thanks, and who signed it decides when: the mod's key only from the
+    /// deadline on, the owner's at any time, after the deadline too.
+    function test_thank_theSignerDecidesWhen() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
-        vm.warp(expiry);
-        vm.expectRevert(AHandCore.Expired.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
+        bytes32 giveHash = _giveHash(id, sg);
+        bytes memory modSig = _thankSig(K_PK, address(guard), id, giveHash, CARDS);
+        bytes memory ownerSig = _thankSig(OWNER_PK, address(guard), id, giveHash, CARDS);
+
+        vm.expectRevert(IAHandGuard.BeforeDeadline.selector);
+        guard.thank(id, shakes, sg, CARDS, modSig);
+
+        vm.warp(deadline + 1);
+        vm.expectEmit(address(guard));
+        emit IAHandGuard.Thanked(id, giveHash, CARDS, false);
+        guard.thank(id, shakes, sg, CARDS, ownerSig);
+        _assertPaid(id, _ownerTag(CARDS));
     }
 
-    /// Only K's Award of this Hand, this Give and this guard counts, shown on a second factory's guard.
-    function test_award_needsKsSignature() public {
+    /// An owner who names its own key as the mod's thanks as the owner: at any time, and with no need of `modThanks`.
+    function test_thank_theOwnersKeyAsTheModKeyThanksAsTheOwner() public {
+        Terms memory t = _terms(false);
+        t.modKey = owner;
+        vm.prank(owner);
+        uint256 id = guard.raise(_args(), t);
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes32 giveHash = _giveHash(id, sg);
+
+        vm.expectEmit(address(guard));
+        emit IAHandGuard.Thanked(id, giveHash, CARDS, false);
+        guard.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(guard), id, giveHash, CARDS));
+        _assertPaid(id, _ownerTag(CARDS));
+    }
+
+    function test_thankByMod_notAtExpiry() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes memory sig = _thankSig(K_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        vm.warp(expiry);
+        vm.expectRevert(AHandCore.Expired.selector);
+        guard.thank(id, shakes, sg, CARDS, sig);
+    }
+
+    /// Only the mod's signature for this Hand, this Give and this guard counts, shown on a second factory's guard.
+    function test_thankByMod_needsKsSignature() public {
         (, AHandGuard g) = _secondGuard();
         uint256 id = _raiseWith(g, owner, true);
         uint256 other = _raiseWith(g, owner, true);
@@ -723,74 +745,86 @@ abstract contract GuardBase is Test {
         bytes32 giveHash = _giveHash(id, sg);
         vm.warp(deadline);
 
-        // the owner cannot award, nor a stranger
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, CARDS, _awardOf(OWNER_PK, address(g), id, giveHash, CARDS));
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, CARDS, _awardOf(STRANGER_PK, address(g), id, giveHash, CARDS));
+        // a stranger cannot thank
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, CARDS, _thankSig(STRANGER_PK, address(g), id, giveHash, CARDS));
 
-        // K's Award of other cards, of another Hand, or of another guard
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, keccak256("other"), _awardOf(K_PK, address(g), id, giveHash, CARDS));
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, CARDS, _awardOf(K_PK, address(g), other, giveHash, CARDS));
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, CARDS, _awardOf(K_PK, address(guard), id, giveHash, CARDS));
+        // the mod's signature for other cards, for another Hand, or under another guard
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, keccak256("other"), _thankSig(K_PK, address(g), id, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, CARDS, _thankSig(K_PK, address(g), other, giveHash, CARDS));
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, CARDS, _thankSig(K_PK, address(guard), id, giveHash, CARDS));
 
-        // a Pick signature by K is not an Award, and garbage is no signature
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, CARDS, _pick(K_PK, address(g), id, giveHash, CARDS));
-        vm.expectRevert(IAHandGuard.BadAward.selector);
-        g.award(id, shakes, sg, CARDS, hex"00");
+        // garbage is no signature
+        vm.expectRevert(IAHandGuard.InvalidThankSig.selector);
+        g.thank(id, shakes, sg, CARDS, hex"00");
 
-        // nothing was paid: the Hand is still open, and K's own Award pays it
+        // nothing was paid: the Hand is still open, and the mod's own signature pays it
         assertEq(handOf(core, id).closedAt, 0);
         assertEq(IERC20(usdc).balanceOf(giver), 0);
-        g.award(id, shakes, sg, CARDS, _awardOf(K_PK, address(g), id, giveHash, CARDS));
-        _assertPaid(id, _awardTag(CARDS));
+        g.thank(id, shakes, sg, CARDS, _thankSig(K_PK, address(g), id, giveHash, CARDS));
+        _assertPaid(id, _modTag(CARDS));
     }
 
-    /// A Give of another Hand, the mod's own Give, a Hand without autoAward and an expired Hand are refused.
-    function test_award_refusals() public {
+    /// A Give of another Hand, the mod's own Give, a Hand without `modThanks` and an expired Hand are refused.
+    function test_thankByMod_refusals() public {
         (, AHandGuard g) = _secondGuard();
         uint256 id = _raiseWith(g, owner, true);
         uint256 other = _raiseWith(g, owner, true);
         uint256 manual = _raiseWith(g, owner, false);
         vm.warp(deadline);
 
-        // the route and the Give of another Hand, with K's Award of them under this Hand: Core refuses the route
+        // the route and the Give of another Hand, with the mod's signature for them under this Hand: Core refuses the route
         SignedShake[] memory shakes = _route(other);
         SignedGive memory sg = _give(other, shakes);
-        bytes memory sig = _awardOf(K_PK, address(g), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(K_PK, address(g), id, _giveHash(id, sg), CARDS);
         vm.expectRevert(abi.encodeWithSelector(AHandCore.InvalidKeySig.selector, 0));
-        g.award(id, shakes, sg, CARDS, sig);
+        g.thank(id, shakes, sg, CARDS, sig);
 
         // the mod's own Give
         shakes = _route(id);
         sg = _giveFrom(id, shakes, K_PK, k);
-        sig = _awardOf(K_PK, address(g), id, _giveHash(id, sg), CARDS);
-        vm.expectRevert(IAHandGuard.OwnerGive.selector);
-        g.award(id, shakes, sg, CARDS, sig);
+        sig = _thankSig(K_PK, address(g), id, _giveHash(id, sg), CARDS);
+        vm.expectRevert(IAHandGuard.GiverIsMod.selector);
+        g.thank(id, shakes, sg, CARDS, sig);
 
-        // a Hand raised without autoAward, and one this guard never raised
+        // a Hand raised without `modThanks`, and one this guard never raised
         shakes = _route(manual);
         sg = _give(manual, shakes);
-        sig = _awardOf(K_PK, address(g), manual, _giveHash(manual, sg), CARDS);
-        vm.expectRevert(IAHandGuard.NoAutoAward.selector);
-        g.award(manual, shakes, sg, CARDS, sig);
-        vm.expectRevert(IAHandGuard.NoAutoAward.selector);
-        g.award(manual + 1000, shakes, sg, CARDS, sig);
+        sig = _thankSig(K_PK, address(g), manual, _giveHash(manual, sg), CARDS);
+        vm.expectRevert(IAHandGuard.ModThanksOff.selector);
+        g.thank(manual, shakes, sg, CARDS, sig);
+        vm.expectRevert(IAHandGuard.NotGuarded.selector);
+        g.thank(manual + 1000, shakes, sg, CARDS, sig);
 
         // from the expiry on Core refuses, and the refund goes to the owner
         shakes = _route(id);
         sg = _give(id, shakes);
-        sig = _awardOf(K_PK, address(g), id, _giveHash(id, sg), CARDS);
+        sig = _thankSig(K_PK, address(g), id, _giveHash(id, sg), CARDS);
         vm.warp(expiry);
         vm.expectRevert(AHandCore.Expired.selector);
-        g.award(id, shakes, sg, CARDS, sig);
+        g.thank(id, shakes, sg, CARDS, sig);
         uint256 before = IERC20(usdc).balanceOf(owner);
         g.refund(id);
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
+    }
+
+    /// A Shake on the route that pays the owner or the guard is refused as such a Give is: otherwise
+    /// up to a fifth of the reward could go round to the owner.
+    function test_thank_refusesARouteThatPaysTheOwner() public {
+        uint256 id = _raise();
+        address[2] memory payees = [owner, address(guard)];
+        for (uint256 i; i < payees.length; i++) {
+            SignedShake[] memory shakes = new SignedShake[](1);
+            shakes[0].shake = Shake(next, payees[i], 10_000, 9000, keccak256("shake"));
+            shakes[0].keySig = _sign(ROOT_PK, digestOf(address(core), shakeStructHash(core, id, shakes[0].shake)));
+            SignedGive memory sg = _give(id, shakes);
+            bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+            vm.expectRevert(IAHandGuard.PayeeIsOwner.selector);
+            guard.thank(id, shakes, sg, CARDS, sig);
+        }
     }
 
     /*//////////////////////////// money back ////////////////////////////*/
@@ -818,11 +852,63 @@ abstract contract GuardBase is Test {
         assertEq(IERC20(usdc).balanceOf(address(guard)), REWARD);
 
         vm.prank(relayer);
-        guard.sweep(usdc);
+        guard.sweep(usdc, owner);
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
         assertEq(IERC20(usdc).balanceOf(address(guard)), 0);
 
-        guard.sweep(usdc); // nothing left: no revert
+        guard.sweep(usdc, owner); // nothing left: no revert
+    }
+
+    /// Anyone sweeps to the owner; only the owner sweeps elsewhere, and never to the zero address.
+    /// One Dollar Audit 1291, finding 2: an owner the token refuses names another address.
+    function test_sweep_elsewhereOnlyByTheOwner() public {
+        uint256 id = _raise();
+        vm.warp(expiry);
+        core.refund(id);
+        address elsewhere = makeAddr("elsewhere");
+
+        vm.prank(relayer);
+        vm.expectRevert(IAHandGuard.NotOwner.selector);
+        guard.sweep(usdc, elsewhere);
+        vm.prank(owner);
+        vm.expectRevert(IAHandGuard.ZeroDestination.selector);
+        guard.sweep(usdc, address(0));
+
+        vm.expectEmit(address(guard));
+        emit IAHandGuard.Swept(usdc, REWARD, elsewhere);
+        vm.prank(owner);
+        guard.sweep(usdc, elsewhere);
+        assertEq(IERC20(usdc).balanceOf(elsewhere), REWARD);
+        assertEq(IERC20(usdc).balanceOf(address(guard)), 0);
+    }
+
+    /// The same rule for what waits in Core: anyone sends it to the owner, only the owner elsewhere.
+    function test_withdrawPending_elsewhereOnlyByTheOwner() public {
+        uint256 id = _raise();
+        vm.warp(expiry);
+        _block(address(guard), true);
+        core.refund(id);
+        _block(address(guard), false);
+        address elsewhere = makeAddr("elsewhere");
+
+        vm.prank(relayer);
+        vm.expectRevert(IAHandGuard.NotOwner.selector);
+        guard.withdrawPending(usdc, elsewhere);
+
+        vm.prank(owner);
+        guard.withdrawPending(usdc, elsewhere);
+        assertEq(IERC20(usdc).balanceOf(elsewhere), REWARD);
+        assertEq(core.pending(usdc, address(guard)), 0);
+    }
+
+    /// The implementation has no owner: nobody sweeps from it to the zero address.
+    function test_sweep_theImplementationSendsNothingToZero() public {
+        AHandGuard impl = AHandGuard(factory.implementation());
+        _mint(address(impl), REWARD);
+        vm.expectRevert(IAHandGuard.ZeroDestination.selector);
+        impl.sweep(usdc, address(0));
+        vm.expectRevert(IAHandGuard.NotOwner.selector);
+        impl.sweep(usdc, relayer);
     }
 
     function test_withdrawPending_toTheOwner() public virtual {
@@ -836,28 +922,25 @@ abstract contract GuardBase is Test {
         _block(address(guard), false);
 
         vm.prank(relayer);
-        guard.withdrawPending(usdc);
+        guard.withdrawPending(usdc, owner);
         assertEq(core.pending(usdc, address(guard)), 0);
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
         assertEq(IERC20(usdc).balanceOf(address(guard)), 0);
     }
 
-    /// The digests and the thank tag as viem computes them from packages/sdk/src/guard-names.ts
-    /// (`guardDomain(84532, G)`, `PICK_TYPES`, `AWARD_TYPES`, `THANK_TAG`): the SDK and the guard agree.
+    /// The digest and the two thank tags as viem computes them from packages/sdk/src/guard-names.ts
+    /// (`guardDomain(84532, G)`, `THANK_TYPES`, `THANK_TAG`): the SDK and the guard agree.
     function test_sdkVectors() public {
         address g = 0x0a124F4801cDBc1eB439eb55D1dA63d35d6b3Aa0;
         vm.chainId(84532);
         vm.etch(g, address(guard).code); // a clone of the same implementation at G
         bytes32 giveHash = keccak256("give");
         assertEq(
-            AHandGuard(g).pickDigest(7, giveHash, CARDS),
-            0x8444a743e552dd4fd7e68abc4383a4bd7ae29b54c822dc38086adcb83a849845
+            AHandGuard(g).thankDigest(7, giveHash, CARDS),
+            0xecd651c6c4ae6f59249502748e43b44c3005690d25f1fcff2da5128a3c345999
         );
-        assertEq(
-            AHandGuard(g).awardDigest(7, giveHash, CARDS),
-            0x3e164d057efa941fc584c5a72f6348e53605ad17e6b6d14d2ebaa63f952cc312
-        );
-        assertEq(_pickTag(CARDS), 0xcc62b55f0c9f524fab618f74e725f9bcbcca45766b752ac442a23eda70ff8917);
+        assertEq(_ownerTag(CARDS), 0x6f46adbbd668a9d070622e497b9724fc7e9f629d6b66f722640eec49b5f28f34);
+        assertEq(_modTag(CARDS), 0x621488d9011d7d1bcbec01d1f9e787cd5a3cea61f9916f0dc247fd982ab858a2);
     }
 
     /*//////////////////////////// gas ////////////////////////////*/
@@ -867,20 +950,20 @@ abstract contract GuardBase is Test {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
         uint256 snap = vm.snapshotState();
 
         uint256 g0 = gasleft();
-        guard.thankPicked(id, shakes, sg, CARDS, sig);
+        guard.thank(id, shakes, sg, CARDS, sig);
         uint256 viaGuard = g0 - gasleft();
 
         vm.revertToState(snap);
         vm.prank(address(guard));
         g0 = gasleft();
-        core.thank(id, shakes, sg, _pickTag(CARDS));
+        core.thank(id, shakes, sg, _ownerTag(CARDS));
         uint256 direct = g0 - gasleft();
 
-        emit log_named_uint("thankPicked gas", viaGuard);
+        emit log_named_uint("guard.thank gas", viaGuard);
         emit log_named_uint("core.thank gas", direct);
         emit log_named_uint("guard overhead", viaGuard - direct);
         assertLt(viaGuard - direct, 110_000);
@@ -940,9 +1023,9 @@ contract DeployChecksTest is Test {
 
         AHandGuardFactory deployed = guardScript.deploy(core, usdc);
         assertEq(address(deployed), predicted);
-        assertEq(address(deployed.CORE()), address(core));
-        assertEq(deployed.USDC(), usdc);
-        assertEq(address(AHandGuard(deployed.IMPL()).core()), address(core));
+        assertEq(address(deployed.core()), address(core));
+        assertEq(address(deployed.measure()), usdc);
+        assertEq(address(AHandGuard(deployed.implementation()).core()), address(core));
         assertEq(address(guardScript.deploy(core, usdc)), predicted);
 
         assertTrue(guardScript.predict(core, address(new BlacklistToken())) != predicted);
@@ -990,14 +1073,14 @@ contract GuardForkTest is GuardBase {
         _block(address(guard), false);
 
         vm.expectRevert();
-        guard.withdrawPending(usdc);
+        guard.withdrawPending(usdc, owner);
         assertEq(core.pending(usdc, address(guard)), REWARD);
 
         (bool ok,) = address(core)
             .call(abi.encodeWithSignature("withdraw(address,address,address)", usdc, address(guard), address(guard)));
         assertTrue(ok);
         assertEq(core.pending(usdc, address(guard)), 0);
-        guard.sweep(usdc);
+        guard.sweep(usdc, owner);
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
     }
 
@@ -1046,14 +1129,14 @@ contract GuardReentryTest is GuardBase {
         uint256 id,
         SignedShake[] memory shakes,
         SignedGive memory sg,
-        bytes memory pickSig
+        bytes memory ownerSig
     ) internal view returns (bytes[] memory p) {
         p = new bytes[](5);
-        p[0] = abi.encodeCall(guard.thankPicked, (id, shakes, sg, CARDS, pickSig));
-        p[1] = abi.encodeCall(guard.award, (id, shakes, sg, CARDS, pickSig));
+        p[0] = abi.encodeCall(guard.thank, (id, shakes, sg, CARDS, ownerSig));
+        p[1] = abi.encodeCall(guard.thank, (id, shakes, sg, CARDS, ownerSig));
         p[2] = abi.encodeCall(guard.refund, (id));
-        p[3] = abi.encodeCall(guard.withdrawPending, (usdc));
-        p[4] = abi.encodeCall(guard.sweep, (usdc));
+        p[3] = abi.encodeCall(guard.withdrawPending, (usdc, owner));
+        p[4] = abi.encodeCall(guard.sweep, (usdc, owner));
     }
 
     /// Every transfer of the thank re-enters the guard: the helper and the shaker still get exactly their shares.
@@ -1063,11 +1146,11 @@ contract GuardReentryTest is GuardBase {
             uint256 id = _raise();
             SignedShake[] memory shakes = _route(id);
             SignedGive memory sg = _give(id, shakes);
-            bytes memory pickSig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+            bytes memory ownerSig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
             uint256 ownerBefore = IERC20(usdc).balanceOf(owner);
-            dollar.setReentry(address(guard), _probes(id, shakes, sg, pickSig)[i], true, true, false);
+            dollar.setReentry(address(guard), _probes(id, shakes, sg, ownerSig)[i], true, true, false);
 
-            guard.thankPicked(id, shakes, sg, CARDS, pickSig);
+            guard.thank(id, shakes, sg, CARDS, ownerSig);
 
             assertEq(IERC20(usdc).balanceOf(giver), REWARD - REWARD / 10, "giver");
             assertEq(IERC20(usdc).balanceOf(shaker), REWARD / 10, "shaker");
@@ -1085,10 +1168,10 @@ contract GuardReentryTest is GuardBase {
             uint256 id = _raise();
             SignedShake[] memory shakes = _route(id);
             SignedGive memory sg = _give(id, shakes);
-            bytes memory pickSig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+            bytes memory ownerSig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
             uint256 ownerBefore = IERC20(usdc).balanceOf(owner);
             vm.warp(expiry);
-            dollar.setReentry(address(guard), _probes(id, shakes, sg, pickSig)[i], true, true, false);
+            dollar.setReentry(address(guard), _probes(id, shakes, sg, ownerSig)[i], true, true, false);
 
             guard.refund(id);
 
@@ -1105,8 +1188,8 @@ contract GuardReentryTest is GuardBase {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
-        bytes memory pickSig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
-        bytes memory probe = abi.encodeCall(guard.thankPicked, (id + 1, shakes, sg, CARDS, pickSig));
+        bytes memory ownerSig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory probe = abi.encodeCall(guard.thank, (id + 1, shakes, sg, CARDS, ownerSig));
         dollar.setReentry(address(guard), probe, true, true, false);
 
         uint256 next = _raise();
