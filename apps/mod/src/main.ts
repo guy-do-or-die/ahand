@@ -59,6 +59,7 @@ import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
 import { PersonCheck, withConsent } from "./ensname.ts";
 import { isJunk, LIMITS as SIEVE_LIMITS } from "./sieve.ts";
+import { SuggestLimits } from "./suggest.ts";
 import { noteHeld, revisionOf, type Helpers } from "./revise.ts";
 import { ACI_MODELS, aciTransport, Budget, modelById, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { stubTransport } from "./stub.ts";
@@ -522,7 +523,13 @@ export async function start(env: Record<string, string | undefined> = process.en
   }
   let mod: Mod;
   const model = config.modelSpec;
-  const core = engine ?? coreEngine({ transport, model, budget: Budget.fromConfig(env), now: () => mod.chainTime });
+  const budget = Budget.fromConfig(env);
+  // In the enclave every caller arrives through Phala's gateway, which writes no client address
+  // (http.ts `clientOf`): the per-client limit would be one limit for everyone, spent by a single
+  // raise (its suggestions and the gate's three reads). There the shared limit is the only one;
+  // the day's budget still bounds what the calls cost.
+  const suggestLimits = config.mode === "tee" ? new SuggestLimits(budget, { perClient: 120, perAll: 120 }) : undefined;
+  const core = engine ?? coreEngine({ transport, model, budget, now: () => mod.chainTime, ...(suggestLimits ? { suggestLimits } : {}) });
   mod = new Mod(config, keys, chain, tee, core, ens, spawner);
 
   const now = await chain.now();

@@ -166,8 +166,8 @@ in all in ten minutes and to a day's budget of a tenth of the mod's cap, which `
 shares; each model call is reserved from that budget before it goes and settled at its cost after,
 so a burst at once cannot pass it. A client is the socket's address; `X-Forwarded-For` is read only
 from a proxy named in `TRUSTED_PROXIES`. In the enclave every request comes from Phala's gateway,
-which terminates TLS, copies the bytes and writes no such header, so there the six calls are one
-limit for everyone. Without a model it answers 503. The raiser may keep, change or drop each one: the rule still goes through the
+which terminates TLS, copies the bytes and writes no such header, so there the mod keeps only the
+shared limit, 120 calls in ten minutes (`main.ts`): six for everyone would be spent by one raise. Without a model it answers 503. The raiser may keep, change or drop each one: the rule still goes through the
 gate. Its prompt asks each check as something a good answer does, since a vague answer meets every
 "does not" check: at most one negative check, and only for what the request itself forbids, and at
 least one check that pins what the request names (the place, the date or time, the model, the
@@ -176,7 +176,7 @@ person or thing), so that an answer about another district, day or model fails i
 On `/raise` the Mod piece asks for the suggestion by itself twice at most: as the switch goes on,
 and once more when the request settles (3 s without typing) after a change; after that, and after
 a failure, one action asks it again for the request as it is. `/v1/suggest` and `/v1/gate` share
-one limit of six calls a client in ten minutes, and the gate before the raise needs room in it
+one limit (six calls a client in ten minutes, in the enclave 120 for everyone), and the gate before the raise needs room in it
 (`nextAsk` in `apps/web/src/screens/raise/guarded.ts`). It shows the checks as lines to read under
 "The mod will check", with one Change that opens the same lines to edit, add and remove. Once the
 raiser opens them they are the raiser's: they stay open, the mod is not asked again by itself, and
