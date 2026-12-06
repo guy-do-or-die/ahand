@@ -371,10 +371,14 @@ describe("a guarded Hand off a stand", () => {
     await chain.client.waitForTransactionReceipt({ hash: await minter.writeContract({ address: usd, abi: mockUsdAbi, functionName: "mint", args: [raiser, 10_000_000n] }) });
     const raise = (...rule: string[]) =>
       guard("raise", "--rpc", chain.rpc, "--state", stateDir, "--factory", factory, "--site", SITE, "--relay", relayUrl, "--endpoint", modUrl, "--jid", jid, "--key-file", keyFile("refused", raiserKey), "--question", "Looking for Dana, my classmate in Nairobi", ...rule);
-    const reveals = raise("--check", "Says how to reach Dana", "--check", "The shop is on Moi Avenue", "--fact", "What was the dog called?|name|Simba");
+    // two checks the gate passes beside the one it refuses, so few-checks does not answer first
+    const fine = ["--check", "Says how to reach Dana", "--check", "Gives a detail of the school years a classmate would know"];
+    const reveals = raise(...fine, "--check", "The shop is on Moi Avenue", "--fact", "What was the dog called?|name|Simba");
     expect(reveals.status, reveals.out).toBe(1);
-    expect(reveals.stderr).toContain('the mod\'s gate refused the rule: check-reveals:c2: c2 "The shop is on Moi Avenue" would tell what an answer says, not whether it helps (It names a street');
-    const probe = raise("--check", "Says how to reach Dana", "--fact", "Which city is she in now?|word|Mombasa");
+    expect(reveals.stderr).toContain('the mod\'s gate refused the rule: check-reveals:c3: c3 "The shop is on Moi Avenue" would tell what an answer says, not whether it helps (It names a street');
+    const few = raise("--check", "Says how to reach Dana", "--check", "The shop is on Moi Avenue", "--fact", "What was the dog called?|name|Simba");
+    expect(few.stderr).toContain("the mod's gate refused the rule: few-checks: the mod needs at least two checks it can run (Fewer than two checks are left without c2");
+    const probe = raise(...fine, "--fact", "Which city is she in now?|word|Mombasa");
     expect(probe.stderr).toContain('fact-probe:h1: h1 "Which city is she in now?" asks what the raiser cannot already know');
     const hidden = raise("--check", "Says how to reach Dana and names her dog Simba", "--fact", "What was the dog called?|name|Simba");
     expect(hidden.stderr).toContain('the rule is refused: hidden-in:c1: c1 "Says how to reach Dana and names her dog Simba" carries a hidden value');
@@ -382,7 +386,7 @@ describe("a guarded Hand off a stand", () => {
     expect(orders.stderr).toContain("instruction:c1");
     expect(raise("--fact", "What was the dog called?|name|Simba").stderr).toContain('one to 5 --check "…"');
     expect(raise("--check", "Says how to reach Dana", "--fact", "the dog|colour|brown").stderr).toContain("the kind is one of name, number, word");
-    for (const run of [reveals, probe, hidden, orders]) expect(run.stdout + run.stderr).toContain("nothing raised");
+    for (const run of [reveals, few, probe, hidden, orders]) expect(run.stdout + run.stderr).toContain("nothing raised");
     // Nothing was sent: no clone, the reward still in the account.
     const clone = (await chain.client.readContract({ address: factory, abi: parseAbi(["function guardOf(address) view returns (address)"]), functionName: "guardOf", args: [raiser] })) as Address;
     expect(await chain.client.getCode({ address: clone })).toBeUndefined();

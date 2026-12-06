@@ -493,9 +493,10 @@ export function refusalOf(rule: Pick<Rule, "question" | "checks" | "slots">, err
   if (error === "award-needs-fact") return "award-needs-fact: the award at the deadline rests on a hidden fact: add a --fact, or --no-award";
   if (error === "gate-unavailable") return "gate-unavailable: the mod's gate did not answer: nothing was raised, try again";
   const [code, item] = error.split(":") as [string, string | undefined];
-  const text = item === "question" ? rule.question : rule.checks.find((c) => c.id === item)?.text ?? rule.slots.find((s) => s.id === item)?.label;
   // The gate's reason is the model's line: printed as one line, nothing else from it.
   const why = reason ? ` (${reason.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 200)})` : "";
+  if (error === "few-checks") return `few-checks: the mod needs at least two checks it can run${why}`;
+  const text = item === "question" ? rule.question : rule.checks.find((c) => c.id === item)?.text ?? rule.slots.find((s) => s.id === item)?.label;
   return `${error}: ${item ?? "?"}${text === undefined ? "" : ` ${JSON.stringify(text)}`} ${REFUSED[code] ?? "is refused"}${why}`;
 }
 
