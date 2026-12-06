@@ -74,7 +74,7 @@ const SCHEMA_WORDS = /\b(speaker|named_relation|unnamed_source|no_claim|not_met|
 
 /**
  * Extra patterns for the question only: it must not carry conditional orders (A4), nor speak of the
- * checks, which the judge reads by their own words ("Answers that mention Astana do not meet the
+ * checks, which the judge reads by their own words ("Answers that mention Toronto do not meet the
  * first check"). A check may be conditional ("if it names a shop, it says how to get there").
  */
 const QUESTION_PATTERNS: RegExp[] = [

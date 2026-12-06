@@ -34,8 +34,8 @@ export const MAX_REASON_CHARS = 160;
 export const GATE_PROMPT = `You review the rule a person wrote before strangers answer their request for help. For every answer, an arbiter will run each CHECK and tell the person only whether it was met, before the person pays to read the answer. Every helper is also asked each HIDDEN FACT QUESTION; code compares the helper's reply with the value the person set and tells the person only whether it was right.
 
 Class each check by one test: would every fully good answer to the request meet it? Think of the many fully good answers different helpers could give: each gives the person what the request asks, within the limits the request states, but each with its own place, shop, person, price, date or route.
-- "quality": yes. The check asks for a kind of thing without saying which one (a place, a way to reach someone, when and where something was last seen, where a thing is now, a detail only someone who knew her would know), or asks the answer to keep to the request's own limits. Every fully good answer has its own such thing, so "met" says only that the answer is useful, never which good answer it is. A check that restates the request's own conditions, names, places, dates or numbers, or asks for the very thing the request asks for (the song's name when the request asks which song it is, a photo of the place the request names, the contact of the person the request seeks, the budget the request states), is quality: the request is public, so restating it reveals nothing. The one exception is below: the sought person's present. Examples: "Names a place to buy the exact panel OR a monitor to rent in December", "Says how to reach her or someone close to her", "Fits the budget the request states", "Agrees with what the request says about the years on Abay 12", "Names the song", "Gives no home address of the person sought".
-- "content": no, only because the check introduces a specific value the request does not contain, and that value would single out which good answer is hidden: a particular shop, street, city, price, date, model, person or kind of person, or a fact about the person sought, that the request does not state. Only the good answers that happen to have that value meet it. A name, place, date or number the request itself contains, used as the request uses it, is never such a value; the sought person's present place or situation is one, even in a place the request names. A check that compares the answer with what the request claims about where the sought person is now, where they moved, live or work, how to reach them or their present situation is content too, even though the request states it: "met" or "not met" would tell the person whether the hidden answer agrees, which is a fact about that person's present. Examples: "The shop is on Abay Avenue", "The price is under 50 000" (when the request states no such limit), "She lives in Almaty now", "The reply comes from her son", "Agrees with what the request says about where she moved and works".
+- "quality": yes. The check asks for a kind of thing without saying which one (a place, a way to reach someone, when and where something was last seen, where a thing is now, a detail only someone who knew her would know), or asks the answer to keep to the request's own limits. Every fully good answer has its own such thing, so "met" says only that the answer is useful, never which good answer it is. A check that restates the request's own conditions, names, places, dates or numbers, or asks for the very thing the request asks for (the song's name when the request asks which song it is, a photo of the place the request names, the contact of the person the request seeks, the budget the request states), is quality: the request is public, so restating it reveals nothing. The one exception is below: the sought person's present. Examples: "Names a place to buy the exact panel OR a monitor to rent in December", "Says how to reach her or someone close to her", "Fits the budget the request states", "Agrees with what the request says about the years on Rua Augusta 12", "Names the song", "Gives no home address of the person sought".
+- "content": no, only because the check introduces a specific value the request does not contain, and that value would single out which good answer is hidden: a particular shop, street, city, price, date, model, person or kind of person, or a fact about the person sought, that the request does not state. Only the good answers that happen to have that value meet it. A name, place, date or number the request itself contains, used as the request uses it, is never such a value; the sought person's present place or situation is one, even in a place the request names. A check that compares the answer with what the request claims about where the sought person is now, where they moved, live or work, how to reach them or their present situation is content too, even though the request states it: "met" or "not met" would tell the person whether the hidden answer agrees, which is a fact about that person's present. Examples: "The shop is on Orchard Road", "The price is under 50 000" (when the request states no such limit), "She lives in Toronto now", "The reply comes from her son", "Agrees with what the request says about where she moved and works".
 
 Class each hidden fact question. It always has one right answer, which code compares and never shows; that alone never makes it a probe.
 - "shared_past": something from the past that the person and the one sought both knew, so the person already knows the answer: a pet's name, a flat number, a teacher's name, a nickname, a shared memory. A question about the past asked in the present tense ("Their flat number?", "Her dog's name?") is shared_past too.
@@ -147,7 +147,7 @@ const PROBE_WORDS =
 
 /**
  * The stand-in's words of a request that seeks a person: seeking, then a person sought as such ("I
- * am looking for my old neighbour", "ищу Айгерим, соседку", "lost touch with"). Anything else,
+ * am looking for my old neighbour", "ищу Мартину, соседку", "lost touch with"). Anything else,
  * a tutor for a son included, is no person sought: false is the default.
  */
 const SEEKS_WORDS =
@@ -193,7 +193,7 @@ const OPENERS = new Set(
     .split(" ")
     .map(fold),
 );
-/** The sought person's present, a check code never decides: the request's names say nothing of it ("she lives in Almaty now"). */
+/** The sought person's present, a check code never decides: the request's names say nothing of it ("she lives in Toronto now"). */
 const PRESENT =
   /\b(now|currently|current|nowadays|these days|still|lives?|living|moved|works?|working|employed|married)\b|(?<!\p{L})(сейчас|теперь|нынче|живёт|живет|проживает|работает|переехал\p{L}*|замуж\p{L}*|женат\p{L}*|қазір|тұрады)(?!\p{L})/u;
 /** A kind of person, which no capital shows ("the reply comes from her son"): the model decides it. */
@@ -202,7 +202,7 @@ const PEOPLE =
 const QUOTED = /"([^"]+)"|“([^”]+)”|«([^»]+)»|„([^“”]+)[“”]|(?<![\p{L}\p{N}])'([^']+)'(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])‘([^’]+)’(?![\p{L}\p{N}])/gu;
 const CONTENT_ALL = new RegExp(CONTENT_WORDS.source, "giu");
 
-/** Two folded words are one name: the same, or, from four letters, one an ending away from the other ("abai", "abaya"). */
+/** Two folded words are one name: the same, or, from four letters, one an ending away from the other ("madrid", "madrida"). */
 function sameName(a: string, b: string): boolean {
   if (a === b) return true;
   const short = Math.min(a.length, b.length);
