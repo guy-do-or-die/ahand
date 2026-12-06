@@ -4,7 +4,9 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { coreEngine } from "../src/engine.ts";
 import { clientOf, route } from "../src/http.ts";
 import { keysWith } from "../src/keys.ts";
-import type { Mod } from "../src/main.ts";
+import { configFrom, type Mod } from "../src/main.ts";
+
+const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 import { Budget, CALL_RESERVE_USD, MODELS, type ChatBody, type Transport } from "../src/model.ts";
 import { parseSuggestion, suggestChecks, suggestMessages, SuggestLimits, SUGGEST_PROMPT } from "../src/suggest.ts";
 
@@ -95,6 +97,39 @@ describe("its limits", () => {
     // the answers' budget is untouched
     expect(budget.canSpendDay(1000)).toBe(true);
   });
+  test("a burst at once cannot pass the day's budget: each call is reserved before it goes and settled after", async () => {
+    const limits = new SuggestLimits(new Budget(0.1), { perClient: 1000 }); // five reserves a day
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const t = fake();
+    const slow: Transport = { name: "slow", chat: async (body) => (await held, t.chat(body)) };
+    const asked = Array.from({ length: 20 }, (_, i) => ask(slow, { limits, now: 1000, client: `c${i}` }));
+    release();
+    const out = await Promise.all(asked);
+    expect(out.filter((r) => r.ok).length).toBe(5);
+    expect(out.filter((r) => !r.ok && r.error === "budget").length).toBe(15);
+    expect(t.calls).toBe(5);
+    // settled at what the calls cost, each at least the reserve, counted once
+    expect(limits.spentUsd(1000)).toBeGreaterThanOrEqual(5 * CALL_RESERVE_USD - 1e-12);
+    expect(limits.spentUsd(1000)).toBeLessThanOrEqual(0.01 + 1e-12);
+  });
+  test("a reserve is given back to what a call cost: a free model's call costs nothing", async () => {
+    const limits = new SuggestLimits(new Budget(0.1), { perClient: 1000 });
+    expect(limits.take("a", 1000, 3)).toBe("ok");
+    expect(limits.spentUsd(1000)).toBeCloseTo(3 * CALL_RESERVE_USD, 12);
+    limits.spend(0, 1000, 3);
+    expect(limits.spentUsd(1000)).toBe(0);
+    expect(limits.take("a", 1000)).toBe("ok");
+    limits.spend(0.004, 1000);
+    expect(limits.spentUsd(1000)).toBeCloseTo(0.004, 12);
+  });
+  test("all clients together have a limit too, for when every client is one address", () => {
+    const limits = new SuggestLimits(new Budget(), { perAll: 3 });
+    for (let i = 0; i < 3; i++) expect(limits.take(`c${i}`, 1000)).toBe("ok");
+    expect(limits.take("c9", 1000)).toBe("rate-limited");
+    expect(limits.take("c9", 1600)).toBe("ok");
+    expect(new SuggestLimits(new Budget()).perAll).toBe(60);
+  });
   test("the day's cap follows the freeze", () => {
     expect(new SuggestLimits(new Budget({ freezeAt: 10 })).dailyUsd(20)).toBeCloseTo(0.1, 12);
   });
@@ -124,11 +159,22 @@ describe("over HTTP", () => {
     const handle = handleWith(fake());
     for (let i = 0; i < 6; i++) await handle(post(Q, { "x-forwarded-for": "9.9.9.9" }));
     expect((await handle(post(Q, { "x-forwarded-for": "9.9.9.9" }))).status).toBe(429);
-    expect((await handle(post(Q, { "x-forwarded-for": "8.8.8.8" }))).status).toBe(200);
+    // a header the client wrote itself names no new client
+    expect((await handle(post(Q, { "x-forwarded-for": "8.8.8.8" }))).status).toBe(429);
   });
-  test("the client is the address the nearest proxy added, else the socket's", () => {
-    expect(clientOf(new Request("http://x", { headers: { "x-forwarded-for": "1.1.1.1, 2.2.2.2" } }))).toBe("2.2.2.2");
-    expect(clientOf(new Request("http://x"), { requestIP: () => ({ address: "3.3.3.3" }) })).toBe("3.3.3.3");
+  test("the client is the socket's address; X-Forwarded-For counts only from a proxy the operator trusts", () => {
+    const from = (address: string) => ({ requestIP: () => ({ address }) });
+    const xff = new Request("http://x", { headers: { "x-forwarded-for": "1.1.1.1, 2.2.2.2" } });
+    expect(clientOf(xff, from("3.3.3.3"))).toBe("3.3.3.3");
+    expect(clientOf(xff, from("3.3.3.3"), ["10.0.0.1"])).toBe("3.3.3.3");
+    expect(clientOf(xff, from("10.0.0.1"), ["10.0.0.1"])).toBe("2.2.2.2");
+    expect(clientOf(new Request("http://x"), from("10.0.0.1"), ["10.0.0.1"])).toBe("10.0.0.1");
+    expect(clientOf(xff)).toBe("unknown");
     expect(clientOf(new Request("http://x"))).toBe("unknown");
+  });
+  test("TRUSTED_PROXIES is read from the config, unset by default", () => {
+    const env = { MOD_MODE: "tee", CHAIN_ID: "84532", RPCS: "https://sepolia.base.org", CORE: ADDR, GUARD_FACTORY: ADDR, USDC: ADDR, RELAYS: "wss://a.example" };
+    expect(configFrom(env).trustedProxies).toBeUndefined();
+    expect(configFrom({ ...env, TRUSTED_PROXIES: "10.0.0.1, 10.0.0.2" }).trustedProxies).toEqual(["10.0.0.1", "10.0.0.2"]);
   });
 });

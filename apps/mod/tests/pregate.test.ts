@@ -118,6 +118,17 @@ describe("the gate before the raise", () => {
     expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: false, error: "budget" });
     expect(t.calls).toBe(0);
   });
+  test("a burst of gates at once reserves all three reads of each before any is read", async () => {
+    // a cap of $0.1: $0.01 a day for suggestions and gates, five reserves, one gate of three
+    const t = fake([QUALITY]);
+    const limits = new SuggestLimits(new Budget(0.1), { perClient: 1000 });
+    const e = engineWith(t, { now: 1000 }, limits);
+    const out = await Promise.all(Array.from({ length: 6 }, (_, i) => e.pregate(JSON.stringify({ ...PUBLIC, question: `${PUBLIC.question} ${i}` }), `c${i}`, 1000)));
+    expect(out.filter((r) => r.ok).length).toBe(1);
+    expect(out.filter((r) => !r.ok && r.error === "budget").length).toBe(5);
+    expect(t.calls).toBe(3);
+    expect(limits.spentUsd(1000)).toBeLessThanOrEqual(0.01 + 1e-12);
+  });
   test("without a model, the keyword list, unlimited", async () => {
     const e = engineWith(null);
     for (let i = 0; i < 10; i++) expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: true, gate: "stub" } });

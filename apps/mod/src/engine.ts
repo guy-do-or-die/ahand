@@ -139,13 +139,14 @@ export function coreEngine(o: {
       const code = checkPublicRule(rule);
       if (!code.ok) return { ok: true, body: { ok: false, error: code.error } };
       const kept = cache.get(ruleText, hostNow());
-      // a model call is limited; a kept answer or the keyword list costs nothing
-      if (!kept && o.transport && !model.free) {
+      // a model call is limited and reserved before it goes; a kept answer or the keyword list costs nothing
+      const limited = !kept && o.transport !== null && !model.free;
+      if (limited) {
         const may = limits.take(client, now, GATE_READS);
         if (may !== "ok") return { ok: false, error: may };
       }
       const g = kept ?? (await gate(ruleText, rule));
-      if (!kept) limits.spend(g.charge, now);
+      if (limited) limits.spend(g.charge, now, GATE_READS);
       return { ok: true, body: g.ok ? { ok: true, gate: g.by } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) } };
     },
   };

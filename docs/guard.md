@@ -153,9 +153,13 @@ side asks the gate first: `POST /v1/gate` with the public rule's text exactly as
 and `POST /v1/rules` gives the same answer for the same public rule, with no second model call.
 
 Before the raise, `POST /v1/suggest` (`apps/mod/src/suggest.ts`) answers three to five checks for a
-question, one model call. It needs no signature, so it is limited to six calls a client in ten
-minutes and to a day's budget of a tenth of the mod's cap, which `POST /v1/gate` shares; without a
-model it answers 503. The raiser may keep, change or drop each one: the rule still goes through the
+question, one model call. It needs no signature, so it is limited to six calls a client and sixty
+in all in ten minutes and to a day's budget of a tenth of the mod's cap, which `POST /v1/gate`
+shares; each model call is reserved from that budget before it goes and settled at its cost after,
+so a burst at once cannot pass it. A client is the socket's address; `X-Forwarded-For` is read only
+from a proxy named in `TRUSTED_PROXIES`. In the enclave every request comes from Phala's gateway,
+which terminates TLS, copies the bytes and writes no such header, so there the six calls are one
+limit for everyone. Without a model it answers 503. The raiser may keep, change or drop each one: the rule still goes through the
 gate. Its prompt asks each check as something a good answer does, since a vague answer meets every
 "does not" check: at most one negative check, and only for what the request itself forbids, and at
 least one check that pins what the request names (the place, the date or time, the model, the

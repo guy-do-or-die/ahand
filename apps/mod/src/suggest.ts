@@ -63,22 +63,28 @@ export function parseSuggestion(content: string): string[] | null {
 }
 
 /**
- * The limits of POST /v1/suggest: at most `perClient` calls a client in `windowSec`, and a daily
- * budget of a tenth of the mod's cap, counted at least CALL_RESERVE_USD a call. Times are the host's
- * seconds: whoever moves that clock is the operator, who pays for the calls. At most `maxClients`
- * clients are remembered; the oldest go first.
+ * The limits of POST /v1/suggest and POST /v1/gate: at most `perClient` calls a client and
+ * `perAll` calls in all in `windowSec`, and a daily budget of a tenth of the mod's cap. `take`
+ * reserves CALL_RESERVE_USD for each model call it lets go before the call, so a burst of
+ * requests at once cannot pass the day's budget while none has been counted yet; `spend` settles
+ * the reserve against what the calls cost. Times are the host's seconds: whoever moves that clock
+ * is the operator, who pays for the calls. At most `maxClients` clients are remembered; the
+ * oldest go first.
  */
 export class SuggestLimits {
   private readonly clients = new Map<string, number[]>();
+  private all: number[] = [];
   private day = { total: 0, start: 0 };
   readonly perClient: number;
+  readonly perAll: number;
   readonly windowSec: number;
   readonly maxClients: number;
   constructor(
     private readonly budget: Pick<Budget, "capAt">,
-    o: { perClient?: number; windowSec?: number; maxClients?: number } = {},
+    o: { perClient?: number; perAll?: number; windowSec?: number; maxClients?: number } = {},
   ) {
     this.perClient = o.perClient ?? 6;
+    this.perAll = o.perAll ?? 60;
     this.windowSec = o.windowSec ?? 600;
     this.maxClients = o.maxClients ?? 10_000;
   }
@@ -88,27 +94,45 @@ export class SuggestLimits {
     return this.budget.capAt(now) / 10;
   }
 
+  /** Spent and reserved today. */
+  spentUsd(now: number): number {
+    this.rollDay(now);
+    return this.day.total;
+  }
+
+  private rollDay(now: number): void {
+    if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
+  }
+
   /**
-   * Counts one request for `client` if it may go: "rate-limited" past the client's limit, "budget"
-   * when the day's budget has no room for `calls` model calls (the gate makes three).
+   * Counts one request for `client` if it may go and reserves `calls` model calls (the gate makes
+   * three): "rate-limited" past the client's limit or everyone's, "budget" when the day's budget
+   * has no room for the reserve. Settle with `spend(cost, now, calls)`.
    */
   take(client: string, now: number, calls = 1): "ok" | "rate-limited" | "budget" {
-    if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
+    this.rollDay(now);
     const recent = (this.clients.get(client) ?? []).filter((t) => now - t < this.windowSec);
-    if (recent.length >= this.perClient) {
-      this.clients.set(client, recent);
+    this.all = this.all.filter((t) => now - t < this.windowSec);
+    if (recent.length >= this.perClient || this.all.length >= this.perAll) {
+      // only a client already remembered is kept, so a flood refused by the global limit grows nothing
+      if (recent.length > 0) this.clients.set(client, recent);
+      else this.clients.delete(client);
       return "rate-limited";
     }
-    if (this.day.total + calls * CALL_RESERVE_USD > this.dailyUsd(now)) return "budget";
+    const reserve = calls * CALL_RESERVE_USD;
+    if (this.day.total + reserve > this.dailyUsd(now) + 1e-12) return "budget";
+    this.day.total += reserve;
+    this.all.push(now);
     this.clients.delete(client);
     this.clients.set(client, [...recent, now]);
     while (this.clients.size > this.maxClients) this.clients.delete(this.clients.keys().next().value!);
     return "ok";
   }
 
-  spend(usd: number, now: number): void {
-    if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
-    this.day.total += Math.max(usd, CALL_RESERVE_USD);
+  /** Settles a request `take` let go: what its calls cost (`charge`, each at least the reserve) in place of the `calls` reserved. */
+  spend(charge: number, now: number, calls = 1): void {
+    this.rollDay(now);
+    this.day.total = Math.max(0, this.day.total + charge - calls * CALL_RESERVE_USD);
   }
 
   /** How many clients are remembered (tests). */

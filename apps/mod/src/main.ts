@@ -96,6 +96,12 @@ export interface Config {
   /** Step C5a: Ethereum mainnet RPCs, read only, for a rule that names a person by ENS name. */
   mainnet?: string[];
   revealAfter: RevealAfter;
+  /**
+   * TRUSTED_PROXIES: the socket addresses of proxies that write X-Forwarded-For themselves. Only a
+   * request from one of them is keyed by that header's last address; any other by its socket.
+   * Phala's gateway is none: it proxies TCP after TLS and writes no header (http.ts `clientOf`).
+   */
+  trustedProxies?: string[];
 }
 
 /** REVEAL_AFTER: unset or "safe", or a whole number of blocks from 1 up; anything else stops the start. */
@@ -140,6 +146,7 @@ export function configFrom(env: Record<string, string | undefined>): Config {
     port: Number(env.PORT ?? "8080"),
     ...(env.MAINNET_RPC ? { mainnet: env.MAINNET_RPC.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
     revealAfter: revealAfterEnv(env.REVEAL_AFTER),
+    ...(env.TRUSTED_PROXIES ? { trustedProxies: env.TRUSTED_PROXIES.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
   };
 }
 

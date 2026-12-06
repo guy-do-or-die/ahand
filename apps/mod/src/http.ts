@@ -320,14 +320,21 @@ async function precheck(mod: Mod, req: Request): Promise<Response> {
 const SUGGEST_STATUS: Record<SuggestError, number> = { "bad-request": 400, instruction: 422, "rate-limited": 429, "no-model": 503, budget: 503, model: 503 };
 
 /**
- * Who asks, for the per-client limit: the last address a proxy in front added to x-forwarded-for
- * (the gateway's own record), else the socket's. Behind no proxy a client can name itself there, so
- * the limit that holds whatever a client says is the day's budget.
+ * Who asks, for the per-client limit: the socket's address, or, when the socket is a proxy the
+ * operator named in TRUSTED_PROXIES, the last address that proxy added to X-Forwarded-For. A header
+ * from anyone else is the client's own word and is not read, so a client cannot name itself anew
+ * on each call. In the enclave the socket is Phala's gateway for every client: the gateway
+ * terminates TLS and copies the bytes, and writes no X-Forwarded-For (dstack gateway
+ * `proxy/tls_terminate.rs`), so the per-client limit there is one limit for all, beside the
+ * global one and the day's budget (suggest.ts `SuggestLimits`).
  */
-export function clientOf(req: Request, server?: { requestIP(req: Request): { address: string } | null }): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const last = forwarded?.split(",").map((x) => x.trim()).filter(Boolean).at(-1);
-  return (last ?? server?.requestIP(req)?.address ?? "unknown").slice(0, 64);
+export function clientOf(req: Request, server?: { requestIP(req: Request): { address: string } | null }, trusted: readonly string[] = []): string {
+  const socket = server?.requestIP(req)?.address;
+  if (socket !== undefined && trusted.includes(socket)) {
+    const last = req.headers.get("x-forwarded-for")?.split(",").map((x) => x.trim()).filter(Boolean).at(-1);
+    if (last) return last.slice(0, 64);
+  }
+  return (socket ?? "unknown").slice(0, 64);
 }
 
 /** POST /v1/suggest: unsigned refusals, a signed list of checks. */
@@ -365,8 +372,8 @@ export function route(mod: Mod): (req: Request, server?: Server) => Promise<Resp
         return await ok(mod, req, await pick(mod, r));
       }
       if (req.method === "POST" && p === "/v1/precheck") return await precheck(mod, req);
-      if (req.method === "POST" && p === "/v1/suggest") return await suggest(mod, req, clientOf(req, server));
-      if (req.method === "POST" && p === "/v1/gate") return await pregate(mod, req, clientOf(req, server));
+      if (req.method === "POST" && p === "/v1/suggest") return await suggest(mod, req, clientOf(req, server, mod.config.trustedProxies));
+      if (req.method === "POST" && p === "/v1/gate") return await pregate(mod, req, clientOf(req, server, mod.config.trustedProxies));
       let m = /^\/v1\/hands\/([0-9]{1,12})\/([0-9]{1,78})(\/cards)?$/.exec(p);
       if (m && req.method === "GET") {
         const chainId = Number(m[1]);
