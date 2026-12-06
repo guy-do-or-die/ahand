@@ -87,6 +87,9 @@ export function mine(mod: Mod, req: Request, url: URL, chainId: number, handId: 
   const notFound = { status: 404, error: "not-found" } as const;
   const h = mod.served(chainId, handId);
   if (!h || h.erased) return notFound;
+  // A Hand with a control question shows no writer their card: whether a card exists or what it
+  // says would tell a guesser, one fresh key per guess, whether the hidden fact was right.
+  if (h.rule.slots.length > 0) return notFound;
   const key = give.toLowerCase();
   const helpers = helpersOf(h);
   const live = h.answers.get(key);

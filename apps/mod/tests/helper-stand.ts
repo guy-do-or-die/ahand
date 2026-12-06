@@ -44,7 +44,8 @@ export const BASE = "https://mod.example";
 
 export type Chat = ReturnType<typeof newChatKey>;
 
-export async function stand() {
+export async function stand(opts: { facts?: boolean } = {}) {
+  const withFacts = opts.facts ?? true;
   const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
   const owner = privateKeyToAccount(generatePrivateKey());
   const seed = newSeed();
@@ -61,14 +62,14 @@ export async function stand() {
     v: 2,
     question: "Looking for Aigerim, my neighbour on Abay street in Almaty",
     checks: [{ id: "c1", text: "Says how to reach Aigerim" }, { id: "c2", text: "Agrees with the years on Abay street" }],
-    slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }],
+    slots: withFacts ? [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }] : [],
     reveal: keys.n,
     deadline: 2_000,
-    autoAward: true,
+    autoAward: withFacts,
   };
   const h: ServedHand = {
     chainId: CHAIN, handId: 7n, guard, owner: owner.address,
-    terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
+    terms: { mod: keys.k.address, deadline: 2_000, autoAward: withFacts, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
     publicRule: publicOf(rule),
     gate: "model",
     engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
