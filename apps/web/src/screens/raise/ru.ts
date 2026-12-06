@@ -164,7 +164,7 @@ const ru: Record<keyof typeof en, string> = {
   "raise.mod.auto.off": "Спасибо никто не получит",
   "raise.mod.award.needsFact": "Сам модератор говорит спасибо, только если есть контрольный вопрос.",
   "raise.mod.tooLong": "Заголовок и подробности слишком длинные для модератора.",
-  "raise.mod.checks.none": "Напишите хотя бы одну проверку.",
+  "raise.mod.checks.none": "Напишите хотя бы две проверки.",
   "raise.mod.checks.tooLong": "Проверка — одно предложение, не длиннее 160 знаков.",
   "raise.mod.checks.same": "Эта проверка повторяет другую.",
   "raise.mod.fact.fill": "Заполните вопрос и ответ или уберите его.",

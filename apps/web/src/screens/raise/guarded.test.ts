@@ -51,7 +51,7 @@ const R = `0x${"ab".repeat(32)}` as Hex;
 const QUESTION = "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty";
 const form = (over: Partial<RuleForm> = {}): RuleForm => ({
   question: QUESTION,
-  checks: ["Says how to reach her or someone close to her"],
+  checks: ["Says how to reach her or someone close to her", "Fits the years the request states"],
   contact: true,
   facts: [{ label: "What was her dog called?", kind: "name", value: "Baitik" }],
   deadline: 1_900_000_000,
@@ -65,7 +65,7 @@ describe("the rule", () => {
   });
 
   test("every rule the piece can build passes the mod's own check, its public part the mod's to the byte", () => {
-    const checkSets = [["Says how to reach her"], ["Says how to reach her", "Names a place to buy the exact panel OR a monitor to rent in December"], ["a", "b", "c", "d", "e"].map((x) => `Check ${x} holds`)];
+    const checkSets = [["Says how to reach her", "Fits the years the request states"], ["Says how to reach her", "Names a place to buy the exact panel OR a monitor to rent in December"], ["a", "b", "c", "d", "e"].map((x) => `Check ${x} holds`)];
     const factSets = [[], [{ label: "What was the dog called?", kind: "name" as const, value: "Zhuldyz" }], [{ label: "Which flat number was hers?", kind: "number" as const, value: "47" }, { label: "Our teacher's word for us?", kind: "word" as const, value: "Sabina Abenova" }]];
     for (const checks of checkSets)
       for (const facts of factSets)
@@ -95,6 +95,7 @@ describe("the rule", () => {
     expect(ruleProblem(form({ question: "x".repeat(1025) }))).toEqual({ id: "raise.mod.tooLong", item: "question" });
     expect(ruleProblem(form({ checks: [] }))).toEqual({ id: "raise.mod.checks.none" });
     expect(ruleProblem(form({ checks: ["  ", ""] }))).toEqual({ id: "raise.mod.checks.none" });
+    expect(ruleProblem(form({ checks: ["Names a shop in Astana that has the panel"] }))).toEqual({ id: "raise.mod.checks.none" });
     expect(ruleProblem(form({ checks: ["ok check", "x".repeat(161)] }))).toEqual({ id: "raise.mod.checks.tooLong", item: "c2" });
     expect(ruleProblem(form({ checks: ["Says how", "says  HOW"] }))).toEqual({ id: "raise.mod.checks.same", item: "c2" });
     expect(ruleProblem(form({ checks: ["1", "2", "3", "4", "5", "6"].map((n) => `check ${n}`) }))).toEqual({ id: "raise.mod.checks.tooLong", item: "c5" });

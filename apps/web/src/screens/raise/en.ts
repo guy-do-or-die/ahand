@@ -175,7 +175,7 @@ const en = {
   "raise.mod.auto.off": "Nobody is thanked",
   "raise.mod.award.needsFact": "The mod says thanks by itself only with a control question.",
   "raise.mod.tooLong": "The title and the details are too long for the mod.",
-  "raise.mod.checks.none": "Write at least one check.",
+  "raise.mod.checks.none": "Write at least two checks.",
   "raise.mod.checks.tooLong": "A check is one sentence of up to 160 characters.",
   "raise.mod.checks.same": "This check repeats another.",
   "raise.mod.fact.fill": "Fill in the question and its answer, or remove it.",

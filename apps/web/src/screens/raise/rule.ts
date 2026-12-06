@@ -147,7 +147,7 @@ export function ruleProblem(form: Pick<RuleForm, "question" | "checks" | "facts"
   if (!question) return { id: "raise.swipe.needTitle" };
   if (new TextEncoder().encode(question).length > MAX_QUESTION_BYTES) return { id: "raise.mod.tooLong", item: "question" };
   const checks = checksOf(form.checks);
-  if (checks.length === 0) return { id: "raise.mod.checks.none" };
+  if (checks.length < 2) return { id: "raise.mod.checks.none" };
   const seen = new Set<string>();
   for (const [i, check] of checks.entries()) {
     const item = `c${i + 1}` as CheckId;
