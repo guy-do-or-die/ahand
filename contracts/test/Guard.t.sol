@@ -511,21 +511,22 @@ abstract contract GuardBase is Test {
         guard.thankPicked(id, shakes, sg, CARDS, sig);
     }
 
-    /// One Dollar Audit 1291, finding 1: a Give that pays the guard itself is not refused, and anyone's
-    /// sweep then hands the reward to the owner before the expiry.
-    function test_oda1291_1_aGiveThatPaysTheGuardReachesTheOwner_open() public {
+    /// One Dollar Audit 1291, finding 1: a Give that pays the guard itself would reach the owner by
+    /// anyone's sweep, so it is refused as a Give that pays the owner is, on a Pick and on an Award.
+    function test_oda1291_1_aGiveThatPaysTheGuardIsRefused() public {
         uint256 id = _raise();
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _giveFrom(id, shakes, GIVER_PK, address(guard));
-        uint256 before = IERC20(usdc).balanceOf(owner);
-        uint256 share = REWARD - REWARD / 10;
+        bytes32 giveHash = _giveHash(id, sg);
 
-        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS));
-        assertEq(IERC20(usdc).balanceOf(address(guard)), share);
-        vm.prank(relayer);
-        guard.sweep(usdc);
-        assertEq(IERC20(usdc).balanceOf(owner), before + share);
-        assertGt(expiry, block.timestamp);
+        bytes memory pickSig = _pick(OWNER_PK, address(guard), id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.OwnerGive.selector);
+        guard.thankPicked(id, shakes, sg, CARDS, pickSig);
+
+        vm.warp(deadline);
+        bytes memory awardSig = _award(K_PK, id, giveHash, CARDS);
+        vm.expectRevert(IAHandGuard.OwnerGive.selector);
+        guard.award(id, shakes, sg, CARDS, awardSig);
     }
 
     /// One Dollar Audit 1291, finding 5: once anyone has refunded the Hand in Core, the guard's refund

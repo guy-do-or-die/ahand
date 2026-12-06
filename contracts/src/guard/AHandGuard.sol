@@ -131,7 +131,8 @@ contract AHandGuard is IAHandGuard, EIP712 {
     }
 
     /// @dev Core's hash of the Give, after the hygiene checks: neither the owner nor the
-    ///      mod signs the Give, and the owner is not its payee.
+    ///      mod signs the Give, and neither the owner nor this guard, whose money anyone may
+    ///      sweep to the owner, is its payee.
     function _checkGive(
         uint256 handId,
         SignedShake[] calldata shakes,
@@ -140,7 +141,7 @@ contract AHandGuard is IAHandGuard, EIP712 {
     ) private view returns (bytes32) {
         Give calldata g = give.give;
         address o = owner;
-        if (g.signer == o || g.signer == mod || g.payee == o) revert OwnerGive();
+        if (g.signer == o || g.signer == mod || g.payee == o || g.payee == address(this)) revert OwnerGive();
         return core.checkGive(handId, shakes, give);
     }
 
