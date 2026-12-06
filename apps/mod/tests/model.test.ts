@@ -151,7 +151,8 @@ describe("model specs", () => {
   test("gpt-oss-120b is sent low effort for an answer and a suggestion, medium for the gate", async () => {
     const by = await bodiesOf(MODELS.gptOss120b);
     expect(by.observation!.map((b) => b.reasoning_effort)).toEqual(["low", "low", "low"]);
-    expect(by.suggest!.map((b) => b.reasoning_effort)).toEqual(["low"]);
+    // the fake's reply is no suggestion, so it is asked twice
+    expect(by.suggest!.map((b) => b.reasoning_effort)).toEqual(["low", "low"]);
     expect(by.gate!.map((b) => b.reasoning_effort)).toEqual(["medium", "medium", "medium"]);
   });
   test("the known models by their gateway id; any other is none", () => {

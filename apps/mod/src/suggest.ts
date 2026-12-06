@@ -1,4 +1,5 @@
-// POST /v1/suggest: the checks the mod suggests for a question before the raise, one model call. It
+// POST /v1/suggest: the checks the mod suggests for a question before the raise, one model call, and
+// a second when the first leaves fewer than three checks a rule can take. It
 // is unauthenticated, so each client is limited, and the calls have their own daily budget, a tenth
 // of the mod's cap, apart from the answers' budget. The raiser may take, change or drop each check;
 // the rule they raise with still goes through the code checks and the probe gate.
@@ -15,17 +16,26 @@ import { canon } from "./sieve.ts";
  * refused most honest answers (a change since the request, an alternative, a caveat, an answer in
  * another language). The part on negative and pinning checks comes from a held-out set, where over a
  * third of the checks kept were "does not …", which a vague answer meets, and answers about another
- * district, day or model met every check.
+ * district, day or model met every check. In a second held-out set, checks over 160 characters left
+ * some requests with fewer than three (parseSuggestion drops them), and a time restated in English
+ * from the request's own language came out wrong, so a strict judge refused excellent answers on it:
+ * hence 120 characters, and the request's specifics quoted in its own words.
  */
 export const SUGGEST_PROMPT =
-  'You help a person who asked strangers for help write the checks an arbiter will run on each answer before the person pays for it. The person sees only the results of the checks, never the answer, until they pay. Write 3 to 5 checks. Each check is one short sentence that an answer either meets or does not, about whether the answer is useful for THIS request: specific, actionable, matching the stated constraints. When the request allows alternatives (buy OR rent), write one check that accepts either. Never a check whose result would reveal the content of the answer (no check naming a shop, street, price or person that the request does not name). Write each check as something a good answer does, not something it avoids: a vague answer meets every "does not" check. At least one check must pin the key specifics the request names (the exact place, the date or time, the model or part number, the person or thing), so that an answer about another district, day, model or person fails it. At most one check may be negative, and only when the request itself forbids something: it forbids only that, in the request\'s own terms. Reply as JSON {"checks":[...]}. A good answer can take different forms: \'that\'s me\', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes.';
+  'You help a person who asked strangers for help write the checks an arbiter will run on each answer before the person pays for it. The person sees only the results of the checks, never the answer, until they pay. Write 3 to 5 checks. Each check is one short sentence of at most 120 characters that an answer either meets or does not, about whether the answer is useful for THIS request: specific, actionable, matching the stated constraints. When the request allows alternatives (buy OR rent), write one check that accepts either. Never a check whose result would reveal the content of the answer (no check naming a shop, street, price or person that the request does not name). Write each check as something a good answer does, not something it avoids: a vague answer meets every "does not" check. At least one check must pin the key specifics the request names (the exact place, the date or time, the model or part number, the person or thing), so that an answer about another district, day, model or person fails it. When a check names the request\'s specifics (names, numbers, days, times, places), quote them exactly as the request writes them, in its own words and language, never translated, converted or reworded: if the request says "el martes por la tarde", the check says "el martes por la tarde", not "Tuesday at 3 pm". At most one check may be negative, and only when the request itself forbids something: it forbids only that, in the request\'s own terms. Reply as JSON {"checks":[...]}. A good answer can take different forms: \'that\'s me\', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes.';
+
+/** The most characters the prompt asks of a check: under the rule's 160, so a check a little over it still stands. */
+export const SUGGEST_CHECK_CHARS = 120;
+
+/** Added to the prompt when the first reply left fewer than MIN_SUGGESTED checks a rule can take. */
+export const SUGGEST_RETRY_NOTE = `Your last reply left fewer than 3 usable checks: a check over 160 characters is dropped. Write 3 to 5 checks again, each one short sentence of at most ${SUGGEST_CHECK_CHARS} characters.`;
 
 export const MIN_SUGGESTED = 3;
 
-/** The messages for one suggestion: the request between boundary lines. */
-export function suggestMessages(question: string, boundary = randomBytes(8).toString("hex")): ChatMessage[] {
+/** The messages for one suggestion: the request between boundary lines; `retry` adds SUGGEST_RETRY_NOTE to the prompt. */
+export function suggestMessages(question: string, boundary = randomBytes(8).toString("hex"), retry = false): ChatMessage[] {
   return [
-    { role: "system", content: SUGGEST_PROMPT },
+    { role: "system", content: retry ? `${SUGGEST_PROMPT}\n\n${SUGGEST_RETRY_NOTE}` : SUGGEST_PROMPT },
     { role: "user", content: [`----- request ${boundary} begins -----`, question.split(boundary).join(""), `----- request ${boundary} ends -----`].join("\n") },
   ];
 }
@@ -129,6 +139,18 @@ export class SuggestLimits {
     return "ok";
   }
 
+  /**
+   * Reserves `calls` more model calls for a request `take` already let go (a second ask of the
+   * model), within the day's budget only: the client's and everyone's counts stay as they are.
+   */
+  extend(now: number, calls = 1): boolean {
+    this.rollDay(now);
+    const reserve = calls * CALL_RESERVE_USD;
+    if (this.day.total + reserve > this.dailyUsd(now) + 1e-12) return false;
+    this.day.total += reserve;
+    return true;
+  }
+
   /** Settles a request `take` let go: what its calls cost (`charge`, each at least the reserve) in place of the `calls` reserved. */
   spend(charge: number, now: number, calls = 1): void {
     this.rollDay(now);
@@ -159,17 +181,28 @@ export async function suggestChecks(o: {
   if (askerTextHasInstructions(q)) return { ok: false, error: "instruction" };
   const may = o.limits.take(o.client, o.now);
   if (may !== "ok") return { ok: false, error: may };
-  const r = await callModel({
-    transport: o.transport,
-    model: o.model,
-    kind: "suggest",
-    messages: suggestMessages(q.trim()),
-    schema: suggestSchema(),
-    parse: parseSuggestion,
-    seed: 7,
-    maxTokens: 2000,
-    ...(o.extra ? { extra: o.extra } : {}),
-  });
-  o.limits.spend(r.charge, o.now);
+  const ask = (retry: boolean) =>
+    callModel({
+      transport: o.transport!,
+      model: o.model,
+      kind: "suggest",
+      messages: suggestMessages(q.trim(), undefined, retry),
+      schema: suggestSchema(),
+      parse: parseSuggestion,
+      seed: 7,
+      maxTokens: 2000,
+      ...(o.extra ? { extra: o.extra } : {}),
+    });
+  let r = await ask(false);
+  let calls = 1;
+  let charge = r.charge;
+  // a reply that left fewer than three checks (most often too long) is asked once more, with a note,
+  // when the day's budget has room; a model that did not answer is not
+  if (r.value === "E_MODEL_OUTPUT" && o.limits.extend(o.now)) {
+    r = await ask(true);
+    calls = 2;
+    charge += r.charge;
+  }
+  o.limits.spend(charge, o.now, calls);
   return typeof r.value === "string" ? { ok: false, error: "model" } : { ok: true, checks: r.value };
 }
