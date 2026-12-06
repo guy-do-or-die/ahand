@@ -259,30 +259,28 @@ export class Director {
     await new Promise((r) => setTimeout(r, ms / this.options.speed));
   }
 
-  /** Each page's caption and when it fades (ms since the epoch; Infinity: it stays). */
-  private readonly shown = new Map<Page, { text: string; until: number }>();
+  /**
+   * Each page's caption, when it fades (ms since the epoch; Infinity: it stays), and whether a
+   * navigation already gave it its time afresh.
+   */
+  private readonly shown = new Map<Page, { text: string; until: number; again: boolean }>();
   private readonly dimmed = new Map<Page, boolean>();
   private readonly kept = new Set<Page>();
 
-  /** When each page's last navigation left the old document. */
-  private readonly loading = new Map<Page, number>();
-
   /**
    * A page's overlay is drawn afresh on every navigation: give it back its veil, and its caption
-   * for the time it has left, plus the time the page was loading (a caption is not read on a page
-   * that is not drawn yet).
+   * if it had not faded yet. The browser holds the old page's picture while the new one loads, so
+   * the caption was barely read there: the first navigation gives it its full time again.
    */
   private keep(p: Page): void {
     if (this.kept.has(p)) return;
     this.kept.add(p);
-    p.on("request", (r) => {
-      if (r.isNavigationRequest() && r.frame() === p.mainFrame()) this.loading.set(p, Date.now());
-    });
     p.on("domcontentloaded", () => {
       const shown = this.shown.get(p);
-      const gone = this.loading.get(p);
-      this.loading.delete(p);
-      if (shown && gone !== undefined && shown.until !== Infinity && shown.until > gone) shown.until += Math.min(Date.now() - gone, CAPTION_MS);
+      if (shown && shown.until > Date.now() && shown.until !== Infinity && !shown.again) {
+        shown.until = Date.now() + CAPTION_MS;
+        shown.again = true;
+      }
       const left = shown ? shown.until - Date.now() : 0;
       if (shown && left > 0) void showCaption(p, shown.text, left === Infinity ? 0 : left);
       if (this.dimmed.get(p)) void showDim(p, true, true);
@@ -291,8 +289,8 @@ export class Director {
 
   /**
    * Shows a caption on these pages for `hold` ms, then fades it (0: it stays), so it does not hide
-   * the controls the step goes on to press; a navigation in the meantime gets it back for the time
-   * it has left. An empty text takes it away.
+   * the controls the step goes on to press; a navigation in the meantime gets it back (the first
+   * one for its full time, see keep). An empty text takes it away.
    */
   async caption(pages: Page[], text: string, hold = CAPTION_MS): Promise<void> {
     if (!this.options.on) return;
@@ -300,7 +298,7 @@ export class Director {
     await Promise.all(
       pages.map((p) => {
         this.keep(p);
-        this.shown.set(p, { text, until });
+        this.shown.set(p, { text, until, again: false });
         return showCaption(p, text, hold);
       }),
     );
