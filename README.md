@@ -23,6 +23,21 @@ Track: Continuity, with no partner prize.
 - **Live:** <https://am.ahand.in> (`/raise` with the Mod piece, the helper's `/give`, the raiser's `/g/`).
   How it works and what it can't promise: [docs/guard.md](docs/guard.md).
 
+**What to judge.** Only the mod and what it needs are this submission; Core, Tip, Signals and the
+plain app are older (see "Before and during the weekend" below).
+
+| Piece | Where |
+|---|---|
+| The mod: sealed inbox, checks, cards, Award, reveal | [`apps/mod/src`](apps/mod/src) (`engine.ts`, `gate.ts`, `cards.ts`, `award.ts`), image in [`apps/mod/compose.yml`](apps/mod/compose.yml) |
+| The guard contract, one clone per guarded Hand | [`contracts/src/guard`](contracts/src/guard) |
+| Attestation the site checks before sealing | [`packages/sdk/src/quote.ts`](packages/sdk/src/quote.ts), [`apps/mod/scripts/measure.ts`](apps/mod/scripts/measure.ts) |
+| The screens: raise with the Mod switch, give, the raiser's cards | [`apps/web/src/screens/raise`](apps/web/src/screens/raise), [`give`](apps/web/src/screens/give), [`guarded`](apps/web/src/screens/guarded) |
+| The measurement | [`tests/mod-eval`](tests/mod-eval), results in [EVAL.md](docs/hackathon/EVAL.md) |
+
+**Try it.** Answer [Hand 8, a lost dog in Lisbon](https://am.ahand.in/8?d=AwHoAgkGYXV0aG9yAAAAAAAAAAAAAAAA5aFx6kILsonotiiXElvQdJL0TrEFZ3VhcmQAAAAAAAAAAAAAAADQJruR8aeMxCv_fc6mj-LOicrVBQhpbmJveC5uMX2opAQFIBiJ5-yj5vv_9Z5E4FD95J5K2gnbYdK90bpcA21vZKyZKvwT3ZV6MF5-ViV7z9AeZf4uiZlNv1udWSY80StUBm1vZC5rMQAAAAAAAAAAAAAAAAS7kZozghWbMF-rvmobVpgNfVNICXJldmVhbC5uMQHtO95QUO_-5jjCrndTZvjeQc2krwzmI0hhRcvW_FXuCXJ1bGUuaGFzaHxi55KDjHBUVKsO1Qf4tU0OMxNzPegOINS7KnPyERLxC3J1bGUucHVibGljapyFL7WBSxGiwZ6GqHNHQeh_qPCRO5yTBTL8OfENaVoFdGl0bGXGZDORNn9SOaTbY5AX5ism2TLUk81sPl4uIu7dAHVuiALNAUxvc3QgZG9nIGluIEJlbMOpbSwgTGlzYm9uOiBCcnVubywgZ2luZ2VyLCBibHVlIGNvbGxhcgoKQnJ1bm8gcmFuIG9mZiBvbiBTYXR1cmRheSBldmVuaW5nIGluIHRoZSBwYXJrIGJ5IHRoZSByaXZlciBpbiBCZWzDqW0uIEEgZ2luZ2VyIG1peGVkLWJyZWVkLCBtZWRpdW0gc2l6ZSwgd2l0aCBhIGJsdWUgY29sbGFyLiAkMSB0byB3aG9ldmVyIGZpbmRzIGhpbS4C2QV7InYiOjIsInF1ZXN0aW9uIjoiTG9zdCBkb2cgaW4gQmVsw6ltLCBMaXNib246IEJydW5vLCBnaW5nZXIsIGJsdWUgY29sbGFyXG5cbkJydW5vIHJhbiBvZmYgb24gU2F0dXJkYXkgZXZlbmluZyBpbiB0aGUgcGFyayBieSB0aGUgcml2ZXIgaW4gQmVsw6ltLiBBIGdpbmdlciBtaXhlZC1icmVlZCwgbWVkaXVtIHNpemUsIHdpdGggYSBibHVlIGNvbGxhci4gJDEgdG8gd2hvZXZlciBmaW5kcyBoaW0uIiwiY2hlY2tzIjpbeyJpZCI6ImMxIiwidGV4dCI6IkdpdmVzIGEgd2F5IHRvIHJlYWNoIHRoZW0ifSx7ImlkIjoiYzIiLCJ0ZXh0IjoiVGhlIGFuc3dlciBwcm92aWRlcyBpbmZvcm1hdGlvbiBhYm91dCBhIGdpbmdlciBkb2cgd2l0aCBhIGJsdWUgY29sbGFyIG5hbWVkIFwiQnJ1bm9cIi4ifSx7ImlkIjoiYzMiLCJ0ZXh0IjoiVGhlIGFuc3dlciByZWZlcnMgdG8gdGhlIGFyZWEgb2YgXCJCZWzDqW0sIExpc2JvblwiIG9yIHRoZSBcInBhcmsgYnkgdGhlIHJpdmVyIGluIEJlbMOpbVwiLiJ9LHsiaWQiOiJjNCIsInRleHQiOiJUaGUgYW5zd2VyIHByb3ZpZGVzIGEgbGVhZCwgYSBzaWdodGluZywgb3IgYSBtZXRob2QgdG8gcmVjb3ZlciB0aGUgZG9nLiJ9XSwiY29udGFjdCI6ZmFsc2UsInNsb3RzIjpbeyJpZCI6ImgxIiwibGFiZWwiOiJXaGF0IGlzIHdyaXR0ZW4gb24gaGlzIHRhZz8iLCJraW5kIjoid29yZCJ9XSwiZGVhZGxpbmUiOjE3OTcxNzQyMDIsImF1dG9Bd2FyZCI6dHJ1ZX0#ELSUBQgBpqzlgsB0aE4p6uDMXGvn69dQLZKiBDyeNAd05K2gKGTeys_CgUvkHxPHHRQ5QTwQARLzwJdZLFm4fxcF15BRnr_d-mTmFqRmJ_EJ8TzcnwphVJFoZGsG_VAbADo4WkUbUuDjp4zG) on the live site
+(log in, write an answer, the mod checks it), or raise your own guarded Hand at <https://am.ahand.in/raise>
+with the Mod switch on (a raise needs test USDC from <https://faucet.circle.com>, Base Sepolia).
+
 ## Where it runs (Base Sepolia, chain 84532)
 
 | What | Address |
@@ -46,7 +61,7 @@ confidential inference; the site pins the factory, the mod's origin and J_id in 
 scammer's failed the control question. The raiser's Thank, relayed by the mod from J_id, is
 [`0x29097ac9…a4bda9`](https://base-sepolia.blockscout.com/tx/0x29097ac9ce859bfce45b1b0e614edcd7573ec733c882b9c9afbfeba4c7a4bda9):
 the guard's `Thanked`, Core's `Thanked` and `Paid`, the helper's share and the mod's 1%; the words
-revealed after it matched the fingerprint Core holds. Hand 8 stays open for a week for anyone to answer.
+revealed after it matched the fingerprint Core holds. Hand 8 (above) stays open for a week for anyone to answer.
 
 ## Check it yourself
 
