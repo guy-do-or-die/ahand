@@ -613,6 +613,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await type(ctx, lines.last(), check);
       }
       if (action.contact) await page.getByTestId(TID.raise.modContact).check();
+      if (action.seeksPerson) await page.getByTestId(TID.raise.modSeeks).check();
       for (const [index, fact] of action.facts.entries()) {
         await press(ctx, page.getByTestId(TID.raise.modFactAdd));
         const row = page.locator(`[data-testid="${TID.raise.modFact}"][data-index="${index}"]`);

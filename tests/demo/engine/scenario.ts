@@ -210,8 +210,9 @@ export type Action =
    * A Hand with a mod, raised on /raise with its Mod piece on, by the acting persona's test
    * account through its guard clone, after the slot's mod is started (infra/stand/mod.ts). The
    * checks are the mod's suggestions when `suggest` is set, then `checks` added as lines; each fact
-   * is the raiser's own question, its kind and its answer. Its live link is named `as`, the
-   * raiser's page (`/g/…#r=…&d=…`) `<as>-asker`; the persona then opens that page.
+   * is the raiser's own question, its kind and its answer. `seeksPerson` ticks "I am looking for a
+   * person" (off: the mod's own reading of the request). Its live link is named `as`, the raiser's
+   * page (`/g/…#r=…&d=…`) `<as>-asker`; the persona then opens that page.
    */
   | {
       do: "raise-guarded";
@@ -223,6 +224,7 @@ export type Action =
       checks?: string[];
       checksRu?: string[];
       contact?: boolean;
+      seeksPerson?: boolean;
       facts: { label: string; labelRu?: string; kind: "name" | "number" | "word"; value: string }[];
       autoAward?: boolean;
       reward?: string;
