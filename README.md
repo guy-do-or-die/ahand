@@ -50,8 +50,8 @@ Everything is on Base Sepolia (chain 84532), the test network aHand already live
 | Core, the Core this tree builds | `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` |
 | Tip, over that Core | `0xe12Cc0ced85226da8b88d1045d6b21474ab688d6` |
 | Signals, over that Core (owner `0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434`) | `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A` |
-| The guard factory, with no name reader | `0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501` |
-| The guard's implementation, which every clone copies | `0x149f51AdF0b5ceae24D4c848338f799514032Ad7` |
+| The guard factory, with one thank and no name reader | `0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1` |
+| The guard's implementation, which every clone copies | `0x53727bb5A0b7ed66c76b6f3AC4C36BABf8f5b89a` |
 | USDC, Circle's test USDC | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
 | J_id, the mod's gas key | `0xe582c074684e29Eae0cC5c6Be7EBD7502D92a204` |
 
@@ -88,8 +88,8 @@ The records: [`84532.json`](contracts/deployments/84532.json),
    [Core](https://repo.sourcify.dev/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7),
    [Tip](https://repo.sourcify.dev/84532/0xe12Cc0ced85226da8b88d1045d6b21474ab688d6),
    [Signals](https://repo.sourcify.dev/84532/0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A),
-   [the guard factory](https://repo.sourcify.dev/84532/0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501),
-   [the guard's implementation](https://repo.sourcify.dev/84532/0x149f51AdF0b5ceae24D4c848338f799514032Ad7).
+   [the guard factory](https://repo.sourcify.dev/84532/0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1),
+   [the guard's implementation](https://repo.sourcify.dev/84532/0x53727bb5A0b7ed66c76b6f3AC4C36BABf8f5b89a).
 4. **A live round.** Hand 1 on that Core, a guarded Hand, took two answers; one passed, with the
    model's observation on its card. The raiser's Pick, relayed by the mod from J_id, is
    [`0xba16ff37…0e1612`](https://sepolia.basescan.org/tx/0xba16ff37b0b46de60e31fde3c78a20a4f86f8dc02cd6b8947e6a062aea1e0612):

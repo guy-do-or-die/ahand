@@ -46,7 +46,7 @@
   "guard": {
     "mod": "mod.ahand.eth",
     "pinned": {
-      "factory": "0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501",
+      "factory": "0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1",
       "endpoint": "https://acda32cd1c82ea4a66227314985e4b11512480b3-8080.dstack-pha1-prod5.phala.network",
       "jId": "0xe582c074684e29Eae0cC5c6Be7EBD7502D92a204"
     },

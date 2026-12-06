@@ -44,7 +44,7 @@ The reverts, on a fork (no gas spent) or on the test networks (each sending key 
 
 ```bash
 anvil --fork-url https://sepolia.base.org --port 48545
-bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0x1b763c128efC06DF3Efa9F24F019d4C58A2d9501
+bun tools/mod/fork.ts --rpc http://127.0.0.1:48545 --factory 0xCD7650Cf06d6E544ebCB75411236EC185E47cBe1
 bun tools/mod/attack.ts --rpc http://127.0.0.1:48545 --guard "$G" --hand "$HAND" --give "$GIVE"
 ```
 
