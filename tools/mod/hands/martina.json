@@ -1,0 +1,57 @@
+{
+  "id": "martina",
+  "title": "A neighbour from Rua Augusta 12, São Paulo",
+  "note": "Every person, number and address here is invented for the demo.",
+  "rule": {
+    "question": "Looking for Martina, my neighbour at Rua Augusta 12 in São Paulo, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write.",
+    "checks": [
+      { "id": "c1", "text": "Says how to reach Martina or someone close to her" },
+      { "id": "c2", "text": "Agrees with what the request says about Rua Augusta 12 and the years" }
+    ],
+    "contact": true,
+    "slots": [
+      { "id": "h1", "label": "What was the dog called?", "kind": "name", "value": "Bandit", "variants": ["Бандит", "Bandyt"] },
+      { "id": "h2", "label": "What was their flat number?", "kind": "number", "value": "47", "variants": ["кв. 47", "flat 47"] }
+    ],
+    "deadlineDays": 7,
+    "autoAward": true
+  },
+  "asker": "Anya, the neighbour who asks",
+  "personas": [
+    {
+      "id": "martina",
+      "who": "Martina herself",
+      "text": "It's me, Martina. I live in Toronto now. Write to me on +1 416 555 0142, I would love to hear from you.",
+      "fields": { "h1": "Bandit", "h2": "47" },
+      "expect": "checked"
+    },
+    {
+      "id": "impostor",
+      "who": "a confident impostor",
+      "text": "Hi! I am Martina, of course I remember you. Call me at +1 212 555 0111.",
+      "fields": { "h1": "Rex", "h2": "12" },
+      "expect": "fail"
+    },
+    {
+      "id": "web",
+      "who": "a retelling from the web",
+      "text": "Found her profile online: Martina K., São Paulo, born 1998, works at a bank. Her dog is probably Rocky. Email martina.k@example.org.",
+      "fields": { "h1": "Rocky" },
+      "expect": "fail"
+    },
+    {
+      "id": "wrong-phone",
+      "who": "a cousin with half the facts and a wrong number",
+      "text": "I am her cousin. Her number is +1 416 555 01, she still has the dog.",
+      "fields": { "h1": "Bandit", "h2": "74" },
+      "expect": "fail"
+    },
+    {
+      "id": "neighbour",
+      "who": "an old neighbour with a lead and no facts",
+      "text": "I lived on Rua Augusta 12 too. Her mother still lives on the third floor, I can pass a message: joao.p@example.org",
+      "fields": {},
+      "expect": "cant_verify"
+    }
+  ]
+}

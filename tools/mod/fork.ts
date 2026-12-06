@@ -87,7 +87,7 @@ line("guarded Hand", `${handId} on Core ${core}`);
 const { hand } = await readHand(client, core, handId);
 const coreDomain = domain(chainId, core);
 const live = await encodeLive({ domain: coreDomain, hand, signedShakes: [], seed }, { canonicalCore: core });
-const words = text(flags, "words", "Her name is Zhuldyz now, flat 14, the dog is Barsik.");
+const words = text(flags, "words", "Her name is Zhuldyz now, flat 14, the dog is Leon.");
 const answer = answerData(words);
 const opened = await openLink(live, async () => hand, { canonicalCore: core });
 const give: Give = { signer: helper.address, payee: helper.address, claimBps: opened.end.claimBps, routeHash: opened.end.routeHash, dataHash: answer.dataHash };

@@ -4,9 +4,9 @@
  * (`bun infra/stand/mod.ts up --slot N`), or off a stand on a chain the flags name (Base Sepolia):
  *
  *   bun tools/guard.ts raise  --slot N --question "…" --check "…" [--check "…"] [--suggest] [--contact]
- *                             [--fact "What was the dog called?|name|Barsik,Барсик"] [--fact "label|number|12"]
+ *                             [--fact "What was the dog called?|name|Leon,Леон"] [--fact "label|number|12"]
  *                             [--reward 5] [--deadline 3600] [--asker 1] [--no-award]
- *   bun tools/guard.ts give   --slot N --hand ID --text "…" --field h1=Barsik [--field h2=12] [--helper 4] [--via 2]
+ *   bun tools/guard.ts give   --slot N --hand ID --text "…" --field h1=Leon [--field h2=12] [--helper 4] [--via 2]
  *   bun tools/guard.ts cards  --slot N --hand ID
  *   bun tools/guard.ts pick   --slot N --hand ID [--give 0x…, the hash or its start as cards prints it]
  *   bun tools/guard.ts award  --slot N --hand ID [--jump]

@@ -199,9 +199,9 @@ describe("what the flags default to", () => {
 
 describe("the rule and the cards on the command line", () => {
   test("--fact takes the raiser's own question, how code compares and the hidden value with other spellings", () => {
-    expect(factOf("What was the dog called?|name|Barsik, Барсик", "h1")).toEqual({ id: "h1", label: "What was the dog called?", kind: "name", value: "Barsik", variants: ["Барсик"] });
+    expect(factOf("What was the dog called?|name|Leon, Леон", "h1")).toEqual({ id: "h1", label: "What was the dog called?", kind: "name", value: "Leon", variants: ["Леон"] });
     expect(factOf(" Their flat number? | number | 47 ", "h2")).toEqual({ id: "h2", label: "Their flat number?", kind: "number", value: "47", variants: [] });
-    expect(() => factOf("pet_name=Barsik", "h1")).toThrow(/label\|kind\|value/);
+    expect(() => factOf("pet_name=Leon", "h1")).toThrow(/label\|kind\|value/);
     expect(() => factOf(`${"x".repeat(81)}|name|Rex`, "h1")).toThrow(/up to 80 characters/);
     expect(() => factOf("The dog?|name|", "h1")).toThrow(/one value of up to 32 characters/);
   });
@@ -247,8 +247,8 @@ describe("a guarded Hand off a stand", () => {
 
     const raised = guard(
       "raise", ...flags, ...pinned, "--key-file", keyFile("raiser", raiserKey),
-      "--question", "Looking for Rustam, my classmate from school 5 in Lagos",
-      "--check", "Says how to reach Rustam or someone close to him", "--check", "Agrees with the request about school 5",
+      "--question", "Looking for Chinedu, my classmate from school 5 in Lagos",
+      "--check", "Says how to reach Chinedu or someone close to him", "--check", "Agrees with the request about school 5",
       "--contact", "--fact", "What was the dog called?|name|Rex", "--fact", "What was the flat number?|number|9", "--reward", "5", "--deadline", "3600",
     );
     expect(raised.status, raised.out).toBe(0);
@@ -284,7 +284,7 @@ describe("a guarded Hand off a stand", () => {
     expect(unfilled.status).toBe(1);
     expect(unfilled.stdout).toContain("  c2  Agrees with the request about school 5");
     expect(unfilled.stderr).toContain('--field h2=value is required: "What was the flat number?"');
-    const given = guard("give", ...flags, ...pinned, "--key-file", keyFile("helper", helperKey), "--hand", handId!, "--text", "Rustam is in Abuja now, +234 803 555 0147", "--field", "h1=Rex", "--field", "h2=9");
+    const given = guard("give", ...flags, ...pinned, "--key-file", keyFile("helper", helperKey), "--hand", handId!, "--text", "Chinedu is in Abuja now, +234 803 555 0147", "--field", "h1=Rex", "--field", "h2=9");
     expect(given.status, given.out).toBe(0);
     expect(given.stdout).toMatch(/8\. seal\s+pass\s+Held by K/);
 
@@ -306,7 +306,7 @@ describe("a guarded Hand off a stand", () => {
     await test.mine({ blocks: 40 });
     const revealed = guard("reveal", ...flags, "--hand", handId!, "--wait", "60");
     expect(revealed.status, revealed.out).toBe(0);
-    expect(revealed.stdout).toContain('revealed to R: "Rustam is in Abuja now, +234 803 555 0147" {"h1":"Rex","h2":"9"}');
+    expect(revealed.stdout).toContain('revealed to R: "Chinedu is in Abuja now, +234 803 555 0147" {"h1":"Rex","h2":"9"}');
     expect(revealed.stdout).toContain("matches the fingerprint on chain");
 
     // A second Hand by the same raiser: the clone is there, nothing is made again.

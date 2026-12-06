@@ -8,7 +8,7 @@ each prints what happened and exits non-zero when something did not happen as th
 | Script | What it shows |
 |---|---|
 | `scenario.ts` | The people of a demo Hand answer it: a Give per person on the Hand's live link, the words and hidden-fact fields sealed to the mod's inbox key N, a `Held` receipt per answer |
-| `hands/aigerim.json` | The main demo: a neighbour from Abai 12 in Almaty, with Aigerim herself, a confident impostor, a retelling from the web, a cousin with a wrong number and an old neighbour with a lead but no facts |
+| `hands/martina.json` | The main demo: a neighbour from Rua Augusta 12 in São Paulo, with Martina herself, a confident impostor, a retelling from the web, a cousin with a wrong number and an old neighbour with a lead but no facts |
 | `hands/lima.json` | The second Hand, data only: a classmate from Lima, with the classmate, an impostor and a friend of a friend |
 | `flood.ts` | 200 junk answers from fresh throwaway keys, five kinds, each dropped by a cheap stage before any hidden fact is compared; the public counters before and after. Local relays only |
 | `asker-cannot-open.ts` | The raiser's own key against the answers sealed to the mod: `invalid MAC` on every one; `--self-test` adds the control, the right key opening the same wrap |
@@ -24,10 +24,10 @@ Every person, number and address in `hands/` is invented.
 Core. Raise the Hand with the data file's facts; `raise` prints the Hand's id and its live link:
 
 ```bash
-bun tools/guard.ts raise --slot N --question "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write." \
-  --check "Says how to reach Aigerim or someone close to her" --check "Agrees with what the request says about Abai 12 and the years" --contact \
-  --fact "What was the dog called?|name|Baitik,Байтик,Baytik" --fact "What was their flat number?|number|47,кв. 47,flat 47"
-bun tools/mod/scenario.ts --data aigerim --link "$LIVE" --rpc "$RPC" --relay "$RELAY" --mod "$MOD" --core "$CORE"
+bun tools/guard.ts raise --slot N --question "Looking for Martina, my neighbour at Rua Augusta 12 in São Paulo, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write." \
+  --check "Says how to reach Martina or someone close to her" --check "Agrees with what the request says about Rua Augusta 12 and the years" --contact \
+  --fact "What was the dog called?|name|Bandit,Бандит,Bandyt" --fact "What was their flat number?|number|47,кв. 47,flat 47"
+bun tools/mod/scenario.ts --data martina --link "$LIVE" --rpc "$RPC" --relay "$RELAY" --mod "$MOD" --core "$CORE"
 bun tools/mod/flood.ts --relay "$RELAY" --mod "$MOD" --chain 31337 --core "$CORE" --hand "$HAND"
 bun tools/mod/asker-cannot-open.ts --relay "$RELAY" --mod "$MOD" --chain 31337 --hand "$HAND"
 ```

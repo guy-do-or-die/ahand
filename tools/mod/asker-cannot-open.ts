@@ -50,7 +50,7 @@ if (selfTest) {
   nSecret = k.secret;
   const hand: HandRef = { chainId: 31337, core: "0x0000000000000000000000000000000000000001", handId: "1" };
   const helper = newChatKey();
-  await nostrTransport([relay]).send(N, { v: 1, kind: "give", hand, giveLink: "self-test", text: "Zhuldyz, flat 14, the dog is Barsik" }, helper.secret);
+  await nostrTransport([relay]).send(N, { v: 1, kind: "give", hand, giveLink: "self-test", text: "Zhuldyz, flat 14, the dog is Leon" }, helper.secret);
 } else {
   const info = mod ? await infoOf(mod) : undefined;
   const to = optional(flags, "to") ?? info?.n;

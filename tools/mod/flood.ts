@@ -60,7 +60,7 @@ function junk(kind: Kind, i: number): Omit<Envelope, "replyTo"> {
     case "wrong-hand":
       return { ...base, hand: { ...hand, handId: String(BigInt(hand.handId) + 1000n + BigInt(i)) }, giveLink: `junk-${i}`, text: `I know her, call me #${i}` };
     case "no-link":
-      return { ...base, giveLink: `not-a-link-${i}`, text: `She moved to Astana, the dog is Rex #${i}` };
+      return { ...base, giveLink: `not-a-link-${i}`, text: `She moved to Toronto, the dog is Rex #${i}` };
     case "copy":
       return { ...base, giveLink: "same-junk-link", text: "try google, it's easy" };
     case "oversize":
