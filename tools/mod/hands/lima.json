@@ -4,13 +4,14 @@
   "note": "Every person, number and address here is invented for the demo.",
   "rule": {
     "question": "Busco a Mateo Quispe, compañero de colegio en Miraflores, Lima, promoción 2008. Looking for Mateo Quispe, my classmate in Miraflores, Lima, class of 2008.",
-    "public": [
-      { "id": "p1", "template": "has_contact" },
-      { "id": "p2", "template": "first_person" }
+    "checks": [
+      { "id": "c1", "text": "Says how to reach Mateo or someone close to him" },
+      { "id": "c2", "text": "Agrees with what the request says about the school in Miraflores" }
     ],
+    "contact": true,
     "slots": [
-      { "id": "h1", "template": "shared_name", "value": "Huaman", "variants": ["Huamán", "Profesora Huamán"] },
-      { "id": "h2", "template": "pet_name", "value": "Lentejita", "variants": ["Lenteja"] }
+      { "id": "h1", "label": "¿Cómo se llamaba la tutora? / Who was the homeroom teacher?", "kind": "name", "value": "Huaman", "variants": ["Huamán", "Profesora Huamán"] },
+      { "id": "h2", "label": "¿Cómo se llamaba la tortuga del salón?", "kind": "name", "value": "Lentejita", "variants": ["Lenteja"] }
     ],
     "deadlineDays": 7,
     "autoAward": true
@@ -22,7 +23,7 @@
       "who": "Mateo himself",
       "text": "Soy Mateo. Our homeroom teacher was Huamán and the class turtle was Lentejita. Escríbeme: mateo.q@example.org",
       "fields": { "h1": "Huamán", "h2": "Lentejita" },
-      "expect": "pass"
+      "expect": "checked"
     },
     {
       "id": "impostor",

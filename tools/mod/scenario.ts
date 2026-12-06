@@ -51,7 +51,8 @@ interface Persona {
   who: string;
   text: string;
   fields: Record<string, string>;
-  expect: "pass" | "fail" | "cant_verify";
+  /** "checked": the model reads it, every hidden fact right; "fail": a fact wrong; "cant_verify": no facts given. */
+  expect: "checked" | "fail" | "cant_verify";
 }
 interface HandData {
   id: string;
@@ -150,5 +151,5 @@ if (mod && info) {
   line("public counters", `${body.counts.received} received · ${dropped} dropped · status ${body.status}`);
 }
 const expected = people.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.expect]: (acc[p.expect] ?? 0) + 1 }), {});
-line("the asker's cards should read", `${expected.pass ?? 0} passed · ${expected.fail ?? 0} did not pass · ${expected.cant_verify ?? 0} cannot be checked`);
+line("the asker's cards should read", `${expected.checked ?? 0} checked (each check met, not met or unclear) · ${expected.fail ?? 0} did not pass · ${expected.cant_verify ?? 0} cannot be checked`);
 process.exit(0);

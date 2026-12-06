@@ -24,14 +24,18 @@ Every person, number and address in `hands/` is invented.
 Core. Raise the Hand with the data file's facts; `raise` prints the Hand's id and its live link:
 
 ```bash
-bun tools/guard.ts raise --slot N --question "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998." --fact pet_name=Baitik,Байтик,Baytik --fact "apartment_number=47,кв. 47,flat 47" --public has_contact
+bun tools/guard.ts raise --slot N --question "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write." \
+  --check "Says how to reach Aigerim or someone close to her" --check "Agrees with what the request says about Abai 12 and the years" --contact \
+  --fact "What was the dog called?|name|Baitik,Байтик,Baytik" --fact "What was their flat number?|number|47,кв. 47,flat 47"
 bun tools/mod/scenario.ts --data aigerim --link "$LIVE" --rpc "$RPC" --relay "$RELAY" --mod "$MOD" --core "$CORE"
 bun tools/mod/flood.ts --relay "$RELAY" --mod "$MOD" --chain 31337 --core "$CORE" --hand "$HAND"
 bun tools/mod/asker-cannot-open.ts --relay "$RELAY" --mod "$MOD" --chain 31337 --hand "$HAND"
 ```
 
 What the raiser should then see: five answers and two hundred junk ones received, the junk
-dropped, and cards reading one passed, three did not pass, one cannot be checked. The raiser's page
+dropped, and cards reading one checked, three did not pass, one cannot be checked. The checked
+card carries each check's result (met, not met or unclear), the contact and the hidden facts; on
+the stand the stand-in model (`MODEL=stub`) meets every check unless the answer marks one "(no c2)". The raiser's page
 `/g/` opens the cards, signs the Pick and checks the paid words; from the command line
 `tools/guard.ts pick` and `tools/guard.ts reveal` do the same. The words open only after the Pick
 has paid.

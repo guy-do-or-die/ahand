@@ -4,14 +4,14 @@
   "note": "Every person, number and address here is invented for the demo.",
   "rule": {
     "question": "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write.",
-    "public": [
-      { "id": "p1", "template": "has_contact" },
-      { "id": "p2", "template": "first_person" },
-      { "id": "p3", "template": "no_contradiction" }
+    "checks": [
+      { "id": "c1", "text": "Says how to reach Aigerim or someone close to her" },
+      { "id": "c2", "text": "Agrees with what the request says about Abai 12 and the years" }
     ],
+    "contact": true,
     "slots": [
-      { "id": "h1", "template": "pet_name", "value": "Baitik", "variants": ["Байтик", "Baytik"] },
-      { "id": "h2", "template": "apartment_number", "value": "47", "variants": ["кв. 47", "flat 47"] }
+      { "id": "h1", "label": "What was the dog called?", "kind": "name", "value": "Baitik", "variants": ["Байтик", "Baytik"] },
+      { "id": "h2", "label": "What was their flat number?", "kind": "number", "value": "47", "variants": ["кв. 47", "flat 47"] }
     ],
     "deadlineDays": 7,
     "autoAward": true
@@ -23,7 +23,7 @@
       "who": "Aigerim herself",
       "text": "It's me, Aigerim. I live in Astana now. Write to me on +7 701 555 0142, I would love to hear from you.",
       "fields": { "h1": "Baitik", "h2": "47" },
-      "expect": "pass"
+      "expect": "checked"
     },
     {
       "id": "impostor",
