@@ -23,7 +23,7 @@ export function CheckList({ checks, rule }: { checks: Card["checks"]; rule?: Pub
       {checks.map((check) => {
         const said = t(STATE_KEYS[check.state]);
         return (
-          <li key={check.id} className="ah-check m-0" data-testid={GTID.check} data-value={check.id} data-state={check.state}>
+          <li key={check.id} className="ah-checkline m-0" data-testid={GTID.check} data-value={check.id} data-state={check.state}>
             <CheckMark state={check.state} label={`${words(check.id)}: ${said}`} />
             <span className="ah-label">
               {words(check.id)}
@@ -39,7 +39,7 @@ export function CheckList({ checks, rule }: { checks: Card["checks"]; rule?: Pub
 /** The result's mark, drawn as the app's other small marks are (ui/Chat.tsx): a stroke in the text's line. */
 function CheckMark({ state, label }: { state: CheckState; label: string }) {
   return (
-    <span className={`ah-check__mark ah-check__mark--${state}`} role="img" aria-label={label} title={label}>
+    <span className={`ah-checkline__mark ah-checkline__mark--${state}`} role="img" aria-label={label} title={label}>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         {state === "met" ? (
           <path d="M3 8.6 6.4 12 13 4.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
