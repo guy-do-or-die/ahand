@@ -161,7 +161,7 @@ person or thing), so that an answer about another district, day or model fails i
 The mod takes 1% of the reward through the first pass of the link. The raise passes the root link
 on once before it publishes it: a Shake from the root key to a fresh key whose payee is the mod's
 J_id and which keeps `MOD_SHARE_BPS` = 100 (`packages/sdk/src/guard-names.ts`, built by
-`encodeGuardedLive`), on the page `/raise/guarded` and in `tools/guard.ts raise` alike. Helpers
+`encodeGuardedLive`), on `/raise` with its Mod piece on and in `tools/guard.ts raise` alike. Helpers
 answer at that next key, so a Give claims at most 99%, above the guard's floor of 80%. Core pays the
 share at the thank like any pass-on margin, so the mod earns only when the Hand ends in a thank, a
 Pick or an Award; a refund pays it nothing. No contract changed. The screens say it as the mod's
@@ -266,8 +266,8 @@ Ethereum mainnet.
 The helper's check holds the quote to the build's records: the compose must carry the same Core,
 factory and USDC, and the quote must name the same J_id. In operator mode (the stand only) there
 is no quote, so the records come from the stand's fixture alone; the public site refuses that mode.
-The raiser's side runs the same line 3 before anything is sent: `/raise/guarded` and `tools/guard.ts
-raise` check the mod's quote with the same records, and raise only when it passes and names the K,
+The raiser's side runs the same line 3 before anything is sent: `/raise` (its Mod piece) and
+`tools/guard.ts raise` check the mod's quote with the same records, and raise only when it passes and names the K,
 N and J_id of the mod's signed `/v1/info`, the keys the Hand's terms and the sealed rule then use.
 
 ## The helper's check before sealing
