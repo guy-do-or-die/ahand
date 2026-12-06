@@ -133,7 +133,8 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       });
     }
     await director.finish(keepVideo ? info.outputPath("director.png") : undefined);
-    await director.caption(pages, DIRECTOR_WORDS.done);
+    // Nothing is pressed after the end: its caption stays.
+    await director.caption(pages, DIRECTOR_WORDS.done, 0);
     marks.push({ t: Date.now(), caption: DIRECTOR_WORDS.done });
     await director.beat(3_000);
     failed = false;

@@ -4,7 +4,9 @@
  *
  * On (DEMO=1, headed):
  *   - every persona's page carries an overlay in a closed shadow root: a badge with the persona's
- *     name and role, a caption bar, a ring drawn around the element about to be pressed, and a
+ *     name and role, a caption at the top that shows for a few seconds as the step begins and then
+ *     fades (at once when the element about to be pressed lies under it), so it never hides what
+ *     the step presses, a ring drawn around the element about to be pressed, and a
  *     veil that recedes the window of every persona who is not acting in the step (DEMO_DIM=off:
  *     none), so the eye goes to the one who is; it lets every pointer through;
  *   - a director window lists the steps, marks the current one, and has Pause, Step, Play and a
@@ -33,11 +35,14 @@ export function directorOptionsFromEnv(env = process.env): DirectorOptions {
   return { on, speed: speed > 0 ? speed : 1, paused: on && env.DEMO_PAUSED === "1", dim: env.DEMO_DIM !== "off" };
 }
 
+/** How long a step's caption stays before it fades: long enough to read, gone before most presses. */
+export const CAPTION_MS = 3_500;
+
 const COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#e67700", "#0c8599"];
 
 /** Installed before the app's scripts in every page of a persona's context. Draws nothing until called. */
 function overlayScript(me: { name: string; role: string; color: string }): void {
-  type Api = { caption(text: string): void; ring(box: { x: number; y: number; width: number; height: number } | null): void; dim(on: boolean, instant?: boolean): void };
+  type Api = { caption(text: string, hold: number): void; ring(box: { x: number; y: number; width: number; height: number } | null): void; dim(on: boolean, instant?: boolean): void };
   const host = document.createElement("ahand-demo-overlay");
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
@@ -47,9 +52,10 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
       .badge { position: fixed; top: 6px; right: 6px; z-index: 2147483647; pointer-events: none;
         font: var(--fw-bold, 700) 12px/1.2 var(--font-display, system-ui), sans-serif; color: #fff; background: ${me.color};
         padding: 4px 10px; border-radius: var(--r-pill, 999px); }
-      .caption { position: fixed; left: 10px; right: 10px; bottom: 12px; z-index: 2147483647; pointer-events: none;
+      /* At the top under the badge, where the app keeps the fewest controls; it fades after a few seconds. */
+      .caption { position: fixed; left: 10px; right: 10px; top: 36px; z-index: 2147483647; pointer-events: none;
         font: var(--fw-medium, 500) 15px/1.35 var(--font-display, system-ui), sans-serif; color: var(--paper, #fafaf7); background: var(--ink, #101014);
-        box-shadow: inset 4px 0 0 ${me.color}; padding: 10px 12px 10px 16px; border-radius: var(--r-card-sm, 12px); opacity: 0; transition: opacity .25s; }
+        box-shadow: inset 4px 0 0 ${me.color}; padding: 10px 12px 10px 16px; border-radius: var(--r-card-sm, 12px); opacity: 0; transition: opacity .4s; }
       .caption.on { opacity: 1; }
       .ring { position: fixed; z-index: 2147483646; pointer-events: none; border: 3px solid ${me.color};
         border-radius: 10px; box-shadow: 0 0 0 4px ${me.color}44; transition: all .2s; display: none; }
@@ -67,13 +73,23 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
   const caption = root.querySelector(".caption") as HTMLElement;
   const ring = root.querySelector(".ring") as HTMLElement;
   const veil = root.querySelector(".veil") as HTMLElement;
+  let fade: ReturnType<typeof setTimeout> | undefined;
   const api: Api = {
-    caption(text) {
-      caption.textContent = text;
+    /** Shows the text, then fades it after `hold` ms (0: it stays). */
+    caption(text, hold) {
+      clearTimeout(fade);
+      if (text !== "") caption.textContent = text;
       caption.classList.toggle("on", text !== "");
+      if (text !== "" && hold > 0) fade = setTimeout(() => caption.classList.remove("on"), hold);
     },
     ring(box) {
       if (!box) return void (ring.style.display = "none");
+      // The element about to be pressed lies under the caption: the caption goes, the press shows.
+      const c = caption.getBoundingClientRect();
+      if (caption.classList.contains("on") && box.y < c.bottom && box.y + box.height > c.top && box.x < c.right && box.x + box.width > c.left) {
+        clearTimeout(fade);
+        caption.classList.remove("on");
+      }
       Object.assign(ring.style, { display: "block", left: `${box.x - 6}px`, top: `${box.y - 6}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
     },
     dim(on, instant = false) {
@@ -235,28 +251,36 @@ export class Director {
     await new Promise((r) => setTimeout(r, ms / this.options.speed));
   }
 
-  private readonly shown = new Map<Page, string>();
+  /** Each page's caption and when it fades (ms since the epoch; Infinity: it stays). */
+  private readonly shown = new Map<Page, { text: string; until: number }>();
   private readonly dimmed = new Map<Page, boolean>();
   private readonly kept = new Set<Page>();
 
-  /** A page's overlay is drawn afresh on every navigation: give it back its caption and veil, at once. */
+  /** A page's overlay is drawn afresh on every navigation: give it back its veil, and its caption for the time it has left. */
   private keep(p: Page): void {
     if (this.kept.has(p)) return;
     this.kept.add(p);
     p.on("domcontentloaded", () => {
-      if (this.shown.has(p)) void showCaption(p, this.shown.get(p)!);
+      const shown = this.shown.get(p);
+      const left = shown ? shown.until - Date.now() : 0;
+      if (shown && left > 0) void showCaption(p, shown.text, left === Infinity ? 0 : left);
       if (this.dimmed.get(p)) void showDim(p, true, true);
     });
   }
 
-  /** Shows a caption on these pages and keeps it there across their navigations until replaced. */
-  async caption(pages: Page[], text: string): Promise<void> {
+  /**
+   * Shows a caption on these pages for `hold` ms, then fades it (0: it stays), so it does not hide
+   * the controls the step goes on to press; a navigation in the meantime gets it back for the time
+   * it has left. An empty text takes it away.
+   */
+  async caption(pages: Page[], text: string, hold = CAPTION_MS): Promise<void> {
     if (!this.options.on) return;
+    const until = text === "" ? 0 : hold > 0 ? Date.now() + hold : Infinity;
     await Promise.all(
       pages.map((p) => {
         this.keep(p);
-        this.shown.set(p, text);
-        return showCaption(p, text);
+        this.shown.set(p, { text, until });
+        return showCaption(p, text, hold);
       }),
     );
   }
@@ -299,8 +323,8 @@ export class Director {
   }
 }
 
-type OverlayApi = { caption(t: string): void; dim(on: boolean, instant?: boolean): void };
-const showCaption = (p: Page, text: string) => p.evaluate((t) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.caption(t), text).catch(() => undefined);
+type OverlayApi = { caption(t: string, hold: number): void; dim(on: boolean, instant?: boolean): void };
+const showCaption = (p: Page, text: string, hold: number) => p.evaluate(([t, h]) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.caption(t, h), [text, hold] as const).catch(() => undefined);
 const showDim = (p: Page, on: boolean, instant: boolean) => p.evaluate(([o, i]) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.dim(o, i), [on, instant] as const).catch(() => undefined);
 
 /** Moves and sizes a page's window (Chromium, headed). Fails quietly elsewhere. */
