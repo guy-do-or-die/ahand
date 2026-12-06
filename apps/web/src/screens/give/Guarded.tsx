@@ -2,7 +2,7 @@ import type { CardField, CheckLine, PublicRule, SlotId } from "@ahand/sdk";
 
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { Proof } from "../../ui";
+import { Disclose } from "../../ui";
 import { MAX_SLOT_CHARS, pinnedLine, shownLines } from "./flow";
 
 /**
@@ -81,9 +81,9 @@ export function GuardedAnswer({
           </span>
         </div>
       ))}
-      <Proof>
+      {/* Evidence for whoever checks: the kit's shut row under the lens, as every proof on aHand is. */}
+      <Disclose label={t("give.guard.card")}>
         <div className="flex flex-col gap-2" data-testid={TID.give.guardCard} data-value={statusRead ? "read" : "unread"}>
-          <p className="ah-meta m-0">{t("give.guard.card")}</p>
           <ul className="ah-meta m-0 flex list-none flex-col gap-1 p-0">
             {fields.map((field) => (
               <li key={typeof field === "string" ? field : field.check.id} data-value={typeof field === "string" ? field : field.check.id}>
@@ -92,7 +92,7 @@ export function GuardedAnswer({
             ))}
           </ul>
         </div>
-      </Proof>
+      </Disclose>
       {consent ? (
         <div className="flex flex-col gap-2" data-testid={TID.give.guardConsent}>
           <p className="ah-label m-0">{t("consent.give.rule")}</p>
@@ -127,9 +127,8 @@ export function GuardedAnswer({
  */
 export function SealLines({ lines }: { lines: CheckLine[] }) {
   return (
-    <Proof>
+    <Disclose label={t("give.guard.check.title")}>
       <div className="flex flex-col gap-2" data-testid={TID.give.guardLines}>
-        <h3 className="ah-meta ah-meta--ink m-0">{t("give.guard.check.title")}</h3>
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
           {shownLines(lines).map((line) => (
             <li key={line.n} className="ah-meta ah-meta--exact break-all" data-line={line.name} data-state={line.state}>
@@ -141,6 +140,6 @@ export function SealLines({ lines }: { lines: CheckLine[] }) {
           ))}
         </ol>
       </div>
-    </Proof>
+    </Disclose>
   );
 }

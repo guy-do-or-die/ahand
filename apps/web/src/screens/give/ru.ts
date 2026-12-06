@@ -124,7 +124,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.guard.checks": "Чего поднявший руку ждёт от ответа",
   "give.guard.checks.contact": "Есть способ связаться (его ищет код)",
   "give.guard.slot.hint": "Ответ на контрольный вопрос: одно значение, как вы его знаете.",
-  "give.guard.card": "До спасибо поднявший руку увидит о вашем ответе только это:",
+  "give.guard.card": "Что поднявший руку видит до спасибо",
   "give.guard.card.verdict": "смог ли модератор его проверить",
   "give.guard.card.check": "выполнена ли проверка {n}",
   "give.guard.card.facts": "верны ли ответы на контрольные вопросы",

@@ -124,7 +124,7 @@ const en = {
   "give.guard.checks": "What the raiser asks of an answer",
   "give.guard.checks.contact": "Gives a way to reach someone (code looks for it)",
   "give.guard.slot.hint": "The answer to a control question: one value, as you know it.",
-  "give.guard.card": "Until they say thanks, the raiser sees only this about your answer:",
+  "give.guard.card": "What the raiser sees before the thanks",
   "give.guard.card.verdict": "whether the mod could check it",
   "give.guard.card.check": "whether it meets check {n}",
   "give.guard.card.facts": "whether the control questions are answered right",
