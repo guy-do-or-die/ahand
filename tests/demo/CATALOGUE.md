@@ -36,13 +36,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
 | uc:walletless-shake Walletless paid shake | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [hiring](#hiring) |  |
-| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer), [guarded-hand](#guarded-hand), [guarded-revision](#guarded-revision) |  |
+| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer), [guarded-hand](#guarded-hand), [guarded-revision](#guarded-revision), [mod-pitch](#mod-pitch) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
-| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver), [guarded-hand](#guarded-hand) |  |
+| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver), [guarded-hand](#guarded-hand), [mod-pitch](#mod-pitch) |  |
 | flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
 | flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [privy-email](#privy-email), [guarded-hand](#guarded-hand) | give-words-survive-social-login |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [guarded-hand](#guarded-hand), [guarded-revision](#guarded-revision) |  |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [relay-down](#relay-down), [guarded-hand](#guarded-hand), [guarded-revision](#guarded-revision), [mod-pitch](#mod-pitch) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
@@ -1120,6 +1120,36 @@ Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
 Checked on the chain at the end:
 
 - Hand "bruno" is open
+
+### mod-pitch
+
+**A lost dog and an AI moderator, short: the owner sees every answer as a card, a scammer fails, words only after thanks**
+
+Maya lost her dog Bruno, a ginger mixed-breed with a blue collar, in the park by the river in Belém, Lisbon, and offers $50 to whoever finds him. On the raise screen she switches on the mod, takes the checks it suggests, adds one of her own (gives a way to reach them) and sets a control question only the finder can answer: what is written on his tag. Tomás found Bruno and has him at home: he answers with a phone and the tag right. Rick, a scammer, wants the $50 first and gets the tag wrong. Maya sees both answers as cards: Tomás's meets the checks, Rick's failed the control question. She cannot read either: they are sealed to the mod. She says thanks for Tomás's, and only then reads his words.
+
+Runs on: stand · covers: flow:raise, flow:give, flow:thank · tags: guarded, mod, pitch
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Tomás | giver | dev account 4 |
+| Rick | giver | dev account 5 |
+
+1. Maya lost her dog in Lisbon. She asks with an AI moderator: it suggests checks, she adds a control question only the finder can answer
+2. Tomás, who found a ginger dog by the river, gets the link
+3. Tomás has Bruno at home: he answers, and answers the control question right
+4. Rick finds the link too
+5. Rick, a scammer, wants the money first and tries to guess what is on the tag
+6. Maya sees how many answers came and which checks each meets, without reading any
+7. Under the lens: the answers are sealed to the mod; Maya's own key opens none of them before saying thanks
+8. Maya says thanks for the answer that met every check: the reward goes out
+9. Only now Maya reads the words: the very answer the thanks went to
+
+Checked on the chain at the end:
+
+- Hand "bruno" is thanked
+- Tomás received 49.5 test dollars
+- Rick received 0 test dollars
 
 ## Planned
 
