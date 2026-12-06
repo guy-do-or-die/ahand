@@ -286,8 +286,13 @@ export type RulesError =
   /** The gate's model did not answer (down, or a reply outside its schema): the rule may be sent again. */
   | "gate-unavailable";
 
-/** `gate`: which gate passed the rule; on a rule accepted before, the one that passed it then. */
-export type RulesBody = HandScoped & ({ ok: true; gate: GateBy } | { ok: false; error: RulesError });
+/**
+ * `gate`: which gate passed the rule; on a rule accepted before, the one that passed it then.
+ * `reason`: with `check-reveals:*` and `fact-probe:*`, why the gate refused the item, one line of at
+ * most 160 characters in the request's language (the stand-in's in English), so the raiser can
+ * rephrase it. The gate reads only the public rule, so the reason holds no hidden value.
+ */
+export type RulesBody = HandScoped & ({ ok: true; gate: GateBy } | { ok: false; error: RulesError; reason?: string });
 
 // ---------------------------------------------------------------------------------------------
 // POST /v1/suggest: checks the mod suggests for a question, before the raise
@@ -327,8 +332,8 @@ export interface GateRequest {
   rule: string;
 }
 
-/** The gate's answer for this public rule, or the code's refusal (shape, instructions). */
-export type GateBody = { ok: true; gate: GateBy } | { ok: false; error: RulesError };
+/** The gate's answer for this public rule, or the code's refusal (shape, instructions); `reason` as in RulesBody. */
+export type GateBody = { ok: true; gate: GateBy } | { ok: false; error: RulesError; reason?: string };
 
 // ---------------------------------------------------------------------------------------------
 // GET /v1/hands/:chain/:id: public status, nothing that depends on hidden facts

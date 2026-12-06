@@ -1,4 +1,5 @@
 import type { Rule } from "../src/api.ts";
+import { gateWire, type GateAnswer } from "../src/gate.ts";
 import { compileSlots, publicOf } from "../src/rule.ts";
 import { shapeOf } from "../src/verdict.ts";
 
@@ -20,6 +21,16 @@ export const RULE: Rule = {
   autoAward: true,
 };
 export const PUBLIC = publicOf(RULE);
+
+/**
+ * The gate's reply on the wire from its classes, `{ checks: { c1: "quality" }, slots: {…}, why? }`:
+ * each item `{ class, why }`. Anything else (a broken reply in a test) is returned as it is.
+ */
+export function gateReply(r: unknown): unknown {
+  const flat = (g: unknown) => g !== null && typeof g === "object" && Object.values(g).every((v) => typeof v === "string");
+  if (r === null || typeof r !== "object" || !("checks" in r) || !("slots" in r) || !flat(r.checks) || !flat(r.slots)) return r;
+  return gateWire({ why: {}, ...(r as Omit<GateAnswer, "why">) });
+}
 export const SLOTS = compileSlots(RULE);
 export const SHAPE = shapeOf(PUBLIC);
 export const GIVE = `0x${"ab".repeat(32)}` as const;

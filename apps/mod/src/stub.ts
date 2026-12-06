@@ -10,7 +10,7 @@
 // It is no judge of anything: the stand's cards say what the stand-in said. The enclave's compose
 // runs MODEL=aci, and the quote holds the compose.
 import type { CheckId, CheckState, SlotId, Speaker } from "./api.ts";
-import { keywordGate, STUB_NAME } from "./gate.ts";
+import { gateWire, keywordGate, STUB_NAME } from "./gate.ts";
 import type { ChatBody, ChatResult, Transport } from "./model.ts";
 
 /** What the stand-in suggests for any question. */
@@ -51,7 +51,7 @@ function answerOf(user: string): string {
 function reply(body: ChatBody): unknown {
   const user = body.messages.find((m) => m.role === "user")?.content ?? "";
   const kind = body.response_format.json_schema.name;
-  if (kind === "gate") return keywordGate(itemsOf(user));
+  if (kind === "gate") return gateWire(keywordGate(itemsOf(user)));
   if (kind === "suggest") return { checks: STUB_SUGGESTIONS };
   const schema = body.response_format.json_schema.schema as { properties: { checks: { required: CheckId[] } } };
   const text = answerOf(user);

@@ -15,7 +15,7 @@ import type { Mod } from "../src/main.ts";
 import { Budget, type ChatBody, type Transport } from "../src/model.ts";
 import { checkPublicRule, publicOf, ruleHashOf } from "../src/rule.ts";
 import { SuggestLimits } from "../src/suggest.ts";
-import { PUBLIC, RULE } from "./fixture.ts";
+import { gateReply, PUBLIC, RULE } from "./fixture.ts";
 
 const QUALITY = { checks: { c1: "quality", c2: "quality" }, slots: { h1: "shared_past", h2: "shared_past" } };
 const TEXT = JSON.stringify(PUBLIC);
@@ -27,7 +27,7 @@ function fake(replies: (object | Error)[]): Transport & { calls: number } {
     async chat(_: ChatBody) {
       const r = replies[Math.min(t.calls++, replies.length - 1)]!;
       if (r instanceof Error) throw r;
-      return { content: JSON.stringify(r), inTokens: 1500, outTokens: 300 };
+      return { content: JSON.stringify(gateReply(r)), inTokens: 1500, outTokens: 300 };
     },
   };
   return t;

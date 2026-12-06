@@ -31,7 +31,7 @@ export interface RuleContext {
 }
 
 /** `gate`: which gate passed it, the model or the stand-in's keyword list. */
-export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule; gate: GateBy } | { ok: false; error: RulesError };
+export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule; gate: GateBy } | { ok: false; error: RulesError; reason?: string };
 
 export interface AnswerInput {
   text: string;
@@ -112,7 +112,7 @@ export function coreEngine(o: {
       // cannot block a raise.
       const g = await gate(JSON.stringify(r.publicRule), r.publicRule);
       if (g.charge > 0) budget.spendDay(g.charge, o.now());
-      return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error };
+      return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) };
     },
     exactKey: (text, fields) => exactKey(text, fields as Record<string, string>),
     newHand({ rule, handId, rewardUsd }) {
@@ -146,7 +146,7 @@ export function coreEngine(o: {
       }
       const g = kept ?? (await gate(ruleText, rule));
       if (!kept) limits.spend(g.charge, now);
-      return { ok: true, body: g.ok ? { ok: true, gate: g.by } : { ok: false, error: g.error } };
+      return { ok: true, body: g.ok ? { ok: true, gate: g.by } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) } };
     },
   };
 }

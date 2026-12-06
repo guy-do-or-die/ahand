@@ -148,7 +148,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   });
   if (!checked.ok) {
     log("E_RULE", { hand: handId, code: checked.error.toUpperCase().replace(/[-:]/g, "_") });
-    return done({ ...scope, ok: false, error: checked.error });
+    return done({ ...scope, ok: false, error: checked.error, ...(checked.reason ? { reason: checked.reason } : {}) });
   }
   if (checked.rule.deadline !== terms.deadline || checked.rule.autoAward !== terms.autoAward) {
     return done({ ...scope, ok: false, error: "rule-hash" });
