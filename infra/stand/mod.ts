@@ -215,15 +215,18 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
     pid = child.pid!;
   }
   const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
+  // The stand-in answers in a moment; the real model's transport first checks the gateway, which
+  // has taken twenty seconds: wait for the mod for up to a minute.
+  let answered = false;
+  for (let i = 0; i < 600 && !answered; i++) {
     try {
-      const r = await fetch(`${url}/v1/info`);
-      if (r.ok) break;
+      answered = (await fetch(`${url}/v1/info`)).ok;
     } catch {
       /* not yet */
     }
-    await sleep(100);
+    if (!answered) await sleep(100);
   }
+  if (!answered) say(`the mod does not answer on ${url} yet: see ${log}`);
   const record: ModFile = { url, pid, factory, usdc, names, jid };
   writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
   say(pid < 0 ? `mod (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `mod (operator mode) on ${url}, pid ${pid}, log ${log}`);
