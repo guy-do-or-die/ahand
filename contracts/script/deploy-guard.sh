@@ -4,7 +4,7 @@
 #
 #   bash script/deploy-guard.sh <rpc-url> [forge script arguments, e.g. --account <name> --sender <address>]
 #
-# Environment: GUARD_CORE, GUARD_USDC as DeployGuard.s.sol reads them;
+# Environment: GUARD_CORE, GUARD_MEASURE as DeployGuard.s.sol reads them;
 # FOUNDRY_BIN (default ~/.foundry/bin). Needs bash, cast and jq.
 # Off the local chain it adds --skip-simulation --slow, as script/deploy.sh does: forge's simulation
 # prices a CREATE2 deployment far below what Sepolia charges for the state it creates.
@@ -43,23 +43,23 @@ fail() { echo "FAIL: $*" >&2; }
 ok() { echo "ok   $*"; }
 
 # The record names this chain, and the factory and its implementation are there, the factory over
-# the record's Core and USDC.
+# the record's Core and measure.
 check() {
   [[ -f $out ]] || { fail "no record $out"; return 1; }
   [[ $(jq -r .chainId "$out") == "$chain_id" ]] || { fail "$out is not of chain $chain_id"; return 1; }
   local factory impl
   factory=$(jq -r .factory "$out")
-  impl=$(jq -r .impl "$out")
+  impl=$(jq -r .implementation "$out")
   for a in "$factory" "$impl"; do
     [[ $("$cast" code "$a" --rpc-url "$rpc") != 0x ]] || { fail "no code at $a"; return 1; }
   done
   ok "factory $factory and its implementation have code"
-  [[ $("$cast" call "$factory" "IMPL()(address)" --rpc-url "$rpc" | lower) == $(echo "$impl" | lower) ]] || { fail "the factory's IMPL is not $impl"; return 1; }
-  for f in CORE:core USDC:usdc; do
-    [[ $("$cast" call "$factory" "${f%%:*}()(address)" --rpc-url "$rpc" | lower) == $(jq -r ".${f##*:}" "$out" | lower) ]] ||
-      { fail "the factory's ${f%%:*} is not the record's ${f##*:}"; return 1; }
+  [[ $("$cast" call "$factory" "implementation()(address)" --rpc-url "$rpc" | lower) == $(echo "$impl" | lower) ]] || { fail "the factory's implementation is not $impl"; return 1; }
+  for f in core measure; do
+    [[ $("$cast" call "$factory" "$f()(address)" --rpc-url "$rpc" | lower) == $(jq -r ".$f" "$out" | lower) ]] ||
+      { fail "the factory's $f is not the record's $f"; return 1; }
   done
-  ok "the factory is over the record's Core and USDC"
+  ok "the factory is over the record's Core and measure"
 }
 
 before=

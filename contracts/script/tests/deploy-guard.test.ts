@@ -15,7 +15,7 @@ const DEPLOY = join(CONTRACTS, "script/deploy-guard.sh");
 const FACTORY = "0x00000000000000000000000000000000000000f1";
 const IMPL = "0x00000000000000000000000000000000000000f2";
 const CORE = "0x00000000000000000000000000000000000000c0";
-const USDC = "0x00000000000000000000000000000000000000d0";
+const MEASURE = "0x00000000000000000000000000000000000000d0";
 const OTHER_CORE = "0x00000000000000000000000000000000000000c1";
 
 // A forge that writes the record as DeployGuard.s.sol does, before the broadcast, and exits as told.
@@ -30,9 +30,9 @@ case $1 in
   code) if [[ " $STUB_WITH_CODE " == *" $2 "* ]]; then echo 0x6000; else echo 0x; fi ;;
   call)
     case $3 in
-      "IMPL()(address)") echo "$STUB_IMPL" ;;
-      "CORE()(address)") echo "$STUB_CORE" ;;
-      "USDC()(address)") echo "$STUB_USDC" ;;
+      "implementation()(address)") echo "$STUB_IMPL" ;;
+      "core()(address)") echo "$STUB_CORE" ;;
+      "measure()(address)") echo "$STUB_MEASURE" ;;
     esac
     ;;
 esac
@@ -57,7 +57,7 @@ describe("deploy-guard.sh", () => {
     const out = join(CONTRACTS, `deployments/${chain}-guard.json`);
     written.push(out);
     if (o.before !== undefined) writeFileSync(out, o.before);
-    const record = { chainId: chain, factory: FACTORY, impl: IMPL, core: CORE, usdc: USDC };
+    const record = { chainId: chain, factory: FACTORY, implementation: IMPL, core: CORE, measure: MEASURE };
     const run = Bun.spawnSync(["bash", DEPLOY, "http://stub.invalid"], {
       cwd: CONTRACTS,
       env: {
@@ -69,18 +69,18 @@ describe("deploy-guard.sh", () => {
         STUB_WITH_CODE: o.withCode.join(" "),
         STUB_IMPL: IMPL,
         STUB_CORE: o.factoryCore ?? CORE,
-        STUB_USDC: USDC,
+        STUB_MEASURE: MEASURE,
       },
     });
     return { out, record, code: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
   }
 
-  test("keeps a record whose factory and implementation have code, over the record's Core and USDC", () => {
+  test("keeps a record whose factory and implementation have code, over the record's Core and measure", () => {
     const run = deploy({ withCode: [FACTORY, IMPL] });
     expect(run.stderr).toBe("");
     expect(run.code).toBe(0);
     expect(run.stdout).toContain("its implementation have code");
-    expect(run.stdout).toContain("the factory is over the record's Core and USDC");
+    expect(run.stdout).toContain("the factory is over the record's Core and measure");
     expect(JSON.parse(readFileSync(run.out, "utf8"))).toEqual(run.record);
   });
 
@@ -95,7 +95,7 @@ describe("deploy-guard.sh", () => {
   test("removes a record over a factory that stands over another Core", () => {
     const run = deploy({ factoryCore: OTHER_CORE, withCode: [FACTORY, IMPL] });
     expect(run.code).toBe(1);
-    expect(run.stderr).toContain("FAIL: the factory's CORE is not the record's core");
+    expect(run.stderr).toContain("FAIL: the factory's core is not the record's core");
     expect(existsSync(run.out)).toBe(false);
   });
 

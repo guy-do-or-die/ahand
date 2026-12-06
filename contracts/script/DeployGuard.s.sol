@@ -5,6 +5,8 @@ import {Script, console} from "forge-std/Script.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 
 import {AHandCore} from "../src/AHandCore.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
 import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
 
 /// @dev A deployment goes by CREATE2 through the deterministic deployer, so its address follows
@@ -26,8 +28,8 @@ abstract contract Create2Once is Script {
 }
 
 /// @notice Deploys AHandGuardFactory (and with it the guard implementation) over the chain's Core
-///         and Circle's USDC. Core is read from deployments/<chainId>.json if there is one, else its
-///         CREATE2 address, the same on every chain; GUARD_CORE / GUARD_USDC override. Writes
+///         and a measure, Circle's USDC where the chain has it. Core is read from deployments/<chainId>.json
+///         if there is one, else its CREATE2 address, the same on every chain; GUARD_CORE / GUARD_MEASURE override. Writes
 ///         deployments/<chainId>-guard.json on --broadcast.
 ///
 ///         The record is written while forge runs the script, before it broadcasts: off the local
@@ -46,16 +48,16 @@ contract DeployGuard is Create2Once {
         string memory record = string.concat("deployments/", chain, ".json");
         address coreDefault = vm.isFile(record) ? vm.parseJsonAddress(vm.readFile(record), ".core") : CORE;
         AHandCore core = AHandCore(vm.envOr("GUARD_CORE", coreDefault));
-        address usdc = vm.envOr("GUARD_USDC", circleUsdc(block.chainid));
+        address measure = vm.envOr("GUARD_MEASURE", circleUsdc(block.chainid));
         require(address(core).code.length != 0, "DeployGuard: no Core at that address on this chain");
-        require(usdc.code.length != 0, "DeployGuard: no USDC at that address on this chain");
+        require(measure.code.length != 0, "DeployGuard: no measure at that address on this chain");
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
-        factory = deploy(core, usdc);
+        factory = deploy(core, measure);
         vm.stopBroadcast();
 
-        string memory json = _json(chain, factory, core, usdc, startBlock);
+        string memory json = _json(chain, factory, core, measure, startBlock);
         if (!_writes()) {
             console.log("dry run: nothing written; with --broadcast deployments/%s-guard.json would hold:", chain);
             console.log(json);
@@ -68,7 +70,7 @@ contract DeployGuard is Create2Once {
         string memory chain,
         AHandGuardFactory factory,
         AHandCore core,
-        address usdc,
+        address measure,
         uint256 startBlock
     ) internal view returns (string memory) {
         string memory head = string.concat(
@@ -76,33 +78,33 @@ contract DeployGuard is Create2Once {
             chain,
             ',"factory":"',
             vm.toString(address(factory)),
-            '","impl":"',
-            vm.toString(factory.IMPL()),
+            '","implementation":"',
+            vm.toString(factory.implementation()),
             '","core":"',
             vm.toString(address(core)),
-            '","usdc":"',
-            vm.toString(usdc)
+            '","measure":"',
+            vm.toString(measure)
         );
         return string.concat(
             head,
             '","salt":"',
             vm.toString(SALT),
-            '","implCodeHash":"',
-            vm.toString(factory.IMPL().codehash),
+            '","implementationCodeHash":"',
+            vm.toString(factory.implementation().codehash),
             '","deployBlock":',
             vm.toString(startBlock),
             "}"
         );
     }
 
-    /// @notice Where `deploy(core, usdc)` puts the factory.
-    function predict(AHandCore core, address usdc) public pure returns (address) {
-        return vm.computeCreate2Address(SALT, keccak256(_initcode(core, usdc)), CREATE2_FACTORY);
+    /// @notice Where `deploy(core, measure)` puts the factory.
+    function predict(AHandCore core, address measure) public pure returns (address) {
+        return vm.computeCreate2Address(SALT, keccak256(_initcode(core, measure)), CREATE2_FACTORY);
     }
 
-    /// @notice Deploys the factory over `core` and `usdc`, or returns it if it is already there.
-    function deploy(AHandCore core, address usdc) public returns (AHandGuardFactory) {
-        return AHandGuardFactory(_once(SALT, _initcode(core, usdc)));
+    /// @notice Deploys the factory over `core` and `measure`, or returns it if it is already there.
+    function deploy(AHandCore core, address measure) public returns (AHandGuardFactory) {
+        return AHandGuardFactory(_once(SALT, _initcode(core, measure)));
     }
 
     /// @notice Circle's USDC on Base, Base Sepolia and Ethereum Sepolia; the zero address elsewhere.
@@ -113,7 +115,7 @@ contract DeployGuard is Create2Once {
         return address(0);
     }
 
-    function _initcode(AHandCore core, address usdc) private pure returns (bytes memory) {
-        return abi.encodePacked(type(AHandGuardFactory).creationCode, abi.encode(core, usdc));
+    function _initcode(AHandCore core, address measure) private pure returns (bytes memory) {
+        return abi.encodePacked(type(AHandGuardFactory).creationCode, abi.encode(core, IERC20(measure)));
     }
 }
