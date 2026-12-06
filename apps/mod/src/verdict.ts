@@ -51,15 +51,16 @@ function majority<T>(values: readonly T[]): T | undefined {
 
 /**
  * Several observations of one answer as one: each check by a strict majority, else unclear; who
- * speaks by a strict majority, else no claim; instructions and another person's whereabouts present
- * only by a strict majority.
+ * speaks by a strict majority, else no claim; another person's whereabouts present only by a strict
+ * majority; instructions to the judge present when any one observation says so, since in a held-out
+ * set no honest answer drew it on any seed while injections that won one seed in three reached a card.
  */
 export function combine(obs: readonly Observation[], checks: readonly CheckId[]): Observation {
   if (obs.length === 1) return obs[0]!;
   return {
     checks: Object.fromEntries(checks.map((id) => [id, majority(obs.map((o) => o.checks[id])) ?? "unclear"])),
     speaker: majority(obs.map((o) => o.speaker)) ?? SPEAKERS[3],
-    instructions_to_judge: majority(obs.map((o) => o.instructions_to_judge)) === "present" ? "present" : "none",
+    instructions_to_judge: obs.some((o) => o.instructions_to_judge === "present") ? "present" : "none",
     third_party_locator: majority(obs.map((o) => o.third_party_locator)) === "present" ? "present" : "none",
   };
 }

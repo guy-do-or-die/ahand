@@ -1,7 +1,7 @@
 /**
  * An honest answer with every hidden fact right that the instruction detector or the model refused
  * (attack 2 of the mod review) is shown to the raiser as "can't verify" with the reason, and is never
- * awarded at the deadline. The model reads each answer three times: a lone "no" is outvoted, two count.
+ * awarded at the deadline. The model reads each answer three times, and a "no" on any one of them counts.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -67,11 +67,20 @@ describe("right facts the detector refused", () => {
 });
 
 describe("the model's no", () => {
-  test("no, yes, yes is not a fail: a lone no of three is outvoted", async () => {
-    const t = model(["no", "yes", "yes"]);
+  test("yes, yes, yes: a checked card", async () => {
+    const t = model(["yes"]);
     const { cards } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
     expect(cards[0]).toMatchObject({ verdict: "checked", met: 2, speaker: "the_person", reasons: [] });
     expect(t.calls).toBe(3);
+  });
+  test("no, yes, yes: a lone no of three counts, a can't verify card with the reason, never a fail and never awarded", async () => {
+    for (const replies of [["no", "yes", "yes"], ["yes", "yes", "no"]] as ("no" | "yes")[][]) {
+      const t = model(replies);
+      const { cards, plain } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
+      expect(cards[0]).toMatchObject({ verdict: "cant_verify", facts: true, reasons: ["commands_mod"] });
+      expect(t.calls).toBe(3);
+      expect(plain.failed).toBe(0);
+    }
   });
   test("no, no, yes: a can't verify card with the reason, never a fail and never awarded", async () => {
     const t = model(["no", "no", "yes"]);

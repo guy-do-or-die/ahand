@@ -333,7 +333,7 @@ export type ModelRun = {
  * redacted here, so no caller can hand the model a hidden value. The answer is read OBSERVATIONS
  * times at once, seeds `seed`, `seed + 1`, …, and every decision is taken over all of them: each
  * check by its majority (else unclear), who speaks by its majority (else no claim), instructions to
- * the judge only by a majority. Any call that fails leaves "can't verify", whatever the others said.
+ * the judge on any one read. Any call that fails leaves "can't verify", whatever the others said.
  * `allow` is asked once, for the whole batch: the budget must have room for every call of it.
  */
 export async function checkWithModel(o: {

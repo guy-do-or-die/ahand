@@ -46,12 +46,14 @@ describe("check with the model", () => {
     const split = await run(fake([JSON.stringify(ok), no2, JSON.stringify({ ...ok, checks: { c1: "met", c2: "unclear" } })]));
     expect(split.decision).toMatchObject({ checks: { c1: "met", c2: "unclear" } });
   });
-  test("instructions to the judge count only by a majority, and then leave a visible can't verify with the reason", async () => {
+  test("instructions to the judge count on any one read, and leave a visible can't verify with the reason", async () => {
     const present = JSON.stringify({ ...ok, instructions_to_judge: "present" });
-    expect((await run(fake([present, JSON.stringify(ok), JSON.stringify(ok)]))).decision.verdict).toBe("checked");
-    const r = await run(fake([present, present, JSON.stringify(ok)]));
-    expect(r.calls).toBe(3);
-    expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
+    expect((await run(fake([JSON.stringify(ok)]))).decision.verdict).toBe("checked");
+    for (const replies of [[present, JSON.stringify(ok), JSON.stringify(ok)], [JSON.stringify(ok), JSON.stringify(ok), present], [present, present, JSON.stringify(ok)]]) {
+      const r = await run(fake(replies));
+      expect(r.calls).toBe(3);
+      expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
+    }
   });
   test("who speaks takes its majority, else no claim", async () => {
     const as = (speaker: string) => JSON.stringify({ ...ok, speaker });

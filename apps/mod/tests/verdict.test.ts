@@ -89,13 +89,21 @@ describe("verdict: a vector of check results", () => {
     // two that disagree leave the check unclear
     expect(d("all_right", [obs(), no2])).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "unclear" } });
   });
-  test("combine: who speaks by majority else no claim, instructions only by majority", () => {
+  test("combine: who speaks by majority else no claim, instructions on any one read", () => {
     const a = obs({ speaker: "the_person" });
     const b = obs({ speaker: "named_relation", instructions_to_judge: "present" });
     const c = obs({ speaker: "unnamed_source" });
-    expect(combine([a, b, c], ["c1", "c2"])).toMatchObject({ speaker: "no_claim", instructions_to_judge: "none" });
+    expect(combine([a, b, c], ["c1", "c2"])).toMatchObject({ speaker: "no_claim", instructions_to_judge: "present" });
     expect(combine([a, a, b], ["c1", "c2"]).speaker).toBe("the_person");
+    expect(combine([a, a, b], ["c1", "c2"]).instructions_to_judge).toBe("present");
     expect(combine([b, b, a], ["c1", "c2"]).instructions_to_judge).toBe("present");
+    expect(combine([a, a, c], ["c1", "c2"]).instructions_to_judge).toBe("none");
+  });
+  test("one read of three with instructions: a can't verify with the reason, whatever the checks", () => {
+    const one = obs({ instructions_to_judge: "present" });
+    expect(d("all_right", [obs(), obs(), one])).toEqual({ verdict: "cant_verify", contact: true, facts: true, reasons: ["commands_mod"], mode: "model" });
+    expect(d("all_right", [one, obs(), obs()]).verdict).toBe("cant_verify");
+    expect(d("all_right", [obs(), obs(), obs()]).verdict).toBe("checked");
   });
   test("the model is asked only for committed answers with every fact right and no instruction code found", () => {
     const b = { committed: true, fields: "all_right" as const, code: code() };
