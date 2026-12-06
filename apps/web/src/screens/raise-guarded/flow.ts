@@ -6,7 +6,7 @@ import {
   approveCall,
   describeGuarded,
   domain,
-  encodeLive,
+  encodeGuardedLive,
   keyOfSeed,
   newSeed,
   openSigned,
@@ -40,7 +40,8 @@ import { buildRule, publicOf, type GuardedRule, type RuleForm } from "./rule";
  *      raise through the clone;
  *   4. the rule sealed from R to N and handed to the mod (`POST /v1/rules`), its answer checked
  *      against K. A mod that does not take it leaves the Hand up: the screen offers to send it again;
- *   5. the helper link (the live link, its words in `d`) and the raiser's page, R after `#`.
+ *   5. the helper link (the live link passed on once to the mod's J_id, which keeps its 1% share, its
+ *      words in `d`) and the raiser's page, R after `#`.
  *
  * R and the link's seed are made here at random and live in this tab only: the two links are where
  * they are kept. No React here: the screen passes the wallet's send.
@@ -285,7 +286,9 @@ export async function raiseGuarded(form: RuleForm & { reward: bigint }, ctx: Gua
 
   const { hand } = await readHand(ctx.client, ctx.core, handId);
   const publicPart = packAttachments(prepared.described.publicPart);
-  const link = await encodeLive({ domain: domain(ctx.chainId, ctx.core), hand, signedShakes: [], seed: prepared.seed }, { ...ctx.options, publicPart });
+  // The link helpers get is the root link passed on once to the mod's J_id, keeping its share (the SDK's MOD_SHARE_BPS):
+  // Core pays it at the thank, and only then.
+  const link = await encodeGuardedLive({ domain: domain(ctx.chainId, ctx.core), hand, seed: prepared.seed, jId: keys.jId }, { ...ctx.options, publicPart });
   const live = toAddress({ site: ctx.site, link, shape: "described", publicPart: prepared.described.publicPart }, ctx.options);
   return { ok: true, up: { handId, guard, live, raiserPage: raiserPage(ctx.site, ctx.chainId, handId, base(ctx.endpoint), prepared.r.secret), letter, ruleTaken } };
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { aHandGuardAbi, checkQuote, isGuarded, openAddress, readHand, type Call, type QuoteCheck } from "@ahand/sdk";
+import { aHandGuardAbi, checkQuote, isGuarded, MOD_SHARE_BPS, openAddress, readHand, type Call, type QuoteCheck } from "@ahand/sdk";
 import { createTestClient, createWalletClient, decodeFunctionData, erc20Abi, getAddress, http, parseAbi, zeroAddress, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
@@ -247,6 +247,9 @@ describe("raising a guarded hand against a local chain", () => {
     // The helper link opens as a guarded hand; the raiser's page carries R after #.
     const opened = await openAddress(up.live, async () => (await readHand(chain.client, chain.core, up.handId)).hand, { canonicalCore: chain.core, siteChain: chain.chainId });
     expect(isGuarded(opened)).toBe(true);
+    // Passed on once from the root key to the mod's J_id, which keeps its 1%: helpers answer at the next key.
+    expect(opened.signedShakes.map(({ shake }) => ({ payee: shake.payee, claimBps: shake.claimBps, nextClaimBps: shake.nextClaimBps }))).toEqual([{ payee: jid, claimBps: 10_000, nextClaimBps: 10_000 - MOD_SHARE_BPS }]);
+    expect(opened.signedShakes[0]!.shake.nextKey).not.toBe(coreHand.rootKey);
     expect(up.raiserPage).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:15299/g/${chain.chainId}/${up.handId}\\?j=${encodeURIComponent(modUrl).replace(/[.]/g, "\\.")}#r=[0-9a-f]{64}$`));
 
     // The same letter sent again: the mod has the rule, and a second time is no harm to the hand.
