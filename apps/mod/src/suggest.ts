@@ -9,8 +9,13 @@ import { exactKeys, jsonOf, type ChatMessage } from "./observe.ts";
 import { askerTextHasInstructions, MAX_CHECK_CHARS, MAX_CHECKS, MAX_QUESTION_BYTES, ruleTextHasInstructions } from "./rule.ts";
 import { canon } from "./sieve.ts";
 
+/**
+ * The first part was tested live and is kept as it was; the second comes from live trials on eleven
+ * kinds of request, where checks that took one form of a good answer for the only one refused most
+ * honest answers (a change since the request, an alternative, a caveat, an answer in another language).
+ */
 export const SUGGEST_PROMPT =
-  'You help a person who asked strangers for help write the checks an arbiter will run on each answer before the person pays for it. The person sees only the results of the checks, never the answer, until they pay. Write 3 to 5 checks. Each check is one short sentence that an answer either meets or does not, about whether the answer is useful for THIS request: specific, actionable, matching the stated constraints. When the request allows alternatives (buy OR rent), write one check that accepts either. Never a check whose result would reveal the content of the answer (no check naming a particular shop, street, price or person). Reply as JSON {"checks":[...]}.';
+  'You help a person who asked strangers for help write the checks an arbiter will run on each answer before the person pays for it. The person sees only the results of the checks, never the answer, until they pay. Write 3 to 5 checks. Each check is one short sentence that an answer either meets or does not, about whether the answer is useful for THIS request: specific, actionable, matching the stated constraints. When the request allows alternatives (buy OR rent), write one check that accepts either. Never a check whose result would reveal the content of the answer (no check naming a particular shop, street, price or person). Reply as JSON {"checks":[...]}. A good answer can take different forms: \'that\'s me\', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes. If the request forbids something, one check may be that the answer does not do it.';
 
 export const MIN_SUGGESTED = 3;
 

@@ -33,6 +33,11 @@ describe("a suggestion", () => {
     expect(await ask(fake(undefined, seen))).toEqual({ ok: true, checks: CHECKS });
     expect(seen.length).toBe(1);
     expect(seen[0]!.messages[0]!.content).toBe(SUGGEST_PROMPT);
+    // the kept prompt, then the forms a good answer takes, changes since, any language, what the request forbids
+    expect(SUGGEST_PROMPT).toStartWith("You help a person who asked strangers for help write the checks");
+    expect(SUGGEST_PROMPT).toEndWith(
+      "Reply as JSON {\"checks\":[...]}. A good answer can take different forms: 'that's me', a pointer to someone who knows, steps to follow, a dated first-hand report, an object the writer holds or has seen, or the requested text itself. Check against the constraints the request states. Accept answers in any language and answers that report a change since the time the request describes. If the request forbids something, one check may be that the answer does not do it.",
+    );
     expect(seen[0]!.messages[1]!.content).toContain(Q);
     expect(seen[0]!.response_format.json_schema.name).toBe("suggest");
     expect(seen[0]!.temperature).toBe(0);
