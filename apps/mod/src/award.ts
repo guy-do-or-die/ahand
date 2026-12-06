@@ -4,7 +4,8 @@
  * - `pick`: the owner's EIP-712 Pick over a cardsHash this mod published; J_id relays
  *   `G.thankPicked` with the route and Give only the mod holds.
  * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the earliest
- *   card with every check met, unless five or more wrong answers came before it, and J_id sends `G.award`. Anyone may
+ *   card with every check met, unless five or more wrong answers came before it or two such cards
+ *   each say they are the person, and J_id sends `G.award`. Anyone may
  *   call it; only K's signature makes it pay.
  * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,
  *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
@@ -14,7 +15,7 @@ import { encodeAbiParameters, hashTypedData, isAddressEqual, keccak256, recoverT
 import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
 
 import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
-import { AWARD_WRONG_BEFORE } from "./cards.ts";
+import { AWARD_WRONG_BEFORE, conflictingIdentity } from "./cards.ts";
 import { awardable } from "./ensname.ts";
 import { errorCode, log } from "./log.ts";
 import type { Mod, ServedHand } from "./main.ts";
@@ -100,7 +101,10 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   if (mod.spawner && !(await ensureName(mod, h))) return { ...scope, refused: "no-name" };
   await mod.allChecked(h);
   // C5a: on a rule that names a person, only an answer the person signed is awarded.
-  const best = mod.engine.awardCard(awardable(h.cards, h.rule.person));
+  const candidates = awardable(h.cards, h.rule.person);
+  // Two who each say they are the person and both qualify: who speaks never picks between them.
+  if (conflictingIdentity(candidates)) return { ...scope, refused: "conflicting-identity" };
+  const best = mod.engine.awardCard(candidates);
   const answer = best && h.answers.get(best.giveHash.toLowerCase());
   if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
   // Guessing the hidden facts: past the limit before it, that card is not paid by K.

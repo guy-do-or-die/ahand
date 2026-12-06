@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { disclosureBits, DISCLOSURE_CAP_BITS } from "@ahand/sdk";
-import { awardCard, awardsAs, cardsHash, cardsPlain, makeCard, renderCard, type Card } from "../src/cards.ts";
+import { awardCard, awardsAs, cardsHash, conflictingIdentity, cardsPlain, makeCard, renderCard, type Card } from "../src/cards.ts";
 import { assertCardSafe, checkCard, contentBits } from "../src/leak.ts";
 import { rankCards } from "../src/rank.ts";
 import type { CardShape, Decision } from "../src/verdict.ts";
@@ -79,6 +79,13 @@ describe("the award's choice", () => {
     const { facts: _f, ...noFacts } = pass();
     expect(awardsAs(card(1, noFacts))).toBe(false);
     expect(awardsAs(card(1, pass({ facts: false })))).toBe(false);
+  });
+  test("two cards the award would take, both by the person: a conflict; one of them not qualifying, none", () => {
+    expect(conflictingIdentity([card(1, pass()), card(2, pass())])).toBe(true);
+    expect(conflictingIdentity([card(1, pass()), card(2, pass({ speaker: "named_relation" })), card(3, pass())])).toBe(true);
+    expect(conflictingIdentity([card(1, pass()), card(2, partial())])).toBe(false);
+    expect(conflictingIdentity([card(1, pass()), card(2, pass({ speaker: "named_relation" }))])).toBe(false);
+    expect(conflictingIdentity([card(1, pass()), card(2, cant("code_only"))])).toBe(false);
   });
 });
 

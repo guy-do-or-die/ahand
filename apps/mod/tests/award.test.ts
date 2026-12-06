@@ -85,6 +85,43 @@ describe("the award at the deadline", () => {
     expect(r.paid).toBe(1);
   });
 
+  test("two cards that would be paid, each by a writer who says it is the person: nothing is awarded", async () => {
+    const r = await awardAfter([
+      { text: "It is me, Aigerim. Call me at +7 701 555 12 34", fields: RIGHT },
+      { text: "It is me, the real Aigerim. Call me at +7 701 555 12 35", fields: RIGHT },
+    ]);
+    expect(r.cards.map((c) => [c.verdict, c.speaker, c.met])).toEqual([
+      ["checked", "the_person", 2],
+      ["checked", "the_person", 2],
+    ]);
+    expect(r.refused).toBe("conflicting-identity");
+    expect(r.paid).toBeUndefined();
+  });
+
+  test("a second 'it is me' that would not be paid takes nothing from the first", async () => {
+    // the second answer meets c1 only, in all three reads: it does not qualify, so there is no conflict
+    const t = metModel((r, call) => (call >= 3 ? { ...r, checks: { c1: "met", c2: "not_met" } } : r));
+    const r = await awardAfter([{ fields: RIGHT }, { fields: RIGHT }], t);
+    expect(r.cards.map((c) => [c.speaker, c.met])).toEqual([["the_person", 2], ["the_person", 1]]);
+    expect(r.paid).toBe(1);
+  });
+
+  test("who speaks never changes which card is paid: the earliest qualifying card, whatever each says", async () => {
+    const speakers = ["the_person", "named_relation", "unnamed_source", "no_claim"] as const;
+    // every way three cards can speak with at most one "it is me" among them
+    for (const a of speakers)
+      for (const b of speakers)
+        for (const c of speakers) {
+          if ([a, b, c].filter((s) => s === "the_person").length > 1) continue;
+          const say = [a, b, c];
+          // three reads per answer, answers one after another: calls 0–2 are the first card's
+          const t = metModel((r, call) => ({ ...r, speaker: say[Math.floor(call / 3)] }));
+          const r = await awardAfter([{ fields: RIGHT }, { fields: RIGHT }, { fields: RIGHT }], t);
+          expect(r.cards.map((x) => x.speaker)).toEqual(say);
+          expect(r.paid).toBe(1);
+        }
+  });
+
   test("a card with a check not met that came first is never paid: the earliest with every check met is", async () => {
     // the first answer meets c1 only, in all three reads; the second meets both
     const t = metModel((r, call) => (call < 3 ? { ...r, checks: { c1: "met", c2: "not_met" } } : r));
@@ -124,7 +161,7 @@ describe("the award at the deadline", () => {
     expect(AWARD_WRONG_BEFORE).toBe(5);
     const wrong = (n: number) => wrongPets.slice(0, n).map((h1) => ({ fields: { h1, h2: "41" } }));
     expect((await awardAfter([...wrong(4), { fields: RIGHT }])).paid).toBe(5);
-    const off = await awardAfter([...wrong(5), { fields: RIGHT }, { fields: RIGHT }]);
+    const off = await awardAfter([...wrong(5), { fields: RIGHT }, { text: "I am her sister, call me at +7 701 555 12 35", fields: RIGHT }]);
     expect(off.refused).toBe("no-auto-award");
     // the same wrong value again is another wrong answer
     expect((await awardAfter([...Array.from({ length: 5 }, () => ({ fields: { h1: "Rex", h2: "41" } })), { fields: RIGHT }])).refused).toBe("no-auto-award");

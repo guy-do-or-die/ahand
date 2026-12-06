@@ -533,9 +533,12 @@ export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal })
  * whose hidden facts code found right and whose every check the model's reads met by majority (and
  * the contact, if the rule asks one), never one with fewer or a can't verify card; J_id sends
  * `G.award`. A rule with autoAward has at least one hidden fact (POST /v1/rules refuses it otherwise). "no-pass": no such card. "no-auto-award": the Hand has no
- * autoAward, or five or more wrong answers came before that card.
+ * autoAward, or five or more wrong answers came before that card. "conflicting-identity": two or
+ * more cards the award would take each say, by majority, that the writer is the person sought; who
+ * speaks never picks the card paid, so none is, and the Hand refunds at its expiry unless the raiser
+ * thanks one.
  */
-export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name";
+export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name" | "conflicting-identity";
 export type AwardBody = HandScoped &
   ({ txHash: Hex; giveHash: Hex; cardsHash: Hex; awardSig: Hex } | { refused: AwardRefusal });
 

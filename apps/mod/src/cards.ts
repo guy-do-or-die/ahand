@@ -127,3 +127,13 @@ export function awardCard(cards: readonly Card[]): Card | undefined {
   for (const c of cards) if (awardsAs(c) && (!first || c.order < first.order)) first = c;
   return first;
 }
+
+/**
+ * Two or more cards the award would take, each from a writer who says they are the person sought
+ * (by the majority of the model's reads): two answers that each claim to be the one person. Code
+ * cannot tell which is, and "it is me" moves no money, so K awards nothing at the deadline and the
+ * Hand refunds at its expiry. The raiser still sees every card and may thank any of them.
+ */
+export function conflictingIdentity(cards: readonly Card[]): boolean {
+  return cards.filter((c) => awardsAs(c) && c.speaker === "the_person").length >= 2;
+}
