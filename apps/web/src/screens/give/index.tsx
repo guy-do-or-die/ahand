@@ -43,7 +43,7 @@ import {
 import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
-import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
+import { answerLink, bareGiveLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, draftOf, filledFields, fromDraft, guardedEnvelope, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, sealedWords, shareText, signatureKind, wordsOf } from "./flow";
@@ -394,7 +394,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     keepSent({ ...done, guarded: { lines: lines("wait"), held: "waiting" } });
     let entry: Awaited<ReturnType<typeof sendToInbox>>;
     try {
-      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, outcome.address, sealed.text, sealed.fields, outcome.answer.salt, sealed.consent), undefined, { answerSalt: outcome.answer.salt });
+      const giveLink = await bareGiveLink(opened, outcome.signedGive, LINK_OPTIONS);
+      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, giveLink, sealed.text, sealed.fields, outcome.answer.salt, sealed.consent), undefined, { answerSalt: outcome.answer.salt });
     } catch {
       const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
       keepSent({ ...done, ...(givenKey ? { givenKey } : {}), guarded: { lines: lines("wait"), held: "missing" } });

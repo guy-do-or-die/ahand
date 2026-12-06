@@ -19,7 +19,7 @@ import {
 import { getAddress, parseSignature, serializeCompactSignature, serializeErc6492Signature, signatureToCompactSignature, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
-import { answerLink, confirmWithKey, confirmWithWallet, type AnswerStep, type GiveTyped } from "./answer";
+import { answerLink, bareGiveLink, confirmWithKey, confirmWithWallet, type AnswerStep, type GiveTyped } from "./answer";
 import { awaitsDelivery, claimAmount, claimText, deliveryState, onAppChain, fromInbox, keyFileOf, MAX_WORDS, shareText, signatureKind, wordsOf } from "./flow";
 import { stillDelivering } from "./waiting";
 
@@ -223,6 +223,12 @@ describe("answering a live link (offline half; Core's eth_call is the smoke's)",
     expect(again.signedGive?.give.dataHash).toBe(give.dataHash);
     expect(outcome.address).not.toContain(opened.seed!.slice(2));
     expect(signatureKind(outcome.signedGive.giverSig).kind).toBe("key");
+    // A guarded answer hands the mod the same Give with none of the Hand's words, and it opens the same.
+    const bare = await bareGiveLink(opened, outcome.signedGive, {});
+    expect(bare.length).toBeLessThanOrEqual(outcome.address.split("#")[1]!.length);
+    const opensBare = await openLink(fromText(bare), async () => opened.hand);
+    expect(opensBare.signedGive?.give).toEqual(give);
+    expect(opensBare.ofHand.texts).toEqual([]);
   });
 
   test("a refusal found here is Core's sentence and nothing is written", async () => {

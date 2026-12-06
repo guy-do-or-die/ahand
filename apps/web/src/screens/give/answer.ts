@@ -1,4 +1,4 @@
-import { answerData, askSigner, carryFor, checkGive, checkGiveOnChain, CoreRefused, encodeGive, giveTypedData, isErc6492, Refusal, signGive, signGiveWithKey, toAddress, toCoreSignature, unwrapErc6492, type AccountSetup, type Give, type GiveSigner, type WalletKind, type LinkOptions, type OpenedAddress, type SignedGive, type AnswerData } from "@ahand/sdk";
+import { answerData, askSigner, carryFor, checkGive, checkGiveOnChain, CoreRefused, encodeGive, giveTypedData, isErc6492, Refusal, signGive, signGiveWithKey, toAddress, toCoreSignature, toText, unwrapErc6492, type AccountSetup, type Give, type GiveSigner, type WalletKind, type LinkOptions, type OpenedAddress, type SignedGive, type AnswerData } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -175,4 +175,15 @@ export async function answerLink(input: AnswerInput): Promise<AnswerOutcome> {
   } catch (error) {
     return failureOf(error);
   }
+}
+
+/**
+ * The answer's link as text, with no attachment: the Hand, the route and the Give, nothing of the
+ * Hand's words. What a guarded answer hands the mod: the mod holds the description from the rule
+ * and reads only these (apps/mod/src/main.ts S2, S4), as the raiser's reveal does, while the
+ * words, every check and every control question in the attachments would make each answer's
+ * wrap pass the mod's size limit, and the mod drops such a wrap unheard.
+ */
+export async function bareGiveLink(opened: Pick<OpenedAddress, "domain" | "hand" | "signedShakes">, signedGive: SignedGive, options: LinkOptions): Promise<string> {
+  return toText(await encodeGive({ domain: opened.domain, hand: opened.hand, signedShakes: opened.signedShakes, signedGive }, options));
 }
