@@ -20,6 +20,9 @@
   .screen .wait { position: absolute; inset: 0; display: grid; place-items: center; color: #889; background: #15181e; font-size: 13px; }
   .caption { min-height: 2.8em; max-width: calc(390px * var(--k)); color: var(--ink); font-size: 13px; }
   .replayer-mouse { display: none; }
+  /* Not this persona's turn in the step: receded, as in the videos. */
+  .phone .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgb(15 17 21 / .5); backdrop-filter: grayscale(.85); opacity: 0; transition: opacity .35s; }
+  .phone.dim .screen::after { opacity: 1; }
 </style>
 <header>
   <h1 id="title"></h1>
@@ -48,7 +51,7 @@
       box.innerHTML = `<span class="badge" style="background:${p.color}">${p.name} · ${p.role}</span><div class="screen"><div class="stage"></div><div class="wait">ещё не открыл ссылку</div></div><div class="caption"></div>`;
       document.getElementById("phones").append(box);
       const replayer = new Replayer(events, { root: box.querySelector(".stage"), skipInactive: false, mouseTail: false, showWarning: false, triggerFocus: false });
-      phones.push({ key, replayer, start: events[0].timestamp, end: events[events.length - 1].timestamp, wait: box.querySelector(".wait"), caption: box.querySelector(".caption"), state: "idle" });
+      phones.push({ key, box, replayer, start: events[0].timestamp, end: events[events.length - 1].timestamp, wait: box.querySelector(".wait"), caption: box.querySelector(".caption"), state: "idle" });
     }
     const t0 = Math.min(...phones.map((p) => p.start));
     const total = Math.max(...phones.map((p) => p.end), ...meta.steps.map((s) => s.t)) - t0;
@@ -60,7 +63,9 @@
       at = Math.max(0, Math.min(total, t));
       seek.value = String(at);
       document.getElementById("time").textContent = `${(at / 1000).toFixed(1)} / ${(total / 1000).toFixed(1)} с`;
+      const now = meta.steps.filter((s) => s.t - t0 <= at).pop();
       for (const p of phones) {
+        p.box.classList.toggle("dim", !!now?.who && now.who !== p.key);
         const local = at - (p.start - t0);
         p.wait.style.display = local < 0 ? "grid" : "none";
         const want = local < 0 ? "idle" : run ? "play" : "pause";

@@ -4,7 +4,9 @@
  *
  * On (DEMO=1, headed):
  *   - every persona's page carries an overlay in a closed shadow root: a badge with the persona's
- *     name and role, a caption bar, and a ring drawn around the element about to be pressed;
+ *     name and role, a caption bar, a ring drawn around the element about to be pressed, and a
+ *     veil that recedes the window of every persona who is not acting in the step (DEMO_DIM=off:
+ *     none), so the eye goes to the one who is; it lets every pointer through;
  *   - a director window lists the steps, marks the current one, and has Pause, Step, Play and a
  *     speed control (keys: space, →, +, −); the engine waits at its gate before every step;
  *   - the windows are tiled left to right on the screen through the Chrome DevTools Protocol
@@ -21,19 +23,21 @@ export interface DirectorOptions {
   speed: number;
   /** Start paused, waiting for Step or Play in the director window. */
   paused: boolean;
+  /** Recede the windows of the personas not acting in the step (DEMO_DIM=off: never). */
+  dim: boolean;
 }
 
 export function directorOptionsFromEnv(env = process.env): DirectorOptions {
   const on = env.DEMO === "1";
   const speed = Number(env.DEMO_SPEED ?? 1);
-  return { on, speed: speed > 0 ? speed : 1, paused: on && env.DEMO_PAUSED === "1" };
+  return { on, speed: speed > 0 ? speed : 1, paused: on && env.DEMO_PAUSED === "1", dim: env.DEMO_DIM !== "off" };
 }
 
 const COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#e67700", "#0c8599"];
 
 /** Installed before the app's scripts in every page of a persona's context. Draws nothing until called. */
 function overlayScript(me: { name: string; role: string; color: string }): void {
-  type Api = { caption(text: string): void; ring(box: { x: number; y: number; width: number; height: number } | null): void };
+  type Api = { caption(text: string): void; ring(box: { x: number; y: number; width: number; height: number } | null): void; dim(on: boolean, instant?: boolean): void };
   const host = document.createElement("ahand-demo-overlay");
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
@@ -49,12 +53,20 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
       .caption.on { opacity: 1; }
       .ring { position: fixed; z-index: 2147483646; pointer-events: none; border: 3px solid ${me.color};
         border-radius: 10px; box-shadow: 0 0 0 4px ${me.color}44; transition: all .2s; display: none; }
+      /* Not this persona's turn: the page washed toward its own paper (light or dark) and greyed, under the badge and caption. */
+      .veil { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none;
+        background: color-mix(in srgb, var(--paper, #fafaf7) 55%, transparent); backdrop-filter: grayscale(.85);
+        opacity: 0; transition: opacity .35s; }
+      .veil.on { opacity: 1; }
+      .veil.instant { transition: none; }
     </style>
+    <div class="veil" aria-hidden="true"></div>
     <div class="badge">${me.name} · ${me.role}</div>
     <div class="caption"></div>
     <div class="ring"></div>`;
   const caption = root.querySelector(".caption") as HTMLElement;
   const ring = root.querySelector(".ring") as HTMLElement;
+  const veil = root.querySelector(".veil") as HTMLElement;
   const api: Api = {
     caption(text) {
       caption.textContent = text;
@@ -63,6 +75,10 @@ function overlayScript(me: { name: string; role: string; color: string }): void 
     ring(box) {
       if (!box) return void (ring.style.display = "none");
       Object.assign(ring.style, { display: "block", left: `${box.x - 6}px`, top: `${box.y - 6}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
+    },
+    dim(on, instant = false) {
+      veil.classList.toggle("instant", instant);
+      veil.classList.toggle("on", on);
     },
   };
   (window as unknown as { __ahandDemo: Api }).__ahandDemo = api;
@@ -220,16 +236,45 @@ export class Director {
   }
 
   private readonly shown = new Map<Page, string>();
+  private readonly dimmed = new Map<Page, boolean>();
+  private readonly kept = new Set<Page>();
+
+  /** A page's overlay is drawn afresh on every navigation: give it back its caption and veil, at once. */
+  private keep(p: Page): void {
+    if (this.kept.has(p)) return;
+    this.kept.add(p);
+    p.on("domcontentloaded", () => {
+      if (this.shown.has(p)) void showCaption(p, this.shown.get(p)!);
+      if (this.dimmed.get(p)) void showDim(p, true, true);
+    });
+  }
 
   /** Shows a caption on these pages and keeps it there across their navigations until replaced. */
   async caption(pages: Page[], text: string): Promise<void> {
     if (!this.options.on) return;
-    const show = (p: Page, t: string) => p.evaluate((x) => (window as unknown as { __ahandDemo?: { caption(t: string): void } }).__ahandDemo?.caption(x), t).catch(() => undefined);
     await Promise.all(
       pages.map((p) => {
-        if (!this.shown.has(p)) p.on("domcontentloaded", () => void show(p, this.shown.get(p) ?? ""));
+        this.keep(p);
         this.shown.set(p, text);
-        return show(p, text);
+        return showCaption(p, text);
+      }),
+    );
+  }
+
+  /**
+   * Recedes every page but the acting persona's; with none acting (a step of the clock or the
+   * stand, the end), every page is clear. A page already in the asked state is left alone, so a
+   * persona acting twice in a row does not blink.
+   */
+  async focus(pages: Page[], acting: Page | undefined): Promise<void> {
+    if (!this.options.on || !this.options.dim) return;
+    await Promise.all(
+      pages.map((p) => {
+        this.keep(p);
+        const on = acting !== undefined && p !== acting;
+        if ((this.dimmed.get(p) ?? false) === on) return;
+        this.dimmed.set(p, on);
+        return showDim(p, on, false);
       }),
     );
   }
@@ -253,6 +298,10 @@ export class Director {
     await locator.page().evaluate(() => (window as unknown as { __ahandDemo?: { ring(b: unknown): void } }).__ahandDemo?.ring(null)).catch(() => undefined);
   }
 }
+
+type OverlayApi = { caption(t: string): void; dim(on: boolean, instant?: boolean): void };
+const showCaption = (p: Page, text: string) => p.evaluate((t) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.caption(t), text).catch(() => undefined);
+const showDim = (p: Page, on: boolean, instant: boolean) => p.evaluate(([o, i]) => (window as unknown as { __ahandDemo?: OverlayApi }).__ahandDemo?.dim(o, i), [on, instant] as const).catch(() => undefined);
 
 /** Moves and sizes a page's window (Chromium, headed). Fails quietly elsewhere. */
 async function tile(page: Page, left: number, width: number, height: number): Promise<void> {

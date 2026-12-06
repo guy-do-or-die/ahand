@@ -102,8 +102,8 @@ STAND_PORT_BASE=47000 bun infra/stand/stand.ts down --slot 6
 ```
 
 A live show: windows tiled side by side, a director window with Pause, Step, Play and speed
-(keys: space, →, +, −), a badge and captions on every phone, Playwright's own cursor and
-highlight on every press:
+(keys: space, →, +, −), a badge and captions on every phone, the phones of the personas not
+acting in a step receded, Playwright's own cursor and highlight on every press:
 
 ```bash
 DEMO=1 DEMO_ONLY=first-thanks STAND_PORT_BASE=47000 STAND_SLOT=5 bunx playwright test -c playwright.demo.config.ts
@@ -133,6 +133,7 @@ bun tests/demo/stitch.ts tests/demo/test-results/slot-5/<the test's folder>
 | `DEMO_SITE` | with `site`: the branch site's origin, e.g. `https://exp-e2e.ahand.in` |
 | `DEMO_WALLETS=burner` | with `fork`: burners instead of anvil's keys, to rehearse a site run (scenarios whose SDK or seed steps act as anvil's account 1 are skipped, with the reason) |
 | `DEMO_PRIVY_FILE` | another file of Privy test accounts |
+| `DEMO_DIM=off` | every window stays clear: by default the windows of the personas not acting in a step recede |
 | `DEMO_ACTION_TITLES=1` | show Playwright's action titles ("Click getByTestId(…)") |
 | `DEMO_TRACE=0` | no trace (on by default) |
 

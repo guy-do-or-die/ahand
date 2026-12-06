@@ -98,6 +98,8 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     for (const [i, step] of scenario.steps.entries()) {
       await director.gate(i);
       const actor = step.who ? actors.get(step.who) : undefined;
+      // The acting persona's window stays clear, every other one recedes until its own turn.
+      await director.focus(pages, actor?.page);
       await director.caption(actor ? [actor.page] : pages, captions[i]!);
       marks.push({ t: Date.now(), caption: captions[i]!, ...(step.who ? { who: step.who } : {}) });
       await test.step(`${i + 1}. ${captions[i]}`, async () => {
@@ -108,6 +110,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       });
       await director.caption(actor ? [actor.page] : pages, "");
     }
+    await director.focus(pages, undefined);
     await director.gate(scenario.steps.length);
     await test.step("checks on the chain", async () => {
       for (const check of scenario.checks) await verify(world, check);
