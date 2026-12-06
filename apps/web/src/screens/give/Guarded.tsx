@@ -41,6 +41,7 @@ export function GuardedAnswer({
   values,
   onValue,
   fields,
+  statusRead = false,
   operator,
   consent,
 }: {
@@ -48,6 +49,8 @@ export function GuardedAnswer({
   values: Partial<Record<SlotId, string>>;
   onValue: (slot: SlotId, value: string) => void;
   fields: CardField[];
+  /** The mod's signed status was read, so `fields` names another person's whereabouts as it says, not by default. */
+  statusRead?: boolean;
   /** Line 3 is "operator": the stand's mod, which its operator can read. */
   operator: boolean;
   /**
@@ -78,11 +81,11 @@ export function GuardedAnswer({
           </span>
         </div>
       ))}
-      <div className="flex flex-col gap-2" data-testid={TID.give.guardCard}>
+      <div className="flex flex-col gap-2" data-testid={TID.give.guardCard} data-value={statusRead ? "read" : "unread"}>
         <p className="ah-label m-0">{t("give.guard.card")}</p>
         <ul className="ah-label m-0 flex list-disc flex-col gap-1 pl-5">
           {fields.map((field) => (
-            <li key={typeof field === "string" ? field : field.check.id}>
+            <li key={typeof field === "string" ? field : field.check.id} data-value={typeof field === "string" ? field : field.check.id}>
               {typeof field === "string" ? t(`give.guard.card.${field}`) : t("give.guard.card.check", { n: Number(field.check.id.slice(1)) })}
             </li>
           ))}

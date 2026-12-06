@@ -302,6 +302,24 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const [slotValues, setSlotValues] = useState<Partial<Record<SlotId, string>>>({});
   const fields = rule ? filledFields(slots, slotValues) : undefined;
   const [check, setCheck] = useState<SealCheck>();
+  // Whether the rule seeks a person, as the mod's signed status says it: read by the seal check once
+  // the guarded Hand opens, so the list of what the raiser learns is right while the helper writes,
+  // and again by the check at the swipe. Kept per Hand; "improve" keeps it. Unknown counts as yes.
+  const handKey = `${chainId}:${core.toLowerCase()}:${handId}`;
+  const [seeks, setSeeks] = useState<{ hand: string; seeksPerson: boolean }>();
+  useEffect(() => {
+    if (!guard || guard === "broken") return;
+    let gone = false;
+    void runSealCheck(opened, guard)
+      .then((checked) => {
+        if (!gone && checked.target) setSeeks({ hand: handKey, seeksPerson: checked.target.seeksPerson });
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [opened, guard, handKey]);
+  const seeksPerson = seeks?.hand === handKey ? seeks.seeksPerson : undefined;
   // C5a: a rule that names a person takes their signature for this answer, which names its signer:
   // so only an answer an account confirms can carry one (a one-time key is made at the swipe).
   const [consentTyped, setConsentTyped] = useState("");
@@ -341,6 +359,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       setPhase({ kind: "busy", step: "guard" });
       const checked = guard === "broken" ? undefined : await runSealCheck(opened, guard).catch(() => undefined);
       if (checked) setCheck(checked);
+      if (checked?.target) setSeeks({ hand: handKey, seeksPerson: checked.target.seeksPerson });
       if (guard === "broken" || !checked?.ok || !checked.target || !fields || !inbox || relayCount() === 0) {
         setPhase({ kind: "unchecked", ...(checked ? { check: checked } : {}) });
         return;
@@ -700,7 +719,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               rule={rule}
               values={slotValues}
               onValue={(slot, value) => setSlotValues((before) => ({ ...before, [slot]: value }))}
-              fields={learnedFields(rule, check)}
+              fields={learnedFields(rule, seeksPerson)}
+              statusRead={seeksPerson !== undefined}
               operator={check?.lines.some((line) => line.state === "operator") ?? false}
               {...(rule.consent
                 ? {

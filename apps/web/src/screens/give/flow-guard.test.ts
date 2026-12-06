@@ -47,15 +47,13 @@ describe("what the raiser learns before the thanks, as the helper reads it", () 
     expect(ru["give.guard.card.whereabouts"]).toBe("говорит ли он, где сейчас другой человек. За такой ответ спасибо не сказать. Лучше передайте руку дальше, этому человеку");
   });
 
-  test("another person's whereabouts are listed unless the mod's status, in the seal check, says the rule seeks no person", () => {
+  test("another person's whereabouts are listed unless the mod's status says the rule seeks no person", () => {
     const rule: PublicRule = { v: 2, question: "q", checks: [{ id: "c1", text: "a" }], contact: true, slots: [], deadline: 1, autoAward: false };
-    const checked = (seeksPerson: boolean) => ({ target: { seeksPerson } }) as unknown as Parameters<typeof learnedFields>[1];
     expect(learnedFields(rule, undefined)).toContain("whereabouts");
-    expect(learnedFields(rule, { target: undefined } as Parameters<typeof learnedFields>[1])).toContain("whereabouts");
-    expect(learnedFields(rule, checked(true))).toContain("whereabouts");
-    expect(learnedFields(rule, checked(false))).not.toContain("whereabouts");
-    expect(learnedFields({ ...rule, seeksPerson: true }, checked(false))).toContain("whereabouts");
-    expect(learnedFields(rule, checked(false))).toEqual(cardFields(rule).filter((field) => field !== "whereabouts"));
+    expect(learnedFields(rule, true)).toContain("whereabouts");
+    expect(learnedFields(rule, false)).not.toContain("whereabouts");
+    expect(learnedFields({ ...rule, seeksPerson: true }, false)).toContain("whereabouts");
+    expect(learnedFields(rule, false)).toEqual(cardFields(rule).filter((field) => field !== "whereabouts"));
   });
 });
 

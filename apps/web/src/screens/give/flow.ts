@@ -1,5 +1,5 @@
 import { acksNeeded } from "@ahand/deliver/relays";
-import { BPS, cardFields, guardedWords, normalizeText, slotValue, unwrapErc6492, type CardField, type CheckLine, type HiddenFields, type PublicRule, type SealCheck, type SlotId } from "@ahand/sdk";
+import { BPS, cardFields, guardedWords, normalizeText, slotValue, unwrapErc6492, type CardField, type CheckLine, type HiddenFields, type PublicRule, type SlotId } from "@ahand/sdk";
 import { size, type Address, type Hex } from "viem";
 
 /**
@@ -185,12 +185,12 @@ export function filledFields(slots: SlotId[], typed: Partial<Record<SlotId, stri
 
 /**
  * What the raiser learns of an answer, listed for the helper before it goes: the SDK's `cardFields`
- * with whether the rule seeks a person as the mod's status says it in the seal check. Before the
- * check, or where its status does not say, that counts as yes, so another person's whereabouts are
- * listed.
+ * with whether the rule seeks a person as the mod's signed status says it (read by the seal check
+ * once the Hand opens). Until the status is read, or where it does not say, that counts as yes, so
+ * another person's whereabouts are listed.
  */
-export function learnedFields(rule: PublicRule, check: Pick<SealCheck, "target"> | undefined): CardField[] {
-  return cardFields(rule, check?.target?.seeksPerson ?? true);
+export function learnedFields(rule: PublicRule, seeksPerson: boolean | undefined): CardField[] {
+  return cardFields(rule, seeksPerson ?? true);
 }
 
 /** One value per slot, at most this long (the mod's S0 limit). */
