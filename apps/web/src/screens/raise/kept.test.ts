@@ -45,7 +45,7 @@ describe("the raise form across a social login", () => {
 });
 
 describe("the Mod piece in a kept form", () => {
-  const MOD = { on: true, checks: ["Says how to reach her", "Fits the years the request states"], edited: true, facts: [{ label: "What was her dog called?", value: "Baitik" }], autoAward: false };
+  const MOD = { on: true, checks: ["Says how to reach her", "Fits the years the request states"], edited: true, facts: [{ label: "What was her dog called?", value: "Bandit" }], autoAward: false };
 
   test("the switch, the checks and whether they were changed, the control questions and the mod's own thanks come back", async () => {
     await keepRaise({ ...FORM, mod: MOD }, 1_000);

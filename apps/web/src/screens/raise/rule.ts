@@ -122,7 +122,7 @@ export const factValue = (typed: string) => slotValue(typed);
 const NUMBER_WORDS = "кв|квартира|дом|д|комната|офис|корпус|подъезд|этаж|номер|пәтер|үй|flat|apt|apartment|house|room|unit|suite|office|floor|no|nr";
 /** Digits (spaces or dashes between them), one letter after at most, a "№", "#", a short word with a dot or one of NUMBER_WORDS before at most: "47", "047", "кв. 47", "кв 47", "№41", "12б". */
 const NUMBER = new RegExp(`^(?:[№#]\\s*|\\p{L}{1,4}\\.\\s*|(?:${NUMBER_WORDS})\\.?\\s*)?\\d(?:[\\d\\s-]*\\d)?\\s*\\p{L}?$`, "iu");
-/** Each word with a capital first: "Baitik", "Sabina Abenova", "Жұлдыз". */
+/** Each word with a capital first: "Bandit", "Sabina Alves", "Жұлдыз". */
 const NAME = /^\p{Lu}[\p{L}\p{M}'’-]*(?:\s+\p{Lu}[\p{L}\p{M}'’-]*)*$/u;
 
 /**
@@ -131,7 +131,7 @@ const NAME = /^\p{Lu}[\p{L}\p{M}'’-]*(?:\s+\p{Lu}[\p{L}\p{M}'’-]*)*$/u;
  * any letters before them dropped ("kv41", "№41", "041" all "41": apps/mod/src/fields.ts
  * `compact`). So a number only where the answer is one, and a letter before it only behind "№",
  * "#", a short word with a dot ("кв. 47") or a word for a flat, a house or a room ("кв 47", "flat
- * 47"): "RTX 3090" and "Абая 12" stay words, so "GTX 3090" and "Сатпаева 12" are not taken for them. Else a name when each word has a capital first, a word otherwise, which compare the same.
+ * 47"): "RTX 3090" and "Авенида Паулиста 12" stay words, so "GTX 3090" and "Руа Аугуста 12" are not taken for them. Else a name when each word has a capital first, a word otherwise, which compare the same.
  */
 export function factKind(typed: string): SlotKind {
   const value = factValue(typed);

@@ -234,8 +234,8 @@ describe("the checks' own words, from the public part the raise put beside R", (
   });
 
   test("the hand's own part gives its rule", () => {
-    const rulePublicText = JSON.stringify({ v: 2, question: "Looking for Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], contact: true, slots: [{ id: "h1", label: "What was her dog called?", kind: "name" }], deadline: 1_900_000_000, autoAward: true });
-    const described = describeGuarded({ title: "Looking for Aigerim", guard: K.address, k: K.address, inbox: `0x${"4e".repeat(32)}`, reveal: `0x${"52".repeat(32)}`, ruleHash: zeroHash, rulePublicText, author: K.address });
+    const rulePublicText = JSON.stringify({ v: 2, question: "Looking for Martina", checks: [{ id: "c1", text: "Says how to reach her" }], contact: true, slots: [{ id: "h1", label: "What was her dog called?", kind: "name" }], deadline: 1_900_000_000, autoAward: true });
+    const described = describeGuarded({ title: "Looking for Martina", guard: K.address, k: K.address, inbox: `0x${"4e".repeat(32)}`, reveal: `0x${"52".repeat(32)}`, ruleHash: zeroHash, rulePublicText, author: K.address });
     const hand: Hand = { handId: 12n, raiser: K.address, token: K.address, rootKey: K.address, payoutGasK: 250, minClaimBps: 8000, dataHash: described.dataHash };
     const rule = ruleOfPart(toText(packAttachments(described.publicPart)), hand);
     expect(rule?.checks).toEqual([{ id: "c1", text: "Says how to reach her" }]);

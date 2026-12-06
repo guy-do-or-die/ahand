@@ -46,10 +46,10 @@ afterAll(async () => {
 const GIVE = `0x${"ab".repeat(32)}` as Hex;
 const RULE = {
   v: 2,
-  question: "Looking for Aigerim, my neighbour on Abay street",
+  question: "Looking for Martina, my neighbour on Augusta street",
   checks: [
-    { id: "c1", text: "Says how to reach Aigerim" },
-    { id: "c2", text: "Agrees with the years on Abay street" },
+    { id: "c1", text: "Says how to reach Martina" },
+    { id: "c2", text: "Agrees with the years on Augusta street" },
   ],
   contact: false,
   slots: [],
