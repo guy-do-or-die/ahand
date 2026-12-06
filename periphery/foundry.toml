@@ -1,8 +1,8 @@
-# Periphery beside Core: its own Foundry project, so contracts/foundry.toml and Core's CREATE2 address stay untouched.
+# Beside Core, its own Foundry project, so contracts/foundry.toml and Core's CREATE2 address stay untouched.
+# It holds one script: the registration of ahand.eth on ENSv2, Ethereum Sepolia.
 [profile.default]
-src = "src"
+src = "script"
 script = "script"
-test = "test"
 out = "out"
 libs = ["../contracts/lib"]
 solc_version = "0.8.28"
