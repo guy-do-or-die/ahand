@@ -8,6 +8,8 @@
  *   bun infra/stand/mod.ts down  --slot N     stop the mod
  *
  * The slot's chain and relay must be up (`bun infra/stand/stand.ts up --slot N --no-view`).
+ * The mod runs the stand-in model; with STAND_MODEL=aci, the real one through the gateway, as the
+ * enclave does (`modelEnv`: STAND_MODEL_ID, and the key from ACI_KEY_FILE or ~/.config/ahand-demo/aci-key).
  * `round` uses the running mod of `up` when there is one, else starts one in this process.
  *
  * The stand's rule is version 2: two checks, a contact and two hidden facts. Round one has four
@@ -22,6 +24,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -103,10 +106,28 @@ export async function deployGuard(stand: StandFacts): Promise<{ factory: Address
 
 /* --------------------------------------------------------------- mod */
 
+/** The default file of the model gateway's key for STAND_MODEL=aci (ACI_KEY_FILE overrides it). */
+const ACI_KEY_DEFAULT = join(homedir(), ".config/ahand-demo/aci-key");
+
+/**
+ * The stand's model: the stand-in (MODEL=stub) by default; with STAND_MODEL=aci the real one
+ * through the gateway, as the enclave runs it: MODEL_ID from STAND_MODEL_ID (unset: the mod's
+ * default, the first of ACI_MODELS), and the key read here from ACI_KEY_FILE or the default file.
+ * The key goes only into the mod's own environment, which deletes it at start (main.ts).
+ */
+function modelEnv(): Record<string, string> {
+  if (process.env.STAND_MODEL !== "aci") return { MODEL: "stub" };
+  const file = process.env.ACI_KEY_FILE ?? ACI_KEY_DEFAULT;
+  if (!existsSync(file)) throw new Error(`STAND_MODEL=aci: no model gateway key file at ${file.replace(homedir(), "~")} (set ACI_KEY_FILE)`);
+  const key = readFileSync(file, "utf8").trim();
+  if (!key) throw new Error(`STAND_MODEL=aci: the key file ${file.replace(homedir(), "~")} is empty`);
+  return { MODEL: "aci", ...(process.env.STAND_MODEL_ID ? { MODEL_ID: process.env.STAND_MODEL_ID } : {}), ACI_KEY: key };
+}
+
 function modEnv(stand: StandFacts, factory: Address, usdc: Address, jidKey: Hex, port: number): Record<string, string> {
   return {
     MOD_MODE: "operator",
-    MODEL: "stub",
+    ...modelEnv(),
     MOD_ID_KEY: jidKey,
     CHAIN_ID: String(stand.chainId),
     RPCS: stand.rpc,
@@ -142,7 +163,8 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
   const sock = join(pathsOf(slot).dir, "no-dstack");
   if (!existsSync(sock)) mkdirSync(sock, { recursive: true });
   const override = join(pathsOf(slot).dir, "mod.override.yml");
-  const literals = Object.entries(env).filter(([k]) => k !== "MOD_ID_KEY");
+  // The two secrets reach the container through its environment, never the override file.
+  const literals = Object.entries(env).filter(([k]) => k !== "MOD_ID_KEY" && k !== "ACI_KEY");
   writeFileSync(
     override,
     [
@@ -160,7 +182,7 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
     ].join("\n"),
   );
   const run = spawnSync("docker", ["compose", "-p", `ahand-mod-${slot}`, "-f", composeFile, "-f", override, "up", "-d"], {
-    env: { ...process.env, MOD_ID_KEY: jidKey, ACI_KEY: "" },
+    env: { ...process.env, MOD_ID_KEY: jidKey, ACI_KEY: env.ACI_KEY ?? "" },
     stdio: "inherit",
   });
   if (run.status !== 0) throw new Error("docker compose up failed");
