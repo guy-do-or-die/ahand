@@ -20,6 +20,7 @@ import {
 import {DeployGuard} from "../script/DeployGuard.s.sol";
 
 import {BlacklistToken} from "./mocks/BlacklistToken.sol";
+import {HookToken} from "./mocks/HookToken.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {digestOf, giveStructHash, shakeStructHash, handOf, thankOf, HandView, ThankView} from "./Helpers.sol";
 
@@ -1013,5 +1014,105 @@ contract GuardForkTest is GuardBase {
     function _delegate() internal view override returns (address) {
         assertGt(DELEGATOR.code.length, 0);
         return DELEGATOR;
+    }
+}
+
+/// The guard has no lock of its own. Here its dollar calls back into the guard in the middle of every
+/// transfer, with each of the guard's calls in turn: none of them moves money anywhere but where the
+/// plain flow sends it.
+contract GuardReentryTest is GuardBase {
+    HookToken dollar;
+
+    function _chain() internal override {
+        core = new AHandCore();
+        dollar = new HookToken();
+        usdc = address(dollar);
+    }
+
+    function _mint(address to, uint256 amount) internal override {
+        dollar.mint(to, amount);
+    }
+
+    function _block(address, bool) internal override {
+        vm.skip(true);
+    }
+
+    function _delegate() internal override returns (address) {
+        return address(new KeyAccount(makeAddr("someone else")));
+    }
+
+    function _probes(
+        uint256 id,
+        SignedShake[] memory shakes,
+        SignedGive memory sg,
+        bytes memory pickSig
+    ) internal view returns (bytes[] memory p) {
+        p = new bytes[](5);
+        p[0] = abi.encodeCall(guard.thankPicked, (id, shakes, sg, CARDS, pickSig));
+        p[1] = abi.encodeCall(guard.award, (id, shakes, sg, CARDS, pickSig));
+        p[2] = abi.encodeCall(guard.refund, (id));
+        p[3] = abi.encodeCall(guard.withdrawPending, (usdc));
+        p[4] = abi.encodeCall(guard.sweep, (usdc));
+    }
+
+    /// Every transfer of the thank re-enters the guard: the helper and the shaker still get exactly their shares.
+    function test_reentry_duringTheThank() public {
+        for (uint256 i; i < 5; i++) {
+            uint256 snap = vm.snapshotState();
+            uint256 id = _raise();
+            SignedShake[] memory shakes = _route(id);
+            SignedGive memory sg = _give(id, shakes);
+            bytes memory pickSig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+            uint256 ownerBefore = IERC20(usdc).balanceOf(owner);
+            dollar.setReentry(address(guard), _probes(id, shakes, sg, pickSig)[i], true, true, false);
+
+            guard.thankPicked(id, shakes, sg, CARDS, pickSig);
+
+            assertEq(IERC20(usdc).balanceOf(giver), REWARD - REWARD / 10, "giver");
+            assertEq(IERC20(usdc).balanceOf(shaker), REWARD / 10, "shaker");
+            assertEq(IERC20(usdc).balanceOf(address(guard)), 0, "guard");
+            assertEq(IERC20(usdc).balanceOf(address(core)), 0, "core");
+            assertEq(IERC20(usdc).balanceOf(owner), ownerBefore, "owner");
+            vm.revertToState(snap);
+        }
+    }
+
+    /// Every transfer of the refund re-enters the guard: the owner gets the reward back once.
+    function test_reentry_duringTheRefund() public {
+        for (uint256 i; i < 5; i++) {
+            uint256 snap = vm.snapshotState();
+            uint256 id = _raise();
+            SignedShake[] memory shakes = _route(id);
+            SignedGive memory sg = _give(id, shakes);
+            bytes memory pickSig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+            uint256 ownerBefore = IERC20(usdc).balanceOf(owner);
+            vm.warp(expiry);
+            dollar.setReentry(address(guard), _probes(id, shakes, sg, pickSig)[i], true, true, false);
+
+            guard.refund(id);
+
+            assertEq(IERC20(usdc).balanceOf(owner), ownerBefore + REWARD, "owner");
+            assertEq(IERC20(usdc).balanceOf(address(guard)), 0, "guard");
+            assertEq(IERC20(usdc).balanceOf(address(core)), 0, "core");
+            assertEq(IERC20(usdc).balanceOf(giver), 0, "giver");
+            vm.revertToState(snap);
+        }
+    }
+
+    /// The transfers of a raise re-enter the guard with a thank of the Hand being raised: it is not guarded yet.
+    function test_reentry_duringTheRaise() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory sg = _give(id, shakes);
+        bytes memory pickSig = _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
+        bytes memory probe = abi.encodeCall(guard.thankPicked, (id + 1, shakes, sg, CARDS, pickSig));
+        dollar.setReentry(address(guard), probe, true, true, false);
+
+        uint256 next = _raise();
+        assertEq(next, id + 1);
+        assertFalse(dollar.lastReentryOk());
+        assertEq(bytes4(dollar.lastReentryReturn()), IAHandGuard.NotGuarded.selector);
+        assertEq(IERC20(usdc).balanceOf(address(core)), 2 * REWARD);
+        assertEq(IERC20(usdc).balanceOf(address(guard)), 0);
     }
 }
