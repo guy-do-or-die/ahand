@@ -61,7 +61,7 @@ export async function verifyBody(raw: unknown, k: Address, hand: { chainId: numb
 
 // ── Status ───────────────────────────────────────────────────────────────
 
-export const DROPPED = ["size", "route", "commit", "dup", "late", "junk"] as const;
+export const DROPPED = ["size", "route", "commit", "dup", "late", "junk", "revision"] as const;
 export type DroppedReason = (typeof DROPPED)[number];
 
 /** The public status: counters that never depend on the hidden facts (READER §3.3). */
