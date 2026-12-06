@@ -110,7 +110,7 @@ contract AHandCore is EIP712 {
         bytes32 giveHash;
         // slot 1: what the raiser stated with the thank, if anything
         bytes32 dataHash;
-        // slot 2: the signer of the accepted Give, its claim on the reward and the
+        // slot 2: the signer of the accepted Give, the share of the reward it claimed and the
         // number of Shakes on the route, which counts Shake entries, not signatures or people
         address giver;
         uint16 claimBps;
