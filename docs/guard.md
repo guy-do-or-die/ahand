@@ -312,7 +312,7 @@ Cheap first, the model last. Public counters never depend on hidden values.
 | — | **`Held(seq)`**, before any hidden fact |
 | S7 | hidden fields by code: script folding (Cyrillic and Kazakh to Latin) plus the raiser's spellings → right, wrong or not given; answers with a wrong field counted |
 | S8 | junk filter: share of word-like tokens |
-| S9 | budget per Hand and a daily ceiling; past it, code only |
+| S9 | budget per Hand (5% of the reward, at least $0.25 and at most $1, a quarter of it an hour) and a daily ceiling; past it, code only |
 | S10 | every hidden value and spelling removed from the text, then the model, only for answers whose fields are all right and in which code found no instruction |
 
 The verdict is a pure function, first rule wins. **Fails** (counted, never shown): no commitment, any
@@ -386,8 +386,10 @@ reveal.
 - Past the day's model budget, answers are "cannot be checked" until the next day: nothing is
   checked and nothing is awarded on code alone. An answer takes three calls, and the budget must
   hold all three before the first.
-- `POST /v1/suggest` limits each client by the address its nearest proxy names; a client that
-  names itself gets past that, never past the day's budget for suggestions.
+- `POST /v1/suggest` limits each client by its socket's address, and by `X-Forwarded-For` only from
+  a proxy named in `TRUSTED_PROXIES`. Behind Phala's gateway every client is that one address, so
+  one client's six calls can hold back the rest for ten minutes; none gets past the day's budget
+  for suggestions.
 - The web build is a root of trust for a helper on the site: it pins the mod a helper's app seals
   to. Against the operator: the CLI from a tagged commit, or a one-file app.
 - One person holds every root today: the Phala account and the Vercel deployment.

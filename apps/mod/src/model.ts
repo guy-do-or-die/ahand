@@ -196,11 +196,18 @@ export function veniceE2eeTransport(o: {
 
 export const CALL_RESERVE_USD = 0.002;
 
+/**
+ * The least model budget a Hand gets, whatever its reward: at 5% alone a $1 Hand had $0.05, about
+ * eight answers at three reads, two an hour. The day's cap still holds over every Hand.
+ */
+export const HAND_FLOOR_USD = 0.25;
+
 /** The mod-wide daily cap on model spend: $3 until the freeze (W3), $1 after (READER A9, S9). */
 export const DAILY_CAP_USD = { beforeFreeze: 3, afterFreeze: 1 } as const;
 
 /**
- * Model spend: per Hand min($1, 5% of the reward), at most a quarter of that per hour, and one daily
+ * Model spend: per Hand 5% of the reward, at least HAND_FLOOR_USD and at most $1, at most a quarter
+ * of that per hour, and one daily
  * cap for the whole mod ($3 before W3, $1 after). Past any limit the Hand runs code-only.
  * Time is Base block time in seconds, passed in by the service. With `freezeAt` the cap drops to
  * $1 by itself from that time on, so the frozen image needs no redeploy for it.
@@ -238,8 +245,9 @@ export class Budget {
     return this.freezeAt !== undefined && now >= this.freezeAt ? Math.min(this.dailyCapUsd, DAILY_CAP_USD.afterFreeze) : this.dailyCapUsd;
   }
 
+  /** A Hand's model budget: 5% of its reward, at least HAND_FLOOR_USD (about forty answers of three reads, ten an hour), at most $1. */
   static handLimit(rewardUsd: number): number {
-    return Math.min(1, 0.05 * rewardUsd);
+    return Math.min(1, Math.max(HAND_FLOOR_USD, 0.05 * rewardUsd));
   }
 
   /** Whether the day's cap has room for `usd` more, whatever the Hand. */

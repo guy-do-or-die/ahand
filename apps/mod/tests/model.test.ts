@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Budget, checkWithModel, MODELS, openAiTransport, type ChatBody, type Transport } from "../src/model.ts";
+import { Budget, CALL_RESERVE_USD as RESERVE, checkWithModel, MODELS, HAND_FLOOR_USD, openAiTransport, type ChatBody, type Transport } from "../src/model.ts";
 import { MET as ok, PUBLIC as rule, SHAPE as shape, SLOTS as slots } from "./fixture.ts";
 
 const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false, thirdParty: false }, shape };
@@ -145,14 +145,27 @@ describe("transport", () => {
 });
 
 describe("budget", () => {
-  test("per Hand: min($1, 5% of reward), a quarter per hour, and a daily cap", () => {
+  test("per Hand: 5% of reward, at least $0.25 and at most $1, a quarter per hour, and a daily cap", () => {
     expect(Budget.handLimit(10)).toBe(0.5);
     expect(Budget.handLimit(100)).toBe(1);
+    expect(Budget.handLimit(1)).toBe(HAND_FLOOR_USD);
+    expect(Budget.handLimit(0)).toBe(0.25);
     const b = new Budget(3);
-    expect(b.canSpend("h", 1, 0)).toBe(true); // limit $0.05, hour $0.0125
-    for (let i = 0; i < 6; i++) b.spend("h", 0.002, 0);
+    expect(b.canSpend("h", 1, 0)).toBe(true); // a $1 Hand: limit $0.25, hour $0.0625
+    for (let i = 0; i < 31; i++) b.spend("h", 0.002, 0);
     expect(b.canSpend("h", 1, 10)).toBe(false);
     expect(b.canSpend("h", 1, 3700)).toBe(true);
+    // a $1 Hand gets ten answers of three reads checked in its first hour, not two
+    const one = new Budget(3);
+    let answers = 0;
+    while (one.canSpend("one", 1, 0, 3 * RESERVE)) {
+      one.spend("one", 3 * RESERVE, 0);
+      answers++;
+    }
+    expect(answers).toBe(10);
+    // the day's cap still holds over the floor
+    const low = new Budget(0.01);
+    expect(low.canSpend("h", 1, 0, 0.011)).toBe(false);
     const d = new Budget(0.003);
     d.spend("a", 0.002, 0);
     expect(d.canSpend("b", 100, 1)).toBe(false);

@@ -95,7 +95,8 @@ describe("HandMod", () => {
   });
   test("past the budget the Hand checks by code: can't verify, never a vector", async () => {
     const calls = { n: 0 };
-    const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 0.01, budget: new Budget(), transport: fake(JSON.stringify(ok), calls), now: () => 0 });
+    // the day's budget spent: a Hand of any reward checks by code only, the floor under a small one notwithstanding
+    const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 0.01, budget: new Budget(0), transport: fake(JSON.stringify(ok), calls), now: () => 0 });
     const c = (await j.checkAnswer(answer)) as Card;
     expect(calls.n).toBe(0);
     expect(c).toMatchObject({ verdict: "cant_verify", reasons: ["code_only"], mode: "code-only" });

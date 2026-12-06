@@ -25,7 +25,7 @@ describe("the stand-in model", () => {
     expect(await check(hand(), "It is me (no c2). Call +7 701 555 12 34")).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1 });
   });
   test("costs nothing and spends no budget, so a stand never falls back to code only", async () => {
-    // $1 reward: $0.05 a Hand, $0.0125 an hour, six calls at the real model's reserve
+    // $1 reward: the $0.25 floor a Hand, $0.0625 an hour, 31 calls at the real model's reserve
     const budget = new Budget();
     const j = hand(budget, 1);
     for (let seq = 1; seq <= 40; seq++) expect((await check(j, `It is me, call +7 701 555 12 ${10 + seq}`, seq)).mode).toBe("model");
