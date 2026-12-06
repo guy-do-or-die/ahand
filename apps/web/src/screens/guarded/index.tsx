@@ -235,11 +235,13 @@ function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId
 function CardRow({ card, rule, children }: { card: Card; rule?: PublicRule; children?: ReactNode }) {
   const lens = useLens();
   const phrases = cardPhrases(card, t);
+  // The count of checks met is left out where each check of a checked card shows its own mark below: the same fact once. The lens keeps it.
+  const counted = card.order > 0 && (lens || card.verdict !== "checked" || card.checks.length === 0) ? [verdictText(card, t)] : [];
   return (
     <li className="flex flex-col gap-2 py-4" data-testid={GTID.card} data-verdict={card.verdict} data-met={card.verdict === "checked" ? card.met : undefined} data-give-hash={card.giveHash}>
       <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">
         <span className="font-bold">{card.order > 0 ? t("guarded.card.title", { n: card.order }) : verdictText(card, t)}</span>
-        {(card.order > 0 ? [verdictText(card, t), ...phrases] : phrases).map((phrase, index) => (
+        {[...counted, ...phrases].map((phrase, index) => (
           <span key={index}>
             {" · "}
             {phrase}
