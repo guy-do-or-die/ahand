@@ -10,7 +10,7 @@ import {
   answerSalt,
   domain,
   encodeGive,
-  encodeLive,
+  encodeGuardedLive,
   guardedWords,
   keyOfSeed,
   newSeed,
@@ -45,7 +45,7 @@ async function stand() {
   const hand: Hand = { handId: 7n, raiser: guard, token: CORE, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK: 250, minClaimBps: 8000, dataHash: zeroHash };
   const dom = domain(CHAIN, CORE);
   const options = { canonicalCore: CORE, siteChain: CHAIN };
-  const live = await encodeLive({ domain: dom, hand, signedShakes: [], seed }, options);
+  const live = await encodeGuardedLive({ domain: dom, hand, seed, jId: keys.jid.address }, options);
   const chain = {
     state: "open",
     now: async () => ({ block: 100n, timestamp: 1_000 }),
@@ -76,7 +76,7 @@ async function stand() {
     const g: Give = { signer: helper.address, payee: helper.address, claimBps: opened.end.claimBps, routeHash: opened.end.routeHash, dataHash: answerData(guardedWords(text, fields), salt).dataHash };
     const giver = forged ? privateKeyToAccount(generatePrivateKey()) : helper;
     const signedGive = { give: g, keySig: await signGiveWithKey(opened.linkKey!, dom, hand, g), giverSig: await signGive(giver, "key", dom, hand, g) };
-    return { link: toText(await encodeGive({ domain: dom, hand, signedShakes: [], signedGive }, options)), salt };
+    return { link: toText(await encodeGive({ domain: dom, hand, signedShakes: opened.signedShakes, signedGive }, options)), salt };
   };
   /** The wrap that carries one answer, its give link in `address` (`{link}` stands for the link). */
   const wrap = (text: string, fields: Record<string, string>, link: string, salt: Hex, address = "{link}") => {

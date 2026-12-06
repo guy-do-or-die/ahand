@@ -10,7 +10,7 @@ import {
   answerSalt,
   domain,
   encodeGive,
-  encodeLive,
+  encodeGuardedLive,
   guardedWords,
   keyOfSeed,
   newSeed,
@@ -60,7 +60,7 @@ describe("timing", () => {
     const hand: Hand = { handId: 7n, raiser: guard, token: CORE, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK: 250, minClaimBps: 8000, dataHash: zeroHash };
     const dom = domain(CHAIN, CORE);
     const options = { canonicalCore: CORE, siteChain: CHAIN };
-    const live = await encodeLive({ domain: dom, hand, signedShakes: [], seed }, options);
+    const live = await encodeGuardedLive({ domain: dom, hand, seed, jId: keys.jid.address }, options);
 
     const base = {
       now: async () => ({ block: 100n, timestamp: 1_000 }),
@@ -88,7 +88,7 @@ describe("timing", () => {
       const salt = answerSalt() as Hex;
       const give: Give = { signer: helper.address, payee: helper.address, claimBps: opened.end.claimBps, routeHash: opened.end.routeHash, dataHash: answerData(guardedWords(text, fields), salt).dataHash };
       const signedGive = { give, keySig: await signGiveWithKey(opened.linkKey!, dom, hand, give), giverSig: await signGive(helper, "key", dom, hand, give) };
-      const link = await encodeGive({ domain: dom, hand, signedShakes: [], signedGive }, options);
+      const link = await encodeGive({ domain: dom, hand, signedShakes: opened.signedShakes, signedGive }, options);
       const chat = newChatKey();
       const env: GuardedGive = { v: 1, kind: "give", hand: { chainId: CHAIN, core: CORE, handId: "7" }, giveLink: toText(link), text, fields, salt, replyTo: chat.pub };
       const { wrap } = sealTo(keys.n, env, chat.secret.slice(2));

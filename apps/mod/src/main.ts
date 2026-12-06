@@ -38,6 +38,7 @@ import {
   fromText,
   guardedWords,
   isAnswerOf,
+  MOD_SHARE_BPS,
   openLink,
   peekLink,
   type Hand,
@@ -355,6 +356,10 @@ export class Mod {
     } catch {
       return void h.counts.dropped.route++;
     }
+    // The mod's share: the route starts with the link passed on to J_id, which keeps at least
+    // MOD_SHARE_BPS (the SDK's encodeGuardedLive). An answer on any other route, the root link's
+    // included, is not served: Core would pay the mod nothing at its thank.
+    if (!keepsModShare(shakes, this.keys.jid.address)) return void h.counts.dropped.route++;
     // Hygiene the guard enforces anyway: no Give by the owner or K, none paying the owner.
     if (
       isAddressEqual(give.give.signer, h.owner) ||
@@ -453,6 +458,17 @@ export class Mod {
     h.plain = this.engine.cardsPlain(cards, h.engine);
     h.published.add(h.plain.cardsHash.toLowerCase());
   }
+}
+
+/* ------------------------------------------------------------ the mod's share */
+
+/**
+ * Whether a route pays the mod: its first Shake, the one the root key signed, names J_id as payee
+ * and keeps at least MOD_SHARE_BPS of the reward. Signatures and claims are checkGive's to check.
+ */
+export function keepsModShare(shakes: readonly SignedShake[], jid: Address): boolean {
+  const first = shakes[0]?.shake;
+  return !!first && isAddressEqual(first.payee, jid) && first.claimBps - first.nextClaimBps >= MOD_SHARE_BPS;
 }
 
 /* --------------------------------------------------------- the give itself */
