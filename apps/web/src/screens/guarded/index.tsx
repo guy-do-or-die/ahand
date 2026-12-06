@@ -19,7 +19,8 @@ import { readsNames, type ModRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
 import { CardsRefused, conflictingIdentity, droppedTotal, pickCommand, pickTypedData, publicOf, publicPartOf, revealKeyOf, ruleOfPart, sendPick, type Card, type Cards, type Status } from "./mod";
-import { cardPhrases, lensFacts, pickRefusalText, STATE_KEYS, verdictText } from "./phrases";
+import { CheckList } from "./Checks";
+import { cardPhrases, lensFacts, pickRefusalText, verdictText } from "./phrases";
 import { GTID } from "./testids";
 import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useMod, type Read, type Mod } from "./useGuarded";
 
@@ -235,8 +236,6 @@ function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId
 function CardRow({ card, rule, children }: { card: Card; rule?: PublicRule; children?: ReactNode }) {
   const lens = useLens();
   const phrases = cardPhrases(card, t);
-  // Each check in the raiser's own words where the page has the hand's rule, else by its number.
-  const words = (id: string) => rule?.checks.find((check) => check.id === id)?.text ?? t("guarded.check.n", { n: Number(id.slice(1)) });
   return (
     <li className="flex flex-col gap-2 py-4" data-testid={GTID.card} data-verdict={card.verdict} data-met={card.verdict === "checked" ? card.met : undefined} data-give-hash={card.giveHash}>
       <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">
@@ -248,16 +247,8 @@ function CardRow({ card, rule, children }: { card: Card; rule?: PublicRule; chil
           </span>
         ))}
       </p>
-      {card.checks.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid={GTID.checks}>
-          {card.checks.map((check) => (
-            <li key={check.id} className="m-0 flex flex-wrap items-baseline gap-x-2" data-testid={GTID.check} data-value={check.id} data-state={check.state}>
-              <span className={check.state === "met" ? "font-semibold" : undefined}>{t(STATE_KEYS[check.state])}</span>
-              <span className="ah-label">{words(check.id)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {/* Each check in the raiser's own words where the page has the hand's rule, else by its number. */}
+      <CheckList checks={card.checks} rule={rule} />
       {lens ? (
         <p className="ah-meta ah-meta--exact m-0 break-all">
           {[`giveHash ${card.giveHash}`, ...lensFacts(card, t), ...(card.receipt ? [`ACI ${card.receipt}`] : [])].join(" · ")}
