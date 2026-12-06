@@ -171,7 +171,7 @@ The quote is what makes the mod trustworthy; the site's build says which mod a h
 - The mod's rules change only with a new image: a new measurement, new pins in the SDK, a new build
   of the site.
 - The mod does not yet pay for itself: J_id pays the gas of each Pick it relays and each Award, the
-  operator pays for the model, and nothing in a Hand pays the mod.
+  operator pays for the model, and the 1% share does not yet cover its rent and model calls.
 - The words wait for the thank to reach Base Sepolia's safe head, two to three minutes behind the
   latest block: a raiser waits that long after "Say thanks".
 - It is not zero knowledge. "Passed" means "knows the fact", not "is the person".
