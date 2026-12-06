@@ -15,8 +15,7 @@ import {
     RaiseArgs,
     Terms,
     PICK_TYPEHASH,
-    AWARD_TYPEHASH,
-    IHandNameReader
+    AWARD_TYPEHASH
 } from "../src/guard/IAHandGuard.sol";
 import {DeployGuard} from "../script/DeployGuard.s.sol";
 
@@ -29,27 +28,6 @@ interface IFiatToken {
     function blacklister() external view returns (address);
     function blacklist(address account) external;
     function unBlacklist(address account) external;
-}
-
-/// A Hand name reader the test sets: the key of each Hand, or a revert for every Hand.
-contract MockHandNames is IHandNameReader {
-    mapping(uint256 handId => address) public key;
-    mapping(uint256 handId => uint256) public until;
-    bool public reverts;
-
-    function set(uint256 handId, address k, uint256 end) external {
-        key[handId] = k;
-        until[handId] = end;
-    }
-
-    function setReverts(bool r) external {
-        reverts = r;
-    }
-
-    function keyOf(uint256 handId) external view returns (address) {
-        require(!reverts, "reader down");
-        return block.timestamp < until[handId] ? key[handId] : address(0);
-    }
 }
 
 /// The guard's tests, written once over an abstract chain: `GuardTest` runs them on a fresh local
@@ -75,7 +53,6 @@ abstract contract GuardBase is Test {
     address usdc;
     AHandGuardFactory factory;
     AHandGuard guard;
-    IHandNameReader names;
 
     address owner;
     address root;
@@ -94,14 +71,6 @@ abstract contract GuardBase is Test {
     function _mint(address to, uint256 amount) internal virtual;
     /// Makes the dollar refuse transfers to `who`, or accept them again.
     function _block(address who, bool blocked) internal virtual;
-    /// Sets `names`.
-    function _reader() internal virtual;
-    /// Points the name of Hand `id` at `key` until `until`.
-    function _nameHand(uint256 id, address key, uint40 until) internal virtual;
-
-    function _nameHand(uint256 id) internal {
-        _nameHand(id, k, expiry);
-    }
 
     function setUp() public virtual {
         _chain();
@@ -113,8 +82,7 @@ abstract contract GuardBase is Test {
         expiry = uint40(block.timestamp + 7 days);
         deadline = uint40(block.timestamp + 3 days);
 
-        _reader();
-        factory = new AHandGuardFactory(core, usdc, names);
+        factory = new AHandGuardFactory(core, usdc);
         guard = AHandGuard(factory.create(owner));
         _fundOwner(owner, address(guard));
     }
@@ -221,9 +189,9 @@ abstract contract GuardBase is Test {
         return _sign(key, _guardDigest(g, AWARD_TYPEHASH, id, giveHash, cards));
     }
 
-    /// A chain with no Hand names: a factory over the zero reader and the owner's guard from it, funded.
-    function _guardWithNoReader() internal returns (AHandGuardFactory f, AHandGuard g) {
-        f = new AHandGuardFactory(core, usdc, IHandNameReader(address(0)));
+    /// A second factory over the same Core and USDC, and the owner's guard from it, funded.
+    function _secondGuard() internal returns (AHandGuardFactory f, AHandGuard g) {
+        f = new AHandGuardFactory(core, usdc);
         g = AHandGuard(f.create(owner));
         _fundOwner(owner, address(g));
     }
@@ -273,12 +241,9 @@ abstract contract GuardBase is Test {
         assertEq(guard.owner(), owner);
     }
 
-    /// A factory with no reader makes clones as any other: one per owner, at its own addresses, and they raise.
-    function test_factory_takesZeroReader() public {
-        (AHandGuardFactory f, AHandGuard g) = _guardWithNoReader();
-        assertEq(address(f.NAMES()), address(0));
-        assertEq(address(g.names()), address(0));
-        assertEq(address(AHandGuard(f.IMPL()).names()), address(0));
+    /// A second factory makes its own clones: one per owner, at its own addresses, and they raise.
+    function test_factory_aSecondFactoryMakesItsOwnClones() public {
+        (AHandGuardFactory f, AHandGuard g) = _secondGuard();
         assertEq(address(f.CORE()), address(core));
         assertEq(f.USDC(), usdc);
 
@@ -323,8 +288,6 @@ abstract contract GuardBase is Test {
         assertEq(address(guard.core()), address(core));
         assertEq(guard.usdc(), usdc);
         assertEq(guard.factory(), address(factory));
-        assertEq(address(guard.names()), address(names));
-        assertEq(address(factory.NAMES()), address(names));
         assertFalse(factory.isGuard(factory.IMPL()));
     }
 
@@ -635,7 +598,6 @@ abstract contract GuardBase is Test {
 
     function test_award_fromTheDeadline() public {
         uint256 id = _raise();
-        _nameHand(id);
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes32 giveHash = _giveHash(id, sg);
@@ -654,6 +616,10 @@ abstract contract GuardBase is Test {
         vm.prank(relayer);
         guard.award(id, shakes, sg, CARDS, sig);
         _assertPaid(id, _awardTag(CARDS));
+
+        // paid once
+        vm.expectRevert(AHandCore.NotOpen.selector);
+        guard.award(id, shakes, sg, CARDS, sig);
     }
 
     function test_award_noAutoAward() public {
@@ -708,95 +674,14 @@ abstract contract GuardBase is Test {
         SignedShake[] memory shakes = _route(id);
         SignedGive memory sg = _give(id, shakes);
         bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
-        _nameHand(id);
         vm.warp(expiry);
-        // Core refuses (Expired), unless the name, which lives no longer than the Hand, is already gone
-        vm.expectRevert();
+        vm.expectRevert(AHandCore.Expired.selector);
         guard.award(id, shakes, sg, CARDS, sig);
     }
 
-    /// The award fails closed on the Hand's name: never named, or named to another key.
-    function test_award_nameGone() public {
-        uint256 id = _raise();
-        uint256 other = _raise();
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
-        vm.warp(deadline);
-
-        vm.expectRevert(IAHandGuard.NameGone.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
-
-        _nameHand(other, giver, expiry); // another Hand's name does not count
-        vm.expectRevert(IAHandGuard.NameGone.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
-
-        // the owner's Pick never asks the name
-        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS));
-        _assertPaid(id, _pickTag(CARDS));
-    }
-
-    function test_award_nameToAnotherKey() public {
-        uint256 id = _raise();
-        _nameHand(id, giver, expiry);
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
-        vm.warp(deadline);
-        vm.expectRevert(IAHandGuard.NameGone.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
-    }
-
-    /// The name expires before the Hand: the award passes while it lives and is refused after.
-    function test_award_nameExpires() public {
-        uint256 id = _raise();
-        uint40 nameEnd = deadline + 1 hours;
-        _nameHand(id, k, nameEnd);
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes memory sig = _award(K_PK, id, _giveHash(id, sg), CARDS);
-
-        vm.warp(deadline);
-        uint256 snap = vm.snapshotState();
-        guard.award(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _awardTag(CARDS));
-        vm.revertToState(snap);
-
-        vm.warp(nameEnd);
-        vm.expectRevert(IAHandGuard.NameGone.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
-    }
-
-    /*//////////////////////////// award with no name reader ////////////////////////////*/
-
-    /// With no reader the award pays the Give K signed for, from the deadline on: no name was ever given.
-    function test_noReader_awardFromTheDeadline() public {
-        (, AHandGuard g) = _guardWithNoReader();
-        uint256 id = _raiseWith(g, owner, true);
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes32 giveHash = _giveHash(id, sg);
-        bytes memory sig = _awardOf(K_PK, address(g), id, giveHash, CARDS);
-
-        vm.warp(deadline - 1);
-        vm.expectRevert(IAHandGuard.TooEarly.selector);
-        g.award(id, shakes, sg, CARDS, sig);
-
-        vm.warp(deadline);
-        vm.expectEmit(address(g));
-        emit IAHandGuard.Picked(id, giveHash, CARDS, true);
-        vm.prank(relayer);
-        g.award(id, shakes, sg, CARDS, sig);
-        _assertPaid(id, _awardTag(CARDS));
-
-        // paid once
-        vm.expectRevert(AHandCore.NotOpen.selector);
-        g.award(id, shakes, sg, CARDS, sig);
-    }
-
-    /// No reader takes nothing else off the award: only K's Award of this Hand, this Give and this guard counts.
-    function test_noReader_awardNeedsKsSignature() public {
-        (, AHandGuard g) = _guardWithNoReader();
+    /// Only K's Award of this Hand, this Give and this guard counts, shown on a second factory's guard.
+    function test_award_needsKsSignature() public {
+        (, AHandGuard g) = _secondGuard();
         uint256 id = _raiseWith(g, owner, true);
         uint256 other = _raiseWith(g, owner, true);
         SignedShake[] memory shakes = _route(id);
@@ -831,10 +716,9 @@ abstract contract GuardBase is Test {
         _assertPaid(id, _awardTag(CARDS));
     }
 
-    /// A Give of another Hand, the mod's own Give, a Hand without autoAward and an expired Hand are
-    /// refused with no reader as with one.
-    function test_noReader_awardRefusals() public {
-        (, AHandGuard g) = _guardWithNoReader();
+    /// A Give of another Hand, the mod's own Give, a Hand without autoAward and an expired Hand are refused.
+    function test_award_refusals() public {
+        (, AHandGuard g) = _secondGuard();
         uint256 id = _raiseWith(g, owner, true);
         uint256 other = _raiseWith(g, owner, true);
         uint256 manual = _raiseWith(g, owner, false);
@@ -873,21 +757,6 @@ abstract contract GuardBase is Test {
         uint256 before = IERC20(usdc).balanceOf(owner);
         g.refund(id);
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
-    }
-
-    /// The owner's Pick never read a name, so it is the same with no reader.
-    function test_noReader_pick() public {
-        (, AHandGuard g) = _guardWithNoReader();
-        uint256 id = _raiseWith(g, owner, true);
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes32 giveHash = _giveHash(id, sg);
-
-        vm.expectEmit(address(g));
-        emit IAHandGuard.Picked(id, giveHash, CARDS, false);
-        vm.prank(relayer);
-        g.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(g), id, giveHash, CARDS));
-        _assertPaid(id, _pickTag(CARDS));
     }
 
     /*//////////////////////////// money back ////////////////////////////*/
@@ -984,36 +853,6 @@ abstract contract GuardBase is Test {
     }
 
     /// A first raise: the clone is created, then raises.
-    /// What the name read adds to the mod's award.
-    function test_gas_awardNameRead() public {
-        uint256 id = _raise();
-        _nameHand(id);
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes32 giveHash = _giveHash(id, sg);
-        bytes memory awardSig = _award(K_PK, id, giveHash, CARDS);
-        bytes memory pickSig = _pick(OWNER_PK, address(guard), id, giveHash, CARDS);
-        vm.warp(deadline);
-
-        uint256 g0 = gasleft();
-        address key = names.keyOf(id);
-        uint256 read = g0 - gasleft();
-        assertEq(key, k);
-
-        uint256 snap = vm.snapshotState();
-        g0 = gasleft();
-        guard.award(id, shakes, sg, CARDS, awardSig);
-        uint256 awarded = g0 - gasleft();
-        vm.revertToState(snap);
-        g0 = gasleft();
-        guard.thankPicked(id, shakes, sg, CARDS, pickSig);
-        uint256 picked = g0 - gasleft();
-
-        emit log_named_uint("names.keyOf gas, cold", read);
-        emit log_named_uint("award gas", awarded);
-        emit log_named_uint("thankPicked gas", picked);
-    }
-
     function test_gas_createAndRaise() public {
         address fresh = makeAddr("fresh");
         uint256 g0 = gasleft();
@@ -1053,144 +892,28 @@ contract GuardTest is GuardBase {
         // a delegate whose ERC-1271 knows nothing of the EOA's key
         return address(new KeyAccount(makeAddr("someone else")));
     }
-
-    function _reader() internal override {
-        names = new MockHandNames();
-    }
-
-    function _nameHand(uint256 id, address key, uint40 until) internal override {
-        MockHandNames(address(names)).set(id, key, until);
-    }
-
-    /// A reader that reverts stops the award, and nothing else: Pick, refund, sweep and withdraw go on.
-    function test_readerDown_onlyTheAwardStops() public {
-        uint256 id = _raise();
-        _nameHand(id);
-        SignedShake[] memory shakes = _route(id);
-        SignedGive memory sg = _give(id, shakes);
-        bytes32 giveHash = _giveHash(id, sg);
-        uint256 other = _raise();
-        MockHandNames(address(names)).setReverts(true);
-        vm.warp(deadline);
-
-        bytes memory sig = _award(K_PK, id, giveHash, CARDS);
-        vm.expectRevert(IAHandGuard.NameGone.selector);
-        guard.award(id, shakes, sg, CARDS, sig);
-
-        guard.thankPicked(id, shakes, sg, CARDS, _pick(OWNER_PK, address(guard), id, giveHash, CARDS));
-        _assertPaid(id, _pickTag(CARDS));
-
-        uint256 before = IERC20(usdc).balanceOf(owner);
-        vm.warp(expiry);
-        _block(address(guard), true);
-        core.refund(other);
-        _block(address(guard), false);
-        guard.withdrawPending(usdc);
-        assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
-        guard.sweep(usdc);
-    }
 }
 
-/// What the deploy script makes of HAND_NAMES: a reader must be asked for or declined, and one that
-/// is named must have code. No reader at all is not refused: the guard's award then checks no name.
+/// The deploy script puts the factory where `predict` says, once.
 contract DeployChecksTest is Test {
-    uint256 constant SEPOLIA = 11155111;
-    /// HAND_NAMES as the explicit zero address.
-    string constant ZERO = "0x0000000000000000000000000000000000000000";
-    AHandCore core;
-    DeployGuard guardScript;
-
-    function setUp() public {
-        core = new AHandCore();
-        guardScript = new DeployGuard();
-        vm.chainId(SEPOLIA);
-    }
-
-    /// A reader that is named must be there: only the zero address passes unread (`test_guard_takesNoReader`).
-    function test_guard_refusesAReaderWithNoCode() public {
-        vm.expectRevert("DeployGuard: no reader at HAND_NAMES on this chain");
-        guardScript.checkNames(IHandNameReader(address(0xdead)));
-        guardScript.checkNames(new MockHandNames());
-    }
-
-    /// No reader, the zero address, has nothing to check on any chain.
-    function test_guard_takesNoReader() public {
-        IHandNameReader none = IHandNameReader(address(0));
-        guardScript.checkNames(none);
-        vm.chainId(84532);
-        guardScript.checkNames(none);
-        vm.chainId(31337);
-        guardScript.checkNames(none);
-    }
-
-    /// Off the local chain and Base Sepolia an unset HAND_NAMES is refused: no reader must be asked for.
-    function test_guard_handNamesRequiredOffTheStandAndBaseSepolia() public {
-        uint256[3] memory chains = [SEPOLIA, uint256(8453), uint256(1)];
-        for (uint256 i; i < chains.length; i++) {
-            vm.chainId(chains[i]);
-            vm.expectRevert("DeployGuard: set HAND_NAMES on this chain: a reader, or the zero address for none");
-            guardScript.chosenNames("");
-            assertEq(address(guardScript.chosenNames(ZERO)), address(0));
-        }
-    }
-
-    /// On Base Sepolia an unset HAND_NAMES is no reader, as its factory was deployed.
-    function test_guard_handNamesUnsetOnBaseSepolia() public {
-        vm.chainId(84532);
-        IHandNameReader names = guardScript.chosenNames("");
-        assertEq(address(names), address(0));
-        guardScript.checkNames(names);
-    }
-
-    /// Off the local chain a set HAND_NAMES is the reader it names, and the zero address is none.
-    function test_guard_handNamesOffTheStand() public {
-        IHandNameReader names = guardScript.chosenNames(ZERO);
-        assertEq(address(names), address(0));
-
-        IHandNameReader reader = new MockHandNames();
-        names = guardScript.chosenNames(vm.toString(address(reader)));
-        assertEq(address(names), address(reader));
-        guardScript.checkNames(names);
-
-        names = guardScript.chosenNames(vm.toString(address(0xdead)));
-        vm.expectRevert("DeployGuard: no reader at HAND_NAMES on this chain");
-        guardScript.checkNames(names);
-
-        vm.expectRevert();
-        guardScript.chosenNames("not an address");
-    }
-
-    /// On the local stand an unset HAND_NAMES is no reader, as the zero address is, and a set one is the reader it names.
-    function test_guard_handNamesOnTheStand() public {
-        vm.chainId(31337);
-        assertEq(address(guardScript.chosenNames("")), address(0));
-        assertEq(address(guardScript.chosenNames(ZERO)), address(0));
-
-        IHandNameReader reader = new MockHandNames();
-        IHandNameReader names = guardScript.chosenNames(vm.toString(address(reader)));
-        assertEq(address(names), address(reader));
-        guardScript.checkNames(names);
-    }
-
-    /// With no reader the script puts the factory where `predict` says, once, apart from a factory over a reader.
-    function test_guard_deploysWithNoReader() public {
+    function test_guard_deploysOnceWherePredicted() public {
+        AHandCore core = new AHandCore();
+        DeployGuard guardScript = new DeployGuard();
         vm.chainId(84532);
         address usdc = address(new BlacklistToken());
-        IHandNameReader none = IHandNameReader(address(0));
-        address predicted = guardScript.predict(core, usdc, none);
+        address predicted = guardScript.predict(core, usdc);
         assertEq(predicted.code.length, 0);
 
-        AHandGuardFactory deployed = guardScript.deploy(core, usdc, none);
+        AHandGuardFactory deployed = guardScript.deploy(core, usdc);
         assertEq(address(deployed), predicted);
-        assertEq(address(deployed.NAMES()), address(0));
         assertEq(address(deployed.CORE()), address(core));
         assertEq(deployed.USDC(), usdc);
-        assertEq(address(AHandGuard(deployed.IMPL()).names()), address(0));
-        assertEq(address(guardScript.deploy(core, usdc, none)), predicted);
+        assertEq(address(AHandGuard(deployed.IMPL()).core()), address(core));
+        assertEq(address(guardScript.deploy(core, usdc)), predicted);
 
-        IHandNameReader reader = new MockHandNames();
-        assertTrue(guardScript.predict(core, usdc, reader) != predicted);
+        assertTrue(guardScript.predict(core, address(new BlacklistToken())) != predicted);
         assertTrue(deployed.isGuard(deployed.create(address(this))));
+        assertEq(guardScript.circleUsdc(84532), 0x036CbD53842c5426634e7929541eC2318f3dCF7e);
     }
 }
 
@@ -1258,13 +981,5 @@ contract GuardForkTest is GuardBase {
     function _delegate() internal view override returns (address) {
         assertGt(DELEGATOR.code.length, 0);
         return DELEGATOR;
-    }
-
-    function _reader() internal override {
-        names = new MockHandNames();
-    }
-
-    function _nameHand(uint256 id, address key, uint40 until) internal override {
-        MockHandNames(address(names)).set(id, key, until);
     }
 }

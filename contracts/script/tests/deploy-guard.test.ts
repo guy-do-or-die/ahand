@@ -16,8 +16,7 @@ const FACTORY = "0x00000000000000000000000000000000000000f1";
 const IMPL = "0x00000000000000000000000000000000000000f2";
 const CORE = "0x00000000000000000000000000000000000000c0";
 const USDC = "0x00000000000000000000000000000000000000d0";
-const READER = "0x00000000000000000000000000000000000000e0";
-const NO_READER = "0x0000000000000000000000000000000000000000";
+const OTHER_CORE = "0x00000000000000000000000000000000000000c1";
 
 // A forge that writes the record as DeployGuard.s.sol does, before the broadcast, and exits as told.
 const FORGE = `#!/usr/bin/env bash
@@ -34,7 +33,6 @@ case $1 in
       "IMPL()(address)") echo "$STUB_IMPL" ;;
       "CORE()(address)") echo "$STUB_CORE" ;;
       "USDC()(address)") echo "$STUB_USDC" ;;
-      "NAMES()(address)") echo "$STUB_NAMES" ;;
     esac
     ;;
 esac
@@ -54,12 +52,12 @@ describe("deploy-guard.sh", () => {
 
   let next = 990_000_001;
   /** One run on a chain of its own: the record forge writes, the chain as cast sees it. */
-  function deploy(o: { names: string; factoryNames?: string; withCode: string[]; forgeExit?: number; before?: string }) {
+  function deploy(o: { factoryCore?: string; withCode: string[]; forgeExit?: number; before?: string }) {
     const chain = next++;
     const out = join(CONTRACTS, `deployments/${chain}-guard.json`);
     written.push(out);
     if (o.before !== undefined) writeFileSync(out, o.before);
-    const record = { chainId: chain, factory: FACTORY, impl: IMPL, core: CORE, usdc: USDC, names: o.names };
+    const record = { chainId: chain, factory: FACTORY, impl: IMPL, core: CORE, usdc: USDC };
     const run = Bun.spawnSync(["bash", DEPLOY, "http://stub.invalid"], {
       cwd: CONTRACTS,
       env: {
@@ -70,60 +68,40 @@ describe("deploy-guard.sh", () => {
         STUB_FORGE_EXIT: String(o.forgeExit ?? 0),
         STUB_WITH_CODE: o.withCode.join(" "),
         STUB_IMPL: IMPL,
-        STUB_CORE: CORE,
+        STUB_CORE: o.factoryCore ?? CORE,
         STUB_USDC: USDC,
-        STUB_NAMES: o.factoryNames ?? o.names,
       },
     });
     return { out, record, code: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
   }
 
-  test("keeps a record with no reader: the zero address is asked for no code", () => {
-    const run = deploy({ names: NO_READER, withCode: [FACTORY, IMPL] });
+  test("keeps a record whose factory and implementation have code, over the record's Core and USDC", () => {
+    const run = deploy({ withCode: [FACTORY, IMPL] });
     expect(run.stderr).toBe("");
     expect(run.code).toBe(0);
-    expect(run.stdout).toContain("the record names no reader");
-    expect(run.stdout).toContain("the factory is over the record's Core, USDC and reader");
+    expect(run.stdout).toContain("its implementation have code");
+    expect(run.stdout).toContain("the factory is over the record's Core and USDC");
     expect(JSON.parse(readFileSync(run.out, "utf8"))).toEqual(run.record);
   });
 
-  test("keeps a record whose reader has code", () => {
-    const run = deploy({ names: READER, withCode: [FACTORY, IMPL, READER] });
-    expect(run.code).toBe(0);
-    expect(run.stdout).toContain(`the reader ${READER} have code`);
-    expect(JSON.parse(readFileSync(run.out, "utf8"))).toEqual(run.record);
-  });
-
-  test("removes a record whose named reader has no code", () => {
-    const run = deploy({ names: READER, withCode: [FACTORY, IMPL] });
+  test("removes a record whose factory or implementation has no code", () => {
+    const run = deploy({ withCode: [FACTORY] });
     expect(run.code).toBe(1);
-    expect(run.stderr).toContain(`FAIL: no code at ${READER}`);
+    expect(run.stderr).toContain(`FAIL: no code at ${IMPL}`);
     expect(run.stderr).toContain("the deployment did not complete");
     expect(existsSync(run.out)).toBe(false);
   });
 
-  test("removes a record with no reader whose factory or implementation has no code", () => {
-    const run = deploy({ names: NO_READER, withCode: [FACTORY] });
+  test("removes a record over a factory that stands over another Core", () => {
+    const run = deploy({ factoryCore: OTHER_CORE, withCode: [FACTORY, IMPL] });
     expect(run.code).toBe(1);
-    expect(run.stderr).toContain(`FAIL: no code at ${IMPL}`);
+    expect(run.stderr).toContain("FAIL: the factory's CORE is not the record's core");
     expect(existsSync(run.out)).toBe(false);
-  });
-
-  test("removes a record with no reader over a factory that has one, and the other way round", () => {
-    const over = deploy({ names: NO_READER, factoryNames: READER, withCode: [FACTORY, IMPL, READER] });
-    expect(over.code).toBe(1);
-    expect(over.stderr).toContain("FAIL: the factory's NAMES is not the record's names");
-    expect(existsSync(over.out)).toBe(false);
-
-    const under = deploy({ names: READER, factoryNames: NO_READER, withCode: [FACTORY, IMPL, READER] });
-    expect(under.code).toBe(1);
-    expect(under.stderr).toContain("FAIL: the factory's NAMES is not the record's names");
-    expect(existsSync(under.out)).toBe(false);
   });
 
   test("puts back what stood in the record when the broadcast fails", () => {
     const before = JSON.stringify({ chainId: 1, factory: "earlier" });
-    const run = deploy({ names: NO_READER, withCode: [FACTORY, IMPL], forgeExit: 1, before });
+    const run = deploy({ withCode: [FACTORY, IMPL], forgeExit: 1, before });
     expect(run.code).toBe(1);
     expect(run.stderr).toContain("put back what stood in");
     expect(readFileSync(run.out, "utf8")).toBe(before);

@@ -9,9 +9,10 @@
  * ~/.config/ahand-demo/mod-id.json, or in JID_FILE) has gas there, and MAINNET_RPC answers as
  * Ethereum mainnet (a rule that names a person by ENS name reads it).
  *
- * The compose says `ENS: "off"`: the mod names no Hand, so nothing here reads ENS, and the factory's
- * name reader must be the zero address, the guard's sign that an award checks no name. Over a
- * factory with a reader every award would revert NameGone.
+ * The compose says `ENS: "off"`: the mod names no Hand, so nothing here reads ENS, and the factory
+ * must have no name reader. A factory this tree builds has none; the one deployed before it has an
+ * empty slot for one, `NAMES()` the zero address. Over a factory with a reader every award would
+ * revert.
  *
  * A compose with `ENS: on` (Hand names on the Hands' own chain) is checked as the mod checks it at
  * start: ENS must say the compose's Core, USDC, factory and J_id (ENS_CHECK=strict stops the start
@@ -90,7 +91,7 @@ export async function preflight(compose: string, jid: Address): Promise<Check[]>
     // Names off: the mod names no Hand, so the guard must check none.
     if (hasFactory) {
       const reader = await chain.names().catch(() => undefined);
-      checks.push(["names off: the factory's name reader is the zero address", reader === zeroAddress, reader ?? "NAMES() unreadable"]);
+      checks.push(["names off: the factory has no name reader", reader === undefined || reader === zeroAddress, reader ?? "no NAMES()"]);
     }
     return checks;
   }

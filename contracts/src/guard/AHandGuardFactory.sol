@@ -4,7 +4,7 @@ pragma solidity 0.8.35;
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 
 import {AHandCore} from "../AHandCore.sol";
-import {IAHandGuardFactory, IHandNameReader} from "./IAHandGuard.sol";
+import {IAHandGuardFactory} from "./IAHandGuard.sol";
 import {
     AHandGuard,
     FLOOR_BPS as FLOOR_BPS_,
@@ -14,15 +14,12 @@ import {
 } from "./AHandGuard.sol";
 
 /// @title  AHandGuardFactory
-/// @notice Deploys the guard implementation over one Core, one USDC and the chain's Hand name reader, if it has
-///         one, then clones it once per owner at `guardOf(owner)`: CREATE2 with the owner's address as the salt.
-///         No owner.
+/// @notice Deploys the guard implementation over one Core and one USDC, then clones it once per owner at
+///         `guardOf(owner)`: CREATE2 with the owner's address as the salt. No owner.
 contract AHandGuardFactory is IAHandGuardFactory {
     address public immutable IMPL;
     AHandCore public immutable CORE;
     address public immutable USDC;
-    /// @notice The reader every guard of this factory asks at award; the zero address if this chain has none.
-    IHandNameReader public immutable NAMES;
 
     uint16 public constant FLOOR_BPS = FLOOR_BPS_;
     uint16 public constant MIN_GAS_K = MIN_GAS_K_;
@@ -31,13 +28,10 @@ contract AHandGuardFactory is IAHandGuardFactory {
 
     mapping(address guard => bool) public isGuard;
 
-    /// @dev A zero `names` is a chain with no Hand names: no name is checked at award there, and the
-    ///      mod's signature, the deadline and the terms decide alone. Fixed for good, as Core and USDC are.
-    constructor(AHandCore core, address usdc, IHandNameReader names) {
+    constructor(AHandCore core, address usdc) {
         CORE = core;
         USDC = usdc;
-        NAMES = names;
-        IMPL = address(new AHandGuard(core, usdc, names));
+        IMPL = address(new AHandGuard(core, usdc));
     }
 
     function guardOf(address owner) public view returns (address) {

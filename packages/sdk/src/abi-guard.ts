@@ -9,11 +9,6 @@ export const aHandGuardAbi = [
     inputs: [
       { name: "core_", type: "address", internalType: "contract AHandCore" },
       { name: "usdc_", type: "address", internalType: "address" },
-      {
-        name: "names_",
-        type: "address",
-        internalType: "contract IHandNameReader",
-      },
     ],
     stateMutability: "nonpayable",
   },
@@ -117,15 +112,6 @@ export const aHandGuardAbi = [
     inputs: [{ name: "owner_", type: "address", internalType: "address" }],
     outputs: [],
     stateMutability: "nonpayable",
-  },
-  {
-    type: "function",
-    name: "names",
-    inputs: [],
-    outputs: [
-      { name: "", type: "address", internalType: "contract IHandNameReader" },
-    ],
-    stateMutability: "view",
   },
   {
     type: "function",
@@ -342,7 +328,6 @@ export const aHandGuardAbi = [
   { type: "error", name: "DeadlineOutOfRange", inputs: [] },
   { type: "error", name: "Initialized", inputs: [] },
   { type: "error", name: "InvalidShortString", inputs: [] },
-  { type: "error", name: "NameGone", inputs: [] },
   { type: "error", name: "NoAutoAward", inputs: [] },
   { type: "error", name: "NoMod", inputs: [] },
   { type: "error", name: "NotFactory", inputs: [] },
@@ -369,11 +354,6 @@ export const aHandGuardFactoryAbi = [
     inputs: [
       { name: "core", type: "address", internalType: "contract AHandCore" },
       { name: "usdc", type: "address", internalType: "address" },
-      {
-        name: "names",
-        type: "address",
-        internalType: "contract IHandNameReader",
-      },
     ],
     stateMutability: "nonpayable",
   },
@@ -419,15 +399,6 @@ export const aHandGuardFactoryAbi = [
     name: "MIN_REWARD",
     inputs: [],
     outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "NAMES",
-    inputs: [],
-    outputs: [
-      { name: "", type: "address", internalType: "contract IHandNameReader" },
-    ],
     stateMutability: "view",
   },
   {

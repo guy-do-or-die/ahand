@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 
 import { aHandGuardAbi, checkQuote, isGuarded, MOD_SHARE_BPS, openAddress, readGuardDescription, readHand, type Call, type QuoteCheck } from "@ahand/sdk";
-import { createTestClient, createWalletClient, decodeFunctionData, erc20Abi, getAddress, http, parseAbi, zeroAddress, type Abi, type Address, type Hex } from "viem";
+import { createTestClient, createWalletClient, decodeFunctionData, erc20Abi, getAddress, http, parseAbi, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -348,7 +348,7 @@ beforeAll(async () => {
   usd = chain.tokens.find((token) => token.kind === "usd")!.address;
   const artifact = JSON.parse(readFileSync(join(REPO, "contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json"), "utf8"));
   const deployer = createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[0]!), chain: foundry, transport: http(chain.rpc) });
-  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd, zeroAddress] });
+  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd] });
   factory = getAddress((await chain.client.waitForTransactionReceipt({ hash })).contractAddress!);
 
   const relayPort = await freePort();

@@ -18,7 +18,7 @@
  *
  * Keys: anvil's public test accounts (the asker is account 1, the passer 2, helpers 3 to 6); the
  * factory is deployed by `forge script --unlocked` from account 0, no key on a command line, with
- * no name reader (guard-factory.ts). J_id is the stand's public one (guard-factory.ts
+ * guard-factory.ts. J_id is the stand's public one (guard-factory.ts
  * `STAND_JID_KEY`), the one the stand's configuration pins; it reaches the detached mod only
  * through its environment and is funded with anvil_setBalance. R is drawn at random per run.
  */
@@ -73,7 +73,7 @@ import { bodySigner } from "../../apps/mod/src/keys.ts";
 import { guardedWords, start } from "../../apps/mod/src/main.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../apps/mod/src/nostr.ts";
 import { publicOf } from "../../apps/mod/src/rule.ts";
-import { deployStandGuard, NO_NAMES, STAND_JID, STAND_JID_KEY } from "./guard-factory.ts";
+import { deployStandGuard, STAND_JID, STAND_JID_KEY } from "./guard-factory.ts";
 import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
 
@@ -95,13 +95,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * The guard factory over the slot's Core and its test USD (guard-factory.ts), the one the stand's
  * configuration pins: `stand.ts up` deployed it, and this finds it (or deploys it on a slot
- * brought up before). It has no name reader: `names` is the zero address, and the mod's award
- * checks no name.
+ * brought up before).
  */
-export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address; names: Address }> {
+export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address }> {
   const usdc = stand.tokens.find((t) => t.kind === "usd")?.address as Address | undefined;
   if (!usdc) throw new Error("the stand has no usd token");
-  return { factory: await deployStandGuard(stand.rpc, stand.core, usdc), usdc, names: NO_NAMES };
+  return { factory: await deployStandGuard(stand.rpc, stand.core, usdc), usdc };
 }
 
 /* --------------------------------------------------------------- mod */
@@ -146,8 +145,6 @@ interface ModFile {
   pid: number;
   factory: Address;
   usdc: Address;
-  /** The guard's `names`: the zero address, the stand's factory has no name reader. */
-  names: Address;
   jid: Address;
 }
 
@@ -192,7 +189,7 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
 async function up(slot: number, composeFile?: string): Promise<ModFile> {
   const stand = standFrom(["--slot", String(slot)]);
   if (!stand.relay) throw new Error("the slot has no relay");
-  const { factory, usdc, names } = await deployGuard(stand);
+  const { factory, usdc } = await deployGuard(stand);
   const world = new World(stand);
   const jidKey = STAND_JID_KEY;
   const jid = STAND_JID;
@@ -224,7 +221,7 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
     }
     await sleep(100);
   }
-  const record: ModFile = { url, pid, factory, usdc, names, jid };
+  const record: ModFile = { url, pid, factory, usdc, jid };
   writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
   say(pid < 0 ? `mod (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `mod (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
@@ -480,13 +477,13 @@ async function round(slot: number): Promise<void> {
     jf = JSON.parse(readFileSync(modFile(slot), "utf8"));
     say(`using the running mod ${jf.url}`);
   } else {
-    const { factory, usdc, names } = await deployGuard(stand);
+    const { factory, usdc } = await deployGuard(stand);
     const jidKey = STAND_JID_KEY;
     await world.test.setBalance({ address: STAND_JID, value: 10n ** 20n });
     const port = modPort(slot);
     const started = await start(modEnv(stand, factory, usdc, jidKey, port));
     stopInProcess = started.stop;
-    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, names, jid: STAND_JID };
+    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, jid: STAND_JID };
     say(`mod started in this process on ${jf.url}`);
   }
   try {
