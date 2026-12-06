@@ -22,8 +22,9 @@ import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "
 import { describeHand } from "./describe.js";
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "./abi-guard.js";
 import { type GuardEns, type HandNameRecords, type ModRecords } from "./ens.js";
-import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, PICK_TYPES, guardDomain, handName } from "./guard-names.js";
-import type { Attachments, OpenedLink } from "./link.js";
+import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, MOD_SHARE_BPS, PICK_TYPES, guardDomain, handName } from "./guard-names.js";
+import { encodeLive, openLink, shake, type Attachments, type LinkOptions, type OpenedLink } from "./link.js";
+import { BPS, type Eip712Domain, type Hand } from "./types.js";
 import type { QuoteCheck } from "./quote.js";
 
 /**
@@ -107,6 +108,20 @@ export function describeGuarded(d: GuardedDescription): { dataHash: Hex; stateme
     { name: GUARD_STATEMENT.author, value: addressWord(d.author) },
   ];
   return { dataHash: dataHashOf(list), statements: list, publicPart: { statements: [list], texts: [...(base.publicPart?.texts ?? []), normalizeText(d.rulePublicText)] }, shape: "described" };
+}
+
+/**
+ * The live link a guarded Hand is published with: the root link passed on once, as any shaker
+ * passes a link on (link.ts `shake`: a fresh seed, a Shake signed by the root key), to the mod's
+ * J_id, keeping MOD_SHARE_BPS. Helpers answer the link at that next key, so every Give claims at
+ * most 10000 − MOD_SHARE_BPS and Core pays the mod its share at the thank, and only then.
+ * `seed` is the root key's; the published link carries the next one only.
+ */
+export async function encodeGuardedLive(route: { domain: Eip712Domain; hand: Hand; seed: Hex; jId: Address }, options: LinkOptions = {}): Promise<Uint8Array> {
+  const root = await encodeLive({ domain: route.domain, hand: route.hand, signedShakes: [], seed: route.seed }, options);
+  const opened = await openLink(root, async () => route.hand, options);
+  const { link } = await shake(opened, { payee: route.jId, nextClaimBps: BPS - MOD_SHARE_BPS }, options);
+  return link;
 }
 
 /** Whether a Hand's description names a guard: the one sign an app needs to take the guarded path. */

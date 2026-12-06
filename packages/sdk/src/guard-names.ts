@@ -208,6 +208,15 @@ export const GUARD_LIMITS = {
   minAwardWindowSeconds: 6 * 60 * 60,
 } as const;
 
+/**
+ * The mod's share of a guarded Hand's reward: 1%, in basis points. The raise passes the link on
+ * once before it is published, with a Shake from the root key whose payee is the mod's J_id and
+ * which keeps this much (`encodeGuardedLive`). Core pays it at the thank like any pass-on margin, so
+ * the mod is paid only when the Hand is thanked, by the raiser's Pick or the mod's Award; a Hand
+ * that ends without a thank pays it nothing.
+ */
+export const MOD_SHARE_BPS = 100;
+
 export const GUARD_DOMAIN_NAME = "aHand";
 export const GUARD_DOMAIN_VERSION = "guard/1";
 

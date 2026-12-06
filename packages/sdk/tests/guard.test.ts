@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { encodeFunctionResult, getAddress, hashTypedData, isAddressEqual, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import type { HandBody, HeldBody, PublicRule } from "../../../apps/mod/src/api.ts";
 import { CORE_ABI } from "../src/tx.js";
@@ -10,7 +10,14 @@ import {
   checkSealTarget,
   cloneCodeOf,
   describeGuarded,
+  encodeGuardedLive,
+  GUARD_LIMITS,
   guardedWords,
+  keyOfSeed,
+  MOD_SHARE_BPS,
+  newSeed,
+  openLink,
+  packAttachments,
   heldTypedData,
   isAnswerOf,
   isGuarded,
@@ -95,6 +102,33 @@ describe("a guarded Hand's description", () => {
 
   test("the card's fields name every public item of the rule", () => {
     expect(cardFields(RULE)).toEqual(["verdict", "speaker", "contact", "contradiction", "commands", { publicItem: RULE.public[0] }, "hops", "order", "copies", "wrongGuesses", "mode"]);
+  });
+});
+
+describe("the link a guarded Hand is published with", () => {
+  const seed = newSeed();
+  // The fixture's made-up addresses carry no checksum: a link is signed over real ones.
+  const domain = { ...opened.domain, verifyingContract: getAddress(CORE) };
+  const hand = { ...opened.hand, raiser: getAddress(GUARD), token: getAddress(USDC), rootKey: privateKeyToAddress(keyOfSeed(seed)) };
+  const publicPart = packAttachments(described.publicPart);
+
+  test("is the root link passed on once to the mod's J_id, which keeps MOD_SHARE_BPS", async () => {
+    const link = await encodeGuardedLive({ domain, hand, seed, jId: J_ID }, { publicPart });
+    const live = await openLink(link, async () => hand, { publicPart });
+    expect(MOD_SHARE_BPS).toBe(100);
+    expect(live.signedShakes).toHaveLength(1);
+    const [{ shake }] = live.signedShakes;
+    expect(shake).toMatchObject({ payee: J_ID, claimBps: 10_000, nextClaimBps: 9_900, dataHash: zeroHash });
+    expect(live.end.claimBps).toBe(9_900);
+    expect(live.end.claimBps).toBeGreaterThanOrEqual(GUARD_LIMITS.floorBps);
+    // The published link holds the next key's seed, never the root's.
+    expect(live.seed).not.toBe(seed);
+    expect(isAddressEqual(shake.nextKey, privateKeyToAddress(keyOfSeed(live.seed!)))).toBe(true);
+    expect(isGuarded({ hand, ofHand: live.ofHand })).toBe(true);
+  });
+
+  test("is refused with a seed that is not the Hand's root key", async () => {
+    await expect(encodeGuardedLive({ domain, hand, seed: newSeed(), jId: J_ID }, { publicPart })).rejects.toThrow();
   });
 });
 
