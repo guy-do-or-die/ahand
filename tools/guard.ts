@@ -736,6 +736,8 @@ async function give(net: Net, argv: string[]): Promise<void> {
       ? undefined
       : { sig: await net.world!.account(Number(consentBy)).signTypedData(consentTypedData({ name: flagValue(argv, "--consent-name") ?? stateOf(net, argv).person ?? "", chainId: target.chainId, core: target.core, handId: target.handId, signer: account.address })) };
   const envelope: GuardedGive = { v: 1, kind: "give", hand: { chainId: target.chainId, core: target.core, handId: target.handId.toString() }, giveLink, text, fields, salt: answer.salt, replyTo: chat.pub, ...(consent ? { consent } : {}) };
+  // A Hand with no control question has no fields: the envelope then carries none (@ahand/deliver refuses an empty `fields`).
+  if (Object.keys(fields).length === 0) delete (envelope as Partial<GuardedGive>).fields;
   const { wrap } = wrapEnvelope(target.inbox, envelope, chat.secret);
   const answers = await nostrTransport(net.relays).publish(wrap);
   check(answers.some((a) => a.ok), "every relay refused the answer");
@@ -865,10 +867,10 @@ async function reveal(net: Net, argv: string[]): Promise<void> {
   });
   const reopened = await openAddress(envelope.giveLink, net.getHand, net.options);
   const sameGive = reopened.signedGive && (await checkGive(reopened.domain, reopened.hand, reopened.signedShakes, reopened.signedGive)).toLowerCase() === thank.giveHash.toLowerCase();
-  const matches = !!reopened.signedGive && isAnswerOf(reopened.signedGive.give.dataHash, guardedWords(envelope.text, envelope.fields), envelope.salt);
+  const matches = !!reopened.signedGive && isAnswerOf(reopened.signedGive.give.dataHash, guardedWords(envelope.text, envelope.fields ?? {}), envelope.salt);
   check(sameGive, "the revealed Give is not the one Core thanked");
   check(matches, "the revealed words are not the Give's fingerprint");
-  say(`revealed to R: ${JSON.stringify(envelope.text)} ${JSON.stringify(envelope.fields)}`);
+  say(`revealed to R: ${JSON.stringify(envelope.text)} ${JSON.stringify(envelope.fields ?? {})}`);
   say("matches the fingerprint on chain");
 }
 
