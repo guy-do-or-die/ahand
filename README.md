@@ -21,7 +21,7 @@ Track: Continuity, with no partner prize.
   Award after the deadline if the raiser vanished. The words open only after one transaction paid
   the helper and the route. The mod earns 1% through the link's first pass, only if the Hand is thanked.
 - **One extension of many.** Core did not change: the guard is a contract on top of it, as Tip
-  and Signals are, and anyone can build another the same way. And any agent can pass a Hand on and
+  and Signals are, and anyone can build another the same way. And any agent can be a shaker, pass a Hand on and
   keep a share, as any person can; the mod is only one such agent, the first one we built.
 - **Live:** <https://am.ahand.in> (`/raise` with the Mod piece, the helper's `/give`, the raiser's `/g/`).
   How it works and what it can't promise: [docs/guard.md](docs/guard.md).
