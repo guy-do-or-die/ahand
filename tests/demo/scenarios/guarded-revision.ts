@@ -2,55 +2,63 @@ import { defineScenario } from "../engine/scenario";
 
 /**
  * A Hand with a mod, from the helper's side: the mod shows the helper their own answer's card, and
- * the helper improves the answer once. The stand's stand-in model meets every check unless an answer
- * marks one "(no cN)". The people and facts are invented, as in guarded.ts. The Hand has no control
- * question: on a Hand with one the mod shows no writer a card (docs/guard.md).
+ * the helper improves the answer once. The stand's stand-in model meets every check unless a step
+ * names one in `stubNotMet`; with the real model (show.ts --real-model) its own reading stands. The
+ * people and facts are invented, as in guarded.ts. The Hand has no control question: on a Hand
+ * with one the mod shows no writer a card (docs/guard.md).
  */
 export default defineScenario({
   id: "guarded-revision",
   title: "A hand with a mod: the helper sees which checks their own answer misses and improves it once",
   story:
-    "Anya looks for Aigerim and raises a hand with a mod and checks, without a control question. Dana, Aigerim's sister, answers honestly but leaves no way to reach anyone. The mod shows Dana, and only Dana, her own answer's card: one check is not met. She improves the answer once, with a way to reach her. Her new answer takes the place of the first, in line by its new time, and meets every check. Anya sees that two answers came and one card, the improved answer.",
+    "Maya lost her dog Bruno in a park in Lisbon and raises a hand with a mod and checks, without a control question. Priya saw Bruno near the Belém Tower an hour ago and answers, but leaves no way to reach her. The mod shows Priya, and only Priya, her own answer's card: the check for a way to reach her is not met. She improves the answer once, with an email and an offer to show the exact spot. Her new answer takes the place of the first, in line by its new time, and meets more checks. Maya sees that two answers came and one card, the improved answer.",
   titleRu: "Рука с модератором: помощник видит, какие проверки не выполнены в его ответе, и один раз улучшает ответ",
   storyRu:
-    "Аня ищет Айгерим и поднимает руку с модератором, с проверками, без контрольного вопроса. Дана, сестра Айгерим, отвечает честно, но не оставляет способа связаться. Модератор показывает Дане, и только ей, карточку её ответа: одна проверка не выполнена. Она один раз улучшает ответ, добавив способ связаться с ней. Новый ответ занимает место первого, в очереди по своему времени, и в нём выполнены все проверки. Аня видит, что пришло два ответа, и одну карточку: улучшенный ответ.",
+    "Майя потеряла собаку Бруно в парке в Лиссабоне и поднимает руку с модератором, с проверками, без контрольного вопроса. Прия видела Бруно у Белемской башни час назад и отвечает, но не оставляет способа связаться. Модератор показывает Прие, и только ей, карточку её ответа: проверка на способ связаться не выполнена. Она один раз улучшает ответ, добавив почту и предложив показать точное место. Новый ответ занимает место первого, в очереди по своему времени, и выполняет больше проверок. Майя видит, что пришло два ответа, и одну карточку: улучшенный ответ.",
   covers: ["flow:raise", "flow:give"],
   targets: ["stand"],
   tags: ["guarded", "mod", "revision"],
   personas: {
-    anya: { name: "Anya", role: "raiser", wallet: { kind: "dev", account: 1 }, lens: false },
-    dana: { name: "Dana", role: "giver", wallet: { kind: "dev", account: 3 }, lens: false },
+    maya: { name: "Maya", role: "raiser", wallet: { kind: "dev", account: 1 }, lens: false },
+    priya: { name: "Priya", role: "giver", wallet: { kind: "dev", account: 3 }, lens: false },
   },
   steps: [
     {
-      who: "anya",
+      who: "maya",
       do: "raise-guarded",
-      title: "Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty",
-      titleRu: "Ищу Айгерим, мою соседку с проспекта Абая 12 в Алматы",
-      details: "Born 1998. We lost touch in 2015. If you know how to reach her, please write.",
-      detailsRu: "1998 года рождения. Мы потерялись в 2015-м. Если вы знаете, как с ней связаться, напишите.",
-      checks: ["Says how to reach her or someone close to her"],
-      checksRu: ["Говорит, как связаться с ней или с кем-то из её близких"],
+      title: "Lost dog in Belém, Lisbon: Bruno, ginger, blue collar",
+      titleRu: "Пропала собака в Белене, Лиссабон: Бруно, рыжий, синий ошейник",
+      details: "Bruno ran off on Saturday evening in the park by the river in Belém. A ginger mixed-breed, medium size, with a blue collar. $50 to whoever finds him.",
+      detailsRu: "Бруно убежал в субботу вечером в парке у реки в Белене. Рыжая дворняга среднего размера, в синем ошейнике. 50 долларов тому, кто его найдёт.",
+      checks: ["Says where Bruno is now", "Gives a way to reach them"],
+      checksRu: ["Говорит, где сейчас Бруно", "Даёт способ связаться"],
       facts: [],
-      reward: "5",
-      as: "aigerim",
+      reward: "50",
+      as: "bruno",
     },
-    { who: "dana", do: "open", link: "aigerim", caption: "Dana, Aigerim's sister, sees the link", captionRu: "Дана, сестра Айгерим, видит ссылку" },
+    { who: "priya", do: "open", link: "bruno", caption: "Priya sees the link", captionRu: "Прия видит ссылку" },
     {
-      who: "dana",
+      who: "priya",
       do: "give",
-      // The stand's stand-in model marks a check not met only where the answer says "(no cN)".
-      words: "I'm her sister Dana. Aigerim moved away. (no c4)",
+      words: "I saw Bruno about an hour ago, running along the river near the Belém Tower.",
+      wordsRu: "Я видела Бруно около часа назад: он бежал вдоль реки у Белемской башни.",
+      // The stand-in's suggestions are c1 to c3, Maya's own checks c4 and c5: no way to reach Priya.
+      stubNotMet: ["c5"],
       fields: {},
       payee: "wallet",
-      caption: "Dana answers honestly, but leaves no way to reach anyone",
-      captionRu: "Дана отвечает честно, но не оставляет способа связаться",
+      caption: "Priya saw Bruno an hour ago, but leaves no way to reach her",
+      captionRu: "Прия видела Бруно час назад, но не оставляет способа связаться",
     },
-    { who: "dana", do: "own-card", notMet: ["c4"], improve: true, revised: false },
-    { who: "dana", do: "improve", words: "I'm her sister Dana. Aigerim moved away. Write to me at dana.k@example.com and I will pass it on." },
-    { who: "dana", do: "own-card", notMet: [], improve: false, revised: true },
+    { who: "priya", do: "own-card", notMet: ["c5"], improve: true, revised: false },
+    {
+      who: "priya",
+      do: "improve",
+      words: "I saw Bruno about an hour ago, running along the river near the Belém Tower. Write to me at priya@example.com, I can show you the exact spot.",
+      wordsRu: "Я видела Бруно около часа назад: он бежал вдоль реки у Белемской башни. Напишите мне на priya@example.com, я покажу точное место.",
+    },
+    { who: "priya", do: "own-card", notMet: [], improve: false, revised: true },
     // Two answers came (the public count), and the raiser sees one card: the improved answer.
-    { who: "anya", do: "asker-answers", hand: "aigerim", count: 2, checked: 1 },
+    { who: "maya", do: "asker-answers", hand: "bruno", count: 2, checked: 1 },
   ],
-  checks: [{ hand: "aigerim", state: "open" }],
+  checks: [{ hand: "bruno", state: "open" }],
 });

@@ -16,7 +16,7 @@ export const LOCALE = LANG === "ru" ? "ru-RU" : "en-US";
 
 const NAMES: Record<string, string> = {
   Nina: "Нина", Alex: "Алекс", Gina: "Гина", Vic: "Вик", Bea: "Беа", Bob: "Боб", Cem: "Джем", Dana: "Дана", Emil: "Эмиль",
-  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Nina's phone": "Телефон Нины", Anya: "Аня", Aigerim: "Айгерим", Ruslan: "Руслан",
+  Fay: "Фэй", Gus: "Гас", Hana: "Хана", Alice: "Алиса", Board: "Доска", Finder: "Нашедший", Max: "Макс", Sam: "Сэм", Dora: "Дора", Fred: "Фред", Boardly: "Boardly", "Nina's phone": "Телефон Нины", Anya: "Аня", Maya: "Майя", "Tomás": "Томаш", Priya: "Прия", Rick: "Рик",
 };
 
 /** A persona's name in the show's language. */

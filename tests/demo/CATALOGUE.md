@@ -1054,72 +1054,72 @@ Checked on the chain at the end:
 
 ### guarded-hand
 
-**A hand with a mod: the raiser sees which checks each answer meets, an impostor fails, words only after thanks**
+**A hand with a mod: a lost dog, the owner sees which checks each answer meets, a scammer fails, words only after thanks**
 
-Anya looks for Aigerim, a neighbour she lost touch with. On the raise screen she switches on the mod, takes the checks it suggests and adds one of her own, and sets a control question only Aigerim can answer (her dog's name, her flat). Alex passes the link on. Aigerim answers through Alex. Her sister Dana answers too, honestly, but without a way to reach her. Ruslan, an impostor, guesses the control question wrong. Anya sees three answers came: Aigerim's meets every check, Dana's all but one, Ruslan's did not pass. She cannot read any of them: they are sealed to the mod. She says thanks for Aigerim's, and only then reads her words, checked against the answer that was paid, and writes back to her.
+Maya lost her dog Bruno, a ginger mixed-breed with a blue collar, in the park by the river in Belém, Lisbon, on Saturday evening, and offers $50 to whoever finds him. On the raise screen she switches on the mod, takes the checks it suggests, adds two of her own (says where Bruno is now, gives a way to reach them) and sets a control question only the finder can answer: what is written on his tag. Alex passes the link on. Tomás found Bruno and has him at home: he answers through Alex, with a phone and the tag right. Priya saw Bruno an hour ago by the river, leaves no contact and does not know what his tag says. Rick, a scammer, wants the $50 first and guesses the tag wrong. Maya sees three answers came, and only Tomás's passed the control question and was checked: she sees which checks it meets. She cannot read any of them: they are sealed to the mod. She says thanks for Tomás's, and only then reads his words, checked against the answer that was paid, and writes back to him.
 
 Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags: guarded, mod
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Anya | raiser | dev account 1 |
+| Maya | raiser | dev account 1 |
 | Alex | shaker | none |
-| Aigerim | giver | dev account 4 |
-| Dana | giver | dev account 3 |
-| Ruslan | giver | dev account 5 |
+| Tomás | giver | dev account 4 |
+| Priya | giver | dev account 3 |
+| Rick | giver | dev account 5 |
 
-1. Anya looks for her old neighbour. A mod will read the answers so that nobody, Anya included, reads one for free.
-2. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty”, with checks for every answer and a control question only the right person can answer
-3. Alex opens the link Anya sent him
+1. Maya lost her dog in a big park in Lisbon. A mod will read the answers so that nobody, Maya included, reads one for free.
+2. Maya raises a hand with a mod: “Lost dog in Belém, Lisbon: Bruno, ginger, blue collar”, with checks for every answer and a control question only the right person can answer
+3. Alex, Maya's neighbour, opens the link she sent him
 4. Alex shakes it on with no margin
-5. Aigerim gets the link from Alex
-6. Aigerim answers, and answers the control question right
-7. Aigerim sees no card of their answer: the hand has a control question
-8. Dana, Aigerim's sister, sees the link too
-9. Dana answers honestly and knows the control question, but has no way to reach Aigerim
-10. Dana sees no card of their answer: the hand has a control question
-11. Ruslan finds the link too
-12. Ruslan pretends to be Aigerim and guesses the control question
-13. Anya sees how many answers came and which checks each meets, without reading any
-14. Under the lens: the answers are sealed to the mod; Anya's own key opens none of them before saying thanks
-15. Anya says thanks for the answer that met every check: the reward goes out
-16. Only now Anya reads the words: the very answer the thanks went to
-17. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
-18. Aigerim sees the thanks went to their answer
-19. Dana sees the thanks went to another answer, not theirs
-20. Ruslan sees the thanks went to another answer, not theirs
+5. Tomás gets the link from Alex
+6. Tomás has Bruno at home: he answers, and answers the control question right
+7. Tomás sees no card of their answer: the hand has a control question
+8. Priya sees the link too
+9. Priya saw Bruno an hour ago, leaves no way to reach her and does not know what his tag says
+10. Priya sees no card of their answer: the hand has a control question
+11. Rick finds the link too
+12. Rick, a scammer, wants the money first and guesses the tag
+13. Maya sees how many answers came and which checks each meets, without reading any
+14. Under the lens: the answers are sealed to the mod; Maya's own key opens none of them before saying thanks
+15. Maya says thanks for the answer that met every check: the reward goes out
+16. Only now Maya reads the words: the very answer the thanks went to
+17. Maya writes to the helper: “Thank you, Tomás! I am calling you now.”
+18. Tomás sees the thanks went to their answer
+19. Priya sees the thanks went to another answer, not theirs
+20. Rick sees the thanks went to another answer, not theirs
 
 Checked on the chain at the end:
 
-- Hand "aigerim" is thanked
-- Aigerim received 4.95 test dollars
-- Dana received 0 test dollars
-- Ruslan received 0 test dollars
+- Hand "bruno" is thanked
+- Tomás received 49.5 test dollars
+- Priya received 0 test dollars
+- Rick received 0 test dollars
 
 ### guarded-revision
 
 **A hand with a mod: the helper sees which checks their own answer misses and improves it once**
 
-Anya looks for Aigerim and raises a hand with a mod and checks, without a control question. Dana, Aigerim's sister, answers honestly but leaves no way to reach anyone. The mod shows Dana, and only Dana, her own answer's card: one check is not met. She improves the answer once, with a way to reach her. Her new answer takes the place of the first, in line by its new time, and meets every check. Anya sees that two answers came and one card, the improved answer.
+Maya lost her dog Bruno in a park in Lisbon and raises a hand with a mod and checks, without a control question. Priya saw Bruno near the Belém Tower an hour ago and answers, but leaves no way to reach her. The mod shows Priya, and only Priya, her own answer's card: the check for a way to reach her is not met. She improves the answer once, with an email and an offer to show the exact spot. Her new answer takes the place of the first, in line by its new time, and meets more checks. Maya sees that two answers came and one card, the improved answer.
 
 Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Anya | raiser | dev account 1 |
-| Dana | giver | dev account 3 |
+| Maya | raiser | dev account 1 |
+| Priya | giver | dev account 3 |
 
-1. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty”, with checks for every answer
-2. Dana, Aigerim's sister, sees the link
-3. Dana answers honestly, but leaves no way to reach anyone
-4. Dana sees which checks their own answer does not meet, and may improve it once
-5. Dana improves the answer once: “I'm her sister Dana. Aigerim moved away. Write to me at dana.k@example.com and I will pass it on.”
-6. Dana sees their own answer meets every check
-7. Anya sees how many answers came and which checks each meets, without reading any
+1. Maya raises a hand with a mod: “Lost dog in Belém, Lisbon: Bruno, ginger, blue collar”, with checks for every answer
+2. Priya sees the link
+3. Priya saw Bruno an hour ago, but leaves no way to reach her
+4. Priya sees which checks their own answer does not meet, and may improve it once
+5. Priya improves the answer once: “I saw Bruno about an hour ago, running along the river near the Belém Tower. Write to me at priya@example.com, I can show you the exact spot.”
+6. Priya sees their own answer meets every check
+7. Maya sees how many answers came and which checks each meets, without reading any
 
 Checked on the chain at the end:
 
-- Hand "aigerim" is open
+- Hand "bruno" is open
 
 ## Planned
 
