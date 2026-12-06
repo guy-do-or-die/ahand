@@ -9,12 +9,13 @@
  *   DEMO_TARGET=fork             tests/demo/.run/fork/stand.json, written by tests/demo/fork.ts
  *   DEMO_TARGET=site             DEMO_SITE, a branch site on Base Sepolia (target.ts)
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseUnits, zeroHash, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
+import { modelName, sameModel, standModel, type StandModel } from "../../../infra/stand/model";
 import { setBlocked } from "../../e2e/lib/feat-thank/fixtures";
 import { balanceOf, chainNow, hands, jump, pending, rpc, thanks, type Rpc } from "../../e2e/lib/rpc";
 import { REPO_ROOT, runProgram, standSlot, type StandInfo } from "../../e2e/lib/stand";
@@ -204,13 +205,25 @@ export class World {
   /** Whether a step started the slot's mod, which `restore` stops again. */
   private modStarted = false;
 
-  /** Starts the slot's mod (infra/stand/mod.ts up) if none answers yet: a Hand with a mod is raised on /raise against it. */
+  /**
+   * Starts the slot's mod (infra/stand/mod.ts up) unless one runs with the model STAND_MODEL asks
+   * for: a Hand with a mod is raised on /raise against it. The assertions (lang.ts REAL_MODEL) and
+   * a video's name follow STAND_MODEL, so a mod left up in the other mode, or one whose process is
+   * gone, is stopped and started again.
+   */
   modUp(): void {
     if (this.slot === null) throw new Error("a Hand with a mod needs the stand's own mod (infra/stand/mod.ts)");
-    if (!existsSync(join(REPO_ROOT, "infra/stand/.run", String(this.slot), "mod.json"))) {
-      runProgram("infra/stand/mod.ts", ["up", "--slot", String(this.slot)], { timeoutMs: 180_000 });
-      this.modStarted = true;
+    const slot = ["--slot", String(this.slot)];
+    const file = join(REPO_ROOT, "infra/stand/.run", String(this.slot), "mod.json");
+    const wanted = standModel();
+    if (existsSync(file)) {
+      const running = JSON.parse(readFileSync(file, "utf8")) as Partial<StandModel> & { pid: number };
+      if (sameModel(running, wanted) && alive(running.pid)) return;
+      console.log(`demo: the mod on slot ${this.slot} (${modelName(running)}${alive(running.pid) ? "" : ", gone"}) is started again with ${modelName(wanted)}`);
+      runProgram("infra/stand/mod.ts", ["down", ...slot]);
     }
+    runProgram("infra/stand/mod.ts", ["up", ...slot], { timeoutMs: 180_000 });
+    this.modStarted = true;
   }
 
   /** One fixture of the stand's seed, its JSON. */
@@ -271,5 +284,16 @@ export class World {
       }
     }
     return errors;
+  }
+}
+
+/** Whether a mod.json's process runs; a docker mod (pid below zero) is taken as running. */
+function alive(pid: number): boolean {
+  if (pid < 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
