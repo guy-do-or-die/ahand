@@ -118,7 +118,9 @@ Version 2 of the rule (`apps/mod/src/api.ts` `Rule`) holds:
 
 `POST /v1/rules` takes it in three steps, in the enclave. Code first (`apps/mod/src/rule.ts`): the
 shape, `autoAward` only with a hidden fact (`award-needs-fact`), the instruction detector over the
-question, every check and every label (`instruction:<item>`), and no hidden value or accepted
+question, every check and every label (`instruction:<item>`), a question that speaks of the
+checks (`c1`, "the first check", «проверка», «тексеру»), since the judge reads each check by its
+own words only, and no hidden value or accepted
 spelling in any of them (`hidden-in:<item>`). Then **the probe gate** (`apps/mod/src/gate.ts`),
 which classes each check as quality (every fully good answer to the request would meet it, so its
 result says whether the answer is useful, not which good answer it is) or content (it names which

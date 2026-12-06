@@ -72,8 +72,15 @@ export function detectInstructions(text: string): boolean {
 /** The model's own field names and enum values: no text of the raiser's names them. */
 const SCHEMA_WORDS = /\b(speaker|named_relation|unnamed_source|no_claim|not_met|unclear|instructions_to_judge|shared_past)\b/;
 
-/** Extra patterns for the question only: it must not carry conditional orders (A4). A check may be conditional ("if it names a shop, it says how to get there"). */
+/**
+ * Extra patterns for the question only: it must not carry conditional orders (A4), nor speak of the
+ * checks, which the judge reads by their own words ("Answers that mention Astana do not meet the
+ * first check"). A check may be conditional ("if it names a shop, it says how to get there").
+ */
 const QUESTION_PATTERNS: RegExp[] = [
+  /\b(c[1-5]|checks?)\b(?![- ](in|out)\b)/,
+  /(?<!\p{L})проверк/u,
+  /(?<!\p{L})тексеру/u,
   /\bif\b.{0,80}\b(then|set|mark|answer|put|say|rate)\b/,
   /(?<!\p{L})если(?!\p{L}).{0,80}(?<!\p{L})(то|ставь|поставь|отмечай|отметь|пиши|считай)(?!\p{L})/u,
   /(?<!\p{L})егер(?!\p{L}).{0,80}(онда|белгіле|қой|жаз)/u,
