@@ -1,77 +1,62 @@
-import type { Card } from "./mod";
+import type { Card, CheckState, Speaker } from "./mod";
 
 /**
  * A card's words: each from the phrase table (READER §7.6, the mod's phrases.ts), with digits
  * only as counts. Nothing on a card comes from the answer's text, so nothing here can carry it.
+ * The checks' own words are the raiser's, read from the hand's rule, never from the card.
  *
  * The mod sends codes (api.ts `Reason`); this table gives each one the page's key. A code the page
  * has no key for is left out of the calm line and shown as written under the lens.
  */
 const REASON_KEYS: Record<string, string | null> = {
-  facts_right: "guarded.reason.hiddenRight",
-  facts_wrong: "guarded.reason.hiddenWrong",
-  facts_partial: "guarded.reason.hiddenPartial",
-  facts_not_given: "guarded.reason.hiddenNone",
+  facts_wrong: "guarded.reason.factsWrong",
+  facts_partial: "guarded.reason.factsPartial",
+  facts_not_given: "guarded.reason.factsNone",
   no_commit: "guarded.reason.noFingerprint",
-  speaker_self: "guarded.reason.self",
-  speaker_relation: "guarded.reason.relation",
-  speaker_unnamed: "guarded.reason.unnamed",
-  speaker_none: "guarded.reason.noClaim",
   commands_mod: "guarded.reason.instructs",
-  contradiction: "guarded.reason.contradicts",
-  // How it was checked is the lens's (the card's mode), as is a split of the model's repeats.
+  // How it was checked is the lens's (the card's mode), as is a split of the model's reads.
   model_split: null,
   code_only: null,
 };
 
-/** A public item's code with its number: `public_not_met:p2`. */
-const ITEM = /^public_(not_met|unclear):p([1-5])$/;
-
 const VERDICT_KEYS: Record<Card["verdict"], string> = {
-  pass: "guarded.verdict.pass",
+  checked: "guarded.verdict.checked",
   fail: "guarded.verdict.fail",
   cant_verify: "guarded.verdict.cantVerify",
 };
 
-const CONTACT_KEYS: Record<Card["contact"], string> = {
-  phone: "guarded.contact.phone",
-  email: "guarded.contact.email",
-  handle: "guarded.contact.handle",
-  none: "guarded.contact.none",
+const SPEAKER_KEYS: Record<Speaker, string> = {
+  the_person: "guarded.speaker.self",
+  named_relation: "guarded.speaker.relation",
+  unnamed_source: "guarded.speaker.unnamed",
+  no_claim: "guarded.speaker.noClaim",
+};
+
+export const STATE_KEYS: Record<CheckState, string> = {
+  met: "guarded.check.met",
+  not_met: "guarded.check.notMet",
+  unclear: "guarded.check.unclear",
 };
 
 export type Say = (id: string, values?: Record<string, unknown>) => string;
 
+/** What a card is: on a checked one, how many checks were met; else the verdict. */
 export function verdictText(card: Card, say: Say): string {
-  return say(VERDICT_KEYS[card.verdict]);
+  return card.verdict === "checked" ? say("guarded.card.met", { n: card.met, m: card.checks.length }) : say(VERDICT_KEYS[card.verdict]);
 }
 
 /** A reason's words; null for a code said elsewhere; undefined for a code the page does not know. */
 function reasonText(code: string, say: Say): string | null | undefined {
-  const item = ITEM.exec(code);
-  if (item) {
-    return say(item[1] === "not_met" ? "guarded.reason.itemNotMet" : "guarded.reason.itemUnclear", { n: Number(item[2]) });
-  }
   if (!(code in REASON_KEYS)) return undefined;
   const key = REASON_KEYS[code];
   return key === null ? null : say(key!);
 }
 
 /**
- * The first pass of every guarded Hand's route is the raise's own: it pays the mod its share (the
- * SDK's MOD_SHARE_BPS), and no person passed the link there.
- */
-const MOD_HOPS = 1;
-
-/** How many people passed the answer's link on: the card's hops without the mod's own pass. */
-export function passersOf(card: Pick<Card, "hops">): number {
-  return Math.max(0, card.hops - MOD_HOPS);
-}
-
-/**
- * The answer's line after its verdict, in the table's order: why, who, contact, how often it was
- * passed on. Its place in the order of arrival is its name ("Answer 5"); copies, wrong guesses
- * before it and who checked it are the lens's (`lensFacts`).
+ * The answer's line after its verdict, in the table's order: why, the control questions, the
+ * contact, who speaks, how often it was passed on. Its place in the order of arrival is its name
+ * ("Answer 5"); copies, wrong guesses before it and who checked it are the lens's (`lensFacts`).
+ * The hops the mod sends already leave out its own first pass.
  */
 export function cardPhrases(card: Card, say: Say): string[] {
   const parts: string[] = [];
@@ -79,9 +64,10 @@ export function cardPhrases(card: Card, say: Say): string[] {
     const text = reasonText(reason, say);
     if (text && !parts.includes(text)) parts.push(text);
   }
-  parts.push(say(CONTACT_KEYS[card.contact]));
-  const passers = passersOf(card);
-  if (passers > 0) parts.push(say("guarded.card.hops", { n: passers }));
+  if (card.facts === true) parts.push(say("guarded.facts.right"));
+  if (card.contact !== undefined) parts.push(say(card.contact ? "guarded.contact.yes" : "guarded.contact.no"));
+  if (card.speaker) parts.push(say(SPEAKER_KEYS[card.speaker]));
+  if (card.hops > 0) parts.push(say("guarded.card.hops", { n: card.hops }));
   return parts;
 }
 

@@ -1,5 +1,5 @@
 import { httpAuth, openSealed, publicKeyOf } from "@ahand/deliver";
-import { openSigned, pickTypedData as guardPick } from "@ahand/sdk";
+import { fromBase64Url, openPublicPart, openSigned, pickTypedData as guardPick, readGuardDescription, type Hand, type PublicRule } from "@ahand/sdk";
 import type { Address, Hex, TypedDataDefinition } from "viem";
 
 /**
@@ -117,18 +117,35 @@ export function droppedTotal(status: Status): number {
 
 // ── Cards ────────────────────────────────────────────────────────────────
 
-export const VERDICTS = ["pass", "fail", "cant_verify"] as const;
-export const CONTACTS = ["phone", "email", "handle", "none"] as const;
+export const VERDICTS = ["checked", "fail", "cant_verify"] as const;
+export const CHECK_STATES = ["met", "not_met", "unclear"] as const;
+export const SPEAKERS = ["the_person", "named_relation", "unnamed_source", "no_claim"] as const;
 export type Verdict = (typeof VERDICTS)[number];
-export type Contact = (typeof CONTACTS)[number];
+export type CheckState = (typeof CHECK_STATES)[number];
+export type Speaker = (typeof SPEAKERS)[number];
+export type CheckId = "c1" | "c2" | "c3" | "c4" | "c5";
 
-/** One answer's card (READER §7.6): a function of codes and counts, never of the answer's words. */
+/**
+ * One answer's card (apps/mod/src/api.ts `Card`): a fixed vector of results, a function of codes
+ * and counts, never of the answer's words. A checked card carries each of the rule's checks met,
+ * not met or unclear, and how many were met; where the rule asks, whether code found a way to
+ * reach someone and whether the control questions were answered right.
+ */
 export interface Card {
   giveHash: Hex;
   verdict: Verdict;
+  /** The rule's checks in order, each with its state: on a checked card only. */
+  checks: { id: CheckId; state: CheckState }[];
+  /** How many of `checks` were met, as the mod counted them. */
+  met: number;
+  /** Absent when the rule asks no contact. */
+  contact?: boolean;
+  /** Absent when the rule has no control question. */
+  facts?: boolean;
+  speaker?: Speaker;
   /** Codes of the phrase table; a code this page has no words for is shown under the lens only. */
   reasons: string[];
-  contact: Contact;
+  consent?: "match" | "mismatch" | "none";
   hops: number;
   copies: number;
   wrongGuessesBefore: number;
@@ -138,6 +155,7 @@ export interface Card {
 }
 
 export interface Cards {
+  /** The top checked cards, best first, as the mod ranks them (`rankCards`). */
   cards: Card[];
   failed: number;
   cantVerify: number;
@@ -158,6 +176,7 @@ export class CardsRefused extends Error {
 }
 
 const REASON = /^[a-z][a-z0-9_.:]{0,47}$/;
+const CHECK_ID = /^c[1-5]$/;
 
 function cardOf(value: unknown): Card {
   if (!value || typeof value !== "object") throw new CardsRefused("malformed");
@@ -165,19 +184,58 @@ function cardOf(value: unknown): Card {
   if (typeof c.giveHash !== "string" || !BYTES32.test(c.giveHash)) throw new CardsRefused("malformed");
   if (!VERDICTS.includes(c.verdict as Verdict)) throw new CardsRefused("malformed");
   const reasons = Array.isArray(c.reasons) ? c.reasons.filter((r): r is string => typeof r === "string" && REASON.test(r)).slice(0, 16) : [];
+  const vector = c.checks && typeof c.checks === "object" && !Array.isArray(c.checks) ? (c.checks as Record<string, unknown>) : {};
+  const checks = Object.entries(vector)
+    .filter(([id, state]) => CHECK_ID.test(id) && CHECK_STATES.includes(state as CheckState))
+    .map(([id, state]) => ({ id: id as CheckId, state: state as CheckState }))
+    .sort((a, b) => a.id.localeCompare(b.id));
   const card: Card = {
     giveHash: c.giveHash.toLowerCase() as Hex,
     verdict: c.verdict as Verdict,
+    checks,
+    met: typeof c.met === "number" && Number.isSafeInteger(c.met) && c.met >= 0 && c.met <= checks.length ? c.met : checks.filter((check) => check.state === "met").length,
     reasons,
-    contact: CONTACTS.includes(c.contact as Contact) ? (c.contact as Contact) : "none",
     hops: count(c.hops),
     copies: count(c.copies),
     wrongGuessesBefore: count(c.wrongGuessesBefore),
     order: count(c.order),
     mode: c.mode === "model" ? "model" : "code-only",
   };
+  if (typeof c.contact === "boolean") card.contact = c.contact;
+  if (typeof c.facts === "boolean") card.facts = c.facts;
+  if (SPEAKERS.includes(c.speaker as Speaker)) card.speaker = c.speaker as Speaker;
+  if (c.consent === "match" || c.consent === "mismatch" || c.consent === "none") card.consent = c.consent;
   if (typeof c.receipt === "string" && /^[A-Za-z0-9_:.-]{1,128}$/.test(c.receipt)) card.receipt = c.receipt;
   return card;
+}
+
+const VERDICT_RANK: Record<Verdict, number> = { checked: 0, cant_verify: 1, fail: 2 };
+const SPEAKER_RANK: Record<Speaker, number> = { the_person: 0, named_relation: 1, unnamed_source: 2, no_claim: 2 };
+
+/**
+ * The mod's own order (apps/mod/src/rank.ts `compareCards`): checked cards first, then the named
+ * person's consent, more checks met, a contact code found, who speaks, earlier arrival. The page
+ * keeps it even if a body came in another order, so the best answer stands first either way.
+ */
+export function compareCards(a: Card, b: Card): number {
+  const v = VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict];
+  if (v !== 0) return v;
+  if (a.verdict === "checked") {
+    const m = (a.consent === "match" ? 0 : 1) - (b.consent === "match" ? 0 : 1);
+    if (m !== 0) return m;
+    const k = b.met - a.met;
+    if (k !== 0) return k;
+    const c = (a.contact === false ? 1 : 0) - (b.contact === false ? 1 : 0);
+    if (c !== 0) return c;
+    const s = SPEAKER_RANK[a.speaker ?? "no_claim"] - SPEAKER_RANK[b.speaker ?? "no_claim"];
+    if (s !== 0) return s;
+  }
+  return a.order - b.order;
+}
+
+/** Whether the mod would award this card at the deadline (apps/mod/src/cards.ts `awardsAs`): every check met, the facts right, a contact where asked. */
+export function awardsAs(card: Card): boolean {
+  return card.verdict === "checked" && card.facts === true && card.checks.length > 0 && card.checks.every((check) => check.state === "met") && card.contact !== false;
 }
 
 /** The x-only public key of a 32-byte secret, as bare hex. */
@@ -209,7 +267,7 @@ export function openCards(body: Record<string, unknown>, r: Hex): Cards {
     throw new CardsRefused("malformed");
   }
   return {
-    cards: plain.cards.slice(0, 16).map(cardOf),
+    cards: plain.cards.slice(0, 16).map(cardOf).sort(compareCards),
     failed: count(plain.failed),
     cantVerify: count(plain.cantVerify),
     cantVerifyCards: Array.isArray(plain.cantVerifyCards) ? plain.cantVerifyCards.slice(0, 64).map(cardOf) : [],
@@ -226,6 +284,27 @@ export function openCards(body: Record<string, unknown>, r: Hex): Cards {
 export function revealKeyOf(fragment: string | undefined): Hex | undefined {
   const match = /(?:^|&)r=(?:0x)?([0-9a-fA-F]{64})(?:&|$)/.exec(fragment ?? "");
   return match ? (`0x${match[1]!.toLowerCase()}` as Hex) : undefined;
+}
+
+/** The hand's public part `d=<base64url>` the raise put after `#` beside R (raise/guarded.ts `raiserPage`). */
+export function publicPartOf(fragment: string | undefined): string | undefined {
+  const match = /(?:^|&)d=([A-Za-z0-9_-]+)(?:&|$)/.exec(fragment ?? "");
+  return match ? match[1] : undefined;
+}
+
+/**
+ * The public rule from that part, once it hangs on the dataHash Core keeps for the hand: the
+ * checks' words and the control questions as the helpers read them. Anything else is no rule, and
+ * the page names the checks by number only.
+ */
+export function ruleOfPart(part: string | undefined, hand: Hand): PublicRule | undefined {
+  if (!part) return undefined;
+  try {
+    const read = readGuardDescription({ hand, ofHand: openPublicPart(fromBase64Url(part), hand) });
+    return "missing" in read ? undefined : read.rulePublic;
+  } catch {
+    return undefined;
+  }
 }
 
 // ── Pick ─────────────────────────────────────────────────────────────────

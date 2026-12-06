@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { answerData, type Hand } from "@ahand/sdk";
+import { answerData, describeGuarded, packAttachments, toText, type Hand } from "@ahand/sdk";
 import { newChatKey, sealTo } from "@ahand/deliver";
 import { hashTypedData, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import { CardsRefused, ModRefused, droppedTotal, openCards, pickCommand, pickTypedData, revealKeyOf, sendPick, statusOf, verifyBody } from "./mod";
-import { cardPhrases, unknownReasons } from "./phrases";
+import { awardsAs, compareCards, CardsRefused, ModRefused, droppedTotal, openCards, pickCommand, pickTypedData, publicPartOf, revealKeyOf, ruleOfPart, sendPick, statusOf, verifyBody, type Card } from "./mod";
+import { cardPhrases, unknownReasons, verdictText } from "./phrases";
 import { checkReveal, guardedWords } from "./reveal";
 
 const K = privateKeyToAccount(generatePrivateKey());
@@ -58,7 +58,10 @@ describe("cards open only with the asker's key R", () => {
   const r = newChatKey();
   const rHex = r.secret;
   const plain = {
-    cards: [{ giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", reasons: ["facts_right", "speaker_self"], contact: "phone", hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" }],
+    cards: [
+      { giveHash: `0x${"ab".repeat(32)}`, verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1, contact: true, facts: true, speaker: "named_relation", reasons: [], hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" },
+      { giveHash: `0x${"ac".repeat(32)}`, verdict: "checked", checks: { c2: "met", c1: "met" }, met: 2, contact: true, facts: true, speaker: "no_claim", reasons: [], hops: 0, copies: 1, wrongGuessesBefore: 4, order: 7, mode: "model" },
+    ],
     failed: 3,
     cantVerify: 1,
     wrongGuesses: 12,
@@ -70,8 +73,17 @@ describe("cards open only with the asker's key R", () => {
 
   test("R opens them", () => {
     const cards = openCards(body, rHex);
-    expect(cards.cards[0]!.verdict).toBe("pass");
-    expect(cards.cards[0]!.order).toBe(5);
+    // As the mod ranks them: more checks met first, whatever order the body came in.
+    expect(cards.cards.map((card) => [card.order, card.verdict, card.met])).toEqual([
+      [7, "checked", 2],
+      [5, "checked", 1],
+    ]);
+    expect(cards.cards[1]!.checks).toEqual([
+      { id: "c1", state: "met" },
+      { id: "c2", state: "not_met" },
+    ]);
+    expect(cards.cards[0]!.checks.map((check) => check.id)).toEqual(["c1", "c2"]);
+    expect(cards.cards[1]).toMatchObject({ contact: true, facts: true, speaker: "named_relation" });
     expect(cards.failed).toBe(3);
   });
 
@@ -147,23 +159,65 @@ describe("the reveal shows only the paid words", () => {
 
 describe("a card's words come from the phrase table only", () => {
   const say = (id: string, values?: Record<string, unknown>) => (values ? `${id}(${JSON.stringify(values)})` : id);
-  const card = { giveHash: zeroHash, verdict: "fail" as const, contact: "none" as const, hops: 0, copies: 1, wrongGuessesBefore: 0, order: 3, mode: "code-only" as const };
+  const card: Card = { giveHash: zeroHash, verdict: "fail", checks: [], met: 0, reasons: [], hops: 0, copies: 1, wrongGuessesBefore: 0, order: 3, mode: "code-only" };
 
-  test("api.ts reasons read as the table's phrases, a public item with its number", () => {
-    expect(cardPhrases({ ...card, reasons: ["facts_wrong"] }, say)[0]).toBe("guarded.reason.hiddenWrong");
-    expect(cardPhrases({ ...card, reasons: ["public_not_met:p2"] }, say)[0]).toBe('guarded.reason.itemNotMet({"n":2})');
+  test("api.ts reasons read as the table's phrases", () => {
+    expect(cardPhrases({ ...card, reasons: ["facts_wrong"] }, say)[0]).toBe("guarded.reason.factsWrong");
+    expect(cardPhrases({ ...card, verdict: "cant_verify", reasons: ["commands_mod"] }, say)[0]).toBe("guarded.reason.instructs");
     expect(unknownReasons({ ...card, reasons: ["item_not_met_2"] })).toEqual(["item_not_met_2"]);
   });
 
-  test("the mod's own pass, the route's first, is not said as the answer passed on", () => {
-    expect(cardPhrases({ ...card, reasons: [], hops: 1 }, say)).toEqual(["guarded.contact.none"]);
-    expect(cardPhrases({ ...card, reasons: [], hops: 3 }, say)).toEqual(["guarded.contact.none", 'guarded.card.hops({"n":2})']);
+  test("a checked card says how many checks were met, then the facts, the contact and who speaks", () => {
+    const checked: Card = { ...card, verdict: "checked", checks: [{ id: "c1", state: "met" }, { id: "c2", state: "unclear" }], met: 1, facts: true, contact: false, speaker: "the_person" };
+    expect(verdictText(checked, say)).toBe('guarded.card.met({"n":1,"m":2})');
+    expect(cardPhrases(checked, say)).toEqual(["guarded.facts.right", "guarded.contact.no", "guarded.speaker.self"]);
+    expect(verdictText(card, say)).toBe("guarded.verdict.fail");
+  });
+
+  test("the hops the mod sends are the people who passed it on, the mod's own pass already left out", () => {
+    expect(cardPhrases({ ...card, hops: 0 }, say)).toEqual([]);
+    expect(cardPhrases({ ...card, hops: 2 }, say)).toEqual(['guarded.card.hops({"n":2})']);
   });
 
   test("an unknown code stays off the calm line", () => {
     const shown = cardPhrases({ ...card, reasons: ["she_lives_in_astana"] }, say);
     expect(shown.join(" ")).not.toContain("astana");
     expect(unknownReasons({ ...card, reasons: ["she_lives_in_astana", "code_only"] })).toEqual(["she_lives_in_astana"]);
+  });
+
+  test("the page ranks as the mod does, and calls awarded only what the mod would award", () => {
+    const a: Card = { ...card, verdict: "checked", checks: [{ id: "c1", state: "met" }, { id: "c2", state: "met" }], met: 2, facts: true, order: 9 };
+    const b: Card = { ...a, met: 1, checks: [{ id: "c1", state: "met" }, { id: "c2", state: "not_met" }], order: 1 };
+    const c: Card = { ...a, order: 4, speaker: "the_person" };
+    const d: Card = { ...a, order: 2, contact: false };
+    expect([b, a, d, c].sort(compareCards).map((each) => each.order)).toEqual([4, 9, 2, 1]);
+    expect(awardsAs(a)).toBe(true);
+    expect(awardsAs(b)).toBe(false);
+    expect(awardsAs(d)).toBe(false);
+    expect(awardsAs({ ...a, facts: undefined })).toBe(false);
+  });
+});
+
+describe("the checks' own words, from the public part the raise put beside R", () => {
+  test("d= in the fragment, and nothing else", () => {
+    expect(publicPartOf(`r=${"a".repeat(64)}&d=AQID_-`)).toBe("AQID_-");
+    expect(publicPartOf(`r=${"a".repeat(64)}`)).toBeUndefined();
+    expect(publicPartOf(`d=a b`)).toBeUndefined();
+  });
+
+  test("a part that does not hang on the hand's dataHash gives no rule", () => {
+    const hand: Hand = { handId: 12n, raiser: K.address, token: K.address, rootKey: K.address, payoutGasK: 250, minClaimBps: 8000, dataHash: zeroHash };
+    expect(ruleOfPart("AQID", hand)).toBeUndefined();
+    expect(ruleOfPart(undefined, hand)).toBeUndefined();
+  });
+
+  test("the hand's own part gives its rule", () => {
+    const rulePublicText = JSON.stringify({ v: 2, question: "Looking for Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], contact: true, slots: [{ id: "h1", label: "What was her dog called?", kind: "name" }], deadline: 1_900_000_000, autoAward: true });
+    const described = describeGuarded({ title: "Looking for Aigerim", guard: K.address, k: K.address, inbox: `0x${"4e".repeat(32)}`, reveal: `0x${"52".repeat(32)}`, ruleHash: zeroHash, rulePublicText, author: K.address });
+    const hand: Hand = { handId: 12n, raiser: K.address, token: K.address, rootKey: K.address, payoutGasK: 250, minClaimBps: 8000, dataHash: described.dataHash };
+    const rule = ruleOfPart(toText(packAttachments(described.publicPart)), hand);
+    expect(rule?.checks).toEqual([{ id: "c1", text: "Says how to reach her" }]);
+    expect(rule?.slots[0]?.label).toBe("What was her dog called?");
   });
 });
 

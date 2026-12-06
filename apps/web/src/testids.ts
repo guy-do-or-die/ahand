@@ -407,7 +407,9 @@ export const TID = {
     counts: "guarded-counts", // data-received, data-dropped
     trouble: "guarded-trouble", // a note about the mod; data-value: refused | unreachable | unknown
     cards: "guarded-cards", // the answers opened with R; data-cards-hash
-    card: "guarded-card", // one answer; data-verdict, data-give-hash
+    card: "guarded-card", // one answer; data-verdict (checked | fail | cant_verify), data-met, data-give-hash
+    checks: "guarded-checks", // a checked answer's checks, in the rule's order
+    check: "guarded-check", // one check; data-value: its id (c1…), data-state: met | not_met | unclear
     pick: "guarded-pick", // Say thanks on one answer
     picked: "guarded-picked",
     pickElsewhere: "guarded-pick-elsewhere", // the command line for an asker raised from the CLI

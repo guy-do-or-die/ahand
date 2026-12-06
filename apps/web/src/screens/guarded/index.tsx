@@ -1,3 +1,4 @@
+import type { PublicRule } from "@ahand/sdk";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
@@ -17,8 +18,8 @@ import type { GuardTerms } from "./chain";
 import { readsNames, type ModRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
-import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, revealKeyOf, sendPick, type Card, type Cards, type Status } from "./mod";
-import { cardPhrases, lensFacts, verdictText } from "./phrases";
+import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, publicPartOf, revealKeyOf, ruleOfPart, sendPick, type Card, type Cards, type Status } from "./mod";
+import { cardPhrases, lensFacts, STATE_KEYS, verdictText } from "./phrases";
 import { GTID } from "./testids";
 import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useMod, type Read, type Mod } from "./useGuarded";
 
@@ -45,6 +46,8 @@ export default function GuardedScreen({ params }: ScreenProps) {
   const chainId = demo ? demo.chainId : Number(params.chain ?? config.chain.id);
   const handId = demo ? demo.handId : BigInt(params.hand ?? "0");
   const r = demo ? (demo.r ?? linked) : linked;
+  // The hand's public part the raise put beside R: the checks' own words, checked against the hand.
+  const part = demo ? undefined : publicPartOf(opened?.fragment);
   useEffect(() => {
     if (params.hand === undefined) return;
     // `/g/<site chain>/<n>` is taken too (a printed link may name the chain); the page stands at one path.
@@ -60,7 +63,7 @@ export default function GuardedScreen({ params }: ScreenProps) {
   if (params.hand === undefined && !records) body = <p className="ah-meta m-0" role="status">{t("guarded.reading")}</p>;
   else if (params.hand === undefined && !demo) body = <p className="m-0 text-[length:var(--fs-body-md)]">{t("guarded.demo.none")}</p>;
   else if (!core) body = <ErrorBand what={t("guarded.missing")} />;
-  else body = <Body chainId={chainId} core={core} handId={handId} r={r} base={base} records={records} demo={demo !== undefined} />;
+  else body = <Body chainId={chainId} core={core} handId={handId} r={r} part={part} base={base} records={records} demo={demo !== undefined} />;
 
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="guarded" data-testid={GTID.page}>
@@ -82,9 +85,11 @@ function modIn(search: string): string | undefined {
   }
 }
 
-function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { chainId: number; core: Address; handId: bigint; r?: Hex; base: string | null | undefined; records?: ModRecords; demo: boolean }) {
+function Body({ chainId, core, handId, r, part, base: endpoint, records, demo }: { chainId: number; core: Address; handId: bigint; r?: Hex; part?: string; base: string | null | undefined; records?: ModRecords; demo: boolean }) {
   const base = endpoint ?? undefined;
   const hand = useHand(core, handId, chainId);
+  const read = hand.data?.hand;
+  const rule = useMemo(() => (read ? ruleOfPart(part, read) : undefined), [part, read?.dataHash]);
   const raiser = hand.data?.hand.raiser;
   const guard = useGuard(chainId, raiser, handId);
   const state = hand.data?.state;
@@ -109,7 +114,7 @@ function Body({ chainId, core, handId, r, base: endpoint, records, demo }: { cha
       {state === "thanked" ? (
         <Revealed chainId={chainId} core={core} handId={handId} r={r} paid={paid} pickTx={mod?.status.state === "ok" ? (mod.status.value?.outcome?.txHash ?? mod.status.value?.pick?.txHash) : undefined} />
       ) : (
-        gone ? null : <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} mod={mod} open={state === "open"} />
+        gone ? null : <Answers chainId={chainId} handId={handId} r={r} base={base} terms={terms} mod={mod} open={state === "open"} rule={rule} />
       )}
       <Lens chainId={chainId} handId={handId} terms={terms} r={r} base={base} mod={mod} paid={paid} />
     </>
@@ -174,7 +179,7 @@ function ModTrouble({ error }: { error: unknown }) {
 
 type Picking = { state: "idle" } | { state: "asking"; giveHash: Hex } | { state: "sent"; giveHash: Hex; txHash: Hex } | { state: "refused"; giveHash: Hex; why: string } | { state: "elsewhere"; giveHash: Hex };
 
-function Answers({ chainId, handId, r, base, terms, mod, open }: { chainId: number; handId: bigint; r?: Hex; base?: string; terms: GuardTerms; mod?: Mod; open: boolean }) {
+function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId: number; handId: bigint; r?: Hex; base?: string; terms: GuardTerms; mod?: Mod; open: boolean; rule?: PublicRule }) {
   const [picking, setPicking] = useState<Picking>({ state: "idle" });
   const wallet = useWallet();
   const signer = useTypedSigner();
@@ -211,7 +216,7 @@ function Answers({ chainId, handId, r, base, terms, mod, open }: { chainId: numb
     <div className="flex flex-col gap-3">
       <ul className="ah-hand-rows" data-testid={GTID.cards} data-cards-hash={shown.cardsHash}>
         {shown.cards.map((card) => (
-          <CardRow key={card.giveHash} card={card}>
+          <CardRow key={card.giveHash} card={card} rule={rule}>
             {open && (picking.state !== "sent" || picking.giveHash === card.giveHash) ? <PickControl card={card} chainId={chainId} handId={handId} cardsHash={shown.cardsHash} picking={picking} owner={owner} onChoose={() => void choose(card)} /> : null}
           </CardRow>
         ))}
@@ -222,11 +227,13 @@ function Answers({ chainId, handId, r, base, terms, mod, open }: { chainId: numb
   );
 }
 
-function CardRow({ card, children }: { card: Card; children?: ReactNode }) {
+function CardRow({ card, rule, children }: { card: Card; rule?: PublicRule; children?: ReactNode }) {
   const lens = useLens();
   const phrases = cardPhrases(card, t);
+  // Each check in the raiser's own words where the page has the hand's rule, else by its number.
+  const words = (id: string) => rule?.checks.find((check) => check.id === id)?.text ?? t("guarded.check.n", { n: Number(id.slice(1)) });
   return (
-    <li className="flex flex-col gap-2 py-4" data-testid={GTID.card} data-verdict={card.verdict} data-give-hash={card.giveHash}>
+    <li className="flex flex-col gap-2 py-4" data-testid={GTID.card} data-verdict={card.verdict} data-met={card.verdict === "checked" ? card.met : undefined} data-give-hash={card.giveHash}>
       <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">
         <span className="font-bold">{card.order > 0 ? t("guarded.card.title", { n: card.order }) : verdictText(card, t)}</span>
         {(card.order > 0 ? [verdictText(card, t), ...phrases] : phrases).map((phrase, index) => (
@@ -236,6 +243,16 @@ function CardRow({ card, children }: { card: Card; children?: ReactNode }) {
           </span>
         ))}
       </p>
+      {card.checks.length > 0 ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid={GTID.checks}>
+          {card.checks.map((check) => (
+            <li key={check.id} className="m-0 flex flex-wrap items-baseline gap-x-2" data-testid={GTID.check} data-value={check.id} data-state={check.state}>
+              <span className={check.state === "met" ? "font-semibold" : undefined}>{t(STATE_KEYS[check.state])}</span>
+              <span className="ah-label">{words(check.id)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {lens ? (
         <p className="ah-meta ah-meta--exact m-0 break-all">
           {[`giveHash ${card.giveHash}`, ...lensFacts(card, t), ...(card.receipt ? [`ACI ${card.receipt}`] : [])].join(" · ")}
