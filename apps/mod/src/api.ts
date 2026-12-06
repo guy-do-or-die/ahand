@@ -27,6 +27,7 @@
  *   POST /v1/pick                    PickRequest       → Signed<PickBody>
  *   POST /v1/award/:chain/:id        (no body)         → Signed<AwardBody>
  *   POST /v1/precheck                PrecheckRequest   → Signed<PrecheckBody>   (step C6)
+ *   POST /v1/suggest                 SuggestRequest    → Signed<SuggestBody>    (before the raise)
  */
 import type { Address, Hex } from "viem";
 
@@ -49,6 +50,7 @@ export const PATHS = {
   pick: "/v1/pick",
   award: "/v1/award/:chain/:id",
   precheck: "/v1/precheck",
+  suggest: "/v1/suggest",
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -279,6 +281,28 @@ export type RulesError =
 
 /** `gate`: which gate passed the rule; on a rule accepted before, the one that passed it then. */
 export type RulesBody = HandScoped & ({ ok: true; gate: GateBy } | { ok: false; error: RulesError });
+
+// ---------------------------------------------------------------------------------------------
+// POST /v1/suggest: checks the mod suggests for a question, before the raise
+// ---------------------------------------------------------------------------------------------
+
+/** Unauthenticated: limited per client and by its own daily budget, a tenth of the mod's. */
+export interface SuggestRequest {
+  /** The request text the raiser is about to publish, up to 1024 bytes. */
+  question: string;
+}
+
+/**
+ * Three to five checks, each one line of at most 160 characters, none that the instruction
+ * detector flags. Errors are unsigned: 400 `bad-request`; 422 `instruction` for a question that
+ * addresses the model; 429 `rate-limited` past the client's limit; 503 `no-model` without a model
+ * (code-only), `budget` past the day's budget, `model` when the model's reply is unusable.
+ */
+export interface SuggestBody {
+  checks: string[];
+}
+
+export type SuggestError = "bad-request" | "instruction" | "rate-limited" | "no-model" | "budget" | "model";
 
 // ---------------------------------------------------------------------------------------------
 // GET /v1/hands/:chain/:id: public status, nothing that depends on hidden facts

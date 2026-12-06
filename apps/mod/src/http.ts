@@ -23,6 +23,9 @@ import type {
   RulesBody,
   RulesRequest,
   RulesSealed,
+  SuggestBody,
+  SuggestError,
+  SuggestRequest,
 } from "./api.ts";
 import { award, pick } from "./award.ts";
 import { signed } from "./keys.ts";
@@ -311,10 +314,34 @@ async function precheck(mod: Mod, req: Request): Promise<Response> {
   return ok(mod, req, out);
 }
 
+/** The HTTP status of each refusal of POST /v1/suggest. */
+const SUGGEST_STATUS: Record<SuggestError, number> = { "bad-request": 400, instruction: 422, "rate-limited": 429, "no-model": 503, budget: 503, model: 503 };
+
+/**
+ * Who asks, for the per-client limit: the last address a proxy in front added to x-forwarded-for
+ * (the gateway's own record), else the socket's. Behind no proxy a client can name itself there, so
+ * the limit that holds whatever a client says is the day's budget.
+ */
+export function clientOf(req: Request, server?: { requestIP(req: Request): { address: string } | null }): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  const last = forwarded?.split(",").map((x) => x.trim()).filter(Boolean).at(-1);
+  return (last ?? server?.requestIP(req)?.address ?? "unknown").slice(0, 64);
+}
+
+/** POST /v1/suggest: unsigned refusals, a signed list of checks. */
+async function suggest(mod: Mod, req: Request, client: string): Promise<Response> {
+  const r = await body<SuggestRequest>(req);
+  const out = await mod.engine.suggest(r && typeof r === "object" ? r.question : undefined, client, Math.floor(Date.now() / 1000));
+  if (!out.ok) return json(req, SUGGEST_STATUS[out.error], { error: out.error });
+  return ok(mod, req, { checks: out.checks } satisfies SuggestBody);
+}
+
 /* ------------------------------------------------------------------ server */
 
-export function route(mod: Mod): (req: Request) => Promise<Response> {
-  return async (req) => {
+type Server = { requestIP(req: Request): { address: string } | null };
+
+export function route(mod: Mod): (req: Request, server?: Server) => Promise<Response> {
+  return async (req, server) => {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const p = url.pathname.replace(/\/+$/, "") || "/";
@@ -328,6 +355,7 @@ export function route(mod: Mod): (req: Request) => Promise<Response> {
         return await ok(mod, req, await pick(mod, r));
       }
       if (req.method === "POST" && p === "/v1/precheck") return await precheck(mod, req);
+      if (req.method === "POST" && p === "/v1/suggest") return await suggest(mod, req, clientOf(req, server));
       let m = /^\/v1\/hands\/([0-9]{1,12})\/([0-9]{1,78})(\/cards)?$/.exec(p);
       if (m && req.method === "GET") {
         const chainId = Number(m[1]);
@@ -350,5 +378,6 @@ export function route(mod: Mod): (req: Request) => Promise<Response> {
 }
 
 export function serve(mod: Mod, port: number) {
-  return Bun.serve({ port, hostname: "0.0.0.0", fetch: route(mod), maxRequestBodySize: MAX_BODY });
+  const handle = route(mod);
+  return Bun.serve({ port, hostname: "0.0.0.0", fetch: (req, server) => handle(req, server), maxRequestBodySize: MAX_BODY });
 }

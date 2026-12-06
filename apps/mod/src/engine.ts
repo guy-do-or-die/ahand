@@ -16,6 +16,7 @@ import { cardsPlain, firstPass } from "./cards.ts";
 import { runGate } from "./gate.ts";
 import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { acceptRule } from "./rule.ts";
+import { SuggestLimits, suggestChecks, type Suggested } from "./suggest.ts";
 import { exactKey } from "./sieve.ts";
 
 export interface RuleContext {
@@ -63,13 +64,16 @@ export interface Engine {
   cardsPlain(cards: readonly Card[], hand: EngineHand): CardsPlain;
   /** The card `award` may pay: the earliest pass (cards.ts `firstPass`). */
   firstPass(cards: readonly Card[]): Card | undefined;
+  /** POST /v1/suggest: checks for a question, within the client's limit and the day's suggestion budget. `now`: the host's seconds. */
+  suggest(question: unknown, client: string, now: number): Promise<Suggested>;
 }
 
 /** The core, with the model behind `transport` (null: code only) and one budget for the whole mod. */
-export function coreEngine(o: { transport: Transport | null; budget?: Budget; model?: ModelSpec; now: () => number }): Engine {
+export function coreEngine(o: { transport: Transport | null; budget?: Budget; model?: ModelSpec; now: () => number; suggestLimits?: SuggestLimits }): Engine {
   const budget = o.budget ?? new Budget();
   const model = o.model ?? MODELS.gptOss120b;
   const extra = model.seed ? { reasoning_effort: "low" } : {};
+  const limits = o.suggestLimits ?? new SuggestLimits(budget);
   return {
     name: o.transport ? "core+model" : "core",
     async checkRule(sealed, ctx) {
@@ -94,5 +98,6 @@ export function coreEngine(o: { transport: Transport | null; budget?: Budget; mo
     },
     cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),
     firstPass: (cards) => firstPass(cards),
+    suggest: (question, client, now) => suggestChecks({ question, client, now, transport: o.transport, model, limits, extra }),
   };
 }
