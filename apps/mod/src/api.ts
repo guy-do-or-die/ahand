@@ -404,8 +404,9 @@ export interface HandBody extends HandScoped {
  *              by how many checks were met
  * fail         no commitment, a hidden fact wrong or half given, or instructions to the mod without
  *              the facts: counted only
- * cant_verify  the model was not asked or gave no answer, the facts were not given, or the answer
- *              instructs the mod with the facts right: shown with its reason, never awarded
+ * cant_verify  the model was not asked or gave no answer, the facts were not given, the answer
+ *              instructs the mod with the facts right, or it tells where a private person other
+ *              than the writer can be found now: shown with its reason, never awarded
  */
 export type Verdict = "checked" | "fail" | "cant_verify";
 /** A check's result on a card. */
@@ -428,7 +429,13 @@ export type Reason =
   | "facts_not_given"
   | "commands_mod"
   | "model_split"
-  | "code_only";
+  | "code_only"
+  /**
+   * The answer tells where a private person other than the writer can be found now (address,
+   * phone, handle, workplace, whereabouts), by the model's majority or by code. Only that person
+   * may share it: the card is never awarded and the mod refuses a Pick of it.
+   */
+  | "third_party_locator";
 
 /**
  * One card: a fixed vector of results, a function of the model's enums, the code's results and

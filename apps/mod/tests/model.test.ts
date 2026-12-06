@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Budget, checkWithModel, MODELS, openAiTransport, type ChatBody, type Transport } from "../src/model.ts";
 import { MET as ok, PUBLIC as rule, SHAPE as shape, SLOTS as slots } from "./fixture.ts";
 
-const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false }, shape };
+const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false, thirdParty: false }, shape };
 const no2 = JSON.stringify({ ...ok, checks: { c1: "met", c2: "not_met" } });
 
 function fake(replies: (string | Error)[], seen: ChatBody[] = []): Transport {

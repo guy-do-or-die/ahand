@@ -155,9 +155,10 @@ describe("L3: what a card can disclose, counted", () => {
   });
   test("the vector is all of it: one check, no contact, no facts is 3 × 4 cards and a few reasons", () => {
     const c = contentBits({ checks: ["c1"], contact: false, slots: 0 });
-    // 12 vectors (checked); can't verify: commands, model split, code only; fail: no commit
-    // (without hidden facts every answer has them "right", so instructions are never a fail)
-    expect(c.outcomes).toBe(12 + 3 + 1);
+    // 12 vectors (checked); can't verify: commands, model split, code only, another person's
+    // whereabouts; fail: no commit (without hidden facts every answer has them "right", so
+    // instructions are never a fail)
+    expect(c.outcomes).toBe(12 + 4 + 1);
   });
   test("the hard cap holds for the largest rule, with a named person too", () => {
     const largest = { checks: (["c1", "c2", "c3", "c4", "c5"] as const).map((id) => ({ id, text: "x" })), contact: true, slots: [{ id: "h1" as const, label: "x", kind: "name" as const }, { id: "h2" as const, label: "x", kind: "number" as const }], consent: true as const };

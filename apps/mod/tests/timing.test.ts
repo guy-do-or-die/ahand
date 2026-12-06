@@ -45,7 +45,7 @@ const slowModel: Transport = {
   async chat() {
     await new Promise((r) => setTimeout(r, MODEL_MS));
     return {
-      content: JSON.stringify({ checks: { c1: "met" }, speaker: "the_person", instructions_to_judge: "none" }),
+      content: JSON.stringify({ checks: { c1: "met" }, speaker: "the_person", instructions_to_judge: "none", third_party_locator: "none" }),
       inTokens: 10,
       outTokens: 10,
     };

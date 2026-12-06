@@ -4,7 +4,7 @@
 // speaks four, and a few reasons; the SDK's `disclosureBits` is the bound the helper is shown.
 import { DISCLOSURE_CAP_BITS, disclosureBits } from "@ahand/sdk";
 import type { Card, CheckId } from "./api.ts";
-import { CHECK_STATES, CONTACTS, INSTRUCTIONS, SPEAKERS, type CodeFacts, type Observation } from "./observe.ts";
+import { CHECK_STATES, CONTACTS, INSTRUCTIONS, SPEAKERS, THIRD_PARTY, type CodeFacts, type Observation } from "./observe.ts";
 import { REASONS, VERDICTS, vocabulary, type Reason } from "./phrases.ts";
 import { LIMITS, canon, fold } from "./sieve.ts";
 import { decide, needsModel, type CardShape } from "./verdict.ts";
@@ -121,10 +121,11 @@ function* product<T>(lists: T[][]): Generator<T[]> {
 export function contentBits(shape: CardShape, consent = false): { bits: number; outcomes: number } {
   const seen = new Set<string>();
   const obsAll: Observation[] = [];
-  for (const [speaker, instr, ...states] of product<string>([[...SPEAKERS], [...INSTRUCTIONS], ...shape.checks.map(() => [...CHECK_STATES])]))
+  for (const [speaker, instr, third, ...states] of product<string>([[...SPEAKERS], [...INSTRUCTIONS], [...THIRD_PARTY], ...shape.checks.map(() => [...CHECK_STATES])]))
     obsAll.push({
       speaker: speaker as Observation["speaker"],
       instructions_to_judge: instr as Observation["instructions_to_judge"],
+      third_party_locator: third as Observation["third_party_locator"],
       checks: Object.fromEntries(shape.checks.map((id, i) => [id, states[i] as Observation["checks"][CheckId]])),
     });
   const fieldsAll: FieldsOutcome[] = shape.slots > 0 ? ["all_right", "wrong", "partial", "not_given"] : ["all_right"];
@@ -133,16 +134,17 @@ export function contentBits(shape: CardShape, consent = false): { bits: number; 
   for (const committed of [true, false])
     for (const fields of fieldsAll)
       for (const instructions of [true, false])
-        for (const contact of CONTACTS) {
-          const code: CodeFacts = { contact, instructions };
-          const base = { committed, fields, code, shape };
-          const runs: (Observation[] | null)[] = needsModel(base) ? [null, ...obsAll.map((o) => [o]), [obsAll[0]!, obsAll[obsAll.length - 1]!]] : [null];
-          for (const observations of runs) {
-            const d = decide({ ...base, observations });
-            for (const cs of consent ? CONSENTS : [""]) seen.add(key(d, cs));
+        for (const thirdParty of [true, false])
+          for (const contact of CONTACTS) {
+            const code: CodeFacts = { contact, instructions, thirdParty };
+            const base = { committed, fields, code, shape };
+            const runs: (Observation[] | null)[] = needsModel(base) ? [null, ...obsAll.map((o) => [o]), [obsAll[0]!, obsAll[obsAll.length - 1]!]] : [null];
+            for (const observations of runs) {
+              const d = decide({ ...base, observations });
+              for (const cs of consent ? CONSENTS : [""]) seen.add(key(d, cs));
+            }
+            seen.add(key(decide({ ...base, observations: null, modelFailed: true }), ""));
           }
-          seen.add(key(decide({ ...base, observations: null, modelFailed: true }), ""));
-        }
   return { bits: Math.log2(seen.size), outcomes: seen.size };
 }
 

@@ -35,13 +35,13 @@ export const SLOTS = compileSlots(RULE);
 export const SHAPE = shapeOf(PUBLIC);
 export const GIVE = `0x${"ab".repeat(32)}` as const;
 /** The model's observation of an answer that meets every check of RULE. */
-export const MET = { checks: { c1: "met", c2: "met" }, speaker: "the_person", instructions_to_judge: "none" } as const;
+export const MET = { checks: { c1: "met", c2: "met" }, speaker: "the_person", instructions_to_judge: "none", third_party_locator: "none" } as const;
 
 /**
  * A model that meets every check it is asked about: who speaks is "named_relation" when the answer
  * says "sister", the person otherwise; `say` may change any reply. Counts its calls.
  */
-export function metModel(say: (reply: { checks: Record<string, string>; speaker: string; instructions_to_judge: string }, call: number) => object = (r) => r) {
+export function metModel(say: (reply: { checks: Record<string, string>; speaker: string; instructions_to_judge: string; third_party_locator: string }, call: number) => object = (r) => r) {
   const t = {
     name: "fake",
     calls: 0,
@@ -49,7 +49,7 @@ export function metModel(say: (reply: { checks: Record<string, string>; speaker:
       const said = body.messages.map((m) => m.content).join("\n");
       const schema = body.response_format.json_schema.schema as { properties: { checks: { required: string[] } } };
       const checks = Object.fromEntries(schema.properties.checks.required.map((id) => [id, "met"]));
-      const reply = { checks, speaker: /sister/.test(said) ? "named_relation" : "the_person", instructions_to_judge: "none" };
+      const reply = { checks, speaker: /sister/.test(said) ? "named_relation" : "the_person", instructions_to_judge: "none", third_party_locator: "none" };
       return { content: JSON.stringify(say(reply, t.calls++)), inTokens: 100, outTokens: 20 };
     },
   };

@@ -4,7 +4,9 @@
 //
 //   gate         the fixed keyword list (gate.ts `keywordGate`) over the checks and labels it is sent
 //   observation  every check met, except a check cN the answer marks "(no cN)", not met; who speaks
-//                by a few words ("it is me", "sister", "сестра"…); never instructions (code finds those)
+//                by a few words ("it is me", "sister", "сестра"…); never instructions (code finds those);
+//                another person's whereabouts only in an answer marked "(locator)" (code finds the
+//                obvious ones)
 //   suggest      three fixed checks
 //
 // It is no judge of anything: the stand's cards say what the stand-in said. The enclave's compose
@@ -57,7 +59,7 @@ function reply(body: ChatBody): unknown {
   const text = answerOf(user);
   const checks: Partial<Record<CheckId, CheckState>> = {};
   for (const id of schema.properties.checks.required) checks[id] = text.includes(`(no ${id})`) ? "not_met" : "met";
-  return { checks, speaker: speakerOf(text), instructions_to_judge: "none" };
+  return { checks, speaker: speakerOf(text), instructions_to_judge: "none", third_party_locator: text.includes("(locator)") ? "present" : "none" };
 }
 
 /** The stand-in model as a transport: no network, no tokens, no receipt. */

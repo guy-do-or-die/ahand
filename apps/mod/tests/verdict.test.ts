@@ -1,12 +1,38 @@
 import { describe, expect, test } from "bun:test";
 import type { FieldsOutcome } from "../src/fields.ts";
 import type { CodeFacts, Observation } from "../src/observe.ts";
-import { combine, decide, needsModel, type CardShape } from "../src/verdict.ts";
+import { combine, decide, needsModel, type CardShape, type Decision } from "../src/verdict.ts";
 import { MET, SHAPE } from "./fixture.ts";
 
-const code = (over: Partial<CodeFacts> = {}): CodeFacts => ({ contact: "phone", instructions: false, ...over });
+const code = (over: Partial<CodeFacts> = {}): CodeFacts => ({ contact: "phone", instructions: false, thirdParty: false, ...over });
 const obs = (over: Partial<Observation> = {}): Observation => ({ ...MET, ...over });
 const d = (fields: FieldsOutcome, o: Observation[] | null, c = code(), committed = true, shape: CardShape = SHAPE) => decide({ committed, fields, code: c, shape, observations: o });
+
+describe("verdict: someone else's whereabouts", () => {
+  const locator: Decision = { verdict: "cant_verify", contact: true, facts: true, reasons: ["third_party_locator"], mode: "model" };
+  test("the model's majority says present: a can't verify with the reason, whatever its checks say", () => {
+    expect(d("all_right", [obs({ third_party_locator: "present" })])).toEqual(locator);
+    expect(d("all_right", [obs({ third_party_locator: "present" }), obs({ third_party_locator: "present" }), obs()])).toEqual(locator);
+    // one read of three is not a majority
+    expect(d("all_right", [obs({ third_party_locator: "present" }), obs(), obs()]).verdict).toBe("checked");
+  });
+  test("code's contact pointed at someone else counts unless the model says the writer is the person", () => {
+    for (const speaker of ["named_relation", "unnamed_source", "no_claim"] as const) expect(d("all_right", [obs({ speaker })], code({ thirdParty: true }))).toEqual(locator);
+    expect(d("all_right", [obs({ speaker: "the_person" })], code({ thirdParty: true })).verdict).toBe("checked");
+    // without a model, code's own finding stands
+    expect(d("all_right", null, code({ thirdParty: true }))).toEqual(locator);
+    expect(d("not_given", null, code({ thirdParty: true }))).toMatchObject({ verdict: "cant_verify", reasons: ["third_party_locator"], facts: false });
+  });
+  test("a wrong fact still fails first, and instructions by code keep their own reason", () => {
+    expect(d("wrong", [obs({ third_party_locator: "present" })], code({ thirdParty: true }))).toMatchObject({ verdict: "fail", reasons: ["facts_wrong"] });
+    expect(d("all_right", null, code({ instructions: true, thirdParty: true }))).toMatchObject({ reasons: ["commands_mod"] });
+  });
+  test("a split of three reads takes present only by a majority", () => {
+    const p = obs({ third_party_locator: "present" });
+    expect(combine([p, p, obs()], ["c1", "c2"]).third_party_locator).toBe("present");
+    expect(combine([p, obs(), obs()], ["c1", "c2"]).third_party_locator).toBe("none");
+  });
+});
 
 describe("verdict: a vector of check results", () => {
   test("an answer the model read is checked, never passed or failed as a whole: the vector and the count met", () => {

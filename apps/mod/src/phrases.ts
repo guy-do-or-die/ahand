@@ -15,6 +15,8 @@ export const REASONS = [
   "commands_mod",
   "model_split",
   "code_only",
+  // only the person sought may say where they are
+  "third_party_locator",
 ] as const satisfies readonly Reason[];
 
 type Words = { en: string; ru: string };
@@ -52,6 +54,10 @@ export const REASON_WORDS: Record<Reason, Words> = {
   commands_mod: { en: "tries to instruct the mod", ru: "пытается командовать модератором" },
   model_split: { en: "the model gave no clear answer", ru: "модель не дала ясного ответа" },
   code_only: { en: "checked by code only", ru: "проверял только код" },
+  third_party_locator: {
+    en: "knows where the person is, but only the person can share it: ask them to pass your hand on to the person",
+    ru: "знает, где человек, но сказать это может только он сам: попросите передать вашу руку дальше, этому человеку",
+  },
 };
 
 /** Whether every control question was answered right, on a rule that has them. */

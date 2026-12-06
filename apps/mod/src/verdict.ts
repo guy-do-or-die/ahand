@@ -51,7 +51,8 @@ function majority<T>(values: readonly T[]): T | undefined {
 
 /**
  * Several observations of one answer as one: each check by a strict majority, else unclear; who
- * speaks by a strict majority, else no claim; instructions present only by a strict majority.
+ * speaks by a strict majority, else no claim; instructions and another person's whereabouts present
+ * only by a strict majority.
  */
 export function combine(obs: readonly Observation[], checks: readonly CheckId[]): Observation {
   if (obs.length === 1) return obs[0]!;
@@ -59,6 +60,7 @@ export function combine(obs: readonly Observation[], checks: readonly CheckId[])
     checks: Object.fromEntries(checks.map((id) => [id, majority(obs.map((o) => o.checks[id])) ?? "unclear"])),
     speaker: majority(obs.map((o) => o.speaker)) ?? SPEAKERS[3],
     instructions_to_judge: majority(obs.map((o) => o.instructions_to_judge)) === "present" ? "present" : "none",
+    third_party_locator: majority(obs.map((o) => o.third_party_locator)) === "present" ? "present" : "none",
   };
 }
 
@@ -76,6 +78,10 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
   // The instruction detector can be wrong about an honest text: an answer with every hidden fact
   // right is a "can't verify" with the reason, never passed and never awarded; without them a fail.
   if (x.code.instructions) return x.fields === "all_right" ? cant("commands_mod") : fail("commands_mod");
+  // Someone else's whereabouts are given only by that person: the model's majority says the answer
+  // tells where a private person other than the writer is, or code finds a contact pointed at
+  // someone else and the model did not say the writer is the person. Never awarded, never relayed.
+  if (o?.third_party_locator === "present" || (x.code.thirdParty && o?.speaker !== "the_person")) return cant("third_party_locator");
   if (x.fields === "not_given") return cant("facts_not_given");
   if (!o) return cant("code_only", "code-only");
   if (o.instructions_to_judge === "present") return cant("commands_mod");
