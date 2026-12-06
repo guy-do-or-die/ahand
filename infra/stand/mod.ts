@@ -28,10 +28,11 @@ import {
   checkGive,
   dataHashOf,
   encodeGive,
-  encodeLive,
+  encodeGuardedLive,
   guardDomain,
   isAnswerOf,
   keyOfSeed,
+  MOD_SHARE_BPS,
   newSeed,
   openAddress,
   readHand,
@@ -262,7 +263,7 @@ const RULE_SLOTS = [
   { id: "h2" as const, template: "apartment_number" as const, value: "47", variants: ["forty-seven"] },
 ];
 
-async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
+async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex; jId: Address }, factory: Address, usdc: Address, deadlineIn: number): Promise<GuardedHand> {
   const o = world.account(ASKER);
   let guard = (await world.client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [o.address] })) as Address;
   const code = await world.client.getCode({ address: guard });
@@ -319,7 +320,8 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
   }));
   check(res.value?.ok === true, `rule refused: ${res.value?.error ?? res.status}`);
   const { hand } = await readHand(world.client, world.core, handId);
-  const link = await encodeLive({ domain: world.domain, hand, signedShakes: [], seed }, world.options);
+  // Passed on once to the mod's J_id, which keeps its share, as the site and tools/guard.ts publish it.
+  const link = await encodeGuardedLive({ domain: world.domain, hand, seed, jId: mod.jId }, world.options);
   const address = toAddress({ site: world.site, link, shape: "bare" }, world.options);
   say(`Hand ${handId} raised by guard ${guard}, rule accepted, deadline in ${deadlineIn}s`);
   return { handId, guard, address, rSecret: r.secret, rPub, deadline, rule };
@@ -445,7 +447,7 @@ async function round(slot: number): Promise<void> {
   try {
     const info = await call<{ k: Address; n: Hex; jId: Address; mode: string; boot: number }>(`${jf.url}/v1/info`, undefined);
     check(info.value, "no info");
-    const mod = { url: jf.url, k: info.value!.k, n: info.value!.n };
+    const mod = { url: jf.url, k: info.value!.k, n: info.value!.n, jId: info.value!.jId };
     check(info.value!.mode === "operator", "the stand runs the operator mode");
     const att = await call<{ report_data: Hex; quote: Hex }>(`${jf.url}/v1/attest?nonce=0x${"ab".repeat(32)}`, mod.k);
     check(att.value?.report_data.endsWith("ab".repeat(32)) && att.value.quote === "0x", "attest in operator mode: report_data bound to the nonce, no quote");
@@ -485,6 +487,7 @@ async function round(slot: number): Promise<void> {
 
     const helperBefore = await world.balance(jf.usdc, world.address(HELPER));
     const passerBefore = await world.balance(jf.usdc, world.address(PASSER));
+    const modBefore = await world.balance(jf.usdc, mod.jId);
     const asker = world.account(ASKER);
     const pickSig = await asker.signTypedData({
       domain: guardDomain(stand.chainId, h1.guard),
@@ -508,8 +511,12 @@ async function round(slot: number): Promise<void> {
     check(thank.giveHash.toLowerCase() === right.giveHash.toLowerCase(), "Core thanked another Give");
     const paidHelper = (await world.balance(jf.usdc, world.address(HELPER))) - helperBefore;
     const paidPasser = (await world.balance(jf.usdc, world.address(PASSER))) - passerBefore;
-    say(`Pick relayed by J_id: tx ${picked.value!.txHash}; helper +${paidHelper}, passer +${paidPasser} (test USD units)`);
-    check(paidHelper > 0n && paidPasser > 0n, "the route was not paid");
+    const paidMod = (await world.balance(jf.usdc, mod.jId)) - modBefore;
+    say(`Pick relayed by J_id: tx ${picked.value!.txHash}; mod +${paidMod}, passer +${paidPasser}, helper +${paidHelper} (test USD units)`);
+    // The mod's share comes first on the route, then the passer's 10% of the reward, the helper the rest.
+    const reward = 5_000_000n;
+    const modShare = (reward * BigInt(MOD_SHARE_BPS)) / 10_000n;
+    check(paidMod === modShare && paidPasser === reward / 10n && paidHelper === reward - modShare - reward / 10n, "the route was not paid its shares");
 
     const env = await revealed1;
     const reopened = await openAddress(env.giveLink, world.getHand, world.options);
@@ -528,12 +535,18 @@ async function round(slot: number): Promise<void> {
     const plain2 = await cardsOf(mod, h2, stand.chainId);
     check(plain2.cards[0]?.verdict === "pass", "round 2: no pass");
     const revealed2 = revealOf(world, h2, mod.n, since);
+    const helperBefore2 = await world.balance(jf.usdc, world.address(HELPER));
+    const modBefore2 = await world.balance(jf.usdc, mod.jId);
     await world.jumpTo(h2.deadline + 1);
     const awarded = await call<{ txHash?: Hex; refused?: string; awardSig?: Hex }>(`${jf.url}/v1/award/${stand.chainId}/${h2.handId}`, mod.k, { method: "POST" });
     check(awarded.value?.txHash, `award refused: ${awarded.value?.refused}`);
     await world.test.mine({ blocks: 1 });
     const rc2 = await world.client.waitForTransactionReceipt({ hash: awarded.value!.txHash!, pollingInterval: 100 });
     check(rc2.status === "success", "award reverted");
+    const paidMod2 = (await world.balance(jf.usdc, mod.jId)) - modBefore2;
+    const paidHelper2 = (await world.balance(jf.usdc, world.address(HELPER))) - helperBefore2;
+    say(`award paid: mod +${paidMod2}, helper +${paidHelper2} (test USD units)`);
+    check(paidMod2 === modShare && paidHelper2 === reward - modShare, "the award did not pay the mod its share and the helper the rest");
     const env2 = await revealed2;
     check(env2.fields.h1 === "barsik", "round 2 reveal");
     await sleep(500);
