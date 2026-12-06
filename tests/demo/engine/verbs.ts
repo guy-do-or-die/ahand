@@ -73,11 +73,18 @@ async function press(ctx: Ctx, locator: Locator): Promise<void> {
 
 async function type(ctx: Ctx, locator: Locator, text: string): Promise<void> {
   await ctx.director.point(locator);
-  // Words are typed for the show; a link is pasted, as a person does (an answer's link runs to
-  // well over a thousand characters).
-  if (ctx.director.options.on && !/^https?:\/\//.test(text)) await locator.pressSequentially(text, { delay: 18 / ctx.director.options.speed });
-  else await locator.fill(text);
+  // Words are typed for the show, but only their start: a viewer sees the typing begin and does
+  // not wait for it, and the rest goes in at once. A link is pasted, as a person does (an answer's
+  // link runs to well over a thousand characters).
+  if (ctx.director.options.on && !/^https?:\/\//.test(text)) {
+    const shown = [...text].slice(0, TYPED_SHOWN).join("");
+    await locator.pressSequentially(shown, { delay: 18 / ctx.director.options.speed });
+    if (shown.length < text.length) await locator.page().keyboard.insertText(text.slice(shown.length));
+  } else await locator.fill(text);
 }
+
+/** How many characters of a text a show types visibly before the rest is put in at once. */
+const TYPED_SHOWN = 12;
 
 async function choose(actor: Actor): Promise<void> {
   await walletOf(actor.persona.wallet).choose(actor.page, actor.persona.wallet as never);
