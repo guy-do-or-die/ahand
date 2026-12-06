@@ -12,7 +12,7 @@ each prints what happened and exits non-zero when something did not happen as th
 | `hands/lima.json` | The second Hand, data only: a classmate from Lima, with the classmate, an impostor and a friend of a friend |
 | `flood.ts` | 200 junk answers from fresh throwaway keys, five kinds, each dropped by a cheap stage before any hidden fact is compared; the public counters before and after. Local relays only |
 | `asker-cannot-open.ts` | The raiser's own key against the answers sealed to the mod: `invalid MAC` on every one; `--self-test` adds the control, the right key opening the same wrap |
-| `attack.ts` | Six reverts sent as real transactions with a fixed gas limit (status 0 on the explorer), each decoded: `BadPick`, `BelowFloor`, `BelowReward`, `TooEarly`, and two `EACUnauthorizedAccountRoles` on ENS |
+| `attack.ts` | Six reverts sent as real transactions with a fixed gas limit (status 0 on the explorer), each decoded: `InvalidThankSig`, `MinClaimTooLow`, `RewardTooLow`, `BeforeDeadline`, and two `EACUnauthorizedAccountRoles` on ENS |
 | `fork.ts` | A guarded Hand on a local fork of the Hands' chain and a helper's give link, to rehearse `attack.ts` without the mod |
 
 Every person, number and address in `hands/` is invented.
@@ -57,8 +57,9 @@ off.
 ## Keys
 
 On the stand and on forks the scripts use anvil's public test keys: account 1 is the raiser, 2 is
-J_id, 3 is a helper. On a public test network a sending key comes from a JSON file named by
-`ASKER_KEY_FILE`, `JID_KEY_FILE` or `HELPER_KEY_FILE`, holding `{ "privateKey": "0x…" }`. A key is
+J_id, 3 is a helper, and 4 is the mod's key of a Hand `fork.ts` raised. On a public test network a
+key comes from a JSON file named by `ASKER_KEY_FILE`, `JID_KEY_FILE`, `HELPER_KEY_FILE` or
+`MOD_KEY_FILE`, holding `{ "privateKey": "0x…" }`. A key is
 never a flag and never printed. The people in `scenario.ts` sign with fresh keys made for the run
 and need no gas.
 

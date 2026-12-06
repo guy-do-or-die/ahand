@@ -13,8 +13,8 @@
  * (`--timestamp`), one block a second and one slot per epoch (so `safe` and `finalized` trail
  * `latest` by one and two blocks); deploys Core and the test contracts with
  * contracts/script/Deploy.s.sol under the forge lock, into the slot's own deployment file; reads
- * that file (never console text); deploys Signals and the guard factory (guard-factory.ts, no
- * name reader); writes the app's configuration, which pins the factory, the slot's mod and its
+ * that file (never console text); deploys Signals and the guard factory (guard-factory.ts);
+ * writes the app's configuration, which pins the factory, the slot's mod and its
  * J_id (`guard.pinned`), and stand.json; starts the relay;
  * then builds the app and serves it (through the view server when it is there and healthy, else through
  * static.ts), or with --dev runs the Vite dev server instead. With --keep the built site keeps
@@ -805,7 +805,7 @@ export async function up(args: Args, say: (line: string) => void = console.log):
     // Before the build: the configuration pins the guard factory and the mod's J_id.
     const usd = deployment.tokens.find((t) => t.kind === "usd");
     const guard = usd ? { factory: await deployStandGuard(rpcUrl(ports), deployment.core, usd.address), jId: STAND_JID } : undefined;
-    step(guard ? `deploy: guard factory ${guard.factory}, no name reader; the mod's J_id ${guard.jId}` : "deploy: no test USD, so no guarded Hands");
+    step(guard ? `deploy: guard factory ${guard.factory}; the mod's J_id ${guard.jId}` : "deploy: no test USD, so no guarded Hands");
 
     const mode = args.dev ? "dev" : "built";
     const site = args.dev ? devUrl(ports) : privy ? `http://localhost:${ports.site}` : siteUrl(ports);

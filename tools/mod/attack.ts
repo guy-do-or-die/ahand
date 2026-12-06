@@ -8,24 +8,25 @@
  *       [--ens-rpc <Sepolia RPC> --ens-hand <id>] [--only no-pick,early-award] [--dry]
  *
  *   attack            who                     what                                   expected
- *   no-pick           a helper (any key)      G.thankPicked with the helper's own    BadPick
- *                                             "Pick" instead of the owner's
- *   below-floor       the asker (G's owner)   G.raise with minClaimBps 7999          BelowFloor
- *   zero-reward       the asker               G.raise with reward 0                  BelowReward
- *   early-award       anyone                  G.award before terms.deadline          TooEarly
+ *   no-pick           a helper (any key)      G.thank with the helper's own          InvalidThankSig
+ *                                             "Thank" instead of the owner's
+ *   below-floor       the asker (G's owner)   G.raise with minClaimBps 7999          MinClaimTooLow
+ *   zero-reward       the asker               G.raise with reward 0                  RewardTooLow
+ *   early-award       anyone, with K's Thank  G.thank before terms.deadline          BeforeDeadline
  *   jid-set-address   J_id                    setAddress(60) on mod.ahand.eth      EACUnauthorizedAccountRoles
  *   asker-hand-name   the asker               setText on a Hand's name           EACUnauthorizedAccountRoles
  *
- * The first four need --rpc, --guard and --hand (no-pick also a give link of that Hand: any
- * helper's answer); the last two need --ens-rpc (mod.ahand.eth on Ethereum Sepolia, or an anvil
+ * The first four need --rpc, --guard and --hand (no-pick and early-award also a give link of that
+ * Hand: any helper's answer). early-award needs the Hand's mod key too: the guard looks at the
+ * deadline only under K's own signature, and any other is the no-pick revert. The last two need --ens-rpc (mod.ahand.eth on Ethereum Sepolia, or an anvil
  * fork of it) and asker-hand-name also --ens-hand. An attack whose inputs are missing is skipped
  * and says why. --dry runs every call as `eth_call` only and sends nothing.
  *
- * Keys (lib.ts keyFrom): HELPER_KEY_FILE, ASKER_KEY_FILE, JID_KEY_FILE; on a local RPC anvil's
- * public test keys 3, 1 and 2 stand in. Each sending key needs gas on its chain.
+ * Keys (lib.ts keyFrom): HELPER_KEY_FILE, ASKER_KEY_FILE, JID_KEY_FILE, MOD_KEY_FILE; on a local
+ * RPC anvil's public test keys 3, 1, 2 and 4 stand in (fork.ts raises its Hand with key 4 as the mod). Each sending key needs gas on its chain.
  */
 import { aHandCoreAbi } from "@ahand/abi";
-import { aHandGuardAbi, fromText, guardDomain, openLink, MOD_NAME, MOD_RECORD, PICK_TYPES, readHand, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { aHandGuardAbi, fromText, guardDomain, openLink, MOD_NAME, MOD_RECORD, readHand, THANK_TYPES, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { openAddress } from "../../packages/sdk/src/address.ts";
 import {
   createPublicClient,
@@ -35,7 +36,6 @@ import {
   parseAbi,
   toHex,
   zeroAddress,
-  zeroHash,
   type Abi,
   type Address,
   type Hex,
@@ -102,9 +102,9 @@ const handId = optional(flags, "hand") !== undefined ? BigInt(text(flags, "hand"
 
 async function terms() {
   return hands!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "terms", args: [handId!] }) as Promise<{
-    mod: Address;
+    modKey: Address;
     deadline: number;
-    autoAward: boolean;
+    modThanks: boolean;
     ruleHash: Hex;
   }>;
 }
@@ -115,7 +115,7 @@ async function now(client: PublicClient): Promise<number> {
 
 /** A raise that passes every check but the one the attack breaks. */
 async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
-  const usdc = (await hands!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "usdc" })) as Address;
+  const usdc = (await hands!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "measure" })) as Address;
   const t = await now(hands!);
   return [
     {
@@ -127,7 +127,7 @@ async function raiseArgs(overrides: { reward?: bigint; minClaimBps?: number }) {
       minClaimBps: overrides.minClaimBps ?? 8000,
       dataHash: keccak256(toHex("aHand mod attack")),
     },
-    { mod: privateKeyToAddress(generatePrivateKey()), deadline: t + 7 * 86_400, autoAward: true, ruleHash: keccak256(toHex("rule")) },
+    { modKey: privateKeyToAddress(generatePrivateKey()), deadline: t + 7 * 86_400, modThanks: true, ruleHash: keccak256(toHex("rule")) },
   ] as const;
 }
 
@@ -139,6 +139,35 @@ async function handResolver(label: string): Promise<Address> {
   return ens!.readContract({ address: mod, abi: registryAbi, functionName: "getResolver", args: [label] });
 }
 
+/** The helper's Give that --give names, with its route and its hash in Core; or why there is none. */
+async function givenOf(): Promise<{ signedShakes: SignedShake[]; signedGive: SignedGive; giveHash: Hex } | string> {
+  const giveText = optional(flags, "give");
+  if (!giveText) return "needs --give (a helper's give address or link for this Hand)";
+  const core = (await hands!.readContract({ address: guard!, abi: aHandGuardAbi, functionName: "core" })) as Address;
+  const getHand = async (head: { core: Address; handId: bigint }) => (await readHand(hands!, head.core, head.handId)).hand;
+  const options = { canonicalCore: core, siteChain: handsChainId };
+  // A give address (site/…#link) or the bare link text.
+  const opened = giveText.includes("#") ? await openAddress(giveText, getHand, options) : await openLink(fromText(giveText), getHand, options);
+  if (!opened.signedGive) return "--give is not a give link";
+  const giveHash = (await hands!.readContract({
+    address: core,
+    abi: aHandCoreAbi,
+    functionName: "checkGive",
+    args: [handId!, opened.signedShakes, opened.signedGive],
+  })) as Hex;
+  return { signedShakes: opened.signedShakes as SignedShake[], signedGive: opened.signedGive as SignedGive, giveHash };
+}
+
+/** A Thank of this Hand's Give in the guard's domain, signed by `key`. */
+function thankSig(key: Hex, giveHash: Hex, cardsHash: Hex): Promise<Hex> {
+  return privateKeyToAccount(key).signTypedData({
+    domain: guardDomain(handsChainId, guard!),
+    types: THANK_TYPES,
+    primaryType: "Thank",
+    message: { handId: handId!, giveHash, cardsHash },
+  });
+}
+
 /* ------------------------------------------------------------------- plans */
 
 async function plan(attack: Attack): Promise<Planned> {
@@ -146,56 +175,41 @@ async function plan(attack: Attack): Promise<Planned> {
   const ensLocal = ensRpc ? isLocal(ensRpc) : false;
   switch (attack) {
     case "no-pick": {
-      const p: Planned = { expected: "BadPick", who: "a helper" };
+      const p: Planned = { expected: "InvalidThankSig", who: "a helper" };
       if (!hands || !guard || handId === undefined) return { ...p, skip: "needs --rpc, --guard, --hand" };
-      const giveText = optional(flags, "give");
-      if (!giveText) return { ...p, skip: "needs --give (a helper's give address or link for this Hand)" };
-      const core = (await hands.readContract({ address: guard, abi: aHandGuardAbi, functionName: "core" })) as Address;
-      const getHand = async (head: { core: Address; handId: bigint }) => (await readHand(hands, head.core, head.handId)).hand;
-      const options = { canonicalCore: core, siteChain: handsChainId };
-      // A give address (site/…#link) or the bare link text.
-      const opened = giveText.includes("#") ? await openAddress(giveText, getHand, options) : await openLink(fromText(giveText), getHand, options);
-      if (!opened.signedGive) return { ...p, skip: "--give is not a give link" };
+      const given = await givenOf();
+      if (typeof given === "string") return { ...p, skip: given };
       const key = keyFrom("HELPER_KEY_FILE", 3, handsLocal);
       const cardsHash = keccak256(toHex("cards the asker never saw"));
-      const giveHash = (await hands.readContract({
-        address: core,
-        abi: aHandCoreAbi,
-        functionName: "checkGive",
-        args: [handId, opened.signedShakes, opened.signedGive],
-      })) as Hex;
-      // The helper signs a Pick with their own key: well formed, the wrong signer.
-      const pickSig = await privateKeyToAccount(key).signTypedData({
-        domain: guardDomain(handsChainId, guard),
-        types: PICK_TYPES,
-        primaryType: "Pick",
-        message: { handId, giveHash, cardsHash },
-      });
-      const args = [handId, opened.signedShakes as SignedShake[], opened.signedGive as SignedGive, cardsHash, pickSig] as const;
-      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "thankPicked", args } };
+      // The helper signs a Thank with their own key: well formed, the wrong signer.
+      const sig = await thankSig(key, given.giveHash, cardsHash);
+      const args = [handId, given.signedShakes, given.signedGive, cardsHash, sig] as const;
+      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "thank", args } };
     }
     case "below-floor":
     case "zero-reward": {
-      const p: Planned = { expected: attack === "below-floor" ? "BelowFloor" : "BelowReward", who: "the asker (G's owner)" };
+      const p: Planned = { expected: attack === "below-floor" ? "MinClaimTooLow" : "RewardTooLow", who: "the asker (G's owner)" };
       if (!hands || !guard) return { ...p, skip: "needs --rpc, --guard" };
       const key = keyFrom("ASKER_KEY_FILE", 1, handsLocal);
       const args = await raiseArgs(attack === "below-floor" ? { minClaimBps: 7999 } : { reward: 0n });
       return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "raise", args } };
     }
     case "early-award": {
-      const p: Planned = { expected: "TooEarly", who: "anyone" };
+      const p: Planned = { expected: "BeforeDeadline", who: "anyone, with K's Thank" };
       if (!hands || !guard || handId === undefined) return { ...p, skip: "needs --rpc, --guard, --hand" };
       const t = await terms();
-      if (!t.autoAward) return { ...p, skip: `Hand ${handId} has no autoAward: it would revert NoAutoAward` };
+      if (!t.modThanks) return { ...p, skip: `Hand ${handId} has no modThanks: it would revert ModThanksOff` };
       if ((await now(hands)) >= t.deadline) return { ...p, skip: `Hand ${handId} is past its deadline` };
+      const given = await givenOf();
+      if (typeof given === "string") return { ...p, skip: given };
+      // Only K's own Thank reaches the guard's look at the deadline.
+      const modKey = keyFrom("MOD_KEY_FILE", 4, handsLocal);
+      if (privateKeyToAddress(modKey).toLowerCase() !== t.modKey.toLowerCase()) return { ...p, skip: `the mod key at hand is not Hand ${handId}'s (terms.modKey ${t.modKey})` };
       const key = keyFrom("HELPER_KEY_FILE", 3, handsLocal);
-      const give: SignedGive = {
-        give: { signer: zeroAddress, payee: zeroAddress, claimBps: 0, routeHash: zeroHash, dataHash: zeroHash },
-        keySig: "0x",
-        giverSig: "0x",
-      };
-      const args = [handId, [], give, zeroHash, "0x"] as const;
-      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "award", args } };
+      const cardsHash = keccak256(toHex("cards before the deadline"));
+      const sig = await thankSig(modKey, given.giveHash, cardsHash);
+      const args = [handId, given.signedShakes, given.signedGive, cardsHash, sig] as const;
+      return { ...p, call: { chain: "hands", key, address: guard, abi: aHandGuardAbi as Abi, functionName: "thank", args } };
     }
     case "jid-set-address": {
       const p: Planned = { expected: "EACUnauthorizedAccountRoles", who: "J_id (the mod's gas key)" };

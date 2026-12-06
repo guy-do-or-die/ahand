@@ -19,7 +19,7 @@
  *
  * Keys: anvil's public test accounts (the asker is account 1, the passer 2, helpers 3 to 6); the
  * factory is deployed by `forge script --unlocked` from account 0, no key on a command line, with
- * no name reader (guard-factory.ts). J_id is the stand's public one (guard-factory.ts
+ * guard-factory.ts. J_id is the stand's public one (guard-factory.ts
  * `STAND_JID_KEY`), the one the stand's configuration pins; it reaches the detached mod only
  * through its environment and is funded with anvil_setBalance. R is drawn at random per run.
  */
@@ -29,8 +29,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
+  GUARD_LIMITS,
   MOD_NAME,
-  PICK_TYPES,
   answerData,
   answerSalt,
   checkGive,
@@ -48,6 +48,7 @@ import {
   signGive,
   signGiveWithKey,
   textValue,
+  THANK_TYPES,
   toAddress,
   type Give,
   type Statement,
@@ -74,7 +75,7 @@ import { bodySigner } from "../../apps/mod/src/keys.ts";
 import { guardedWords, start } from "../../apps/mod/src/main.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload, sealTo, type NostrEvent } from "../../apps/mod/src/nostr.ts";
 import { publicOf } from "../../apps/mod/src/rule.ts";
-import { deployStandGuard, NO_NAMES, STAND_JID, STAND_JID_KEY } from "./guard-factory.ts";
+import { deployStandGuard, STAND_JID, STAND_JID_KEY } from "./guard-factory.ts";
 import { modelName, sameModel, standModel, type StandModel } from "./model.ts";
 import { modPortOf, pathsOf, portsOf, REPO_ROOT } from "./ports.ts";
 import { check, flagValue, raisedIn, standFrom, World, type StandFacts } from "./seed.ts";
@@ -97,13 +98,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * The guard factory over the slot's Core and its test USD (guard-factory.ts), the one the stand's
  * configuration pins: `stand.ts up` deployed it, and this finds it (or deploys it on a slot
- * brought up before). It has no name reader: `names` is the zero address, and the mod's award
- * checks no name.
+ * brought up before).
  */
-export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address; names: Address }> {
+export async function deployGuard(stand: StandFacts): Promise<{ factory: Address; usdc: Address }> {
   const usdc = stand.tokens.find((t) => t.kind === "usd")?.address as Address | undefined;
   if (!usdc) throw new Error("the stand has no usd token");
-  return { factory: await deployStandGuard(stand.rpc, stand.core, usdc), usdc, names: NO_NAMES };
+  return { factory: await deployStandGuard(stand.rpc, stand.core, usdc), usdc };
 }
 
 /* --------------------------------------------------------------- mod */
@@ -148,8 +148,6 @@ interface ModFile extends StandModel {
   pid: number;
   factory: Address;
   usdc: Address;
-  /** The guard's `names`: the zero address, the stand's factory has no name reader. */
-  names: Address;
   jid: Address;
 }
 
@@ -194,7 +192,7 @@ async function upDocker(slot: number, composeFile: string, stand: StandFacts, fa
 async function up(slot: number, composeFile?: string): Promise<ModFile> {
   const stand = standFrom(["--slot", String(slot)]);
   if (!stand.relay) throw new Error("the slot has no relay");
-  const { factory, usdc, names } = await deployGuard(stand);
+  const { factory, usdc } = await deployGuard(stand);
   const world = new World(stand);
   const jidKey = STAND_JID_KEY;
   const jid = STAND_JID;
@@ -229,7 +227,7 @@ async function up(slot: number, composeFile?: string): Promise<ModFile> {
     if (!answered) await sleep(100);
   }
   if (!answered) say(`the mod does not answer on ${url} yet: see ${log}`);
-  const record: ModFile = { url, pid, factory, usdc, names, jid, ...standModel() };
+  const record: ModFile = { url, pid, factory, usdc, jid, ...standModel() };
   writeFileSync(modFile(slot), JSON.stringify(record, null, 2));
   say(pid < 0 ? `mod (operator mode, docker compose project ahand-mod-${slot}) on ${url}` : `mod (operator mode) on ${url}, pid ${pid}, log ${log}`);
   say(`guard factory ${factory}`);
@@ -319,7 +317,7 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
   const rPub = r.pub;
   const now = await world.now();
   const deadline = now.timestamp + deadlineIn;
-  const expiry = deadline + 7 * 3600;
+  const expiry = deadline + GUARD_LIMITS.minModWindowSeconds;
   const rule: Rule = {
     v: 2,
     question: "Find Martina, my neighbour from Rua Augusta 12 in São Paulo, born 1998.",
@@ -357,7 +355,7 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash },
-      { mod: mod.k, deadline, autoAward: true, ruleHash },
+      { modKey: mod.k, deadline, modThanks: rule.autoAward, ruleHash },
     ]),
   });
   const handId = raisedIn(receipt, world.core);
@@ -486,13 +484,13 @@ async function round(slot: number): Promise<void> {
     if (!sameModel(jf, standModel())) throw new Error(`the running mod on slot ${slot} reads with ${modelName(jf)}, STAND_MODEL asks for ${modelName(standModel())}: bun infra/stand/mod.ts down --slot ${slot}`);
     say(`using the running mod ${jf.url}`);
   } else {
-    const { factory, usdc, names } = await deployGuard(stand);
+    const { factory, usdc } = await deployGuard(stand);
     const jidKey = STAND_JID_KEY;
     await world.test.setBalance({ address: STAND_JID, value: 10n ** 20n });
     const port = modPort(slot);
     const started = await start(modEnv(stand, factory, usdc, jidKey, port));
     stopInProcess = started.stop;
-    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, names, jid: STAND_JID, ...standModel() };
+    jf = { url: `http://127.0.0.1:${started.port}`, pid: process.pid, factory, usdc, jid: STAND_JID, ...standModel() };
     say(`mod started in this process on ${jf.url}`);
   }
   try {
@@ -556,8 +554,8 @@ async function round(slot: number): Promise<void> {
     const asker = world.account(ASKER);
     const pickSig = await asker.signTypedData({
       domain: guardDomain(stand.chainId, h1.guard),
-      types: PICK_TYPES,
-      primaryType: "Pick",
+      types: THANK_TYPES,
+      primaryType: "Thank",
       message: { handId: h1.handId, giveHash: right.giveHash, cardsHash: plain.cardsHash },
     });
     const revealed1 = revealOf(world, h1, mod.n, since);
@@ -571,7 +569,7 @@ async function round(slot: number): Promise<void> {
     check(picked.value?.txHash, `pick refused: ${picked.value?.refused}`);
     await world.test.mine({ blocks: 1 });
     const rc = await world.client.waitForTransactionReceipt({ hash: picked.value!.txHash!, pollingInterval: 100 });
-    check(rc.status === "success", "thankPicked reverted");
+    check(rc.status === "success", "the guard's thank reverted");
     const thank = await readThank(world.client, world.core, h1.handId);
     check(thank.giveHash.toLowerCase() === right.giveHash.toLowerCase(), "Core thanked another Give");
     const paidHelper = (await world.balance(jf.usdc, world.address(HELPER))) - helperBefore;

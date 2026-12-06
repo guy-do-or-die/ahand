@@ -11,7 +11,8 @@
  *
  * As anvil's test account 1 (the asker): fills its USDC balance by writing the token's storage
  * (fork only), makes its guard G, raises a guarded Hand of 1 USDC with a deadline in 7 days, and
- * makes a live root link. As anvil's test account 3 (a helper): answers that link with a Give. It
+ * makes a live root link; the Hand's mod key is anvil's test account 4 unless --mod names another,
+ * so attack.ts can sign as the mod here. As anvil's test account 3 (a helper): answers that link with a Give. It
  * prints the flags attack.ts takes, the live link and the give link. It refuses any RPC that is
  * not on this machine.
  *
@@ -21,7 +22,7 @@
 import { aHandGuardAbi, aHandGuardFactoryAbi, answerData, domain, encodeGive, encodeLive, keyOfSeed, newSeed, openLink, readHand, signGiveWithKey, toText, type Give, type SignedGive } from "@ahand/sdk";
 import { ANVIL_KEYS } from "@ahand/sdk/testing";
 import { createPublicClient, type Abi, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, parseEventLogs, toHex, type Address, type Hex, type PublicClient } from "viem";
-import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
+import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { flagsOf, line, optional, requireLocal, text } from "./lib.ts";
 
@@ -47,8 +48,8 @@ async function send(account: typeof asker, call: { address: Address; abi: Abi; f
   return hash;
 }
 
-const core = (await client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "CORE" })) as Address;
-const usdc = (await client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "USDC" })) as Address;
+const core = (await client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "core" })) as Address;
+const usdc = (await client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "measure" })) as Address;
 
 // 1. USDC for the asker: write the balance slot on the fork, then read it back.
 const slot = keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [asker.address, FIAT_TOKEN_BALANCES_SLOT]));
@@ -66,7 +67,7 @@ line("guard G", guard);
 const now = Number((await client.getBlock()).timestamp);
 const seed = newSeed();
 const rootKey = privateKeyToAddress(keyOfSeed(seed));
-const mod = (optional(flags, "mod") as Address | undefined) ?? privateKeyToAddress(generatePrivateKey());
+const mod = (optional(flags, "mod") as Address | undefined) ?? privateKeyToAddress(ANVIL_KEYS[4]!);
 const reward = 1_000_000n;
 await send(asker, { address: usdc, abi: erc20, functionName: "approve", args: [guard, reward] });
 const raiseHash = await send(asker, {
@@ -75,11 +76,11 @@ const raiseHash = await send(asker, {
   functionName: "raise",
   args: [
     { token: usdc, reward, expiry: now + 30 * 86_400, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: keccak256(toHex("aHand mod fork rehearsal")) },
-    { mod, deadline: now + 7 * 86_400, autoAward: flags["no-auto-award"] !== true, ruleHash: keccak256(toHex("rule")) },
+    { modKey: mod, deadline: now + 7 * 86_400, modThanks: flags["no-auto-award"] !== true, ruleHash: keccak256(toHex("rule")) },
   ],
 });
 const receipt = await client.getTransactionReceipt({ hash: raiseHash });
-const [raised] = parseEventLogs({ abi: aHandGuardAbi, logs: receipt.logs, eventName: "GuardedRaise" });
+const [raised] = parseEventLogs({ abi: aHandGuardAbi, logs: receipt.logs, eventName: "Guarded" });
 const handId = (raised as unknown as { args: { handId: bigint } }).args.handId;
 line("guarded Hand", `${handId} on Core ${core}`);
 

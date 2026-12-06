@@ -1,6 +1,6 @@
 /**
- * tools/guard.ts off a stand: a chain named by --rpc, keys from files, a guard factory with no name
- * reader (NAMES() zero), the mod's records pinned by the flags. A helper chain on testPort(12), the
+ * tools/guard.ts off a stand: a chain named by --rpc, keys from files, a guard factory, the mod's
+ * records pinned by the flags. A helper chain on testPort(12), the
  * stand's relay on testPort(13) and the mod in operator mode on testPort(14), both as child
  * processes; the CLI runs as a child process too, as a person runs it.
  */
@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { mockUsdAbi } from "@ahand/abi";
-import { createTestClient, createWalletClient, getAddress, http, parseAbi, zeroAddress, type Abi, type Address, type Hex } from "viem";
+import { createTestClient, createWalletClient, getAddress, http, parseAbi, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -62,8 +62,7 @@ beforeAll(async () => {
   const usd = chain.tokens.find((t) => t.kind === "usd")!.address;
   const artifact = JSON.parse(readFileSync(join(REPO, "contracts/out/AHandGuardFactory.sol/AHandGuardFactory.json"), "utf8"));
   const deployer = createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[0]!), chain: foundry, transport: http(chain.rpc) });
-  // A factory with no name reader, as Base Sepolia's is.
-  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd, zeroAddress] });
+  const hash = await deployer.deployContract({ abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex, args: [chain.core, usd] });
   factory = getAddress((await chain.client.waitForTransactionReceipt({ hash })).contractAddress!);
 
   relay = spawn("bun", [join(REPO, "infra/relay/relay.ts")], { env: { ...process.env, PORT: String(testPort(13)), HOST: "127.0.0.1" }, stdio: "ignore" });
