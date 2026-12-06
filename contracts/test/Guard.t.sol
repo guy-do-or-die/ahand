@@ -271,7 +271,7 @@ abstract contract GuardBase is Test {
         assertEq(guard.MIN_CLAIM_FLOOR_BPS(), 8000);
         assertEq(guard.MIN_PAYOUT_GAS_K(), 250);
         assertEq(guard.MIN_REWARD(), 1e6);
-        assertEq(guard.MIN_MOD_WINDOW(), 6 hours);
+        assertEq(guard.MIN_MOD_WINDOW(), 1 days);
         assertEq(address(factory.core()), address(core));
         assertEq(address(factory.measure()), usdc);
         assertEq(address(guard.core()), address(core));
@@ -361,7 +361,7 @@ abstract contract GuardBase is Test {
         vm.expectRevert(IAHandGuard.DeadlineTooEarly.selector);
         guard.raise(r, t);
 
-        t.deadline = expiry - 6 hours + 1;
+        t.deadline = expiry - 1 days + 1;
         vm.expectRevert(IAHandGuard.DeadlineTooLate.selector);
         guard.raise(r, t);
         t = _terms(true);
@@ -373,7 +373,7 @@ abstract contract GuardBase is Test {
 
         // the edges themselves pass
         r.reward = 1e6;
-        t.deadline = expiry - 6 hours;
+        t.deadline = expiry - 1 days;
         guard.raise(r, t);
         vm.stopPrank();
     }

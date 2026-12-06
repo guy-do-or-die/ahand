@@ -82,7 +82,7 @@ ends in a refund: that is the price of a new image never reading old answers.
    compose (`REVEAL_AFTER`): the mod waits for Base Sepolia's safe head, the blocks whose batch
    Ethereum already holds, two to three minutes behind the latest at 200 ms a block. A number N
    instead would reveal N blocks under the latest head and trust Base's sequencer not to reorg it.
-8. **Deadline.** With `autoAward` (`terms.modThanks` in the guard), from `terms.deadline` (at least six hours before the expiry)
+8. **Deadline.** With `autoAward` (`terms.modThanks` in the guard), from `terms.deadline` (at least a day before the expiry)
    anyone may ask the mod for an Award: `POST /v1/award/:chain/:id`, which `tools/guard.ts award`
    calls. The Award pays without a human, so it rests on what code checked: a rule with `autoAward`
    has at least one hidden fact (`award-needs-fact` otherwise), and K signs its own `Thank`, the Award, only for the
@@ -266,7 +266,7 @@ clone raises in Core as the Hand's raiser. Its checks:
 
 | Call | Refuses with |
 |---|---|
-| `raise` | `NotOwner`, `TokenNotMeasure` (only the measure, USDC here), `RewardTooLow` (< 1 USDC), `PayoutGasTooLow`, `MinClaimTooLow` (`minClaimBps` < 8000), `ZeroModKey`, `DeadlineTooEarly` (not later than now), `DeadlineTooLate` (deadline + 6 h past the expiry) |
+| `raise` | `NotOwner`, `TokenNotMeasure` (only the measure, USDC here), `RewardTooLow` (< 1 USDC), `PayoutGasTooLow`, `MinClaimTooLow` (`minClaimBps` < 8000), `ZeroModKey`, `DeadlineTooEarly` (not later than now), `DeadlineTooLate` (deadline + 1 day past the expiry) |
 | `thank` | `NotGuarded`, `GiverIsOwner`, `GiverIsMod`, `PayeeIsOwner` (the Give pays the owner or the guard; a Shake on its route may pay anyone, as in Core), `InvalidThankSig` (neither the owner's signature, EOA, EIP-7702 or ERC-1271, nor K's), and for K's signature `ModThanksOff` and `BeforeDeadline` |
 | `sweep`, `withdrawPending` | `NotOwner` (to another address than the owner's, by someone else), `ZeroDestination` |
 

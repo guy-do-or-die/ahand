@@ -32,7 +32,7 @@ contract AHandGuard is IAHandGuard, EIP712 {
     /// @inheritdoc IAHandGuard
     uint256 public constant MIN_REWARD = 1e6;
     /// @inheritdoc IAHandGuard
-    uint32 public constant MIN_MOD_WINDOW = 6 hours;
+    uint32 public constant MIN_MOD_WINDOW = 1 days;
 
     /// @inheritdoc IAHandGuard
     AHandCore public immutable core;

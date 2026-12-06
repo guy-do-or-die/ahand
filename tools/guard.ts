@@ -100,6 +100,7 @@ import { awardsAs } from "../apps/mod/src/cards.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../apps/mod/src/nostr.ts";
 import { checkRule, MAX_CHECK_CHARS, MAX_CHECKS, MAX_LABEL_CHARS, MAX_SLOTS, publicOf } from "../apps/mod/src/rule.ts";
 import {
+  GUARD_LIMITS,
   THANK_TYPES,
   aHandGuardAbi,
   aHandGuardFactoryAbi,
@@ -571,7 +572,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   const r = newNostrKey();
   const now = await net.now();
   const deadline = now.timestamp + deadlineIn;
-  const expiry = deadline + 7 * 3600;
+  const expiry = deadline + GUARD_LIMITS.minModWindowSeconds;
   // C5a: the person the rule seeks, read on mainnet now (the first read), sealed with the rule.
   const personName = flagValue(argv, "--person");
   let person: Rule["person"];

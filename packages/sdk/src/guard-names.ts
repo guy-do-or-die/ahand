@@ -204,8 +204,8 @@ export const GUARD_LIMITS = {
   minPayoutGasK: 250,
   /** MIN_REWARD: reward ≥ 1 whole token of the measure (6 decimals). */
   minReward: 1_000_000n,
-  /** MIN_MOD_WINDOW: deadline + 6 h ≤ expiry. */
-  minModWindowSeconds: 6 * 60 * 60,
+  /** MIN_MOD_WINDOW: deadline + 1 day ≤ expiry. */
+  minModWindowSeconds: 24 * 60 * 60,
 } as const;
 
 /**

@@ -187,7 +187,9 @@ interface IAHandGuard {
     function MIN_REWARD() external view returns (uint256);
 
     /// @notice The least time between a guarded Hand's deadline and its expiry: what the mod has to
-    ///         thank in. Counted in the chain's own time.
+    ///         thank in. One day, counted in the chain's own time: above the twelve hours that an
+    ///         OP Stack chain's sequencing window is by default, the longest its sequencer can
+    ///         keep a transaction out.
     function MIN_MOD_WINDOW() external view returns (uint32);
 }
 

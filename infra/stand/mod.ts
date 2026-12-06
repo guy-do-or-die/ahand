@@ -28,6 +28,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
+  GUARD_LIMITS,
   MOD_NAME,
   answerData,
   answerSalt,
@@ -311,7 +312,7 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
   const rPub = r.pub;
   const now = await world.now();
   const deadline = now.timestamp + deadlineIn;
-  const expiry = deadline + 7 * 3600;
+  const expiry = deadline + GUARD_LIMITS.minModWindowSeconds;
   const rule: Rule = {
     v: 2,
     question: "Find Aigerim, my neighbour from Abay 12 in Almaty, born 1998.",

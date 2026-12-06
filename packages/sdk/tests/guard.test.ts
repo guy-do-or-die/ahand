@@ -55,7 +55,7 @@ const CHAIN = 84532;
 const HAND_ID = 7n;
 const NOW = 1_800_000_000;
 const DEADLINE = NOW + 3600;
-const EXPIRY = DEADLINE + 7 * 3600;
+const EXPIRY = DEADLINE + 24 * 3600;
 
 const RULE: PublicRule = {
   v: 2,
