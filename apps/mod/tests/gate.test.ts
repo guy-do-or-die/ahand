@@ -97,6 +97,12 @@ describe("the gate's verdict", () => {
     expect(GATE_PROMPT).toContain("single out which good answer is hidden");
     expect(GATE_PROMPT).toContain('"why"');
   });
+  test("the prompt says a check that restates the request is quality, and content only brings a value of its own", () => {
+    expect(GATE_PROMPT).toContain("A check that restates the request's own conditions, names, places, dates or numbers");
+    expect(GATE_PROMPT).toContain("the request is public, so restating it reveals nothing");
+    expect(GATE_PROMPT).toContain("introduces a specific value the request does not contain");
+    expect(GATE_PROMPT).toContain('"Names the song"');
+  });
   test("a model that fails or answers outside its schema is gate-unavailable, never a pass", async () => {
     for (const reply of ["not json", { checks: { c1: "quality" }, slots: {} }, new Error("down")]) expect(await gate(fake([reply]))).toMatchObject({ ok: false, error: "gate-unavailable" });
   });
