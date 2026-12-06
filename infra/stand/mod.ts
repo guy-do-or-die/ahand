@@ -504,8 +504,9 @@ async function round(slot: number): Promise<void> {
     check(att.value?.report_data.endsWith("ab".repeat(32)) && att.value.quote === "0x", "attest in operator mode: report_data bound to the nonce, no quote");
     say(`info: K ${mod.k} N ${mod.n.slice(0, 10)}… J_id ${info.value!.jId} mode ${info.value!.mode}`);
 
-    // The gate refuses a check whose result would tell what the answer says, naming it, before any raise.
-    const leaky = { v: 2, question: "Find Martina", checks: [{ id: "c1", text: "Says how to reach her" }, { id: "c2", text: "The flat is on Augusta Avenue" }], contact: false, slots: [], deadline: 2_000_000_000, autoAward: false };
+    // The gate refuses a check whose result would tell what the answer says, naming it, before any raise
+    // (with three checks, so that two stay without it: two would be refused as too few instead).
+    const leaky = { v: 2, question: "Find Martina", checks: [{ id: "c1", text: "Says how to reach her" }, { id: "c2", text: "The flat is on Augusta Avenue" }, { id: "c3", text: "Says when they last saw Martina" }], contact: false, slots: [], deadline: 2_000_000_000, autoAward: false };
     const refused = await call<GateBody>(`${jf.url}/v1/gate`, mod.k, post({ rule: JSON.stringify(leaky) }));
     check(refused.value?.ok === false && refused.value.error === "check-reveals:c2", `the gate let a revealing check through: ${JSON.stringify(refused.value)}`);
     say(`gate: refused ${refused.value.error} (${refused.value.reason})`);
@@ -539,7 +540,9 @@ async function round(slot: number): Promise<void> {
     const [top, second] = plain.cards;
     check(top?.giveHash === right.giveHash && awardsAs(top) && top.met === 2 && top.speaker === "the_person", `the top card is not the right answer with every check met: ${top && cardText(top)}`);
     check(second?.giveHash === partial.giveHash && second.verdict === "checked" && second.met === 1 && second.checks?.c2 === "not_met" && !awardsAs(second), `the second card is not the sister's, one check met: ${second && cardText(second)}`);
-    check(plain.cards.length === 2 && plain.failed === 1 && plain.cantVerify === 1, `cards: two checked, one fail, one cant_verify, not ${plain.cards.length}, ${plain.failed} and ${plain.cantVerify}`);
+    // Every held answer is listed (checked first, then can't check, then fail), the counts beside them.
+    check(plain.cards.length === 4 && plain.failed === 1 && plain.cantVerify === 1, `cards: four listed, one fail, one cant_verify, not ${plain.cards.length}, ${plain.failed} and ${plain.cantVerify}`);
+    check(plain.cards[2]?.verdict === "cant_verify" && plain.cards[3]?.verdict === "fail", `cards: can't check then fail after the checked ones, not ${plain.cards.map((c) => c.verdict).join(", ")}`);
     for (const c of plain.cards) say(`card ${cardText(c)}`);
     say(`${plain.failed} did not pass, ${plain.cantVerify} cannot be checked, wrong guesses ${plain.wrongGuesses}`);
 
