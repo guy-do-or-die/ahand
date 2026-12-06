@@ -7,7 +7,6 @@ import {VmSafe} from "forge-std/Vm.sol";
 import {AHandCore} from "../src/AHandCore.sol";
 import {AHandGuardFactory} from "../src/guard/AHandGuardFactory.sol";
 import {IHandNameReader} from "../src/guard/IAHandGuard.sol";
-import {StandHandNameReader} from "../src/guard/StandHandNameReader.sol";
 
 /// @dev A deployment goes by CREATE2 through the deterministic deployer, so its address follows
 ///      from its constructor arguments and this commit's code, not from who sends it, and running
@@ -34,9 +33,8 @@ abstract contract Create2Once is Script {
 ///         --broadcast; its "names" is the reader, the zero address when there is none.
 ///         HAND_NAMES must be set on every chain but two, to a reader or to the zero address for
 ///         none (with none the mod's award checks no name on that chain). The two: on the local
-///         stand (31337) an unset HAND_NAMES deploys a StandHandNameReader whose namer is STAND_NAMER
-///         (default: the sender) and uses that, and on Base Sepolia (84532) it means no reader, as
-///         the factory there was deployed.
+///         stand (31337) and on Base Sepolia (84532) an unset HAND_NAMES means no reader, as the
+///         factory on Base Sepolia was deployed.
 ///         A HAND_NAMES that names a reader must have code there (`checkNames`). This tree holds no
 ///         reader: whoever names one answers for what it reads, since a reader that never says the
 ///         mod's key makes every award revert NameGone, for good.
@@ -51,8 +49,6 @@ contract DeployGuard is Create2Once {
     /// @notice Core's CREATE2 address as this tree builds it (script/Deploy.s.sol), where no deployment
     ///         record names one: Ethereum Sepolia.
     address public constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
-    /// @notice The salt of the stand reader's CREATE2 deployment.
-    bytes32 public constant STAND_NAMES_SALT = keccak256("aHand.guard.names.stand/1");
     uint256 constant LOCAL_CHAIN_ID = 31337;
     /// @dev Base Sepolia, whose factory was deployed with no reader before HAND_NAMES was required.
     uint256 constant BASE_SEPOLIA_CHAIN_ID = 84532;
@@ -63,17 +59,16 @@ contract DeployGuard is Create2Once {
         address coreDefault = vm.isFile(record) ? vm.parseJsonAddress(vm.readFile(record), ".core") : CORE;
         AHandCore core = AHandCore(vm.envOr("GUARD_CORE", coreDefault));
         address usdc = vm.envOr("GUARD_USDC", circleUsdc(block.chainid));
-        (bool stand, IHandNameReader names) = chosenNames(vm.envOr("HAND_NAMES", string("")));
+        IHandNameReader names = chosenNames(vm.envOr("HAND_NAMES", string("")));
         require(address(core).code.length != 0, "DeployGuard: no Core at that address on this chain");
         require(usdc.code.length != 0, "DeployGuard: no USDC at that address on this chain");
         checkNames(names);
-        if (!stand && address(names) == address(0)) {
+        if (address(names) == address(0)) {
             console.log("no Hand name reader on chain %s: the mod's award will check no name", chain);
         }
 
         uint256 startBlock = block.number;
         vm.startBroadcast();
-        if (stand) names = deployStandNames(vm.envOr("STAND_NAMER", msg.sender));
         factory = deploy(core, usdc, names);
         vm.stopBroadcast();
 
@@ -120,17 +115,17 @@ contract DeployGuard is Create2Once {
         );
     }
 
-    /// @notice What HAND_NAMES chooses. Unset or empty: the stand reader on chain 31337 (`stand`,
-    ///         which `run` then deploys), no reader on Base Sepolia (84532), and a refusal on any other
-    ///         chain, where leaving it out must not quietly deploy a factory that checks no name. Set:
-    ///         the reader at that address, and the zero address is no reader on any chain, 31337 too.
-    function chosenNames(string memory handNames) public view returns (bool stand, IHandNameReader names) {
+    /// @notice What HAND_NAMES chooses. Unset or empty: no reader on chain 31337 and on Base Sepolia
+    ///         (84532), and a refusal on any other chain, where leaving it out must not quietly deploy
+    ///         a factory that checks no name. Set: the reader at that address, and the zero address is
+    ///         no reader on any chain.
+    function chosenNames(string memory handNames) public view returns (IHandNameReader names) {
         if (bytes(handNames).length == 0) {
             require(
                 block.chainid == LOCAL_CHAIN_ID || block.chainid == BASE_SEPOLIA_CHAIN_ID,
                 "DeployGuard: set HAND_NAMES on this chain: a reader, or the zero address for none"
             );
-            return (block.chainid == LOCAL_CHAIN_ID, IHandNameReader(address(0)));
+            return IHandNameReader(address(0));
         }
         names = IHandNameReader(vm.parseAddress(handNames));
     }
@@ -139,14 +134,6 @@ contract DeployGuard is Create2Once {
     function checkNames(IHandNameReader names) public view {
         if (address(names) == address(0)) return;
         require(address(names).code.length != 0, "DeployGuard: no reader at HAND_NAMES on this chain");
-    }
-
-    /// @notice The local stand's reader for `namer`, deployed if it is not there yet. Chain 31337 only.
-    function deployStandNames(address namer) public returns (StandHandNameReader) {
-        require(block.chainid == LOCAL_CHAIN_ID, "DeployGuard: the stand reader is for chain 31337 only");
-        return StandHandNameReader(
-            _once(STAND_NAMES_SALT, abi.encodePacked(type(StandHandNameReader).creationCode, abi.encode(namer)))
-        );
     }
 
     /// @notice Where `deploy(core, usdc, names)` puts the factory.

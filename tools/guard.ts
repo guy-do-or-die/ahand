@@ -31,8 +31,8 @@
  *   --fork             the RPC is an anvil fork on this machine of another chain (Base Sepolia):
  *                      a mod in operator mode passes line 3 there; refused unless the RPC is local
  *
- * Off a stand nothing mines blocks (every send waits for its receipt), no Hand is named (a factory
- * with no name reader, `NAMES()` zero, wants none; one with a reader is named by the mod's spawner),
+ * Off a stand nothing mines blocks (every send waits for its receipt). No Hand is named anywhere (a
+ * factory with no name reader, `NAMES()` zero, wants none; this tool names none for one with a reader),
  * and the helper's check takes the mod's records as the build pins them (@ahand/sdk `pinnedEns`):
  * Core and the token from the factory, the factory, the endpoint and J_id from the flags. Line 3
  * may be "operator" only when the RPC is this machine's and its chain is 31337, or with --fork.
@@ -150,7 +150,6 @@ import {
   type SealCheck,
   verifyWithCollateral,
 } from "../packages/sdk/src/index.ts";
-import { standHandNameReaderAbi } from "../packages/sdk/src/abi-guard.ts";
 import { ANVIL_KEYS } from "../packages/sdk/tests/helpers/anvil.ts";
 import { pathsOf } from "../infra/stand/ports.ts";
 import { check, flagValue, raisedIn, standFrom, World } from "../infra/stand/seed.ts";
@@ -176,7 +175,7 @@ interface ModFile {
   usdc: Address;
   /** J_id: the stand mod's own, or off a stand the pinned one (--jid), if given. */
   jid?: Address;
-  /** The stand's Hand-name reader, the guard's `names`: award pays only while it says K for the Hand. */
+  /** The factory's Hand-name reader, the guard's `names`; the zero address when it has none. */
   names: Address;
 }
 
@@ -562,7 +561,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
   const deadlineIn = Number(flagValue(argv, "--deadline") ?? "3600");
   // The factory's name reader: zero means Hands have no names, and nothing names this one.
   const names = (await net.client.readContract({ address: mod.factory, abi: aHandGuardFactoryAbi, functionName: "NAMES" })) as Address;
-  if (names !== zeroAddress && !net.world) say(`warning: the factory reads Hand names at ${names}; this tool names none off a stand, and an award pays only for a named Hand`);
+  if (names !== zeroAddress) say(`warning: the factory reads Hand names at ${names}; this tool names none, and an award pays only for a named Hand`);
 
   // Money before anything is sent: the reward in the token, and gas.
   const [balance, gasMoney] = await Promise.all([
@@ -634,9 +633,6 @@ async function raise(net: Net, argv: string[]): Promise<void> {
     ]),
   });
   const handId = raisedIn(receipt, net.core);
-  // The stand's stand-in for the Hand's ENS name, as infra/stand/mod.ts names its own: account 0 points this Hand
-  // at K until its expiry. Without it award reverts NameGone. A factory with no reader wants no name.
-  if (names !== zeroAddress && net.world) await net.world.send(0, { to: names, data: encodeCall(standHandNameReaderAbi, "name", [handId, info.k, BigInt(expiry)]) });
 
   const sealed: RulesSealed = { rule: ruleText, ruleSalt, statements: described.statements };
   const accepted = await signedCall<RulesBody>(`${mod.url}/v1/rules`, info.k, post({ chainId: net.chainId, handId: handId.toString(), from: r.pub, sealed: sealPayload(r.secret, info.n, sealed) }));

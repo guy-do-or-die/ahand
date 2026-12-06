@@ -19,7 +19,6 @@ import {
     IHandNameReader
 } from "../src/guard/IAHandGuard.sol";
 import {DeployGuard} from "../script/DeployGuard.s.sol";
-import {StandHandNameReader} from "../src/guard/StandHandNameReader.sol";
 
 import {BlacklistToken} from "./mocks/BlacklistToken.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
@@ -1092,54 +1091,6 @@ contract GuardTest is GuardBase {
     }
 }
 
-/// The local stand's setup: the whole suite over the StandHandNameReader that DeployGuard deploys on 31337.
-contract GuardStandTest is GuardBase {
-    BlacklistToken dollar;
-    address namer = makeAddr("stand namer");
-
-    function _chain() internal override {
-        core = new AHandCore();
-        dollar = new BlacklistToken();
-        usdc = address(dollar);
-    }
-
-    function _mint(address to, uint256 amount) internal override {
-        dollar.mint(to, amount);
-    }
-
-    function _block(address who, bool blocked) internal override {
-        dollar.setBlocked(who, blocked);
-    }
-
-    function _delegate() internal override returns (address) {
-        return address(new KeyAccount(makeAddr("someone else")));
-    }
-
-    function _reader() internal override {
-        assertEq(block.chainid, 31337);
-        names = new DeployGuard().deployStandNames(namer);
-        assertEq(StandHandNameReader(address(names)).NAMER(), namer);
-    }
-
-    function _nameHand(uint256 id, address key, uint40 until) internal override {
-        vm.prank(namer);
-        StandHandNameReader(address(names)).name(id, key, until);
-    }
-
-    function test_stand_onlyTheNamerNames() public {
-        vm.expectRevert(StandHandNameReader.NotNamer.selector);
-        StandHandNameReader(address(names)).name(1, k, uint64(block.timestamp + 1 days));
-        assertEq(names.keyOf(1), address(0));
-    }
-
-    function test_stand_readerOnlyOnTheLocalChain() public {
-        DeployGuard script = new DeployGuard();
-        vm.chainId(11155111);
-        vm.expectRevert("DeployGuard: the stand reader is for chain 31337 only");
-        script.deployStandNames(namer);
-    }
-}
-
 /// What the deploy script makes of HAND_NAMES: a reader must be asked for or declined, and one that
 /// is named must have code. No reader at all is not refused: the guard's award then checks no name.
 contract DeployChecksTest is Test {
@@ -1162,13 +1113,6 @@ contract DeployChecksTest is Test {
         guardScript.checkNames(new MockHandNames());
     }
 
-    /// On the local stand any reader with code passes too.
-    function test_guard_onTheStandAnyReader() public {
-        vm.chainId(31337);
-        IHandNameReader stand = guardScript.deployStandNames(address(this));
-        guardScript.checkNames(stand);
-    }
-
     /// No reader, the zero address, has nothing to check on any chain.
     function test_guard_takesNoReader() public {
         IHandNameReader none = IHandNameReader(address(0));
@@ -1186,34 +1130,29 @@ contract DeployChecksTest is Test {
             vm.chainId(chains[i]);
             vm.expectRevert("DeployGuard: set HAND_NAMES on this chain: a reader, or the zero address for none");
             guardScript.chosenNames("");
-            (bool stand, IHandNameReader names) = guardScript.chosenNames(ZERO);
-            assertFalse(stand);
-            assertEq(address(names), address(0));
+            assertEq(address(guardScript.chosenNames(ZERO)), address(0));
         }
     }
 
     /// On Base Sepolia an unset HAND_NAMES is no reader, as its factory was deployed.
     function test_guard_handNamesUnsetOnBaseSepolia() public {
         vm.chainId(84532);
-        (bool stand, IHandNameReader names) = guardScript.chosenNames("");
-        assertFalse(stand);
+        IHandNameReader names = guardScript.chosenNames("");
         assertEq(address(names), address(0));
         guardScript.checkNames(names);
     }
 
     /// Off the local chain a set HAND_NAMES is the reader it names, and the zero address is none.
     function test_guard_handNamesOffTheStand() public {
-        (bool stand, IHandNameReader names) = guardScript.chosenNames(ZERO);
-        assertFalse(stand);
+        IHandNameReader names = guardScript.chosenNames(ZERO);
         assertEq(address(names), address(0));
 
         IHandNameReader reader = new MockHandNames();
-        (stand, names) = guardScript.chosenNames(vm.toString(address(reader)));
-        assertFalse(stand);
+        names = guardScript.chosenNames(vm.toString(address(reader)));
         assertEq(address(names), address(reader));
         guardScript.checkNames(names);
 
-        (, names) = guardScript.chosenNames(vm.toString(address(0xdead)));
+        names = guardScript.chosenNames(vm.toString(address(0xdead)));
         vm.expectRevert("DeployGuard: no reader at HAND_NAMES on this chain");
         guardScript.checkNames(names);
 
@@ -1221,21 +1160,14 @@ contract DeployChecksTest is Test {
         guardScript.chosenNames("not an address");
     }
 
-    /// On the local stand an unset HAND_NAMES is the stand reader, and only an explicit zero address is no reader.
+    /// On the local stand an unset HAND_NAMES is no reader, as the zero address is, and a set one is the reader it names.
     function test_guard_handNamesOnTheStand() public {
         vm.chainId(31337);
-        (bool stand, IHandNameReader names) = guardScript.chosenNames("");
-        assertTrue(stand);
-        assertEq(address(names), address(0)); // run deploys the stand reader in its place
+        assertEq(address(guardScript.chosenNames("")), address(0));
+        assertEq(address(guardScript.chosenNames(ZERO)), address(0));
 
-        (stand, names) = guardScript.chosenNames(ZERO);
-        assertFalse(stand);
-        assertEq(address(names), address(0));
-        guardScript.checkNames(names);
-
-        IHandNameReader reader = guardScript.deployStandNames(address(this));
-        (stand, names) = guardScript.chosenNames(vm.toString(address(reader)));
-        assertFalse(stand);
+        IHandNameReader reader = new MockHandNames();
+        IHandNameReader names = guardScript.chosenNames(vm.toString(address(reader)));
         assertEq(address(names), address(reader));
         guardScript.checkNames(names);
     }
