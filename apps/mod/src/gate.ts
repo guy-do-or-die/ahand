@@ -4,7 +4,7 @@
 // (where the person is now, their contact, their situation), refuses the rule, naming the item. The
 // card then discloses only a fixed vector of quality results, and the control question asks only
 // what the raiser already knew. Without a model the stand-in's fixed keyword list answers instead.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { CheckClass, CheckId, GateBy, PublicRule, RulesError, SlotClass, SlotId } from "./api.ts";
 import { callModel, type ModelSpec, type Transport } from "./model.ts";
 import { exactKeys, isOf, jsonOf, type ChatMessage } from "./observe.ts";
@@ -133,4 +133,41 @@ export async function runGate(o: { rule: PublicRule; transport: Transport | null
   if (typeof r.value === "string") return { ok: false, error: "gate-unavailable", usd: r.usd, charge: r.charge };
   const error = gateRefusal(o.rule, r.value);
   return error ? { ok: false, error, by, usd: r.usd, charge: r.charge } : { ok: true, by, usd: r.usd, charge: r.charge };
+}
+
+/**
+ * The gate's answers by the hash of the public rule's text, for a day: POST /v1/gate before the
+ * raise and POST /v1/rules after it give the same answer for the same rule, with one model call.
+ * A model that did not answer is not kept. At most `max` rules; the oldest go first.
+ */
+export class GateCache {
+  private readonly m = new Map<string, { at: number; result: GateResult }>();
+  constructor(readonly o: { ttlSec?: number; max?: number } = {}) {}
+
+  private key(text: string): string {
+    return createHash("sha256").update(text).digest("base64");
+  }
+
+  get(text: string, now: number): GateResult | undefined {
+    const k = this.key(text);
+    const hit = this.m.get(k);
+    if (!hit) return undefined;
+    if (now - hit.at >= (this.o.ttlSec ?? 86_400)) {
+      this.m.delete(k);
+      return undefined;
+    }
+    return hit.result;
+  }
+
+  set(text: string, result: GateResult, now: number): void {
+    if (!result.ok && result.error === "gate-unavailable") return;
+    const k = this.key(text);
+    this.m.delete(k);
+    this.m.set(k, { at: now, result: { ...result, usd: 0, charge: 0 } });
+    while (this.m.size > (this.o.max ?? 2_000)) this.m.delete(this.m.keys().next().value!);
+  }
+
+  get size(): number {
+    return this.m.size;
+  }
 }

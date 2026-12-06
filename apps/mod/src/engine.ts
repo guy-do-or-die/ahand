@@ -11,11 +11,11 @@
  */
 import type { Address, Hex } from "viem";
 
-import type { Card, CardMode, CardsPlain, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed } from "./api.ts";
+import type { Card, CardMode, CardsPlain, GateBody, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed, SuggestError } from "./api.ts";
 import { cardsPlain, firstPass } from "./cards.ts";
-import { runGate } from "./gate.ts";
+import { GateCache, runGate } from "./gate.ts";
 import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
-import { acceptRule } from "./rule.ts";
+import { acceptRule, checkPublicRule } from "./rule.ts";
 import { SuggestLimits, suggestChecks, type Suggested } from "./suggest.ts";
 import { exactKey } from "./sieve.ts";
 
@@ -66,23 +66,51 @@ export interface Engine {
   firstPass(cards: readonly Card[]): Card | undefined;
   /** POST /v1/suggest: checks for a question, within the client's limit and the day's suggestion budget. `now`: the host's seconds. */
   suggest(question: unknown, client: string, now: number): Promise<Suggested>;
+  /** POST /v1/gate: the gate's answer for a public rule's text before the raise, kept for POST /v1/rules. Limited as `suggest`. */
+  pregate(ruleText: unknown, client: string, now: number): Promise<{ ok: true; body: GateBody } | { ok: false; error: SuggestError }>;
 }
 
+/** The most bytes of a public rule's text POST /v1/gate reads: five checks, two labels and the question fit. */
+export const MAX_PUBLIC_RULE_BYTES = 4 * 1024;
+
 /** The core, with the model behind `transport` (null: code only) and one budget for the whole mod. */
-export function coreEngine(o: { transport: Transport | null; budget?: Budget; model?: ModelSpec; now: () => number; suggestLimits?: SuggestLimits }): Engine {
+export function coreEngine(o: {
+  transport: Transport | null;
+  budget?: Budget;
+  model?: ModelSpec;
+  /** The chain's block time, seconds: the answers' budget. */
+  now: () => number;
+  /** The host's seconds: the suggestion and gate limits and the gate's cache. */
+  hostNow?: () => number;
+  suggestLimits?: SuggestLimits;
+  gateCache?: GateCache;
+}): Engine {
   const budget = o.budget ?? new Budget();
   const model: ModelSpec = o.model ?? MODELS.gptOss120b;
   const extra = model.seed && !model.free ? { reasoning_effort: "low" } : {};
   const limits = o.suggestLimits ?? new SuggestLimits(budget);
+  const cache = o.gateCache ?? new GateCache();
+  const hostNow = o.hostNow ?? (() => Math.floor(Date.now() / 1000));
+  // The gate thinks harder than an observation: at low effort its classes flipped between runs.
+  const gateExtra = model.seed && !model.free ? { reasoning_effort: "medium" } : {};
+  /** The gate for a public rule's text: kept for a day, so a rule asked before the raise gets the same answer after it. */
+  const gate = async (text: string, rule: PublicRule) => {
+    const now = hostNow();
+    const kept = cache.get(text, now);
+    if (kept) return kept;
+    const g = await runGate({ rule, transport: o.transport, model, extra: gateExtra });
+    cache.set(text, g, now);
+    return g;
+  };
   return {
     name: o.transport ? "core+model" : "core",
     async checkRule(sealed, ctx) {
       const r = acceptRule(sealed, ctx);
       if (!r.ok) return r;
-      // One call per Hand raised on chain with this mod (an accepted rule is never gated again):
-      // counted in the day's spend, never refused by it, so a spent day cannot block a raise.
-      // The gate thinks harder than an observation: at low effort its classes flipped between runs.
-      const g = await runGate({ rule: r.publicRule, transport: o.transport, model, extra: model.seed && !model.free ? { reasoning_effort: "medium" } : {} });
+      // At most one call per Hand raised on chain with this mod, none when the same public rule was
+      // asked before the raise: counted in the day's spend, never refused by it, so a spent day
+      // cannot block a raise.
+      const g = await gate(JSON.stringify(r.publicRule), r.publicRule);
       if (g.charge > 0) budget.spendDay(g.charge, o.now());
       return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error };
     },
@@ -100,5 +128,25 @@ export function coreEngine(o: { transport: Transport | null; budget?: Budget; mo
     cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),
     firstPass: (cards) => firstPass(cards),
     suggest: (question, client, now) => suggestChecks({ question, client, now, transport: o.transport, model, limits, extra }),
+    async pregate(ruleText, client, now) {
+      if (typeof ruleText !== "string" || new TextEncoder().encode(ruleText).length > MAX_PUBLIC_RULE_BYTES) return { ok: false, error: "bad-request" };
+      let rule: PublicRule;
+      try {
+        rule = JSON.parse(ruleText) as PublicRule;
+      } catch {
+        return { ok: false, error: "bad-request" };
+      }
+      const code = checkPublicRule(rule);
+      if (!code.ok) return { ok: true, body: { ok: false, error: code.error } };
+      const kept = cache.get(ruleText, hostNow());
+      // a model call is limited; a kept answer or the keyword list costs nothing
+      if (!kept && o.transport && !model.free) {
+        const may = limits.take(client, now);
+        if (may !== "ok") return { ok: false, error: may };
+      }
+      const g = kept ?? (await gate(ruleText, rule));
+      if (!kept) limits.spend(g.charge, now);
+      return { ok: true, body: g.ok ? { ok: true, gate: g.by } : { ok: false, error: g.error } };
+    },
   };
 }

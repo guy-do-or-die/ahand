@@ -124,10 +124,16 @@ and the rule may be sent again. With the stand-in model (`MODEL=stub`, `apps/mod
 model at all, a fixed keyword list answers instead, and the accepted rule says which gate ran
 (`gate: "model"` or `"stub"`).
 
+The rule's hash goes on chain at the raise and the rule cannot change after it, so the raiser's
+side asks the gate first: `POST /v1/gate` with the public rule's text exactly as it will stand in
+`rule.public`. The mod keeps each answer, a pass or a refusal, by the hash of that text for a day,
+and `POST /v1/rules` gives the same answer for the same public rule, with no second model call.
+
 Before the raise, `POST /v1/suggest` (`apps/mod/src/suggest.ts`) answers three to five checks for a
 question, one model call. It needs no signature, so it is limited to six calls a client in ten
-minutes and to a day's budget of a tenth of the mod's cap; without a model it answers 503. The
-raiser may keep, change or drop each one: the rule still goes through the gate.
+minutes and to a day's budget of a tenth of the mod's cap, which `POST /v1/gate` shares; without a
+model it answers 503. The raiser may keep, change or drop each one: the rule still goes through the
+gate.
 
 ## The mod's share
 

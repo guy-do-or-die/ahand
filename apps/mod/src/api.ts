@@ -28,6 +28,7 @@
  *   POST /v1/award/:chain/:id        (no body)         → Signed<AwardBody>
  *   POST /v1/precheck                PrecheckRequest   → Signed<PrecheckBody>   (step C6)
  *   POST /v1/suggest                 SuggestRequest    → Signed<SuggestBody>    (before the raise)
+ *   POST /v1/gate                    GateRequest       → Signed<GateBody>       (before the raise)
  */
 import type { Address, Hex } from "viem";
 
@@ -51,6 +52,7 @@ export const PATHS = {
   award: "/v1/award/:chain/:id",
   precheck: "/v1/precheck",
   suggest: "/v1/suggest",
+  gate: "/v1/gate",
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -303,6 +305,25 @@ export interface SuggestBody {
 }
 
 export type SuggestError = "bad-request" | "instruction" | "rate-limited" | "no-model" | "budget" | "model";
+
+// ---------------------------------------------------------------------------------------------
+// POST /v1/gate: the probe gate on a public rule, before the raise
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The rule's hash goes on chain at the raise and the rule cannot change after it, so the raiser's
+ * client asks the gate first, with the public rule exactly as it will stand in `rule.public`. The
+ * mod keeps each answer by the hash of that text for a day, and POST /v1/rules gives the same one
+ * for the same public rule: no second call, no second roll of the model. Limited as POST /v1/suggest,
+ * and its unsigned refusals are the same.
+ */
+export interface GateRequest {
+  /** The public rule's JSON text, exactly as hashed into `rule.public`. */
+  rule: string;
+}
+
+/** The gate's answer for this public rule, or the code's refusal (shape, instructions). */
+export type GateBody = { ok: true; gate: GateBy } | { ok: false; error: RulesError };
 
 // ---------------------------------------------------------------------------------------------
 // GET /v1/hands/:chain/:id: public status, nothing that depends on hidden facts

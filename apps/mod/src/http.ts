@@ -23,6 +23,8 @@ import type {
   RulesBody,
   RulesRequest,
   RulesSealed,
+  GateBody,
+  GateRequest,
   SuggestBody,
   SuggestError,
   SuggestRequest,
@@ -336,6 +338,14 @@ async function suggest(mod: Mod, req: Request, client: string): Promise<Response
   return ok(mod, req, { checks: out.checks } satisfies SuggestBody);
 }
 
+/** POST /v1/gate: the gate's answer for a public rule before the raise, signed; limits as POST /v1/suggest. */
+async function pregate(mod: Mod, req: Request, client: string): Promise<Response> {
+  const r = await body<GateRequest>(req);
+  const out = await mod.engine.pregate(r && typeof r === "object" ? r.rule : undefined, client, Math.floor(Date.now() / 1000));
+  if (!out.ok) return json(req, SUGGEST_STATUS[out.error], { error: out.error });
+  return ok(mod, req, out.body satisfies GateBody);
+}
+
 /* ------------------------------------------------------------------ server */
 
 type Server = { requestIP(req: Request): { address: string } | null };
@@ -356,6 +366,7 @@ export function route(mod: Mod): (req: Request, server?: Server) => Promise<Resp
       }
       if (req.method === "POST" && p === "/v1/precheck") return await precheck(mod, req);
       if (req.method === "POST" && p === "/v1/suggest") return await suggest(mod, req, clientOf(req, server));
+      if (req.method === "POST" && p === "/v1/gate") return await pregate(mod, req, clientOf(req, server));
       let m = /^\/v1\/hands\/([0-9]{1,12})\/([0-9]{1,78})(\/cards)?$/.exec(p);
       if (m && req.method === "GET") {
         const chainId = Number(m[1]);
