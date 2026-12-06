@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { guardDomain, PICK_TYPES } from "@ahand/sdk";
+import { guardDomain, THANK_TYPES } from "@ahand/sdk";
 import { pad, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
@@ -155,7 +155,7 @@ describe("the Pick of an answer that gives someone else's whereabouts", () => {
       served: () => h,
       chain: {
         signerCodeSays: async () => false,
-        thankPicked: async (_g: unknown, _id: unknown, _s: unknown, _give: unknown, _c: unknown, _sig: unknown) => {
+        relayThank: async (_g: unknown, _id: unknown, _s: unknown, _give: unknown, _c: unknown, _sig: unknown) => {
           const tx = `0x${"ee".repeat(32)}` as Hex;
           relayed.push(tx);
           return tx;
@@ -163,7 +163,7 @@ describe("the Pick of an answer that gives someone else's whereabouts", () => {
       },
     } as unknown as Mod;
     const ask = async (who: typeof owner, giveHash: Hex) => {
-      const sig = await who.signTypedData({ domain: guardDomain(84532, guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: 7n, giveHash, cardsHash } });
+      const sig = await who.signTypedData({ domain: guardDomain(84532, guard), types: THANK_TYPES, primaryType: "Thank", message: { handId: 7n, giveHash, cardsHash } });
       return (await pick(mod, { chainId: 84532, handId: "7", giveHash, cardsHash, sig })) as { refused?: string; txHash?: Hex };
     };
     expect((await ask(owner, cards[0]!.giveHash)).refused).toBe("third-party-locator");

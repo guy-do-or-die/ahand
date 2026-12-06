@@ -34,7 +34,7 @@ async function awardAfter(answers: { text?: string; fields: Record<string, strin
   }
   const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
   const h = {
-    chainId: CHAIN, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true }, rule: {},
+    chainId: CHAIN, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, modThanks: true }, rule: {},
     answers: held, engine: eh, cards, plain: engine.cardsPlain(cards, eh), erased: false,
   } as unknown as ServedHand;
   const mod = {
@@ -42,7 +42,7 @@ async function awardAfter(answers: { text?: string; fields: Record<string, strin
     served: () => h,
     engine,
     allChecked: async () => {},
-    chain: { now: async () => ({ block: 1n, timestamp: 100 }), award: async () => `0x${"ee".repeat(32)}` as Hex },
+    chain: { now: async () => ({ block: 1n, timestamp: 100 }), relayThank: async () => `0x${"ee".repeat(32)}` as Hex },
     chainTime: 0,
   } as unknown as Mod;
   const body = (await award(mod, CHAIN, 7n)) as { giveHash?: Hex; refused?: string };

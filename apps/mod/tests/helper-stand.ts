@@ -69,7 +69,7 @@ export async function stand(opts: { facts?: boolean } = {}) {
   };
   const h: ServedHand = {
     chainId: CHAIN, handId: 7n, guard, owner: owner.address,
-    terms: { mod: keys.k.address, deadline: 2_000, autoAward: withFacts, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
+    terms: { modKey: keys.k.address, deadline: 2_000, modThanks: withFacts, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
     publicRule: publicOf(rule),
     gate: "model",
     seeksPerson: true,

@@ -1,11 +1,11 @@
 /**
  * The one chain the mod works on (Base Sepolia now; any EVM chain by configuration): what it
- * reads, and the transactions J_id sends there — the guard's thankPicked and award, and with ENS on
- * the Hand's name through the spawner and the `ahand.instance` record. One client for all of it.
+ * reads, and the transactions J_id sends there — the guard's thank, and with ENS on the Hand's
+ * name through the spawner and the `ahand.instance` record. One client for all of it.
  *
  * Time is the chain's: the latest block's number and timestamp, never the host's clock (O10).
- * J_id only relays: `G.thankPicked` with the owner's Pick, and `G.award` with K's Award after the
- * deadline. It moves no money of its own beyond gas, and Core pays exactly the Give's route.
+ * J_id only relays `G.thank`: with the owner's signed Thank at any time, and with K's from the
+ * deadline on. It moves no money of its own beyond gas, and Core pays exactly the Give's route.
  */
 import { readHand, readThank, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { CORE_ABI, forCore } from "@ahand/sdk";
@@ -30,25 +30,26 @@ export const GUARD_ABI = parseAbi([
   "struct Give { address signer; address payee; uint16 claimBps; bytes32 routeHash; bytes32 dataHash; }",
   "struct SignedShake { Shake shake; bytes keySig; }",
   "struct SignedGive { Give give; bytes keySig; bytes giverSig; }",
-  "struct Terms { address mod; uint40 deadline; bool autoAward; bytes32 ruleHash; }",
+  "struct Terms { address modKey; uint40 deadline; bool modThanks; bytes32 ruleHash; }",
   "function owner() view returns (address)",
   "function terms(uint256 handId) view returns (Terms)",
-  "function thankPicked(uint256 handId, SignedShake[] shakes, SignedGive give, bytes32 cardsHash, bytes pickSig)",
-  "function award(uint256 handId, SignedShake[] shakes, SignedGive give, bytes32 cardsHash, bytes awardSig)",
+  "function thank(uint256 handId, SignedShake[] signedShakes, SignedGive signedGive, bytes32 cardsHash, bytes sig)",
   "error NotOwner()",
-  "error BadPick()",
-  "error BadAward()",
-  "error OwnerGive()",
-  "error TooEarly()",
-  "error NoAutoAward()",
+  "error NotGuarded()",
+  "error GiverIsOwner()",
+  "error GiverIsMod()",
+  "error PayeeIsOwner()",
+  "error ModThanksOff()",
+  "error BeforeDeadline()",
+  "error InvalidThankSig()",
 ]);
 
 export const FACTORY_ABI = parseAbi([
   "function isGuard(address g) view returns (bool)",
   "function guardOf(address owner) view returns (address)",
-  "function IMPL() view returns (address)",
-  "function CORE() view returns (address)",
-  "function USDC() view returns (address)",
+  "function implementation() view returns (address)",
+  "function core() view returns (address)",
+  "function measure() view returns (address)",
   "function NAMES() view returns (address)",
 ]);
 
@@ -58,10 +59,11 @@ export const NAMES_ABI = parseAbi([
   "function SPAWNER() view returns (address)",
 ]);
 
+/** The guard's terms of a Hand, as `G.terms` gives them. */
 export interface Terms {
-  mod: Address;
+  modKey: Address;
   deadline: number;
-  autoAward: boolean;
+  modThanks: boolean;
   ruleHash: Hex;
 }
 
@@ -187,7 +189,7 @@ export class ModChain {
 
   async terms(g: Address, handId: bigint): Promise<Terms> {
     const t = await this.client.readContract({ address: g, abi: GUARD_ABI, functionName: "terms", args: [handId] });
-    return { mod: t.mod, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
+    return { modKey: t.modKey, deadline: Number(t.deadline), modThanks: t.modThanks, ruleHash: t.ruleHash };
   }
 
   /** ERC-1271 / 7702 answer for a Give signer with code: `isValidSignature(hash, sig) == 0x1626ba7e`. */
@@ -205,42 +207,25 @@ export class ModChain {
     }
   }
 
-  /** J_id relays the owner's Pick: G checks it, Core pays the Give's route. */
-  async thankPicked(
+  /**
+   * J_id relays a signed Thank: G tells who signed (the owner at any time, K from the deadline on
+   * and only with `modThanks`), and Core pays the Give's route.
+   */
+  async relayThank(
     g: Address,
     handId: bigint,
     shakes: readonly SignedShake[],
     give: SignedGive,
     cardsHash: Hex,
-    pickSig: Hex,
+    sig: Hex,
   ): Promise<Hex> {
     const w = forCore(shakes, give);
     const { request } = await this.client.simulateContract({
       account: this.jid,
       address: g,
       abi: GUARD_ABI,
-      functionName: "thankPicked",
-      args: [handId, w.signedShakes, w.signedGive, cardsHash, pickSig],
-    });
-    return this.wallet.writeContract(request);
-  }
-
-  /** J_id relays K's Award after the deadline. */
-  async award(
-    g: Address,
-    handId: bigint,
-    shakes: readonly SignedShake[],
-    give: SignedGive,
-    cardsHash: Hex,
-    awardSig: Hex,
-  ): Promise<Hex> {
-    const w = forCore(shakes, give);
-    const { request } = await this.client.simulateContract({
-      account: this.jid,
-      address: g,
-      abi: GUARD_ABI,
-      functionName: "award",
-      args: [handId, w.signedShakes, w.signedGive, cardsHash, awardSig],
+      functionName: "thank",
+      args: [handId, w.signedShakes, w.signedGive, cardsHash, sig],
     });
     return this.wallet.writeContract(request);
   }

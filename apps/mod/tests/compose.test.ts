@@ -69,10 +69,13 @@ describe("the compose's literals", () => {
       const core = privateKeyToAddress(generatePrivateKey());
       writeFileSync(join(dir, `${CHAIN.chainId}.json`), JSON.stringify({ core }));
       expect(deployed(dir)).toEqual({ core, factory: undefined });
-      writeFileSync(join(dir, `${CHAIN.chainId}-guard.json`), JSON.stringify({ factory: FACTORY, core: core.toLowerCase(), usdc: CHAIN.usdc }));
+      writeFileSync(join(dir, `${CHAIN.chainId}-guard.json`), JSON.stringify({ factory: FACTORY, core: core.toLowerCase(), measure: CHAIN.usdc }));
       expect(deployed(dir)).toEqual({ core, factory: FACTORY });
-      writeFileSync(join(dir, `${CHAIN.chainId}-guard.json`), JSON.stringify({ factory: FACTORY, core: FACTORY, usdc: CHAIN.usdc }));
+      writeFileSync(join(dir, `${CHAIN.chainId}-guard.json`), JSON.stringify({ factory: FACTORY, core: FACTORY, measure: CHAIN.usdc }));
       expect(() => deployed(dir)).toThrow("another Core");
+      writeFileSync(join(dir, `${CHAIN.chainId}-guard.json`), JSON.stringify({ factory: FACTORY, core, measure: FACTORY }));
+      expect(() => deployed(dir)).toThrow("another USDC");
+      // A record written before the guard named its token the measure says `usdc`: read the same.
       writeFileSync(join(dir, `${CHAIN.chainId}-guard.json`), JSON.stringify({ factory: FACTORY, core, usdc: FACTORY }));
       expect(() => deployed(dir)).toThrow("another USDC");
     } finally {
@@ -181,7 +184,7 @@ describe("an award with names off", () => {
     const card = { giveHash: GIVE, verdict: "checked" } as Card;
     let sends = 0;
     const h = {
-      chainId: CHAIN.chainId, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true }, rule: {},
+      chainId: CHAIN.chainId, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, modThanks: true }, rule: {},
       answers: new Map([[GIVE, { giveHash: GIVE, shakes: [], give: {} }]]),
       engine: { autoAwardOff: () => false }, cards: [card], plain: { cardsHash: `0x${"dd".repeat(32)}` },
       erased: false, nameStands: false, nameTries: 0,
@@ -194,7 +197,7 @@ describe("an award with names off", () => {
       served: () => h,
       engine: { awardCard: (cards: Card[]) => cards.find((c) => c.verdict === "checked") },
       allChecked: async () => {},
-      chain: { now: async () => ({ block: 1n, timestamp: 100 }), names: noName, keyOf: noName, readerSpawner: noName, award: async () => (sends++, `0x${"ee".repeat(32)}` as Hex) },
+      chain: { now: async () => ({ block: 1n, timestamp: 100 }), names: noName, keyOf: noName, readerSpawner: noName, relayThank: async () => (sends++, `0x${"ee".repeat(32)}` as Hex) },
       chainTime: 0,
     } as unknown as Mod;
 

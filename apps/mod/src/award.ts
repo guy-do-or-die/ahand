@@ -1,18 +1,18 @@
 /**
  * Payment and reveal (READER.md §4.7–§4.10).
  *
- * - `pick`: the owner's EIP-712 Pick over a cardsHash this mod published; J_id relays
- *   `G.thankPicked` with the route and Give only the mod holds.
- * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the earliest
- *   card with every check met, unless five or more wrong answers came before it or two such cards
- *   each say they are the person, and J_id sends `G.award`. Anyone may
+ * - `pick`: the owner's EIP-712 `Thank` over a cardsHash this mod published; J_id relays
+ *   `G.thank` with the route and Give only the mod holds.
+ * - `award`: after `terms.deadline`, if the Hand's `modThanks` stands, K signs `Thank` for the
+ *   earliest card with every check met, unless five or more wrong answers came before it or two
+ *   such cards each say they are the person, and J_id sends `G.thank`. Anyone may
  *   call it; only K's signature makes it pay.
  * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,
  *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
  *   without a thank is a refund. Unpaid answers are erased then too.
  */
 import { encodeAbiParameters, hashTypedData, isAddressEqual, keccak256, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
-import { AWARD_TYPES, PICK_TYPES, THANK_TAG, guardDomain } from "@ahand/sdk";
+import { THANK_TAG, THANK_TYPES, guardDomain } from "@ahand/sdk";
 
 import type { AwardBody, GuardedGive, PickBody, PickRequest } from "./api.ts";
 import { AWARD_WRONG_BEFORE, conflictingIdentity } from "./cards.ts";
@@ -47,14 +47,14 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
   const d = guardDomain(h.chainId, h.guard);
   let byOwner = false;
   try {
-    const signer = await recoverTypedDataAddress({ domain: d, types: PICK_TYPES, primaryType: "Pick", message, signature: req.sig });
+    const signer = await recoverTypedDataAddress({ domain: d, types: THANK_TYPES, primaryType: "Thank", message, signature: req.sig });
     byOwner = isAddressEqual(signer, h.owner);
   } catch {
     byOwner = false;
   }
   if (!byOwner) {
     // ERC-1271 / 7702: the guard checks with SignatureChecker; we ask the owner's code the same way.
-    byOwner = await mod.chain.signerCodeSays(h.owner, hashTypedData({ domain: d, types: PICK_TYPES, primaryType: "Pick", message }), req.sig);
+    byOwner = await mod.chain.signerCodeSays(h.owner, hashTypedData({ domain: d, types: THANK_TYPES, primaryType: "Thank", message }), req.sig);
   }
   if (!byOwner) return { ...scope, refused: "bad-sig" };
   // From here on the caller is the owner, who may know what is published.
@@ -65,7 +65,7 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
   // thank through the mod reveals them.
   if (locatesOther(answer, h.seeksPerson)) return { ...scope, refused: "third-party-locator" };
   try {
-    const txHash = await mod.chain.thankPicked(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
+    const txHash = await mod.chain.relayThank(h.guard, h.handId, answer.shakes, answer.give, req.cardsHash, req.sig);
     h.pick = { giveHash: req.giveHash, cardsHash: req.cardsHash, txHash };
     log("I_PICK", { hand: h.handId, tx: txHash });
     return { ...scope, txHash };
@@ -113,7 +113,7 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   const now = await mod.chain.now();
   mod.chainTime = Math.max(mod.chainTime, now.timestamp);
   if (now.timestamp < h.terms.deadline) return { ...scope, refused: "too-early" };
-  if (!h.terms.autoAward || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
+  if (!h.terms.modThanks || h.engine.autoAwardOff()) return { ...scope, refused: "no-auto-award" };
   if (h.award) return { ...scope, ...h.award, awardSig: h.award.awardSig };
   // The guard pays an Award only for a Hand whose name names this K: name it first, or refuse.
   if (mod.spawner && !(await ensureName(mod, h))) return { ...scope, refused: "no-name" };
@@ -130,12 +130,12 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   const cardsHash = h.plain.cardsHash;
   const awardSig = await mod.keys.k.signTypedData({
     domain: guardDomain(h.chainId, h.guard),
-    types: AWARD_TYPES,
-    primaryType: "Award",
+    types: THANK_TYPES,
+    primaryType: "Thank",
     message: { handId: h.handId, giveHash: best.giveHash, cardsHash },
   });
   try {
-    const txHash = await mod.chain.award(h.guard, h.handId, answer.shakes, answer.give, cardsHash, awardSig);
+    const txHash = await mod.chain.relayThank(h.guard, h.handId, answer.shakes, answer.give, cardsHash, awardSig);
     h.award = { giveHash: best.giveHash, cardsHash, txHash, awardSig };
     log("I_AWARD", { hand: h.handId, tx: txHash });
     return { ...scope, txHash, giveHash: best.giveHash, cardsHash, awardSig };
@@ -238,7 +238,7 @@ export async function settle(mod: Mod, h: ServedHand): Promise<void> {
     const { giveHash, dataHash } = deep;
     const answer = h.answers.get(giveHash.toLowerCase());
     let by: "pick" | "award" = "pick";
-    if (h.award && dataHash.toLowerCase() === thankTag(THANK_TAG.award, h.award.cardsHash).toLowerCase()) by = "award";
+    if (h.award && dataHash.toLowerCase() === thankTag(THANK_TAG.mod, h.award.cardsHash).toLowerCase()) by = "award";
     const txHash = (by === "award" ? h.award?.txHash : h.pick?.txHash) ?? zeroHash;
     let revealed = false;
     if (answer) {

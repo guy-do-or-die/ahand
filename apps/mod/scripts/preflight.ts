@@ -70,10 +70,10 @@ export async function preflight(compose: string, jid: Address): Promise<Check[]>
   checks.push(["Core has code", !!coreCode && coreCode !== "0x", core]);
   checks.push(["guard factory has code", hasFactory, factory]);
   if (hasFactory) {
-    const abi = parseAbi(["function CORE() view returns (address)", "function USDC() view returns (address)"]);
+    const abi = parseAbi(["function core() view returns (address)", "function measure() view returns (address)"]);
     const [fc, fu] = await Promise.all([
-      c.readContract({ address: factory, abi, functionName: "CORE" }),
-      c.readContract({ address: factory, abi, functionName: "USDC" }),
+      c.readContract({ address: factory, abi, functionName: "core" }),
+      c.readContract({ address: factory, abi, functionName: "measure" }),
     ]);
     checks.push(["factory is over the compose's Core and USDC", fc.toLowerCase() === core.toLowerCase() && fu.toLowerCase() === usdc.toLowerCase()]);
   }

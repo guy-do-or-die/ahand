@@ -223,7 +223,7 @@ describe("cards: no oracle in their length or for outsiders (REVIEW-1 #1, #15)",
 describe("pick refuses outsiders the same way (REVIEW-1 #16)", () => {
   test("a non-owner learns nothing about what is published; the owner does", async () => {
     const { pick } = await import("../src/award.ts");
-    const { guardDomain, PICK_TYPES } = await import("@ahand/sdk");
+    const { guardDomain, THANK_TYPES } = await import("@ahand/sdk");
     const owner = privateKeyToAccount(generatePrivateKey());
     const stranger = privateKeyToAccount(generatePrivateKey());
     const guard = privateKeyToAccount(generatePrivateKey()).address;
@@ -233,7 +233,7 @@ describe("pick refuses outsiders the same way (REVIEW-1 #16)", () => {
     const h = { chainId: 84532, handId: 7n, guard, owner: owner.address, published: new Set([published]), answers: new Map() };
     const mod = { served: () => h, chain: { signerCodeSays: async () => false } } as unknown as Mod;
     const sign = (who: typeof owner, cardsHash: Hex) =>
-      who.signTypedData({ domain: guardDomain(84532, guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: 7n, giveHash: give, cardsHash } });
+      who.signTypedData({ domain: guardDomain(84532, guard), types: THANK_TYPES, primaryType: "Thank", message: { handId: 7n, giveHash: give, cardsHash } });
     const ask = async (who: typeof owner, cardsHash: Hex) =>
       (await pick(mod, { chainId: 84532, handId: "7", giveHash: give, cardsHash, sig: await sign(who, cardsHash) })) as { refused?: string };
     expect((await ask(stranger, published)).refused).toBe("bad-sig");

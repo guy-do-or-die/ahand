@@ -27,7 +27,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
   let sends = 0;
   const card = { giveHash: GIVE, verdict: "checked" } as Card;
   const h = {
-    chainId: 84532, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true },
+    chainId: 84532, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, modThanks: true },
     rule: { reveal: r.pub, slots: [{ id: "h1", value: "Barsik", variants: ["Барсик"] }] },
     answers: new Map([[GIVE, { giveHash: GIVE, envelope: env, shakes: [], give: {} }]]),
     links: new Set(["x#y"]), exact: new Map([["k", 1]]), copies: new Map(),
@@ -49,7 +49,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
         return { giveHash: there ? GIVE : zeroHash, dataHash: zeroHash };
       },
       now: async () => ({ block: depth === undefined ? 1n : chain.block, timestamp: 100 }),
-      award: async () => {
+      relayThank: async () => {
         sends++;
         await new Promise((r) => setTimeout(r, 50));
         return `0x${"ee".repeat(32)}` as Hex;
