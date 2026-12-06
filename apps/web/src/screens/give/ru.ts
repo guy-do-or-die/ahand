@@ -160,6 +160,12 @@ const ru: Record<keyof typeof en, string> = {
   "give.guard.held": "Модератор получил ваш ответ. Он пришёл {n}-м по счёту.",
   "give.guard.heldWaiting": "Ждём, когда модератор подтвердит получение.",
   "give.guard.heldMissing": "Модератор пока не подтвердил получение. Ответ отправляется снова.",
+  "give.guard.hint.title": "Модератор проверил ваш ответ",
+  "give.guard.hint.titleRevised": "Модератор проверил ваш улучшенный ответ",
+  "give.guard.hint.checking": "Модератор проверяет ваш ответ.",
+  "give.guard.hint.junk": "Модератор не смог прочитать его как текст.",
+  "give.guard.hint.improve": "Улучшить ответ",
+  "give.guard.hint.once": "Только один раз. Новый ответ заменит первый и встанет в очередь по своему времени.",
   "give.check.guard": "Проверяем модератора",
 };
 

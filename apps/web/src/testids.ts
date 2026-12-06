@@ -417,6 +417,8 @@ export const TID = {
     guardHeld: "give-guard-held", // data-value: waiting | held | missing
     guardConsent: "give-guard-consent", // C5a: the named person's signature, pasted
     guardConsentLink: "give-guard-consent-link", // C5a: the page where they sign
+    guardHint: "give-guard-hint", // the helper's own card; data-value: checking | checked | junk, data-revision: open | used
+    guardImprove: "give-guard-improve", // the one button that opens the form again to improve the answer
   },
 
   /** Waiting for you `/waiting`. */

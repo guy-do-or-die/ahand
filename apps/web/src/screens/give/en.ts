@@ -160,6 +160,12 @@ const en = {
   "give.guard.held": "The mod has your answer. It came number {n} in line.",
   "give.guard.heldWaiting": "Waiting for the mod to confirm it has your answer.",
   "give.guard.heldMissing": "The mod has not confirmed yet. Your answer is being sent again.",
+  "give.guard.hint.title": "The mod checked your answer",
+  "give.guard.hint.titleRevised": "The mod checked your improved answer",
+  "give.guard.hint.checking": "The mod is checking your answer.",
+  "give.guard.hint.junk": "The mod could not read it as words.",
+  "give.guard.hint.improve": "Improve the answer",
+  "give.guard.hint.once": "Only once. It replaces the first and stands in line by its new time.",
   "give.check.guard": "Checking the mod",
 };
 
