@@ -9,7 +9,7 @@ import { configFrom, type Mod } from "../src/main.ts";
 const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 import { Budget, CALL_RESERVE_USD, MODELS, type ChatBody, type Transport } from "../src/model.ts";
 import { MAX_CHECK_CHARS } from "../src/rule.ts";
-import { STUB_SUGGESTIONS, stubTransport } from "../src/stub.ts";
+import { STUB_SUGGESTIONS, stubSuggestions, stubTransport } from "../src/stub.ts";
 import { parseSuggestion, suggestChecks, suggestMessages, SuggestLimits, SUGGEST_CHECK_CHARS, SUGGEST_PROMPT, SUGGEST_RETRY_NOTE } from "../src/suggest.ts";
 
 const CHECKS = ["Names a place to buy the exact panel or a monitor to rent in December", "Says how to get it to the city the request names", "Fits the budget the request states"];
@@ -85,7 +85,7 @@ describe("a suggestion", () => {
       'When a check names the request\'s specifics (names, numbers, days, times, places), quote them exactly as the request writes them, in its own words and language, never translated, converted or reworded',
     );
     // the stand-in's own checks keep to it
-    for (const c of STUB_SUGGESTIONS) expect([...c].length).toBeLessThanOrEqual(SUGGEST_CHECK_CHARS);
+    for (const c of [...STUB_SUGGESTIONS, ...stubSuggestions(Q), ...stubSuggestions("Ищу мастера, который чинит плёночные фотоаппараты")]) expect([...c].length).toBeLessThanOrEqual(SUGGEST_CHECK_CHARS);
   });
   test("a reply that leaves fewer than three checks is asked once more, with a note that checks must be short", async () => {
     const long = (s: string) => `${s} ${"and says it plainly ".repeat(9)}`.trim();
@@ -116,11 +116,11 @@ describe("a suggestion", () => {
     expect(one.length).toBe(1);
     expect(limits.extend(1000)).toBe(false);
   });
-  test("the stand-in model's suggestion is its three fixed checks, in one call", async () => {
+  test("the stand-in model's suggestion is its three checks for the request, in one call", async () => {
     let calls = 0;
     const stub = stubTransport();
     const counted: Transport = { name: stub.name, chat: (b) => (calls++, stub.chat(b)) };
-    expect(await suggestChecks({ question: Q, client: "1.2.3.4", now: 1000, transport: counted, model: MODELS.stub, limits: new SuggestLimits(new Budget()) })).toEqual({ ok: true, checks: STUB_SUGGESTIONS });
+    expect(await suggestChecks({ question: Q, client: "1.2.3.4", now: 1000, transport: counted, model: MODELS.stub, limits: new SuggestLimits(new Budget()) })).toEqual({ ok: true, checks: stubSuggestions(Q) });
     expect(calls).toBe(1);
   });
   test("a request cannot fake the boundary", () => {

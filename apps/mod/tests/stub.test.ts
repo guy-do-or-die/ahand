@@ -5,7 +5,7 @@ import { coreEngine } from "../src/engine.ts";
 import { runGate } from "../src/gate.ts";
 import { Budget, HandMod, MODELS } from "../src/model.ts";
 import { checkRule, publicOf } from "../src/rule.ts";
-import { STUB_SUGGESTIONS, stubTransport } from "../src/stub.ts";
+import { STUB_SUGGESTIONS, stubSuggestions, stubTransport } from "../src/stub.ts";
 import { SuggestLimits } from "../src/suggest.ts";
 import { GIVE, PUBLIC, RULE } from "./fixture.ts";
 
@@ -42,12 +42,25 @@ describe("the stand-in model", () => {
     const content: Rule = { ...RULE, checks: [...RULE.checks, { id: "c3", text: "The price is under 50 000" }] };
     expect(await runGate({ rule: publicOf(content), transport: t, model: MODELS.stub })).toMatchObject({ ok: false, error: "check-reveals:c3" });
   });
-  test("suggests three fixed checks that a rule can take and its gate passes", async () => {
+  test("suggests three checks that a rule can take and its gate passes, in the request's language, the first quoting it", async () => {
     const engine = coreEngine({ transport: stubTransport(), model: MODELS.stub, now: () => 0, suggestLimits: new SuggestLimits(new Budget()) });
-    const s = await engine.suggest("Where can I rent a projector in Nairobi next week?", "c", 1000);
-    expect(s).toEqual({ ok: true, checks: STUB_SUGGESTIONS });
-    const rule: Rule = { ...RULE, checks: STUB_SUGGESTIONS.map((text, i) => ({ id: `c${i + 1}` as "c1", text })) };
-    expect(checkRule(rule).ok).toBe(true);
-    expect((await runGate({ rule: publicOf(rule), transport: stubTransport(), model: MODELS.stub })).ok).toBe(true);
+    const requests = [
+      ["Where can I rent a projector in Nairobi next week?", 'Answers "Where can I rent" with something specific', "Says what to do next in one clear step"],
+      ["Ищу Айгерим, мою соседку с проспекта Абая 12 в Алматы\n\n1998 года рождения.", "Отвечает на «Ищу Айгерим» по существу", "Говорит, что делать дальше, одним понятным шагом"],
+      // a quote the keyword gate would read as naming what an answer holds is left out
+      ["Проспект Абая 12: кто там жил?", "Называет конкретное место, человека или способ получить то, о чём просьба", "Говорит, что делать дальше, одним понятным шагом"],
+      ["", STUB_SUGGESTIONS[0]!, STUB_SUGGESTIONS[2]!],
+    ] as const;
+    for (const [question, first, last] of requests) {
+      const s = await engine.suggest(question || "?", "c", 1000);
+      const checks = stubSuggestions(question);
+      expect(checks.length).toBe(3);
+      expect(checks[0]).toBe(first);
+      expect(checks[2]).toBe(last);
+      if (question) expect(s).toEqual({ ok: true, checks });
+      const rule: Rule = { ...RULE, question: question || RULE.question, checks: checks.map((text, i) => ({ id: `c${i + 1}` as "c1", text })) };
+      expect(checkRule(rule).ok, question).toBe(true);
+      expect((await runGate({ rule: publicOf(rule), transport: stubTransport(), model: MODELS.stub })).ok, question).toBe(true);
+    }
   });
 });
