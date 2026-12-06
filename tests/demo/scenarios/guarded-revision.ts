@@ -40,8 +40,8 @@ export default defineScenario({
     {
       who: "priya",
       do: "give",
-      words: "I saw Bruno about an hour ago, running along the river near the Belém Tower.",
-      wordsRu: "Я видела Бруно около часа назад: он бежал вдоль реки у Белемской башни.",
+      words: "I saw Bruno about an hour ago, ginger with a blue collar, running along the river near the Belém Tower.",
+      wordsRu: "Я видела Бруно около часа назад, рыжего, в синем ошейнике: он бежал вдоль реки у Белемской башни.",
       // The stand-in's suggestions are c1 to c3, Maya's own check c4: no way to reach Priya.
       stubNotMet: ["c4"],
       fields: {},
@@ -53,8 +53,8 @@ export default defineScenario({
     {
       who: "priya",
       do: "improve",
-      words: "I saw Bruno about an hour ago, running along the river near the Belém Tower. Write to me at priya@example.com, I can show you the exact spot.",
-      wordsRu: "Я видела Бруно около часа назад: он бежал вдоль реки у Белемской башни. Напишите мне на priya@example.com, я покажу точное место.",
+      words: "I saw Bruno about an hour ago, ginger with a blue collar, running along the river near the Belém Tower. Write to me at priya@example.com, I can show you the exact spot.",
+      wordsRu: "Я видела Бруно около часа назад, рыжего, в синем ошейнике: он бежал вдоль реки у Белемской башни. Напишите мне на priya@example.com, я покажу точное место.",
     },
     { who: "priya", do: "own-card", notMet: [], improve: false, revised: true },
     // Two answers came (the public count), and the raiser sees one card: the improved answer.

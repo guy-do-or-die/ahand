@@ -1056,7 +1056,7 @@ Checked on the chain at the end:
 
 **A hand with a mod: a lost dog, the owner sees which checks each answer meets, a scammer fails, words only after thanks**
 
-Maya lost her dog Bruno, a ginger mixed-breed with a blue collar, in the park by the river in Belém, Lisbon, on Saturday evening, and offers $50 to whoever finds him. On the raise screen she switches on the mod, takes the checks it suggests (about Bruno, his looks and a real lead), adds one of her own (gives a way to reach them) and sets a control question only the finder can answer: what is written on his tag. Alex passes the link on. Tomás found Bruno and has him at home: he answers through Alex, with a phone and the tag right. Priya saw Bruno an hour ago by the river, leaves no contact and does not know what his tag says. Rick, a scammer, wants the $50 first and guesses the tag wrong. Maya sees three answers came, and only Tomás's passed the control question and was checked: she sees which checks it meets. She cannot read any of them: they are sealed to the mod. She says thanks for Tomás's, and only then reads his words, checked against the answer that was paid, and writes back to him.
+Maya lost her dog Bruno, a ginger mixed-breed with a blue collar, in the park by the river in Belém, Lisbon, on Saturday evening, and offers $50 to whoever finds him. On the raise screen she switches on the mod, takes the checks it suggests, adds one of her own (gives a way to reach them) and sets a control question only the finder can answer: what is written on his tag. Alex passes the link on. Tomás found Bruno half an hour ago and has him at home: he answers through Alex, with a phone and the tag right. Priya saw Bruno an hour ago by the river and read his tag before he pulled free: she answers, but leaves no way to reach her. Rick, a scammer, wants the $50 first and gets the tag wrong. Maya sees three answers came, and two passed the control question and were checked: she sees which checks each meets, and that Priya's gives no way to reach her. She cannot read any of them: they are sealed to the mod. She says thanks for Tomás's, and only then reads his words, checked against the answer that was paid, and writes back to him.
 
 Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags: guarded, mod
 
@@ -1076,10 +1076,10 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 6. Tomás has Bruno at home: he answers, and answers the control question right
 7. Tomás sees no card of their answer: the hand has a control question
 8. Priya sees the link too
-9. Priya saw Bruno an hour ago, leaves no way to reach her and does not know what his tag says
+9. Priya saw Bruno an hour ago and read his tag, but leaves no way to reach her
 10. Priya sees no card of their answer: the hand has a control question
 11. Rick finds the link too
-12. Rick, a scammer, wants the money first and guesses the tag
+12. Rick, a scammer, wants the money first and tries to guess what is on the tag
 13. Maya sees how many answers came and which checks each meets, without reading any
 14. Under the lens: the answers are sealed to the mod; Maya's own key opens none of them before saying thanks
 15. Maya says thanks for the answer that met every check: the reward goes out
@@ -1113,7 +1113,7 @@ Runs on: stand · covers: flow:raise, flow:give · tags: guarded, mod, revision
 2. Priya sees the link
 3. Priya saw Bruno an hour ago, but leaves no way to reach her
 4. Priya sees which checks their own answer does not meet, and may improve it once
-5. Priya improves the answer once: “I saw Bruno about an hour ago, running along the river near the Belém Tower. Write to me at priya@example.com, I can show you the exact spot.”
+5. Priya improves the answer once: “I saw Bruno about an hour ago, ginger with a blue collar, running along the river near the Belém Tower. Write to me at priya@example.com, I can show you the exact spot.”
 6. Priya sees their own answer meets every check
 7. Maya sees how many answers came and which checks each meets, without reading any
 
