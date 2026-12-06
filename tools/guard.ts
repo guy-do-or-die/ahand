@@ -100,7 +100,7 @@ import { awardsAs } from "../apps/mod/src/cards.ts";
 import { httpAuth, listen, newNostrKey, openPayload, openWrap, sealPayload } from "../apps/mod/src/nostr.ts";
 import { checkRule, MAX_CHECK_CHARS, MAX_CHECKS, MAX_LABEL_CHARS, MAX_SLOTS, publicOf } from "../apps/mod/src/rule.ts";
 import {
-  PICK_TYPES,
+  THANK_TYPES,
   aHandGuardAbi,
   aHandGuardFactoryAbi,
   answerData,
@@ -334,7 +334,7 @@ async function offNet(argv: string[]): Promise<Net> {
   const code = await client.getCode({ address: factory });
   check(code && code !== "0x", `no guard factory at ${factory} on chain ${chainId}`);
   const read = <T>(functionName: string) => client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: functionName as never }) as Promise<T>;
-  const [core, usdc] = await Promise.all([read<Address>("CORE"), read<Address>("USDC")]);
+  const [core, usdc] = await Promise.all([read<Address>("core"), read<Address>("measure")]);
   const site = siteOf(chainId);
   const siteFlag = flagValue(argv, "--site");
   check(siteFlag || site, `--site URL is required: no site configuration names chain ${chainId}`);
@@ -404,7 +404,7 @@ function encodeCall(abi: readonly unknown[], functionName: string, args: unknown
 
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-/** A body the mod signed; K is the Hand's (`terms.mod`), or for /v1/info the body's own. */
+/** A body the mod signed; K is the Hand's (`terms.modKey`), or for /v1/info the body's own. */
 async function signedCall<T>(url: string, k: Address | "own", init?: RequestInit): Promise<T> {
   const answer = await fetch(url, init);
   if (!answer.ok) throw new Error(`${url}: ${answer.status} ${await answer.text()}`);
@@ -623,7 +623,7 @@ async function raise(net: Net, argv: string[]): Promise<void> {
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: mod.usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash: described.dataHash },
-      { mod: info.k, deadline, autoAward: rule.autoAward, ruleHash },
+      { modKey: info.k, deadline, modThanks: rule.autoAward, ruleHash },
     ]),
   });
   const handId = raisedIn(receipt, net.core);
@@ -801,11 +801,11 @@ async function pick(net: Net, argv: string[]): Promise<void> {
   check(chosen, "no card has every check met: name one with --give 0x…");
   const owner = net.signer(argv, "--asker", state.asker ?? 1);
   check(isAddressEqual(owner.account.address, state.owner), `the Pick is the raiser's: ${state.owner} raised Hand ${state.handId}, not ${owner.account.address}`);
-  const sig = await owner.account.signTypedData({ domain: guardDomain(state.chainId, state.guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: BigInt(state.handId), giveHash: chosen, cardsHash: plain.cardsHash } });
+  const sig = await owner.account.signTypedData({ domain: guardDomain(state.chainId, state.guard), types: THANK_TYPES, primaryType: "Thank", message: { handId: BigInt(state.handId), giveHash: chosen, cardsHash: plain.cardsHash } });
   const picked = await signedCall<{ txHash?: Hex; refused?: string }>(`${state.endpoint}/v1/pick`, state.k, post({ chainId: state.chainId, handId: state.handId, giveHash: chosen, cardsHash: plain.cardsHash, sig }));
   check(picked.txHash, `the mod refused the Pick: ${picked.refused}`);
   const receipt = await net.receipt(picked.txHash);
-  check(receipt.status === "success", "thankPicked reverted");
+  check(receipt.status === "success", "the guard's thank reverted");
   say(`Pick by ${owner.account.address} relayed by J_id: tx ${picked.txHash}`);
 }
 
