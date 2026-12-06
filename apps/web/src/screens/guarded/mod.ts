@@ -255,13 +255,13 @@ export function publicOf(secret: Hex): string {
   return publicKeyOf(secret).slice(2);
 }
 
+/** The most cards the page takes from one list; the mod sends at most 32. */
+const MAX_CARDS = 64;
+
 /**
  * Opens a verified cards body with the asker's secret R. A body that does not open with R is not
  * this asker's: the page says so and shows nothing (another key gets `invalid MAC`, READER §3.1).
  */
-/** The most cards the page takes from one list; the mod sends at most 32. */
-const MAX_CARDS = 64;
-
 export function openCards(body: Record<string, unknown>, r: Hex): Cards {
   const n = body.n;
   const sealed = body.sealed;
@@ -283,6 +283,8 @@ export function openCards(body: Record<string, unknown>, r: Hex): Cards {
   }
   // A body from before the one list sent the top checked cards, kept can't-verify cards apart and
   // only counted the fails: its cards stand in one list too, and what it left out is `more`.
+  // That `more` is a floor: such a body never said how many checked answers ranked below its top
+  // three, so those are not counted.
   const apart = Array.isArray(plain.cantVerifyCards) ? plain.cantVerifyCards.slice(0, MAX_CARDS) : [];
   const cards = [...plain.cards.slice(0, MAX_CARDS), ...apart].map(cardOf);
   const failed = count(plain.failed);

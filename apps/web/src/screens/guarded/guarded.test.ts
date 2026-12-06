@@ -94,11 +94,12 @@ describe("cards open only with the asker's key R", () => {
     expect(cards.cards[1]).toMatchObject({ contact: true, facts: true, speaker: "named_relation" });
   });
 
-  test("a body from before the one list: its can't-check cards join the list, what it left out is counted", () => {
+  test("a body from before the one list: its can't-check cards join the list, what it left out is counted as a floor", () => {
     const [best, , cant] = plain.cards;
     const old = { cards: [best], failed: 3, cantVerify: 2, cantVerifyCards: [cant], wrongGuesses: 12, cardsHash: plain.cardsHash, mode: "model" };
     const cards = openCards({ ...body, sealed: sealTo(JSON.stringify(old), n.secret, r.pub) }, rHex);
     expect(cards.cards.map((card) => card.verdict)).toEqual(["checked", "cant_verify"]);
+    // 3 fails and 1 can't-check card left out; checked answers below the old top three were never counted
     expect(cards.more).toBe(4);
   });
 
