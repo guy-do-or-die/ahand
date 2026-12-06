@@ -1,5 +1,5 @@
 import { httpAuth, openSealed, publicKeyOf } from "@ahand/deliver";
-import { fromBase64Url, openPublicPart, openSigned, pickTypedData as guardPick, readGuardDescription, type Hand, type PublicRule } from "@ahand/sdk";
+import { fromBase64Url, openPublicPart, openSigned, thankTypedData, readGuardDescription, type Hand, type PublicRule } from "@ahand/sdk";
 import type { Address, Hex, TypedDataDefinition } from "viem";
 
 /**
@@ -317,9 +317,9 @@ export function ruleOfPart(part: string | undefined, hand: Hand): PublicRule | u
 
 // ── Pick ─────────────────────────────────────────────────────────────────
 
-/** The owner's EIP-712 Pick, in the guard's own domain (IAHandGuard: "aHand", "guard/1", chainId, guard). */
+/** What the owner signs to pick: the guard's EIP-712 `Thank`, in the guard's own domain (IAHandGuard: "aHand", "guard", chainId, guard). */
 export function pickTypedData(input: { chainId: number; guard: Address; handId: bigint; giveHash: Hex; cardsHash: Hex }): TypedDataDefinition {
-  return guardPick(input.chainId, input.guard, { handId: input.handId, giveHash: input.giveHash, cardsHash: input.cardsHash }) as TypedDataDefinition;
+  return thankTypedData(input.chainId, input.guard, { handId: input.handId, giveHash: input.giveHash, cardsHash: input.cardsHash }) as TypedDataDefinition;
 }
 
 /** The command a person raised through the CLI runs to pick, since this page holds no key of theirs. */
@@ -367,7 +367,7 @@ export async function readCards(go: Fetch, base: string, k: Address, r: Hex, han
 
 export type PickAnswer = { txHash: Hex } | { refused: string };
 
-/** Hands the owner's Pick to the mod, which relays `G.thankPicked`; its answer, too, must be K's for this Hand. */
+/** Hands the owner's Pick to the mod, which relays `G.thank`; its answer, too, must be K's for this Hand. */
 export async function sendPick(go: Fetch, base: string, k: Address, pick: { chainId: number; handId: bigint; giveHash: Hex; cardsHash: Hex; sig: Hex }): Promise<PickAnswer> {
   const response = await go(`${base}/v1/pick`, {
     method: "POST",

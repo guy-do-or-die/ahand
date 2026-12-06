@@ -111,13 +111,14 @@ describe("the link's key", () => {
 });
 
 describe("pick", () => {
-  test("the owner's Pick is the guard's EIP-712 Pick", async () => {
+  test("the owner's Pick is the guard's EIP-712 Thank", async () => {
     const owner = privateKeyToAccount(generatePrivateKey());
     const guard = privateKeyToAccount(generatePrivateKey()).address;
     const typed = pickTypedData({ chainId: 84532, guard, handId: 12n, giveHash: `0x${"11".repeat(32)}`, cardsHash: `0x${"22".repeat(32)}` });
     const sig = await owner.signTypedData(typed as Parameters<typeof owner.signTypedData>[0]);
     expect(await recoverTypedDataAddress({ ...(typed as Parameters<typeof hashTypedData>[0]), signature: sig })).toBe(owner.address);
-    expect(typed.domain).toEqual({ name: "aHand", version: "guard/1", chainId: 84532, verifyingContract: guard });
+    expect(typed.domain).toEqual({ name: "aHand", version: "guard", chainId: 84532, verifyingContract: guard });
+    expect(typed.primaryType).toBe("Thank");
   });
 
   test("the CLI line names the Hand, the answer and the cards", () => {

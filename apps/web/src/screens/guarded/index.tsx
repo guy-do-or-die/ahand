@@ -96,7 +96,7 @@ function Body({ chainId, core, handId, r, part, base: endpoint, records, demo }:
   const state = hand.data?.state;
   const closed = state === "thanked" || state === "refunded";
   const terms = guard.state === "ok" ? guard.value : undefined;
-  const mod = useMod(base, terms?.mod, r, { chainId, handId }, closed);
+  const mod = useMod(base, terms?.modKey, r, { chainId, handId }, closed);
   const paid = usePaid(chainId, core, handId, state === "thanked");
   // A mod that does not know the Hand has no cards either: Counters says why.
   const gone = mod?.status.state === "ok" && (!mod.status.value || mod.status.value.status === "unknown");
@@ -206,7 +206,7 @@ function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId
       return;
     }
     try {
-      const answer = await sendPick(GO, base, terms.mod, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
+      const answer = await sendPick(GO, base, terms.modKey, { chainId, handId, giveHash: card.giveHash, cardsHash: shown.cardsHash, sig: signed.signature });
       setPicking("txHash" in answer ? { state: "sent", giveHash: card.giveHash, txHash: answer.txHash } : { state: "refused", giveHash: card.giveHash, why: answer.refused });
     } catch {
       setPicking({ state: "refused", giveHash: card.giveHash, why: "unreachable" });
@@ -222,7 +222,7 @@ function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId
           </CardRow>
         ))}
       </ul>
-      {terms.autoAward && conflictingIdentity(shown.cards) ? (
+      {terms.modThanks && conflictingIdentity(shown.cards) ? (
         <p className="ah-meta m-0" data-testid={GTID.conflicting}>
           {t("guarded.award.conflicting")}
         </p>
@@ -339,16 +339,16 @@ function Lens(props: { chainId: number; handId: bigint; terms: GuardTerms; r?: H
 }
 
 function LensFacts({ chainId, handId, terms, r, base, mod, paid }: { chainId: number; handId: bigint; terms: GuardTerms; r?: Hex; base?: string; mod?: Mod; paid?: Hex }) {
-  const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.mod });
+  const graph = useRoleGraph({ chainId, handId }, { asker: terms.owner, k: terms.modKey });
   const restarts = useRestarts(graph.state === "ok" ? graph.value?.resolver : undefined);
-  const info = useInfo(base, terms.mod);
+  const info = useInfo(base, terms.modKey);
   const status: Status | undefined = mod?.status.state === "ok" ? mod.status.value : undefined;
   const cards: Read<Cards | undefined> | undefined = mod?.cards;
   const opened = cards?.state === "ok" ? cards.value : undefined;
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-[var(--ink-a10)] pt-4" data-testid={GTID.lens}>
       <Fact label={t("guarded.lens.mod")}>
-        <Addr address={terms.mod} full />
+        <Addr address={terms.modKey} full />
       </Fact>
       <Fact label={t("guarded.lens.checked")}>
         <span className="ah-meta ah-meta--exact">{t("guarded.lens.checkedBy", { hand: `${chainId}/${handId}` })}</span>
@@ -411,7 +411,7 @@ function LensFacts({ chainId, handId, terms, r, base, mod, paid }: { chainId: nu
       ) : null}
       {restarts ? (
         <Fact label={t("guarded.lens.restarts")}>
-          <Restarts restarts={restarts} k={terms.mod} />
+          <Restarts restarts={restarts} k={terms.modKey} />
         </Fact>
       ) : null}
     </dl>

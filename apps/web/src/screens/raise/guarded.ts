@@ -63,8 +63,8 @@ import { buildRule, MAX_QUESTION_BYTES, publicOf, type GuardedRule, type ModForm
 /** The guard's floors (contracts/src/guard/AHandGuard.sol): the helper keeps 80%, each payout 250k gas, a reward of one dollar. */
 export const MIN_CLAIM_BPS = 8000;
 export const PAYOUT_GAS_K = 250;
-/** The guard's MIN_AWARD_WINDOW: the expiry stands at least six hours after the deadline. */
-export const MIN_AWARD_WINDOW_SECONDS = 6 * 3600;
+/** The guard's MIN_MOD_WINDOW: the expiry stands at least six hours after the deadline. */
+export const MIN_MOD_WINDOW_SECONDS = 6 * 3600;
 /** Hours this page keeps between the deadline and the expiry: tools/guard.ts's, above the floor of six. */
 export const AWARD_WINDOW_SECONDS = 7 * 3600;
 const DAY = 86_400;
@@ -440,7 +440,7 @@ export async function raiseCalls(
   calls.push(
     call(guard, aHandGuardAbi, "raise", [
       { token: ctx.token, reward: terms.reward, expiry: terms.expiry, rootKey: raise.rootKey, payoutGasK: terms.payoutGasK, minClaimBps: terms.minClaimBps, dataHash: raise.dataHash },
-      { mod: raise.mod, deadline: terms.deadline, autoAward: raise.autoAward, ruleHash: raise.ruleHash },
+      { modKey: raise.mod, deadline: terms.deadline, modThanks: raise.autoAward, ruleHash: raise.ruleHash },
     ]),
   );
   steps.push({ action: "raise" });

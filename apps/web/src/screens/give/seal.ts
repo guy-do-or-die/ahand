@@ -78,7 +78,7 @@ async function guardEns(opened: OpenedAddress, said: GuardDescription): Promise<
   const base = clientOf(opened.domain.chainId);
   const { jId } = await fetchInfo(endpoint);
   const factory = (await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "factory" })) as Address;
-  const token = (await base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "USDC" })) as Address;
+  const token = (await base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "measure" })) as Address;
   return fixtureEns({ core: opened.domain.verifyingContract, token, jId, endpoint, factory, factoryChain: opened.domain.chainId });
 }
 
