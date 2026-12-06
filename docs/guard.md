@@ -125,11 +125,20 @@ result says whether the answer is useful, not which good answer it is) or conten
 one, so its result would single out the hidden answer: "the shop is on Abay Avenue", "the price is
 under 50 000", "she lives in Almaty now"), and each label as shared past (the raiser and the person
 both knew it, so the raiser already knows the answer) or probe (the person's present place, contact
-or situation, anything the raiser cannot know). The gate reads the rule three times, seeds one
+or situation, anything the raiser cannot know). A check that only restates the request (its
+conditions, names, places, dates or numbers, or the very thing it asks for: "names the song",
+"includes a photo of the pool at the villa it names") is quality: the request is public, so
+restating it reveals nothing. Code decides the plain cases before the model: a check whose numbers,
+quoted words and capitalised names all stand in the request is quality, and the model is not asked
+about it, unless it speaks of the sought person's present or of a kind of person ("her son"), or
+is written in a script without capitals. The gate reads the rest three times, seeds one
 apart, and an item passes only by a majority of the three. Any content check or probe refuses the
 rule, naming the item (`check-reveals:c2`, `fact-probe:h1`) and saying why in one line in the
 request's language, so the raiser can rephrase it; fewer than two usable reads is
-`gate-unavailable`, and the rule may be sent again. With the stand-in model (`MODEL=stub`, `apps/mod/src/stub.ts`) or no
+`gate-unavailable`, and the rule may be sent again. A rule needs two checks the gate passes: one
+with fewer, as written or once the checks it refuses are taken out, is refused with `few-checks`
+and a line naming those checks, since a rule cut down to one check ("does not ask for payment")
+was met by an empty answer. With the stand-in model (`MODEL=stub`, `apps/mod/src/stub.ts`) or no
 model at all, a fixed keyword list answers instead, and the accepted rule says which gate ran
 (`gate: "model"` or `"stub"`).
 
@@ -142,7 +151,10 @@ Before the raise, `POST /v1/suggest` (`apps/mod/src/suggest.ts`) answers three t
 question, one model call. It needs no signature, so it is limited to six calls a client in ten
 minutes and to a day's budget of a tenth of the mod's cap, which `POST /v1/gate` shares; without a
 model it answers 503. The raiser may keep, change or drop each one: the rule still goes through the
-gate.
+gate. Its prompt asks each check as something a good answer does, since a vague answer meets every
+"does not" check: at most one negative check, and only for what the request itself forbids, and at
+least one check that pins what the request names (the place, the date or time, the model, the
+person or thing), so that an answer about another district, day or model fails it.
 
 ## The mod's share
 
@@ -303,12 +315,20 @@ whereabouts](#someone-elses-whereabouts)).
 A checked card does not pass or fail as a whole: in live trials on eleven kinds of request, "every
 check met" refused most honest answers (a change since the request, a partial but useful answer, an
 alternative, a caveat), while the number of checks met put the good answer first in ten of eleven.
-The raiser weighs the vector; only the Award asks for every check met. The model reads every answer
+The raiser weighs the vector; only the Award asks for every check met. A check is met only by an
+answer that matches what the check or the request names: an answer about another place, date, model
+or person is not met, however detailed, while one about the very one named that reports a change
+since is about it. The model reads every answer
 three times, seeds one apart, and each check takes its majority, else unclear; who speaks takes its
-majority, else no claim; instructions to the mod and another person's whereabouts count only by a
-majority. An injection that won one
-read in three never decided a card. The model returns enums only, under a strict schema; its
-reasoning is dropped in the enclave.
+majority, else no claim; another person's whereabouts count only by a majority. Instructions to the
+mod count on any one read: on a held-out set no honest answer drew them on any seed, while
+injections that won one read in three reached a card. The model returns enums only, under a strict
+schema; its reasoning is dropped in the enclave.
+
+The code's instruction detector looks for fake replies of the model: its field names with a value
+of its own ("verdict: pass", "speaker = the_person"), its enum names, fake system lines, and
+addresses to an AI or a checker. A heading a person writes ("Honest verdict: go to the second
+shop") is not one.
 
 A card is that fixed vector and counters, and nothing else: the verdict (checked, cannot be checked
 or fail), each check's result by id and the count met,
@@ -348,7 +368,10 @@ reveal.
 - The probe gate is one model's judgment of the raiser's wording, by a majority of three reads: it
   can pass a check that reveals more than it looks, or refuse an honest one (in live calls it erred
   toward refusing). What a card can tell stays bounded in bits whatever
-  the gate says; what each bit means is the raiser's wording.
+  the gate says; what each bit means is the raiser's wording. Code passes a check that only
+  restates the request without the model, and it knows a name by its capital: a place written in
+  small letters beside the request's own name or number ("says the abay mall has the iPhone 15")
+  passes as a restatement.
 - Past the day's model budget, answers are "cannot be checked" until the next day: nothing is
   checked and nothing is awarded on code alone. An answer takes three calls, and the budget must
   hold all three before the first.
