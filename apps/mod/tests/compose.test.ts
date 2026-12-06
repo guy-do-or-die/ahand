@@ -165,7 +165,7 @@ describe("an award with names off", () => {
 
   test("goes out without a name: no spawner, and the factory's reader is never read", async () => {
     const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
-    const card = { giveHash: GIVE, verdict: "pass" } as Card;
+    const card = { giveHash: GIVE, verdict: "checked" } as Card;
     let sends = 0;
     const h = {
       chainId: CHAIN.chainId, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true }, rule: {},
@@ -179,7 +179,7 @@ describe("an award with names off", () => {
     const mod = {
       keys,
       served: () => h,
-      engine: { firstPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
+      engine: { awardCard: (cards: Card[]) => cards.find((c) => c.verdict === "checked") },
       allChecked: async () => {},
       chain: { now: async () => ({ block: 1n, timestamp: 100 }), names: noName, keyOf: noName, readerSpawner: noName, award: async () => (sends++, `0x${"ee".repeat(32)}` as Hex) },
       chainTime: 0,

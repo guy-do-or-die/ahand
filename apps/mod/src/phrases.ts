@@ -3,7 +3,7 @@
 import type { CheckState, Reason, Speaker, Verdict } from "./api.ts";
 
 export type { Reason, Verdict };
-export const VERDICTS = ["pass", "partial", "fail", "cant_verify"] as const satisfies readonly Verdict[];
+export const VERDICTS = ["checked", "fail", "cant_verify"] as const satisfies readonly Verdict[];
 
 export const REASONS = [
   // hidden fields, by code
@@ -20,8 +20,7 @@ export const REASONS = [
 type Words = { en: string; ru: string };
 
 export const VERDICT_WORDS: Record<Verdict, Words> = {
-  pass: { en: "passed", ru: "прошёл" },
-  partial: { en: "not every check met", ru: "выполнены не все проверки" },
+  checked: { en: "checked", ru: "проверен" },
   fail: { en: "did not pass", ru: "не прошёл" },
   cant_verify: { en: "can't verify", ru: "не могу проверить" },
 };
@@ -32,6 +31,11 @@ export const CHECK_WORDS: Record<CheckState, Words> = {
   not_met: { en: "check {n} not met", ru: "проверка {n} не выполнена" },
   unclear: { en: "check {n} unclear", ru: "проверка {n} неясна" },
 };
+
+/** How many checks a checked card met; {n} met of {m}. */
+export const MET_WORDS = {
+  met: { en: "{n} of {m} checks met", ru: "выполнено проверок: {n} из {m}" },
+} as const satisfies Record<string, Words>;
 
 export const SPEAKER_WORDS: Record<Speaker, Words> = {
   the_person: { en: "speaks as themself", ru: "говорит от себя" },
@@ -86,7 +90,7 @@ export const CONSENT_WORDS = {
 
 /** Every word any phrase of the table can produce, lower case: the vocabulary of the leak check. */
 export function vocabulary(): Set<string> {
-  const all = [VERDICT_WORDS, CHECK_WORDS, SPEAKER_WORDS, REASON_WORDS, FACTS_WORDS, CONTACT_WORDS, MODE_WORDS, COUNTER_WORDS, CONSENT_WORDS]
+  const all = [VERDICT_WORDS, CHECK_WORDS, MET_WORDS, SPEAKER_WORDS, REASON_WORDS, FACTS_WORDS, CONTACT_WORDS, MODE_WORDS, COUNTER_WORDS, CONSENT_WORDS]
     .flatMap((t) => Object.values(t as Record<string, Words>))
     .flatMap((w) => [w.en, w.ru]);
   const v = new Set<string>();

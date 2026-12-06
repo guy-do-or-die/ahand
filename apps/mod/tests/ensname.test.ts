@@ -52,17 +52,17 @@ describe("the named person's consent, after a second read", () => {
 });
 
 describe("the card and the award", () => {
-  const card: Card = { giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", checks: { c1: "met" }, contact: true, facts: true, speaker: "the_person", reasons: [], hops: 1, copies: 1, wrongGuessesBefore: 0, order: 1, mode: "model" };
+  const card: Card = { giveHash: `0x${"ab".repeat(32)}`, verdict: "checked", checks: { c1: "met" }, met: 1, contact: true, facts: true, speaker: "the_person", reasons: [], hops: 1, copies: 1, wrongGuessesBefore: 0, order: 1, mode: "model" };
 
   test("the consent stands in the Card type's key order", () => {
-    expect(Object.keys(withConsent(card, "match"))).toEqual(["giveHash", "verdict", "checks", "contact", "facts", "speaker", "reasons", "consent", "hops", "copies", "wrongGuessesBefore", "order", "mode"]);
+    expect(Object.keys(withConsent(card, "match"))).toEqual(["giveHash", "verdict", "checks", "met", "contact", "facts", "speaker", "reasons", "consent", "hops", "copies", "wrongGuessesBefore", "order", "mode"]);
   });
 
-  test("an impostor's pass or partial card becomes a fail; a match or none leaves the verdict", () => {
+  test("an impostor's checked card becomes a fail, whatever its checks; a match or none leaves the verdict", () => {
     expect(withConsent(card, "mismatch").verdict).toBe("fail");
-    expect(withConsent({ ...card, verdict: "partial", checks: { c1: "unclear" } }, "mismatch").verdict).toBe("fail");
-    expect(withConsent(card, "match").verdict).toBe("pass");
-    expect(withConsent(card, "none").verdict).toBe("pass");
+    expect(withConsent({ ...card, checks: { c1: "unclear" }, met: 0 }, "mismatch").verdict).toBe("fail");
+    expect(withConsent(card, "match").verdict).toBe("checked");
+    expect(withConsent(card, "none").verdict).toBe("checked");
     expect(withConsent(card, undefined)).toBe(card);
   });
 
@@ -104,9 +104,9 @@ describe("the rule", () => {
 });
 
 describe("the ranking", () => {
-  test("among passes, the answer the named person signed comes first, whatever its order", async () => {
+  test("among checked cards, the answer the named person signed comes first, whatever its order", async () => {
     const { rankCards } = await import("../src/rank.ts");
-    const base: Card = { giveHash: `0x${"ab".repeat(32)}`, verdict: "pass", checks: { c1: "met" }, speaker: "the_person", reasons: [], hops: 0, copies: 1, wrongGuessesBefore: 0, order: 1, mode: "model" };
+    const base: Card = { giveHash: `0x${"ab".repeat(32)}`, verdict: "checked", checks: { c1: "met" }, met: 1, speaker: "the_person", reasons: [], hops: 0, copies: 1, wrongGuessesBefore: 0, order: 1, mode: "model" };
     const ranked = rankCards([withConsent(base, "none"), withConsent({ ...base, order: 3, speaker: "no_claim" }, "match")]);
     expect(ranked.map((c) => c.order)).toEqual([3, 1]);
   });

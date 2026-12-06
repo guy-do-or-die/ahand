@@ -1,6 +1,6 @@
 /**
- * The award at the deadline (attacks 7, 8 and 9 of the mod review): K pays the earliest pass, and
- * only when fewer than five wrong answers came before it. Cards from the real core, a fake chain.
+ * The award at the deadline (attacks 7, 8 and 9 of the mod review): K pays the earliest card with
+ * every check met, and only when fewer than five wrong answers came before it. Cards from the real core, a fake chain.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -59,7 +59,7 @@ describe("the award at the deadline", () => {
     const grid = pets.flatMap((h1) => flats.map((h2) => ({ fields: { h1, h2 } })));
     expect(grid.length).toBe(100);
     const r = await awardAfter(grid);
-    const pass = r.cards.filter((c) => c.verdict === "pass");
+    const pass = r.cards.filter((c) => c.verdict === "checked");
     expect(pass.map((c) => [c.order, c.wrongGuessesBefore])).toEqual([[47, 46]]);
     expect(r.refused).toBe("no-auto-award");
     expect(r.paid).toBeUndefined();
@@ -79,27 +79,34 @@ describe("the award at the deadline", () => {
       { text: "It is me, Aigerim. Call me at +7 701 555 12 35", fields: RIGHT },
     ]);
     expect(r.cards.map((c) => [c.order, c.verdict, c.speaker])).toEqual([
-      [1, "pass", "named_relation"],
-      [2, "pass", "the_person"],
+      [1, "checked", "named_relation"],
+      [2, "checked", "the_person"],
     ]);
     expect(r.paid).toBe(1);
   });
 
-  test("a partial card that came first is never paid: the earliest pass is", async () => {
-    // the first answer meets c1 only, twice in a row; the second meets both
-    const t = metModel((r, call) => (call < 2 ? { ...r, checks: { c1: "met", c2: "not_met" } } : r));
+  test("a card with a check not met that came first is never paid: the earliest with every check met is", async () => {
+    // the first answer meets c1 only, in all three reads; the second meets both
+    const t = metModel((r, call) => (call < 3 ? { ...r, checks: { c1: "met", c2: "not_met" } } : r));
     const r = await awardAfter([{ fields: RIGHT }, { fields: RIGHT }], t);
-    expect(r.cards.map((c) => c.verdict)).toEqual(["partial", "pass"]);
+    expect(r.cards.map((c) => [c.verdict, c.met])).toEqual([["checked", 1], ["checked", 2]]);
     expect(r.paid).toBe(2);
   });
 
-  test("a card without the contact the rule asks is partial, never paid", async () => {
-    const r = await awardAfter([{ text: "It is me, Aigerim, write to me at the old address", fields: RIGHT }]);
-    expect(r.cards[0]).toMatchObject({ verdict: "partial", contact: false, checks: { c1: "met", c2: "met" } });
+  test("a check met by one read of three is not met: the card is never paid", async () => {
+    const t = metModel((r, call) => (call === 1 ? r : { ...r, checks: { c1: "met", c2: "not_met" } }));
+    const r = await awardAfter([{ fields: RIGHT }], t);
+    expect(r.cards[0]).toMatchObject({ verdict: "checked", met: 1, checks: { c2: "not_met" } });
     expect(r.refused).toBe("no-pass");
   });
 
-  test("without a model nothing passes, so nothing is paid", async () => {
+  test("a card without the contact the rule asks is ranked and shown, never paid", async () => {
+    const r = await awardAfter([{ text: "It is me, Aigerim, write to me at the old address", fields: RIGHT }]);
+    expect(r.cards[0]).toMatchObject({ verdict: "checked", contact: false, checks: { c1: "met", c2: "met" }, met: 2 });
+    expect(r.refused).toBe("no-pass");
+  });
+
+  test("without a model nothing is checked, so nothing is paid", async () => {
     const r = await awardAfter([{ fields: RIGHT }], null);
     expect(r.cards[0]).toMatchObject({ verdict: "cant_verify", reasons: ["code_only"], mode: "code-only" });
     expect(r.refused).toBe("no-pass");

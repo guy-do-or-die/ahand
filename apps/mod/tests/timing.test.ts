@@ -107,6 +107,6 @@ describe("timing", () => {
 
     await mod.allChecked(h);
     expect(performance.now() - t0).toBeGreaterThanOrEqual(MODEL_MS);
-    expect(h.plain?.cards[0]?.verdict).toBe("pass");
+    expect(h.plain?.cards[0]?.verdict).toBe("checked");
   }, 10_000);
 });

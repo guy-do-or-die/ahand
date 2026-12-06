@@ -12,7 +12,7 @@
 import type { Address, Hex } from "viem";
 
 import type { Card, CardMode, CardsPlain, GateBody, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed, SuggestError } from "./api.ts";
-import { cardsPlain, firstPass } from "./cards.ts";
+import { awardCard, cardsPlain } from "./cards.ts";
 import { GateCache, runGate } from "./gate.ts";
 import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { acceptRule, checkPublicRule } from "./rule.ts";
@@ -62,8 +62,8 @@ export interface Engine {
   newHand(o: { rule: Rule; handId: bigint; rewardUsd: number }): EngineHand;
   /** Top cards, counts and cardsHash (api.ts); throws if a card would leak (L4). */
   cardsPlain(cards: readonly Card[], hand: EngineHand): CardsPlain;
-  /** The card `award` may pay: the earliest pass (cards.ts `firstPass`). */
-  firstPass(cards: readonly Card[]): Card | undefined;
+  /** The card `award` may pay: the earliest with every check met (cards.ts `awardCard`). */
+  awardCard(cards: readonly Card[]): Card | undefined;
   /** POST /v1/suggest: checks for a question, within the client's limit and the day's suggestion budget. `now`: the host's seconds. */
   suggest(question: unknown, client: string, now: number): Promise<Suggested>;
   /** POST /v1/gate: the gate's answer for a public rule's text before the raise, kept for POST /v1/rules. Limited as `suggest`. */
@@ -126,7 +126,7 @@ export function coreEngine(o: {
       };
     },
     cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),
-    firstPass: (cards) => firstPass(cards),
+    awardCard: (cards) => awardCard(cards),
     suggest: (question, client, now) => suggestChecks({ question, client, now, transport: o.transport, model, limits, extra }),
     async pregate(ruleText, client, now) {
       if (typeof ruleText !== "string" || new TextEncoder().encode(ruleText).length > MAX_PUBLIC_RULE_BYTES) return { ok: false, error: "bad-request" };

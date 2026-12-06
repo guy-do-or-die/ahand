@@ -13,7 +13,7 @@ import type { FieldsOutcome } from "./fields.ts";
 export { DISCLOSURE_CAP_BITS, disclosureBits };
 
 /** A card's keys, in this order. No model receipt: a string from the model's gateway, which reads the answer, never rides on a card (it goes with the reveal). */
-const KEYS = ["giveHash", "verdict", "checks", "contact", "facts", "speaker", "reasons", "consent", "hops", "copies", "wrongGuessesBefore", "order", "mode"];
+const KEYS = ["giveHash", "verdict", "checks", "met", "contact", "facts", "speaker", "reasons", "consent", "hops", "copies", "wrongGuessesBefore", "order", "mode"];
 const REQUIRED = ["giveHash", "verdict", "reasons", "hops", "copies", "wrongGuessesBefore", "order", "mode"];
 const MODES = ["code-only", "model"];
 const CONSENTS = ["match", "mismatch", "none"];
@@ -53,21 +53,23 @@ export function checkCard(card: Card, answer?: { text: string; fields?: Readonly
   if (known.some((k, i) => i > 0 && KEYS.indexOf(k) < KEYS.indexOf(known[i - 1]!))) v.push("key-order");
   if (!(typeof c.giveHash === "string" && /^0x[0-9a-f]{64}$/.test(c.giveHash))) v.push("giveHash");
   if (!isOf(VERDICTS, c.verdict)) v.push("verdict");
-  const shown = c.verdict === "pass" || c.verdict === "partial";
+  const shown = c.verdict === "checked";
   // the reasons: none on a shown vector, one on a fail or can't verify
   if (!Array.isArray(c.reasons) || c.reasons.some((r) => !isOf(REASONS, r))) v.push("reasons");
   else if (shown ? c.reasons.length !== 0 : c.reasons.length > 1 || (c.verdict === "cant_verify" && c.reasons.length !== 1)) v.push("reasons-verdict");
-  // the checks: every one a state, ids in order; only on a pass or partial (or a pass a consent turned to fail)
+  // the checks: every one a state, ids in order, with the count met; only on a checked card (or one a consent turned to fail)
   if ("checks" in c) {
     const ch = c.checks as Record<string, unknown>;
     const ids = ch && typeof ch === "object" && !Array.isArray(ch) ? Object.keys(ch) : null;
     if (!ids || ids.length === 0 || ids.some((id, i) => id !== CHECK_IDS[i]) || ids.some((id) => !isOf(CHECK_STATES, ch[id]))) v.push("checks");
     else if (shape && (ids.length !== shape.checks.length || ids.some((id, i) => id !== shape.checks[i]))) v.push("checks-rule");
     if (c.verdict === "cant_verify") v.push("checks-verdict");
-    if (c.verdict === "pass" && ids?.some((id) => ch[id] !== "met")) v.push("checks-verdict");
+    if (ids && c.met !== ids.filter((id) => ch[id] === "met").length) v.push("met");
   } else if (shown) v.push("missing:checks");
+  else if ("met" in c) v.push("met");
   for (const k of ["contact", "facts"] as const) if (k in c && typeof c[k] !== "boolean") v.push(k);
-  if (c.verdict === "pass" && (c.contact === false || c.facts === false)) v.push("pass-short");
+  // a checked card is read by the model only with every hidden fact right
+  if (shown && c.facts === false) v.push("facts-verdict");
   if (shape && c.verdict !== "fail") {
     if ("contact" in c !== shape.contact) v.push("contact-rule");
     if ("facts" in c !== shape.slots > 0) v.push("facts-rule");
@@ -127,7 +129,7 @@ export function contentBits(shape: CardShape, consent = false): { bits: number; 
     });
   const fieldsAll: FieldsOutcome[] = shape.slots > 0 ? ["all_right", "wrong", "partial", "not_given"] : ["all_right"];
   const key = (d: ReturnType<typeof decide>, cs: string) =>
-    JSON.stringify([d.verdict, d.checks ?? null, d.contact ?? null, d.facts ?? null, d.speaker ?? null, d.reasons, cs]);
+    JSON.stringify([d.verdict, d.checks ?? null, d.met ?? null, d.contact ?? null, d.facts ?? null, d.speaker ?? null, d.reasons, cs]);
   for (const committed of [true, false])
     for (const fields of fieldsAll)
       for (const instructions of [true, false])

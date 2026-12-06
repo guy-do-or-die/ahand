@@ -4,7 +4,7 @@
  * - `pick`: the owner's EIP-712 Pick over a cardsHash this mod published; J_id relays
  *   `G.thankPicked` with the route and Give only the mod holds.
  * - `award`: after `terms.deadline`, if the Hand's autoAward stands, K signs `Award` for the earliest
- *   pass, unless five or more wrong answers came before it, and J_id sends `G.award`. Anyone may
+ *   card with every check met, unless five or more wrong answers came before it, and J_id sends `G.award`. Anyone may
  *   call it; only K's signature makes it pay.
  * - `watchPaid`: when Core shows the Hand thanked, the paid answer's envelope (words, fields, salt,
  *   give link) goes to R by NIP-17, and every answer and the rule's values are erased. A Hand closed
@@ -72,7 +72,7 @@ export async function pick(mod: Mod, req: PickRequest): Promise<PickBody> {
 
 /**
  * POST /v1/award/:chain/:id. Concurrent calls share one signature and one transaction; the answers
- * held before the call are checked first, so the earliest pass is chosen among all of them.
+ * held before the call are checked first, so the earliest card is chosen among all of them.
  */
 export function award(mod: Mod, chainId: number, handId: bigint): Promise<AwardBody> {
   const h = mod.served(chainId, handId);
@@ -100,10 +100,10 @@ async function awardOnce(mod: Mod, chainId: number, handId: bigint): Promise<Awa
   if (mod.spawner && !(await ensureName(mod, h))) return { ...scope, refused: "no-name" };
   await mod.allChecked(h);
   // C5a: on a rule that names a person, only an answer the person signed is awarded.
-  const best = mod.engine.firstPass(awardable(h.cards, h.rule.person));
+  const best = mod.engine.awardCard(awardable(h.cards, h.rule.person));
   const answer = best && h.answers.get(best.giveHash.toLowerCase());
   if (!best || !answer || !h.plain) return { ...scope, refused: "no-pass" };
-  // Guessing the hidden facts: past the limit before it, the earliest pass is not paid by K.
+  // Guessing the hidden facts: past the limit before it, that card is not paid by K.
   if (best.wrongGuessesBefore >= AWARD_WRONG_BEFORE) return { ...scope, refused: "no-auto-award" };
   const cardsHash = h.plain.cardsHash;
   const awardSig = await mod.keys.k.signTypedData({

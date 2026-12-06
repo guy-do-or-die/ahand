@@ -385,14 +385,19 @@ export interface HandBody extends HandScoped {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * pass         every check met, the contact if the rule asks one, every hidden fact right
- * partial      checked, every hidden fact right, but not all of the rest: shown, never awarded
+ * A card does not pass or fail as a whole: an answer the model read carries its vector of check
+ * results, and the raiser weighs it. In live trials "every check met" refused most good answers (a
+ * change since the request, a partial but useful answer, an alternative, a caveat), while the number
+ * of checks met put the good answer first. A verdict stands only where code decides, or nothing can.
+ *
+ * checked      the model read it: every hidden fact right, a vector of check results; shown, ranked
+ *              by how many checks were met
  * fail         no commitment, a hidden fact wrong or half given, or instructions to the mod without
  *              the facts: counted only
  * cant_verify  the model was not asked or gave no answer, the facts were not given, or the answer
  *              instructs the mod with the facts right: shown with its reason, never awarded
  */
-export type Verdict = "pass" | "partial" | "fail" | "cant_verify";
+export type Verdict = "checked" | "fail" | "cant_verify";
 /** A check's result on a card. */
 export type CheckState = "met" | "not_met" | "unclear";
 /** Who the writer says they are: the person sought, someone who names their relation, a source not named, or no claim to know them. */
@@ -404,7 +409,7 @@ export type Consent = "match" | "mismatch" | "none";
 
 /**
  * Why a card is a fail or a can't verify: codes into the phrase table, the only source of a
- * card's words. Nothing in a reason comes from the answer's text. A pass or a partial card has none.
+ * card's words. Nothing in a reason comes from the answer's text. A checked card has none.
  */
 export type Reason =
   | "no_commit"
@@ -424,15 +429,17 @@ export interface Card {
   /** The Give it checks: what the raiser's Pick names. */
   giveHash: Hex;
   verdict: Verdict;
-  /** Every check of the rule by id, on a pass or partial card only. */
+  /** Every check of the rule by id, each by the majority of the model's three reads: on a checked card only. */
   checks?: Partial<Record<CheckId, CheckState>>;
+  /** How many of `checks` are met: present with them, the first key the cards are ranked by. */
+  met?: number;
   /** The rule asks a contact: whether code found one. Absent when it does not ask. */
   contact?: boolean;
   /** The rule has hidden facts: whether every one is right. Absent when it has none. */
   facts?: boolean;
-  /** Who speaks, on a pass or partial card only. */
+  /** Who speaks, on a checked card only. */
   speaker?: Speaker;
-  /** One reason on a fail or can't verify card, none on a pass or partial one. */
+  /** One reason on a fail or can't verify card, none on a checked one. */
   reasons: Reason[];
   consent?: Consent;
   /** People who passed it on along its route: the raise's own first pass to J_id (the mod's share) is not counted. */
@@ -447,7 +454,8 @@ export interface Card {
 }
 
 /**
- * What CardsBody.sealed opens to. `cards` are the top three pass or partial cards, best first. `cardsHash` =
+ * What CardsBody.sealed opens to. `cards` are the top three checked cards, best first (rank.ts:
+ * more checks met, then a contact code found, then who speaks, then arrival). `cardsHash` =
  * keccak256 of the UTF-8 of `JSON.stringify(cards)` with each card's keys in the order of the
  * `Card` type. The asker signs the cardsHash given here; the mod accepts any cardsHash it
  * ever published for the Hand, so a page need not re-hash.
@@ -511,9 +519,10 @@ export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give";
 export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal });
 
 /**
- * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest pass (every
- * check met), never a partial or can't verify card; J_id sends `G.award`. "no-auto-award": the Hand
- * has no autoAward, or five or more wrong answers came before the earliest pass.
+ * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest checked card
+ * with every check met (and the contact, if the rule asks one), never one with fewer or a can't
+ * verify card; J_id sends `G.award`. "no-pass": no such card. "no-auto-award": the Hand has no
+ * autoAward, or five or more wrong answers came before that card.
  */
 export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name";
 export type AwardBody = HandScoped &

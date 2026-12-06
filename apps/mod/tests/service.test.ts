@@ -130,11 +130,11 @@ describe("the core, its hidden facts by code", () => {
   };
   const base = { text: "It is me, call +7 701 555 12 34", giveHash: SALT, hops: 0, seq: 1, copies: 1 };
   const verdict = async (h: EngineHand, fields: Record<string, string>) => ((await h.mod({ ...base, fields })) as { verdict: string }).verdict;
-  test("all right passes (any script), one wrong fails, none cannot be checked, partial fails", async () => {
+  test("all right is checked (any script), one wrong fails, none cannot be checked, partial fails", async () => {
     const engine = coreEngine({ transport: metModel(), now: () => 1 });
     const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
-    expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("pass");
-    expect(await verdict(h, { h1: "Juldyz", h2: "12" })).toBe("pass");
+    expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("checked");
+    expect(await verdict(h, { h1: "Juldyz", h2: "12" })).toBe("checked");
     expect(await verdict(h, { h1: "Tuzik", h2: "12" })).toBe("fail");
     expect(await verdict(h, {})).toBe("cant_verify");
     expect(await verdict(h, { h1: "Zhuldyz" })).toBe("fail");
@@ -208,7 +208,7 @@ describe("cards: no oracle in their length or for outsiders (REVIEW-1 #1, #15)",
       lengths.push(encrypt(text, getConversationKey(hexToBytes(other.secret), r.pub.slice(2))).length);
     }
     expect(new Set(lengths).size).toBe(1);
-    expect(JSON.parse(paddedCards(engine.cardsPlain(cards, h))).cards[0].verdict).toBe("pass");
+    expect(JSON.parse(paddedCards(engine.cardsPlain(cards, h))).cards[0].verdict).toBe("checked");
   });
 });
 

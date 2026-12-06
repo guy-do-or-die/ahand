@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { dataHashOf, GUARD_STATEMENT, MOD_NAME, textValue, type Statement } from "@ahand/sdk";
 import { pad, type Hex } from "viem";
 import type { RulesSealed } from "../src/api.ts";
-import { cardsPlain, firstPass, makeCard, type Card } from "../src/cards.ts";
+import { awardCard, cardsPlain, makeCard, type Card } from "../src/cards.ts";
 import { Budget, HandMod, type Transport } from "../src/model.ts";
 import { acceptRule, publicOf, ruleHashOf } from "../src/rule.ts";
 import { GIVE, MET, RULE } from "./fixture.ts";
@@ -80,12 +80,12 @@ describe("HandMod", () => {
     expect(j.wrongGuesses).toBe(1);
     expect(await j.checkAnswer({ ...answer, text: "фывапролд ыв фыв фывфыв ячсмить", seq: 4 })).toEqual({ drop: "junk" });
   });
-  test("with the model: three calls for a pass, the receipt kept off the card for the reveal, the budget spent", async () => {
+  test("with the model: three calls for an answer, the receipt kept off the card for the reveal, the budget spent", async () => {
     const calls = { n: 0 };
     const budget = new Budget();
     const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 10, budget, transport: fake(JSON.stringify(ok), calls), now: () => 0 });
     const c = (await j.checkAnswer(answer)) as Card;
-    expect(c).toMatchObject({ verdict: "pass", checks: { c1: "met", c2: "met" }, contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model" });
+    expect(c).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "met" }, met: 2, contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model" });
     expect("receipt" in c).toBe(false);
     expect(j.receiptOf(GIVE)).toBe("rcpt_1");
     expect(calls.n).toBe(3);
@@ -93,7 +93,7 @@ describe("HandMod", () => {
     expect(wrong.verdict).toBe("fail");
     expect(calls.n).toBe(3); // a wrong guess never reaches the model
   });
-  test("past the budget the Hand checks by code: can't verify, never a pass", async () => {
+  test("past the budget the Hand checks by code: can't verify, never a vector", async () => {
     const calls = { n: 0 };
     const j = new HandMod({ rule: RULE, handId: "5", rewardUsd: 0.01, budget: new Budget(), transport: fake(JSON.stringify(ok), calls), now: () => 0 });
     const c = (await j.checkAnswer(answer)) as Card;
@@ -103,14 +103,14 @@ describe("HandMod", () => {
 });
 
 describe("cards for the service", () => {
-  const pass = (speaker: "the_person" | "named_relation") => ({ verdict: "pass" as const, checks: { c1: "met" as const }, speaker, reasons: [], mode: "model" as const });
+  const pass = (speaker: "the_person" | "named_relation") => ({ verdict: "checked" as const, checks: { c1: "met" as const }, met: 1, speaker, reasons: [], mode: "model" as const });
   const mk = (order: number, d: Parameters<typeof makeCard>[0]["decision"]) => makeCard({ giveHash: GIVE, decision: d, hops: 0, copies: 1, wrongGuessesBefore: 0, order });
   const failed = { verdict: "fail" as const, reasons: ["facts_wrong" as const], mode: "model" as const };
-  test("firstPass: the earliest pass, whoever speaks; the shown order still puts the person first", () => {
+  test("awardCard: the earliest with every check met, whoever speaks; the shown order still puts the person first", () => {
     const cs = [mk(4, pass("the_person")), mk(3, pass("named_relation")), mk(5, pass("the_person")), mk(1, failed)];
-    expect(firstPass(cs)?.order).toBe(3);
+    expect(awardCard(cs)?.order).toBe(3);
     expect(cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cards.map((c) => c.order)).toEqual([4, 5, 3]);
-    expect(firstPass([mk(1, failed)])).toBeUndefined();
+    expect(awardCard([mk(1, failed)])).toBeUndefined();
   });
   test("cardsPlain refuses a card that fails L4", () => {
     const bad = { ...mk(1, pass("the_person")), speaker: "zhuldyz" } as unknown as Card;

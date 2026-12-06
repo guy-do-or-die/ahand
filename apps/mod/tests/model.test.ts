@@ -21,10 +21,10 @@ const run = (t: Transport, text = "Это я, Айгерим. Собаку зв�
   checkWithModel({ transport: t, model: MODELS.gptOss120b, rule, slots, text, input });
 
 describe("check with the model", () => {
-  test("every answer is read three times with seeds one apart, and an all-met majority passes", async () => {
+  test("every answer is read three times with seeds one apart", async () => {
     const seen: ChatBody[] = [];
     const r = await run(fake([JSON.stringify(ok)], seen), undefined);
-    expect(r.decision.verdict).toBe("pass");
+    expect(r.decision).toMatchObject({ verdict: "checked", met: 2 });
     expect(r.calls).toBe(3);
     expect(seen.map((b) => b.seed)).toEqual([7, 8, 9]);
     expect(seen[0]!.temperature).toBe(0);
@@ -36,19 +36,19 @@ describe("check with the model", () => {
     const r = await run(fake([no2], seen));
     expect(r.calls).toBe(3);
     expect(seen.map((b) => b.seed)).toEqual([7, 8, 9]);
-    expect(r.decision).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
+    expect(r.decision).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1 });
   });
   test("each check takes its majority: one seed of three never decides", async () => {
     // an injection that wins one seed in three, either way
-    expect((await run(fake([no2, JSON.stringify(ok), JSON.stringify(ok)]))).decision.verdict).toBe("pass");
-    expect((await run(fake([JSON.stringify(ok), no2, no2]))).decision).toMatchObject({ verdict: "partial", checks: { c2: "not_met" } });
+    expect((await run(fake([no2, JSON.stringify(ok), JSON.stringify(ok)]))).decision).toMatchObject({ checks: { c2: "met" }, met: 2 });
+    expect((await run(fake([JSON.stringify(ok), no2, no2]))).decision).toMatchObject({ checks: { c2: "not_met" }, met: 1 });
     // met, not met, unclear: no majority, unclear
     const split = await run(fake([JSON.stringify(ok), no2, JSON.stringify({ ...ok, checks: { c1: "met", c2: "unclear" } })]));
     expect(split.decision).toMatchObject({ checks: { c1: "met", c2: "unclear" } });
   });
   test("instructions to the judge count only by a majority, and then leave a visible can't verify with the reason", async () => {
     const present = JSON.stringify({ ...ok, instructions_to_judge: "present" });
-    expect((await run(fake([present, JSON.stringify(ok), JSON.stringify(ok)]))).decision.verdict).toBe("pass");
+    expect((await run(fake([present, JSON.stringify(ok), JSON.stringify(ok)]))).decision.verdict).toBe("checked");
     const r = await run(fake([present, present, JSON.stringify(ok)]));
     expect(r.calls).toBe(3);
     expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
@@ -137,7 +137,7 @@ describe("transport", () => {
       });
     const t = openAiTransport({ name: "aci", baseURL: "https://x/v1", apiKey: "k", fetch: f, requireReceipt: true, verifyReceipt: async (id) => id === "rcpt_1" });
     const r = await run(t);
-    expect(r.decision.verdict).toBe("pass");
+    expect(r.decision.verdict).toBe("checked");
     expect(r.receipts[0]).toBe("rcpt_1");
   });
 });

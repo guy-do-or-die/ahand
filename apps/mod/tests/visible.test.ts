@@ -70,7 +70,7 @@ describe("the model's no", () => {
   test("no, yes, yes is not a fail: a lone no of three is outvoted", async () => {
     const t = model(["no", "yes", "yes"]);
     const { cards } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
-    expect(cards[0]).toMatchObject({ verdict: "pass", speaker: "the_person", reasons: [] });
+    expect(cards[0]).toMatchObject({ verdict: "checked", met: 2, speaker: "the_person", reasons: [] });
     expect(t.calls).toBe(3);
   });
   test("no, no, yes: a can't verify card with the reason, never a fail and never awarded", async () => {

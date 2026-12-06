@@ -16,13 +16,13 @@ const check = (j: HandMod, text: string, seq = 1) => j.checkAnswer({ text, field
 describe("the stand-in model", () => {
   test("meets every check, and hears who speaks", async () => {
     const j = hand();
-    expect(await check(j, "It is me, Aigerim. Call +7 701 555 12 34")).toMatchObject({ verdict: "pass", checks: { c1: "met", c2: "met" }, speaker: "the_person", mode: "model" });
+    expect(await check(j, "It is me, Aigerim. Call +7 701 555 12 34")).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "met" }, met: 2, speaker: "the_person", mode: "model" });
     expect((await check(j, "I am her sister, call +7 701 555 12 35", 2)).speaker).toBe("named_relation");
     expect((await check(j, "Я её соседка, звоните +7 701 555 12 36", 3)).speaker).toBe("named_relation");
     expect((await check(j, "Call +7 701 555 12 37", 4)).speaker).toBe("no_claim");
   });
-  test("a check the answer marks (no cN) is not met, twice in a row: a partial card", async () => {
-    expect(await check(hand(), "It is me (no c2). Call +7 701 555 12 34")).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
+  test("a check the answer marks (no cN) is not met in every read: one check fewer on the card", async () => {
+    expect(await check(hand(), "It is me (no c2). Call +7 701 555 12 34")).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1 });
   });
   test("costs nothing and spends no budget, so a stand never falls back to code only", async () => {
     // $1 reward: $0.05 a Hand, $0.0125 an hour, six calls at the real model's reserve

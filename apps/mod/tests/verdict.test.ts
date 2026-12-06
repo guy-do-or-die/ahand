@@ -9,19 +9,19 @@ const obs = (over: Partial<Observation> = {}): Observation => ({ ...MET, ...over
 const d = (fields: FieldsOutcome, o: Observation[] | null, c = code(), committed = true, shape: CardShape = SHAPE) => decide({ committed, fields, code: c, shape, observations: o });
 
 describe("verdict: a vector of check results", () => {
-  test("pass: every check met, the contact found, the facts right", () => {
-    expect(d("all_right", [obs()])).toEqual({ verdict: "pass", checks: { c1: "met", c2: "met" }, contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model" });
+  test("an answer the model read is checked, never passed or failed as a whole: the vector and the count met", () => {
+    expect(d("all_right", [obs()])).toEqual({ verdict: "checked", checks: { c1: "met", c2: "met" }, met: 2, contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model" });
+    expect(d("all_right", [obs({ checks: { c1: "met", c2: "not_met" } })])).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1, reasons: [] });
+    expect(d("all_right", [obs({ checks: { c1: "unclear", c2: "not_met" } })])).toMatchObject({ verdict: "checked", met: 0 });
+    // a missing contact is shown, never a verdict
+    expect(d("all_right", [obs()], code({ contact: "none" }))).toMatchObject({ verdict: "checked", contact: false, met: 2 });
   });
-  test("partial: a check not met or unclear, or the contact missing; shown with the vector", () => {
-    expect(d("all_right", [obs({ checks: { c1: "met", c2: "not_met" } })])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" }, reasons: [] });
-    expect(d("all_right", [obs({ checks: { c1: "unclear", c2: "met" } })])).toMatchObject({ verdict: "partial", checks: { c1: "unclear", c2: "met" } });
-    expect(d("all_right", [obs()], code({ contact: "none" }))).toMatchObject({ verdict: "partial", contact: false, checks: { c1: "met", c2: "met" } });
-  });
-  test("a rule without a contact or hidden facts: those fields are absent, the checks decide", () => {
+  test("a rule without a contact or hidden facts: those fields are absent", () => {
     const shape = { checks: ["c1"] as const, contact: false, slots: 0 };
     expect(d("all_right", [obs({ checks: { c1: "met" } })], code({ contact: "none" }), true, { ...shape, checks: ["c1"] })).toEqual({
-      verdict: "pass",
+      verdict: "checked",
       checks: { c1: "met" },
+      met: 1,
       speaker: "the_person",
       reasons: [],
       mode: "model",
@@ -45,16 +45,16 @@ describe("verdict: a vector of check results", () => {
   test("an honest passer without the facts: can't verify, facts false", () => {
     expect(d("not_given", null)).toEqual({ verdict: "cant_verify", contact: true, facts: false, reasons: ["facts_not_given"], mode: "model" });
   });
-  test("no model answered: can't verify, checked by code only, never a pass", () => {
+  test("no model answered: can't verify, checked by code only, never a vector", () => {
     expect(d("all_right", null)).toEqual({ verdict: "cant_verify", contact: true, facts: true, reasons: ["code_only"], mode: "code-only" });
   });
-  test("repeats: each check by its majority, else unclear", () => {
+  test("three seeds: each check by its majority, else unclear", () => {
     const no2 = obs({ checks: { c1: "met", c2: "not_met" } });
-    expect(d("all_right", [obs(), obs(), no2]).verdict).toBe("pass");
-    expect(d("all_right", [obs(), no2, no2])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
-    expect(d("all_right", [obs(), no2, obs({ checks: { c1: "met", c2: "unclear" } })])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "unclear" } });
+    expect(d("all_right", [obs(), obs(), no2])).toMatchObject({ checks: { c1: "met", c2: "met" }, met: 2 });
+    expect(d("all_right", [obs(), no2, no2])).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1 });
+    expect(d("all_right", [obs(), no2, obs({ checks: { c1: "met", c2: "unclear" } })])).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "unclear" }, met: 1 });
     // two that disagree leave the check unclear
-    expect(d("all_right", [obs(), no2])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "unclear" } });
+    expect(d("all_right", [obs(), no2])).toMatchObject({ verdict: "checked", checks: { c1: "met", c2: "unclear" } });
   });
   test("combine: who speaks by majority else no claim, instructions only by majority", () => {
     const a = obs({ speaker: "the_person" });
@@ -76,7 +76,7 @@ describe("verdict: a vector of check results", () => {
 });
 
 describe("model failure", () => {
-  test("no valid observation is never a pass", () => {
+  test("no valid observation is never a vector", () => {
     expect(decide({ committed: true, fields: "all_right", code: code(), shape: SHAPE, observations: null, modelFailed: true })).toEqual({
       verdict: "cant_verify",
       contact: true,

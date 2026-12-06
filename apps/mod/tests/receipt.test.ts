@@ -60,7 +60,7 @@ describe("the model's receipt", () => {
     const giveHash = pad(toHex(1), { size: 32 });
     const fields = { h1: "Zhuldyz", h2: "41" };
     const card = (await eh.mod({ text: TEXT, fields, giveHash, hops: 0, seq: 1, copies: 1 })) as Card;
-    expect(card.verdict).toBe("pass");
+    expect(card.verdict).toBe("checked");
     expect("receipt" in card).toBe(false);
     const plain = engine.cardsPlain([card], eh);
     expect(paddedCards(plain)).not.toContain(LEAK);

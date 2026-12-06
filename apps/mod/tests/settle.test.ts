@@ -25,7 +25,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
   const env: GuardedGive = { v: 1, kind: "give", hand: { chainId: 84532, core: zeroHash.slice(0, 42) as Hex, handId: "7" }, giveLink: "x#y", text: "It is me", fields: { h1: "Barsik" }, salt: SALT, replyTo: newNostrKey().pub };
   let allCheckedCalls = 0;
   let sends = 0;
-  const card = { giveHash: GIVE, verdict: "pass" } as Card;
+  const card = { giveHash: GIVE, verdict: "checked" } as Card;
   const h = {
     chainId: 84532, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true },
     rule: { reveal: r.pub, slots: [{ id: "h1", value: "Barsik", variants: ["Барсик"] }] },
@@ -38,7 +38,7 @@ function fixture(state: string, safeGiveHash: Hex = GIVE, depth?: number) {
     keys,
     config: { relays: ["ws://127.0.0.1:9"], revealAfter: depth ?? "safe" },
     served: () => h,
-    engine: { firstPass: (cards: Card[]) => cards.find((c) => c.verdict === "pass") },
+    engine: { awardCard: (cards: Card[]) => cards.find((c) => c.verdict === "checked") },
     allChecked: async () => void allCheckedCalls++,
     chain: {
       hand: async () => ({ state }),

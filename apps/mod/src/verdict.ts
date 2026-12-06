@@ -1,5 +1,6 @@
 // The verdict is a pure function (READER §7.5): code decides the hidden facts and the contact, the
-// model reports each of the raiser's checks, and the card is a fixed vector of those results.
+// model reports each of the raiser's checks, and the card is a fixed vector of those results. Only
+// code's "no" (fail) and "nothing to say" (can't verify) are verdicts; the rest is the vector.
 import type { CardMode, CheckId, CheckState, Reason, Speaker, Verdict } from "./api.ts";
 import type { FieldsOutcome } from "./fields.ts";
 import { SPEAKERS, type CodeFacts, type Observation } from "./observe.ts";
@@ -25,6 +26,7 @@ export type DecideInput = {
 export type Decision = {
   verdict: Verdict;
   checks?: Partial<Record<CheckId, CheckState>>;
+  met?: number;
   contact?: boolean;
   facts?: boolean;
   speaker?: Speaker;
@@ -78,8 +80,8 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
   if (!o) return cant("code_only", "code-only");
   if (o.instructions_to_judge === "present") return cant("commands_mod");
   const checks = Object.fromEntries(x.shape.checks.map((id) => [id, o.checks[id] ?? "unclear"])) as Record<CheckId, CheckState>;
-  const all = x.shape.checks.every((id) => checks[id] === "met") && code.contact !== false;
-  return { verdict: all ? "pass" : "partial", checks, ...code, speaker: o.speaker, reasons: [], mode };
+  const met = x.shape.checks.filter((id) => checks[id] === "met").length;
+  return { verdict: "checked", checks, met, ...code, speaker: o.speaker, reasons: [], mode };
 }
 
 /** First rule that fires decides; the seeds are combined check by check (`combine`). */

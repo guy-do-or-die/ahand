@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { disclosureBits, DISCLOSURE_CAP_BITS } from "@ahand/sdk";
-import { cardsHash, cardsPlain, firstPass, makeCard, renderCard, type Card } from "../src/cards.ts";
+import { awardCard, awardsAs, cardsHash, cardsPlain, makeCard, renderCard, type Card } from "../src/cards.ts";
 import { assertCardSafe, checkCard, contentBits } from "../src/leak.ts";
 import { rankCards } from "../src/rank.ts";
 import type { CardShape, Decision } from "../src/verdict.ts";
@@ -8,8 +8,15 @@ import { GIVE, SHAPE } from "./fixture.ts";
 
 type Over = Partial<Omit<Decision, "verdict">>;
 const vec = (c1: string, c2: string) => ({ c1, c2 }) as Decision["checks"];
-const pass = (over: Over = {}): Decision => ({ verdict: "pass", checks: vec("met", "met"), contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model", ...over });
-const partial = (over: Over = {}): Decision => ({ ...pass(), verdict: "partial", checks: vec("met", "not_met"), ...over });
+/** A checked card's decision; the count met follows the checks. */
+const checked = (over: Over = {}): Decision => {
+  const d: Decision = { verdict: "checked", checks: vec("met", "met"), contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model", ...over };
+  return { ...d, met: Object.values(d.checks!).filter((x) => x === "met").length };
+};
+/** Every check met. */
+const pass = (over: Over = {}): Decision => checked(over);
+/** A check not met. */
+const partial = (over: Over = {}): Decision => checked({ checks: vec("met", "not_met"), ...over });
 const cant = (reason: Decision["reasons"][number]): Decision => ({ verdict: "cant_verify", contact: true, facts: reason !== "facts_not_given", reasons: [reason], mode: "model" });
 const fail = (reason: Decision["reasons"][number]): Decision => ({ verdict: "fail", reasons: [reason], mode: "model" });
 const card = (order: number, d: Decision, wrongGuessesBefore = 0): Card => makeCard({ giveHash: GIVE, decision: d, hops: 2, copies: 1, wrongGuessesBefore, order });
@@ -17,17 +24,17 @@ const card = (order: number, d: Decision, wrongGuessesBefore = 0): Card => makeC
 describe("cards", () => {
   test("keys in the Card type's order, checks by id", () => {
     const c = card(1, { ...pass(), checks: { c2: "met", c1: "met" } });
-    expect(Object.keys(c)).toEqual(["giveHash", "verdict", "checks", "contact", "facts", "speaker", "reasons", "hops", "copies", "wrongGuessesBefore", "order", "mode"]);
+    expect(Object.keys(c)).toEqual(["giveHash", "verdict", "checks", "met", "contact", "facts", "speaker", "reasons", "hops", "copies", "wrongGuessesBefore", "order", "mode"]);
     expect(Object.keys(c.checks!)).toEqual(["c1", "c2"]);
   });
   test("render from the table only", () => {
     const c = makeCard({ giveHash: GIVE, decision: partial(), hops: 2, copies: 3, wrongGuessesBefore: 12, order: 5 });
     expect(renderCard(c, "ru")).toBe(
-      "выполнены не все проверки · проверка 1 выполнена · проверка 2 не выполнена · контрольные вопросы: верно · есть контакт · говорит от себя · через 2 передающих · пришёл 5-м · до него 12 неверных догадок · копий: 3 · проверяли код и модель",
+      "проверен · выполнено проверок: 1 из 2 · проверка 1 выполнена · проверка 2 не выполнена · контрольные вопросы: верно · есть контакт · говорит от себя · через 2 передающих · пришёл 5-м · до него 12 неверных догадок · копий: 3 · проверяли код и модель",
     );
-    expect(renderCard(card(1, pass()))).toContain("passed · check 1 met · check 2 met");
+    expect(renderCard(card(1, pass()))).toContain("checked · 2 of 2 checks met · check 1 met · check 2 met");
   });
-  test("ranking: verdict, more checks met, the contact, who speaks, arrival", () => {
+  test("ranking: checked first, then more checks met, the contact, who speaks, arrival", () => {
     const cs = [
       card(1, fail("facts_wrong")),
       card(2, pass({ speaker: "named_relation" })),
@@ -41,7 +48,7 @@ describe("cards", () => {
     ];
     expect(rankCards(cs).map((c) => c.order)).toEqual([4, 2, 6, 7, 8, 9, 3, 5, 1]);
   });
-  test("the view: top pass and partial cards hashed, the rest counted, show-all on request", () => {
+  test("the view: top checked cards hashed, the rest counted, show-all on request", () => {
     const cs = [card(1, fail("facts_wrong")), card(2, pass()), card(3, cant("facts_not_given")), card(4, partial())];
     const v = cardsPlain(cs, { wrongGuesses: 1, mode: "model" });
     expect(v.cards.map((c) => c.order)).toEqual([2, 4]);
@@ -59,13 +66,14 @@ describe("cards", () => {
 });
 
 describe("the award's choice", () => {
-  test("the earliest pass, never a partial or can't verify, whatever ranks first", () => {
-    const cs = [card(1, partial({ checks: vec("met", "met"), contact: false })), card(2, cant("commands_mod")), card(3, pass({ speaker: "unnamed_source" })), card(4, pass())];
+  test("the earliest card with every check met, never one with fewer or a can't verify, whatever ranks first", () => {
+    const cs = [card(1, pass({ contact: false })), card(2, cant("commands_mod")), card(3, pass({ speaker: "unnamed_source" })), card(4, pass())];
     expect(rankCards(cs)[0]!.order).toBe(4);
-    expect(firstPass(cs)?.order).toBe(3);
+    expect(awardCard(cs)?.order).toBe(3);
   });
-  test("no pass, no award", () => {
-    expect(firstPass([card(1, partial()), card(2, cant("code_only"))])).toBeUndefined();
+  test("one check not met or unclear, or the contact missing, and the card is shown but not awarded", () => {
+    expect(awardCard([card(1, partial()), card(2, partial({ checks: vec("unclear", "met") })), card(3, pass({ contact: false })), card(4, cant("code_only"))])).toBeUndefined();
+    expect(awardsAs(card(1, pass()))).toBe(true);
   });
 });
 
@@ -93,9 +101,14 @@ describe("L4 self-check", () => {
     const shape: CardShape = { checks: ["c1", "c2"], contact: false, slots: 0 };
     expect(checkCard(good, undefined, shape)).toEqual(expect.arrayContaining(["contact-rule", "facts-rule"]));
   });
-  test("a pass is all met, with the contact and the facts; a shown card has no reason, a can't verify one", () => {
-    expect(checkCard({ ...good, checks: { c1: "met", c2: "unclear" } })).toContain("checks-verdict");
-    expect(checkCard({ ...good, contact: false })).toContain("pass-short");
+  test("the count met is the vector's; a checked card has right facts and no reason, a can't verify one", () => {
+    expect(checkCard({ ...good, checks: { c1: "met", c2: "unclear" } })).toContain("met");
+    expect(checkCard({ ...good, met: 5 })).toContain("met");
+    const { met: _m, ...noMet } = good;
+    expect(checkCard(noMet as Card)).toContain("met");
+    expect(checkCard({ ...card(1, cant("commands_mod")), met: 0 } as Card)).toContain("met");
+    expect(checkCard({ ...good, facts: false })).toContain("facts-verdict");
+    expect(checkCard({ ...good, contact: false })).toEqual([]);
     expect(checkCard({ ...good, reasons: ["code_only"] })).toContain("reasons-verdict");
     expect(checkCard({ ...card(1, cant("commands_mod")), reasons: [] })).toContain("reasons-verdict");
     expect(checkCard({ ...card(1, cant("commands_mod")), speaker: "the_person" })).toContain("speaker");
@@ -130,7 +143,7 @@ describe("L3: what a card can disclose, counted", () => {
   });
   test("the vector is all of it: one check, no contact, no facts is 3 × 4 cards and a few reasons", () => {
     const c = contentBits({ checks: ["c1"], contact: false, slots: 0 });
-    // 12 vectors (pass and partial); can't verify: commands, model split, code only; fail: no commit
+    // 12 vectors (checked); can't verify: commands, model split, code only; fail: no commit
     // (without hidden facts every answer has them "right", so instructions are never a fail)
     expect(c.outcomes).toBe(12 + 3 + 1);
   });

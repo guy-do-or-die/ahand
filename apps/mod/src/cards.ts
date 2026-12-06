@@ -2,7 +2,7 @@
 // Nothing here takes the answer's text: the renderer has no path to it.
 import { keccak256, toBytes, type Hex } from "viem";
 import type { Card, CardMode, CardsPlain, CheckId, Consent } from "./api.ts";
-import { CHECK_WORDS, CONSENT_WORDS, CONTACT_WORDS, COUNTER_WORDS, FACTS_WORDS, MODE_WORDS, REASON_WORDS, SPEAKER_WORDS, VERDICT_WORDS } from "./phrases.ts";
+import { CHECK_WORDS, CONSENT_WORDS, CONTACT_WORDS, COUNTER_WORDS, FACTS_WORDS, MET_WORDS, MODE_WORDS, REASON_WORDS, SPEAKER_WORDS, VERDICT_WORDS } from "./phrases.ts";
 import { assertCardSafe } from "./leak.ts";
 import { rankCards } from "./rank.ts";
 import type { Decision } from "./verdict.ts";
@@ -28,6 +28,7 @@ export function makeCard(x: CardInput): Card {
     giveHash: x.giveHash,
     verdict: d.verdict,
     ...(d.checks ? { checks: Object.fromEntries((Object.keys(d.checks) as CheckId[]).sort(byId).map((id) => [id, d.checks![id]])) } : {}),
+    ...(d.met !== undefined ? { met: d.met } : {}),
     ...(d.contact !== undefined ? { contact: d.contact } : {}),
     ...(d.facts !== undefined ? { facts: d.facts } : {}),
     ...(d.speaker ? { speaker: d.speaker } : {}),
@@ -47,21 +48,21 @@ export function cardsHash(cards: readonly Card[]): Hex {
 }
 
 function makeCardOrdered(c: Card): Card {
-  const { checks, contact, facts, speaker } = c;
-  return makeCard({ ...c, decision: { verdict: c.verdict, ...(checks ? { checks } : {}), ...(contact !== undefined ? { contact } : {}), ...(facts !== undefined ? { facts } : {}), ...(speaker ? { speaker } : {}), reasons: c.reasons, mode: c.mode } });
+  const { checks, met, contact, facts, speaker } = c;
+  return makeCard({ ...c, decision: { verdict: c.verdict, ...(checks ? { checks } : {}), ...(met !== undefined ? { met } : {}), ...(contact !== undefined ? { contact } : {}), ...(facts !== undefined ? { facts } : {}), ...(speaker ? { speaker } : {}), reasons: c.reasons, mode: c.mode } });
 }
 
 export const TOP = 3;
 
 /**
- * What the cards body opens to: the top pass and partial cards (hashed), counts, and "show all"
+ * What the cards body opens to: the top checked cards (hashed), counts, and "show all"
  * can't-verify cards outside the hash. Every card shown passes the L4 check again; a violation
  * throws E_CARD_LEAK.
  */
 export function cardsPlain(all: readonly Card[], o: { wrongGuesses: number; mode: CardMode; showAll?: boolean; top?: number }): CardsPlain {
   const ranked = rankCards(all);
   for (const c of ranked) if (c.verdict !== "fail") assertCardSafe(c);
-  const top = ranked.filter((c) => c.verdict === "pass" || c.verdict === "partial").slice(0, o.top ?? TOP);
+  const top = ranked.filter((c) => c.verdict === "checked").slice(0, o.top ?? TOP);
   const cant = ranked.filter((c) => c.verdict === "cant_verify");
   return {
     cards: top,
@@ -74,11 +75,12 @@ export function cardsPlain(all: readonly Card[], o: { wrongGuesses: number; mode
   };
 }
 
-/** One line for the screen, from the phrase table only: "passed · check 1 met · …". */
+/** One line for the screen, from the phrase table only: "checked · 2 of 3 checks met · check 1 met · …". */
 export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
   const n = (k: keyof typeof COUNTER_WORDS, v: number) => COUNTER_WORDS[k][lang].replace("{n}", String(v));
   const parts = [
     VERDICT_WORDS[c.verdict][lang],
+    ...(c.met !== undefined ? [MET_WORDS.met[lang].replace("{n}", String(c.met)).replace("{m}", String(Object.keys(c.checks ?? {}).length))] : []),
     ...(Object.entries(c.checks ?? {}) as [CheckId, keyof typeof CHECK_WORDS][]).map(([id, state]) => CHECK_WORDS[state][lang].replace("{n}", id.slice(1))),
     ...(c.facts !== undefined ? [FACTS_WORDS[String(c.facts) as "true" | "false"][lang]] : []),
     ...(c.contact !== undefined ? [CONTACT_WORDS[String(c.contact) as "true" | "false"][lang]] : []),
@@ -95,19 +97,31 @@ export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
 }
 
 /**
- * Five or more wrong answers before the earliest pass and K awards nothing at the deadline: a pass
- * that came after so many guesses may be a guess too. Wrong answers after it change nothing.
+ * Five or more wrong answers before the card the award would pay and K awards nothing at the
+ * deadline: an answer that came after so many guesses may be a guess too. Wrong answers after it
+ * change nothing.
  */
 export const AWARD_WRONG_BEFORE = 5;
 
 /**
- * The card K may award at the deadline: the earliest pass (every check met) by order of arrival,
- * never a partial or can't-verify card. How many checks were met and who speaks order the cards the
- * raiser sees (rank.ts), never the award: a second knower who writes "it is me" does not take it
- * from the first.
+ * Whether the award at the deadline may pay this card: a checked card with every check met by the
+ * majority of the model's reads, and the contact if the rule asks one. The award pays without a
+ * human, so it stays conservative where the ranking does not.
  */
-export function firstPass(cards: readonly Card[]): Card | undefined {
+export function awardsAs(c: Card): boolean {
+  if (c.verdict !== "checked" || !c.checks) return false;
+  const states = Object.values(c.checks);
+  return states.length > 0 && states.every((s) => s === "met") && c.contact !== false && c.facts !== false;
+}
+
+/**
+ * The card K may award at the deadline: the earliest card `awardsAs` takes, by order of arrival,
+ * never one with fewer checks met or a can't-verify card. How many checks were met and who speaks
+ * order the cards the raiser sees (rank.ts), never the award: a second knower who writes "it is me"
+ * does not take it from the first.
+ */
+export function awardCard(cards: readonly Card[]): Card | undefined {
   let first: Card | undefined;
-  for (const c of cards) if (c.verdict === "pass" && (!first || c.order < first.order)) first = c;
+  for (const c of cards) if (awardsAs(c) && (!first || c.order < first.order)) first = c;
   return first;
 }

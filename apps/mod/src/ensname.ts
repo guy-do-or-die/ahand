@@ -79,16 +79,17 @@ export class PersonCheck {
 
 /**
  * The card with its consent, keys in the Card type's order (cardsHash depends on it). A consent
- * that does not hold turns a pass into a fail: an impostor is never the answer the mod awards.
+ * that does not hold turns a checked card into a fail: an impostor is never the answer the mod awards.
  */
 export function withConsent(card: Card, consent: Consent | undefined): Card {
   if (!consent) return card;
-  const { giveHash, verdict, checks, contact, facts, speaker, reasons, hops, copies, wrongGuessesBefore, order, mode } = card;
+  const { giveHash, verdict, checks, met, contact, facts, speaker, reasons, hops, copies, wrongGuessesBefore, order, mode } = card;
   return {
     giveHash,
-    // an impostor's pass or partial card is a fail: the person the rule names did not sign it
-    verdict: consent === "mismatch" && (verdict === "pass" || verdict === "partial") ? "fail" : verdict,
+    // an impostor's checked card is a fail: the person the rule names did not sign it
+    verdict: consent === "mismatch" && verdict === "checked" ? "fail" : verdict,
     ...(checks ? { checks } : {}),
+    ...(met !== undefined ? { met } : {}),
     ...(contact !== undefined ? { contact } : {}),
     ...(facts !== undefined ? { facts } : {}),
     ...(speaker ? { speaker } : {}),
