@@ -307,7 +307,7 @@ describe("deploy", () => {
     const known = new Set<string>([
       ...own.flatMap((record) => [record.core, record.factory, record.tip ?? zeroAddress]),
       // Signals with its owner, and the guard factory with its implementation, as their records name them.
-      ...companions.flatMap((record) => [record.signals, record.owner, record.factory, record.impl].filter(Boolean)),
+      ...companions.flatMap((record) => [record.signals, record.owner, record.factory, record.impl, record.implementation].filter(Boolean)),
       // The mod's J_id, as the public build pins it.
       site.guard?.pinned?.jId ?? zeroAddress,
       ...histories.flatMap((h) => h.replaced.flatMap((entry: { address: string; deployer: string | null }) => [entry.address, entry.deployer ?? zeroAddress])),
