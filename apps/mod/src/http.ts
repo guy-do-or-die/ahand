@@ -29,6 +29,7 @@ import type {
   SuggestError,
   SuggestRequest,
 } from "./api.ts";
+import { CARDS_PLAIN_BYTES } from "./cards.ts";
 import { award, pick } from "./award.ts";
 import { mine } from "./mine.ts";
 import { signed } from "./keys.ts";
@@ -220,10 +221,7 @@ async function hand(mod: Mod, req: Request, chainId: number, handId: bigint): Pr
   return ok(mod, req, out);
 }
 
-/** The plaintext of every cards body is padded to this many bytes, so its length says nothing (REVIEW-1 #1/#15). */
-export const CARDS_PLAIN_BYTES = 16_384;
-/** The most can't-verify cards shown behind "show all"; the count stays exact. */
-export const MAX_CANT_VERIFY_CARDS = 24;
+export { CARDS_PLAIN_BYTES };
 /** How far a NIP-98 token's time may be from this machine's. */
 const AUTH_SKEW_SECONDS = 120;
 const HTTP_AUTH_KIND = 27235;
@@ -263,14 +261,9 @@ export function authorizedBy(req: Request, pub: Hex, path: string): boolean {
   }
 }
 
-/** The cards' JSON, the "show all" list capped, padded with trailing spaces (JSON.parse ignores them) to a fixed size. */
+/** The cards' JSON (cardsPlain already fits it in the budget), padded with trailing spaces (JSON.parse ignores them) to a fixed size. */
 export function paddedCards(plain: CardsPlain): string {
-  const capped: CardsPlain = { ...plain, ...(plain.cantVerifyCards ? { cantVerifyCards: plain.cantVerifyCards.slice(0, MAX_CANT_VERIFY_CARDS) } : {}) };
-  let text = JSON.stringify(capped);
-  while (Buffer.byteLength(text) > CARDS_PLAIN_BYTES && capped.cantVerifyCards?.length) {
-    capped.cantVerifyCards = capped.cantVerifyCards.slice(0, -1);
-    text = JSON.stringify(capped);
-  }
+  const text = JSON.stringify(plain);
   return text + " ".repeat(Math.max(0, CARDS_PLAIN_BYTES - Buffer.byteLength(text)));
 }
 

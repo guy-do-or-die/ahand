@@ -52,27 +52,29 @@ function makeCardOrdered(c: Card): Card {
   return makeCard({ ...c, decision: { verdict: c.verdict, ...(checks ? { checks } : {}), ...(met !== undefined ? { met } : {}), ...(contact !== undefined ? { contact } : {}), ...(facts !== undefined ? { facts } : {}), ...(speaker ? { speaker } : {}), reasons: c.reasons, mode: c.mode } });
 }
 
-export const TOP = 3;
+/** The plaintext of every cards body is padded to this many bytes, so its length says nothing (REVIEW-1 #1/#15). */
+export const CARDS_PLAIN_BYTES = 16_384;
+/** The most cards one body lists; the counts stay exact and `more` says how many were left out. */
+export const MAX_CARDS = 32;
+
+const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
 /**
- * What the cards body opens to: the top checked cards (hashed), counts, and "show all"
- * can't-verify cards outside the hash. Every card shown passes the L4 check again; a violation
- * throws E_CARD_LEAK.
+ * What the cards body opens to: every held answer's card in one list, as the raiser sees them in
+ * plain aHand, with the mod's marks and its order (rank.ts: checked first, then can't verify, then
+ * fail by arrival). The list is capped at `max` cards and at what fits in `bytes`; `more` counts
+ * the cards left out. `cardsHash` is over the list as sent, so a Pick over it may name any card in
+ * it. Every card passes the L4 check again, a fail too; a violation throws E_CARD_LEAK.
  */
-export function cardsPlain(all: readonly Card[], o: { wrongGuesses: number; mode: CardMode; showAll?: boolean; top?: number }): CardsPlain {
+export function cardsPlain(all: readonly Card[], o: { wrongGuesses: number; mode: CardMode; max?: number; bytes?: number }): CardsPlain {
   const ranked = rankCards(all);
-  for (const c of ranked) if (c.verdict !== "fail") assertCardSafe(c);
-  const top = ranked.filter((c) => c.verdict === "checked").slice(0, o.top ?? TOP);
-  const cant = ranked.filter((c) => c.verdict === "cant_verify");
-  return {
-    cards: top,
-    failed: all.filter((c) => c.verdict === "fail").length,
-    cantVerify: cant.length,
-    wrongGuesses: o.wrongGuesses,
-    cardsHash: cardsHash(top),
-    mode: o.mode,
-    ...(o.showAll ? { cantVerifyCards: cant } : {}),
-  };
+  for (const c of ranked) assertCardSafe(c);
+  const failed = ranked.filter((c) => c.verdict === "fail").length;
+  const cantVerify = ranked.filter((c) => c.verdict === "cant_verify").length;
+  const plainOf = (cards: Card[]): CardsPlain => ({ cards, failed, cantVerify, more: ranked.length - cards.length, wrongGuesses: o.wrongGuesses, cardsHash: cardsHash(cards), mode: o.mode });
+  let plain = plainOf(ranked.slice(0, o.max ?? MAX_CARDS));
+  while (plain.cards.length > 0 && byteLength(JSON.stringify(plain)) > (o.bytes ?? CARDS_PLAIN_BYTES)) plain = plainOf(plain.cards.slice(0, -1));
+  return plain;
 }
 
 /** One line for the screen, from the phrase table only: "checked · 2 of 3 checks met · check 1 met · …". */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { disclosureBits, DISCLOSURE_CAP_BITS } from "@ahand/sdk";
-import { awardCard, awardsAs, cardsHash, conflictingIdentity, cardsPlain, makeCard, renderCard, type Card } from "../src/cards.ts";
+import { awardCard, awardsAs, cardsHash, conflictingIdentity, cardsPlain, makeCard, MAX_CARDS, renderCard, type Card } from "../src/cards.ts";
 import { assertCardSafe, checkCard, contentBits } from "../src/leak.ts";
 import { rankCards } from "../src/rank.ts";
 import type { CardShape, Decision } from "../src/verdict.ts";
@@ -48,20 +48,42 @@ describe("cards", () => {
     ];
     expect(rankCards(cs).map((c) => c.order)).toEqual([4, 2, 6, 7, 8, 9, 3, 5, 1]);
   });
-  test("the view: top checked cards hashed, the rest counted, show-all on request", () => {
-    const cs = [card(1, fail("facts_wrong")), card(2, pass()), card(3, cant("facts_not_given")), card(4, partial())];
+  test("the view: every card in one ranked list, hashed as sent, the counts kept", () => {
+    const cs = [card(1, fail("facts_wrong")), card(2, pass()), card(3, cant("facts_not_given")), card(4, partial()), card(5, fail("no_commit"))];
     const v = cardsPlain(cs, { wrongGuesses: 1, mode: "model" });
-    expect(v.cards.map((c) => c.order)).toEqual([2, 4]);
-    expect([v.failed, v.cantVerify]).toEqual([1, 1]);
+    expect(v.cards.map((c) => [c.order, c.verdict])).toEqual([[2, "checked"], [4, "checked"], [3, "cant_verify"], [1, "fail"], [5, "fail"]]);
+    expect([v.failed, v.cantVerify, v.more, v.wrongGuesses]).toEqual([2, 1, 0, 1]);
     expect(v.cardsHash).toBe(cardsHash(v.cards));
     expect(v.cantVerifyCards).toBeUndefined();
-    expect(cardsPlain(cs, { wrongGuesses: 1, mode: "model", showAll: true }).cantVerifyCards?.map((c) => c.order)).toEqual([3]);
   });
-  test("a new can't-verify or fail does not change the hash of the top (H7)", () => {
+  test("a failed answer is in the list with its reason and nothing of the answer", () => {
+    const v = cardsPlain([card(1, fail("facts_wrong")), card(2, { ...fail("facts_partial"), facts: false })], { wrongGuesses: 1, mode: "model" });
+    expect(v.cards.map((c) => [c.verdict, c.reasons])).toEqual([["fail", ["facts_wrong"]], ["fail", ["facts_partial"]]]);
+    for (const c of v.cards) expect(checkCard(c, { text: "It is me, Martina. The flat is 47, call +55 11 5555 1234", fields: { h1: "Bandit", h2: "47" } })).toEqual([]);
+    expect(JSON.stringify(v)).not.toMatch(/bandit|martina|5555/i);
+  });
+  test("a card that would leak stops the whole list, a fail too", () => {
+    const bad = { ...card(1, fail("facts_wrong")), reasons: ["bandit"] } as unknown as Card;
+    expect(() => cardsPlain([card(2, pass()), bad], { wrongGuesses: 0, mode: "model" })).toThrow(/E_CARD_LEAK/);
+  });
+  test("capped by count and by bytes: the best cards stay, `more` counts the rest, the hash is the list's", () => {
+    const cs = Array.from({ length: 50 }, (_, i) => card(i + 1, i % 3 === 0 ? fail("facts_wrong") : i % 3 === 1 ? cant("commands_mod") : pass()));
+    const v = cardsPlain(cs, { wrongGuesses: 0, mode: "model" });
+    expect(v.cards.length).toBe(MAX_CARDS);
+    expect(v.more).toBe(50 - MAX_CARDS);
+    expect(v.cards.map((c) => c.order)).toEqual(rankCards(cs).slice(0, MAX_CARDS).map((c) => c.order));
+    expect(v.cardsHash).toBe(cardsHash(v.cards));
+    expect([v.failed, v.cantVerify]).toEqual([17, 17]);
+    const small = cardsPlain(cs, { wrongGuesses: 0, mode: "model", bytes: 2_000 });
+    expect(new TextEncoder().encode(JSON.stringify(small)).length).toBeLessThanOrEqual(2_000);
+    expect(small.cards.length + small.more!).toBe(50);
+    expect(small.cards.length).toBeGreaterThan(0);
+    expect(small.cardsHash).toBe(cardsHash(small.cards));
+  });
+  test("a new answer of any verdict changes the hash: every hash published stays accepted (H7)", () => {
     const cs = [card(2, pass())];
     const h = cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cardsHash;
-    const more = [...cs, card(9, cant("facts_not_given")), card(10, fail("facts_wrong"))];
-    expect(cardsPlain(more, { wrongGuesses: 1, mode: "model" }).cardsHash).toBe(h);
+    for (const more of [card(9, cant("facts_not_given")), card(10, fail("facts_wrong"))]) expect(cardsPlain([...cs, more], { wrongGuesses: 1, mode: "model" }).cardsHash).not.toBe(h);
   });
 });
 

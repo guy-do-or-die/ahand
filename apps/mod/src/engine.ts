@@ -71,7 +71,7 @@ export interface Engine {
   exactKey(text: string, fields: HiddenFields): string;
   /** `seeksPerson`: as the rule's acceptance recorded it (RuleResult); without it, the raiser's mark alone. */
   newHand(o: { rule: Rule; handId: bigint; rewardUsd: number; seeksPerson?: boolean }): EngineHand;
-  /** Top cards, counts and cardsHash (api.ts); throws if a card would leak (L4). */
+  /** Every card in one ranked list, counts and cardsHash (api.ts); throws if a card would leak (L4). */
   cardsPlain(cards: readonly Card[], hand: EngineHand): CardsPlain;
   /** The card `award` may pay: the earliest with every check met (cards.ts `awardCard`). */
   awardCard(cards: readonly Card[]): Card | undefined;
@@ -155,7 +155,7 @@ export function coreEngine(o: {
         forget: (giveHash) => j.forget(giveHash),
       };
     },
-    cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode(), showAll: true }),
+    cardsPlain: (cards, hand) => cardsPlain(cards, { wrongGuesses: hand.wrongGuesses(), mode: hand.mode() }),
     awardCard: (cards) => awardCard(cards),
     suggest: (question, client, now) => suggestChecks({ question, client, now, transport: o.transport, model, limits, extra }),
     async pregate(ruleText, client, now) {

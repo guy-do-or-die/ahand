@@ -506,23 +506,28 @@ export interface Card {
 }
 
 /**
- * What CardsBody.sealed opens to. `cards` are the top three checked cards, best first (rank.ts:
- * more checks met, then a contact code found, then who speaks, then arrival). `cardsHash` =
+ * What CardsBody.sealed opens to. `cards` is every held answer's card in one list, as in plain
+ * aHand the raiser sees every answer: the mod adds its marks and its order (rank.ts: checked cards
+ * first, by the named person's consent, more checks met, a contact code found, who speaks, then
+ * arrival; then can't verify, then fail, each by arrival). The list is capped (cards.ts
+ * `MAX_CARDS` and the body's byte budget); `more` counts the cards left out. `cardsHash` =
  * keccak256 of the UTF-8 of `JSON.stringify(cards)` with each card's keys in the order of the
- * `Card` type. The asker signs the cardsHash given here; the mod accepts any cardsHash it
- * ever published for the Hand, so a page need not re-hash.
+ * `Card` type, over the list as sent. The asker signs the cardsHash given here and may thank any
+ * card in it; the mod accepts any cardsHash it ever published for the Hand, so a page need not re-hash.
  */
 export interface CardsPlain {
   cards: Card[];
-  /** "N more did not pass": the fail cards. */
+  /** The fail cards among every held answer. */
   failed: number;
-  /** "M cannot be checked": shown as a count with "show all". */
+  /** The can't verify cards among every held answer. */
   cantVerify: number;
+  /** Cards held but left out of `cards` by the cap. Absent in bodies from before the one list. */
+  more?: number;
   /** Answers with a hidden fact wrong so far. */
   wrongGuesses: number;
   cardsHash: Hex;
   mode: CardMode;
-  /** The cards behind "show all", by order of arrival; outside cardsHash. */
+  /** Bodies from before the one list only: can't verify cards outside cardsHash. Not sent now. */
   cantVerifyCards?: Card[];
 }
 

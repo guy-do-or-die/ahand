@@ -790,8 +790,9 @@ export function cardLine(card: Card): string {
 async function showCards(state: HandState): Promise<CardsPlain> {
   const plain = await cardsOf(state);
   for (const card of plain.cards) say(cardLine(card));
+  // a body from before the one list kept can't-verify cards apart
   for (const card of plain.cantVerifyCards ?? []) say(cardLine(card));
-  say(`${plain.failed} more did not pass, ${plain.cantVerify} cannot be checked, ${plain.wrongGuesses} wrong guesses; cardsHash ${plain.cardsHash}`);
+  say(`${plain.failed} did not pass, ${plain.cantVerify} cannot be checked, ${plain.wrongGuesses} wrong guesses${plain.more ? `, ${plain.more} more not listed` : ""}; cardsHash ${plain.cardsHash}`);
   return plain;
 }
 

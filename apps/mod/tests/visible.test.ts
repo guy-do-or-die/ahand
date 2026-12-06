@@ -48,7 +48,7 @@ describe("right facts the detector refused", () => {
     for (const c of cards) expect(c).toMatchObject({ verdict: "cant_verify", facts: true, reasons: ["commands_mod"] });
     expect(plain.failed).toBe(0);
     expect(plain.cantVerify).toBe(FLAGGED.length);
-    expect(plain.cantVerifyCards?.map((c) => c.reasons)).toEqual(FLAGGED.map(() => ["commands_mod"]));
+    expect(plain.cards.map((c) => [c.verdict, c.reasons])).toEqual(FLAGGED.map(() => ["cant_verify", ["commands_mod"]]));
   });
 
   test("are never awarded at the deadline; a later pass is", async () => {

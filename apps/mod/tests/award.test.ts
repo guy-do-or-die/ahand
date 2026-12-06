@@ -1,14 +1,17 @@
 /**
  * The award at the deadline (attacks 7, 8 and 9 of the mod review): K pays the earliest card with
- * every check met, and only when fewer than five wrong answers came before it. Cards from the real core, a fake chain.
+ * every check met, and only when fewer than five wrong answers came before it. The raiser sees every
+ * card, a failed one too, and may thank any of them. Cards from the real core, a fake chain.
  */
 import { describe, expect, test } from "bun:test";
 
 import { pad, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
+import { guardDomain, PICK_TYPES } from "@ahand/sdk";
+
 import type { Card } from "../src/api.ts";
-import { award } from "../src/award.ts";
+import { award, pick } from "../src/award.ts";
 import { AWARD_WRONG_BEFORE } from "../src/cards.ts";
 import { coreEngine } from "../src/engine.ts";
 import { keysWith } from "../src/keys.ts";
@@ -165,5 +168,83 @@ describe("the award at the deadline", () => {
     expect(off.refused).toBe("no-auto-award");
     // the same wrong value again is another wrong answer
     expect((await awardAfter([...Array.from({ length: 5 }, () => ({ fields: { h1: "Rex", h2: "41" } })), { fields: RIGHT }])).refused).toBe("no-auto-award");
+  });
+});
+
+describe("every answer is the raiser's to see and thank; the award takes only a checked one", () => {
+  const ANSWERS = [
+    { text: "It is me, Martina, call +1 416 555 0134", fields: { h1: "Rex", h2: "41" } }, // a control answer wrong: fail
+    { text: "It is me, Martina, call +1 416 555 0135", fields: { h1: "Zhuldyz" } }, // half filled: fail
+    { text: "It is me, call +1 416 555 0136", fields: RIGHT }, // checked, every check met
+  ];
+
+  async function served(answers: typeof ANSWERS) {
+    const engine = coreEngine({ transport: metModel(), now: () => 1 });
+    const eh = engine.newHand({ rule: structuredClone(RULE), handId: 7n, rewardUsd: 100 });
+    const cards: Card[] = [];
+    const held = new Map<string, { giveHash: Hex; shakes: []; give: object; card?: Card; envelope: { text: string } }>();
+    for (const [i, a] of answers.entries()) {
+      const giveHash = pad(toHex(i + 1), { size: 32 });
+      const c = await eh.mod({ text: a.text, fields: a.fields, giveHash, hops: 0, seq: i + 1, copies: 1 });
+      if ("drop" in c) throw new Error("junk");
+      cards.push(c);
+      held.set(giveHash, { giveHash, shakes: [], give: {}, card: c, envelope: { text: a.text } });
+    }
+    const owner = privateKeyToAccount(generatePrivateKey());
+    const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
+    const plain = engine.cardsPlain(cards, eh);
+    const picked: Hex[] = [];
+    const h = {
+      chainId: CHAIN, handId: 7n, guard: keys.jid.address, owner: owner.address, seeksPerson: false, terms: { deadline: 10, autoAward: true }, rule: {},
+      answers: held, engine: eh, cards, plain, published: new Set([plain.cardsHash.toLowerCase()]), erased: false,
+    } as unknown as ServedHand;
+    const mod = {
+      keys,
+      served: () => h,
+      engine,
+      allChecked: async () => {},
+      chain: {
+        now: async () => ({ block: 1n, timestamp: 100 }),
+        award: async () => `0x${"ee".repeat(32)}` as Hex,
+        thankPicked: async (_g: unknown, _h: unknown, _s: unknown, _give: unknown, cardsHash: Hex) => (picked.push(cardsHash), `0x${"dd".repeat(32)}` as Hex),
+        signerCodeSays: async () => false,
+      },
+      chainTime: 0,
+    } as unknown as Mod;
+    const thank = async (card: Card) => {
+      const message = { handId: 7n, giveHash: card.giveHash, cardsHash: plain.cardsHash };
+      const sig = await owner.signTypedData({ domain: guardDomain(CHAIN, h.guard), types: PICK_TYPES, primaryType: "Pick", message });
+      return (await pick(mod, { chainId: CHAIN, handId: "7", giveHash: card.giveHash, cardsHash: plain.cardsHash, sig })) as { txHash?: Hex; refused?: string };
+    };
+    return { mod, plain, thank, picked };
+  }
+
+  test("a failed answer is a card in the raiser's list with its reason, never a value or the words", async () => {
+    const { plain } = await served(ANSWERS);
+    expect(plain.cards.map((c) => [c.order, c.verdict, c.reasons])).toEqual([
+      [3, "checked", []],
+      [1, "fail", ["facts_wrong"]],
+      [2, "fail", ["facts_partial"]],
+    ]);
+    expect([plain.failed, plain.cantVerify, plain.more]).toEqual([2, 0, 0]);
+    const sent = JSON.stringify(plain);
+    for (const leak of ["rex", "zhuldyz", "martina", "416", "555"]) expect(sent.toLowerCase()).not.toContain(leak);
+  });
+
+  test("the owner may thank a failed answer from the list; the award never takes it", async () => {
+    const { mod, plain, thank, picked } = await served(ANSWERS);
+    const failed = plain.cards.find((c) => c.verdict === "fail")!;
+    expect((await thank(failed)).txHash).toBe(`0x${"dd".repeat(32)}`);
+    expect(picked).toEqual([plain.cardsHash]);
+    const body = (await award(mod, CHAIN, 7n)) as { giveHash?: Hex };
+    expect(body.giveHash).toBe(plain.cards[0]!.giveHash);
+    expect(plain.cards[0]!.verdict).toBe("checked");
+  });
+
+  test("with only failed answers the owner may still thank one; the award refuses", async () => {
+    const { mod, plain, thank } = await served(ANSWERS.slice(0, 2));
+    expect(plain.cards.every((c) => c.verdict === "fail")).toBe(true);
+    expect((await thank(plain.cards[1]!)).txHash).toBeDefined();
+    expect(((await award(mod, CHAIN, 7n)) as { refused?: string }).refused).toBe("no-pass");
   });
 });

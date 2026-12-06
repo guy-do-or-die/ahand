@@ -110,7 +110,7 @@ describe("cards for the service", () => {
   test("awardCard: the earliest with every check met, whoever speaks; the shown order still puts the person first", () => {
     const cs = [mk(4, pass("the_person")), mk(3, pass("named_relation")), mk(5, pass("the_person")), mk(1, failed)];
     expect(awardCard(cs)?.order).toBe(3);
-    expect(cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cards.map((c) => c.order)).toEqual([4, 5, 3]);
+    expect(cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cards.map((c) => c.order)).toEqual([4, 5, 3, 1]);
     expect(awardCard([mk(1, failed)])).toBeUndefined();
     // every check met by the model, but no hidden fact code checked: never paid without a human
     const { facts: _f, ...noFacts } = pass("the_person");

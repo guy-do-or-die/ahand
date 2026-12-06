@@ -451,7 +451,7 @@ export class Mod {
     await h.judging;
   }
 
-  /** Recomputes the top cards and remembers their hash as published. */
+  /** Recomputes the one list of cards and remembers its hash as published. */
   refreshCards(h: ServedHand): void {
     const cards = [...h.answers.values()].map((a) => a.card).filter((c): c is Card => !!c);
     h.cards = cards;
