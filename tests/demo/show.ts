@@ -98,8 +98,9 @@ try {
     ...(theme ? { DEMO_THEME: theme } : {}),
     STAND_SLOT: String(slot),
     ...(isModel ? { DEMO_MODEL: "simple" } : {}),
-    // The stand's mod, which the scenario starts (world.ts modUp), runs the real model.
-    ...(real ? { STAND_MODEL: "aci" } : {}),
+    // The stand's mod, which the scenario starts (world.ts modUp), runs the model the flag names,
+    // whatever STAND_MODEL this shell holds: the video's name says only the flag.
+    STAND_MODEL: real ? "aci" : "stub",
     ...(record ? { DEMO_HEADLESS: "1", DEMO_VIDEO: "1" } : {}),
     ...(value("--speed") ? { DEMO_SPEED: value("--speed")! } : {}),
     ...(flag("--paused") ? { DEMO_PAUSED: "1" } : {}),
