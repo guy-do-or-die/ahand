@@ -108,7 +108,10 @@ async function attest(mod: Mod, req: Request, url: URL): Promise<Response> {
   }
 }
 
-/** POST /v1/rules: the asker's rule, sealed to N; checked against the chain and the Hand's description. */
+/**
+ * POST /v1/rules: the raiser's rule, sealed to N; checked against the chain and the Hand's
+ * description, then by code (rule.ts) and by the probe gate (gate.ts), which names the gate that ran.
+ */
 async function rules(mod: Mod, req: Request): Promise<Response> {
   const r = await body<RulesRequest>(req);
   if (!r || r.chainId !== mod.config.chain.chainId || typeof r.handId !== "string" || !DECIMAL.test(r.handId)) return bad(req);
@@ -118,7 +121,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   const done = (value: RulesBody) => ok(mod, req, value);
 
   const existing = mod.served(r.chainId, handId);
-  if (existing) return done({ ...scope, ok: true });
+  if (existing) return done({ ...scope, ok: true, gate: existing.gate });
 
   const sealed = openSealed<RulesSealed>(mod, r.from as Hex, r.sealed);
   if (!sealed) return done({ ...scope, ok: false, error: "rule-hash" });
@@ -130,7 +133,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   const terms = await mod.chain.terms(guard, handId);
   if (!isAddressEqual(terms.mod, mod.keys.k.address)) return done({ ...scope, ok: false, error: "wrong-mod" });
 
-  const checked = mod.engine.checkRule(sealed, {
+  const checked = await mod.engine.checkRule(sealed, {
     handDataHash: facts.hand.dataHash,
     k: mod.keys.k.address,
     n: mod.keys.n,
@@ -139,7 +142,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
     ruleHash: terms.ruleHash,
   });
   if (!checked.ok) {
-    log("E_RULE", { hand: handId, code: checked.error.toUpperCase().replace(/-/g, "_") });
+    log("E_RULE", { hand: handId, code: checked.error.toUpperCase().replace(/[-:]/g, "_") });
     return done({ ...scope, ok: false, error: checked.error });
   }
   if (checked.rule.deadline !== terms.deadline || checked.rule.autoAward !== terms.autoAward) {
@@ -156,6 +159,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
     hand: facts.hand,
     rule: checked.rule,
     publicRule: checked.publicRule,
+    gate: checked.gate,
     engine: mod.engine.newHand({ rule: checked.rule, handId, rewardUsd: Number(facts.reward) / 1e6 }),
     counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
     links: new Set(),
@@ -176,7 +180,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   log("I_RULE", { hand: handId });
 
   void ensureName(mod, h);
-  return done({ ...scope, ok: true });
+  return done({ ...scope, ok: true, gate: checked.gate });
 }
 
 async function statusOf(mod: Mod, h: ServedHand): Promise<HandStatus> {

@@ -11,9 +11,10 @@
  */
 import type { Address, Hex } from "viem";
 
-import type { Card, CardMode, CardsPlain, HiddenFields, PublicRule, Rule, RulesError, RulesSealed } from "./api.ts";
+import type { Card, CardMode, CardsPlain, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed } from "./api.ts";
 import { cardsPlain, firstPass } from "./cards.ts";
-import { Budget, HandMod, type Transport } from "./model.ts";
+import { runGate } from "./gate.ts";
+import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { acceptRule } from "./rule.ts";
 import { exactKey } from "./sieve.ts";
 
@@ -28,7 +29,8 @@ export interface RuleContext {
   ruleHash: Hex;
 }
 
-export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule } | { ok: false; error: RulesError };
+/** `gate`: which gate passed it, the model or the stand-in's keyword list. */
+export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule; gate: GateBy } | { ok: false; error: RulesError };
 
 export interface AnswerInput {
   text: string;
@@ -52,7 +54,8 @@ export interface EngineHand {
 
 export interface Engine {
   readonly name: string;
-  checkRule(sealed: RulesSealed, ctx: RuleContext): RuleResult;
+  /** The code checks (rule.ts `acceptRule`), then the probe gate (gate.ts), one model call. */
+  checkRule(sealed: RulesSealed, ctx: RuleContext): Promise<RuleResult>;
   /** S6: the key exact duplicates share (normalised text and fields). */
   exactKey(text: string, fields: HiddenFields): string;
   newHand(o: { rule: Rule; handId: bigint; rewardUsd: number }): EngineHand;
@@ -63,17 +66,24 @@ export interface Engine {
 }
 
 /** The core, with the model behind `transport` (null: code only) and one budget for the whole mod. */
-export function coreEngine(o: { transport: Transport | null; budget?: Budget; now: () => number }): Engine {
+export function coreEngine(o: { transport: Transport | null; budget?: Budget; model?: ModelSpec; now: () => number }): Engine {
   const budget = o.budget ?? new Budget();
+  const model = o.model ?? MODELS.gptOss120b;
+  const extra = model.seed ? { reasoning_effort: "low" } : {};
   return {
     name: o.transport ? "core+model" : "core",
-    checkRule(sealed, ctx) {
+    async checkRule(sealed, ctx) {
       const r = acceptRule(sealed, ctx);
-      return r.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule } : r;
+      if (!r.ok) return r;
+      // One call per Hand raised on chain with this mod (an accepted rule is never gated again):
+      // counted in the day's spend, never refused by it, so a spent day cannot block a raise.
+      const g = await runGate({ rule: r.publicRule, transport: o.transport, model, extra });
+      if (g.charge > 0) budget.spendDay(g.charge, o.now());
+      return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error };
     },
     exactKey: (text, fields) => exactKey(text, fields as Record<string, string>),
     newHand({ rule, handId, rewardUsd }) {
-      const j = new HandMod({ rule, handId: handId.toString(), rewardUsd, budget, transport: o.transport, now: o.now });
+      const j = new HandMod({ rule, handId: handId.toString(), rewardUsd, budget, transport: o.transport, model, now: o.now });
       return {
         wrongGuesses: () => j.wrongGuesses,
         autoAwardOff: () => false,

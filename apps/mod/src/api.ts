@@ -246,6 +246,17 @@ export interface RulesRequest extends HandScoped {
   sealed: string;
 }
 
+/**
+ * The probe gate's answer for each item, one model call at POST /v1/rules. A check is "quality"
+ * when its result says whether an answer is useful, "content" when it would say what the answer
+ * contains. A slot's label is "shared_past" when the raiser already knows the answer, "probe"
+ * when it asks for the person's present place, contact or situation.
+ */
+export type CheckClass = "quality" | "content";
+export type SlotClass = "shared_past" | "probe";
+/** Which gate ran: the model, or the stand-in's fixed keyword list (MODEL=stub, or no model at all). */
+export type GateBy = "model" | "stub";
+
 export type RulesError =
   | "not-guard"
   | "wrong-mod"
@@ -258,9 +269,16 @@ export type RulesError =
   /** The item addresses the mod or the model. */
   | `instruction:${RuleItem}`
   /** The item carries a hidden value (or an accepted spelling of it): it would be public and reach the model. */
-  | `hidden-in:${RuleItem}`;
+  | `hidden-in:${RuleItem}`
+  /** The gate: the check's result would reveal what the answer says. */
+  | `check-reveals:${CheckId}`
+  /** The gate: the hidden fact asks what the raiser cannot know, the person's present place, contact or situation. */
+  | `fact-probe:${SlotId}`
+  /** The gate's model did not answer (down, or a reply outside its schema): the rule may be sent again. */
+  | "gate-unavailable";
 
-export type RulesBody = HandScoped & ({ ok: true } | { ok: false; error: RulesError });
+/** `gate`: which gate passed the rule; on a rule accepted before, the one that passed it then. */
+export type RulesBody = HandScoped & ({ ok: true; gate: GateBy } | { ok: false; error: RulesError });
 
 // ---------------------------------------------------------------------------------------------
 // GET /v1/hands/:chain/:id: public status, nothing that depends on hidden facts

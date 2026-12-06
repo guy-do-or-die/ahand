@@ -46,7 +46,7 @@ import {
 import { createHash } from "node:crypto";
 import { isAddress, isAddressEqual, type Address, type Hex } from "viem";
 
-import type { AwardBody, Card, CardsPlain, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
+import type { AwardBody, Card, CardsPlain, GateBy, GuardedGive, HeldBody, HiddenFields, Outcome, PickInfo, PublicCounts, PublicRule, Rule, Signed } from "./api.ts";
 import { ModChain, type ChainConfig, type Terms } from "./chain.ts";
 import { Ens } from "./ens.ts";
 import { serve } from "./http.ts";
@@ -164,6 +164,8 @@ export interface ServedHand {
   hand: Hand;
   rule: Rule;
   publicRule: PublicRule;
+  /** Which probe gate passed the rule: the model, or the stand-in's keyword list. */
+  gate: GateBy;
   engine: EngineHand;
   counts: PublicCounts;
   /** S3: a digest of each give link's bytes that checked out (S4, S5); never the link itself. */

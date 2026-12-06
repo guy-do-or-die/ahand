@@ -74,6 +74,7 @@ describe("timing", () => {
       chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
       terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
       publicRule: publicOf(rule),
+      gate: "model",
       engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
       counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
       links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(), revealTries: 0, nameStands: false, nameTries: 0,
