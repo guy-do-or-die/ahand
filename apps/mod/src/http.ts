@@ -30,6 +30,7 @@ import type {
   SuggestRequest,
 } from "./api.ts";
 import { award, pick } from "./award.ts";
+import { mine } from "./mine.ts";
 import { signed } from "./keys.ts";
 import { ensureName } from "./spawn.ts";
 import { errorCode, log } from "./log.ts";
@@ -385,6 +386,11 @@ export function route(mod: Mod): (req: Request, server?: Server) => Promise<Resp
       if (m && req.method === "GET") {
         const held = mod.held.get(m[1].toLowerCase());
         return held ? json(req, 200, held) : notFound(req);
+      }
+      m = /^\/v1\/mine\/([0-9]{1,12})\/([0-9]{1,78})$/.exec(p);
+      if (m && req.method === "GET") {
+        const out = mine(mod, req, url, Number(m[1]), BigInt(m[2]));
+        return "body" in out ? await ok(mod, req, out.body) : json(req, out.status, { error: out.error });
       }
       m = /^\/v1\/award\/([0-9]{1,12})\/([0-9]{1,78})$/.exec(p);
       if (m && req.method === "POST") return await ok(mod, req, await award(mod, Number(m[1]), BigInt(m[2])));

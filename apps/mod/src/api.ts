@@ -29,6 +29,9 @@
  *   POST /v1/precheck                PrecheckRequest   → Signed<PrecheckBody>   (step C6)
  *   POST /v1/suggest                 SuggestRequest    → Signed<SuggestBody>    (before the raise)
  *   POST /v1/gate                    GateRequest       → Signed<GateBody>       (before the raise)
+ *   GET  /v1/mine/:chain/:id?give=0x…32  Signed<MineBody>  (opens to MinePlain with the helper's key)
+ *        needs a NIP-98 header signed by the answer's own `replyTo` (u = the full URL with its
+ *        query), else 401; a Give that is not held, or not that key's, is the same 404
  */
 import type { Address, Hex } from "viem";
 
@@ -53,6 +56,7 @@ export const PATHS = {
   precheck: "/v1/precheck",
   suggest: "/v1/suggest",
   gate: "/v1/gate",
+  mine: "/v1/mine/:chain/:id",
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -626,3 +630,45 @@ export interface InstanceRecord {
 }
 
 export const INSTANCE_SIG_TAG = "ahand.instance/v1" as const;
+
+// ---------------------------------------------------------------------------------------------
+// The helper's own card (GET /v1/mine/:chain/:id?give=…) and the one revision (mine.ts, revise.ts)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The part of an answer's card its own writer reads: what the mod found in the words they wrote.
+ * Nothing about other answers (no order, copies, hops or wrong guesses before it), not who the
+ * model read as speaking, and never a hidden value: whether the facts are right is one bit.
+ */
+export interface MineCard {
+  verdict: Verdict;
+  checks?: Partial<Record<CheckId, CheckState>>;
+  met?: number;
+  contact?: boolean;
+  facts?: boolean;
+  reasons: Reason[];
+  mode: CardMode;
+}
+
+/**
+ * What MineBody.sealed opens to, padded with spaces to a fixed size (mine.ts `MINE_PLAIN_BYTES`).
+ *   state     checking: held, no card yet. checked: `card` is there. junk: S8 dropped it as not words.
+ *   revision  open: the key's first answer, no revision came yet. used: a revision came (this
+ *             answer is it, or `revisedBy` names it).
+ */
+export interface MinePlain {
+  giveHash: Hex;
+  state: "checking" | "checked" | "junk";
+  card?: MineCard;
+  revision: "open" | "used";
+  /** On a first answer a revision took the place of: the revision's giveHash. */
+  revisedBy?: Hex;
+}
+
+export interface MineBody extends HandScoped {
+  giveHash: Hex;
+  /** N, x-only: the helper opens `sealed` with (their chat key's secret, N pub). */
+  n: Hex;
+  /** NIP-44 v2 payload of MinePlain's padded JSON text; conversation key of (N secret, replyTo pub). */
+  sealed: string;
+}
