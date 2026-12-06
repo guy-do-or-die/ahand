@@ -145,7 +145,7 @@ describe("a Hand's memory", () => {
   test("an answer at the Give screen's 1 000 characters in Cyrillic with a 1 000-character give link is heard, not dropped for its size", async () => {
     const { mod, h, give, wrap } = await stand();
     const cyrillic = (s: string) => Array.from(s.repeat(40)).slice(0, 1000).join("");
-    const url = ("https://maps.example.org/place/" + "abay-avenue-12-almaty/".repeat(60)).slice(0, 1000);
+    const url = ("https://maps.example.org/place/" + "rua-augusta-12-sao-paulo/".repeat(60)).slice(0, 1000);
     const sizes: number[] = [];
     for (const text of [cyrillic("Это я, Мартина. Мы жили на Руа Аугуста 12 до 2015 года. "), cyrillic("Я её сестра, она теперь живёт у моря, пишите мне. "), url]) {
       expect(Array.from(text).length).toBe(1000);

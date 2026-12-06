@@ -91,7 +91,7 @@ describe("the award's choice", () => {
 
 describe("L4 self-check", () => {
   const good = card(5, pass());
-  const answer = { text: "Сәлем! Это я, Мартина. Собаку звали Жұлдыз. +55 11 5555 1234", fields: { h1: "Жұлдыз" } };
+  const answer = { text: "Привет! Это я, Мартина. Собаку звали Бандит. +55 11 5555 1234", fields: { h1: "Бандит" } };
   test("clean cards pass, with the rule's shape too", () => {
     for (const c of [good, card(1, partial()), card(2, cant("commands_mod")), card(3, cant("facts_not_given"))]) {
       expect(checkCard(c, answer)).toEqual([]);
@@ -99,11 +99,11 @@ describe("L4 self-check", () => {
     }
   });
   test("a card never carries text: an answer word, or any word outside the table, is caught", () => {
-    const bad = { ...good, speaker: "жұлдыз" } as unknown as Card;
+    const bad = { ...good, speaker: "бандит" } as unknown as Card;
     expect(() => assertCardSafe(bad, answer)).toThrow(/E_CARD_LEAK/);
-    expect(checkCard(bad, answer)).toContain("answer-token:жұлдыз");
-    expect(checkCard({ ...good, checks: { c1: "met", c2: "almaty" } } as unknown as Card)).toContain("word:almaty");
-    expect(checkCard({ ...good, reasons: ["abay"] } as unknown as Card)).toContain("reasons");
+    expect(checkCard(bad, answer)).toContain("answer-token:бандит");
+    expect(checkCard({ ...good, checks: { c1: "met", c2: "saopaulo" } } as unknown as Card)).toContain("word:saopaulo");
+    expect(checkCard({ ...good, reasons: ["augusta"] } as unknown as Card)).toContain("reasons");
   });
   test("the vector must be the rule's", () => {
     expect(checkCard({ ...good, checks: { c1: "met" } }, undefined, SHAPE)).toContain("checks-rule");
@@ -128,7 +128,7 @@ describe("L4 self-check", () => {
   });
   test("an extra field, a bad enum, an out-of-range counter, keys out of order are caught", () => {
     expect(checkCard({ ...good, note: "x" } as unknown as Card)).toContain("key:note");
-    expect(checkCard({ ...good, contact: "+77000001234" } as unknown as Card)).toContain("contact");
+    expect(checkCard({ ...good, contact: "+15550001234" } as unknown as Card)).toContain("contact");
     expect(checkCard({ ...good, hops: 77000 })).toContain("count:hops");
     expect(checkCard({ ...good, order: 77000001234 })).toContain("count:order");
     // a model receipt is no key of a card, however clean it looks: it goes with the reveal only
