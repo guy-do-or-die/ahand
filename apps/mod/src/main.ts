@@ -57,6 +57,7 @@ import { Spawner } from "./spawn.ts";
 import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
 import { PersonCheck, withConsent } from "./ensname.ts";
 import { isJunk, LIMITS as SIEVE_LIMITS } from "./sieve.ts";
+import { noteHeld, revisionOf, type Helpers } from "./revise.ts";
 import { aciTransport, Budget, MODELS, type Transport } from "./model.ts";
 import { stubTransport } from "./stub.ts";
 import { Tee, type Mode } from "./tee.ts";
@@ -72,7 +73,7 @@ import { watchPaid } from "./award.ts";
 export const LIMITS = { ...SIEVE_LIMITS, perHand: 2_000 } as const;
 
 /** A short fixed-size key for a set that only answers "seen before?". */
-function digest(data: string | Uint8Array): string {
+export function digest(data: string | Uint8Array): string {
   return createHash("sha256").update(data).digest("base64");
 }
 
@@ -207,6 +208,8 @@ export interface ServedHand {
   awarding?: Promise<AwardBody>;
   /** Reveals no relay acknowledged so far. */
   revealTries: number;
+  /** Each helper key's first answer and its one revision (revise.ts), made at the first answer held. */
+  helpers?: Helpers;
 }
 
 /** One place for every Hand this instance serves, keyed `chainId:handId`. */
@@ -350,10 +353,13 @@ export class Mod {
     const words = guardedWords(env.text, env.fields);
     if (!isAnswerOf(give.give.dataHash, words, env.salt)) return void h.counts.dropped.commit++;
     h.links.add(linkKey);
-    // S6: exact duplicates after normalising fold into the first
+    // A helper key's second answer is its one revision, in the first's place; a third is refused (revise.ts).
+    const revises = revisionOf(h, env.replyTo);
+    if (revises === "refused") return void (h.counts.dropped.revision = (h.counts.dropped.revision ?? 0) + 1);
+    // S6: exact duplicates after normalising fold into the first (a revision never into its own first)
     const key = digest(this.engine.exactKey(env.text, env.fields));
     const first = h.exact.get(key);
-    if (first !== undefined) {
+    if (first !== undefined && first !== revises?.seq) {
       h.copies.set(first, (h.copies.get(first) ?? 1) + 1);
       h.counts.dropped.dup++;
       const a = [...h.answers.values()].find((x) => x.seq === first);
@@ -374,6 +380,7 @@ export class Mod {
     this.held.set(giveHash.toLowerCase(), await signed(this.keys, { chainId: h.chainId, handId: h.handId.toString(), guard: h.guard, held, heldSig } satisfies HeldBody));
     const answer: Answer = { seq, baseBlock: now.block, giveHash, envelope: env, shakes, give };
     h.answers.set(giveHash.toLowerCase(), answer);
+    noteHeld(this, h, answer, revises);
     log("I_HELD", { hand: h.handId, seq });
     // S8 junk does not look at the hidden facts: decided here, so the public counter moves at once.
     if (isJunk(env.text, env.fields as Record<string, string>)) {
@@ -398,10 +405,12 @@ export class Mod {
 
   /** The core's judgment of one held answer, in arrival order per Hand. */
   private async checkOne(h: ServedHand, answer: Answer, hops: number): Promise<void> {
-    if (h.erased) return;
+    // Erased, or a revision took its place (revise.ts): nothing to check, no card to show.
+    const gone = () => h.erased || h.answers.get(answer.giveHash.toLowerCase()) !== answer;
+    if (gone()) return;
     const env = answer.envelope;
     const out = await h.engine.mod({ text: env.text, fields: env.fields, giveHash: answer.giveHash, hops, seq: answer.seq, copies: h.copies.get(answer.seq) ?? 1 });
-    if ("drop" in out || h.erased) return;
+    if ("drop" in out || gone()) return;
     // C5a: a rule that names a person counts the person's consent, after a second mainnet read.
     const consent = await this.persons.consentOf({
       person: h.rule.person,
@@ -412,7 +421,7 @@ export class Mod {
       signer: answer.give.give.signer,
       consent: env.consent,
     });
-    if (h.erased) return;
+    if (gone()) return;
     answer.card = withConsent(out, consent);
     this.refreshCards(h);
   }

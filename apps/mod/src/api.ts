@@ -364,10 +364,11 @@ export type HandStatus = "unknown" | "waiting" | "open" | "deadline" | "paid" | 
  *   dup     S3/S6 (byte-identical giveLink, exact duplicate after normalising)
  *   late    S2 (at or past terms.deadline by the chain's block)
  *   junk    S8 (share of word-like tokens)
+ *   revision  a helper key's third answer to the Hand, past its one revision (revise.ts); absent while none
  */
 export interface PublicCounts {
   received: number;
-  dropped: { size: number; route: number; commit: number; dup: number; late: number; junk: number };
+  dropped: { size: number; route: number; commit: number; dup: number; late: number; junk: number; revision?: number };
 }
 
 export interface PickInfo {
