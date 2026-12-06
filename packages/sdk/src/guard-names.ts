@@ -196,47 +196,42 @@ export const GUARD_STATEMENT = {
 // The guard: thresholds, EIP-712, thank tags
 // ---------------------------------------------------------------------------------------------
 
-/** AHandGuardFactory's constants: what `G.raise` requires. */
+/** AHandGuard's constants: what `G.raise` requires. */
 export const GUARD_LIMITS = {
-  /** minClaimBps ≥ 8000. */
-  floorBps: 8000,
-  /** payoutGasK ≥ 250. */
-  minGasK: 250,
-  /** reward ≥ 1 USDC (6 decimals). */
+  /** MIN_CLAIM_FLOOR_BPS: minClaimBps ≥ 8000. */
+  minClaimFloorBps: 8000,
+  /** MIN_PAYOUT_GAS_K: payoutGasK ≥ 250. */
+  minPayoutGasK: 250,
+  /** MIN_REWARD: reward ≥ 1 whole token of the measure (6 decimals). */
   minReward: 1_000_000n,
-  /** deadline + 6 h ≤ expiry. */
-  minAwardWindowSeconds: 6 * 60 * 60,
+  /** MIN_MOD_WINDOW: deadline + 6 h ≤ expiry. */
+  minModWindowSeconds: 6 * 60 * 60,
 } as const;
 
 /**
  * The mod's share of a guarded Hand's reward: 1%, in basis points. The raise passes the link on
  * once before it is published, with a Shake from the root key whose payee is the mod's J_id and
  * which keeps this much (`encodeGuardedLive`). Core pays it at the thank like any pass-on margin, so
- * the mod is paid only when the Hand is thanked, by the raiser's Pick or the mod's Award; a Hand
+ * the mod is paid only when the Hand is thanked, on the owner's signature or the mod's; a Hand
  * that ends without a thank pays it nothing.
  */
 export const MOD_SHARE_BPS = 100;
 
 export const GUARD_DOMAIN_NAME = "aHand";
-export const GUARD_DOMAIN_VERSION = "guard/1";
+export const GUARD_DOMAIN_VERSION = "guard";
 
-/** The EIP-712 domain of guard `guard` on chain `chainId`: ("aHand", "guard/1", chainId, G). */
+/** The EIP-712 domain of guard `guard` on chain `chainId`: ("aHand", "guard", chainId, G). */
 export function guardDomain(chainId: number, guard: Address): Eip712Domain {
   return { name: GUARD_DOMAIN_NAME, version: GUARD_DOMAIN_VERSION, chainId, verifyingContract: guard };
 }
 
-/** The owner's choice of an answer; checked by `G.thankPicked` (EOA or ERC-1271). */
-export const PICK_TYPES = {
-  Pick: [
-    { name: "handId", type: "uint256" },
-    { name: "giveHash", type: "bytes32" },
-    { name: "cardsHash", type: "bytes32" },
-  ],
-} as const;
-
-/** K's award of the earliest pass after the deadline; checked by `G.award` (needs autoAward). */
-export const AWARD_TYPES = {
-  Award: [
+/**
+ * What the owner or the mod's key K signs to thank a Give; checked by `G.thank`, which tells who
+ * signed: the owner's (its key or ERC-1271) thanks at any time, K's only from the deadline on and
+ * only with `modThanks`.
+ */
+export const THANK_TYPES = {
+  Thank: [
     { name: "handId", type: "uint256" },
     { name: "giveHash", type: "bytes32" },
     { name: "cardsHash", type: "bytes32" },
@@ -253,12 +248,11 @@ export const HELD_TYPES = {
   ],
 } as const;
 
-export interface PickMessage {
+export interface ThankMessage {
   handId: bigint;
   giveHash: Hex;
   cardsHash: Hex;
 }
-export type AwardMessage = PickMessage;
 export interface HeldMessage {
   handId: bigint;
   giveHash: Hex;
@@ -268,9 +262,9 @@ export interface HeldMessage {
 
 /**
  * The tags of the thank's dataHash: keccak256(abi.encode(string tag, bytes32 cardsHash)), so the
- * chain says whether the owner picked or the mod awarded, and over which cards.
+ * chain says whether the owner's signature thanked or the mod's, and over which cards.
  */
 export const THANK_TAG = {
-  pick: "ahand.guard/pick",
-  award: "ahand.guard/award",
+  owner: "aHand.guard/owner",
+  mod: "aHand.guard/mod",
 } as const;

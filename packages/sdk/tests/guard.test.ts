@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { encodeFunctionResult, getAddress, hashTypedData, isAddressEqual, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
+import { encodeAbiParameters, encodeFunctionResult, getAddress, hashTypedData, isAddressEqual, keccak256, stringToBytes, zeroAddress, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import type { HandBody, HeldBody, PublicRule } from "../../../apps/mod/src/api.ts";
@@ -22,7 +22,8 @@ import {
   isAnswerOf,
   isGuarded,
   openSigned,
-  pickTypedData,
+  THANK_TAG,
+  thankTypedData,
   pinnedEns,
   readGuardDescription,
   ruleHashOf,
@@ -170,7 +171,7 @@ describe("the link a guarded Hand is published with", () => {
     const [{ shake }] = live.signedShakes;
     expect(shake).toMatchObject({ payee: J_ID, claimBps: 10_000, nextClaimBps: 9_900, dataHash: zeroHash });
     expect(live.end.claimBps).toBe(9_900);
-    expect(live.end.claimBps).toBeGreaterThanOrEqual(GUARD_LIMITS.floorBps);
+    expect(live.end.claimBps).toBeGreaterThanOrEqual(GUARD_LIMITS.minClaimFloorBps);
     // The published link holds the next key's seed, never the root's.
     expect(live.seed).not.toBe(seed);
     expect(isAddressEqual(shake.nextKey, privateKeyToAddress(keyOfSeed(live.seed!)))).toBe(true);
@@ -207,10 +208,22 @@ describe("the mod's signatures", () => {
     expect(await checkHeld({ ...heldBody, held: { ...held, seq: 4 } }, expect_)).toBe(false);
   });
 
-  test("Pick names the guard's domain, guard/1", () => {
-    const typed = pickTypedData(CHAIN, GUARD, { handId: HAND_ID, giveHash: zeroHash, cardsHash: zeroHash });
-    expect(typed.domain).toEqual({ name: "aHand", version: "guard/1", chainId: CHAIN, verifyingContract: GUARD });
+  test("Thank names the guard's domain, guard", () => {
+    const typed = thankTypedData(CHAIN, GUARD, { handId: HAND_ID, giveHash: zeroHash, cardsHash: zeroHash });
+    expect(typed.domain).toEqual({ name: "aHand", version: "guard", chainId: CHAIN, verifyingContract: GUARD });
+    expect(typed.primaryType).toBe("Thank");
     expect(hashTypedData(typed)).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+
+  // The same values contracts/test/Guard.t.sol pins: the guard's thankDigest and its two thank tags.
+  test("the Thank digest and the two thank tags are the guard's own, value for value", () => {
+    const pinnedGuard: Address = "0x0a124F4801cDBc1eB439eb55D1dA63d35d6b3Aa0";
+    const giveHash = keccak256(stringToBytes("give"));
+    const cardsHash = keccak256(stringToBytes("cards"));
+    expect(hashTypedData(thankTypedData(84532, pinnedGuard, { handId: 7n, giveHash, cardsHash }))).toBe("0xecd651c6c4ae6f59249502748e43b44c3005690d25f1fcff2da5128a3c345999");
+    const tag = (name: string) => keccak256(encodeAbiParameters([{ type: "string" }, { type: "bytes32" }], [name, cardsHash]));
+    expect(tag(THANK_TAG.owner)).toBe("0x6f46adbbd668a9d070622e497b9724fc7e9f629d6b66f722640eec49b5f28f34");
+    expect(tag(THANK_TAG.mod)).toBe("0x621488d9011d7d1bcbec01d1f9e787cd5a3cea61f9916f0dc247fd982ab858a2");
   });
 });
 
@@ -218,7 +231,7 @@ describe("the mod's signatures", () => {
 
 interface World {
   raiser: Address;
-  mod: Address;
+  modKey: Address;
   reward: bigint;
   code: Hex;
   isGuard: boolean;
@@ -233,7 +246,7 @@ interface World {
 function world(change: Partial<World> = {}): World {
   return {
     raiser: GUARD,
-    mod: K.address,
+    modKey: K.address,
     reward: 5_000_000n,
     code: cloneCodeOf(IMPL),
     isGuard: true,
@@ -255,9 +268,9 @@ function inputOf(w: World, more: Partial<SealCheckInput> = {}): SealCheckInput {
       if (functionName === "thanks") return [zeroHash, zeroHash];
       if (functionName === "terms") {
         expect(getAddress(address)).toBe(GUARD);
-        return { mod: w.mod, deadline: DEADLINE, autoAward: true, ruleHash: RULE_HASH };
+        return { modKey: w.modKey, deadline: DEADLINE, modThanks: true, ruleHash: RULE_HASH };
       }
-      if (functionName === "IMPL") return IMPL;
+      if (functionName === "implementation") return IMPL;
       // Only FACTORY made the guard: another factory says it is not its own.
       if (functionName === "isGuard") return w.isGuard && isAddressEqual(address, FACTORY);
       throw new Error(`unexpected ${functionName}`);
@@ -316,10 +329,10 @@ describe("checkSealTarget", () => {
   test.each([
     ["a raiser that is not the guard", { raiser: OWNER.address }, 1, "raiser-not-guard"],
     ["a guard the factory did not make", { isGuard: false }, 1, "not-a-guard"],
-    ["a guard whose code is not a clone of IMPL", { code: cloneCodeOf(FACTORY) }, 1, "guard-code"],
+    ["a guard whose code is not a clone of the implementation", { code: cloneCodeOf(FACTORY) }, 1, "guard-code"],
     ["both Sepolia RPCs down", { sepoliaDown: true }, 1, "sepolia-unreachable"],
     ["a quote with another J_id", { quote: { state: "operator", k: K.address, n: N, jId: OWNER.address, facts: {} } as QuoteCheck }, 3, "jid-mismatch"],
-    ["a terms.mod other than mod.k1", { mod: OTHER.address }, 4, "mod-key"],
+    ["a terms.modKey other than mod.k1", { modKey: OTHER.address }, 4, "mod-key"],
     ["a mod holding another K", { quote: { state: "operator", k: OTHER.address, n: N, jId: J_ID, facts: {} } as QuoteCheck }, 4, "mod-key"],
     ["a mod holding another N", { quote: { state: "operator", k: K.address, n: R, jId: J_ID, facts: {} } as QuoteCheck }, 4, "inbox"],
     ["a reward under 1 USDC", { reward: 999_999n }, 4, "thresholds"],
