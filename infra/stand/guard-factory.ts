@@ -27,7 +27,7 @@ export const STAND_JID: Address = privateKeyToAddress(STAND_JID_KEY);
 
 /**
  * Deploys (or finds) the guard factory over `core` and the stand's test dollars `usd`, and returns
- * it once the chain says so: code at the address, and its CORE and USDC the ones asked for. The record DeployGuard writes (contracts/deployments/31337-guard.json)
+ * it once the chain says so: code at the address, and its core and measure the ones asked for. The record DeployGuard writes (contracts/deployments/31337-guard.json)
  * is shared by every slot of this tree, so the chain, not the file, is what is believed.
  */
 export async function deployStandGuard(rpc: string, core: Address, usd: Address): Promise<Address> {
@@ -41,15 +41,15 @@ export async function deployStandGuard(rpc: string, core: Address, usd: Address)
   const placeholder = join(REPO_ROOT, "contracts/deployments", `${chainId}.json`);
   if (!existsSync(placeholder)) writeFileSync(placeholder, JSON.stringify({ core }));
   const result = await forge(["script", "script/DeployGuard.s.sol", "--rpc-url", rpc, "--unlocked", "--sender", sender, "--broadcast"], {
-    env: { GUARD_CORE: core, GUARD_USDC: usd },
+    env: { GUARD_CORE: core, GUARD_MEASURE: usd },
   });
   if (result.code !== 0) throw new Error(`DeployGuard.s.sol failed:\n${result.stdout.slice(-2000)}\n${result.stderr.slice(-2000)}`);
   const record = JSON.parse(readFileSync(join(REPO_ROOT, "contracts/deployments", `${chainId}-guard.json`), "utf8")) as { factory: Address };
   const factory = record.factory;
   const code = await client.getCode({ address: factory });
   if (!code || code === "0x") throw new Error(`no guard factory code at ${factory} after DeployGuard`);
-  const read = (functionName: "CORE" | "USDC") => client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName }) as Promise<Address>;
-  const [onCore, onUsd] = await Promise.all([read("CORE"), read("USDC")]);
+  const read = (functionName: "core" | "measure") => client.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName }) as Promise<Address>;
+  const [onCore, onUsd] = await Promise.all([read("core"), read("measure")]);
   if (!isAddressEqual(onCore, core) || !isAddressEqual(onUsd, usd)) throw new Error(`the guard factory ${factory} stands over another Core or token`);
   return factory;
 }

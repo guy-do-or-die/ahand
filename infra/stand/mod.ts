@@ -29,7 +29,6 @@ import { join } from "node:path";
 
 import {
   MOD_NAME,
-  PICK_TYPES,
   answerData,
   answerSalt,
   checkGive,
@@ -47,6 +46,7 @@ import {
   signGive,
   signGiveWithKey,
   textValue,
+  THANK_TYPES,
   toAddress,
   type Give,
   type Statement,
@@ -349,7 +349,7 @@ async function raiseGuarded(world: World, mod: { url: string; k: Address; n: Hex
     to: guard,
     data: encodeCall(aHandGuardAbi, "raise", [
       { token: usdc, reward, expiry, rootKey, payoutGasK: 250, minClaimBps: 8000, dataHash },
-      { mod: mod.k, deadline, autoAward: true, ruleHash },
+      { modKey: mod.k, deadline, modThanks: rule.autoAward, ruleHash },
     ]),
   });
   const handId = raisedIn(receipt, world.core);
@@ -544,8 +544,8 @@ async function round(slot: number): Promise<void> {
     const asker = world.account(ASKER);
     const pickSig = await asker.signTypedData({
       domain: guardDomain(stand.chainId, h1.guard),
-      types: PICK_TYPES,
-      primaryType: "Pick",
+      types: THANK_TYPES,
+      primaryType: "Thank",
       message: { handId: h1.handId, giveHash: right.giveHash, cardsHash: plain.cardsHash },
     });
     const revealed1 = revealOf(world, h1, mod.n, since);
@@ -559,7 +559,7 @@ async function round(slot: number): Promise<void> {
     check(picked.value?.txHash, `pick refused: ${picked.value?.refused}`);
     await world.test.mine({ blocks: 1 });
     const rc = await world.client.waitForTransactionReceipt({ hash: picked.value!.txHash!, pollingInterval: 100 });
-    check(rc.status === "success", "thankPicked reverted");
+    check(rc.status === "success", "the guard's thank reverted");
     const thank = await readThank(world.client, world.core, h1.handId);
     check(thank.giveHash.toLowerCase() === right.giveHash.toLowerCase(), "Core thanked another Give");
     const paidHelper = (await world.balance(jf.usdc, world.address(HELPER))) - helperBefore;
