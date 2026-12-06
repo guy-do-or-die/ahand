@@ -47,7 +47,7 @@ import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "
 import { describeHand } from "./describe.js";
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "./abi-guard.js";
 import { type GuardEns, type HandNameRecords, type ModRecords } from "./ens.js";
-import { AWARD_TYPES, GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, MOD_SHARE_BPS, PICK_TYPES, guardDomain, handName } from "./guard-names.js";
+import { GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, MOD_SHARE_BPS, THANK_TYPES, guardDomain, handName } from "./guard-names.js";
 import { encodeLive, openLink, shake, type Attachments, type LinkOptions, type OpenedLink } from "./link.js";
 import { BPS, type Eip712Domain, type Hand } from "./types.js";
 import type { QuoteCheck } from "./quote.js";
@@ -57,7 +57,7 @@ import type { QuoteCheck } from "./quote.js";
  * words a guarded answer commits to, the mod's signatures, and `checkSealTarget`, the check
  * an app runs before it seals an answer to the mod.
  *
- * A guarded Hand is raised by the asker's own guard clone G (raiser = G), with `terms.mod`
+ * A guarded Hand is raised by the asker's own guard clone G (raiser = G), with `terms.modKey`
  * = K, the mod's instance key. Its description (describe.ts lists, extended) names:
  *
  *   guard      G, as a 32-byte word
@@ -345,12 +345,9 @@ export async function openSigned<T>(signed: Signed<T>, k: Address, hand?: { chai
   return body;
 }
 
-export function pickTypedData(chainId: number, guard: Address, pick: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
-  return { domain: guardDomain(chainId, guard), types: PICK_TYPES, primaryType: "Pick" as const, message: pick };
-}
-
-export function awardTypedData(chainId: number, guard: Address, award: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
-  return { domain: guardDomain(chainId, guard), types: AWARD_TYPES, primaryType: "Award" as const, message: award };
+/** What the owner or the mod's key signs to thank a Give: the guard's EIP-712 `Thank`. */
+export function thankTypedData(chainId: number, guard: Address, thank: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
+  return { domain: guardDomain(chainId, guard), types: THANK_TYPES, primaryType: "Thank" as const, message: thank };
 }
 
 export function heldTypedData(chainId: number, guard: Address, held: { handId: bigint; giveHash: Hex; seq: bigint; baseBlock: bigint }) {
@@ -508,7 +505,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     return stop();
   }
 
-  // Line 2's records are needed by line 1 (the factory and its IMPL): read them first, show them second.
+  // Line 2's records are needed by line 1 (the factory and its implementation): read them first, show them second.
   let records: ModRecords | undefined;
   let ensError: string | undefined;
   const pinned = input.ens.source === "pinned";
@@ -523,7 +520,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
 
   // 1. The Hand.
   let deadline = 0;
-  let terms: { mod: Address; deadline: number; autoAward: boolean; ruleHash: Hex };
+  let terms: { modKey: Address; deadline: number; modThanks: boolean; ruleHash: Hex };
   let coreHand: Awaited<ReturnType<typeof readHand>>["coreHand"];
   {
     let now: { number: bigint; timestamp: number };
@@ -534,7 +531,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       coreHand = read.coreHand;
       const state = read.stateAt(now.timestamp);
       const t = await base.readContract({ address: said.guard, abi: aHandGuardAbi, functionName: "terms", args: [handId] });
-      terms = { mod: t.mod, deadline: Number(t.deadline), autoAward: t.autoAward, ruleHash: t.ruleHash };
+      terms = { modKey: t.modKey, deadline: Number(t.deadline), modThanks: t.modThanks, ruleHash: t.ruleHash };
       deadline = terms.deadline;
       const at = { chain: "base" as const, block: now.number.toString() };
       const facts = { state, raiser: coreHand.raiser, guard: said.guard, deadline: String(deadline), blockTime: String(now.timestamp) };
@@ -544,7 +541,7 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
       const factory = records?.factory;
       if (!factory) return fail(1, ensError ?? "no-factory", facts, at), stop();
       const [impl, isGuard, code] = await Promise.all([
-        base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "IMPL" }),
+        base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "implementation" }),
         base.readContract({ address: factory, abi: aHandGuardFactoryAbi, functionName: "isGuard", args: [said.guard] }),
         base.getCode({ address: said.guard }),
       ]);
@@ -603,12 +600,12 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
 
   // 4. The Hand and the mod: one K everywhere, N, the rule's hash, the guard's thresholds.
   {
-    const facts = { mod: terms.mod, k1: said.k, k, inbox: said.inbox, n, ruleHash: terms.ruleHash, reward: coreHand.reward.toString(), minClaimBps: String(coreHand.minClaimBps), expiry: String(coreHand.expiry) };
-    if (!isAddressEqual(terms.mod, said.k) || !isAddressEqual(said.k, k)) return fail(4, "mod-key", facts), stop();
+    const facts = { mod: terms.modKey, k1: said.k, k, inbox: said.inbox, n, ruleHash: terms.ruleHash, reward: coreHand.reward.toString(), minClaimBps: String(coreHand.minClaimBps), expiry: String(coreHand.expiry) };
+    if (!isAddressEqual(terms.modKey, said.k) || !isAddressEqual(said.k, k)) return fail(4, "mod-key", facts), stop();
     if (said.inbox !== n.toLowerCase()) return fail(4, "inbox", facts), stop();
     if (terms.ruleHash.toLowerCase() !== said.ruleHash) return fail(4, "rule-hash", facts), stop();
-    if (coreHand.reward < GUARD_LIMITS.minReward || coreHand.minClaimBps < GUARD_LIMITS.floorBps || deadline + GUARD_LIMITS.minAwardWindowSeconds > coreHand.expiry) return fail(4, "thresholds", facts), stop();
-    if (said.rulePublic.deadline !== deadline || said.rulePublic.autoAward !== terms.autoAward) return fail(4, "public-rule-terms", facts), stop();
+    if (coreHand.reward < GUARD_LIMITS.minReward || coreHand.minClaimBps < GUARD_LIMITS.minClaimFloorBps || deadline + GUARD_LIMITS.minModWindowSeconds > coreHand.expiry) return fail(4, "thresholds", facts), stop();
+    if (said.rulePublic.deadline !== deadline || said.rulePublic.autoAward !== terms.modThanks) return fail(4, "public-rule-terms", facts), stop();
     set(4, { state: "pass", facts });
   }
 

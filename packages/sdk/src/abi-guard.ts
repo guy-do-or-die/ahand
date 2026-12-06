@@ -8,76 +8,36 @@ export const aHandGuardAbi = [
     type: "constructor",
     inputs: [
       { name: "core_", type: "address", internalType: "contract AHandCore" },
-      { name: "usdc_", type: "address", internalType: "address" },
-      {
-        name: "names_",
-        type: "address",
-        internalType: "contract IHandNameReader",
-      },
+      { name: "measure_", type: "address", internalType: "contract IERC20" },
     ],
     stateMutability: "nonpayable",
   },
   {
     type: "function",
-    name: "award",
-    inputs: [
-      { name: "handId", type: "uint256", internalType: "uint256" },
-      {
-        name: "shakes",
-        type: "tuple[]",
-        internalType: "struct SignedShake[]",
-        components: [
-          {
-            name: "shake",
-            type: "tuple",
-            internalType: "struct Shake",
-            components: [
-              { name: "nextKey", type: "address", internalType: "address" },
-              { name: "payee", type: "address", internalType: "address" },
-              { name: "claimBps", type: "uint16", internalType: "uint16" },
-              { name: "nextClaimBps", type: "uint16", internalType: "uint16" },
-              { name: "dataHash", type: "bytes32", internalType: "bytes32" },
-            ],
-          },
-          { name: "keySig", type: "bytes", internalType: "bytes" },
-        ],
-      },
-      {
-        name: "give",
-        type: "tuple",
-        internalType: "struct SignedGive",
-        components: [
-          {
-            name: "give",
-            type: "tuple",
-            internalType: "struct Give",
-            components: [
-              { name: "signer", type: "address", internalType: "address" },
-              { name: "payee", type: "address", internalType: "address" },
-              { name: "claimBps", type: "uint16", internalType: "uint16" },
-              { name: "routeHash", type: "bytes32", internalType: "bytes32" },
-              { name: "dataHash", type: "bytes32", internalType: "bytes32" },
-            ],
-          },
-          { name: "keySig", type: "bytes", internalType: "bytes" },
-          { name: "giverSig", type: "bytes", internalType: "bytes" },
-        ],
-      },
-      { name: "cardsHash", type: "bytes32", internalType: "bytes32" },
-      { name: "awardSig", type: "bytes", internalType: "bytes" },
-    ],
-    outputs: [],
-    stateMutability: "nonpayable",
+    name: "MIN_CLAIM_FLOOR_BPS",
+    inputs: [],
+    outputs: [{ name: "", type: "uint16", internalType: "uint16" }],
+    stateMutability: "view",
   },
   {
     type: "function",
-    name: "awardDigest",
-    inputs: [
-      { name: "handId", type: "uint256", internalType: "uint256" },
-      { name: "giveHash", type: "bytes32", internalType: "bytes32" },
-      { name: "cardsHash", type: "bytes32", internalType: "bytes32" },
-    ],
-    outputs: [{ name: "", type: "bytes32", internalType: "bytes32" }],
+    name: "MIN_MOD_WINDOW",
+    inputs: [],
+    outputs: [{ name: "", type: "uint32", internalType: "uint32" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "MIN_PAYOUT_GAS_K",
+    inputs: [],
+    outputs: [{ name: "", type: "uint16", internalType: "uint16" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "MIN_REWARD",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
     stateMutability: "view",
   },
   {
@@ -120,11 +80,9 @@ export const aHandGuardAbi = [
   },
   {
     type: "function",
-    name: "names",
+    name: "measure",
     inputs: [],
-    outputs: [
-      { name: "", type: "address", internalType: "contract IHandNameReader" },
-    ],
+    outputs: [{ name: "", type: "address", internalType: "contract IERC20" }],
     stateMutability: "view",
   },
   {
@@ -132,17 +90,6 @@ export const aHandGuardAbi = [
     name: "owner",
     inputs: [],
     outputs: [{ name: "", type: "address", internalType: "address" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "pickDigest",
-    inputs: [
-      { name: "handId", type: "uint256", internalType: "uint256" },
-      { name: "giveHash", type: "bytes32", internalType: "bytes32" },
-      { name: "cardsHash", type: "bytes32", internalType: "bytes32" },
-    ],
-    outputs: [{ name: "", type: "bytes32", internalType: "bytes32" }],
     stateMutability: "view",
   },
   {
@@ -168,9 +115,9 @@ export const aHandGuardAbi = [
         type: "tuple",
         internalType: "struct Terms",
         components: [
-          { name: "mod", type: "address", internalType: "address" },
+          { name: "modKey", type: "address", internalType: "address" },
           { name: "deadline", type: "uint40", internalType: "uint40" },
-          { name: "autoAward", type: "bool", internalType: "bool" },
+          { name: "modThanks", type: "bool", internalType: "bool" },
           { name: "ruleHash", type: "bytes32", internalType: "bytes32" },
         ],
       },
@@ -188,7 +135,10 @@ export const aHandGuardAbi = [
   {
     type: "function",
     name: "sweep",
-    inputs: [{ name: "token", type: "address", internalType: "address" }],
+    inputs: [
+      { name: "token", type: "address", internalType: "address" },
+      { name: "to", type: "address", internalType: "address" },
+    ],
     outputs: [],
     stateMutability: "nonpayable",
   },
@@ -202,9 +152,9 @@ export const aHandGuardAbi = [
         type: "tuple",
         internalType: "struct Terms",
         components: [
-          { name: "mod", type: "address", internalType: "address" },
+          { name: "modKey", type: "address", internalType: "address" },
           { name: "deadline", type: "uint40", internalType: "uint40" },
-          { name: "autoAward", type: "bool", internalType: "bool" },
+          { name: "modThanks", type: "bool", internalType: "bool" },
           { name: "ruleHash", type: "bytes32", internalType: "bytes32" },
         ],
       },
@@ -213,11 +163,11 @@ export const aHandGuardAbi = [
   },
   {
     type: "function",
-    name: "thankPicked",
+    name: "thank",
     inputs: [
       { name: "handId", type: "uint256", internalType: "uint256" },
       {
-        name: "shakes",
+        name: "signedShakes",
         type: "tuple[]",
         internalType: "struct SignedShake[]",
         components: [
@@ -237,7 +187,7 @@ export const aHandGuardAbi = [
         ],
       },
       {
-        name: "give",
+        name: "signedGive",
         type: "tuple",
         internalType: "struct SignedGive",
         components: [
@@ -258,29 +208,36 @@ export const aHandGuardAbi = [
         ],
       },
       { name: "cardsHash", type: "bytes32", internalType: "bytes32" },
-      { name: "pickSig", type: "bytes", internalType: "bytes" },
+      { name: "sig", type: "bytes", internalType: "bytes" },
     ],
     outputs: [],
     stateMutability: "nonpayable",
   },
   {
     type: "function",
-    name: "usdc",
-    inputs: [],
-    outputs: [{ name: "", type: "address", internalType: "address" }],
+    name: "thankDigest",
+    inputs: [
+      { name: "handId", type: "uint256", internalType: "uint256" },
+      { name: "giveHash", type: "bytes32", internalType: "bytes32" },
+      { name: "cardsHash", type: "bytes32", internalType: "bytes32" },
+    ],
+    outputs: [{ name: "", type: "bytes32", internalType: "bytes32" }],
     stateMutability: "view",
   },
   {
     type: "function",
     name: "withdrawPending",
-    inputs: [{ name: "token", type: "address", internalType: "address" }],
+    inputs: [
+      { name: "token", type: "address", internalType: "address" },
+      { name: "to", type: "address", internalType: "address" },
+    ],
     outputs: [],
     stateMutability: "nonpayable",
   },
   { type: "event", name: "EIP712DomainChanged", inputs: [], anonymous: false },
   {
     type: "event",
-    name: "GuardedRaise",
+    name: "Guarded",
     inputs: [
       {
         name: "handId",
@@ -294,9 +251,9 @@ export const aHandGuardAbi = [
         indexed: false,
         internalType: "struct Terms",
         components: [
-          { name: "mod", type: "address", internalType: "address" },
+          { name: "modKey", type: "address", internalType: "address" },
           { name: "deadline", type: "uint40", internalType: "uint40" },
-          { name: "autoAward", type: "bool", internalType: "bool" },
+          { name: "modThanks", type: "bool", internalType: "bool" },
           { name: "ruleHash", type: "bytes32", internalType: "bytes32" },
         ],
       },
@@ -305,7 +262,27 @@ export const aHandGuardAbi = [
   },
   {
     type: "event",
-    name: "Picked",
+    name: "Swept",
+    inputs: [
+      {
+        name: "token",
+        type: "address",
+        indexed: true,
+        internalType: "address",
+      },
+      {
+        name: "amount",
+        type: "uint256",
+        indexed: false,
+        internalType: "uint256",
+      },
+      { name: "to", type: "address", indexed: false, internalType: "address" },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "Thanked",
     inputs: [
       {
         name: "handId",
@@ -325,31 +302,26 @@ export const aHandGuardAbi = [
         indexed: false,
         internalType: "bytes32",
       },
-      {
-        name: "atDeadline",
-        type: "bool",
-        indexed: false,
-        internalType: "bool",
-      },
+      { name: "byMod", type: "bool", indexed: false, internalType: "bool" },
     ],
     anonymous: false,
   },
-  { type: "error", name: "BadAward", inputs: [] },
-  { type: "error", name: "BadPick", inputs: [] },
-  { type: "error", name: "BelowFloor", inputs: [] },
-  { type: "error", name: "BelowGas", inputs: [] },
-  { type: "error", name: "BelowReward", inputs: [] },
-  { type: "error", name: "DeadlineOutOfRange", inputs: [] },
-  { type: "error", name: "Initialized", inputs: [] },
+  { type: "error", name: "BeforeDeadline", inputs: [] },
+  { type: "error", name: "DeadlineTooEarly", inputs: [] },
+  { type: "error", name: "DeadlineTooLate", inputs: [] },
+  { type: "error", name: "GiverIsMod", inputs: [] },
+  { type: "error", name: "GiverIsOwner", inputs: [] },
   { type: "error", name: "InvalidShortString", inputs: [] },
-  { type: "error", name: "NameGone", inputs: [] },
-  { type: "error", name: "NoAutoAward", inputs: [] },
-  { type: "error", name: "NoMod", inputs: [] },
+  { type: "error", name: "InvalidThankSig", inputs: [] },
+  { type: "error", name: "MinClaimTooLow", inputs: [] },
+  { type: "error", name: "ModThanksOff", inputs: [] },
   { type: "error", name: "NotFactory", inputs: [] },
   { type: "error", name: "NotGuarded", inputs: [] },
   { type: "error", name: "NotOwner", inputs: [] },
-  { type: "error", name: "NotToken", inputs: [] },
-  { type: "error", name: "OwnerGive", inputs: [] },
+  { type: "error", name: "OwnerAlreadySet", inputs: [] },
+  { type: "error", name: "PayeeIsOwner", inputs: [] },
+  { type: "error", name: "PayoutGasTooLow", inputs: [] },
+  { type: "error", name: "RewardTooLow", inputs: [] },
   {
     type: "error",
     name: "SafeERC20FailedOperation",
@@ -360,81 +332,27 @@ export const aHandGuardAbi = [
     name: "StringTooLong",
     inputs: [{ name: "str", type: "string", internalType: "string" }],
   },
-  { type: "error", name: "TooEarly", inputs: [] },
+  { type: "error", name: "TokenNotMeasure", inputs: [] },
+  { type: "error", name: "ZeroDestination", inputs: [] },
+  { type: "error", name: "ZeroModKey", inputs: [] },
 ] as const;
 
 export const aHandGuardFactoryAbi = [
   {
     type: "constructor",
     inputs: [
-      { name: "core", type: "address", internalType: "contract AHandCore" },
-      { name: "usdc", type: "address", internalType: "address" },
-      {
-        name: "names",
-        type: "address",
-        internalType: "contract IHandNameReader",
-      },
+      { name: "core_", type: "address", internalType: "contract AHandCore" },
+      { name: "measure_", type: "address", internalType: "contract IERC20" },
     ],
     stateMutability: "nonpayable",
   },
   {
     type: "function",
-    name: "CORE",
+    name: "core",
     inputs: [],
     outputs: [
       { name: "", type: "address", internalType: "contract AHandCore" },
     ],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "FLOOR_BPS",
-    inputs: [],
-    outputs: [{ name: "", type: "uint16", internalType: "uint16" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "IMPL",
-    inputs: [],
-    outputs: [{ name: "", type: "address", internalType: "address" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "MIN_AWARD_WINDOW",
-    inputs: [],
-    outputs: [{ name: "", type: "uint32", internalType: "uint32" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "MIN_GAS_K",
-    inputs: [],
-    outputs: [{ name: "", type: "uint16", internalType: "uint16" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "MIN_REWARD",
-    inputs: [],
-    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "NAMES",
-    inputs: [],
-    outputs: [
-      { name: "", type: "address", internalType: "contract IHandNameReader" },
-    ],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "USDC",
-    inputs: [],
-    outputs: [{ name: "", type: "address", internalType: "address" }],
     stateMutability: "view",
   },
   {
@@ -453,9 +371,23 @@ export const aHandGuardFactoryAbi = [
   },
   {
     type: "function",
+    name: "implementation",
+    inputs: [],
+    outputs: [{ name: "", type: "address", internalType: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
     name: "isGuard",
     inputs: [{ name: "guard", type: "address", internalType: "address" }],
     outputs: [{ name: "", type: "bool", internalType: "bool" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "measure",
+    inputs: [],
+    outputs: [{ name: "", type: "address", internalType: "contract IERC20" }],
     stateMutability: "view",
   },
   {
@@ -486,5 +418,6 @@ export const aHandGuardFactoryAbi = [
       { name: "needed", type: "uint256", internalType: "uint256" },
     ],
   },
+  { type: "error", name: "MeasureNotSixDecimals", inputs: [] },
   { type: "error", name: "ZeroOwner", inputs: [] },
 ] as const;
