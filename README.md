@@ -103,8 +103,8 @@ deployed uses, were then taken out of the tree and stand in the branch's history
 [`1936ed42`](https://github.com/guy-do-or-die/ahand/tree/1936ed42): the spawner of one name per guarded Hand
 ([`periphery/src/AHandSpawner.sol`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/periphery/src/AHandSpawner.sol)) and the guard's name reader
 ([`ENSv2HandNameReader`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/contracts/src/guard/ENSv2HandNameReader.sol)), with their tests. The
-SDK's readers and the mod's writer are in the tree, off, and the guard keeps its slot for a name
-reader, empty on Base Sepolia. The money lives on Base and
+SDK's readers and the mod's writer are in the tree, off. The guard in this tree reads no name; the
+factory on Base Sepolia is its earlier build, whose slot for a name reader is empty. The money lives on Base and
 ENSv2 on Ethereum, and a guard on one chain cannot read a name on the other, so a name would add no
 security: the quote and the build's pins are what make the mod trustworthy. Names would serve
 discovery, letting any wallet or agent find the mod and its records, never authority. The guard

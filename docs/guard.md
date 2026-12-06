@@ -268,16 +268,15 @@ clone raises in Core as the Hand's raiser. Its checks:
 |---|---|
 | `raise` | `NotOwner`, `NotToken` (only USDC), `BelowReward` (< 1 USDC), `BelowGas`, `BelowFloor` (`minClaimBps` < 8000), `DeadlineOutOfRange` (deadline + 6 h past the expiry), `NoMod` |
 | `thankPicked` | `NotGuarded`, `OwnerGive` (the Give is the owner's or the mod's, or pays the owner), `BadPick` (not the owner's signature, EOA, EIP-7702 or ERC-1271) |
-| `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature), `NameGone` (only with a name reader: the Hand's ENS name no longer points at K, or cannot be read) |
+| `award` | `NoAutoAward`, `TooEarly` (before the deadline), `OwnerGive`, `BadAward` (not K's signature) |
 
 The thank's data hash names its cause: `keccak256(abi.encode("ahand.guard/pick", cardsHash))` or
 `"ahand.guard/award"`. `refund` refunds in Core and forwards the USDC to the owner in one call.
 
-The guard's implementation fixes a name reader at deploy (the factory's `NAMES()`). The factory on
-Base Sepolia has none, the zero address, so `award` there checks no name. With a reader, a contract
-that answers `keyOf(handId)`, `award` asks it which key the Hand's name points at now and fails
-closed with `NameGone` on anything but that key. This tree holds no reader. `thankPicked` and
-`refund` never read a name.
+The guard reads no name. The factory on Base Sepolia is an earlier build of it, with a slot for a
+Hand name reader that is empty there (its `NAMES()` is the zero address), so its `award` checks no
+name either; that slot is gone from this tree, and the next deployment is this tree's guard at a
+new address.
 
 ## Names
 
