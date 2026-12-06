@@ -26,7 +26,8 @@ const NEAREST = 40;
  * counts the earlier ones.
  *
  * A pass that named the raiser's own address is said without opening anything (the SDK's
- * `raiserShakes`).
+ * `raiserShakes`). The mod's share of a guarded Hand (route-hands.ts `mod`) is not one of them: the
+ * card says it under the reward, and the opened line names it the mod's.
  *
  * The lens adds the address a Shake named beside its "someone" (a link to the chain's explorer),
  * and, given the signed route, a word that turns the row over to the Shake's own Shake (ui/Flip.tsx).
@@ -56,6 +57,8 @@ export function RouteShakers({
   const [open, setOpen] = useState(false);
   const id = useId();
   const flagged = hands.some((hand) => hand.flag === "raiser");
+  // The mod's share (route-hands.ts `mod`) is listed when the line opens, never counted as a person who passed it on.
+  const people = hands.filter((hand) => !hand.mod).length;
   const from = Math.max(0, hands.length - NEAREST);
   return (
     <li className="ah-route__row" data-role="shakers">
@@ -64,17 +67,17 @@ export function RouteShakers({
       </span>
       <div className="ah-route__body">
         {fixed ? (
-          <p className="ah-route__fold ah-route__fold--fixed" data-testid={TID.kit.routeFold} data-value={hands.length}>
-            {words.route.shaken(hands.length)}
+          <p className="ah-route__fold ah-route__fold--fixed" data-testid={TID.kit.routeFold} data-value={people}>
+            {words.route.shaken(people)}
           </p>
         ) : (
-          <button type="button" className="ah-route__fold" aria-expanded={open} aria-controls={open ? id : undefined} data-testid={TID.kit.routeFold} data-value={hands.length} onClick={() => setOpen(!open)}>
-            {words.route.shaken(hands.length)}
+          <button type="button" className="ah-route__fold" aria-expanded={open} aria-controls={open ? id : undefined} data-testid={TID.kit.routeFold} data-value={people} onClick={() => setOpen(!open)}>
+            {words.route.shaken(people)}
           </button>
         )}
         {kept ? (
           <p className="ah-route__quiet" data-testid={TID.kit.routeMargin}>
-            {words.route.margin(kept, hands.length)}
+            {words.route.margin(kept, people)}
           </p>
         ) : null}
         {flagged ? (
@@ -90,7 +93,7 @@ export function RouteShakers({
             {from > 0 ? <li className="ah-route__earlier">{words.route.earlier(from)}</li> : null}
             {hands.slice(from).map((hand, offset) => {
               const index = from + offset;
-              const who = hand.name ?? words.routeProofs.someone;
+              const who = hand.name ?? (hand.mod ? words.routeProofs.mod : words.routeProofs.someone);
               const share = shares?.[index];
               return (
                 <li key={index} className="ah-route__shake" data-testid={TID.kit.routeShake} data-index={index}>

@@ -25,6 +25,7 @@ const { HandCard } = await import("./HandCard");
 const { wordsOf } = await import("./words");
 const fx = await import("../gallery/fixtures");
 type RouteHand = import("./route-hands").RouteHand;
+const { routeHandsOf } = await import("./route-hands");
 
 function draw(lens: boolean, node: ReactNode): string {
   return renderToStaticMarkup(<Ambient lens={lens}>{node}</Ambient>);
@@ -103,6 +104,32 @@ describe("the receiver's card as the route", () => {
     expect(markup).toMatch(/data-role="shaker" data-flag="raiser"/);
     expect(text(markup)).toContain("A pass here named the raiser's own address");
     expect(draw(false, card(route(2)))).not.toContain("data-flag");
+  });
+
+  test("a guarded Hand's mod's share is said under the reward, never as someone who passed it on", () => {
+    const mod: RouteHand = { role: "shaker", address: fx.HOLDER_B, mod: true };
+    const withMod = (hands: RouteHand[], shares: bigint[], claimBps: number) => (
+      <HandCard state="open" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={claimBps} raiser={fx.ASKER} handId={12n} block={fx.BLOCK} timeZone="UTC" route={{ hands, shares }} />
+    );
+    const alone = text(draw(false, withMod([{ role: "raiser", address: fx.ASKER }, mod], [fx.dollars(40) / 100n], 9_900)));
+    expect(alone).toContain("the mod's share $0.40, paid only if someone is thanked");
+    expect(alone).not.toContain("passed it on");
+    expect(alone).not.toContain("kept");
+    expect(alone).toMatch(/It reached you \$39\.60 If you help and they thank you/);
+    const passed = draw(false, withMod([{ role: "raiser", address: fx.ASKER }, mod, { role: "shaker", address: fx.HOLDER_A }], [fx.dollars(40) / 100n, fx.dollars(4)], 8_900));
+    expect(text(passed)).toContain("the mod's share $0.40");
+    expect(text(passed)).toContain("Someone passed it on");
+    expect(text(passed)).toContain("kept $4");
+    expect(passed).toContain(`data-testid="kit-route-fold" data-value="1"`);
+  });
+
+  test("only a first pass that pays the pinned J_id at most the mod's share is marked the mod's", () => {
+    const pass = (payee: `0x${string}`, claimBps: number, nextClaimBps: number) => ({ shake: { nextKey: fx.HOLDER_A, payee, claimBps, nextClaimBps, dataHash: `0x${"00".repeat(32)}` as const }, keySig: "0x" as const });
+    const marks = (shakes: ReturnType<typeof pass>[], mod?: `0x${string}`) => routeHandsOf({ hand: { raiser: fx.ASKER }, signedShakes: shakes }, { mod }).map((hand) => hand.mod === true);
+    expect(marks([pass(fx.HOLDER_B, 10_000, 9_900), pass(fx.HOLDER_A, 9_900, 8_900)], fx.HOLDER_B)).toEqual([false, true, false]);
+    expect(marks([pass(fx.HOLDER_B, 10_000, 8_000)], fx.HOLDER_B)).toEqual([false, false]);
+    expect(marks([pass(fx.HOLDER_A, 10_000, 9_900), pass(fx.HOLDER_B, 9_900, 9_800)], fx.HOLDER_B)).toEqual([false, false, false]);
+    expect(marks([pass(fx.HOLDER_B, 10_000, 9_900)])).toEqual([false, false]);
   });
 
   test("a hand with no reward says so at the viewer's place and sets no amount on amber", () => {

@@ -623,6 +623,7 @@ export const TID = {
     route: "kit-route", // the receiver's card drawn as the route (calm view); data-value: hands on the route
     routeFold: "kit-route-fold", // the line that counts who passed it on and opens them; data-value: how many
     routeMargin: "kit-route-margin", // what those passes kept
+    routeModShare: "kit-route-mod-share", // a guarded Hand's mod's share, under the reward
     routeWhole: "kit-route-whole", // the whole reward, at the raiser (left out where the viewer's own beat shows that amount)
     routeFar: "kit-route-far", // after the date: how far off it is by the chain's clock
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time

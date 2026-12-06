@@ -1,4 +1,4 @@
-import { raiserShakes, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
+import { MOD_SHARE_BPS, raiserShakes, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 /*
@@ -19,6 +19,12 @@ export interface RouteHand {
    * and on its back.
    */
   flag?: "raiser";
+  /**
+   * The mod's share of a guarded Hand: the route's first Shake, made by the raise itself, paying the
+   * mod's J_id at most MOD_SHARE_BPS. No person passed the link there: the screens do not count it
+   * among those who passed it on, and name it the mod's.
+   */
+  mod?: true;
   /**
    * A shaker a later, re-signed route left out: drawn crossed out with the
    * share it had kept, and said to screen readers as left out. It is not part of the signed route,
@@ -42,17 +48,20 @@ export interface LeftOut {
  * the payee it wrote, "someone" where it wrote none), and the giver of a Give (named by
  * its payee, or by its signer where the screen speaks about who answered). A Shake whose payee or
  * next key is the raiser's own address carries the "raiser" flag (`raiserShakes`). Shakers a
- * re-signed route left out are put back at their places, crossed out.
+ * re-signed route left out are put back at their places, crossed out. Given the mod's J_id (`mod`, the
+ * configuration's pinned one), a first Shake that pays it its share carries the "mod" mark.
  */
 export function routeHandsOf(
   route: { hand: Pick<Hand, "raiser">; signedShakes: readonly SignedShake[]; signedGive?: SignedGive },
-  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[] } = {},
+  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[]; mod?: Address | undefined } = {},
 ): RouteHand[] {
   const flagged = new Set(raiserShakes(route.hand.raiser, route.signedShakes).map((shake) => shake.position));
+  const { mod } = options;
   const passes: RouteHand[] = route.signedShakes.map(({ shake }, position) => ({
     role: "shaker",
     ...(isAddressEqual(shake.payee, zeroAddress) ? {} : { address: shake.payee }),
     ...(flagged.has(position) ? { flag: "raiser" as const } : {}),
+    ...(position === 0 && mod && isAddressEqual(shake.payee, mod) && shake.claimBps - shake.nextClaimBps <= MOD_SHARE_BPS ? { mod: true as const } : {}),
   }));
   // Walk the earlier route's places: a left-out shaker stands at its own place, the later route's
   // passes fill the others in order.

@@ -2,7 +2,7 @@ import { marginOf, shakesLeft, readDescription, type OpenedAddress } from "@ahan
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
-import { config, PAYEE_CONTRACTS } from "../../config";
+import { config, MOD_JID, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
@@ -191,7 +191,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       expiry={view.expiry}
       {...(closed ? { closedAt: view.closedAt } : {})}
       claimBps={claim}
-      route={{ hands: routeHandsOf(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+      route={{ hands: routeHandsOf(opened, { mod: MOD_JID }), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={view.raiser}
       handId={view.handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}

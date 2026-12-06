@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
 
 import { clientOf, useChainStatus, useHand, useNow } from "../../chain";
-import { config, PAYEE_CONTRACTS } from "../../config";
+import { config, MOD_JID, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
 import { arrivedAt, navigate } from "../../router";
@@ -418,7 +418,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       expiry={view.expiry}
       {...(view.closedAt ? { closedAt: view.closedAt } : {})}
       claimBps={claimBps}
-      route={{ hands: routeHandsOf(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+      route={{ hands: routeHandsOf(opened, { mod: MOD_JID }), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={opened.hand.raiser}
       handId={handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -450,7 +450,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           viewer="giver"
           giverNote={note}
           {...(thankedYou !== undefined ? { thankedYou } : {})}
-          route={{ hands: [...routeHandsOf(opened), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+          route={{ hands: [...routeHandsOf(opened, { mod: MOD_JID }), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
           raiser={opened.hand.raiser}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}

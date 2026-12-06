@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { isAddressEqual, type Address } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
-import { config } from "../../config";
+import { config, MOD_JID } from "../../config";
 import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
@@ -246,7 +246,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         handId={view.handId}
         offlineSaid={cut && !closed}
         {...(block ? { block } : {})}
-        {...(opened ? { route: { hands: routeHands(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, signed: routeOf(opened, view.reward, decimals), testId: TID.hand.route } } : {})}
+        {...(opened ? { route: { hands: routeHands(opened, MOD_JID), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, signed: routeOf(opened, view.reward, decimals), testId: TID.hand.route } } : {})}
       />
     </div>
   );

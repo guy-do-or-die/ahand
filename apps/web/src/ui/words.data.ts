@@ -33,6 +33,8 @@ const EN = {
   routeProofs: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
+    /** The first pass of a guarded Hand, made by the raise to pay the mod its share (route-hands.ts `mod`). */
+    mod: "the mod",
     raiser: "the raiser",
     shaker: "passed it on",
     giver: "helped",
@@ -70,6 +72,8 @@ const EN = {
     reward: (amount: string) => `Reward ${amount}`,
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
     margin: (amount: string, _n: number) => `kept ${amount}`,
+    /** Under the reward of a guarded Hand: the mod's share, which Core pays only at a thank. */
+    modShare: (amount: string) => `the mod's share ${amount}, paid only if someone is thanked`,
     flagged: "A pass here named",
     /** The viewer's own beat: the hand has come to them. */
     you: "It reached you",
@@ -272,6 +276,7 @@ const RU: Words = {
       return `Уже ${n} ${form === "one" ? "рука" : form === "few" ? "руки" : "рук"}.`;
     },
     someone: "кто-то",
+    mod: "модератор",
     raiser: "поднявший руку",
     shaker: "передали дальше",
     giver: "помогли",
@@ -309,6 +314,7 @@ const RU: Words = {
       return form === "one" ? `${n} человек передал дальше` : form === "few" ? `${n} человека передали дальше` : `${n} человек передали дальше`;
     },
     margin: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
+    modShare: (amount: string) => `доля модератора ${amount}, только если кого-то поблагодарят`,
     flagged: "Одна из передач назвала",
     you: "Дошло до вас",
     answered: "Кто-то ответил",

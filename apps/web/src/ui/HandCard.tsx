@@ -294,7 +294,12 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
   const giver = hands.find((hand) => hand.role === "giver" && !hand.dropped);
   // The signed route stands behind exactly these hands: under the lens each address turns over to its record.
   const signed = lens && routeFits(hands, route?.signed) ? route?.signed : undefined;
-  const kept = reaches ? floorAmount(reward - floor!, decimals, lang, listed) : undefined;
+  // The mod's share of a guarded Hand (route-hands.ts `mod`) is said under the reward, not as kept by
+  // those who passed it on: the raise made that pass, no person did.
+  const modShare = shakers[0]?.mod ? (route?.shares?.[0] ?? 0n) : 0n;
+  const keptByPeople = reaches ? reward - floor! - modShare : 0n;
+  const kept = keptByPeople > 0n ? floorAmount(keptByPeople, decimals, lang, listed) : undefined;
+  const passers = shakers.filter((hand) => !hand.mod).length;
   const shares = route?.shares?.map((share) => (share > 0n ? floorAmount(share, decimals, lang, listed) : undefined));
   // The viewer has a place on the route when they hold a link that can still be passed or answered.
   // Whoever has answered stands at the giver's beat instead: the card says there what would reach them.
@@ -402,10 +407,15 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
               </p>
             ) : null}
             {whole ? rewardBlock : null}
+            {modShare > 0n ? (
+              <p className="ah-route__quiet" data-testid={TID.kit.routeModShare}>
+                {kit.route.modShare(floorAmount(modShare, decimals, lang, listed))}
+              </p>
+            ) : null}
             {figures && when && expirySource.open ? <DateSource id={expirySource.id} field="expiry" handId={handId} seconds={expiry} timeZone={timeZone} block={block?.number} /> : null}
           </div>
         </li>
-        {shakers.length > 0 ? <RouteShakers hands={shakers} kept={kept} shares={shares} onPerson={route?.onPerson} fixed={picture} route={signed} /> : null}
+        {passers > 0 ? <RouteShakers hands={shakers} kept={kept} shares={shares} onPerson={route?.onPerson} fixed={picture} route={signed} /> : null}
         {giver ? (
           <li className="ah-route__row" data-role="giver">
             <span className="ah-route__node">

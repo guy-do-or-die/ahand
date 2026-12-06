@@ -249,10 +249,11 @@ export function retryWhileVisible(retry: () => void, page: VisiblePage, ms: numb
  * The route as people: the raiser, each Shake, and the giver of a give link, from the kit's
  * `routeHandsOf`. A pass that named where its share lands shows that address; one that kept
  * nothing is "someone"; one that named the raiser's own address carries the "raiser" flag.
- * Positions and facts, never relationships.
+ * Positions and facts, never relationships. Given the mod's J_id, a guarded Hand's first pass that
+ * pays it its share carries the "mod" mark.
  */
-export function routeHands(opened: Pick<OpenedAddress, "hand" | "signedShakes" | "signedGive">): RouteHand[] {
-  return routeHandsOf(opened);
+export function routeHands(opened: Pick<OpenedAddress, "hand" | "signedShakes" | "signedGive">, mod?: Address): RouteHand[] {
+  return routeHandsOf(opened, { mod });
 }
 
 /** One list of statements a shaker hung on its own Shake (or a giver on its Give), for the lens only. */

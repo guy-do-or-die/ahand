@@ -78,7 +78,8 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
   const words = useWords();
   const twist = useTwistWords();
   const lens = useLens();
-  const soFar = words.routeProofs.count(hands.filter((hand) => !hand.dropped).length);
+  // The mod's share (route-hands.ts `mod`) is shown, never counted as a hand.
+  const soFar = words.routeProofs.count(hands.filter((hand) => !hand.dropped && !hand.mod).length);
   const flips = lens && routeFits(hands, route);
   const places = placesOf(hands);
   return (
@@ -89,7 +90,7 @@ export function RouteProofs({ hands, route, you = false, onPerson, className }: 
         ) : hand.address && lens ? (
           <Addr address={hand.address} className="ah-route-proofs__name" />
         ) : (
-          <span className="ah-route-proofs__name">{hand.role === "raiser" ? words.routeProofs.raiser : words.routeProofs.someone}</span>
+          <span className="ah-route-proofs__name">{hand.role === "raiser" ? words.routeProofs.raiser : hand.mod ? words.routeProofs.mod : words.routeProofs.someone}</span>
         );
         const face = (
           <span className="ah-route-proofs__hand">

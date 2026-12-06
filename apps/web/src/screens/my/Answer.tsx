@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand } from "../../chain";
-import { config } from "../../config";
+import { config, MOD_JID } from "../../config";
 import { navigate } from "../../router";
 import { loadPrefs, setPref, type InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
@@ -103,7 +103,7 @@ export function AnswerCard(props: {
   const { opened } = judged;
   const give = opened.signedGive!.give;
   const rows = predictSplit(reward, opened.signedShakes, give);
-  const hands: RouteHand[] = routeHandsOf(opened, { giver: "signer" });
+  const hands: RouteHand[] = routeHandsOf(opened, { giver: "signer", mod: MOD_JID });
   const helps = rows[rows.length - 1]!.amount;
   const passed = reward - helps;
   const sum = (amount: bigint) => (decimals === undefined ? "…" : money(amount, decimals, lang, { listed }));

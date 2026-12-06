@@ -24,6 +24,13 @@ export const config = withOwnRpc(BUILT, readOwnRpc());
  */
 export const PAYEE_CONTRACTS = { tip: config.tip ?? undefined, signals: config.signals?.address };
 
+/**
+ * The mod's J_id as this build pins it (`guard.pinned.jId`): a guarded Hand's first pass pays it its
+ * share, which the route's screens say as the mod's (ui/route-hands.ts `mod`). Undefined in a build
+ * that pins no mod.
+ */
+export const MOD_JID = config.guard?.pinned?.jId;
+
 /** This build's chain is a test network (local, or a public one such as Base Sepolia): its money is test money. */
 export const TESTNET = isTestnet(config.chain);
 
