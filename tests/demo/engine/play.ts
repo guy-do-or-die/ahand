@@ -64,6 +64,9 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
 
   try {
     await warmDevServer(browser, world);
+    // A Hand with a mod: the stand's mod starts before the windows open (a real model takes a
+    // while), so a recording does not open on seconds of nothing; raise-guarded finds it running.
+    if (scenario.steps.some((step) => step.do === "raise-guarded")) world.modUp();
     let index = 0;
     for (const [key, base] of Object.entries(scenario.personas)) {
       const persona = { ...base, color: director.colorOf(index++, base) };
