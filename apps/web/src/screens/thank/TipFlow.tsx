@@ -8,6 +8,7 @@ import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useSend, useWallet, type SendResult } from "../../wallet";
+import { useGuard } from "../guarded/useGuarded";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
@@ -40,7 +41,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const decimals = useDecimals(view?.token);
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
-  const isRaiser = account !== undefined && view !== undefined && isAddressEqual(account, view.raiser);
+  // A guarded Hand is raised by its guard: the person it speaks to as the raiser is the guard's owner.
+  const guard = useGuard(chainId, view?.raiser, hand.handId);
+  const raiser = guard.state === "ok" && guard.value ? guard.value.owner : view?.raiser;
+  const isRaiser = account !== undefined && raiser !== undefined && isAddressEqual(account, raiser);
   const send = useSend();
   const busy = useRef(false);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
