@@ -1,4 +1,4 @@
-import { cardFields, marginOf, newKey, raiserShakes, readDescription, readThank, slotsOf, walletKind, type CheckLine, type OpenedAddress, type SealCheck, type SlotId } from "@ahand/sdk";
+import { cardFields, marginOf, newKey, raiserShakes, readDescription, readThank, slotsOf, walletKind, type CheckLine, type OpenedAddress, type PublicRule, type SealCheck, type SlotId } from "@ahand/sdk";
 import { publicKeyOf, type Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
@@ -55,6 +55,8 @@ import { AnswerThread } from "./Thread";
 import { GuardChecks, GuardedAnswer, SealLines } from "./Guarded";
 import { consentLinkOf, pastedConsent } from "../consent/consent";
 import { guardOf, runSealCheck, waitHeld } from "./seal";
+import { markRevising, revisingFrom, type HintTarget } from "./own-card";
+import { HintCard, useHint } from "./OwnCard";
 import { chainName } from "../../i18n/common/chain";
 
 /**
@@ -87,8 +89,26 @@ type Phase =
       givenKey?: string;
       keyFile: boolean;
       /** A guarded Hand's answer: the lines it passed, and whether the mod confirmed it holds it. */
-      guarded?: { lines: CheckLine[]; held: "waiting" | "held" | "missing"; seq?: number };
+      guarded?: {
+        lines: CheckLine[];
+        held: "waiting" | "held" | "missing";
+        seq?: number;
+        /** Where the helper reads the answer's own card (own-card.ts), and what the form held, to improve it once. */
+        mod?: HintTarget;
+        draft?: Draft;
+        /** This answer is the one revision of the answer with this giveHash. */
+        revises?: Hex;
+        /** `terms.deadline`, unix seconds: no answer is taken from then, a revision neither. */
+        deadline?: number;
+      };
     };
+
+/** What the form held when a guarded answer was sent: the form opens with it again to improve the answer. */
+interface Draft {
+  hook: string;
+  gist: string;
+  slots: Partial<Record<SlotId, string>>;
+}
 
 /** What a guarded answer's check hands its delivery: the mod, the lines, the text and the slot values. */
 interface Sealed {
@@ -100,6 +120,14 @@ interface Sealed {
   lines: CheckLine[];
   text: string;
   fields: NonNullable<ReturnType<typeof filledFields>>;
+  draft: Draft;
+  /** The one revision: the first answer's chat key, which the mod links the two by, and its giveHash. */
+  revising?: Revising;
+}
+
+interface Revising {
+  chatKey: Hex;
+  giveHash: Hex;
 }
 
 function Frame({ children }: { children: ReactNode }) {
@@ -280,6 +308,24 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const consentSigner = payeeChoice?.signing.kind === "account" ? payeeChoice.signing.address : undefined;
   const consentSig = rule?.consent && consentSigner ? pastedConsent(consentTyped) : undefined;
   const canSwipe = payeeChoice !== undefined && state === "open" && !busy && (!guard || guard === "broken" || fields !== undefined);
+  // The one revision of a guarded answer: the form holds the first answer again, and the new one goes by its chat key.
+  const [revising, setRevising] = useState<Revising>();
+  /** Whether the Hand still takes answers by the chain's time: the Hand is open and the guard's deadline is ahead. */
+  const stillTaken = (done: Extract<Phase, { kind: "done" }>) => state === "open" && now !== undefined && (done.guarded?.deadline === undefined || now.timestamp < done.guarded.deadline);
+
+  /** Opens the form again with a sent guarded answer in it, to improve it once (its page stays on the entry before). */
+  function improve(done: Extract<Phase, { kind: "done" }>) {
+    const draft = done.guarded?.draft;
+    if (!draft || !done.chatKey) return;
+    markRevising(done.result.giveHash);
+    setText(draft.hook);
+    setGist(draft.gist);
+    setSlotValues(draft.slots);
+    setRevising({ chatKey: done.chatKey, giveHash: done.result.giveHash });
+    setCheck(undefined);
+    setPhase({ kind: "idle" });
+    navigate("/give");
+  }
 
   async function send() {
     if (!payeeChoice || !canSwipe) return;
@@ -299,7 +345,16 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         setPhase({ kind: "unchecked", ...(checked ? { check: checked } : {}) });
         return;
       }
-      sealed = { target: checked.target, reveal: guard.reveal, lines: checked.lines, text: words, fields, ...(consentSig ? { consent: consentSig } : {}) };
+      sealed = {
+        target: checked.target,
+        reveal: guard.reveal,
+        lines: checked.lines,
+        text: words,
+        fields,
+        draft: { hook: text, gist, slots: slotValues },
+        ...(consentSig ? { consent: consentSig } : {}),
+        ...(revising ? { revising } : {}),
+      };
       words = sealedWords(words, fields);
     }
     let confirm: Confirm;
@@ -351,6 +406,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
     if (sealed) {
+      setRevising(undefined);
       await sendSealed(sealed, outcome, payee, keyFile, signer);
       return;
     }
@@ -395,7 +451,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     let entry: Awaited<ReturnType<typeof sendToInbox>>;
     try {
       const giveLink = await bareGiveLink(opened, outcome.signedGive, LINK_OPTIONS);
-      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, giveLink, sealed.text, sealed.fields, outcome.answer.salt, sealed.consent), undefined, { answerSalt: outcome.answer.salt });
+      // A revision goes by the first answer's chat key: the mod links the two by it.
+      entry = await sendToInbox(sealed.target.inbox, guardedEnvelope(ref, giveLink, sealed.text, sealed.fields, outcome.answer.salt, sealed.consent), sealed.revising?.chatKey, { answerSalt: outcome.answer.salt });
     } catch {
       const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
       keepSent({ ...done, ...(givenKey ? { givenKey } : {}), guarded: { lines: lines("wait"), held: "missing" } });
@@ -406,7 +463,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const sent = { ...done, entryKey: entry.key, ...(entry.chatKey ? { chatKey: entry.chatKey } : {}) };
     keepSent({ ...sent, guarded: { lines: lines("wait"), held: "waiting" } });
     const receipt = await waitHeld(sealed.target, outcome.giveHash);
-    keepSent({ ...sent, guarded: receipt ? { lines: lines("pass"), held: "held", seq: receipt.held.seq } : { lines: lines("wait"), held: "missing" } });
+    const { endpoint, k, chainId, handId: id } = sealed.target;
+    const own = { mod: { endpoint, k, chainId, handId: id }, draft: sealed.draft, deadline: sealed.target.deadline, ...(sealed.revising ? { revises: sealed.revising.giveHash } : {}) };
+    keepSent({ ...sent, guarded: receipt ? { lines: lines("pass"), held: "held", seq: receipt.held.seq, ...own } : { lines: lines("wait"), held: "missing" } });
   }
 
   const handCard = view && decimals !== undefined ? (
@@ -466,7 +525,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       );
     return (
       <Frame>
-        <Done phase={phase} opened={opened} inbox={inbox} card={answered} />
+        <Done phase={phase} opened={opened} inbox={inbox} card={answered} rule={rule} {...(stillTaken(phase) ? { onImprove: () => improve(phase) } : {})} />
       </Frame>
     );
   }
@@ -579,7 +638,11 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               {t("give.raiserShake", { passes: atRaiser.map((shake) => shake.position + 1).join(", "), n: atRaiser.length })}
             </p>
           ) : null}
-          {answeredBefore ? (
+          {revising ? (
+            <p className="ah-note m-0" role="status" data-value="revising">
+              {t("give.guard.hint.once")}
+            </p>
+          ) : answeredBefore ? (
             <div className="ah-note flex flex-col gap-2" role="status" data-value="answered-before">
               <p className="m-0">{t("give.again")}</p>
               <a href="/my/given" className="ah-quiet ah-quiet--compact self-start">
@@ -824,8 +887,26 @@ function Failure({ outcome }: { outcome: Exclude<AnswerOutcome, { ok: true }> })
   );
 }
 
-function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined; card: (note: ReactNode, thankedYou: boolean | undefined) => ReactNode }) {
+function Done({
+  phase,
+  opened,
+  inbox,
+  card,
+  rule,
+  onImprove,
+}: {
+  phase: Extract<Phase, { kind: "done" }>;
+  opened: OpenedAddress;
+  inbox: Hex | undefined;
+  card: (note: ReactNode, thankedYou: boolean | undefined) => ReactNode;
+  /** A guarded Hand's public rule: its checks in the raiser's own words. */
+  rule?: PublicRule | undefined;
+  /** Opens the form again to improve the answer, while the Hand still takes answers. */
+  onImprove?: (() => void) | undefined;
+}) {
   const { result } = phase;
+  // A guarded answer the mod holds: its own card, read with the answer's chat key.
+  const hint = useHint(phase.guarded?.held === "held" ? phase.guarded.mod : undefined, phase.chatKey, result.giveHash);
   const entry = useEntry(phase.entryKey);
   const delivery = deliveryState(inbox, relayCount(), entry);
   const [showQr, setShowQr] = useState(false);
@@ -947,6 +1028,14 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
           <p className="ah-note m-0" role="status">
             {phase.guarded.held === "held" ? t("give.guard.held", { n: String(phase.guarded.seq ?? "") }) : phase.guarded.held === "waiting" ? t("give.guard.heldWaiting") : t("give.guard.heldMissing")}
           </p>
+          {hint ? (
+            <HintCard
+              hint={hint}
+              rule={rule}
+              revised={phase.guarded.revises !== undefined}
+              {...(onImprove && phase.guarded.draft && !revisingFrom(result.giveHash) ? { onImprove } : {})}
+            />
+          ) : null}
           <SealLines lines={phase.guarded.lines} />
         </div>
       ) : null}
