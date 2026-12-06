@@ -69,12 +69,26 @@ describe("the rule", () => {
     const factSets = [[], [{ label: "What was the dog called?", kind: "name" as const, value: "Zhuldyz" }], [{ label: "Which flat number was hers?", kind: "number" as const, value: "47" }, { label: "Our teacher's word for us?", kind: "word" as const, value: "Sabina Abenova" }]];
     for (const checks of checkSets)
       for (const facts of factSets)
-        for (const contact of [false, true]) {
-          const rule = buildRule(form({ checks, facts, contact, autoAward: facts.length > 0 }), R);
-          const checked = checkRule(rule as Rule);
-          expect(checked.ok, JSON.stringify({ checks, facts, contact })).toBe(true);
-          expect(JSON.stringify(publicOf(rule))).toBe(JSON.stringify(modPublicOf(rule as Rule)));
-        }
+        for (const contact of [false, true])
+          for (const seeksPerson of [undefined, false, true]) {
+            const rule = buildRule(form({ checks, facts, contact, autoAward: facts.length > 0, ...(seeksPerson === undefined ? {} : { seeksPerson }) }), R);
+            const checked = checkRule(rule as Rule);
+            expect(checked.ok, JSON.stringify({ checks, facts, contact, seeksPerson })).toBe(true);
+            expect(JSON.stringify(publicOf(rule))).toBe(JSON.stringify(modPublicOf(rule as Rule)));
+          }
+  });
+
+  test("a request the raiser marks as seeking a person says so in the rule and, last, in its public part; unmarked, neither has the key", () => {
+    const marked = buildRule(form({ seeksPerson: true }), R);
+    expect(Object.keys(marked).at(-1)).toBe("seeksPerson");
+    expect(Object.keys(publicOf(marked)).at(-1)).toBe("seeksPerson");
+    expect(JSON.stringify(publicOf(marked))).toBe(JSON.stringify(modPublicOf(marked as Rule)));
+    expect(JSON.stringify(publicOf(marked)).endsWith(`"autoAward":true,"seeksPerson":true}`)).toBe(true);
+    for (const seeksPerson of [undefined, false]) {
+      const rule = buildRule(form(seeksPerson === undefined ? {} : { seeksPerson }), R);
+      expect("seeksPerson" in rule).toBe(false);
+      expect("seeksPerson" in publicOf(rule)).toBe(false);
+    }
   });
 
   test("ids are in order, empty lines left out, labels on one line, values folded as a helper's field is", () => {
@@ -364,6 +378,9 @@ describe("raising a guarded hand against a local chain", () => {
     // The mod says the rule is in, signed by K.
     const status = await (await askMod(`${modUrl}/v1/hands/${chain.chainId}/${up.handId}`)).json();
     expect(JSON.parse(status.body).ruleAccepted).toBe(true);
+    // Unmarked, whether the request seeks a person is the gate's reading, the one the mod's status then says.
+    expect(up.seeksPerson).toBe(false);
+    expect(JSON.parse(status.body).seeksPerson).toBe(false);
 
     // The helper link opens as a guarded hand; the raiser's page carries R after #.
     const opened = await openAddress(up.live, async () => (await readHand(chain.client, chain.core, up.handId)).hand, { canonicalCore: chain.core, siteChain: chain.chainId });
@@ -387,9 +404,16 @@ describe("raising a guarded hand against a local chain", () => {
     expect(typeof (await sendRule(up.letter))).toBe("boolean");
 
     // A second raise by the same person: the guard is there, the allowance was spent: approve and raise.
-    const again = await raiseGuarded(guardedForm(now + 3 * 86_400, 5_000_000n, { autoAward: false, title: "Looking for Rustam from school 5 in Lagos", content: "", contact: false, facts: [{ label: "Our class teacher's name?", kind: "name", value: "Ngozi" }] }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
+    // Marked as seeking a person: the public rule says so, and so do the gate and the mod's status.
+    const again = await raiseGuarded(guardedForm(now + 3 * 86_400, 5_000_000n, { autoAward: false, title: "Looking for Rustam from school 5 in Lagos", content: "", contact: false, facts: [{ label: "Our class teacher's name?", kind: "name", value: "Ngozi" }], seeksPerson: true }), context(), { owner: raiser.address, send: sender.send, onStep: () => undefined });
     expect(again.ok ? "ok" : again.problem.id + " " + again.problem.code).toBe("ok");
     expect(names(sender.seen[1]!.calls)).toEqual(["approve", "raise"]);
+    if (!again.ok) return;
+    expect(again.up.seeksPerson).toBe(true);
+    expect(JSON.parse((await (await askMod(`${modUrl}/v1/hands/${chain.chainId}/${again.up.handId}`)).json()).body).seeksPerson).toBe(true);
+    const marked = readGuardDescription(await openAddress(again.up.live, async () => (await readHand(chain.client, chain.core, again.up.handId)).hand, { canonicalCore: chain.core, siteChain: chain.chainId }));
+    if ("missing" in marked) throw new Error(marked.missing);
+    expect(marked.rulePublic.seeksPerson).toBe(true);
   }, 120_000);
 
   test("a receipt that carries another raise's log first, as a bundle does: the Hand is this guard's own", async () => {

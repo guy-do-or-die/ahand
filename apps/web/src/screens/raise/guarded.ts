@@ -43,7 +43,9 @@ import { buildRule, MAX_QUESTION_BYTES, publicOf, type GuardedRule, type ModForm
  *      raiser's reveal key R, the rule's hash and its public part), built here;
  *   3. the gate (POST /v1/gate) on the public rule exactly as it will stand in `rule.public`: a
  *      check whose result would say what an answer holds, or a hidden fact the raiser cannot know,
- *      is refused with its item and a reason, before any money moves;
+ *      is refused with its item and a reason, before any money moves. A rule it takes comes with
+ *      its reading of whether the request seeks a person (true whenever the raiser marked it),
+ *      kept for the raiser's screen;
  *   4. one send through the app's wallet flow: the raiser's guard clone made if it has no code yet
  *      (`factory.create`), the reward approved to the clone when its allowance is short, and the
  *      raise through the clone, at the guard's floors (`guardedTerms`);
@@ -119,7 +121,15 @@ export function questionOf(title: string, content: string): string {
 }
 
 export function ruleFormOf(form: GuardedForm): RuleForm {
-  return { question: questionOf(form.title, form.content), checks: form.checks, contact: form.contact, facts: form.facts, autoAward: form.autoAward, deadline: form.terms.deadline };
+  return {
+    question: questionOf(form.title, form.content),
+    checks: form.checks,
+    contact: form.contact,
+    facts: form.facts,
+    autoAward: form.autoAward,
+    deadline: form.terms.deadline,
+    ...(form.seeksPerson === true ? { seeksPerson: true } : {}),
+  };
 }
 
 export interface GuardedContext {
@@ -173,6 +183,8 @@ export interface GuardedUp {
   letter: RuleLetter;
   /** The mod took the rule. False: send `letter` again (`sendRule`). */
   ruleTaken: boolean;
+  /** Whether the rule seeks a person, as the gate said: the raiser marked it, or the gate read it in the request. */
+  seeksPerson: boolean;
 }
 
 /**
@@ -226,7 +238,14 @@ export function gateProblem(error: RulesError, reason?: string): GuardedProblem 
   return { id: "raise.mod.error.refused", code: error };
 }
 
-export type GuardedOutcome = { ok: true; up: GuardedUp } | { ok: false; problem: GuardedProblem };
+/**
+ * The raise, or what stopped it. A stop after the gate took the rule (the send) still says the
+ * gate's reading of whether the request seeks a person, for the Mod piece to show.
+ */
+export type GuardedOutcome = { ok: true; up: GuardedUp } | { ok: false; problem: GuardedProblem; seeksPerson?: boolean };
+
+/** The gate's answer: the rule taken, with its reading of whether the request seeks a person, or the refusal in the screen's words. */
+export type GateRead = { ok: true; seeksPerson: boolean } | { ok: false; problem: GuardedProblem };
 
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const base = (endpoint: string) => endpoint.replace(/\/+$/, "");
@@ -300,23 +319,28 @@ export async function suggestChecks(question: string, ctx: GuardedContext): Prom
   }
 }
 
-/** Step 3: the gate on the public rule's exact text; undefined when it passes. */
-export async function askGate(publicText: string, keys: ModKeys, ctx: GuardedContext): Promise<GuardedProblem | undefined> {
+/**
+ * Step 3: the gate on the public rule's exact text. A rule it takes comes with whether it seeks a
+ * person: a rule the raiser marked does whatever the body says, and a body that does not say
+ * counts as one that does, as the helper's check counts it (the SDK's `checkSealTarget`).
+ */
+export async function askGate(publicText: string, keys: ModKeys, ctx: GuardedContext): Promise<GateRead> {
   const fetcher = ctx.fetch ?? fetch;
+  const no = (problem: GuardedProblem): GateRead => ({ ok: false, problem });
   try {
     const answer = await fetcher(`${base(ctx.endpoint)}/v1/gate`, post({ rule: publicText }));
     const raw = (await answer.json().catch(() => undefined)) as { body?: unknown; sig?: unknown; error?: unknown } | undefined;
     if (!answer.ok) {
       const code = typeof raw?.error === "string" ? raw.error.slice(0, 32) : String(answer.status);
-      return { id: answer.status === 429 || answer.status === 503 ? "raise.mod.error.busy" : "raise.mod.error.refused", code };
+      return no({ id: answer.status === 429 || answer.status === 503 ? "raise.mod.error.busy" : "raise.mod.error.refused", code });
     }
-    if (typeof raw?.body !== "string" || typeof raw.sig !== "string" || !isHex(raw.sig)) return { id: "raise.mod.error.mod", code: "gate: not a signed body" };
+    if (typeof raw?.body !== "string" || typeof raw.sig !== "string" || !isHex(raw.sig)) return no({ id: "raise.mod.error.mod", code: "gate: not a signed body" });
     const body = await openSigned<GateBody>({ body: raw.body, sig: raw.sig }, keys.k);
-    if (!body) return { id: "raise.mod.error.mod", code: "gate: not signed by its K" };
-    if (body.ok) return undefined;
-    return gateProblem(body.error, typeof body.reason === "string" ? body.reason.slice(0, 160) : undefined);
+    if (!body) return no({ id: "raise.mod.error.mod", code: "gate: not signed by its K" });
+    if (body.ok) return { ok: true, seeksPerson: body.seeksPerson !== false || (JSON.parse(publicText) as { seeksPerson?: unknown }).seeksPerson === true };
+    return no(gateProblem(body.error, typeof body.reason === "string" ? body.reason.slice(0, 160) : undefined));
   } catch (error) {
-    return { id: "raise.mod.error.mod", code: message(error) };
+    return no({ id: "raise.mod.error.mod", code: message(error) });
   }
 }
 
@@ -429,15 +453,16 @@ export async function raiseGuarded(form: GuardedForm, ctx: GuardedContext, ports
   // The clone's address is known before it exists: the description names it.
   const guardAt = (await ctx.client.readContract({ address: ctx.factory, abi: aHandGuardFactoryAbi, functionName: "guardOf", args: [ports.owner] })) as Address;
   const prepared = prepare(form, keys, guardAt, ports.owner);
-  const refused = await askGate(prepared.publicText, keys, ctx);
-  if (refused) return { ok: false, problem: refused };
+  const gate = await askGate(prepared.publicText, keys, ctx);
+  if (!gate.ok) return gate;
+  const { seeksPerson } = gate;
 
   const rootKey = privateKeyToAddress(keyOfSeed(prepared.seed));
   const { guard, calls, steps } = await raiseCalls(ctx, ports.owner, { terms: form.terms, rootKey, dataHash: prepared.described.dataHash, mod: keys.k, autoAward: form.autoAward, ruleHash: prepared.ruleHash });
 
   ports.onStep("send");
   const sent = await ports.send(calls, steps);
-  if (!sent.ok) return { ok: false, problem: sendProblem(sent) };
+  if (!sent.ok) return { ok: false, problem: sendProblem(sent), seeksPerson };
   // A bundle may land beside other accounts' calls in one transaction: the hand is this guard's, with this root key.
   const handId = raisedIn(sent.receipt, ctx.core, { raiser: guard, rootKey }).hand.handId;
 
@@ -456,5 +481,5 @@ export async function raiseGuarded(form: GuardedForm, ctx: GuardedContext, ports
   // Core pays it at the thank, and only then.
   const link = await encodeGuardedLive({ domain: domain(ctx.chainId, ctx.core), hand, seed: prepared.seed, jId: keys.jId }, { ...ctx.options, publicPart });
   const live = toAddress({ site: ctx.site, link, shape: "described", publicPart: prepared.described.publicPart }, ctx.options);
-  return { ok: true, up: { handId, guard, live, raiserPage: raiserPage(ctx.site, ctx.chainId, handId, base(ctx.endpoint), prepared.r.secret, publicPart), letter, ruleTaken } };
+  return { ok: true, up: { handId, guard, live, raiserPage: raiserPage(ctx.site, ctx.chainId, handId, base(ctx.endpoint), prepared.r.secret, publicPart), letter, ruleTaken, seeksPerson } };
 }

@@ -6,8 +6,9 @@ import type { Hex } from "viem";
  * mod reads it (apps/mod/src/api.ts `Rule`, version 2): the request the raiser publishes, one to
  * five checks the raiser writes or takes from the mod's suggestion, whether code should look for
  * a way to reach someone, none to two hidden facts (the control question: the raiser's own
- * question, a kind that says how code compares, and the value only the mod sees), the deadline
- * and whether the mod may thank by itself after it. Pure: no React, no network.
+ * question, a kind that says how code compares, and the value only the mod sees), the deadline,
+ * whether the mod may thank by itself after it, and, when the raiser marks it, that the request
+ * seeks a person. Pure: no React, no network.
  *
  * The mod checks the rule again when it arrives (apps/mod/src/rule.ts `checkRule`), after the
  * money is in. What it would refuse for its shape or for a hidden value in a public text is
@@ -43,6 +44,12 @@ export interface ModForm {
   contact: boolean;
   facts: ModFact[];
   autoAward: boolean;
+  /**
+   * The raiser marks the request as seeking a specific private person, so an answer that tells
+   * where someone other than its writer is now is never thanked. Off leaves it to the gate's own
+   * reading of the request (apps/mod/src/api.ts `Rule.seeksPerson`).
+   */
+  seeksPerson?: boolean;
 }
 
 export interface RuleForm extends ModForm {
@@ -63,6 +70,8 @@ export interface GuardedRule {
   reveal: Hex;
   deadline: number;
   autoAward: boolean;
+  /** Only when the raiser marked it: absent leaves it to the gate. */
+  seeksPerson?: true;
 }
 
 /** The rule item a problem stands under: the request, a check, a hidden fact. */
@@ -182,10 +191,15 @@ export function buildRule(form: RuleForm, reveal: Hex): GuardedRule {
     reveal: reveal.toLowerCase() as Hex,
     deadline: form.deadline,
     autoAward: form.autoAward,
+    ...(form.seeksPerson === true ? { seeksPerson: true as const } : {}),
   };
 }
 
-/** The rule without its hidden values (apps/mod/src/rule.ts `publicOf`): the Hand's `rule.public` statement. */
+/**
+ * The rule without its hidden values (apps/mod/src/rule.ts `publicOf`): the Hand's `rule.public`
+ * statement. `seeksPerson` only when true and last, as the mod writes it: the mod refuses a public
+ * text that is not its own `publicOf` to the byte.
+ */
 export function publicOf(rule: GuardedRule): PublicRule {
   return {
     v: 2,
@@ -195,5 +209,6 @@ export function publicOf(rule: GuardedRule): PublicRule {
     slots: rule.slots.map((slot) => ({ id: slot.id, label: slot.label, kind: slot.kind })),
     deadline: rule.deadline,
     autoAward: rule.autoAward,
+    ...(rule.seeksPerson === true ? { seeksPerson: true as const } : {}),
   };
 }
