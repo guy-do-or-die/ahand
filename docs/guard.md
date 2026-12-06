@@ -355,6 +355,37 @@ token of the answer or any field outside the rule's vector. The model's receipt 
 the model's gateway, which reads the text, so it is never on a card: it goes to the raiser with the
 reveal.
 
+## The helper sees their own card
+
+Once the mod holds an answer, its writer, and only its writer, reads that answer's card:
+`GET /v1/mine/:chain/:id?give=<giveHash>` with a NIP-98 header signed by the answer's chat key.
+That key is `replyTo` in the sealed envelope, which S1 holds equal to the key that signed the wrap's
+seal, so the mod knows it without any new secret and only the mod and the helper know it
+([`apps/mod/src/mine.ts`](../apps/mod/src/mine.ts)). The body is K's, its plaintext sealed from N to
+that key and padded to one size. It carries the verdict, each check's result by id and the count
+met, the contact found or not, the hidden facts right or not, and the reasons. It leaves out who
+the model read as speaking and every counter that depends on other answers: order, copies, hops,
+wrong guesses before it. A request without a good header is refused whatever it names; a giveHash
+another key wrote and one the mod never held get the same "not found".
+
+What the helper learns is the card of the answer they wrote, and of its words they know everything.
+The one new thing is a bit per answer: whether their hidden facts are right, never which value is.
+That is an oracle a guesser can use: chat keys cost nothing, so many keys with one guess each learn
+which guess is right. The guesses are still counted as before, so the raiser sees them and the Award
+still refuses a card after five wrong answers, except for the one each key replaces (below).
+
+**One revision.** The same chat key's second answer to the Hand replaces its first
+([`apps/mod/src/revise.ts`](../apps/mod/src/revise.ts)). The first leaves the raiser's cards, the
+Pick and the Award, its wrong guess no longer counts, and no copy folds into it. The revision goes
+through every stage again under the same rule, and `Held` gives it its own place in line: a
+revision stands by the time it arrived, so revising never moves an answer forward. A third answer
+from the key is dropped and counted in public as `revision`.
+
+On the site, once `Held` came, the helper's page says the mod checked the answer and shows each
+check in the raiser's words, met, not met or unclear. While one is not met or unclear and no
+revision was sent, one button opens the form again with the answer and its control answers in it,
+with one line under it: once only, and the new answer stands in line by its new time.
+
 ## Honest limits
 
 - The mod is an oracle. Trust rests on Intel TDX, the image's measurements, the SDK's pins and the
