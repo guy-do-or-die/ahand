@@ -10,7 +10,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { useOpened } from "../../store/memory";
-import { Addr, Chat, ChatBox, CopyRow, ErrorBand, MetaLine, QuietButton, minute, useLens, type ChatLine } from "../../ui";
+import { Addr, Chat, ChatBox, CopyRow, ErrorBand, MetaLine, SwipeButton, minute, useLens, type ChatLine } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { MAX_WORDS } from "../give/flow";
 import { coreOn } from "../my/place";
@@ -262,17 +262,16 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
   const mine = picking.state !== "idle" && picking.giveHash === card.giveHash;
   const busy = picking.state === "asking";
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 pt-2">
       {picking.state === "sent" && mine ? (
         <p className="m-0 font-semibold" role="status" data-testid={GTID.picked}>
           {t("guarded.picked")}
         </p>
       ) : (
-        <div>
-          <QuietButton compact data-testid={GTID.pick} disabled={busy} onClick={onChoose}>
-            {busy && mine ? t("guarded.picking") : t("guarded.pick")}
-          </QuietButton>
-        </div>
+        // The app's own thank: the same swipe and hand as on /thank and an answer in My hands.
+        <SwipeButton gesture="thank" variant="amber" className="w-full" data-testid={GTID.pick} disabled={busy} aria-busy={busy && mine ? true : undefined} onClick={onChoose}>
+          {busy && mine ? t("guarded.picking") : t("guarded.pick")}
+        </SwipeButton>
       )}
       {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{pickRefusalText(picking.why, t)}</p> : null}
       {mine && picking.state === "elsewhere" ? (
