@@ -22,6 +22,9 @@ export type {
   Check as GuardCheck,
   CheckId,
   CheckState,
+  GateBody,
+  GateBy,
+  GateRequest,
   HandBody,
   HeldBody,
   HiddenFields,
@@ -31,6 +34,9 @@ export type {
   SlotId,
   SlotKind,
   Speaker,
+  SuggestBody,
+  SuggestError,
+  SuggestRequest,
   Verdict,
 } from "../../../apps/mod/src/api.ts";
 import { readHand } from "./chain.js";
