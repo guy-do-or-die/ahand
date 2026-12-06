@@ -52,6 +52,8 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     writeFileSync(info.outputPath("scenario.id"), `${written.id}\n`);
     // The title card stitch.ts puts before the phones, in the show's language.
     writeFileSync(info.outputPath("card.json"), `${JSON.stringify(cardOf(written))}\n`);
+    // The scenario's persona order, which stitch.ts lays the phones in.
+    writeFileSync(info.outputPath("personas.txt"), `${Object.keys(written.personas).join("\n")}\n`);
   }
   let failed = true;
   const actors = new Map<string, Actor>();

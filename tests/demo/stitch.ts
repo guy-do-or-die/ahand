@@ -19,7 +19,15 @@ import { chromium } from "@playwright/test";
 
 const dir = resolve(process.argv[2] ?? "");
 const out = resolve(process.argv[3] ?? join(dir, "demo.mp4"));
-const folders = readdirSync(dir).filter((name) => name.startsWith("video-")).sort((a, b) => startOf(a) - startOf(b));
+/** The scenario's persona order (personas.txt, written by play.ts); without it, the order the pages started in. */
+const order = existsSync(join(dir, "personas.txt")) ? readFileSync(join(dir, "personas.txt"), "utf8").split("\n").filter(Boolean) : [];
+const rank = (folder: string) => {
+  const at = order.indexOf(folder.slice("video-".length));
+  return at < 0 ? order.length : at;
+};
+const folders = readdirSync(dir)
+  .filter((name) => name.startsWith("video-"))
+  .sort((a, b) => rank(a) - rank(b) || startOf(a) - startOf(b));
 if (folders.length === 0) throw new Error(`no video-<persona> folders in ${dir}: run with DEMO_VIDEO=1`);
 
 /** A page's video: where it is, and when it started (its file's last write minus its length). */
@@ -49,7 +57,7 @@ function clipsOf(folder: string): Clip[] {
     .sort((a, b) => a.start - b.start);
 }
 
-/** The persona order of the scenario is the order the contexts were made: the earliest page first. */
+/** When a persona's first page started: the order without personas.txt, the earliest first. */
 function startOf(folder: string): number {
   return clipsOf(folder)[0]?.start ?? 0;
 }
