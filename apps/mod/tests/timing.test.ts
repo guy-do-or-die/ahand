@@ -72,7 +72,7 @@ describe("timing", () => {
     const rule: Rule = { v: 2, question: "Find Martina", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Leon", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
     const h: ServedHand = {
       chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
-      terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
+      terms: { modKey: keys.k.address, deadline: 2_000, modThanks: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
       publicRule: publicOf(rule),
       gate: "model",
       seeksPerson: true,

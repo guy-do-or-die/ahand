@@ -199,14 +199,15 @@ export function composeText(
 export function deployed(dir = join(REPO, "contracts/deployments")): { core: string; factory?: string } {
   const read = (name: string) => {
     const file = join(dir, name);
-    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { core?: string; factory?: string; usdc?: string }) : undefined;
+    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { core?: string; factory?: string; measure?: string; usdc?: string }) : undefined;
   };
   const core = read(`${CHAIN.chainId}.json`)?.core;
   if (!core) throw new Error(`no Core in contracts/deployments/${CHAIN.chainId}.json`);
   const guard = read(`${CHAIN.chainId}-guard.json`);
   const differs = (a: string | undefined, b: string) => !!a && a.toLowerCase() !== b.toLowerCase();
   if (differs(guard?.core, core)) throw new Error(`contracts/deployments/${CHAIN.chainId}-guard.json is over another Core than ${CHAIN.chainId}.json`);
-  if (differs(guard?.usdc, CHAIN.usdc)) throw new Error(`contracts/deployments/${CHAIN.chainId}-guard.json is over another USDC than the compose's`);
+  // The factory's token is the record's `measure`; a record written before the guard named it so says `usdc`.
+  if (differs(guard?.measure ?? guard?.usdc, CHAIN.usdc)) throw new Error(`contracts/deployments/${CHAIN.chainId}-guard.json is over another USDC than the compose's`);
   return { core, factory: guard?.factory };
 }
 

@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { pad, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import { guardDomain, PICK_TYPES } from "@ahand/sdk";
+import { guardDomain, THANK_TYPES } from "@ahand/sdk";
 
 import type { Card } from "../src/api.ts";
 import { award, pick } from "../src/award.ts";
@@ -37,7 +37,7 @@ async function awardAfter(answers: { text?: string; fields: Record<string, strin
   }
   const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
   const h = {
-    chainId: CHAIN, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true }, rule: {},
+    chainId: CHAIN, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, modThanks: true }, rule: {},
     answers: held, engine: eh, cards, plain: engine.cardsPlain(cards, eh), erased: false,
   } as unknown as ServedHand;
   const mod = {
@@ -45,7 +45,7 @@ async function awardAfter(answers: { text?: string; fields: Record<string, strin
     served: () => h,
     engine,
     allChecked: async () => {},
-    chain: { now: async () => ({ block: 1n, timestamp: 100 }), award: async () => `0x${"ee".repeat(32)}` as Hex },
+    chain: { now: async () => ({ block: 1n, timestamp: 100 }), relayThank: async () => `0x${"ee".repeat(32)}` as Hex },
     chainTime: 0,
   } as unknown as Mod;
   const body = (await award(mod, CHAIN, 7n)) as { giveHash?: Hex; refused?: string };
@@ -195,7 +195,7 @@ describe("every answer is the raiser's to see and thank; the award takes only a 
     const plain = engine.cardsPlain(cards, eh);
     const picked: Hex[] = [];
     const h = {
-      chainId: CHAIN, handId: 7n, guard: keys.jid.address, owner: owner.address, seeksPerson: false, terms: { deadline: 10, autoAward: true }, rule: {},
+      chainId: CHAIN, handId: 7n, guard: keys.jid.address, owner: owner.address, seeksPerson: false, terms: { deadline: 10, modThanks: true }, rule: {},
       answers: held, engine: eh, cards, plain, published: new Set([plain.cardsHash.toLowerCase()]), erased: false,
     } as unknown as ServedHand;
     const mod = {
@@ -205,15 +205,16 @@ describe("every answer is the raiser's to see and thank; the award takes only a 
       allChecked: async () => {},
       chain: {
         now: async () => ({ block: 1n, timestamp: 100 }),
-        award: async () => `0x${"ee".repeat(32)}` as Hex,
-        thankPicked: async (_g: unknown, _h: unknown, _s: unknown, _give: unknown, cardsHash: Hex) => (picked.push(cardsHash), `0x${"dd".repeat(32)}` as Hex),
+        // The guard's one thank relays both: the owner's pick is the first call here, the award any later one.
+        relayThank: async (_g: unknown, _h: unknown, _s: unknown, _give: unknown, cardsHash: Hex) =>
+          picked.length === 0 ? (picked.push(cardsHash), `0x${"dd".repeat(32)}` as Hex) : (`0x${"ee".repeat(32)}` as Hex),
         signerCodeSays: async () => false,
       },
       chainTime: 0,
     } as unknown as Mod;
     const thank = async (card: Card) => {
       const message = { handId: 7n, giveHash: card.giveHash, cardsHash: plain.cardsHash };
-      const sig = await owner.signTypedData({ domain: guardDomain(CHAIN, h.guard), types: PICK_TYPES, primaryType: "Pick", message });
+      const sig = await owner.signTypedData({ domain: guardDomain(CHAIN, h.guard), types: THANK_TYPES, primaryType: "Thank", message });
       return (await pick(mod, { chainId: CHAIN, handId: "7", giveHash: card.giveHash, cardsHash: plain.cardsHash, sig })) as { txHash?: Hex; refused?: string };
     };
     return { mod, plain, thank, picked };

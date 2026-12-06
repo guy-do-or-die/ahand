@@ -138,7 +138,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
   const guard = facts.hand.raiser;
   if (!(await mod.chain.isGuard(guard).catch(() => false))) return done({ ...scope, ok: false, error: "not-guard" });
   const terms = await mod.chain.terms(guard, handId);
-  if (!isAddressEqual(terms.mod, mod.keys.k.address)) return done({ ...scope, ok: false, error: "wrong-mod" });
+  if (!isAddressEqual(terms.modKey, mod.keys.k.address)) return done({ ...scope, ok: false, error: "wrong-mod" });
 
   const checked = await mod.engine.checkRule(sealed, {
     handDataHash: facts.hand.dataHash,
@@ -153,7 +153,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
     log("E_RULE", { hand: handId, code: checked.error.toUpperCase().replace(/[-:]/g, "_") });
     return done({ ...scope, ok: false, error: checked.error, ...(checked.reason ? { reason: checked.reason } : {}) });
   }
-  if (checked.rule.deadline !== terms.deadline || checked.rule.autoAward !== terms.autoAward) {
+  if (checked.rule.deadline !== terms.deadline || checked.rule.autoAward !== terms.modThanks) {
     return done({ ...scope, ok: false, error: "rule-hash" });
   }
   const owner = await mod.chain.owner(guard);

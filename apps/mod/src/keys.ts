@@ -7,7 +7,7 @@
  * - J_id is the gas key: read once from the encrypted environment (`MOD_ID_KEY`), then the
  *   variable is removed from this process's environment. It decrypts nothing and signs no verdict.
  *
- * K signs: the EIP-712 `Held` and `Award` of the guard's domain, every HTTP body, and the
+ * K signs: the EIP-712 `Held` and `Thank` of the guard's domain, every HTTP body, and the
  * `ahand.instance` record. The quote binds K, N and J_id through `reportData`.
  */
 import { createHash } from "node:crypto";
@@ -31,7 +31,7 @@ import { INSTANCE_SIG_TAG, REPORT_DATA_TAG } from "./api.ts";
 /* ------------------------------------------------------------------ EIP-712 */
 
 /** The guard's EIP-712 domain and types, as the SDK fixes them (guard-names.ts). */
-export { AWARD_TYPES, HELD_TYPES, PICK_TYPES, guardDomain } from "@ahand/sdk";
+export { HELD_TYPES, THANK_TYPES, guardDomain } from "@ahand/sdk";
 
 /* -------------------------------------------------------------------- keys */
 

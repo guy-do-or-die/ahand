@@ -56,8 +56,8 @@ describe("right facts the detector refused", () => {
       const { engine, eh, cards, plain } = await cardsOf(texts);
       const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
       const answers = new Map(cards.map((c) => [c.giveHash, { giveHash: c.giveHash, shakes: [], give: {} }]));
-      const h = { chainId: 84532, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, autoAward: true }, rule: {}, answers, engine: eh, cards, plain, erased: false } as unknown as ServedHand;
-      const mod = { keys, served: () => h, engine, allChecked: async () => {}, chain: { now: async () => ({ block: 1n, timestamp: 100 }), award: async () => `0x${"ee".repeat(32)}` as Hex }, chainTime: 0 } as unknown as Mod;
+      const h = { chainId: 84532, handId: 7n, guard: keys.jid.address, terms: { deadline: 10, modThanks: true }, rule: {}, answers, engine: eh, cards, plain, erased: false } as unknown as ServedHand;
+      const mod = { keys, served: () => h, engine, allChecked: async () => {}, chain: { now: async () => ({ block: 1n, timestamp: 100 }), relayThank: async () => `0x${"ee".repeat(32)}` as Hex }, chainTime: 0 } as unknown as Mod;
       const body = (await award(mod, 84532, 7n)) as { giveHash?: Hex; refused?: string };
       return { refused: body.refused, paid: body.giveHash && cards.find((c) => c.giveHash === body.giveHash)!.order };
     };

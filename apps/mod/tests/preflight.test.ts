@@ -52,7 +52,7 @@ describe("the preflight with names off", () => {
 
   test("a factory with a name reader fails: the mod names no Hand, so every award would revert", async () => {
     const r = await run({ reader: privateKeyToAddress(generatePrivateKey()) });
-    expect(r.failed).toEqual(["names off: the factory's name reader is the zero address"]);
+    expect(r.failed).toEqual(["names off: the factory has no name reader"]);
   });
 
   test("no factory yet, or J_id without gas, fails by name", async () => {

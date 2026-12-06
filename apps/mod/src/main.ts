@@ -360,11 +360,13 @@ export class Mod {
     // MOD_SHARE_BPS (the SDK's encodeGuardedLive). An answer on any other route, the root link's
     // included, is not served: Core would pay the mod nothing at its thank.
     if (!keepsModShare(shakes, this.keys.jid.address)) return void h.counts.dropped.route++;
-    // Hygiene the guard enforces anyway: no Give by the owner or K, none paying the owner.
+    // Hygiene the guard enforces anyway: no Give by the owner or K, none paying the owner or the
+    // guard itself, whose money anyone may sweep to the owner.
     if (
       isAddressEqual(give.give.signer, h.owner) ||
       isAddressEqual(give.give.signer, this.keys.k.address) ||
-      isAddressEqual(give.give.payee, h.owner)
+      isAddressEqual(give.give.payee, h.owner) ||
+      isAddressEqual(give.give.payee, h.guard)
     ) {
       return void h.counts.dropped.route++;
     }

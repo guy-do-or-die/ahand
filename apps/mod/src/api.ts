@@ -3,8 +3,8 @@
  * Types and fixed strings only; no code that does anything.
  *
  * The mod runs in a TDX enclave. Its instance keys live in RAM only:
- *   K   an EVM key: signs every response body, `Held`, `Award` and the `ahand.instance` record;
- *       it is `terms.mod` of the guard and the `mod.k1` statement of the Hand.
+ *   K   an EVM key: signs every response body, `Held`, `Thank` and the `ahand.instance` record;
+ *       it is `terms.modKey` of the guard and the `mod.k1` statement of the Hand.
  *   N   a Nostr key: answers and rules are sealed to it; it is the `inbox.n1` statement.
  * J_id is the mod's gas key (from the encrypted env): `addr(60)` of mod.ahand.eth.
  * R is the asker's reveal key (`reveal.n1`): cards and the paid words are sealed to it.
@@ -67,7 +67,7 @@ export const PATHS = {
  * Every answer the mod gives. `body` is JSON text; `sig` is K's EIP-191 `personal_sign`
  * over that string exactly as sent (65 bytes, r ‖ s ‖ v), so no canonical JSON is needed.
  * A reader parses `body` only after the signature recovers to the K it trusts for that Hand:
- * `terms(id).mod` on chain, equal to the Hand's `mod.k1`, never the current
+ * `terms(id).modKey` on chain, equal to the Hand's `mod.k1`, never the current
  * `ahand.instance`. A body about a Hand names its `chainId` and `handId`, so it cannot be shown
  * for another Hand. The type parameter says what `body` parses to; it is not on the wire.
  */
@@ -553,7 +553,7 @@ export interface Held {
 }
 
 export interface HeldBody extends HandScoped {
-  /** G: the verifyingContract of the EIP-712 domain ("aHand", "guard/1", chainId, G). */
+  /** G: the verifyingContract of the EIP-712 domain ("aHand", "guard", chainId, G). */
   guard: Address;
   held: Held;
   /** K's EIP-712 signature over `held`. */
@@ -564,7 +564,7 @@ export interface HeldBody extends HandScoped {
 // Pick and award
 // ---------------------------------------------------------------------------------------------
 
-/** The owner's EIP-712 `Pick(uint256 handId,bytes32 giveHash,bytes32 cardsHash)`; the mod relays `G.thankPicked`. */
+/** The owner's EIP-712 `Thank(uint256 handId,bytes32 giveHash,bytes32 cardsHash)`; the mod relays `G.thank`. */
 export interface PickRequest extends HandScoped {
   giveHash: Hex;
   cardsHash: Hex;
@@ -583,10 +583,10 @@ export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give" | "third-
 export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal });
 
 /**
- * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest checked card
+ * After terms.deadline: K signs `Thank(handId, giveHash, cardsHash)` for the earliest checked card
  * whose hidden facts code found right and whose every check the model's reads met by majority (and
  * the contact, if the rule asks one), never one with fewer or a can't verify card; J_id sends
- * `G.award`. A rule with autoAward has at least one hidden fact (POST /v1/rules refuses it otherwise). "no-pass": no such card. "no-auto-award": the Hand has no
+ * `G.thank`. A rule with autoAward has at least one hidden fact (POST /v1/rules refuses it otherwise). "no-pass": no such card. "no-auto-award": the Hand has no
  * autoAward, or five or more wrong answers came before that card. "conflicting-identity": two or
  * more cards the award would take each say, by majority, that the writer is the person sought; who
  * speaks never picks the card paid, so none is, and the Hand refunds at its expiry unless the raiser

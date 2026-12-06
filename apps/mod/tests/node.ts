@@ -15,7 +15,7 @@ export interface Seen {
 
 /**
  * Starts a node of chain `chainId`. `code` lists the addresses with code; `core`, `usdc` and
- * `reader` are what a guard factory's CORE(), USDC() and NAMES() answer; `balance` is every
+ * `reader` are what a guard factory's core(), measure() and NAMES() answer; `balance` is every
  * account's. The same port takes a relay's WebSocket and says nothing on it.
  */
 export function node(o: { chainId: number; code?: Address[]; reader?: Address; core?: Address; usdc?: Address; balance?: bigint }) {
@@ -30,8 +30,8 @@ export function node(o: { chainId: number; code?: Address[]; reader?: Address; c
     if (method === "eth_call") {
       const call = params[0] as { to: string; data: Hex };
       seen.calls.push(call.to.toLowerCase());
-      if (call.data.startsWith(sel("CORE()"))) return word(o.core!);
-      if (call.data.startsWith(sel("USDC()"))) return word(o.usdc!);
+      if (call.data.startsWith(sel("core()"))) return word(o.core!);
+      if (call.data.startsWith(sel("measure()"))) return word(o.usdc!);
       if (call.data.startsWith(sel("NAMES()"))) return word(o.reader ?? zeroAddress);
       return "0x";
     }

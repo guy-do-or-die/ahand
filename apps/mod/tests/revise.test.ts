@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { newChatKey } from "@ahand/deliver";
-import { guardDomain, PICK_TYPES } from "@ahand/sdk";
+import { guardDomain, THANK_TYPES } from "@ahand/sdk";
 
 import { pick } from "../src/award.ts";
 import { CHAIN, RIGHT, stand, words, WRONG } from "./helper-stand.ts";
@@ -21,7 +21,7 @@ describe("one revision", () => {
     expect(s.h.plain!.cards.map((c) => c.giveHash.toLowerCase())).toEqual([revision]);
     expect(s.mod.engine.awardCard(s.h.cards)?.giveHash.toLowerCase()).toBe(revision);
     // the owner picks the first from cards published before the revision: the mod no longer holds it
-    const sig = await s.owner.signTypedData({ domain: guardDomain(CHAIN, s.h.guard), types: PICK_TYPES, primaryType: "Pick", message: { handId: 7n, giveHash: first, cardsHash: before } });
+    const sig = await s.owner.signTypedData({ domain: guardDomain(CHAIN, s.h.guard), types: THANK_TYPES, primaryType: "Thank", message: { handId: 7n, giveHash: first, cardsHash: before } });
     expect(await pick(s.mod, { chainId: CHAIN, handId: "7", giveHash: first, cardsHash: before, sig })).toMatchObject({ refused: "unknown-give" });
   });
 
