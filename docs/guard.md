@@ -109,12 +109,17 @@ Version 2 of the rule (`apps/mod/src/api.ts` `Rule`) holds:
   rent in December"). They are public: in the public rule under `ruleHash`, read by the helper
   before answering and by the model for every answer;
 - **contact**, optional: code checks that the answer gives a way to reach someone (a phone, an
-  email, a handle), since code beats a model there;
+  email, a handle), since code beats a model there. `/raise` has no control for it and leaves it
+  off: the mod's suggestion writes a check for a way to reach someone where the request needs one;
 - **hidden facts**, none to two, `h1` and `h2`, the control question: a label in the raiser's own
   words, up to 80 characters ("What was the dog called?"), a kind (`name`, `number` or `word`) that
   only chooses how code folds and compares, one value and the spellings accepted. Labels are
-  public; values and spellings never leave the enclave;
+  public; values and spellings never leave the enclave. `/raise` asks no kind: it reads it from the
+  value typed (`factKind` in `apps/web/src/screens/raise/rule.ts`), a number only where the value
+  is one ("47", "кв. 47", "№41"), a name where each word has a capital, else a word;
 - the deadline and `autoAward`, as the guard's terms; `autoAward` needs at least one hidden fact.
+  `/raise` turns it on with the first control question and off with the last one removed; the
+  raiser changes it only in the reward's fine-tune, and only with a control question.
 
 `POST /v1/rules` takes it in three steps, in the enclave. Code first (`apps/mod/src/rule.ts`): the
 shape, `autoAward` only with a hidden fact (`award-needs-fact`), the instruction detector over the
@@ -167,6 +172,15 @@ gate. Its prompt asks each check as something a good answer does, since a vague 
 least one check that pins what the request names (the place, the date or time, the model, the
 person or thing), so that an answer about another district, day or model fails it.
 
+On `/raise` the Mod piece asks for the suggestion by itself: as the switch goes on, and again once
+the request settles after a change. It shows the checks as lines to read under "The mod will
+check", with one Change that opens the same lines to edit, add and remove. Once the raiser changes
+them they are the raiser's: the mod is not asked again by itself, and one action asks it again for
+the request as it is. Where it cannot suggest (busy, over its budget, not answering), the lines
+open with "Add a check" and one line that says so. The stand-in model (`MODEL=stub`,
+`apps/mod/src/stub.ts`) suggests three short checks in the request's language, Russian where it
+has Cyrillic and English otherwise, the first quoting a few of its words.
+
 ## The mod's share
 
 The mod takes 1% of the reward through the first pass of the link. The raise passes the root link
@@ -211,12 +225,8 @@ lost contact, a relative, a former neighbour. The gate's reads say so at the rul
 list without a model), and the raiser can mark it in the rule (`seeksPerson: true`, public in
 `rule.public`), which turns it on whatever the gate says. The acceptance records it, and
 `POST /v1/gate`, `POST /v1/rules` and `GET /v1/hands/:chain/:id` say it (`seeksPerson`). On
-`/raise` the Mod piece marks it with a box, "I am looking for a person", and one line under it: an
-answer that says where someone else is now is never thanked. Ticked, the public rule carries
-`seeksPerson: true` (`apps/web/src/screens/raise/rule.ts` `publicOf`, the mod's to the byte), so the
-gate is asked over that text; left off, the key is absent and the gate's reading stands. Where the
-gate read a person in a request the raiser did not mark, the screen says so in one line, after the
-raise and under the box when a raise stopped after the gate. On `/give` the helper's list of what
+`/raise` the Mod piece has no control for it: the key is absent from the rule it builds, and the
+gate's reading of the request stands. On `/give` the helper's list of what
 the raiser learns names this line only when the mod's status says the rule seeks a person, and
 counts a status that does not say as one that does. A request
 for a thing, a place or a service, one whose good answers name a seller, a mechanic, a tutor or a
