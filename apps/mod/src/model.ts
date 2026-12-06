@@ -87,7 +87,8 @@ export class ModelError extends Error {
 /**
  * An OpenAI-compatible transport. For Phala ACI pass the pinned `fetch` of `connectAci` (from
  * `@phala/aci-verifier`) and its `verifyReceipt`: with `requireReceipt` an answer without a verified
- * receipt raises E_ACI_RECEIPT, and no verdict is made from it.
+ * receipt raises E_ACI_RECEIPT, and no verdict is made from it. `verifyReceipt` gets the model the
+ * call asked for, which the receipt must name.
  */
 export function openAiTransport(o: {
   name: string;
@@ -95,7 +96,7 @@ export function openAiTransport(o: {
   apiKey: string;
   fetch?: (input: string, init: RequestInit) => Promise<Response>;
   requireReceipt?: boolean;
-  verifyReceipt?: (id: string) => Promise<boolean>;
+  verifyReceipt?: (id: string, model: string) => Promise<boolean>;
   receiptHeader?: string;
 }): Transport {
   const f = o.fetch ?? ((i: string, init: RequestInit) => fetch(i, init));
@@ -112,7 +113,7 @@ export function openAiTransport(o: {
       const j = (await r.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
       if (o.requireReceipt) {
         if (!receipt) throw new ModelError("E_ACI_RECEIPT");
-        if (o.verifyReceipt && !(await o.verifyReceipt(receipt).catch(() => false))) throw new ModelError("E_ACI_RECEIPT");
+        if (o.verifyReceipt && !(await o.verifyReceipt(receipt, body.model).catch(() => false))) throw new ModelError("E_ACI_RECEIPT");
       }
       return {
         content: j.choices?.[0]?.message?.content ?? "",
@@ -457,12 +458,30 @@ export async function aciTransport(apiKey: string, o: { unpinned?: boolean; base
     apiKey,
     fetch: (i, init) => c.fetch(i, init),
     requireReceipt: true,
-    verifyReceipt: async (id) => {
+    verifyReceipt: async (id, model) => {
       const a = await c.verifyReceipt(id);
-      return a.transcript.verdict.verified === true;
+      return a.transcript.verdict.verified === true && receiptNames(a.receipt, model);
     },
   });
   return { ...t, close: () => c.close() };
+}
+
+/**
+ * Whether a receipt the verifier passed names the model the call asked for: its own `model`, and
+ * the `model_id` of its verified upstream when it gives one, which an upstream may write without
+ * the vendor's part (Tinfoil's "gpt-oss-120b" for "openai/gpt-oss-120b"; Phala's own GPUs write
+ * "google/gemma-4-31b-it" whole). The verifier checks the gateway's signature, the request's and
+ * the response's hashes and that a verified upstream session served the call, but not which model
+ * that session runs: the gateway (Phala's, attested) routes by the request's model, and Gemma 4 has
+ * three upstreams (Phala, Chutes, Tinfoil), so the mod reads the model off the signed receipt too.
+ */
+export function receiptNames(receipt: unknown, model: string): boolean {
+  if (receipt === null || typeof receipt !== "object") return false;
+  const r = receipt as { model?: unknown; event_log?: unknown };
+  if (r.model !== model) return false;
+  const events = Array.isArray(r.event_log) ? (r.event_log as { type?: unknown; result?: unknown; model_id?: unknown }[]) : [];
+  const named = (id: unknown) => id === undefined || id === model || (typeof id === "string" && id !== "" && model.endsWith(`/${id}`));
+  return events.filter((e) => e?.type === "upstream.verified" && e.result === "verified").every((e) => named(e.model_id));
 }
 
 // --------------------------------------------------------------------------------- one Hand

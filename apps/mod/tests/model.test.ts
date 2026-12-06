@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ACI_MODELS, Budget, CALL_RESERVE_USD as RESERVE, checkWithModel, effortOf, MODELS, HAND_FLOOR_USD, modelById, openAiTransport, type ChatBody, type ModelSpec, type Transport } from "../src/model.ts";
+import { ACI_MODELS, Budget, CALL_RESERVE_USD as RESERVE, checkWithModel, effortOf, MODELS, HAND_FLOOR_USD, modelById, openAiTransport, receiptNames, type ChatBody, type ModelSpec, type Transport } from "../src/model.ts";
 import { MET as ok, PUBLIC as rule, SHAPE as shape, SLOTS as slots } from "./fixture.ts";
 
 const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false, thirdParty: false }, shape };
@@ -179,10 +179,36 @@ describe("transport", () => {
       new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(ok) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }), {
         headers: { "x-receipt-id": "rcpt_1" },
       });
-    const t = openAiTransport({ name: "aci", baseURL: "https://x/v1", apiKey: "k", fetch: f, requireReceipt: true, verifyReceipt: async (id) => id === "rcpt_1" });
+    const asked: string[] = [];
+    const t = openAiTransport({ name: "aci", baseURL: "https://x/v1", apiKey: "k", fetch: f, requireReceipt: true, verifyReceipt: async (id, model) => (asked.push(model), id === "rcpt_1") });
     const r = await run(t);
     expect(r.decision.verdict).toBe("checked");
     expect(r.receipts[0]).toBe("rcpt_1");
+    // the receipt is checked against the model the call asked for
+    expect(asked).toEqual(["openai/gpt-oss-120b", "openai/gpt-oss-120b", "openai/gpt-oss-120b"]);
+  });
+  test("a receipt names the model asked for, in its own field and its verified upstream's, or it is no receipt for the call", () => {
+    // as a live receipt for gemma-4-31b-it reads, the hashes left out
+    const receipt = {
+      model: "google/gemma-4-31b-it",
+      event_log: [
+        { type: "request.received" },
+        { type: "route.selected", target_route_id: "phala-392:google/gemma-4-31b-it" },
+        { type: "upstream.verified", model_id: "google/gemma-4-31b-it", required: true, result: "verified", session_id: "55244dc6" },
+        { type: "response.returned" },
+      ],
+    };
+    expect(receiptNames(receipt, "google/gemma-4-31b-it")).toBe(true);
+    expect(receiptNames(receipt, "openai/gpt-oss-120b")).toBe(false);
+    expect(receiptNames({ ...receipt, model: "openai/gpt-oss-120b" }, "openai/gpt-oss-120b")).toBe(false);
+    expect(receiptNames({ model: "google/gemma-4-31b-it" }, "google/gemma-4-31b-it")).toBe(true);
+    // Tinfoil's upstream writes the model without the vendor's part, as a live gpt-oss-120b receipt did
+    const tinfoil = { model: "openai/gpt-oss-120b", event_log: [{ type: "upstream.verified", model_id: "gpt-oss-120b", required: true, result: "verified", session_id: "806b2a60" }] };
+    expect(receiptNames(tinfoil, "openai/gpt-oss-120b")).toBe(true);
+    expect(receiptNames({ ...tinfoil, event_log: [{ ...tinfoil.event_log[0]!, model_id: "gpt-oss-20b" }] }, "openai/gpt-oss-120b")).toBe(false);
+    expect(receiptNames({ ...tinfoil, event_log: [{ ...tinfoil.event_log[0]!, model_id: "" }] }, "openai/gpt-oss-120b")).toBe(false);
+    expect(receiptNames(null, "google/gemma-4-31b-it")).toBe(false);
+    expect(receiptNames({ event_log: receipt.event_log }, "google/gemma-4-31b-it")).toBe(false);
   });
 });
 
