@@ -22,12 +22,16 @@ export function suggestMessages(question: string, boundary = randomBytes(8).toSt
   ];
 }
 
+/**
+ * No maxLength on an item: under a strict schema the model cut a longer check off mid-word. A check
+ * over 160 characters is dropped by `parseSuggestion` instead.
+ */
 export function suggestSchema() {
   return {
     type: "object",
     additionalProperties: false,
     required: ["checks"],
-    properties: { checks: { type: "array", minItems: MIN_SUGGESTED, maxItems: MAX_CHECKS, items: { type: "string", maxLength: MAX_CHECK_CHARS } } },
+    properties: { checks: { type: "array", minItems: MIN_SUGGESTED, maxItems: MAX_CHECKS, items: { type: "string" } } },
   } as const;
 }
 
