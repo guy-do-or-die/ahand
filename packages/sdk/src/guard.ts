@@ -47,7 +47,7 @@ import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "
 import { describeHand } from "./describe.js";
 import { aHandGuardAbi, aHandGuardFactoryAbi } from "./abi-guard.js";
 import { type GuardEns, type HandNameRecords, type ModRecords } from "./ens.js";
-import { GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, MOD_SHARE_BPS, THANK_TYPES, guardDomain, handName, type ThankMessage } from "./guard-names.js";
+import { GUARD_LIMITS, GUARD_STATEMENT, HELD_TYPES, MOD_NAME, MOD_SHARE_BPS, THANK_TYPES, guardDomain, handName } from "./guard-names.js";
 import { encodeLive, openLink, shake, type Attachments, type LinkOptions, type OpenedLink } from "./link.js";
 import { BPS, type Eip712Domain, type Hand } from "./types.js";
 import type { QuoteCheck } from "./quote.js";
@@ -346,7 +346,7 @@ export async function openSigned<T>(signed: Signed<T>, k: Address, hand?: { chai
 }
 
 /** What the owner or the mod's key signs to thank a Give: the guard's EIP-712 `Thank`. */
-export function thankTypedData(chainId: number, guard: Address, thank: ThankMessage) {
+export function thankTypedData(chainId: number, guard: Address, thank: { handId: bigint; giveHash: Hex; cardsHash: Hex }) {
   return { domain: guardDomain(chainId, guard), types: THANK_TYPES, primaryType: "Thank" as const, message: thank };
 }
 
