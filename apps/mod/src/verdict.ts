@@ -15,7 +15,7 @@ export type DecideInput = {
   fields: FieldsOutcome;
   code: CodeFacts;
   shape: CardShape;
-  /** The model's observations (first call and repeats), or null when no model answered (code only). */
+  /** The model's observations (three seeds of one answer), or null when no model answered (code only). */
   observations: Observation[] | null;
   /** The model was asked and gave no valid observation (no receipt, bad JSON, schema refused). */
   modelFailed?: boolean;
@@ -82,7 +82,7 @@ function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Deci
   return { verdict: all ? "pass" : "partial", checks, ...code, speaker: o.speaker, reasons: [], mode };
 }
 
-/** First rule that fires decides; repeats are combined check by check (`combine`). */
+/** First rule that fires decides; the seeds are combined check by check (`combine`). */
 export function decide(x: DecideInput): Decision {
   if (x.modelFailed) {
     // code's own "no" stands; otherwise a model that gave no valid answer is never a pass

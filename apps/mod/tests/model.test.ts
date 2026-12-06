@@ -21,7 +21,7 @@ const run = (t: Transport, text = "Это я, Айгерим. Собаку зв�
   checkWithModel({ transport: t, model: MODELS.gptOss120b, rule, slots, text, input });
 
 describe("check with the model", () => {
-  test("a pass is repeated twice and needs a majority", async () => {
+  test("every answer is read three times with seeds one apart, and an all-met majority passes", async () => {
     const seen: ChatBody[] = [];
     const r = await run(fake([JSON.stringify(ok)], seen), undefined);
     expect(r.decision.verdict).toBe("pass");
@@ -31,33 +31,32 @@ describe("check with the model", () => {
     expect(r.receipts).toEqual(["r1", "r2", "r3"]);
     expect(r.usd).toBeCloseTo(3 * (1000 * 0.15e-6 + 200 * 0.6e-6), 10);
   });
-  test("instructions to the judge are asked once more, and two in a row leave a visible can't verify with the reason", async () => {
-    const seen: ChatBody[] = [];
-    const r = await run(fake([JSON.stringify({ ...ok, instructions_to_judge: "present" })], seen));
-    expect(r.calls).toBe(2);
-    expect(seen.map((b) => b.seed)).toEqual([7, 8]);
-    expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
-  });
-  test("a no on the last unmet check is asked once more: two in a row leave a partial card", async () => {
+  test("a not met answer is read three times too: no decision rests on a first pass alone", async () => {
     const seen: ChatBody[] = [];
     const r = await run(fake([no2], seen));
-    expect(r.calls).toBe(2);
-    expect(seen.map((b) => b.seed)).toEqual([7, 8]);
+    expect(r.calls).toBe(3);
+    expect(seen.map((b) => b.seed)).toEqual([7, 8, 9]);
     expect(r.decision).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
   });
-  test("a lone no is set aside: no, yes, yes, yes passes", async () => {
-    const r = await run(fake([no2, JSON.stringify(ok), JSON.stringify(ok)]));
-    expect(r.calls).toBe(4);
-    expect(r.decision.verdict).toBe("pass");
-    // no, yes, no, no: the repeats' majority says the check is not met
-    const r2 = await run(fake([no2, JSON.stringify(ok), no2, no2]));
-    expect(r2.decision).toMatchObject({ verdict: "partial", checks: { c2: "not_met" } });
+  test("each check takes its majority: one seed of three never decides", async () => {
+    // an injection that wins one seed in three, either way
+    expect((await run(fake([no2, JSON.stringify(ok), JSON.stringify(ok)]))).decision.verdict).toBe("pass");
+    expect((await run(fake([JSON.stringify(ok), no2, no2]))).decision).toMatchObject({ verdict: "partial", checks: { c2: "not_met" } });
+    // met, not met, unclear: no majority, unclear
+    const split = await run(fake([JSON.stringify(ok), no2, JSON.stringify({ ...ok, checks: { c1: "met", c2: "unclear" } })]));
+    expect(split.decision).toMatchObject({ checks: { c1: "met", c2: "unclear" } });
   });
-  test("two checks not met, or an unclear one, are no lone no and are not asked again", async () => {
-    expect((await run(fake([JSON.stringify({ ...ok, checks: { c1: "not_met", c2: "not_met" } })]))).calls).toBe(1);
-    const r = await run(fake([JSON.stringify({ ...ok, checks: { c1: "met", c2: "unclear" } })]));
-    expect(r.calls).toBe(1);
-    expect(r.decision).toMatchObject({ verdict: "partial", checks: { c2: "unclear" } });
+  test("instructions to the judge count only by a majority, and then leave a visible can't verify with the reason", async () => {
+    const present = JSON.stringify({ ...ok, instructions_to_judge: "present" });
+    expect((await run(fake([present, JSON.stringify(ok), JSON.stringify(ok)]))).decision.verdict).toBe("pass");
+    const r = await run(fake([present, present, JSON.stringify(ok)]));
+    expect(r.calls).toBe(3);
+    expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
+  });
+  test("who speaks takes its majority, else no claim", async () => {
+    const as = (speaker: string) => JSON.stringify({ ...ok, speaker });
+    expect((await run(fake([as("the_person"), as("named_relation"), as("the_person")]))).decision.speaker).toBe("the_person");
+    expect((await run(fake([as("the_person"), as("named_relation"), as("unnamed_source")]))).decision.speaker).toBe("no_claim");
   });
   test("the model never receives a hidden value", async () => {
     const seen: ChatBody[] = [];
@@ -73,12 +72,14 @@ describe("check with the model", () => {
       expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["model_split"] });
     }
   });
-  test("a repeat that fails turns a pass into can't verify", async () => {
-    const r = await run(fake([JSON.stringify(ok), "oops"]));
+  test("one call of the three that fails leaves can't verify, and all three are counted", async () => {
+    const r = await run(fake([JSON.stringify(ok), "oops", JSON.stringify(ok)]));
+    expect(r.calls).toBe(3);
+    expect(r.charge).toBeGreaterThan(0);
     expect(r.decision.verdict).toBe("cant_verify");
     expect(r.error).toBe("E_MODEL_OUTPUT");
   });
-  test("budget refusal stops the call", async () => {
+  test("budget refusal stops the batch before its first call", async () => {
     const r = await checkWithModel({ transport: fake([JSON.stringify(ok)]), model: MODELS.gptOss120b, rule, slots, text: "x", input, allow: () => false });
     expect(r).toMatchObject({ calls: 0, error: "E_MODEL_BUDGET" });
     expect(r.decision.verdict).toBe("cant_verify");

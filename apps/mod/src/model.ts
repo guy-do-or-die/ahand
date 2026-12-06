@@ -274,7 +274,12 @@ export class Budget {
 
 // --------------------------------------------------------------------------------- one answer
 
-export const REPEATS_FOR_PASS = 2;
+/**
+ * Every answer the model reads is read this many times, with seeds one apart, and each check is
+ * taken by its majority: in live trials an injected fake boundary or fake JSON won one seed in
+ * three and never a majority.
+ */
+export const OBSERVATIONS = 3;
 
 /**
  * One call to the model in one strict schema, counted: what the provider reported at its prices
@@ -311,17 +316,6 @@ export async function callModel<T>(o: {
   return { value: o.parse(r.content) ?? "E_MODEL_OUTPUT", usd, charge, ...(r.receipt ? { receipt: r.receipt } : {}) };
 }
 
-/**
- * The model's "no" that stands alone between an answer and a pass: every check met but one it
- * found not met, or every check met with instructions to the judge. It is asked once more.
- */
-export function isLastNo(d: Decision, shape: CardShape): boolean {
-  if (d.verdict === "cant_verify") return d.reasons[0] === "commands_mod" && d.facts !== false;
-  if (d.verdict !== "partial" || d.contact === false) return false;
-  const states = shape.checks.map((id) => d.checks?.[id]);
-  return states.filter((s) => s === "not_met").length === 1 && states.filter((s) => s === "met").length === shape.checks.length - 1;
-}
-
 export type ModelRun = {
   decision: Decision;
   observations: Observation[];
@@ -336,10 +330,11 @@ export type ModelRun = {
 
 /**
  * Ask the model about one answer whose hidden facts code found right, and decide. The text is
- * redacted here, so no caller can hand the model a hidden value. The model's lone "no" on the last
- * unmet check (or on instructions) is asked once more with another seed: only two in a row count,
- * and a lone one is set aside. A pass is repeated twice with other seeds and each check is taken by
- * its majority; any failure leaves "can't verify", never "pass".
+ * redacted here, so no caller can hand the model a hidden value. The answer is read OBSERVATIONS
+ * times at once, seeds `seed`, `seed + 1`, …, and every decision is taken over all of them: each
+ * check by its majority (else unclear), who speaks by its majority (else no claim), instructions to
+ * the judge only by a majority. Any call that fails leaves "can't verify", whatever the others said.
+ * `allow` is asked once, for the whole batch: the budget must have room for every call of it.
  */
 export async function checkWithModel(o: {
   transport: Transport;
@@ -349,63 +344,45 @@ export async function checkWithModel(o: {
   text: string;
   input: Omit<DecideInput, "observations" | "modelFailed">;
   seed?: number;
-  repeats?: number;
+  observations?: number;
   maxTokens?: number;
   extra?: Record<string, unknown>;
-  /** Called before each call; false stops (budget). */
+  /** Called once before the batch; false stops it (budget). */
   allow?: () => boolean;
 }): Promise<ModelRun> {
   const ids = checkIds(o.rule);
   const messages = buildMessages(o.rule, redact(o.text, o.slots));
   const schema = observationSchema(ids);
-  const observations: Observation[] = [];
-  const receipts: string[] = [];
-  let usd = 0;
-  let charge = 0;
-  let calls = 0;
-  const fail = (error: ModelError["code"]): ModelRun => ({ decision: decide({ ...o.input, observations: null, modelFailed: true }), observations, receipts, usd, charge, calls, error });
-  const once = async (seed: number): Promise<Observation | ModelError["code"]> => {
-    if (o.allow && !o.allow()) return "E_MODEL_BUDGET";
-    calls++;
-    const r = await callModel({
-      transport: o.transport,
-      model: o.model,
-      kind: "observation",
-      messages,
-      schema,
-      parse: (content) => parseObservation(content, ids),
-      seed,
-      ...(o.maxTokens !== undefined ? { maxTokens: o.maxTokens } : {}),
-      ...(o.extra ? { extra: o.extra } : {}),
-    });
-    usd += r.usd;
-    charge += r.charge;
-    if (r.receipt) receipts.push(r.receipt);
-    return r.value;
+  const n = o.observations ?? OBSERVATIONS;
+  const seed = o.seed ?? 7;
+  const fail = (error: ModelError["code"], r: Omit<ModelRun, "decision" | "error">): ModelRun => ({ decision: decide({ ...o.input, observations: null, modelFailed: true }), ...r, error });
+  if (o.allow && !o.allow()) return fail("E_MODEL_BUDGET", { observations: [], receipts: [], usd: 0, charge: 0, calls: 0 });
+  const results = await Promise.all(
+    Array.from({ length: n }, (_, i) =>
+      callModel({
+        transport: o.transport,
+        model: o.model,
+        kind: "observation",
+        messages,
+        schema,
+        parse: (content) => parseObservation(content, ids),
+        seed: seed + i,
+        ...(o.maxTokens !== undefined ? { maxTokens: o.maxTokens } : {}),
+        ...(o.extra ? { extra: o.extra } : {}),
+      }),
+    ),
+  );
+  const observations = results.map((r) => r.value).filter((v): v is Observation => typeof v !== "string");
+  const run = {
+    observations,
+    receipts: results.flatMap((r) => (r.receipt ? [r.receipt] : [])),
+    usd: results.reduce((a, r) => a + r.usd, 0),
+    charge: results.reduce((a, r) => a + r.charge, 0),
+    calls: n,
   };
-  let seed = o.seed ?? 7;
-  const alone = (ob: Observation) => decide({ ...o.input, observations: [ob] });
-  const done = (counted: Observation[]): ModelRun => ({ decision: decide({ ...o.input, observations: counted }), observations, receipts, usd, charge, calls });
-  const first = await once(seed++);
-  if (typeof first === "string") return fail(first);
-  observations.push(first);
-  // the observations the verdict is taken over: all but a lone "no"
-  const counted = [first];
-  if (isLastNo(alone(first), o.input.shape)) {
-    const again = await once(seed++);
-    if (typeof again === "string") return fail(again);
-    observations.push(again);
-    if (alone(again).verdict !== "pass") return done([first, again]);
-    counted.splice(0, 1, again);
-  }
-  if (alone(counted[0]!).verdict === "pass")
-    for (let i = 1; i <= (o.repeats ?? REPEATS_FOR_PASS); i++) {
-      const r = await once(seed++);
-      if (typeof r === "string") return fail(r);
-      observations.push(r);
-      counted.push(r);
-    }
-  return done(counted);
+  const failed = results.find((r) => typeof r.value === "string");
+  if (failed) return fail(failed.value as ModelError["code"], run);
+  return { decision: decide({ ...o.input, observations }), ...run };
 }
 
 // --------------------------------------------------------------------------------- Phala ACI
@@ -498,7 +475,8 @@ export class HandMod {
     const { budget, handId, rewardUsd, now, transport } = this.o;
     const model: ModelSpec = this.o.model ?? MODELS.gptOss120b;
     // the stand-in model costs nothing: no budget stands in its way
-    const allow = () => model.free === true || budget.canSpend(handId, rewardUsd, now());
+    // room for every call of the batch, before the first
+    const allow = () => model.free === true || budget.canSpend(handId, rewardUsd, now(), OBSERVATIONS * CALL_RESERVE_USD);
     if (transport && needsModel(input) && allow()) {
       const r = await checkWithModel({
         transport,
