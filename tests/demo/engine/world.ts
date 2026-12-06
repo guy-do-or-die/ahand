@@ -204,17 +204,13 @@ export class World {
   /** Whether a step started the slot's mod, which `restore` stops again. */
   private modStarted = false;
 
-  /**
-   * tools/guard.ts on this stand's slot (a Hand with a mod), after starting the slot's mod
-   * (infra/stand/mod.ts up) if none answers yet; its printed lines.
-   */
-  guard(...args: string[]): string[] {
+  /** Starts the slot's mod (infra/stand/mod.ts up) if none answers yet: a Hand with a mod is raised on /raise against it. */
+  modUp(): void {
     if (this.slot === null) throw new Error("a Hand with a mod needs the stand's own mod (infra/stand/mod.ts)");
     if (!existsSync(join(REPO_ROOT, "infra/stand/.run", String(this.slot), "mod.json"))) {
       runProgram("infra/stand/mod.ts", ["up", "--slot", String(this.slot)], { timeoutMs: 180_000 });
       this.modStarted = true;
     }
-    return runProgram("tools/guard.ts", [args[0]!, "--slot", String(this.slot), ...args.slice(1)], { timeoutMs: 180_000 }).stdout.split("\n");
   }
 
   /** One fixture of the stand's seed, its JSON. */

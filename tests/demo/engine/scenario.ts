@@ -207,25 +207,33 @@ export type Action =
       fields?: Record<string, string>;
     }
   /**
-   * A Hand with a mod, raised by the acting persona's test account through its
-   * guard clone with tools/guard.ts, after the slot's mod is started (infra/stand/mod.ts). Its
-   * live link is named `as`, the asker's page (`/g/…#r=…`) `<as>-asker`; the persona then opens that page.
+   * A Hand with a mod, raised on /raise with its Mod piece on, by the acting persona's test
+   * account through its guard clone, after the slot's mod is started (infra/stand/mod.ts). The
+   * checks are the mod's suggestions when `suggest` is set, then `checks` added as lines; each fact
+   * is the raiser's own question, its kind and its answer. Its live link is named `as`, the
+   * raiser's page (`/g/…#r=…&d=…`) `<as>-asker`; the persona then opens that page.
    */
   | {
       do: "raise-guarded";
-      question: string;
-      questionRu?: string;
-      /** `template=value[,variant…]`, one or two, as tools/guard.ts --fact takes them. */
-      facts: string[];
-      public?: string[];
+      title: string;
+      titleRu?: string;
+      details?: string;
+      detailsRu?: string;
+      suggest?: boolean;
+      checks?: string[];
+      checksRu?: string[];
+      contact?: boolean;
+      facts: { label: string; labelRu?: string; kind: "name" | "number" | "word"; value: string }[];
+      autoAward?: boolean;
       reward?: string;
+      days?: number;
       as: string;
     }
-  /** On the asker's page: waits until `count` answers stand, the one that passed among them. */
-  | { do: "asker-answers"; hand: string; count: number }
+  /** On the asker's page: waits until `count` answers stand, and `checked` cards among them, the first with every check met. */
+  | { do: "asker-answers"; hand: string; count: number; checked?: number }
   /** On the asker's page, under the lens for a moment: what the answers were sealed to, and that the asker's own key opens none of them. */
   | { do: "asker-sealed"; hand: string }
-  /** On the asker's page: Say thanks on the answer that passed (the owner's Pick, relayed by the mod). */
+  /** On the asker's page: Say thanks on the first card, every check met (the owner's Pick, relayed by the mod). */
   | { do: "say-thanks-guarded"; hand: string }
   /** On the asker's page after the thanks: the answer's words, "the very answer you said thanks for". */
   | { do: "reveal"; hand: string; words: string }

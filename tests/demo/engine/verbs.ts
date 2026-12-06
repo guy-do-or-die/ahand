@@ -594,26 +594,50 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const { page } = actor;
       const wallet = actor.persona.wallet;
       if (wallet.kind !== "dev" || typeof wallet.account !== "number") throw new Error("raise-guarded: the asker is a dev test account");
-      const lines = world.guard(
-        "raise",
-        "--question",
-        LANG === "ru" ? (action.questionRu ?? action.question) : action.question,
-        ...action.facts.flatMap((fact) => ["--fact", fact]),
-        ...(action.public ?? []).flatMap((item) => ["--public", item]),
-        "--reward",
-        action.reward ?? "5",
-        "--asker",
-        String(wallet.account),
-      );
-      const found = (pattern: RegExp) => {
-        const match = lines.map((line) => pattern.exec(line)).find(Boolean);
-        if (!match) throw new Error(`raise-guarded: tools/guard.ts printed no ${pattern}\n${lines.join("\n")}`);
-        return match[1]!;
-      };
-      world.handIds.set(action.as, BigInt(found(/^Hand (\d+) raised/)));
-      world.links.set(action.as, found(/^live link:\s+(\S+)/));
-      world.links.set(`${action.as}-asker`, found(/^asker page:\s+(\S+)/));
+      world.modUp();
+      const ru = LANG === "ru";
+      await page.goto("/raise");
+      await expect(page.getByTestId(TID.raise.what)).toBeVisible({ timeout: 30_000 });
+      await type(ctx, page.getByTestId(TID.raise.what), ru ? (action.titleRu ?? action.title) : action.title);
+      if (action.details) await type(ctx, page.getByTestId(TID.raise.details), ru ? (action.detailsRu ?? action.details) : action.details);
+      // The Mod piece: off until it is switched on.
+      await press(ctx, page.locator(`[data-testid="${TID.raise.mod}"][data-value="on"]`));
+      const lines = page.getByTestId(TID.raise.modCheck);
+      if (action.suggest) {
+        await press(ctx, page.getByTestId(TID.raise.modSuggest));
+        await expect(lines.first()).toBeVisible({ timeout: 30_000 });
+        await ctx.director.beat(1_200);
+      }
+      for (const check of (ru ? (action.checksRu ?? action.checks) : action.checks) ?? []) {
+        await press(ctx, page.getByTestId(TID.raise.modCheckAdd));
+        await type(ctx, lines.last(), check);
+      }
+      if (action.contact) await page.getByTestId(TID.raise.modContact).check();
+      for (const [index, fact] of action.facts.entries()) {
+        await press(ctx, page.getByTestId(TID.raise.modFactAdd));
+        const row = page.locator(`[data-testid="${TID.raise.modFact}"][data-index="${index}"]`);
+        await type(ctx, row.getByTestId(TID.raise.modFactLabel), ru ? (fact.labelRu ?? fact.label) : fact.label);
+        await press(ctx, row.locator(`[data-testid="${TID.raise.modFactKind}"][data-value="${fact.kind}"]`));
+        await type(ctx, row.getByTestId(TID.raise.modFactValue), fact.value);
+      }
+      if (action.autoAward) await press(ctx, page.locator(`[data-testid="${TID.raise.modAuto}"][data-value="on"]`));
+      await press(ctx, page.locator(`[data-testid="${TID.raise.rewardChip}"][data-value="${action.reward ?? "5"}"]`));
+      await press(ctx, page.locator(`[data-testid="${TID.raise.expiryChip}"][data-value="${action.days ?? 7}"]`));
+      const raiser = walletOf(wallet).address(wallet as never);
+      if (raiser) await world.remember("usd", raiser);
+      await ctx.form();
+      await expect(page.getByTestId(TID.raise.swipe)).toBeEnabled({ timeout: 15_000 });
+      await press(ctx, page.getByTestId(TID.raise.swipe));
+      await answerPrompts(ctx, actor);
+      const up = page.getByTestId(TID.raise.modUp);
+      await expect(up).toBeVisible({ timeout: 60_000 });
+      await expect(up).toHaveAttribute("data-rule", "taken");
+      const link = async (testId: string) => ((await page.getByTestId(testId).locator(".ah-linkrow__value").textContent()) ?? "").trim();
+      world.handIds.set(action.as, BigInt((await up.getAttribute("data-hand"))!));
+      world.links.set(action.as, await link(TID.raise.modLive));
+      world.links.set(`${action.as}-asker`, await link(TID.raise.modPage));
       world.raisers.set(action.as, actor.key);
+      await ctx.director.beat(1_200);
       await page.goto(world.link(`${action.as}-asker`));
       await expect(page.getByTestId(TID.guarded.page)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId(TID.guarded.status)).toHaveAttribute("data-value", "open", { timeout: 30_000 });
@@ -623,9 +647,14 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "asker-answers": {
       const { page } = who!;
       await expect(page.getByTestId(TID.guarded.counts)).toHaveAttribute("data-received", String(action.count), { timeout: 60_000 });
-      const passed = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="pass"]`);
-      await expect(passed.first()).toBeVisible({ timeout: 30_000 });
-      await ctx.director.point(passed.first());
+      const checked = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="checked"]`);
+      await expect(checked).toHaveCount(action.checked ?? 1, { timeout: 60_000 });
+      // Ranked as the mod ranks them: the first card met every check, each shown with the raiser's own words.
+      const first = checked.first();
+      await expect(first.locator(`[data-testid="${TID.guarded.check}"]`).first()).toBeVisible();
+      await expect(first.locator(`[data-testid="${TID.guarded.check}"]:not([data-state="met"])`)).toHaveCount(0);
+      if ((action.checked ?? 1) > 1) await expect(checked.last().locator(`[data-testid="${TID.guarded.check}"][data-state="not_met"]`)).not.toHaveCount(0);
+      await ctx.director.point(first);
       return ctx.director.beat(2_500);
     }
 
@@ -650,9 +679,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const actor = who!;
       const { page } = actor;
       await connected(actor);
-      const passed = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="pass"]`).first();
+      const best = page.locator(`[data-testid="${TID.guarded.card}"][data-verdict="checked"]`).first();
       await ctx.form();
-      await press(ctx, passed.getByTestId(TID.guarded.pick));
+      await press(ctx, best.getByTestId(TID.guarded.pick));
       await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
       await expect(page.getByTestId(TID.guarded.picked)).toBeVisible({ timeout: 45_000 });
       return ctx.director.beat(1_500);
@@ -780,13 +809,13 @@ export function captionOf(action: Action, name: string | undefined): string {
     case "service":
       return action.on ? `The ${action.service} is back` : `The ${action.service} goes down`;
     case "raise-guarded":
-      return `${name} raises a hand with a mod: “${action.question}”, with a security question only the right person can answer`;
+      return `${name} raises a hand with a mod: “${action.title}”, with checks for every answer and a control question only the right person can answer`;
     case "asker-answers":
-      return `${name} sees how many answers came, and which passed the mod's check, without reading any`;
+      return `${name} sees how many answers came and which checks each meets, without reading any`;
     case "asker-sealed":
       return `Under the lens: the answers are sealed to the mod; ${name}'s own key opens none of them before saying thanks`;
     case "say-thanks-guarded":
-      return `${name} says thanks for the answer that passed: the reward goes out`;
+      return `${name} says thanks for the answer that met every check: the reward goes out`;
     case "reveal":
       return `Only now ${name} reads the words: the very answer the thanks went to`;
     case "write-helper":

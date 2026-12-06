@@ -1054,9 +1054,9 @@ Checked on the chain at the end:
 
 ### guarded-hand
 
-**A hand with a mod: the right person passes, an impostor does not, words only after thanks**
+**A hand with a mod: the raiser sees which checks each answer meets, an impostor fails, words only after thanks**
 
-Anya looks for Aigerim, a neighbour she lost touch with. She raises a hand with a mod and a security question only Aigerim can answer (her dog's name, her flat). Alex passes the link on. Aigerim answers through Alex; Ruslan, an impostor, answers too. Anya sees two answers came and that only one passed, but cannot read either: they are sealed to the mod, and her own key opens nothing before she says thanks. She says thanks for the one that passed, and only then reads Aigerim's words, checked against the answer that was paid, and writes back to her.
+Anya looks for Aigerim, a neighbour she lost touch with. On the raise screen she switches on the mod, takes the checks it suggests and adds one of her own, and sets a control question only Aigerim can answer (her dog's name, her flat). Alex passes the link on. Aigerim answers through Alex. Her sister Dana answers too, honestly, but without a way to reach her. Ruslan, an impostor, guesses the control question wrong. Anya sees three answers came: Aigerim's meets every check, Dana's all but one, Ruslan's did not pass. She cannot read any of them: they are sealed to the mod. She says thanks for Aigerim's, and only then reads her words, checked against the answer that was paid, and writes back to her.
 
 Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags: guarded, mod
 
@@ -1065,28 +1065,33 @@ Runs on: stand · covers: flow:raise, flow:shake, flow:give, flow:thank · tags:
 | Anya | raiser | dev account 1 |
 | Alex | shaker | none |
 | Aigerim | giver | dev account 4 |
+| Dana | giver | dev account 3 |
 | Ruslan | giver | dev account 5 |
 
 1. Anya looks for her old neighbour. A mod will read the answers so that nobody, Anya included, reads one for free.
-2. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty, born 1998. We lost touch in 2015. Anyone who knows how to reach her, please write.”, with a security question only the right person can answer
+2. Anya raises a hand with a mod: “Looking for Aigerim, my neighbour at Abai Avenue 12 in Almaty”, with checks for every answer and a control question only the right person can answer
 3. Alex opens the link Anya sent him
 4. Alex shakes it on with no margin
 5. Aigerim gets the link from Alex
-6. Aigerim answers, and answers the security question right
-7. Ruslan finds the link too
-8. Ruslan pretends to be Aigerim and guesses the security question
-9. Anya sees how many answers came, and which passed the mod's check, without reading any
-10. Under the lens: the answers are sealed to the mod; Anya's own key opens none of them before saying thanks
-11. Anya says thanks for the answer that passed: the reward goes out
-12. Only now Anya reads the words: the very answer the thanks went to
-13. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
-14. Aigerim sees the thanks went to their answer
-15. Ruslan sees the thanks went to another answer, not theirs
+6. Aigerim answers, and answers the control question right
+7. Dana, Aigerim's sister, sees the link too
+8. Dana answers honestly and knows the control question, but has no way to reach Aigerim
+9. Ruslan finds the link too
+10. Ruslan pretends to be Aigerim and guesses the control question
+11. Anya sees how many answers came and which checks each meets, without reading any
+12. Under the lens: the answers are sealed to the mod; Anya's own key opens none of them before saying thanks
+13. Anya says thanks for the answer that met every check: the reward goes out
+14. Only now Anya reads the words: the very answer the thanks went to
+15. Anya writes to the helper: “Aigerim, it's Anya from the third floor! I'll call you tonight.”
+16. Aigerim sees the thanks went to their answer
+17. Dana sees the thanks went to another answer, not theirs
+18. Ruslan sees the thanks went to another answer, not theirs
 
 Checked on the chain at the end:
 
 - Hand "aigerim" is thanked
-- Aigerim received 5 test dollars
+- Aigerim received 4.95 test dollars
+- Dana received 0 test dollars
 - Ruslan received 0 test dollars
 
 ## Planned
