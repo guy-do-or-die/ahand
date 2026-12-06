@@ -52,12 +52,15 @@ const en = {
   "guarded.verdict.cantVerify": "couldn't be checked",
   "guarded.reason.noFingerprint": "the words were changed on the way",
   "guarded.reason.instructs": "tries to give the mod orders",
+  "guarded.reason.thirdParty": "knows where the person is, but only they can share it. The helper is told to pass your hand on to them",
   "guarded.card.hops": "{n, plural, one {passed on once} other {passed on # times}}",
 
   "guarded.pick": "Say thanks",
   "guarded.picking": "Saying thanks…",
   "guarded.picked": "Thanks said. The reward goes to this answer",
   "guarded.pickRefused": "Couldn't say thanks ({why})",
+  "guarded.pickRefused.thirdParty": "This answer says where someone else is now, and only they can share that. It can't be thanked",
+  "guarded.award.conflicting": "Two answers each say they come from the person you are looking for. The mod thanks neither of them by itself. You can say thanks to one",
   "guarded.pickNotOwner": "Only the one who raised the hand says thanks. Log in as them, or say it from the command line:",
 
   "guarded.reveal.waiting": "Waiting for the answer's words…",

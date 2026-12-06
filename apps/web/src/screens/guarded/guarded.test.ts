@@ -4,8 +4,10 @@ import { newChatKey, sealTo } from "@ahand/deliver";
 import { hashTypedData, recoverTypedDataAddress, zeroHash, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-import { awardsAs, compareCards, CardsRefused, ModRefused, droppedTotal, openCards, pickCommand, pickTypedData, publicPartOf, revealKeyOf, ruleOfPart, sendPick, statusOf, verifyBody, type Card } from "./mod";
-import { cardPhrases, unknownReasons, verdictText } from "./phrases";
+import { awardsAs, compareCards, conflictingIdentity, CardsRefused, ModRefused, droppedTotal, openCards, pickCommand, pickTypedData, publicPartOf, revealKeyOf, ruleOfPart, sendPick, statusOf, verifyBody, type Card } from "./mod";
+import { cardPhrases, pickRefusalText, unknownReasons, verdictText } from "./phrases";
+import en from "./en";
+import ru from "./ru";
 import { checkReveal, guardedWords } from "./reveal";
 
 const K = privateKeyToAccount(generatePrivateKey());
@@ -177,6 +179,26 @@ describe("a card's words come from the phrase table only", () => {
   test("the hops the mod sends are the people who passed it on, the mod's own pass already left out", () => {
     expect(cardPhrases({ ...card, hops: 0 }, say)).toEqual([]);
     expect(cardPhrases({ ...card, hops: 2 }, say)).toEqual(['guarded.card.hops({"n":2})']);
+  });
+
+  test("an answer that says where someone else is now reads as such, and its Pick refusal is said in words", () => {
+    expect(cardPhrases({ ...card, verdict: "cant_verify", reasons: ["third_party_locator"] }, say)).toEqual(["guarded.reason.thirdParty"]);
+    expect(unknownReasons({ ...card, reasons: ["third_party_locator"] })).toEqual([]);
+    expect(en["guarded.reason.thirdParty"]).toBe("knows where the person is, but only they can share it. The helper is told to pass your hand on to them");
+    expect(ru["guarded.reason.thirdParty"]).toBe("знает, где человек, но сказать это может только он сам. Помощнику предложено передать вашу руку этому человеку");
+    expect(pickRefusalText("third-party-locator", say)).toBe("guarded.pickRefused.thirdParty");
+    expect(pickRefusalText("unknown-give", say)).toBe('guarded.pickRefused({"why":"unknown-give"})');
+    for (const key of ["guarded.pickRefused.thirdParty", "guarded.award.conflicting"] as const) {
+      expect(en[key]).toBeString();
+      expect(ru[key]).toBeString();
+    }
+  });
+
+  test("two answers the mod would thank that each say they come from the person: the mod thanks neither, as its award says conflicting-identity", () => {
+    const a: Card = { ...card, verdict: "checked", checks: [{ id: "c1", state: "met" }, { id: "c2", state: "met" }], met: 2, facts: true, speaker: "the_person", order: 1 };
+    expect(conflictingIdentity([a, { ...a, order: 2 }])).toBe(true);
+    expect(conflictingIdentity([a, { ...a, order: 2, speaker: "named_relation" }])).toBe(false);
+    expect(conflictingIdentity([a, { ...a, order: 2, met: 1, checks: [{ id: "c1", state: "met" }, { id: "c2", state: "not_met" }] }])).toBe(false);
   });
 
   test("an unknown code stays off the calm line", () => {

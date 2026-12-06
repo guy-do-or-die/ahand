@@ -14,6 +14,7 @@ const REASON_KEYS: Record<string, string | null> = {
   facts_not_given: "guarded.reason.factsNone",
   no_commit: "guarded.reason.noFingerprint",
   commands_mod: "guarded.reason.instructs",
+  third_party_locator: "guarded.reason.thirdParty",
   // How it was checked is the lens's (the card's mode), as is a split of the model's reads.
   model_split: null,
   code_only: null,
@@ -69,6 +70,11 @@ export function cardPhrases(card: Card, say: Say): string[] {
   if (card.speaker) parts.push(say(SPEAKER_KEYS[card.speaker]));
   if (card.hops > 0) parts.push(say("guarded.card.hops", { n: card.hops }));
   return parts;
+}
+
+/** Why the mod refused a Pick, in the page's words: its own sentence for an answer that says where someone else is, else the code. */
+export function pickRefusalText(why: string, say: Say): string {
+  return why === "third-party-locator" ? say("guarded.pickRefused.thirdParty") : say("guarded.pickRefused", { why });
 }
 
 /** What only the lens shows of an answer: copies, wrong guesses before it, how it was checked, every reason's code. */

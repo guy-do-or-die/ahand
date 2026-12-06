@@ -238,6 +238,14 @@ export function awardsAs(card: Card): boolean {
   return card.verdict === "checked" && card.facts === true && card.checks.length > 0 && card.checks.every((check) => check.state === "met") && card.contact !== false;
 }
 
+/**
+ * Whether two or more cards the mod would award each say the writer is the person sought (apps/mod/src/cards.ts
+ * `conflictingIdentity`): the mod then refuses the award with `conflicting-identity`, and only the raiser can thank one.
+ */
+export function conflictingIdentity(cards: readonly Card[]): boolean {
+  return cards.filter((card) => awardsAs(card) && card.speaker === "the_person").length >= 2;
+}
+
 /** The x-only public key of a 32-byte secret, as bare hex. */
 export function publicOf(secret: Hex): string {
   return publicKeyOf(secret).slice(2);

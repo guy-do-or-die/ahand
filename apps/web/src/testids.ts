@@ -433,6 +433,7 @@ export const TID = {
     pick: "guarded-pick", // Say thanks on one answer
     picked: "guarded-picked",
     pickElsewhere: "guarded-pick-elsewhere", // the command line for an asker raised from the CLI
+    conflicting: "guarded-conflicting", // two answers the mod would thank each say they come from the person sought: it thanks neither
     reveal: "guarded-reveal", // data-value: waiting | match | why the words were refused
     words: "guarded-words", // the paid answer and the conversation with its helper
     match: "guarded-match", // "the very answer you said thanks for"

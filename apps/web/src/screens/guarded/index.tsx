@@ -18,8 +18,8 @@ import type { GuardTerms } from "./chain";
 import { readsNames, type ModRecords } from "./endpoint";
 import type { RoleGraph } from "./roles";
 import type { Restart } from "./restarts";
-import { CardsRefused, droppedTotal, pickCommand, pickTypedData, publicOf, publicPartOf, revealKeyOf, ruleOfPart, sendPick, type Card, type Cards, type Status } from "./mod";
-import { cardPhrases, lensFacts, STATE_KEYS, verdictText } from "./phrases";
+import { CardsRefused, conflictingIdentity, droppedTotal, pickCommand, pickTypedData, publicOf, publicPartOf, revealKeyOf, ruleOfPart, sendPick, type Card, type Cards, type Status } from "./mod";
+import { cardPhrases, lensFacts, pickRefusalText, STATE_KEYS, verdictText } from "./phrases";
 import { GTID } from "./testids";
 import { GO, isRefusal, useEndpoint, useInfo, useModRecords, useRestarts, useRoleGraph, usePaid, useGuard, useReveal, useMod, type Read, type Mod } from "./useGuarded";
 
@@ -221,6 +221,11 @@ function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId
           </CardRow>
         ))}
       </ul>
+      {terms.autoAward && conflictingIdentity(shown.cards) ? (
+        <p className="ah-meta m-0" data-testid={GTID.conflicting}>
+          {t("guarded.award.conflicting")}
+        </p>
+      ) : null}
       {shown.failed > 0 ? <p className="ah-meta m-0">{t("guarded.failed", { n: shown.failed })}</p> : null}
       {shown.cantVerify > 0 ? <p className="ah-meta m-0">{t("guarded.cantVerify", { n: shown.cantVerify })}</p> : null}
     </div>
@@ -279,7 +284,7 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
           </QuietButton>
         </div>
       )}
-      {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{t("guarded.pickRefused", { why: picking.why })}</p> : null}
+      {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{pickRefusalText(picking.why, t)}</p> : null}
       {mine && picking.state === "elsewhere" ? (
         <div className="flex flex-col gap-2" data-testid={GTID.pickElsewhere}>
           <p className="m-0">{t(owner ? "guarded.mod.none" : "guarded.pickNotOwner")}</p>
