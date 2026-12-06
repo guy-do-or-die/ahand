@@ -210,7 +210,15 @@ lost contact, a relative, a former neighbour. The gate's reads say so at the rul
 (`seeks_person`, true when at least half the reads that answered say so; the stand-in's keyword
 list without a model), and the raiser can mark it in the rule (`seeksPerson: true`, public in
 `rule.public`), which turns it on whatever the gate says. The acceptance records it, and
-`POST /v1/gate`, `POST /v1/rules` and `GET /v1/hands/:chain/:id` say it (`seeksPerson`). A request
+`POST /v1/gate`, `POST /v1/rules` and `GET /v1/hands/:chain/:id` say it (`seeksPerson`). On
+`/raise` the Mod piece marks it with a box, "I am looking for a person", and one line under it: an
+answer that says where someone else is now is never thanked. Ticked, the public rule carries
+`seeksPerson: true` (`apps/web/src/screens/raise/rule.ts` `publicOf`, the mod's to the byte), so the
+gate is asked over that text; left off, the key is absent and the gate's reading stands. Where the
+gate read a person in a request the raiser did not mark, the screen says so in one line, after the
+raise and under the box when a raise stopped after the gate. On `/give` the helper's list of what
+the raiser learns names this line only when the mod's status says the rule seeks a person, and
+counts a status that does not say as one that does. A request
 for a thing, a place or a service, one whose good answers name a seller, a mechanic, a tutor or a
 landlord to hire, and one that returns a found thing to its owner seek no person: there a private
 provider's contact is what a good answer gives, and no card carries the reason. In a held-out set,
