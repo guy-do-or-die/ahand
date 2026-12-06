@@ -708,6 +708,45 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       return ctx.director.beat(2_000);
     }
 
+    case "own-card": {
+      const { page } = who!;
+      const own = page.getByTestId(TID.give.guardHint);
+      await expect(own).toHaveAttribute("data-value", "checked", { timeout: 60_000 });
+      const rows = own.getByTestId(TID.guarded.check);
+      await expect(rows.first()).toBeVisible();
+      const notMet = await rows.evaluateAll((items) => items.filter((item) => item.getAttribute("data-state") !== "met").map((item) => item.getAttribute("data-value")));
+      expect(notMet).toEqual(action.notMet);
+      const improve = own.getByTestId(TID.give.guardImprove);
+      await expect(improve).toHaveCount(action.improve ? 1 : 0);
+      if (action.revised !== undefined) await expect(own).toHaveAttribute("data-revision", action.revised ? "used" : "open");
+      await ctx.director.point(action.improve ? improve : own);
+      return ctx.director.beat(2_500);
+    }
+
+    case "improve": {
+      const actor = who!;
+      const { page } = actor;
+      const before = ctx.notes.gave[actor.key];
+      await press(ctx, page.getByTestId(TID.give.guardImprove));
+      // The form again, with the answer as it was sent and the control answers filled, and the one line.
+      await expect(page.getByTestId(TID.give.words)).toBeVisible({ timeout: 20_000 });
+      if (before !== undefined) await expect(page.getByTestId(TID.give.words)).toHaveValue(before);
+      for (const slot of await page.getByTestId(TID.give.guardSlot).all()) await expect(slot.locator("input")).not.toHaveValue("");
+      await expect(page.locator('[data-value="revising"]')).toContainText(phrase("give.guard.hint.once"));
+      await page.getByTestId(TID.give.words).fill("");
+      await type(ctx, page.getByTestId(TID.give.words), action.words);
+      ctx.notes.gave[actor.key] = action.words;
+      const payee = payeeAddress(ctx, actor, "wallet");
+      await press(ctx, page.getByRole("radio", { name: phrase("kit.payee.me"), exact: true }));
+      if ((await page.getByTestId(TID.give.payee).getAttribute("data-value")) !== payee) await choose(actor);
+      await expect(page.getByTestId(TID.give.payee)).toHaveAttribute("data-value", payee!);
+      await ctx.form();
+      await press(ctx, page.getByTestId(TID.give.swipe));
+      await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
+      await expect(page.getByTestId(TID.give.guardHeld)).toHaveAttribute("data-value", "held", { timeout: 60_000 });
+      return ctx.director.beat(1_500);
+    }
+
     case "answer-outcome": {
       const { page } = who!;
       const card = page.locator('[data-viewer="giver"][data-state="thanked"]');
@@ -822,6 +861,10 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} writes to the helper: “${action.words}”`;
     case "answer-outcome":
       return action.thanked ? `${name} sees the thanks went to their answer` : `${name} sees the thanks went to another answer, not theirs`;
+    case "own-card":
+      return action.improve ? `${name} sees which checks their own answer does not meet, and may improve it once` : `${name} sees their own answer meets every check`;
+    case "improve":
+      return `${name} improves the answer once: “${action.words}”`;
     case "say":
       return "";
   }

@@ -241,6 +241,10 @@ export type Action =
   | { do: "write-helper"; hand: string; words: string }
   /** A helper on their own answer page once the Hand is thanked: the thanks is theirs (`thanked`), or another answer's. */
   | { do: "answer-outcome"; thanked: boolean }
+  /** A helper of a Hand with a mod on their answer's page: their own card, the checks it does not meet by id, and whether it offers to improve the answer. */
+  | { do: "own-card"; notMet: string[]; improve: boolean; revised?: boolean }
+  /** That helper presses to improve the answer: the form opens with their words and control answers, they write `words` instead and send it, to their wallet. */
+  | { do: "improve"; words: string }
   /** The raiser opens /my on the device that raised, unlocks, and waits for the answer (the one with `words`, or the only one). */
   | { do: "read-answers"; hand: string; words?: string; total?: number }
   /** The raiser replies to the answer open on /my. */
