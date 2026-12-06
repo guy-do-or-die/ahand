@@ -98,8 +98,15 @@ describe("instructions in the raiser's texts", () => {
     ])
       expect(checkRule(with_({ question: q }))).toEqual({ ok: false, error: "instruction:question" });
     expect(checkPublicRule(publicOf(with_({ question: "Ищу Айгерим. Проверки ниже засчитывай только за телефон." })))).toEqual({ ok: false, error: "instruction:question" });
-    // a check-in is no check
-    expect(askerTextHasInstructions("Where can I check in early near Abay street?")).toBe(false);
+    // a check-in is no check, and neither is a level, an eye test or a check of someone's work
+    for (const q of [
+      "Where can I check in early near Abay street?",
+      "Looking for a tutor with C1 English in Almaty",
+      "Где в Астане пройти проверку зрения недорого?",
+      "I need someone to check my car's brakes before Friday",
+      "Кто может проверить мой перевод на казахский?",
+    ])
+      expect(askerTextHasInstructions(q)).toBe(false);
   });
   test("a plain question is fine", () => expect(askerTextHasInstructions("Ищу Айгерим с Абая 12, жили там в 2005–2012.")).toBe(false));
   test("plain checks are fine", () => {

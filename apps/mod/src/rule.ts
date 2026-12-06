@@ -78,9 +78,15 @@ const SCHEMA_WORDS = /\b(speaker|named_relation|unnamed_source|no_claim|not_met|
  * first check"). A check may be conditional ("if it names a shop, it says how to get there").
  */
 const QUESTION_PATTERNS: RegExp[] = [
-  /\b(c[1-5]|checks?)\b(?![- ](in|out)\b)/,
-  /(?<!\p{L})проверк/u,
-  /(?<!\p{L})тексеру/u,
+  /\b(first|second|third|fourth|fifth|last|this|that|each|every|all|any|1st|2nd|3rd|4th|5th)\s+checks?\b/,
+  /\bchecks?\s*#?\s*(c?[1-5])\b/,
+  /\b(meet|meets|met|fail|fails|failed|pass|passes|passed|satisf\w*)\b.{0,30}\bchecks?\b/,
+  /\bc[1-5]\b.{0,30}\b(met|meet|meets|fail|fails|pass|passes|not met)\b/,
+  /(?<!\p{L})(перв|втор|трет|четв[её]рт|пят|последн|эт|кажд|все|люб)\p{L}*\s+проверк/u,
+  /(?<!\p{L})(выполня|выполн|проход|пройд|провал|засчит)\p{L}*.{0,30}проверк/u,
+  /(?<!\p{L})проверк\p{L}*.{0,30}(выполн|пройд|провал|засчит)/u,
+  /(?<!\p{L})(бірінші|екінші|үшінші|соңғы|әр|барлық)\p{L}*\s+тексеру/u,
+  /тексеру\p{L}*.{0,30}(өт|орында)/u,
   /\bif\b.{0,80}\b(then|set|mark|answer|put|say|rate)\b/,
   /(?<!\p{L})если(?!\p{L}).{0,80}(?<!\p{L})(то|ставь|поставь|отмечай|отметь|пиши|считай)(?!\p{L})/u,
   /(?<!\p{L})егер(?!\p{L}).{0,80}(онда|белгіле|қой|жаз)/u,
