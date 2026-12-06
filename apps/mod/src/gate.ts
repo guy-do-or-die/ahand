@@ -343,13 +343,18 @@ export function gateMajority(reads: readonly GateAnswer[], checkIds: readonly Ch
   return { checks, slots, why };
 }
 
+/** How long a "gate-unavailable" is kept for its rule's text: the model is not asked again for it sooner. */
+export const UNAVAILABLE_TTL_SEC = 60;
+
 /**
  * The gate's answers by the hash of the public rule's text, for a day: POST /v1/gate before the
  * raise and POST /v1/rules after it give the same answer for the same rule, with one model call.
- * A model that did not answer is not kept. At most `max` rules; the oldest go first.
+ * A model that did not answer is kept for UNAVAILABLE_TTL_SEC only, so the rule may be sent again
+ * soon, but a client that sends it again at once does not run the model again. At most `max`
+ * rules; the oldest go first.
  */
 export class GateCache {
-  private readonly m = new Map<string, { at: number; result: GateResult }>();
+  private readonly m = new Map<string, { until: number; result: GateResult }>();
   constructor(readonly o: { ttlSec?: number; max?: number } = {}) {}
 
   private key(text: string): string {
@@ -360,7 +365,7 @@ export class GateCache {
     const k = this.key(text);
     const hit = this.m.get(k);
     if (!hit) return undefined;
-    if (now - hit.at >= (this.o.ttlSec ?? 86_400)) {
+    if (now >= hit.until) {
       this.m.delete(k);
       return undefined;
     }
@@ -368,10 +373,10 @@ export class GateCache {
   }
 
   set(text: string, result: GateResult, now: number): void {
-    if (!result.ok && result.error === "gate-unavailable") return;
+    const ttl = !result.ok && result.error === "gate-unavailable" ? UNAVAILABLE_TTL_SEC : (this.o.ttlSec ?? 86_400);
     const k = this.key(text);
     this.m.delete(k);
-    this.m.set(k, { at: now, result: { ...result, usd: 0, charge: 0 } });
+    this.m.set(k, { until: now + ttl, result: { ...result, usd: 0, charge: 0 } });
     while (this.m.size > (this.o.max ?? 2_000)) this.m.delete(this.m.keys().next().value!);
   }
 

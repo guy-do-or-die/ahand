@@ -140,7 +140,9 @@ is written in a script without capitals. The gate reads the rest three times, se
 apart, and an item passes only by a majority of the three. Any content check or probe refuses the
 rule, naming the item (`check-reveals:c2`, `fact-probe:h1`) and saying why in one line in the
 request's language, so the raiser can rephrase it; fewer than two usable reads is
-`gate-unavailable`, and the rule may be sent again. A rule needs two checks the gate passes: one
+`gate-unavailable`, and the rule may be sent again: that answer is kept a minute for its text, and
+`POST /v1/rules` runs the gate's model at most five times an hour for one Hand, so sending it again
+at once runs nothing. A rule needs two checks the gate passes: one
 with fewer, as written or once the checks it refuses are taken out, is refused with `few-checks`
 and a line naming those checks, since a rule cut down to one check ("does not ask for payment")
 was met by an empty answer. With the stand-in model (`MODEL=stub`, `apps/mod/src/stub.ts`) or no

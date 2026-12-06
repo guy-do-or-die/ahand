@@ -145,6 +145,7 @@ async function rules(mod: Mod, req: Request): Promise<Response> {
     from: r.from as Hex,
     guard,
     ruleHash: terms.ruleHash,
+    handId: handId.toString(),
   });
   if (!checked.ok) {
     log("E_RULE", { hand: handId, code: checked.error.toUpperCase().replace(/[-:]/g, "_") });

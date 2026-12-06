@@ -13,7 +13,7 @@ import type { Address, Hex } from "viem";
 
 import type { Card, CardMode, CardsPlain, GateBody, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed, SuggestError } from "./api.ts";
 import { awardCard, cardsPlain } from "./cards.ts";
-import { GATE_READS, GateCache, runGate } from "./gate.ts";
+import { GATE_READS, GateCache, runGate, type GateResult } from "./gate.ts";
 import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { acceptRule, checkPublicRule } from "./rule.ts";
 import { SuggestLimits, suggestChecks, type Suggested } from "./suggest.ts";
@@ -28,7 +28,15 @@ export interface RuleContext {
   guard: Address;
   /** `terms(id).ruleHash` on chain. */
   ruleHash: Hex;
+  /** The Hand's id: POST /v1/rules runs the gate's model at most GATE_RUNS_PER_HAND times an hour for it. */
+  handId?: string;
 }
+
+/**
+ * POST /v1/rules runs the gate's model at most this many times an hour for one Hand: a rule is
+ * fixed by its hash on chain, so more runs only repeat one that did not answer.
+ */
+export const GATE_RUNS_PER_HAND = { max: 5, windowSec: 3600 } as const;
 
 /** `gate`: which gate passed it, the model or the stand-in's keyword list. */
 export type RuleResult = { ok: true; rule: Rule; publicRule: PublicRule; gate: GateBy } | { ok: false; error: RulesError; reason?: string };
@@ -93,11 +101,27 @@ export function coreEngine(o: {
   const hostNow = o.hostNow ?? (() => Math.floor(Date.now() / 1000));
   // The gate thinks harder than an observation: at low effort its classes flipped between runs.
   const gateExtra = model.seed && !model.free ? { reasoning_effort: "medium" } : {};
-  /** The gate for a public rule's text: kept for a day, so a rule asked before the raise gets the same answer after it. */
-  const gate = async (text: string, rule: PublicRule) => {
+  /** The gate's model runs for each Hand in the last window (POST /v1/rules), at most 10 000 Hands remembered. */
+  const handRuns = new Map<string, number[]>();
+  /** Counts one run for `handId` if it may go. */
+  const mayRun = (handId: string, now: number): boolean => {
+    const recent = (handRuns.get(handId) ?? []).filter((t) => now - t < GATE_RUNS_PER_HAND.windowSec);
+    if (recent.length >= GATE_RUNS_PER_HAND.max) return false;
+    handRuns.delete(handId);
+    handRuns.set(handId, [...recent, now]);
+    while (handRuns.size > 10_000) handRuns.delete(handRuns.keys().next().value!);
+    return true;
+  };
+  /**
+   * The gate for a public rule's text: kept for a day, so a rule asked before the raise gets the
+   * same answer after it, and a model that did not answer for a minute. With `handId`, a run of the
+   * model counts against that Hand's runs, and past them the gate is "gate-unavailable" unrun.
+   */
+  const gate = async (text: string, rule: PublicRule, handId?: string): Promise<GateResult> => {
     const now = hostNow();
     const kept = cache.get(text, now);
     if (kept) return kept;
+    if (handId !== undefined && o.transport && !mayRun(handId, now)) return { ok: false, error: "gate-unavailable", usd: 0, charge: 0 };
     const g = await runGate({ rule, transport: o.transport, model, extra: gateExtra });
     cache.set(text, g, now);
     return g;
@@ -110,7 +134,7 @@ export function coreEngine(o: {
       // At most one call per Hand raised on chain with this mod, none when the same public rule was
       // asked before the raise: counted in the day's spend, never refused by it, so a spent day
       // cannot block a raise.
-      const g = await gate(JSON.stringify(r.publicRule), r.publicRule);
+      const g = await gate(JSON.stringify(r.publicRule), r.publicRule, ctx.handId);
       if (g.charge > 0) budget.spendDay(g.charge, o.now());
       return g.ok ? { ok: true, rule: r.rule, publicRule: r.publicRule, gate: g.by } : { ok: false, error: g.error, ...(g.reason ? { reason: g.reason } : {}) };
     },

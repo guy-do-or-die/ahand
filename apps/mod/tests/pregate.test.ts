@@ -7,8 +7,8 @@ import { dataHashOf, GUARD_STATEMENT, MOD_NAME, textValue, type Statement } from
 import { pad, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Rule, RulesSealed } from "../src/api.ts";
-import { coreEngine } from "../src/engine.ts";
-import { GateCache } from "../src/gate.ts";
+import { coreEngine, GATE_RUNS_PER_HAND } from "../src/engine.ts";
+import { GateCache, UNAVAILABLE_TTL_SEC } from "../src/gate.ts";
 import { route } from "../src/http.ts";
 import { keysWith } from "../src/keys.ts";
 import type { Mod } from "../src/main.ts";
@@ -75,15 +75,41 @@ describe("the gate before the raise", () => {
     expect(await e.checkRule(...sealedFor(RULE))).toEqual({ ok: false, error: "fact-probe:h1" });
     expect(t.calls).toBe(3);
   });
-  test("a model that did not answer is not kept; another wording is asked anew", async () => {
+  test("a model that did not answer is kept a minute only; another wording is asked anew", async () => {
     // two reads of three down: no majority of usable reads
     const t = fake([new Error("down"), new Error("down"), QUALITY]);
-    const e = engineWith(t);
+    const clock = { now: 1000 };
+    const e = engineWith(t, clock);
     expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: false, error: "gate-unavailable" } });
-    expect(await e.pregate(TEXT, "a", 1001)).toEqual({ ok: true, body: { ok: true, gate: "model" } });
+    clock.now = 1000 + UNAVAILABLE_TTL_SEC - 1;
+    expect(await e.pregate(TEXT, "a", 1001)).toEqual({ ok: true, body: { ok: false, error: "gate-unavailable" } });
+    expect(await e.checkRule(...sealedFor(RULE))).toEqual({ ok: false, error: "gate-unavailable" });
+    expect(t.calls).toBe(3);
+    clock.now = 1000 + UNAVAILABLE_TTL_SEC;
+    expect(await e.pregate(TEXT, "a", 1002)).toEqual({ ok: true, body: { ok: true, gate: "model" } });
     const other = JSON.stringify(publicOf({ ...RULE, question: RULE.question + " Спасибо." }));
-    await e.pregate(other, "a", 1002);
+    await e.pregate(other, "a", 1003);
     expect(t.calls).toBe(9);
+  });
+  test("POST /v1/rules runs the gate's model at most five times an hour for one Hand", async () => {
+    const t = fake([new Error("down")]);
+    const clock = { now: 1000 };
+    const e = engineWith(t, clock);
+    const [sealed, ctx] = sealedFor(RULE);
+    for (let i = 0; i < GATE_RUNS_PER_HAND.max; i++) {
+      clock.now = 1000 + i * UNAVAILABLE_TTL_SEC;
+      expect(await e.checkRule(sealed, { ...ctx, handId: "7" })).toEqual({ ok: false, error: "gate-unavailable" });
+    }
+    expect(t.calls).toBe(3 * GATE_RUNS_PER_HAND.max);
+    clock.now += UNAVAILABLE_TTL_SEC;
+    expect(await e.checkRule(sealed, { ...ctx, handId: "7" })).toEqual({ ok: false, error: "gate-unavailable" });
+    expect(t.calls).toBe(3 * GATE_RUNS_PER_HAND.max);
+    // another Hand has its own runs, and the hour moves on
+    expect(await e.checkRule(sealed, { ...ctx, handId: "8" })).toEqual({ ok: false, error: "gate-unavailable" });
+    expect(t.calls).toBe(3 * GATE_RUNS_PER_HAND.max + 3);
+    clock.now = 1000 + GATE_RUNS_PER_HAND.windowSec;
+    await e.checkRule(sealed, { ...ctx, handId: "7" });
+    expect(t.calls).toBe(3 * GATE_RUNS_PER_HAND.max + 6);
   });
   test("kept for a day", async () => {
     const t = fake([QUALITY]);
