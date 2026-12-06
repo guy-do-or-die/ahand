@@ -55,7 +55,6 @@ const en = {
   "guarded.reason.notConfirmed": "the person your rule names didn't confirm it",
   "guarded.card.hops": "{n, plural, one {passed on once} other {passed on # times}}",
 
-  "guarded.pick": "Say thanks",
   "guarded.picking": "Saying thanks…",
   "guarded.picked": "Thanks said. The reward goes to this answer",
   "guarded.pickRefused": "Couldn't say thanks ({why})",

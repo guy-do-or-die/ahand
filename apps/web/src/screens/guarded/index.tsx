@@ -273,7 +273,7 @@ function PickControl({ card, chainId, handId, cardsHash, picking, owner, onChoos
       ) : (
         // The app's own thank: the same swipe and hand as on /thank and an answer in My hands.
         <SwipeButton gesture="thank" variant="amber" className="w-full" data-testid={GTID.pick} disabled={busy} aria-busy={busy && mine ? true : undefined} onClick={onChoose}>
-          {busy && mine ? t("guarded.picking") : t("guarded.pick")}
+          {busy && mine ? t("guarded.picking") : t("my.answer.thank")}
         </SwipeButton>
       )}
       {mine && picking.state === "refused" ? <p className="ah-meta m-0" role="status">{pickRefusalText(picking.why, t)}</p> : null}

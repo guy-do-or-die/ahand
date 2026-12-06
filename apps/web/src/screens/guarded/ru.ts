@@ -55,7 +55,6 @@ const ru: Record<keyof typeof en, string> = {
   "guarded.reason.notConfirmed": "человек, которого называет ваше правило, это не подтвердил",
   "guarded.card.hops": "{n, plural, one {передали дальше # раз} few {передали дальше # раза} many {передали дальше # раз} other {передали дальше # раза}}",
 
-  "guarded.pick": "Сказать спасибо",
   "guarded.picking": "Говорим спасибо…",
   "guarded.picked": "Спасибо сказано, награда уходит этому ответу",
   "guarded.pickRefused": "Сказать спасибо не получилось ({why})",
