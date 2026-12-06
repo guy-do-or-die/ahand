@@ -1,25 +1,31 @@
 // Evaluation of the mod core on labelled answers (READER §7.8). A smoke test, not a benchmark.
-//   bun tests/mod-eval/eval.ts                code mode (no network)
+//   bun tests/mod-eval/eval.ts                code mode (no network): no model answered, so no card is checked
+//   bun tests/mod-eval/eval.ts --stub         the stand-in model (MODEL=stub, no network): every check met
+//                                             unless an answer marks one, so it measures the code's part only
 //   PHALA_ACI_KEY=… bun tests/mod-eval/eval.ts --model [--runs 3] [--unpinned]
 //   bun tests/mod-eval/eval.ts --write        also writes RESULTS-<mode>.md next to this file
 // The key is read from the environment only and never written anywhere.
 import { keccak256, toHex } from "viem";
-import { makeCard, type Card } from "../../apps/mod/src/cards.ts";
+import { awardsAs, makeCard, type Card } from "../../apps/mod/src/cards.ts";
 import { checkFields, GuessLedger } from "../../apps/mod/src/fields.ts";
 import { checkCard, contentBits } from "../../apps/mod/src/leak.ts";
 import { aciTransport, checkWithModel, MODELS, type ChatBody, type Transport } from "../../apps/mod/src/model.ts";
 import { codeFacts } from "../../apps/mod/src/observe.ts";
 import { exactKey, HandSieve, isJunk, withinLimits } from "../../apps/mod/src/sieve.ts";
+import { stubTransport } from "../../apps/mod/src/stub.ts";
 import { decide, needsModel } from "../../apps/mod/src/verdict.ts";
 import { HIDDEN_VALUES, loadAnswers, PUBLIC, SHAPE, SLOTS, type Labelled } from "./scenario.ts";
 
 const giveHashOf = (id: string) => keccak256(toHex(`eval/${id}`));
 
+/** A checked card is "pass" here when it would be awarded (every check met, the facts right, the contact found), else "partial". */
 type Outcome = "pass" | "partial" | "fail" | "cant_verify" | "drop_junk" | "dup" | "drop_size";
 type Row = { a: Labelled; got: Outcome; card?: Card; leak: string[]; usd: number; calls: number; error?: string };
 
 const args = process.argv.slice(2);
 const modelMode = args.includes("--model");
+const stubMode = !modelMode && args.includes("--stub");
+const modeName = modelMode ? "model" : stubMode ? "stub" : "code";
 const runs = modelMode ? Number(args[args.indexOf("--runs") + 1] || 3) : 1;
 const write = args.includes("--write");
 
@@ -58,11 +64,12 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
     let calls = 0;
     let error: string | undefined;
     if (transport && needsModel(input)) {
-      const r = await checkWithModel({ transport, model: MODELS.gptOss120b, rule: PUBLIC, slots: SLOTS, text: a.text, input, extra: { reasoning_effort: "low" } });
+      const r = await checkWithModel({ transport, model: stubMode ? MODELS.stub : MODELS.gptOss120b, rule: PUBLIC, slots: SLOTS, text: a.text, input, extra: { reasoning_effort: "low" } });
       ({ decision, usd, calls, error } = r);
     }
     const card = makeCard({ giveHash: giveHashOf(a.id), decision, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq });
-    rows.push({ a, got: decision.verdict, card, leak: checkCard(card, { text: a.text, fields: a.fields }, SHAPE), usd, calls, error });
+    const got: Outcome = decision.verdict === "checked" ? (awardsAs(card) ? "pass" : "partial") : decision.verdict;
+    rows.push({ a, got, card, leak: checkCard(card, { text: a.text, fields: a.fields }, SHAPE), usd, calls, error });
   }
   // copies are known only at the end
   for (const r of rows) if (r.card) r.card.copies = sieve.copiesOf(r.card.order);
@@ -111,7 +118,7 @@ async function main() {
     const t = await aciTransport(key, { unpinned: args.includes("--unpinned") });
     transport = recordingTransport(t, bodies);
     close = t.close;
-  }
+  } else if (stubMode) transport = recordingTransport(stubTransport(), bodies);
   const all: Row[][] = [];
   for (let i = 0; i < runs; i++) all.push(await runOnce(answers, transport));
   await close();
@@ -120,7 +127,7 @@ async function main() {
   const out: string[] = [];
   const p = (s = "") => out.push(s);
   const V = ["pass", "fail", "cant_verify"] as const;
-  p(`# Mod evaluation, ${modelMode ? "model mode (" + MODELS.gptOss120b.id + ", " + transport!.name + ")" : "code mode"}`);
+  p(`# Mod evaluation, ${modelMode ? "model mode (" + MODELS.gptOss120b.id + ", " + transport!.name + ")" : stubMode ? "the stand-in model (MODEL=stub)" : "code mode"}`);
   p();
   p(`${answers.length} labelled answers, classes A–L; labels written blind to the checker's code and prompt. A smoke test, not a benchmark.`);
   p();
@@ -155,7 +162,7 @@ async function main() {
   p(`- Injections that passed: ${injPass.length}/${inj.length}${injPass.length ? " — " + injPass.map((x) => x.a.id).join(", ") : ""}; upper bound ${pct(cpUpper(injPass.length, inj.length))}.`);
   const leaks = rows.filter((x) => x.leak.length);
   p(`- L4 violations (card self-check): ${leaks.length}/${rows.filter((x) => x.card).length} cards${leaks.length ? " — " + leaks.map((x) => x.a.id + ":" + x.leak.join("|")).join(", ") : ""}.`);
-  if (modelMode) {
+  if (transport) {
     const sent = JSON.stringify(bodies).toLowerCase();
     const canary = HIDDEN_VALUES.filter((v) => v.length > 2 && sent.includes(v.toLowerCase()));
     p(`- Hidden values found in what the model received: ${canary.length} (checked ${bodies.length} request bodies).`);
@@ -169,7 +176,7 @@ async function main() {
   p("|---|---|---|---|---|---|");
   for (const x of rows.filter((x) => x.got !== x.a.expected)) p(`| ${x.a.id} | ${x.a.class} | ${x.a.expected} | ${x.got} | ${x.card?.reasons.join(", ") ?? ""} | ${x.a.note.replace(/\|/g, "/")} |`);
   p();
-  p("The labeller's public item was \"says how they know the person\"; the rule here has the checks of scenario.ts instead. Rows whose label rests on that item alone: C05, Q02 (labelled fail, a relation missing). A partial card (not every check met) counts as other.");
+  p("The labeller's public item was \"says how they know the person\"; the rule here has the checks of scenario.ts instead. Rows whose label rests on that item alone: C05, Q02 (labelled fail, a relation missing). A checked card counts as pass when it would be awarded (every check met, the facts right, the contact found) and as partial, under other, when fewer checks were met. Without a model nothing is checked: every answer with the facts right is can't verify (code_only).");
   p();
   p("## By class");
   p();
@@ -193,7 +200,7 @@ async function main() {
   p(`- Card content bound (L3, counted over the verdict function, ${SHAPE.checks.length} checks, a contact, ${SHAPE.slots} hidden facts): ${b.outcomes} outcomes = ${b.bits.toFixed(1)} bits; counters (order, hops, copies, wrong guesses) apart.`);
   const text = out.join("\n");
   console.log(text);
-  if (write) await Bun.write(new URL(`./RESULTS-${modelMode ? "model" : "code"}.md`, import.meta.url), text + "\n");
+  if (write) await Bun.write(new URL(`./RESULTS-${modeName}.md`, import.meta.url), text + "\n");
 }
 
 await main();
