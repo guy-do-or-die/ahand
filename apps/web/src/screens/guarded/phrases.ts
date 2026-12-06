@@ -54,7 +54,8 @@ function reasonText(code: string, say: Say): string | null | undefined {
 }
 
 /**
- * The answer's line after its verdict, in the table's order: why, the control questions, the
+ * The answer's line after its verdict, in the table's order: why (a reason, or a named person's
+ * signature that does not match), the control questions, the
  * contact, who speaks, how often it was passed on. Its place in the order of arrival is its name
  * ("Answer 5"); copies, wrong guesses before it and who checked it are the lens's (`lensFacts`).
  * The hops the mod sends already leave out its own first pass.
@@ -65,6 +66,8 @@ export function cardPhrases(card: Card, say: Say): string[] {
     const text = reasonText(reason, say);
     if (text && !parts.includes(text)) parts.push(text);
   }
+  // On a rule that names a person, a signature that is not theirs fails the card with no reason code.
+  if (card.consent === "mismatch") parts.push(say("guarded.reason.notConfirmed"));
   if (card.facts === true) parts.push(say("guarded.facts.right"));
   if (card.contact !== undefined) parts.push(say(card.contact ? "guarded.contact.yes" : "guarded.contact.no"));
   if (card.speaker) parts.push(say(SPEAKER_KEYS[card.speaker]));

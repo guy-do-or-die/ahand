@@ -52,6 +52,7 @@ const en = {
   "guarded.reason.noFingerprint": "the words were changed on the way",
   "guarded.reason.instructs": "tries to give the mod orders",
   "guarded.reason.thirdParty": "knows where the person is, but only they can share it. The helper is told to pass your hand on to them",
+  "guarded.reason.notConfirmed": "the person your rule names didn't confirm it",
   "guarded.card.hops": "{n, plural, one {passed on once} other {passed on # times}}",
 
   "guarded.pick": "Say thanks",

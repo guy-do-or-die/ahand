@@ -208,6 +208,14 @@ describe("a card's words come from the phrase table only", () => {
     }
   });
 
+  test("an impostor's card, failed for a signature that is not the named person's, says why", () => {
+    const impostor = { ...card, verdict: "fail" as const, facts: true, contact: true, speaker: "the_person" as const, reasons: [], consent: "mismatch" as const, hops: 0 };
+    expect(cardPhrases(impostor, say)).toEqual(["guarded.reason.notConfirmed", "guarded.facts.right", "guarded.contact.yes", "guarded.speaker.self"]);
+    expect(cardPhrases({ ...impostor, consent: "match" }, say)).not.toContain("guarded.reason.notConfirmed");
+    expect(en["guarded.reason.notConfirmed"]).toBe("the person your rule names didn't confirm it");
+    expect(ru["guarded.reason.notConfirmed"]).toBe("человек, которого называет ваше правило, это не подтвердил");
+  });
+
   test("two answers the mod would thank that each say they come from the person: the mod thanks neither, as its award says conflicting-identity", () => {
     const a: Card = { ...card, verdict: "checked", checks: [{ id: "c1", state: "met" }, { id: "c2", state: "met" }], met: 2, facts: true, speaker: "the_person", order: 1 };
     expect(conflictingIdentity([a, { ...a, order: 2 }])).toBe(true);
