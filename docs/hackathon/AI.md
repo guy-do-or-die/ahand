@@ -60,9 +60,11 @@ hidden value removed, and the public rule, return enums about the answer's form 
 item met; who speaks; any contradiction; any instruction to the mod). Code decides the hidden
 facts; the model can only turn a pass into a fail or "cannot be checked".
 
-- **Model:** `openai/gpt-oss-120b` through Phala's confidential AI gateway, in a GPU TEE, with a
-  signed receipt for every call (no receipt, no verdict). Reserve: `z-ai/glm-5.3-flash` on the same
-  gateway, and Venice's end-to-end encrypted endpoint.
+- **Model:** `google/gemma-4-31b-it` (the compose's `MODEL_ID`) through Phala's confidential AI
+  gateway, in a GPU TEE, with a signed receipt for every call (no receipt, no verdict). On a
+  held-out set of 80 requests it ranked the paid answers highest of the three measured, beside
+  `openai/gpt-oss-120b` and `qwen/qwen4-35b-a3b`, which `MODEL_ID` may also name. Reserve: Venice's
+  end-to-end encrypted endpoint.
 - **Settings:** temperature 0, a seed, a strict JSON schema with no free text; a pass is asked
   twice and a split becomes "cannot be checked". The model's reasoning is dropped inside the
   enclave and never written.

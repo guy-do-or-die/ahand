@@ -268,7 +268,7 @@ Ethereum mainnet.
 | Where | What |
 |---|---|
 | In code (the SDK and the mod's image) | the pins of the OS measurements and the compose hash (`packages/sdk/src/quote.ts`), the security anchor; the mod's name in the description, `mod.ahand.eth`; the card's phrase table |
-| In the compose the quote attests (`apps/mod/compose.yml`) | the chain and its two RPCs, Core, the guard factory, USDC, the relays, the mainnet RPC, `ENS: "off"`, `REVEAL_AFTER`, `MODEL: aci`; the enclave's `package.json` and `bun.lock`; only `ACI_KEY` (the model) and `MOD_ID_KEY` (J_id) come from the encrypted environment |
+| In the compose the quote attests (`apps/mod/compose.yml`) | the chain and its two RPCs, Core, the guard factory, USDC, the relays, the mainnet RPC, `ENS: "off"`, `REVEAL_AFTER`, `MODEL: aci` and `MODEL_ID: google/gemma-4-31b-it`; the enclave's `package.json` and `bun.lock`; only `ACI_KEY` (the model) and `MOD_ID_KEY` (J_id) come from the encrypted environment |
 | In the site's build (`apps/web/src/config/base-sepolia.json`) | `guard.pinned`: the guard factory, the mod's origin and J_id; Core and USDC; the origins a mod may have (`guard.endpoints`), where Intel's collateral is fetched in order (`guard.pccs`: Phala's PCCS, then Intel's PCS when it fails or takes over eight seconds), the mainnet RPC |
 | On chain, at run time | the Hand, its guard and the guard's terms, the factory's `IMPL` and `isGuard`, Core's thanks |
 | From the mod, at run time | its quote over the helper's nonce, K, N and J_id, signed by K |

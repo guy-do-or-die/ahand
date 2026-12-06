@@ -11,11 +11,12 @@ import { MAINNET_RPCS } from "@ahand/sdk";
 import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
-import { CHAIN, MAINNET_RPC, REVEAL_AFTER, composeText, deployed, enclaveFiles } from "../scripts/compose.ts";
+import { CHAIN, ENCLAVE_MODEL_ID, MAINNET_RPC, REVEAL_AFTER, composeText, deployed, enclaveFiles } from "../scripts/compose.ts";
 import type { Card } from "../src/api.ts";
 import { award } from "../src/award.ts";
 import { keysWith } from "../src/keys.ts";
 import { configFrom, type Mod, type ServedHand } from "../src/main.ts";
+import { MODELS } from "../src/model.ts";
 import { ensureName } from "../src/spawn.ts";
 import { node } from "./node.ts";
 
@@ -98,6 +99,18 @@ describe("the compose's literals", () => {
     expect(REVEAL_AFTER).toBe("safe");
     expect(environment(text()).REVEAL_AFTER).toBe("safe");
     expect(configFrom(environment(text())).revealAfter).toBe("safe");
+  });
+
+  test("with the model on, MODEL_ID stands beside MODEL: gemma-4-31b-it unless another known model is named", () => {
+    expect(ENCLAVE_MODEL_ID).toBe("google/gemma-4-31b-it");
+    const env = environment(text({ model: "aci" }));
+    expect(Object.keys(env).slice(0, 3)).toEqual(["MOD_MODE", "MODEL", "MODEL_ID"]);
+    expect(env.MODEL_ID).toBe("google/gemma-4-31b-it");
+    expect(configFrom(env).modelSpec).toBe(MODELS.gemma4_31b);
+    expect(configFrom(environment(text({ model: "aci", modelId: "openai/gpt-oss-120b" }))).modelSpec).toBe(MODELS.gptOss120b);
+    expect(() => text({ model: "aci", modelId: "google/gemma-4-31B-it" })).toThrow("no spec for the model");
+    expect(environment(text()).MODEL_ID).toBeUndefined();
+    expect(configFrom(environment(text())).modelSpec).toBe(MODELS.stub);
   });
 
   test("the same inputs give the same bytes; the freeze and the cap are literals when given", () => {

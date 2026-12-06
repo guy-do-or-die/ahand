@@ -10,6 +10,8 @@
  *   MOD_ID_KEY   0x… 32 bytes             J_id, the gas key (encrypted env)
  *   ACI_KEY        …                        the model gateway's key (encrypted env; unused with MODEL=stub)
  *   MODEL          stub | aci               stub: the stand-in model (stub.ts), fixed rules, no network
+ *   MODEL_ID       google/gemma-4-31b-it    with MODEL=aci, the model at the gateway: one model.ts has a spec
+ *                                           for (ACI_MODELS), any other stops the start; unset, the first
  *   CHAIN_ID       84532                    the one chain of Hands and the guard (31337 on the stand)
  *   RPCS           https://a,https://b      that chain's RPCs, the next asked when one fails
  *   CORE, GUARD_FACTORY, USDC   0x…         literals (O7); with ENS on, checked against ENS at start
@@ -58,7 +60,7 @@ import { coreEngine, type Engine, type EngineHand } from "./engine.ts";
 import { PersonCheck, withConsent } from "./ensname.ts";
 import { isJunk, LIMITS as SIEVE_LIMITS } from "./sieve.ts";
 import { noteHeld, revisionOf, type Helpers } from "./revise.ts";
-import { aciTransport, Budget, MODELS, type Transport } from "./model.ts";
+import { ACI_MODELS, aciTransport, Budget, modelById, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { stubTransport } from "./stub.ts";
 import { Tee, type Mode } from "./tee.ts";
 import { watchPaid } from "./award.ts";
@@ -88,6 +90,8 @@ export type RevealAfter = "safe" | number;
 export interface Config {
   mode: Mode;
   model: "stub" | "aci";
+  /** The model called: with MODEL=aci the spec of MODEL_ID, else the stand-in's. */
+  modelSpec: ModelSpec;
   chain: ChainConfig;
   relays: string[];
   ens?: { check: "strict" | "warn"; ur?: Address };
@@ -127,9 +131,13 @@ export function configFrom(env: Record<string, string | undefined>): Config {
   if (!Number.isSafeInteger(chainId) || chainId <= 0) throw Object.assign(new Error("CHAIN_ID"), { code: "E_CONFIG_CHAIN" });
   const rpcs = (env.RPCS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (rpcs.length === 0 || rpcs.some((r) => !/^https?:\/\//.test(r))) throw Object.assign(new Error("RPCS"), { code: "E_CONFIG_RPC" });
+  const model = env.MODEL === "aci" ? "aci" : "stub";
+  const modelSpec = model === "aci" ? modelById(env.MODEL_ID ?? ACI_MODELS[0]!.id) : MODELS.stub;
+  if (!modelSpec) throw Object.assign(new Error("MODEL_ID"), { code: "E_CONFIG_MODEL_ID" });
   return {
     mode,
-    model: env.MODEL === "aci" ? "aci" : "stub",
+    model,
+    modelSpec,
     chain: {
       chainId,
       rpcs,
@@ -508,7 +516,7 @@ export async function start(env: Record<string, string | undefined> = process.en
     transport = await aciTransport(aciKey);
   }
   let mod: Mod;
-  const model = config.model === "aci" ? MODELS.gptOss120b : MODELS.stub;
+  const model = config.modelSpec;
   const core = engine ?? coreEngine({ transport, model, budget: Budget.fromConfig(env), now: () => mod.chainTime });
   mod = new Mod(config, keys, chain, tee, core, ens, spawner);
 

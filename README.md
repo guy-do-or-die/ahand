@@ -64,8 +64,8 @@ The records: [`84532.json`](contracts/deployments/84532.json),
   is `apps/mod`; the docker compose it runs is [`apps/mod/compose.yml`](apps/mod/compose.yml), and
   the measurements a helper's app accepts are pinned in
   [`packages/sdk/src/quote.ts`](packages/sdk/src/quote.ts).
-- **The model** behind the veto is `openai/gpt-oss-120b` through Phala's confidential inference, in
-  a GPU TEE, with a signed receipt for every call.
+- **The model** behind the veto is `google/gemma-4-31b-it` (the compose's `MODEL_ID`) through
+  Phala's confidential inference, in a GPU TEE, with a signed receipt for every call.
 - **The site**, <https://am.ahand.in>, pins the mod's records in its build (`guard.pinned` in
   [`apps/web/src/config/base-sepolia.json`](apps/web/src/config/base-sepolia.json): the guard
   factory, the mod's origin and J_id). `/raise` with its Mod piece on checks the mod's quote, asks

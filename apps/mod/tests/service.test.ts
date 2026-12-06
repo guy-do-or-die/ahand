@@ -10,6 +10,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Rule } from "../src/api.ts";
 import { keysWith } from "../src/keys.ts";
 import { configFrom, guardedGive, guardedWords, Mod, type Config } from "../src/main.ts";
+import { MODELS } from "../src/model.ts";
 import type { ModChain } from "../src/chain.ts";
 import type { Tee } from "../src/tee.ts";
 import { httpAuth, newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
@@ -31,6 +32,13 @@ describe("config", () => {
     expect(c.chain.rpcs.length).toBe(2);
     expect(configFrom({ ...env, ENS: "on", ENS_CHECK: "warn" }).ens?.check).toBe("warn");
     expect(configFrom({ ...env, ENS: "on" }).ens?.check).toBe("strict");
+  });
+  test("MODEL_ID names the model of MODEL=aci: a known one, the first when unset, and no start for another", () => {
+    expect(configFrom(env).modelSpec).toBe(MODELS.stub);
+    expect(configFrom({ ...env, MODEL_ID: "openai/gpt-oss-120b" }).modelSpec).toBe(MODELS.stub);
+    expect(configFrom({ ...env, MODEL: "aci" }).modelSpec).toBe(MODELS.gemma4_31b);
+    expect(configFrom({ ...env, MODEL: "aci", MODEL_ID: "qwen/qwen4-35b-a3b" }).modelSpec).toBe(MODELS.qwen4_35b);
+    expect(() => configFrom({ ...env, MODEL: "aci", MODEL_ID: "meta/llama-9" })).toThrow("MODEL_ID");
   });
   test("refuses a missing mode, address or relay", () => {
     expect(() => configFrom({ ...env, MOD_MODE: "dev" })).toThrow();

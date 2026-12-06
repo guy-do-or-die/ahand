@@ -1,10 +1,12 @@
 /**
  * Writes the CVM's docker compose for the mod, reproducibly from this commit.
  *
- *   bun apps/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--factory 0x…]
+ *   bun apps/mod/scripts/compose.ts [--out FILE] [--model stub|aci] [--model-id ID] [--factory 0x…]
  *                                         [--freeze-at UNIX] [--daily-cap USD] [--check FILE]
  *
  * --freeze-at: from that time the model's daily cap drops to $1 (READER §10.2 V3) without a redeploy.
+ * --model-id: with --model aci, the model at the gateway, one of model.ts `ACI_MODELS`; the
+ * default is ENCLAVE_MODEL_ID. It is the literal MODEL_ID, so the quote covers which model judges.
  *
  * The mod runs from the pinned `oven/bun` image; its code is not in an image of ours but in
  * the compose itself, so the compose hash in the quote covers the code byte for byte:
@@ -35,8 +37,8 @@
  * container restarts (`restart: always`) until it can install. The build itself still needs no
  * network: the lock is committed, and only the enclave installs.
  *
- * Every other value is a literal too (chain, RPCs, Core, guard factory, USDC, relays, the mainnet
- * RPC, names off, the reveal's depth), so the quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the
+ * Every other value is a literal too (the model, chain, RPCs, Core, guard factory, USDC, relays, the
+ * mainnet RPC, names off, the reveal's depth), so the quote covers them (O7). Only `ACI_KEY` and `MOD_ID_KEY` come from the
  * encrypted environment (`${…}` here, `allowed_envs` in the app compose, O3).
  *
  * `--check FILE` rebuilds and says whether FILE is byte for byte what this commit writes: how a
@@ -50,6 +52,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
+
+import { MODELS, modelById } from "../src/model.ts";
+
+/**
+ * The enclave's model: in a held-out set of 80 requests it ranked the paid answers highest of the
+ * three measured, refused the fewest good ones, and its three seeds disagreed least.
+ */
+export const ENCLAVE_MODEL_ID = MODELS.gemma4_31b.id;
 
 /** oven/bun:1.4.4-slim, multi-arch manifest digest (5 Dec 2026). */
 export const BUN_IMAGE = "oven/bun@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4";
@@ -96,7 +106,7 @@ export const MAINNET_RPC = "https://ethereum-rpc.publicnode.com";
 export const REVEAL_AFTER = "safe";
 
 /** The flags that change the compose's bytes: passed to the inner half and named in the rebuild line. */
-const FLAGS = ["--model", "--factory", "--freeze-at", "--daily-cap"];
+const FLAGS = ["--model", "--model-id", "--factory", "--freeze-at", "--daily-cap"];
 
 /**
  * The loader: joins MOD_JS_0…n and gunzips them to mod.js, writes MOD_PACKAGE and MOD_LOCK beside
@@ -122,12 +132,16 @@ function flag(argv: string[], name: string): string | undefined {
 
 /**
  * The compose text, from the bundle's bytes, the enclave's package.json and bun.lock, and the
- * literals. Pure: same inputs, same bytes. Refused over MAX_COMPOSE_BYTES.
+ * literals. Pure: same inputs, same bytes. Refused over MAX_COMPOSE_BYTES, and with MODEL aci for a
+ * model with no spec in model.ts. With MODEL aci, MODEL_ID is written beside it (ENCLAVE_MODEL_ID
+ * unless `modelId` names another).
  */
 export function composeText(
   bundle: Buffer,
-  v: { model: string; core: string; factory: string; usdc: string; relays: string[]; deps: { pkg: Buffer; lock: Buffer }; freezeAt?: string; dailyCapUsd?: string; flags?: string },
+  v: { model: string; modelId?: string; core: string; factory: string; usdc: string; relays: string[]; deps: { pkg: Buffer; lock: Buffer }; freezeAt?: string; dailyCapUsd?: string; flags?: string },
 ): string {
+  const modelId = v.model === "aci" ? (v.modelId ?? ENCLAVE_MODEL_ID) : undefined;
+  if (modelId !== undefined && !modelById(modelId)) throw new Error(`no spec for the model ${modelId} in apps/mod/src/model.ts`);
   const gz = Bun.gzipSync(new Uint8Array(bundle), { level: 9 });
   const b64 = Buffer.from(gz).toString("base64");
   const chunks: string[] = [];
@@ -150,6 +164,7 @@ export function composeText(
     "    environment:",
     "      MOD_MODE: tee",
     `      MODEL: ${v.model}`,
+    ...(modelId !== undefined ? [`      MODEL_ID: ${modelId}`] : []),
     `      CHAIN_ID: "${CHAIN.chainId}"`,
     `      RPCS: ${CHAIN.rpcs.join(",")}`,
     `      CORE: "${v.core}"`,
@@ -211,6 +226,7 @@ function inner(argv: string[]): void {
   if (!factory) throw new Error(`no contracts/deployments/${CHAIN.chainId}-guard.json: pass --factory 0x…`);
   const text = composeText(bundle, {
     model: flag(argv, "--model") ?? "stub",
+    ...(flag(argv, "--model-id") ? { modelId: flag(argv, "--model-id")! } : {}),
     core: d.core,
     factory,
     usdc: CHAIN.usdc,
