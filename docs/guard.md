@@ -274,18 +274,20 @@ The thank's data hash names its cause: `keccak256(abi.encode("ahand.guard/pick",
 `"ahand.guard/award"`. `refund` refunds in Core and forwards the USDC to the owner in one call.
 
 The guard's implementation fixes a name reader at deploy (the factory's `NAMES()`). The factory on
-Base Sepolia has none, the zero address, so `award` there checks no name. With a reader
-(`ENSv2HandNameReader`, on a chain that has ENSv2), `award` asks it which key the Hand's name points
-at now and fails closed with `NameGone` on anything but a plain on-chain answer. `thankPicked` and
+Base Sepolia has none, the zero address, so `award` there checks no name. With a reader, a contract
+that answers `keyOf(handId)`, `award` asks it which key the Hand's name points at now and fails
+closed with `NameGone` on anything but that key. This tree holds no reader. `thankPicked` and
 `refund` never read a name.
 
 ## Names
 
-The ENSv2 code is in the tree and off in this build: the per-Hand name spawner
-(`periphery/src/AHandSpawner.sol`), the guard's name reader
-(`contracts/src/guard/ENSv2HandNameReader.sol`), the SDK's readers (`packages/sdk/src/guard-names.ts`,
-`packages/sdk/src/ens.ts`) and the mod's writer (`apps/mod/src/ens.ts`, `apps/mod/src/spawn.ts`,
-which do nothing under the compose's `ENS: "off"`). With names on, `mod.ahand.eth` would carry the
+Per-Hand ENSv2 names are off in this build. Their contracts, which nothing deployed uses, are out of
+the tree and stand in the branch's history, last at [`1936ed42`](https://github.com/guy-do-or-die/ahand/tree/1936ed42): the per-Hand name spawner
+([`AHandSpawner`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/periphery/src/AHandSpawner.sol)) and the guard's name reader
+([`ENSv2HandNameReader`](https://github.com/guy-do-or-die/ahand/blob/1936ed42/contracts/src/guard/ENSv2HandNameReader.sol)). In the tree, off: the
+SDK's readers (`packages/sdk/src/guard-names.ts`, `packages/sdk/src/ens.ts`) and the mod's writer
+(`apps/mod/src/ens.ts`, `apps/mod/src/spawn.ts`, which do nothing under the compose's `ENS: "off"`).
+With names on, `mod.ahand.eth` would carry the
 mod's gas key, endpoint and allowed compose hashes, and each guarded Hand would get a name
 `h<chain>-<core8>-<id>.mod.ahand.eth` pointing at its K, all on Ethereum Sepolia.
 
