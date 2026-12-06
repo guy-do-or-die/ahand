@@ -1,7 +1,8 @@
 /**
  * Puts the personas' videos of one run side by side into one file (ffmpeg's hstack), each persona's
  * pages on one timeline (overlay), so a demo
- * recorded headless reads like the live show: one phone per persona, in the scenario's order.
+ * recorded headless reads like the live show: one phone per persona, in the scenario's order, with a
+ * dark gutter between the phones and around them, so each reads as its own screen.
  *
  *   bun tests/demo/stitch.ts <test result folder> [out.mp4]
  *
@@ -49,6 +50,10 @@ function startOf(folder: string): number {
   return clipsOf(folder)[0]?.start ?? 0;
 }
 
+/** The gutter between two phones and the margin around them, in pixels (even, for yuv420p), and its colour. */
+const GUTTER = 20;
+const GUTTER_COLOR = "0x16181d";
+
 const inputs: string[] = [];
 const chains: string[] = [];
 const outs: string[] = [];
@@ -66,9 +71,14 @@ folders.forEach((folder, p) => {
       label = `p${p}o${j}`;
     }
   });
-  outs.push(`[${label}]`);
+  // Each phone gets the gutter on its left; the last one also on its right, below.
+  chains.push(`[${label}]pad=w=iw+${GUTTER}:h=ih:x=${GUTTER}:y=0:color=${GUTTER_COLOR}[p${p}]`);
+  outs.push(`[p${p}]`);
 });
-const filter = [...chains, outs.length > 1 ? `${outs.join("")}hstack=inputs=${outs.length}[v]` : `${outs[0]}copy[v]`].join(";");
+const row = outs.length > 1 ? `${outs.join("")}hstack=inputs=${outs.length}[row]` : `${outs[0]}copy[row]`;
+// The right edge, top and bottom margins; width and height rounded up to even for libx264's yuv420p.
+const frame = `[row]pad=w='ceil((iw+${GUTTER})/2)*2':h='ceil((ih+${2 * GUTTER})/2)*2':x=0:y=${GUTTER}:color=${GUTTER_COLOR}[v]`;
+const filter = [...chains, row, frame].join(";");
 const run = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...inputs.flatMap((f) => ["-i", f]), "-filter_complex", filter, "-map", "[v]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", out], { stdio: "inherit" });
 if (run.status !== 0) process.exit(run.status ?? 1);
 console.log(`${out} (${folders.map((f) => f.slice(6)).join(" | ")})`);
