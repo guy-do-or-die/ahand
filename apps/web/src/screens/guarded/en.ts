@@ -18,8 +18,7 @@ const en = {
   "guarded.noKey": "Only the raiser sees the answers. Open the link you got when you raised the hand",
   "guarded.notYours": "The key in this link doesn't open this hand's answers",
   "guarded.noCards": "No answers yet",
-  "guarded.failed": "{n, plural, one {# more didn't pass the check} other {# more didn't pass the check}}",
-  "guarded.cantVerify": "{n, plural, one {# couldn't be checked} other {# couldn't be checked}}",
+  "guarded.more": "{n, plural, one {# more answer isn't shown here} other {# more answers aren't shown here}}",
 
   "guarded.mod.none": "This page doesn't know where the mod is",
   "guarded.mod.unreachable": "The mod isn't answering. Trying again…",

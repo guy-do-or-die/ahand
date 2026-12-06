@@ -155,12 +155,16 @@ export interface Card {
 }
 
 export interface Cards {
-  /** The top checked cards, best first, as the mod ranks them (`rankCards`). */
+  /**
+   * Every held answer's card in one list, in the mod's order (`rankCards`): checked first, then
+   * can't be checked, then didn't pass. The raiser may thank any of them.
+   */
   cards: Card[];
+  /** Of every held answer, how many didn't pass and how many couldn't be checked: the lens's. */
   failed: number;
   cantVerify: number;
-  /** The cards behind "can't be checked", by order of arrival; outside cardsHash. */
-  cantVerifyCards: Card[];
+  /** Cards held but not in `cards`: the mod's body has room for so many only. */
+  more: number;
   wrongGuesses: number;
   cardsHash: Hex;
   mode: "code-only" | "model";
@@ -214,8 +218,8 @@ const SPEAKER_RANK: Record<Speaker, number> = { the_person: 0, named_relation: 1
 
 /**
  * The mod's own order (apps/mod/src/rank.ts `compareCards`): checked cards first, then the named
- * person's consent, more checks met, a contact code found, who speaks, earlier arrival. The page
- * keeps it even if a body came in another order, so the best answer stands first either way.
+ * person's consent, more checks met, a contact code found, who speaks, earlier arrival; then can't
+ * be checked, then didn't pass, by arrival. The page shows the cards in the order the mod sent them.
  */
 export function compareCards(a: Card, b: Card): number {
   const v = VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict];
@@ -255,6 +259,9 @@ export function publicOf(secret: Hex): string {
  * Opens a verified cards body with the asker's secret R. A body that does not open with R is not
  * this asker's: the page says so and shows nothing (another key gets `invalid MAC`, READER §3.1).
  */
+/** The most cards the page takes from one list; the mod sends at most 32. */
+const MAX_CARDS = 64;
+
 export function openCards(body: Record<string, unknown>, r: Hex): Cards {
   const n = body.n;
   const sealed = body.sealed;
@@ -274,11 +281,17 @@ export function openCards(body: Record<string, unknown>, r: Hex): Cards {
   if (!plain || typeof plain !== "object" || !Array.isArray(plain.cards) || typeof plain.cardsHash !== "string" || !BYTES32.test(plain.cardsHash)) {
     throw new CardsRefused("malformed");
   }
+  // A body from before the one list sent the top checked cards, kept can't-verify cards apart and
+  // only counted the fails: its cards stand in one list too, and what it left out is `more`.
+  const apart = Array.isArray(plain.cantVerifyCards) ? plain.cantVerifyCards.slice(0, MAX_CARDS) : [];
+  const cards = [...plain.cards.slice(0, MAX_CARDS), ...apart].map(cardOf);
+  const failed = count(plain.failed);
+  const cantVerify = count(plain.cantVerify);
   return {
-    cards: plain.cards.slice(0, 16).map(cardOf).sort(compareCards),
-    failed: count(plain.failed),
-    cantVerify: count(plain.cantVerify),
-    cantVerifyCards: Array.isArray(plain.cantVerifyCards) ? plain.cantVerifyCards.slice(0, 64).map(cardOf) : [],
+    cards,
+    failed,
+    cantVerify,
+    more: typeof plain.more === "number" ? count(plain.more) : failed + Math.max(0, cantVerify - apart.length),
     wrongGuesses: count(plain.wrongGuesses),
     cardsHash: plain.cardsHash.toLowerCase() as Hex,
     mode: plain.mode === "model" ? "model" : "code-only",

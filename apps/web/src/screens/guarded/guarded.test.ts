@@ -61,11 +61,14 @@ describe("cards open only with the asker's key R", () => {
   const rHex = r.secret;
   const plain = {
     cards: [
-      { giveHash: `0x${"ab".repeat(32)}`, verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1, contact: true, facts: true, speaker: "named_relation", reasons: [], hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" },
       { giveHash: `0x${"ac".repeat(32)}`, verdict: "checked", checks: { c2: "met", c1: "met" }, met: 2, contact: true, facts: true, speaker: "no_claim", reasons: [], hops: 0, copies: 1, wrongGuessesBefore: 4, order: 7, mode: "model" },
+      { giveHash: `0x${"ab".repeat(32)}`, verdict: "checked", checks: { c1: "met", c2: "not_met" }, met: 1, contact: true, facts: true, speaker: "named_relation", reasons: [], hops: 2, copies: 1, wrongGuessesBefore: 3, order: 5, mode: "model" },
+      { giveHash: `0x${"ae".repeat(32)}`, verdict: "cant_verify", contact: true, facts: true, reasons: ["commands_mod"], hops: 0, copies: 1, wrongGuessesBefore: 0, order: 2, mode: "model" },
+      { giveHash: `0x${"ad".repeat(32)}`, verdict: "fail", facts: false, reasons: ["facts_wrong"], hops: 1, copies: 1, wrongGuessesBefore: 0, order: 1, mode: "model" },
     ],
-    failed: 3,
+    failed: 1,
     cantVerify: 1,
+    more: 0,
     wrongGuesses: 12,
     cardsHash: `0x${"cd".repeat(32)}`,
     mode: "model",
@@ -73,20 +76,30 @@ describe("cards open only with the asker's key R", () => {
   const sealed = sealTo(JSON.stringify(plain), n.secret, r.pub);
   const body = { chainId: 84532, handId: "12", n: n.pub, sealed };
 
-  test("R opens them", () => {
+  test("R opens them: every answer's card in one list, in the mod's order", () => {
     const cards = openCards(body, rHex);
-    // As the mod ranks them: more checks met first, whatever order the body came in.
     expect(cards.cards.map((card) => [card.order, card.verdict, card.met])).toEqual([
       [7, "checked", 2],
       [5, "checked", 1],
+      [2, "cant_verify", 0],
+      [1, "fail", 0],
     ]);
+    expect(cards.cards[3]).toMatchObject({ verdict: "fail", facts: false, reasons: ["facts_wrong"] });
+    expect([cards.failed, cards.cantVerify, cards.more]).toEqual([1, 1, 0]);
     expect(cards.cards[1]!.checks).toEqual([
       { id: "c1", state: "met" },
       { id: "c2", state: "not_met" },
     ]);
     expect(cards.cards[0]!.checks.map((check) => check.id)).toEqual(["c1", "c2"]);
     expect(cards.cards[1]).toMatchObject({ contact: true, facts: true, speaker: "named_relation" });
-    expect(cards.failed).toBe(3);
+  });
+
+  test("a body from before the one list: its can't-check cards join the list, what it left out is counted", () => {
+    const [best, , cant] = plain.cards;
+    const old = { cards: [best], failed: 3, cantVerify: 2, cantVerifyCards: [cant], wrongGuesses: 12, cardsHash: plain.cardsHash, mode: "model" };
+    const cards = openCards({ ...body, sealed: sealTo(JSON.stringify(old), n.secret, r.pub) }, rHex);
+    expect(cards.cards.map((card) => card.verdict)).toEqual(["checked", "cant_verify"]);
+    expect(cards.more).toBe(4);
   });
 
   test("another key gets nothing", () => {

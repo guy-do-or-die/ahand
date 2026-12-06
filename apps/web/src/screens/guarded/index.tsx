@@ -227,8 +227,7 @@ function Answers({ chainId, handId, r, base, terms, mod, open, rule }: { chainId
           {t("guarded.award.conflicting")}
         </p>
       ) : null}
-      {shown.failed > 0 ? <p className="ah-meta m-0">{t("guarded.failed", { n: shown.failed })}</p> : null}
-      {shown.cantVerify > 0 ? <p className="ah-meta m-0">{t("guarded.cantVerify", { n: shown.cantVerify })}</p> : null}
+      {shown.more > 0 ? <p className="ah-meta m-0">{t("guarded.more", { n: shown.more })}</p> : null}
     </div>
   );
 }
@@ -370,6 +369,11 @@ function LensFacts({ chainId, handId, terms, r, base, mod, paid }: { chainId: nu
       {opened ? (
         <Fact label="cardsHash">
           <span className="ah-meta ah-meta--exact break-all">{opened.cardsHash}</span>
+        </Fact>
+      ) : null}
+      {opened ? (
+        <Fact label="CardsPlain">
+          <span className="ah-meta ah-meta--exact">{`failed ${opened.failed} · cantVerify ${opened.cantVerify} · wrongGuesses ${opened.wrongGuesses} · more ${opened.more}`}</span>
         </Fact>
       ) : null}
       {status ? (
