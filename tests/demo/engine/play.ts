@@ -17,7 +17,7 @@ import { baselineOf, checkAll } from "./expect";
 import type { Check, Expectation, Scenario } from "./scenario";
 import { captionOf, run, type Actor, type Ctx } from "./verbs";
 import { domOn, recordDom, saveDom, type StepMark } from "./dom";
-import { captionIn, DIRECTOR_WORDS, LENS, LOCALE, nameIn, PHONE_LIKE, roleIn, THEME, VIEWPORT } from "./lang";
+import { captionIn, cardOf, DIRECTOR_WORDS, LENS, LOCALE, nameIn, PHONE_LIKE, roleIn, THEME, VIEWPORT } from "./lang";
 import { preflight } from "./preflight";
 import { targetOf } from "./target";
 import { walletOf, walletOnTarget } from "./wallets";
@@ -50,6 +50,8 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
   if (keepVideo) {
     mkdirSync(dirname(info.outputPath("scenario.id")), { recursive: true });
     writeFileSync(info.outputPath("scenario.id"), `${written.id}\n`);
+    // The title card stitch.ts puts before the phones, in the show's language.
+    writeFileSync(info.outputPath("card.json"), `${JSON.stringify(cardOf(written))}\n`);
   }
   let failed = true;
   const actors = new Map<string, Actor>();
@@ -99,8 +101,8 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     for (const [i, step] of scenario.steps.entries()) {
       await director.gate(i);
       const actor = step.who ? actors.get(step.who) : undefined;
-      // The acting persona's window stays clear, every other one recedes until its own turn; a page
-      // a persona opened later (exit.html in exit-thank) is that persona's window from then on.
+      // The acting persona's window in the show's theme, every other one in the opposite until its
+      // own turn; a page a persona opened later (exit.html in exit-thank) is that persona's window from then on.
       await director.focus(open(), actor?.page);
       await director.caption(actor ? [actor.page] : pages, captions[i]!);
       marks.push({ t: Date.now(), caption: captions[i]!, ...(step.who ? { who: step.who } : {}) });

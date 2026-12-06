@@ -345,6 +345,15 @@ export interface Scenario {
   /** The title and story in Russian, for a show with DEMO_LANG=ru. */
   titleRu?: string;
   storyRu?: string;
+  /**
+   * The card before a recorded show's phones (stitch.ts): a short title (60 characters at most;
+   * the title when unset) and a sentence or two under it (120 characters or so; none when unset),
+   * in English and Russian.
+   */
+  headline?: string;
+  headlineRu?: string;
+  pitch?: string;
+  pitchRu?: string;
   /** Use-case ids it covers ("uc:…", "flow:…"), as scenarios/use-cases.ts names them. */
   covers: string[];
   /** Targets it can run on. A scenario with clock jumps or faults cannot run on a public network. */

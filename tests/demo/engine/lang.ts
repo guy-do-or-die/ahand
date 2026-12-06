@@ -42,6 +42,12 @@ export function titleOf(s: Scenario): { title: string; story: string } {
   return LANG === "ru" ? { title: s.titleRu ?? s.title, story: s.storyRu ?? s.story } : { title: s.title, story: s.story };
 }
 
+/** The card before a recorded show's phones, in the show's language: a short title and its pitch. */
+export function cardOf(s: Scenario): { title: string; pitch: string } {
+  if (LANG === "ru") return { title: s.headlineRu ?? s.titleRu ?? s.headline ?? s.title, pitch: s.pitchRu ?? "" };
+  return { title: s.headline ?? s.title, pitch: s.pitch ?? "" };
+}
+
 /** A step's caption in the show's language. */
 export function captionIn(step: Step, name: string | undefined, english: (action: Action, name: string | undefined) => string): string {
   if (LANG === "en") return step.caption ?? english(step, name);
