@@ -80,15 +80,18 @@ export class SuggestLimits {
     return this.budget.capAt(now) / 10;
   }
 
-  /** Counts one call for `client` if it may go: "rate-limited" past the client's limit, "budget" past the day's. */
-  take(client: string, now: number): "ok" | "rate-limited" | "budget" {
+  /**
+   * Counts one request for `client` if it may go: "rate-limited" past the client's limit, "budget"
+   * when the day's budget has no room for `calls` model calls (the gate makes three).
+   */
+  take(client: string, now: number, calls = 1): "ok" | "rate-limited" | "budget" {
     if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
     const recent = (this.clients.get(client) ?? []).filter((t) => now - t < this.windowSec);
     if (recent.length >= this.perClient) {
       this.clients.set(client, recent);
       return "rate-limited";
     }
-    if (this.day.total + CALL_RESERVE_USD > this.dailyUsd(now)) return "budget";
+    if (this.day.total + calls * CALL_RESERVE_USD > this.dailyUsd(now)) return "budget";
     this.clients.delete(client);
     this.clients.set(client, [...recent, now]);
     while (this.clients.size > this.maxClients) this.clients.delete(this.clients.keys().next().value!);

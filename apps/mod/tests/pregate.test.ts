@@ -62,26 +62,28 @@ describe("the gate before the raise", () => {
     const t = fake([QUALITY]);
     const e = engineWith(t);
     expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: true, gate: "model" } });
-    expect(t.calls).toBe(1);
+    expect(t.calls).toBe(3);
     expect(await e.checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, gate: "model" });
-    expect(t.calls).toBe(1);
+    expect(t.calls).toBe(3);
   });
   test("a refusal is kept too: the model is not rolled again for the same text", async () => {
-    const t = fake([{ ...QUALITY, slots: { h1: "probe", h2: "shared_past" } }, QUALITY]);
+    const probe = { ...QUALITY, slots: { h1: "probe", h2: "shared_past" } };
+    const t = fake([probe, probe, probe, QUALITY]);
     const e = engineWith(t);
     expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: false, error: "fact-probe:h1" } });
     expect(await e.pregate(TEXT, "b", 1001)).toEqual({ ok: true, body: { ok: false, error: "fact-probe:h1" } });
     expect(await e.checkRule(...sealedFor(RULE))).toEqual({ ok: false, error: "fact-probe:h1" });
-    expect(t.calls).toBe(1);
+    expect(t.calls).toBe(3);
   });
   test("a model that did not answer is not kept; another wording is asked anew", async () => {
-    const t = fake([new Error("down"), QUALITY]);
+    // two reads of three down: no majority of usable reads
+    const t = fake([new Error("down"), new Error("down"), QUALITY]);
     const e = engineWith(t);
     expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: true, body: { ok: false, error: "gate-unavailable" } });
     expect(await e.pregate(TEXT, "a", 1001)).toEqual({ ok: true, body: { ok: true, gate: "model" } });
     const other = JSON.stringify(publicOf({ ...RULE, question: RULE.question + " Спасибо." }));
     await e.pregate(other, "a", 1002);
-    expect(t.calls).toBe(3);
+    expect(t.calls).toBe(9);
   });
   test("kept for a day", async () => {
     const t = fake([QUALITY]);
@@ -90,7 +92,7 @@ describe("the gate before the raise", () => {
     await e.pregate(TEXT, "a", 1000);
     clock.now = 1000 + 86_400;
     await e.checkRule(...sealedFor(RULE));
-    expect(t.calls).toBe(2);
+    expect(t.calls).toBe(6);
   });
   test("the code's refusals come first and cost no call", async () => {
     const t = fake([QUALITY]);
@@ -108,6 +110,13 @@ describe("the gate before the raise", () => {
     for (let i = 0; i < 6; i++) expect((await e.pregate(JSON.stringify({ ...PUBLIC, question: `${PUBLIC.question} ${i}` }), "a", 1000)).ok).toBe(true);
     expect(await e.pregate(JSON.stringify({ ...PUBLIC, question: "another" }), "a", 1000)).toEqual({ ok: false, error: "rate-limited" });
     expect((await e.pregate(JSON.stringify({ ...PUBLIC, question: `${PUBLIC.question} 0` }), "a", 1000)).ok).toBe(true);
+  });
+  test("the day's budget must hold all three reads of the gate before the first", async () => {
+    // a cap of $0.05: $0.005 a day for suggestions and gates, two reserves, not three
+    const t = fake([QUALITY]);
+    const e = engineWith(t, { now: 1000 }, new SuggestLimits(new Budget(0.05)));
+    expect(await e.pregate(TEXT, "a", 1000)).toEqual({ ok: false, error: "budget" });
+    expect(t.calls).toBe(0);
   });
   test("without a model, the keyword list, unlimited", async () => {
     const e = engineWith(null);

@@ -168,8 +168,9 @@ export type GateResult =
 export const STUB_NAME = "stub";
 
 /**
- * Runs the gate over a rule that passed the code checks. With a transport, one call in the "gate"
- * schema; a failed or unusable call is "gate-unavailable", never a pass. Without one, the keyword
+ * Runs the gate over a rule that passed the code checks. With a transport, GATE_READS calls at once
+ * in the "gate" schema, taken item by item by `gateMajority`; fewer than a majority of usable reads
+ * is "gate-unavailable", never a pass. Without one, the keyword
  * list. `by` says which ran, and the accepted rule records it.
  */
 export async function runGate(o: { rule: PublicRule; transport: Transport | null; model: ModelSpec; seed?: number; extra?: Record<string, unknown> }): Promise<GateResult> {
@@ -180,19 +181,58 @@ export async function runGate(o: { rule: PublicRule; transport: Transport | null
     return no ? { ok: false, ...no, by: "stub", usd: 0, charge: 0 } : { ok: true, by: "stub", usd: 0, charge: 0 };
   }
   const by: GateBy = o.transport.name === STUB_NAME ? "stub" : "model";
-  const r = await callModel({
-    transport: o.transport,
-    model: o.model,
-    kind: "gate",
-    messages: gateMessages(o.rule),
-    schema: gateSchema(checkIds, slotIds),
-    parse: (content) => parseGate(content, checkIds, slotIds),
-    seed: o.seed ?? 7,
-    ...(o.extra ? { extra: o.extra } : {}),
-  });
-  if (typeof r.value === "string") return { ok: false, error: "gate-unavailable", usd: r.usd, charge: r.charge };
-  const no = gateRefusal(o.rule, r.value);
-  return no ? { ok: false, ...no, by, usd: r.usd, charge: r.charge } : { ok: true, by, usd: r.usd, charge: r.charge };
+  const messages = gateMessages(o.rule);
+  const seed = o.seed ?? 7;
+  const rs = await Promise.all(
+    Array.from({ length: GATE_READS }, (_, i) =>
+      callModel({
+        transport: o.transport!,
+        model: o.model,
+        kind: "gate",
+        messages,
+        schema: gateSchema(checkIds, slotIds),
+        parse: (content) => parseGate(content, checkIds, slotIds),
+        seed: seed + i,
+        ...(o.extra ? { extra: o.extra } : {}),
+      }),
+    ),
+  );
+  const usd = rs.reduce((a, r) => a + r.usd, 0);
+  const charge = rs.reduce((a, r) => a + r.charge, 0);
+  const reads = rs.map((r) => r.value).filter((v): v is GateAnswer => typeof v !== "string");
+  if (reads.length * 2 <= GATE_READS) return { ok: false, error: "gate-unavailable", usd, charge };
+  const no = gateRefusal(o.rule, gateMajority(reads, checkIds, slotIds));
+  return no ? { ok: false, ...no, by, usd, charge } : { ok: true, by, usd, charge };
+}
+
+/** The gate reads each rule this many times, seeds one apart: in live calls one read alone flipped items between seeds. */
+export const GATE_READS = 3;
+
+/**
+ * The reads as one answer, item by item: "quality" or "shared_past" only when a strict majority of
+ * all GATE_READS reads said so (a read that failed says no), otherwise the refusing class with the
+ * first reason a refusing read gave.
+ */
+export function gateMajority(reads: readonly GateAnswer[], checkIds: readonly CheckId[], slotIds: readonly SlotId[]): GateAnswer {
+  const passes = (pick: (a: GateAnswer) => string | undefined, ok: string) => reads.filter((a) => pick(a) === ok).length * 2 > GATE_READS;
+  const why: GateAnswer["why"] = {};
+  const reason = (id: CheckId | SlotId, ok: string, pick: (a: GateAnswer) => string | undefined) => {
+    const w = reads.find((a) => pick(a) !== ok && a.why[id])?.why[id];
+    if (w) why[id] = w;
+  };
+  const checks: GateAnswer["checks"] = {};
+  for (const id of checkIds) {
+    const pick = (a: GateAnswer) => a.checks[id];
+    checks[id] = passes(pick, "quality") ? "quality" : "content";
+    if (checks[id] === "content") reason(id, "quality", pick);
+  }
+  const slots: GateAnswer["slots"] = {};
+  for (const id of slotIds) {
+    const pick = (a: GateAnswer) => a.slots[id];
+    slots[id] = passes(pick, "shared_past") ? "shared_past" : "probe";
+    if (slots[id] === "probe") reason(id, "shared_past", pick);
+  }
+  return { checks, slots, why };
 }
 
 /**

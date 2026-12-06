@@ -30,10 +30,11 @@ const gate = (t: Transport | null, rule: PublicRule = PUBLIC) => runGate({ rule,
 const ruleWith = (over: Partial<Rule>) => publicOf({ ...RULE, ...over });
 
 describe("the gate's call", () => {
-  test("one call in the gate schema: the request, every check and every label by id, between boundary lines", async () => {
+  test("three reads in the gate schema, seeds one apart: the request, every check and every label by id, between boundary lines", async () => {
     const seen: ChatBody[] = [];
     expect(await gate(fake([QUALITY], seen))).toMatchObject({ ok: true, by: "model" });
-    expect(seen.length).toBe(1);
+    expect(seen.length).toBe(3);
+    expect(seen.map((b) => b.seed)).toEqual([7, 8, 9]);
     expect(seen[0]!.response_format.json_schema.name).toBe("gate");
     expect(seen[0]!.messages[0]!.content).toBe(GATE_PROMPT);
     const user = seen[0]!.messages[1]!.content;
@@ -99,10 +100,22 @@ describe("the gate's verdict", () => {
   test("a model that fails or answers outside its schema is gate-unavailable, never a pass", async () => {
     for (const reply of ["not json", { checks: { c1: "quality" }, slots: {} }, new Error("down")]) expect(await gate(fake([reply]))).toMatchObject({ ok: false, error: "gate-unavailable" });
   });
-  test("its cost is counted, at least the reserve", async () => {
+  test("its cost is counted, each read at least the reserve", async () => {
     const r = await gate(fake([QUALITY]));
-    expect(r.usd).toBeCloseTo(1500 * MODELS.gptOss120b.usdPerIn + 300 * MODELS.gptOss120b.usdPerOut, 12);
-    expect(r.charge).toBe(CALL_RESERVE_USD);
+    expect(r.usd).toBeCloseTo(3 * (1500 * MODELS.gptOss120b.usdPerIn + 300 * MODELS.gptOss120b.usdPerOut), 12);
+    expect(r.charge).toBeCloseTo(3 * CALL_RESERVE_USD, 12);
+  });
+  test("each item by the majority of three reads; a read that failed says no, so a split leaves the item refused", async () => {
+    const content = { ...QUALITY, checks: { c1: "quality", c2: "content" }, why: { c2: "Names a shop" } };
+    // one read of three says content: outvoted
+    expect(await gate(fake([content, QUALITY, QUALITY]))).toMatchObject({ ok: true });
+    expect(await gate(fake([QUALITY, content, QUALITY]))).toMatchObject({ ok: true });
+    // two say content: refused, with the reason a refusing read gave
+    expect(await gate(fake([QUALITY, content, content]))).toMatchObject({ ok: false, error: "check-reveals:c2", reason: "Names a shop" });
+    // one read failed, one says content: no majority for quality
+    expect(await gate(fake([QUALITY, "not json", content]))).toMatchObject({ ok: false, error: "check-reveals:c2" });
+    // one read failed, two say quality: accepted
+    expect(await gate(fake([QUALITY, new Error("down"), QUALITY]))).toMatchObject({ ok: true });
   });
 });
 
@@ -166,7 +179,7 @@ describe("POST /v1/rules through the engine", () => {
     expect(seen.length).toBe(0);
   });
   test("then the gate: accepted with the gate that ran, or refused naming the item; its cost counts in the day", async () => {
-    const budget = new Budget(0.003);
+    const budget = new Budget(0.007);
     const ok = coreEngine({ transport: fake([QUALITY]), budget, now: () => 1 });
     expect(await ok.checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, gate: "model", publicRule: PUBLIC });
     expect(budget.canSpendDay(1)).toBe(false);
@@ -178,7 +191,7 @@ describe("POST /v1/rules through the engine", () => {
     const seen: ChatBody[] = [];
     const late = coreEngine({ transport: fake([QUALITY], seen), budget, now: () => 1 });
     expect((await late.checkRule(...sealedFor(RULE))).ok).toBe(true);
-    expect(seen.length).toBe(1);
+    expect(seen.length).toBe(3);
   });
   test("without a model the keyword list passes the fixture, said as stub", async () => {
     expect(await coreEngine({ transport: null, now: () => 1 }).checkRule(...sealedFor(RULE))).toMatchObject({ ok: true, gate: "stub" });

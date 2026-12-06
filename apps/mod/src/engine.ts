@@ -13,7 +13,7 @@ import type { Address, Hex } from "viem";
 
 import type { Card, CardMode, CardsPlain, GateBody, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed, SuggestError } from "./api.ts";
 import { awardCard, cardsPlain } from "./cards.ts";
-import { GateCache, runGate } from "./gate.ts";
+import { GATE_READS, GateCache, runGate } from "./gate.ts";
 import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { acceptRule, checkPublicRule } from "./rule.ts";
 import { SuggestLimits, suggestChecks, type Suggested } from "./suggest.ts";
@@ -141,7 +141,7 @@ export function coreEngine(o: {
       const kept = cache.get(ruleText, hostNow());
       // a model call is limited; a kept answer or the keyword list costs nothing
       if (!kept && o.transport && !model.free) {
-        const may = limits.take(client, now);
+        const may = limits.take(client, now, GATE_READS);
         if (may !== "ok") return { ok: false, error: may };
       }
       const g = kept ?? (await gate(ruleText, rule));
