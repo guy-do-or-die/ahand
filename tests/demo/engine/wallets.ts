@@ -9,14 +9,14 @@
  * refuses any RPC not on this machine).
  */
 import type { BrowserContext, Locator, Page } from "@playwright/test";
-import type { Address } from "viem";
+import { encodeFunctionData, numberToHex, type Address } from "viem";
 
 import { TID } from "../../../apps/web/src/testids";
 import { account } from "../../e2e/lib/accounts";
 import { FORK_WALLET_NAME, injectForkWallet } from "../../e2e/lib/fork/key-wallet";
 import { BURNER_CHAIN_ID, burnerAddresses } from "./burners";
 import { BURNER_WALLET_NAME, injectBurner } from "./signer";
-import { approveInPrivy, privyAddress, privyWindow, signInPrivy } from "./privy";
+import { approveInPrivy, loginEmail, privyAddress, privyWindow, signInPrivy } from "./privy";
 import type { Scenario, WalletSpec } from "./scenario";
 import type { World } from "./world";
 
@@ -108,12 +108,43 @@ function logInControl(page: Page): Locator {
   return page.getByTestId(TID.wallet.connect).or(page.getByTestId(TID.shell.logIn)).first();
 }
 
+/** One JSON-RPC call to the target's chain. */
+async function rpcCall(url: string, method: string, params: unknown[]): Promise<unknown> {
+  const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const body = (await response.json()) as { result?: unknown; error?: { message: string } };
+  if (body.error) throw new Error(`${method}: ${body.error.message}`);
+  return body.result;
+}
+
+/**
+ * On the stand, a Privy test account's wallet gets what anvil's accounts 1 to 5 got at the deploy:
+ * gas, and 1 000 test dollars minted by anvil's unlocked account 0 (a fork funds it when it comes up).
+ */
+async function fundOnStand(world: World, wallet: Address): Promise<void> {
+  const usd = world.tokens.usd;
+  if (!usd) return;
+  await rpcCall(world.rpcUrl, "anvil_setBalance", [wallet, numberToHex(10n ** 19n)]);
+  const data = encodeFunctionData({ abi: [{ type: "function", name: "mint", stateMutability: "nonpayable", inputs: [{ name: "to", type: "address" }, { name: "amount", type: "uint256" }], outputs: [] }], functionName: "mint", args: [wallet, 1_000n * 10n ** 6n] });
+  const tx = await rpcCall(world.rpcUrl, "eth_sendTransaction", [{ from: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", to: usd, data }]);
+  for (let i = 0; i < 40 && (await rpcCall(world.rpcUrl, "eth_getTransactionReceipt", [tx])) === null; i++) await new Promise((done) => setTimeout(done, 250));
+}
+
 const privyTest: WalletKind<{ kind: "privy-test"; account: number }> = {
-  async prepare(_context, _spec, world) {
-    if (!world.stand.privy) throw new Error("this target's build has no Privy: bring a fork up with --privy-port (an origin Privy allows), or use a branch site");
+  async prepare(_context, spec, world) {
+    if (!world.stand.privy) throw new Error("this target's build has no Privy: bring a stand up with --privy-port or a fork with --privy-port (an origin Privy allows), or use a branch site");
+    const wallet = privyAddress(spec.account);
+    if (world.target === "stand" && wallet) await fundOnStand(world, wallet);
   },
-  choose: (page, spec) => signInPrivy(page, spec.account, logInControl(page)),
-  entry: (page) => privyWindow(page).locator("input[type=email]"),
+  async choose(page, spec) {
+    await signInPrivy(page, spec.account, logInControl(page));
+    // Entered from the header, the app brings the person's sheet up: closed again, as chooseIn does.
+    const sheet = page.getByTestId(TID.shell.person);
+    if (await sheet.waitFor({ timeout: 4_000 }).then(() => true, () => false)) {
+      await page.locator("dialog[open] .ah-sheet__close").click();
+      await sheet.waitFor({ state: "hidden" });
+    }
+  },
+  entry: (page) => loginEmail(page).or(privyWindow(page).locator("input[type=email]")).first(),
   answer: (page, spec) => signInPrivy(page, spec.account, logInControl(page)),
   approve: async (page) => void (await approveInPrivy(page)),
   address: (spec) => privyAddress(spec.account),
@@ -129,10 +160,8 @@ export const WALLETS = { none, dev, injected, burner, "privy-test": privyTest } 
  */
 export function walletOnTarget(spec: WalletSpec, target: "stand" | "fork" | "site"): WalletSpec {
   if (spec.kind === "none") return spec;
-  if (spec.kind === "privy-test") {
-    if (target === "stand") throw new Error("Privy test accounts sign in on a fork with Privy or a branch site, not the stand");
-    return spec;
-  }
+  // On the stand only one brought up with --privy-port has Privy; the kind's prepare says so otherwise.
+  if (spec.kind === "privy-test") return spec;
   // On a branch site every key is a burner: anvil's public keys never sign on a public network.
   const burners = target === "site" || (target === "fork" && process.env.DEMO_WALLETS === "burner");
   if (spec.kind === "burner") {

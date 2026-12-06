@@ -47,19 +47,38 @@ export function privyWindow(page: Page): Locator {
   return page.locator("#privy-modal-content");
 }
 
+/** The app's own email field on its login sheet (wallet/LoginWays.tsx), which asks Privy for the code. */
+export function loginEmail(page: Page): Locator {
+  return page.getByTestId("login-email");
+}
+
 /**
- * Signs in to Privy with test account n: opens Privy's window through the app's own control if it
- * is not open yet, types the email, then the fixed code, and waits for the window to go and the
- * app to show the account connected.
+ * Signs in to Privy with test account n: opens the way in through the app's own control if it is
+ * not open yet, types the email, then the fixed code, and waits until the person is in. The app
+ * draws the email and the code on its own sheet (LoginWays.tsx); a build that still opens Privy's
+ * window gets them typed there.
  */
 export async function signInPrivy(page: Page, n: number, opener: Locator): Promise<void> {
   const account = accountOf(n);
   const modal = privyWindow(page);
-  const email = modal.locator("input[type=email]").first();
+  const theirs = modal.locator("input[type=email]").first();
+  const own = loginEmail(page);
+  const email = own.or(theirs).first();
   await email.or(opener).first().waitFor({ timeout: 20_000 });
   if (!(await email.isVisible())) await opener.click();
   await email.waitFor({ timeout: 30_000 });
-  await email.fill(account.email);
+  if (await own.isVisible()) {
+    await own.pressSequentially(account.email, { delay: 35 });
+    await page.getByTestId("login-get-code").click();
+    const code = page.getByTestId("login-code");
+    await code.waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    // Six digits enter by themselves: the sheet logs in once the sixth is typed.
+    await code.pressSequentially(account.otp, { delay: 90 });
+    await expect(page.locator('[data-testid="login-ways"]')).toHaveCount(0, { timeout: 45_000 });
+    return;
+  }
+  await theirs.fill(account.email);
   await modal.getByRole("button", { name: /submit/i }).click();
   // The code's six boxes take typed digits one after another, as a person types them.
   await expect(modal.locator("input").first()).toBeVisible({ timeout: 20_000 });

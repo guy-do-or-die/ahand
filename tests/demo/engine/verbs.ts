@@ -613,11 +613,13 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const actor = who!;
       const { page } = actor;
       const wallet = actor.persona.wallet;
-      if (wallet.kind !== "dev" || typeof wallet.account !== "number") throw new Error("raise-guarded: the asker is a dev test account");
+      if ((wallet.kind !== "dev" && wallet.kind !== "privy-test") || typeof wallet.account !== "number") throw new Error("raise-guarded: the asker is a dev test account or a Privy test account");
       world.modUp();
       const ru = LANG === "ru";
       await page.goto("/raise");
       await expect(page.getByTestId(TID.raise.what)).toBeVisible({ timeout: 30_000 });
+      // Someone with no crypto app logs in first, by email in Privy's window, and gets a wallet Privy keeps.
+      if (wallet.kind === "privy-test") await connected(actor);
       await type(ctx, page.getByTestId(TID.raise.what), ru ? (action.titleRu ?? action.title) : action.title);
       if (action.details) await type(ctx, page.getByTestId(TID.raise.details), ru ? (action.detailsRu ?? action.details) : action.details);
       // The Mod piece: off until it is switched on, and then it asks the mod for checks by itself.
@@ -716,7 +718,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await ctx.form();
       await press(ctx, best.getByTestId(TID.guarded.pick));
       await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
-      await expect(page.getByTestId(TID.guarded.picked)).toBeVisible({ timeout: 45_000 });
+      // A wallet that signs without a window (Privy's, lens off) may be through before the picked line shows: the Hand thanked will do.
+      const thanked = page.locator(`[data-testid="${TID.guarded.status}"][data-value="thanked"]`);
+      await expect(page.getByTestId(TID.guarded.picked).or(thanked).first()).toBeVisible({ timeout: 45_000 });
       return ctx.director.beat(1_500);
     }
 

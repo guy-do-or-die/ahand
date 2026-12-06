@@ -16,7 +16,8 @@
  * desktop), --speed N (pace, 1 by default), --paused (wait for Step or Play), --slot N (a stand
  * slot; the first free one from 1 to 8 otherwise), --keep (leave the stand up), --real-model (the
  * stand's mod reads answers with the real model through the gateway, as the enclave does, not the
- * stand-in: STAND_MODEL=aci, infra/stand/mod.ts; it costs cents). Ports come from
+ * stand-in: STAND_MODEL=aci, infra/stand/mod.ts; it costs cents), --privy-port N (for a scenario
+ * with a Privy test account the stand logs in through Privy on http://localhost:N, 3411 by default). Ports come from
  * STAND_PORT_BASE (47000 when unset, so the default layout's ports and 3000 stay free). A scenario that
  * runs on the stand only; the fork and the site keep their own commands (README, Targets).
  */
@@ -42,7 +43,7 @@ if (flag("--list")) {
   process.exit(0);
 }
 // The scenario id: the one argument that is neither a flag nor a flag's value.
-const takesValue = new Set(["--speed", "--slot", "--theme", "--lens", "--width", "--port"]);
+const takesValue = new Set(["--speed", "--slot", "--theme", "--lens", "--width", "--port", "--privy-port"]);
 const id = argv.find((a, i) => !a.startsWith("--") && !takesValue.has(argv[i - 1] ?? ""));
 if (!id) {
   // No scenario named: the launcher, a page with every scenario and the settings (launcher.ts).
@@ -81,7 +82,10 @@ const lens = value("--lens") === "off" ? "off" : "on";
 const width = Number(value("--width") ?? 390) >= 768 ? 1280 : 390;
 const real = flag("--real-model");
 console.log(`show: ${id}, ${lang === "ru" ? "Russian" : "English"}, ${theme ?? "the device's"} theme, lens ${lens}, ${width} px, ${real ? "the real model" : "the stand-in model"}, ${record ? "recorded" : "live"}, stand slot ${slot} (STAND_PORT_BASE ${env.STAND_PORT_BASE})`);
-if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot)]) !== 0) process.exit(1);
+// A scenario with a Privy test account needs a stand that logs in through Privy, on an origin Privy allows (3411 unless --privy-port names another).
+const privy = Object.values(SCENARIOS.find((s) => s.id === id)?.personas ?? {}).some((p) => p.wallet.kind === "privy-test");
+const privyPort = privy ? (value("--privy-port") ?? "3411") : undefined;
+if (run(bun, ["infra/stand/stand.ts", "up", "--slot", String(slot), ...(privyPort ? ["--privy-port", privyPort] : [])]) !== 0) process.exit(1);
 
 const output = join(REPO, "tests/demo/test-results", `show-${id}`);
 // The code this show plays, taken before it starts, so the video is stamped with what it shows.

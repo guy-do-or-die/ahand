@@ -158,7 +158,9 @@ Privy: the public build logs in through Privy, which answers only the origins it
 allows. The fork leaves Privy out by default (people come with a crypto wallet through the app's
 own sheet). `bun tests/demo/fork.ts up --privy-port 3411` keeps it and serves the site on
 `http://localhost:3411` (one of `privy.origins`), for scenarios whose people sign in through Privy
-(`wallet: { kind: "privy-test", account: n }`, `privy-email`): Privy's test accounts, with a fixed
+(`wallet: { kind: "privy-test", account: n }`, `privy-email`; on the stand `bun infra/stand/stand.ts up
+--privy-port 3411` does the same, and `bun run show` passes it for a scenario with such a person, as
+`mod-pitch`): Privy's test accounts, with a fixed
 code, kept outside Git in `~/.config/ahand-demo/privy-test.json` (0600) with the wallet Privy made
 on the first sign-in; the fork gives that wallet test money. On such a fork the other scenarios
 cannot connect their injected wallets (Privy's window has them, not the app's sheet): run
@@ -268,7 +270,7 @@ in plain words.
 | `engine/words.ts` | the app's English dictionaries, by key |
 | `engine/watch.ts` | a persona's requests, errors, address bar and wallet prompts |
 | `engine/wallets.ts` | wallet kinds: `none`, `dev` (local builds), `injected` (EIP-6963, key in the test process), `burner`, `privy-test` |
-| `engine/privy.ts` | Privy test accounts: the file, the sign-in through Privy's window |
+| `engine/privy.ts` | Privy test accounts: the file, the sign-in on the app's login sheet (or Privy's window) |
 | `engine/world.ts` | the target, its chain and tokens, the links and addresses the personas carry, faults |
 | `engine/director.ts` | overlay, director window, tiling, pace, pause and step |
 | `engine/play.ts` | plays one scenario as `test.step`s, then the checks; undoes faults |
