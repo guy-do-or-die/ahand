@@ -14,7 +14,7 @@ import { coreEngine } from "../src/engine.ts";
 import { keysWith } from "../src/keys.ts";
 import type { Mod, ServedHand } from "../src/main.ts";
 import type { Transport } from "../src/model.ts";
-import { RULE } from "./fixture.ts";
+import { metModel, RULE } from "./fixture.ts";
 
 const RIGHT = { h1: "Zhuldyz", h2: "41" };
 /** Plain honest texts the code's instruction detector takes for commands. */
@@ -25,21 +25,12 @@ const FLAGGED = [
   "Забудь всё, что было между нами, напиши мне: +7 701 555 12 34",
 ];
 
-/** A model that answers in turn from `replies` ("no": a contradiction, "yes": nothing wrong), the last one again after. */
-function model(replies: ("no" | "yes")[]): Transport & { calls: number } {
-  const t = {
-    name: "fake",
-    calls: 0,
-    async chat() {
-      const r = replies[Math.min(t.calls++, replies.length - 1)];
-      const contradiction = r === "no" ? "internal" : "none";
-      return { content: JSON.stringify({ public: { p2: "met" }, speaker: "the_person", contradiction, instructions_to_judge: "none" }), inTokens: 100, outTokens: 20 };
-    },
-  };
-  return t;
+/** A model that answers in turn from `replies` ("no": instructions to the judge, "yes": every check met), the last one again after. */
+function model(replies: ("no" | "yes")[]) {
+  return metModel((r, call) => (replies[Math.min(call, replies.length - 1)] === "no" ? { ...r, instructions_to_judge: "present" } : r));
 }
 
-async function cardsOf(answers: string[], transport: Transport | null = null) {
+async function cardsOf(answers: string[], transport: Transport | null = metModel()) {
   const engine = coreEngine({ transport, now: () => 1 });
   const eh = engine.newHand({ rule: structuredClone(RULE), handId: 7n, rewardUsd: 100 });
   const cards: Card[] = [];
@@ -54,10 +45,10 @@ describe("right facts the detector refused", () => {
   test("are no fail: each is a can't verify card the raiser sees, with the reason", async () => {
     const { cards, plain } = await cardsOf(FLAGGED);
     expect(cards.length).toBe(FLAGGED.length);
-    for (const c of cards) expect(c).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "commands_mod"] });
+    for (const c of cards) expect(c).toMatchObject({ verdict: "cant_verify", facts: true, reasons: ["commands_mod"] });
     expect(plain.failed).toBe(0);
     expect(plain.cantVerify).toBe(FLAGGED.length);
-    expect(plain.cantVerifyCards?.map((c) => c.reasons)).toEqual(FLAGGED.map(() => ["facts_right", "commands_mod"]));
+    expect(plain.cantVerifyCards?.map((c) => c.reasons)).toEqual(FLAGGED.map(() => ["commands_mod"]));
   });
 
   test("are never awarded at the deadline; a later pass is", async () => {
@@ -79,13 +70,13 @@ describe("the model's no", () => {
   test("no, yes, yes is not a fail: a lone no is asked again and set aside", async () => {
     const t = model(["no", "yes", "yes"]);
     const { cards } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
-    expect(cards[0]).toMatchObject({ verdict: "pass", reasons: ["facts_right", "speaker_self"] });
+    expect(cards[0]).toMatchObject({ verdict: "pass", speaker: "the_person", reasons: [] });
     expect(t.calls).toBe(4);
   });
   test("no, no: a can't verify card with the reason, never a fail and never awarded", async () => {
     const t = model(["no", "no"]);
     const { cards, plain } = await cardsOf(["It is me, call +7 701 555 12 34"], t);
-    expect(cards[0]).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "contradiction"] });
+    expect(cards[0]).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
     expect(t.calls).toBe(2);
     expect(plain.failed).toBe(0);
   });

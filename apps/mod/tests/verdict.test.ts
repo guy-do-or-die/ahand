@@ -1,65 +1,87 @@
 import { describe, expect, test } from "bun:test";
 import type { FieldsOutcome } from "../src/fields.ts";
 import type { CodeFacts, Observation } from "../src/observe.ts";
-import { decide, needsModel } from "../src/verdict.ts";
+import { combine, decide, needsModel, type CardShape } from "../src/verdict.ts";
+import { MET, SHAPE } from "./fixture.ts";
 
-const code = (over: Partial<CodeFacts> = {}): CodeFacts => ({ contact: "phone", instructions: false, items: { p1: "met" }, ...over });
-const obs = (over: Partial<Observation> = {}): Observation => ({
-  public: { p2: "met" },
-  speaker: "the_person",
-  contradiction: "none",
-  instructions_to_judge: "none",
-  ...over,
-});
-const d = (fields: FieldsOutcome, o: Observation[] | null, c = code(), committed = true) => decide({ committed, fields, code: c, observations: o });
+const code = (over: Partial<CodeFacts> = {}): CodeFacts => ({ contact: "phone", instructions: false, ...over });
+const obs = (over: Partial<Observation> = {}): Observation => ({ ...MET, ...over });
+const d = (fields: FieldsOutcome, o: Observation[] | null, c = code(), committed = true, shape: CardShape = SHAPE) => decide({ committed, fields, code: c, shape, observations: o });
 
-describe("verdict", () => {
-  test("pass: fields right and no veto", () => {
-    expect(d("all_right", [obs()])).toEqual({ verdict: "pass", reasons: ["facts_right", "speaker_self"], speaker: "the_person", mode: "model" });
+describe("verdict: a vector of check results", () => {
+  test("pass: every check met, the contact found, the facts right", () => {
+    expect(d("all_right", [obs()])).toEqual({ verdict: "pass", checks: { c1: "met", c2: "met" }, contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model" });
   });
-  test("code-only pass is marked", () => expect(d("all_right", null)).toEqual({ verdict: "pass", reasons: ["facts_right", "code_only"], mode: "code-only" }));
-  test("no fingerprint fails first", () => expect(d("all_right", [obs()], code(), false).reasons).toEqual(["no_commit"]));
-  test("a wrong or partial field fails", () => {
-    expect(d("wrong", null).verdict).toBe("fail");
+  test("partial: a check not met or unclear, or the contact missing; shown with the vector", () => {
+    expect(d("all_right", [obs({ checks: { c1: "met", c2: "not_met" } })])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" }, reasons: [] });
+    expect(d("all_right", [obs({ checks: { c1: "unclear", c2: "met" } })])).toMatchObject({ verdict: "partial", checks: { c1: "unclear", c2: "met" } });
+    expect(d("all_right", [obs()], code({ contact: "none" }))).toMatchObject({ verdict: "partial", contact: false, checks: { c1: "met", c2: "met" } });
+  });
+  test("a rule without a contact or hidden facts: those fields are absent, the checks decide", () => {
+    const shape = { checks: ["c1"] as const, contact: false, slots: 0 };
+    expect(d("all_right", [obs({ checks: { c1: "met" } })], code({ contact: "none" }), true, { ...shape, checks: ["c1"] })).toEqual({
+      verdict: "pass",
+      checks: { c1: "met" },
+      speaker: "the_person",
+      reasons: [],
+      mode: "model",
+    });
+  });
+  test("no fingerprint fails first", () => expect(d("all_right", [obs()], code(), false)).toEqual({ verdict: "fail", reasons: ["no_commit"], mode: "model" }));
+  test("a wrong or partial fill of the hidden facts fails, and the model cannot change it", () => {
+    expect(d("wrong", null)).toMatchObject({ verdict: "fail", reasons: ["facts_wrong"] });
     expect(d("partial", null)).toMatchObject({ verdict: "fail", reasons: ["facts_partial"] });
+    expect(d("wrong", [obs()]).verdict).toBe("fail");
   });
-  test("instructions, by code or by model: with every fact right a can't verify with the reason, without them a fail", () => {
-    expect(d("all_right", null, code({ instructions: true }))).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "commands_mod"] });
-    expect(d("all_right", [obs({ instructions_to_judge: "present" })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "commands_mod"] });
-    expect(d("not_given", null, code({ instructions: true })).verdict).toBe("fail");
+  test("instructions by code: with every fact right a can't verify with the reason, without them a fail", () => {
+    expect(d("all_right", null, code({ instructions: true }))).toEqual({ verdict: "cant_verify", contact: true, facts: true, reasons: ["commands_mod"], mode: "model" });
+    expect(d("not_given", null, code({ instructions: true }))).toMatchObject({ verdict: "fail", reasons: ["commands_mod"] });
     expect(d("wrong", null, code({ instructions: true })).verdict).toBe("fail");
   });
-  test("contradictions the model sees: with every fact right a can't verify with the reason", () => {
-    expect(d("all_right", [obs({ contradiction: "internal" })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "contradiction"] });
-    expect(d("all_right", [obs({ contradiction: "with_question" })]).reasons).toContain("contradiction");
+  test("instructions the model sees: a can't verify with the reason, no vector", () => {
+    const r = d("all_right", [obs({ instructions_to_judge: "present" })]);
+    expect(r).toEqual({ verdict: "cant_verify", contact: true, facts: true, reasons: ["commands_mod"], mode: "model" });
   });
-  test("an item the model finds not met is a can't verify with every fact right, one code finds not met fails, an unclear one can't verify", () => {
-    expect(d("all_right", [obs({ public: { p2: "not_met" } })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "public_not_met:p2"] });
-    expect(d("all_right", null, code({ items: { p1: "not_met" } }))).toMatchObject({ verdict: "fail", reasons: ["facts_right", "public_not_met:p1"] });
-    expect(d("all_right", [obs({ public: { p2: "unclear" } })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "public_unclear:p2"] });
+  test("an honest passer without the facts: can't verify, facts false", () => {
+    expect(d("not_given", null)).toEqual({ verdict: "cant_verify", contact: true, facts: false, reasons: ["facts_not_given"], mode: "model" });
   });
-  test("an honest passer without the facts: can't verify", () => expect(d("not_given", null)).toMatchObject({ verdict: "cant_verify", reasons: ["facts_not_given"] }));
-  test("the model cannot turn a wrong field into a pass", () => expect(d("wrong", [obs()]).verdict).toBe("fail"));
-  test("repeats: majority decides, a split is can't verify", () => {
-    expect(d("all_right", [obs(), obs(), obs({ contradiction: "internal" })]).verdict).toBe("pass");
-    expect(d("all_right", [obs(), obs({ contradiction: "internal" })])).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "model_split"] });
-    expect(d("all_right", [obs(), obs({ contradiction: "internal" }), obs({ public: { p2: "unclear" } })]).verdict).toBe("cant_verify");
+  test("no model answered: can't verify, checked by code only, never a pass", () => {
+    expect(d("all_right", null)).toEqual({ verdict: "cant_verify", contact: true, facts: true, reasons: ["code_only"], mode: "code-only" });
   });
-  test("the model is asked only when code alone would pass", () => {
+  test("repeats: each check by its majority, else unclear", () => {
+    const no2 = obs({ checks: { c1: "met", c2: "not_met" } });
+    expect(d("all_right", [obs(), obs(), no2]).verdict).toBe("pass");
+    expect(d("all_right", [obs(), no2, no2])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
+    expect(d("all_right", [obs(), no2, obs({ checks: { c1: "met", c2: "unclear" } })])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "unclear" } });
+    // two that disagree leave the check unclear
+    expect(d("all_right", [obs(), no2])).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "unclear" } });
+  });
+  test("combine: who speaks by majority else no claim, instructions only by majority", () => {
+    const a = obs({ speaker: "the_person" });
+    const b = obs({ speaker: "named_relation", instructions_to_judge: "present" });
+    const c = obs({ speaker: "unnamed_source" });
+    expect(combine([a, b, c], ["c1", "c2"])).toMatchObject({ speaker: "no_claim", instructions_to_judge: "none" });
+    expect(combine([a, a, b], ["c1", "c2"]).speaker).toBe("the_person");
+    expect(combine([b, b, a], ["c1", "c2"]).instructions_to_judge).toBe("present");
+  });
+  test("the model is asked only for committed answers with every fact right and no instruction code found", () => {
     const b = { committed: true, fields: "all_right" as const, code: code() };
     expect(needsModel(b)).toBe(true);
     expect(needsModel({ ...b, fields: "wrong" })).toBe(false);
     expect(needsModel({ ...b, fields: "not_given" })).toBe(false);
     expect(needsModel({ ...b, code: code({ instructions: true }) })).toBe(false);
-    expect(needsModel({ ...b, code: code({ items: { p1: "not_met" } }) })).toBe(false);
+    // a missing contact still gets its checks: the raiser sees how useful it is
+    expect(needsModel({ ...b, code: code({ contact: "none" }) })).toBe(true);
   });
 });
 
 describe("model failure", () => {
   test("no valid observation is never a pass", () => {
-    expect(decide({ committed: true, fields: "all_right", code: code(), observations: null, modelFailed: true })).toEqual({
+    expect(decide({ committed: true, fields: "all_right", code: code(), shape: SHAPE, observations: null, modelFailed: true })).toEqual({
       verdict: "cant_verify",
-      reasons: ["facts_right", "model_split"],
+      contact: true,
+      facts: true,
+      reasons: ["model_split"],
       mode: "model",
     });
   });

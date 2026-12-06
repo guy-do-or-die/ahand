@@ -14,23 +14,13 @@ import { coreEngine } from "../src/engine.ts";
 import { keysWith } from "../src/keys.ts";
 import type { Mod, ServedHand } from "../src/main.ts";
 import type { Transport } from "../src/model.ts";
-import { RULE } from "./fixture.ts";
+import { metModel, RULE } from "./fixture.ts";
 
 const CHAIN = 84532;
 const RIGHT = { h1: "Zhuldyz", h2: "41" };
 
-/** A model that hears a relation in "sister" and the person otherwise, and finds nothing wrong. */
-const model: Transport = {
-  name: "fake",
-  async chat(body) {
-    const said = body.messages.map((m) => m.content).join("\n");
-    const speaker = /sister/.test(said) ? "named_relation" : "the_person";
-    return { content: JSON.stringify({ public: { p2: "met" }, speaker, contradiction: "none", instructions_to_judge: "none" }), inTokens: 100, outTokens: 20 };
-  },
-};
-
-/** Checks `answers` in order on one Hand, then asks for the award after the deadline. */
-async function awardAfter(answers: { text?: string; fields: Record<string, string> }[], transport: Transport | null = null) {
+/** Checks `answers` in order on one Hand, then asks for the award after the deadline. The model meets every check. */
+async function awardAfter(answers: { text?: string; fields: Record<string, string> }[], transport: Transport | null = metModel()) {
   const engine = coreEngine({ transport, now: () => 1 });
   const eh = engine.newHand({ rule: structuredClone(RULE), handId: 7n, rewardUsd: 100 });
   const cards: Card[] = [];
@@ -84,18 +74,35 @@ describe("the award at the deadline", () => {
   });
 
   test("a relation who answered first is paid, not a second knower who writes that it is her", async () => {
-    const r = await awardAfter(
-      [
-        { text: "I am her sister. Call me at +7 701 555 12 34", fields: RIGHT },
-        { text: "It is me, Aigerim. Call me at +7 701 555 12 35", fields: RIGHT },
-      ],
-      model,
-    );
-    expect(r.cards.map((c) => [c.order, c.verdict, c.reasons[1]])).toEqual([
-      [1, "pass", "speaker_relation"],
-      [2, "pass", "speaker_self"],
+    const r = await awardAfter([
+      { text: "I am her sister. Call me at +7 701 555 12 34", fields: RIGHT },
+      { text: "It is me, Aigerim. Call me at +7 701 555 12 35", fields: RIGHT },
+    ]);
+    expect(r.cards.map((c) => [c.order, c.verdict, c.speaker])).toEqual([
+      [1, "pass", "named_relation"],
+      [2, "pass", "the_person"],
     ]);
     expect(r.paid).toBe(1);
+  });
+
+  test("a partial card that came first is never paid: the earliest pass is", async () => {
+    // the first answer meets c1 only, twice in a row; the second meets both
+    const t = metModel((r, call) => (call < 2 ? { ...r, checks: { c1: "met", c2: "not_met" } } : r));
+    const r = await awardAfter([{ fields: RIGHT }, { fields: RIGHT }], t);
+    expect(r.cards.map((c) => c.verdict)).toEqual(["partial", "pass"]);
+    expect(r.paid).toBe(2);
+  });
+
+  test("a card without the contact the rule asks is partial, never paid", async () => {
+    const r = await awardAfter([{ text: "It is me, Aigerim, write to me at the old address", fields: RIGHT }]);
+    expect(r.cards[0]).toMatchObject({ verdict: "partial", contact: false, checks: { c1: "met", c2: "met" } });
+    expect(r.refused).toBe("no-pass");
+  });
+
+  test("without a model nothing passes, so nothing is paid", async () => {
+    const r = await awardAfter([{ fields: RIGHT }], null);
+    expect(r.cards[0]).toMatchObject({ verdict: "cant_verify", reasons: ["code_only"], mode: "code-only" });
+    expect(r.refused).toBe("no-pass");
   });
 
   test(`${AWARD_WRONG_BEFORE - 1} wrong answers before the earliest pass leave its award on, ${AWARD_WRONG_BEFORE} turn it off`, async () => {

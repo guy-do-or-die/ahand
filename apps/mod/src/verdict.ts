@@ -1,86 +1,99 @@
-// The verdict is a pure function: code decides hidden facts, the model can only say no (READER §7.5).
-import type { CardMode, PublicItemId, Reason, Verdict } from "./api.ts";
+// The verdict is a pure function (READER §7.5): code decides the hidden facts and the contact, the
+// model reports each of the raiser's checks, and the card is a fixed vector of those results.
+import type { CardMode, CheckId, CheckState, Reason, Speaker, Verdict } from "./api.ts";
 import type { FieldsOutcome } from "./fields.ts";
-import type { CodeFacts, Observation, Speaker } from "./observe.ts";
+import { SPEAKERS, type CodeFacts, type Observation } from "./observe.ts";
 
 export type Mode = CardMode;
+
+/** What of the rule shapes a card: its check ids, whether it asks a contact, how many hidden facts. */
+export type CardShape = { checks: readonly CheckId[]; contact: boolean; slots: number };
 
 export type DecideInput = {
   /** S5: the words and salt match the Give's fingerprint. */
   committed: boolean;
   fields: FieldsOutcome;
   code: CodeFacts;
-  /** The model's observations (first call and repeats), or null in code-only mode. */
+  shape: CardShape;
+  /** The model's observations (first call and repeats), or null when no model answered (code only). */
   observations: Observation[] | null;
   /** The model was asked and gave no valid observation (no receipt, bad JSON, schema refused). */
   modelFailed?: boolean;
 };
 
-export type Decision = { verdict: Verdict; reasons: Reason[]; speaker?: Speaker; mode: Mode };
-
-const FIELD_REASON: Record<FieldsOutcome, Reason> = {
-  all_right: "facts_right",
-  wrong: "facts_wrong",
-  partial: "facts_partial",
-  not_given: "facts_not_given",
-};
-
-const SPEAKER_REASON: Record<Speaker, Reason> = {
-  the_person: "speaker_self",
-  named_relation: "speaker_relation",
-  unnamed_source: "speaker_unnamed",
-  no_claim: "speaker_none",
+/** A card's content: everything but the counters. */
+export type Decision = {
+  verdict: Verdict;
+  checks?: Partial<Record<CheckId, CheckState>>;
+  contact?: boolean;
+  facts?: boolean;
+  speaker?: Speaker;
+  reasons: Reason[];
+  mode: Mode;
 };
 
 /**
- * Whether the model should be asked at all: only when code alone would pass. A wrong guess, a partial
- * fill, an empty fill, a code-detected instruction or a code item not met never reaches the model,
- * so guessing does not spend the model budget (H1, H5).
+ * Whether the model should be asked at all: only for a committed answer with every hidden fact
+ * right and no instruction code found. A wrong guess, a partial or empty fill never reaches the
+ * model, so guessing does not spend the model budget (H1, H5).
  */
-export function needsModel(x: Omit<DecideInput, "observations" | "modelFailed">): boolean {
-  return x.committed && x.fields === "all_right" && !x.code.instructions && Object.values(x.code.items).every((s) => s === "met");
+export function needsModel(x: Pick<DecideInput, "committed" | "fields" | "code">): boolean {
+  return x.committed && x.fields === "all_right" && !x.code.instructions;
+}
+
+/** A strict majority of `values`, or undefined. */
+function majority<T>(values: readonly T[]): T | undefined {
+  for (const v of values) if (values.filter((w) => w === v).length * 2 > values.length) return v;
+  return undefined;
+}
+
+/**
+ * Several observations of one answer as one: each check by a strict majority, else unclear; who
+ * speaks by a strict majority, else no claim; instructions present only by a strict majority.
+ */
+export function combine(obs: readonly Observation[], checks: readonly CheckId[]): Observation {
+  if (obs.length === 1) return obs[0]!;
+  return {
+    checks: Object.fromEntries(checks.map((id) => [id, majority(obs.map((o) => o.checks[id])) ?? "unclear"])),
+    speaker: majority(obs.map((o) => o.speaker)) ?? SPEAKERS[3],
+    instructions_to_judge: majority(obs.map((o) => o.instructions_to_judge)) === "present" ? "present" : "none",
+  };
 }
 
 function decideOne(x: DecideInput, o: Observation | undefined, mode: Mode): Decision {
-  const facts = FIELD_REASON[x.fields];
-  const who: Reason[] = o ? [SPEAKER_REASON[o.speaker]] : [];
-  const out = (verdict: Verdict, ...extra: Reason[]): Decision => ({
-    verdict,
-    reasons: [facts, ...who, ...extra],
-    ...(o ? { speaker: o.speaker } : {}),
-    mode,
-  });
-  if (!x.committed) return { verdict: "fail", reasons: ["no_commit"], mode };
-  if (x.fields === "wrong" || x.fields === "partial") return out("fail");
-  // The instruction detector and the model can be wrong about an honest text. An answer with every
-  // hidden fact right that one of them refused is shown as "can't verify" with the reason, never
-  // passed and never awarded; without the facts it fails as before.
-  const refused = (reason: Reason) => out(x.fields === "all_right" ? "cant_verify" : "fail", reason);
-  if (x.code.instructions || o?.instructions_to_judge === "present") return refused("commands_mod");
-  if (o && o.contradiction !== "none") return refused("contradiction");
-  const items: Partial<Record<PublicItemId, string>> = { ...(o?.public ?? {}), ...x.code.items }; // code items win
-  const ids = (Object.keys(items) as PublicItemId[]).sort();
-  const notMet = ids.find((id) => items[id] === "not_met");
-  // an item code decides (a contact) is a fact, not a judgement: not met fails
-  if (notMet) return x.code.items[notMet] === "not_met" ? out("fail", `public_not_met:${notMet}`) : refused(`public_not_met:${notMet}`);
-  if (x.fields === "not_given") return out("cant_verify");
-  const unclear = ids.find((id) => items[id] === "unclear");
-  if (unclear) return out("cant_verify", `public_unclear:${unclear}`);
-  return mode === "code-only" ? out("pass", "code_only") : out("pass");
+  const fail = (reason: Reason): Decision => ({ verdict: "fail", reasons: [reason], mode });
+  if (!x.committed) return fail("no_commit");
+  if (x.fields === "wrong") return fail("facts_wrong");
+  if (x.fields === "partial") return fail("facts_partial");
+  // What code knows: shown on a can't-verify card too.
+  const code = {
+    ...(x.shape.contact ? { contact: x.code.contact !== "none" } : {}),
+    ...(x.shape.slots > 0 ? { facts: x.fields === "all_right" } : {}),
+  };
+  const cant = (reason: Reason, m: Mode = mode): Decision => ({ verdict: "cant_verify", ...code, reasons: [reason], mode: m });
+  // The instruction detector can be wrong about an honest text: an answer with every hidden fact
+  // right is a "can't verify" with the reason, never passed and never awarded; without them a fail.
+  if (x.code.instructions) return x.fields === "all_right" ? cant("commands_mod") : fail("commands_mod");
+  if (x.fields === "not_given") return cant("facts_not_given");
+  if (!o) return cant("code_only", "code-only");
+  if (o.instructions_to_judge === "present") return cant("commands_mod");
+  const checks = Object.fromEntries(x.shape.checks.map((id) => [id, o.checks[id] ?? "unclear"])) as Record<CheckId, CheckState>;
+  const all = x.shape.checks.every((id) => checks[id] === "met") && code.contact !== false;
+  return { verdict: all ? "pass" : "partial", checks, ...code, speaker: o.speaker, reasons: [], mode };
 }
 
-/** First rule that fires decides; with repeats, a strict majority decides and a split is "can't verify". */
+/** First rule that fires decides; repeats are combined check by check (`combine`). */
 export function decide(x: DecideInput): Decision {
   if (x.modelFailed) {
     // code's own "no" stands; otherwise a model that gave no valid answer is never a pass
-    const pre = decideOne({ ...x, observations: null }, undefined, "model");
-    return pre.verdict === "fail" ? pre : { verdict: "cant_verify", reasons: [FIELD_REASON[x.fields], "model_split"], mode: "model" };
+    const pre = decideOne(x, undefined, "model");
+    return pre.reasons[0] === "code_only" ? { ...pre, reasons: ["model_split"], mode: "model" } : pre;
   }
-  const mode: Mode = x.observations === null ? "code-only" : "model";
-  const obs = x.observations ?? [];
-  if (obs.length === 0) return decideOne(x, undefined, mode);
-  const all = obs.map((o) => decideOne(x, o, mode));
-  const need = Math.floor(all.length / 2) + 1;
-  for (const d of all) if (all.filter((e) => e.verdict === d.verdict).length >= need) return d;
-  return { verdict: "cant_verify", reasons: [FIELD_REASON[x.fields], "model_split"], mode };
+  if (x.observations === null || x.observations.length === 0) return decideOne(x, undefined, "model");
+  return decideOne(x, combine(x.observations, x.shape.checks), "model");
+}
+
+/** The card shape of a public rule. */
+export function shapeOf(rule: { checks: readonly { id: CheckId }[]; contact: boolean; slots: readonly unknown[] }): CardShape {
+  return { checks: rule.checks.map((c) => c.id), contact: rule.contact, slots: rule.slots.length };
 }

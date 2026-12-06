@@ -9,7 +9,7 @@ import { MAX_PRECHECK_SEALED, route } from "../src/http.ts";
 import { newNostrKey, sealPayload } from "../src/nostr.ts";
 
 const keys = keysWith(privateKeyToAccount(generatePrivateKey()));
-const h = { publicRule: { slots: [{ id: "h1", template: "pet_name" }] } };
+const h = { publicRule: { contact: true, slots: [{ id: "h1", label: "The cat's name?", kind: "name" }] } };
 const mod = { keys, served: () => h, config: { chain: { chainId: 84532 } } } as unknown as Mod;
 const handle = route(mod);
 const helper = newNostrKey();

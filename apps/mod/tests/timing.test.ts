@@ -28,6 +28,7 @@ import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "vi
 import type { GuardedGive, Rule } from "../src/api.ts";
 import type { ModChain } from "../src/chain.ts";
 import { coreEngine } from "../src/engine.ts";
+import { publicOf } from "../src/rule.ts";
 import { keysWith } from "../src/keys.ts";
 import { Mod, type Config, type ServedHand } from "../src/main.ts";
 import type { Transport } from "../src/model.ts";
@@ -38,13 +39,13 @@ const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const CHAIN = 84532;
 const MODEL_MS = 400;
 
-/** A model that answers "all met, the person, no contradiction" after MODEL_MS. */
+/** A model that answers "every check met, the person" after MODEL_MS. */
 const slowModel: Transport = {
   name: "slow",
   async chat() {
     await new Promise((r) => setTimeout(r, MODEL_MS));
     return {
-      content: JSON.stringify({ public: {}, speaker: "the_person", contradiction: "none", instructions_to_judge: "none" }),
+      content: JSON.stringify({ checks: { c1: "met" }, speaker: "the_person", instructions_to_judge: "none" }),
       inTokens: 10,
       outTokens: 10,
     };
@@ -68,11 +69,11 @@ describe("timing", () => {
     const config = { mode: "operator", model: "aci", chain: { chainId: CHAIN, rpcs: [], core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0 } as unknown as Config;
     const engine = coreEngine({ transport: slowModel, now: () => 1_000 });
     const mod = new Mod(config, keys, base, {} as Tee, engine);
-    const rule: Rule = { v: 1, question: "Find Aigerim", public: [], slots: [{ id: "h1", template: "pet_name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
+    const rule: Rule = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
     const h: ServedHand = {
       chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
       terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
-      publicRule: { v: 1, question: rule.question, public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: 2_000, autoAward: true },
+      publicRule: publicOf(rule),
       engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
       counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
       links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(), revealTries: 0, nameStands: false, nameTries: 0,

@@ -1,5 +1,5 @@
-// The model behind the veto (READER §7.5, §7.7): Phala ACI (OpenAI-compatible, gpt-oss-120b in a GPU TEE,
-// a signed receipt per answer), Venice E2EE as a fallback. The only network code of the mod core.
+// The model behind the checks (READER §7.5, §7.7): Phala ACI (OpenAI-compatible, gpt-oss-120b in a GPU
+// TEE, a signed receipt per answer), Venice E2EE as a fallback. The only network code of the mod core.
 // Keys come from the caller; nothing here reads or writes a key file.
 import type { Hex } from "viem";
 import type { Card, CardMode, HiddenFields, Rule } from "./api.ts";
@@ -9,8 +9,8 @@ import { assertCardSafe } from "./leak.ts";
 import { isJunk } from "./sieve.ts";
 import { buildMessages, codeFacts, observationSchema, parseObservation, redact, type ChatMessage, type Observation } from "./observe.ts";
 import type { PublicRule } from "./api.ts";
-import { compileSlots, modelItems, publicOf } from "./rule.ts";
-import { decide, needsModel, type DecideInput, type Decision } from "./verdict.ts";
+import { checkIds, compileSlots, publicOf } from "./rule.ts";
+import { decide, needsModel, shapeOf, type CardShape, type DecideInput, type Decision } from "./verdict.ts";
 
 export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean };
 
@@ -24,13 +24,16 @@ export const MODELS = {
 export const PHALA_ACI_URL = "https://inference.phala.com/v1";
 export const VENICE_URL = "https://api.venice.ai/api/v1";
 
+/** The name of the strict schema a call answers in: an observation of one answer, the probe gate of a rule, or suggested checks. */
+export type CallKind = "observation" | "gate" | "suggest";
+
 export type ChatBody = {
   model: string;
   messages: ChatMessage[];
   temperature: 0;
   seed?: number;
   max_tokens: number;
-  response_format: { type: "json_schema"; json_schema: { name: string; strict: true; schema: unknown } };
+  response_format: { type: "json_schema"; json_schema: { name: CallKind; strict: true; schema: unknown } };
   [extra: string]: unknown;
 };
 export type ChatResult = { content: string; inTokens: number; outTokens: number; receipt?: string };
@@ -237,6 +240,18 @@ export class Budget {
     return Math.min(1, 0.05 * rewardUsd);
   }
 
+  /** Whether the day's cap has room for `usd` more, whatever the Hand. */
+  canSpendDay(now: number, usd = CALL_RESERVE_USD): boolean {
+    if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
+    return this.day.total + usd <= this.capAt(now);
+  }
+
+  /** Spent today outside any Hand: the probe gate of a rule. */
+  spendDay(usd: number, now: number): void {
+    if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
+    this.day.total += usd;
+  }
+
   canSpend(handId: string, rewardUsd: number, now: number, usd = CALL_RESERVE_USD): boolean {
     if (now - this.day.start >= 86_400) this.day = { total: 0, start: now };
     const h = this.hand.get(handId);
@@ -259,9 +274,49 @@ export class Budget {
 
 export const REPEATS_FOR_PASS = 2;
 
-/** The model's "no": a veto (instructions, a contradiction, an item it finds not met), not an "unclear". */
-export function isVeto(d: Decision): boolean {
-  return d.verdict !== "pass" && d.reasons.some((r) => r === "commands_mod" || r === "contradiction" || r.startsWith("public_not_met:"));
+/**
+ * One call to the model in one strict schema, counted: what the provider reported at its prices
+ * (`usd`), and what the budget counts (`charge`), each call at least CALL_RESERVE_USD, so a gateway
+ * that says "0 tokens", or fails after taking the request, still runs the budget down.
+ */
+export async function callModel<T>(o: {
+  transport: Transport;
+  model: ModelSpec;
+  kind: CallKind;
+  messages: ChatMessage[];
+  schema: unknown;
+  parse: (content: string) => T | null;
+  seed: number;
+  maxTokens?: number;
+  extra?: Record<string, unknown>;
+}): Promise<{ value: T | ModelError["code"]; usd: number; charge: number; receipt?: string }> {
+  let r: ChatResult;
+  try {
+    r = await o.transport.chat({
+      model: o.model.id,
+      messages: o.messages,
+      temperature: 0,
+      ...(o.model.seed ? { seed: o.seed } : {}),
+      max_tokens: o.maxTokens ?? 4000,
+      response_format: { type: "json_schema", json_schema: { name: o.kind, strict: true, schema: o.schema } },
+      ...o.extra,
+    });
+  } catch (e) {
+    return { value: e instanceof ModelError ? e.code : "E_MODEL_HTTP", usd: 0, charge: CALL_RESERVE_USD };
+  }
+  const usd = r.inTokens * o.model.usdPerIn + r.outTokens * o.model.usdPerOut;
+  return { value: o.parse(r.content) ?? "E_MODEL_OUTPUT", usd, charge: Math.max(usd, CALL_RESERVE_USD), ...(r.receipt ? { receipt: r.receipt } : {}) };
+}
+
+/**
+ * The model's "no" that stands alone between an answer and a pass: every check met but one it
+ * found not met, or every check met with instructions to the judge. It is asked once more.
+ */
+export function isLastNo(d: Decision, shape: CardShape): boolean {
+  if (d.verdict === "cant_verify") return d.reasons[0] === "commands_mod" && d.facts !== false;
+  if (d.verdict !== "partial" || d.contact === false) return false;
+  const states = shape.checks.map((id) => d.checks?.[id]);
+  return states.filter((s) => s === "not_met").length === 1 && states.filter((s) => s === "met").length === shape.checks.length - 1;
 }
 
 export type ModelRun = {
@@ -270,21 +325,18 @@ export type ModelRun = {
   receipts: string[];
   /** What the provider reported, at its prices. */
   usd: number;
-  /**
-   * What the budget counts: each call at least CALL_RESERVE_USD, more when the provider reported
-   * more. A gateway that says "0 tokens", or fails after taking the request, still runs the budget
-   * down to its limit.
-   */
+  /** What the budget counts: each call at least CALL_RESERVE_USD, more when the provider reported more. */
   charge: number;
   calls: number;
   error?: ModelError["code"];
 };
 
 /**
- * Ask the model about one answer whose fields code found right, and decide. The text is redacted
- * here, so no caller can hand the model a hidden value. A "no" (a veto) is asked once more with
- * another seed: only two in a row count, and a lone one is set aside. A "pass" is repeated twice with
- * other seeds and the majority decides; any failure leaves "can't verify", never "pass".
+ * Ask the model about one answer whose hidden facts code found right, and decide. The text is
+ * redacted here, so no caller can hand the model a hidden value. The model's lone "no" on the last
+ * unmet check (or on instructions) is asked once more with another seed: only two in a row count,
+ * and a lone one is set aside. A pass is repeated twice with other seeds and each check is taken by
+ * its majority; any failure leaves "can't verify", never "pass".
  */
 export async function checkWithModel(o: {
   transport: Transport;
@@ -300,7 +352,7 @@ export async function checkWithModel(o: {
   /** Called before each call; false stops (budget). */
   allow?: () => boolean;
 }): Promise<ModelRun> {
-  const ids = modelItems(o.rule).map((i) => i.id);
+  const ids = checkIds(o.rule);
   const messages = buildMessages(o.rule, redact(o.text, o.slots));
   const schema = observationSchema(ids);
   const observations: Observation[] = [];
@@ -312,39 +364,35 @@ export async function checkWithModel(o: {
   const once = async (seed: number): Promise<Observation | ModelError["code"]> => {
     if (o.allow && !o.allow()) return "E_MODEL_BUDGET";
     calls++;
-    charge += CALL_RESERVE_USD;
-    let r: ChatResult;
-    try {
-      r = await o.transport.chat({
-        model: o.model.id,
-        messages,
-        temperature: 0,
-        ...(o.model.seed ? { seed } : {}),
-        max_tokens: o.maxTokens ?? 4000,
-        response_format: { type: "json_schema", json_schema: { name: "observation", strict: true, schema } },
-        ...o.extra,
-      });
-    } catch (e) {
-      return e instanceof ModelError ? e.code : "E_MODEL_HTTP";
-    }
-    const cost = r.inTokens * o.model.usdPerIn + r.outTokens * o.model.usdPerOut;
-    usd += cost;
-    charge += Math.max(0, cost - CALL_RESERVE_USD);
+    const r = await callModel({
+      transport: o.transport,
+      model: o.model,
+      kind: "observation",
+      messages,
+      schema,
+      parse: (content) => parseObservation(content, ids),
+      seed,
+      ...(o.maxTokens !== undefined ? { maxTokens: o.maxTokens } : {}),
+      ...(o.extra ? { extra: o.extra } : {}),
+    });
+    usd += r.usd;
+    charge += r.charge;
     if (r.receipt) receipts.push(r.receipt);
-    return parseObservation(r.content, ids) ?? "E_MODEL_OUTPUT";
+    return r.value;
   };
   let seed = o.seed ?? 7;
   const alone = (ob: Observation) => decide({ ...o.input, observations: [ob] });
+  const done = (counted: Observation[]): ModelRun => ({ decision: decide({ ...o.input, observations: counted }), observations, receipts, usd, charge, calls });
   const first = await once(seed++);
   if (typeof first === "string") return fail(first);
   observations.push(first);
   // the observations the verdict is taken over: all but a lone "no"
   const counted = [first];
-  if (isVeto(alone(first))) {
+  if (isLastNo(alone(first), o.input.shape)) {
     const again = await once(seed++);
     if (typeof again === "string") return fail(again);
     observations.push(again);
-    if (isVeto(alone(again))) return { decision: decide({ ...o.input, observations: [first, again] }), observations, receipts, usd, charge, calls };
+    if (alone(again).verdict !== "pass") return done([first, again]);
     counted.splice(0, 1, again);
   }
   if (alone(counted[0]!).verdict === "pass")
@@ -354,7 +402,7 @@ export async function checkWithModel(o: {
       observations.push(r);
       counted.push(r);
     }
-  return { decision: decide({ ...o.input, observations: counted }), observations, receipts, usd, charge, calls };
+  return done(counted);
 }
 
 // --------------------------------------------------------------------------------- Phala ACI
@@ -388,11 +436,13 @@ export async function aciTransport(apiKey: string, o: { unpinned?: boolean; base
 
 /**
  * One guarded Hand's judging state in RAM: the compiled slots, the wrong-guess ledger, and the model.
- * The service calls `checkAnswer` after Held, in arrival order. `transport` null = code only (MODE=stub).
+ * The service calls `checkAnswer` after Held, in arrival order. `transport` null = code only: every
+ * answer with the facts right is a "can't verify" (MODEL=stub is the stand-in model, stub.ts).
  */
 export class HandMod {
   readonly slots: CompiledSlot[];
   readonly publicRule: PublicRule;
+  readonly shape: CardShape;
   readonly ledger: GuessLedger;
   /** The model's receipt id per answer it checked, by lower-case giveHash: kept off the card, handed out with the reveal. */
   private readonly receipts = new Map<string, string>();
@@ -412,6 +462,7 @@ export class HandMod {
   ) {
     this.slots = compileSlots(o.rule);
     this.publicRule = publicOf(o.rule);
+    this.shape = shapeOf(this.publicRule);
     this.ledger = new GuessLedger(this.slots);
   }
 
@@ -438,8 +489,8 @@ export class HandMod {
     const fields = checkFields(this.slots, a.fields);
     const wrongGuessesBefore = this.ledger.record(fields, a.fields);
     if (isJunk(a.text, a.fields as Record<string, string>)) return { drop: "junk" };
-    const code = codeFacts(this.publicRule, a.text, a.fields);
-    const input = { committed: a.committed ?? true, fields: fields.outcome, code };
+    const code = codeFacts(a.text, a.fields);
+    const input = { committed: a.committed ?? true, fields: fields.outcome, code, shape: this.shape };
     let decision = decide({ ...input, observations: null });
     const { budget, handId, rewardUsd, now, transport } = this.o;
     if (transport && needsModel(input) && budget.canSpend(handId, rewardUsd, now())) {
@@ -462,13 +513,12 @@ export class HandMod {
     const card = makeCard({
       giveHash: a.giveHash,
       decision,
-      contact: code.contact,
       hops: a.hops,
       copies: a.copies,
       wrongGuessesBefore,
       order: a.seq,
     });
-    assertCardSafe(card, { text: a.text, fields: a.fields });
+    assertCardSafe(card, { text: a.text, fields: a.fields }, this.shape);
     return card;
   }
 }

@@ -6,7 +6,8 @@
  * answer here: S7 hidden fields by code, S8 junk, S9 budget, S10 redaction and the model, the
  * verdict, the card and its L4 self-check; then the ranking and the cardsHash.
  *
- * `transport` null is the code-only mode (MODEL=stub, C0); with Phala ACI the model can only veto.
+ * `transport` null is the code-only mode: every answer with the facts right is a "can't verify".
+ * With a model, the model reports each of the raiser's checks.
  */
 import type { Address, Hex } from "viem";
 

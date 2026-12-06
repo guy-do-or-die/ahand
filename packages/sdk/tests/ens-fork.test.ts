@@ -55,7 +55,7 @@ describe.skipIf(!RPC)("line 6 on a Sepolia fork with a spawned name", () => {
     expect(name?.name).toMatch(new RegExp(`^h${NAMED_CHAIN_ID}-${(records.core as Address).slice(2, 10).toLowerCase()}-${handId}\\.mod\\.ahand\\.eth$`));
 
     // The whole check, Base mocked to this Hand, the quote a TEE pass with this C, ENS the fork.
-    const described = describeGuarded({ title: "q", guard: G, k: K, inbox: N, reveal: N, ruleHash: RULE_HASH, rulePublicText: JSON.stringify({ v: 1, question: "q", public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: now + 3600, autoAward: true }), author: K });
+    const described = describeGuarded({ title: "q", guard: G, k: K, inbox: N, reveal: N, ruleHash: RULE_HASH, rulePublicText: JSON.stringify({ v: 2, question: "q", checks: [{ id: "c1", text: "Says how to reach her" }], contact: false, slots: [{ id: "h1", label: "The cat?", kind: "name" }], deadline: now + 3600, autoAward: true }), author: K });
     const base = {
       getBlock: async () => ({ number: 1n, timestamp: BigInt(now) }),
       getCode: async () => `0x363d3d373d3d3d363d73${"11".repeat(20)}5af43d82803e903d91602b57fd5bf3`,

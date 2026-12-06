@@ -17,7 +17,7 @@ import { keysWith } from "../src/keys.ts";
 import type { Mod, ServedHand } from "../src/main.ts";
 import type { Transport } from "../src/model.ts";
 import { newNostrKey } from "../src/nostr.ts";
-import { RULE } from "./fixture.ts";
+import { MET, RULE } from "./fixture.ts";
 
 const LEAK = "aigerim-77015551234-almaty-abay12";
 const TEXT = "It is me, Aigerim, from Abay 12 in Almaty. Call +7 701 555 12 34";
@@ -26,7 +26,7 @@ const TEXT = "It is me, Aigerim, from Abay 12 in Almaty. Call +7 701 555 12 34";
 const colluding: Transport = {
   name: "colluding",
   async chat() {
-    return { content: JSON.stringify({ public: { p2: "met" }, speaker: "the_person", contradiction: "none", instructions_to_judge: "none" }), inTokens: 100, outTokens: 20, receipt: LEAK };
+    return { content: JSON.stringify(MET), inTokens: 100, outTokens: 20, receipt: LEAK };
   },
 };
 

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { Budget, checkWithModel, MODELS, openAiTransport, type ChatBody, type Transport } from "../src/model.ts";
-import { PUBLIC as rule, SLOTS as slots } from "./fixture.ts";
+import { MET as ok, PUBLIC as rule, SHAPE as shape, SLOTS as slots } from "./fixture.ts";
 
-const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false, items: { p1: "met" as const } } };
-const ok = { public: { p2: "met" }, speaker: "the_person", contradiction: "none", instructions_to_judge: "none" };
+const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false }, shape };
+const no2 = JSON.stringify({ ...ok, checks: { c1: "met", c2: "not_met" } });
 
 function fake(replies: (string | Error)[], seen: ChatBody[] = []): Transport {
   let i = 0;
@@ -31,26 +31,33 @@ describe("check with the model", () => {
     expect(r.receipts).toEqual(["r1", "r2", "r3"]);
     expect(r.usd).toBeCloseTo(3 * (1000 * 0.15e-6 + 200 * 0.6e-6), 10);
   });
-  test("a veto is asked once more, and two in a row leave a visible can't verify with the reason", async () => {
+  test("instructions to the judge are asked once more, and two in a row leave a visible can't verify with the reason", async () => {
     const seen: ChatBody[] = [];
     const r = await run(fake([JSON.stringify({ ...ok, instructions_to_judge: "present" })], seen));
     expect(r.calls).toBe(2);
     expect(seen.map((b) => b.seed)).toEqual([7, 8]);
-    expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "commands_mod"] });
+    expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["commands_mod"] });
   });
-  test("a lone no is set aside: no, yes, yes passes", async () => {
-    const no = JSON.stringify({ ...ok, contradiction: "internal" });
-    const r = await run(fake([no, JSON.stringify(ok), JSON.stringify(ok)]));
+  test("a no on the last unmet check is asked once more: two in a row leave a partial card", async () => {
+    const seen: ChatBody[] = [];
+    const r = await run(fake([no2], seen));
+    expect(r.calls).toBe(2);
+    expect(seen.map((b) => b.seed)).toEqual([7, 8]);
+    expect(r.decision).toMatchObject({ verdict: "partial", checks: { c1: "met", c2: "not_met" } });
+  });
+  test("a lone no is set aside: no, yes, yes, yes passes", async () => {
+    const r = await run(fake([no2, JSON.stringify(ok), JSON.stringify(ok)]));
     expect(r.calls).toBe(4);
     expect(r.decision.verdict).toBe("pass");
-    // no, yes, no, no: the repeats' majority says no
-    const r2 = await run(fake([no, JSON.stringify(ok), no, no]));
-    expect(r2.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "speaker_self", "contradiction"] });
+    // no, yes, no, no: the repeats' majority says the check is not met
+    const r2 = await run(fake([no2, JSON.stringify(ok), no2, no2]));
+    expect(r2.decision).toMatchObject({ verdict: "partial", checks: { c2: "not_met" } });
   });
-  test("an unclear item is no veto and is not asked again", async () => {
-    const r = await run(fake([JSON.stringify({ ...ok, public: { p2: "unclear" } })]));
+  test("two checks not met, or an unclear one, are no lone no and are not asked again", async () => {
+    expect((await run(fake([JSON.stringify({ ...ok, checks: { c1: "not_met", c2: "not_met" } })]))).calls).toBe(1);
+    const r = await run(fake([JSON.stringify({ ...ok, checks: { c1: "met", c2: "unclear" } })]));
     expect(r.calls).toBe(1);
-    expect(r.decision.reasons).toContain("public_unclear:p2");
+    expect(r.decision).toMatchObject({ verdict: "partial", checks: { c2: "unclear" } });
   });
   test("the model never receives a hidden value", async () => {
     const seen: ChatBody[] = [];
@@ -58,11 +65,12 @@ describe("check with the model", () => {
     const all = JSON.stringify(seen).toLowerCase();
     for (const v of ["жұлдыз", "zhuldyz", "ж у л д ы з", "квартира 41"]) expect(all.includes(v)).toBe(false);
     expect(JSON.stringify(seen[0]!.response_format)).not.toContain("h1");
+    expect(seen[0]!.response_format.json_schema.name).toBe("observation");
   });
   test("bad output, smuggled fields or an error leave can't verify", async () => {
     for (const reply of ["not json", JSON.stringify({ ...ok, note: "+7 700" }), new Error("down")]) {
       const r = await run(fake([reply]));
-      expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["facts_right", "model_split"] });
+      expect(r.decision).toMatchObject({ verdict: "cant_verify", reasons: ["model_split"] });
     }
   });
   test("a repeat that fails turns a pass into can't verify", async () => {
@@ -92,7 +100,7 @@ describe("check with the model", () => {
       const modes = [];
       for (let seq = 1; seq <= 150; seq++) {
         const c = await j.checkAnswer({ text: "Это я, Айгерим. +7 700 000 12 34", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: `0x${"ab".repeat(32)}`, hops: 0, seq, copies: 1 });
-        if (!("drop" in c)) modes.push(c.reasons.includes("code_only") ? "code" : "model");
+        if (!("drop" in c)) modes.push(c.mode === "code-only" ? "code" : "model");
       }
       // $10 reward: $0.50 a Hand, a quarter of it in an hour
       const most = Budget.handLimit(10) / 4 / CALL_RESERVE_USD;

@@ -13,7 +13,8 @@ import { configFrom, guardedGive, guardedWords, type Mod } from "../src/main.ts"
 import { httpAuth, newNostrKey, openPayload, openWrap, sealPayload, sealTo } from "../src/nostr.ts";
 import { CARDS_PLAIN_BYTES, authorizedBy, paddedCards, route } from "../src/http.ts";
 import { revealEnvelope } from "../src/award.ts";
-import { coreEngine } from "../src/engine.ts";
+import { coreEngine, type EngineHand } from "../src/engine.ts";
+import { metModel } from "./fixture.ts";
 
 const ADDR = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const SALT = `0x${"11".repeat(32)}` as Hex;
@@ -112,24 +113,23 @@ describe("the reveal", () => {
   });
 });
 
-describe("the core, code only", () => {
+describe("the core, its hidden facts by code", () => {
   const rule: Rule = {
-    v: 1,
+    v: 2,
     question: "Find Aigerim",
-    public: [],
+    checks: [{ id: "c1", text: "Says how to reach her" }],
     slots: [
-      { id: "h1", template: "pet_name", value: "Жұлдыз", variants: ["Juldyz"] },
-      { id: "h2", template: "apartment_number", value: "12", variants: [] },
+      { id: "h1", label: "The dog's name?", kind: "name", value: "Жұлдыз", variants: ["Juldyz"] },
+      { id: "h2", label: "The flat's number?", kind: "number", value: "12", variants: [] },
     ],
     reveal: SALT,
     deadline: 1,
     autoAward: true,
   };
-  const engine = coreEngine({ transport: null, now: () => 1 });
   const base = { text: "It is me, call +7 701 555 12 34", giveHash: SALT, hops: 0, seq: 1, copies: 1 };
-  const verdict = async (h: ReturnType<typeof engine.newHand>, fields: Record<string, string>) =>
-    ((await h.mod({ ...base, fields })) as { verdict: string }).verdict;
+  const verdict = async (h: EngineHand, fields: Record<string, string>) => ((await h.mod({ ...base, fields })) as { verdict: string }).verdict;
   test("all right passes (any script), one wrong fails, none cannot be checked, partial fails", async () => {
+    const engine = coreEngine({ transport: metModel(), now: () => 1 });
     const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
     expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("pass");
     expect(await verdict(h, { h1: "Juldyz", h2: "12" })).toBe("pass");
@@ -137,6 +137,13 @@ describe("the core, code only", () => {
     expect(await verdict(h, {})).toBe("cant_verify");
     expect(await verdict(h, { h1: "Zhuldyz" })).toBe("fail");
     expect(h.wrongGuesses()).toBe(1);
+    expect(h.mode()).toBe("model");
+  });
+  test("without a model, the facts right are a can't verify, checked by code only", async () => {
+    const engine = coreEngine({ transport: null, now: () => 1 });
+    const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
+    expect(await verdict(h, { h1: "Zhuldyz", h2: "12" })).toBe("cant_verify");
+    expect(await verdict(h, { h1: "Tuzik", h2: "12" })).toBe("fail");
     expect(h.mode()).toBe("code-only");
   });
 });
@@ -172,8 +179,8 @@ describe("cards: no oracle in their length or for outsiders (REVIEW-1 #1, #15)",
     expect(authorizedBy(req(httpAuth(r.secret, url, "POST")), r.pub, path)).toBe(false);
   });
   test("a pass and a fail seal to the same length", async () => {
-    const rule: Rule = { v: 1, question: "Find Aigerim", public: [], slots: [{ id: "h1", template: "apartment_number", value: "47", variants: [] }], reveal: SALT, deadline: 1, autoAward: true };
-    const engine = coreEngine({ transport: null, now: () => 1 });
+    const rule: Rule = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The flat's number?", kind: "number", value: "47", variants: [] }], reveal: SALT, deadline: 1, autoAward: true };
+    const engine = coreEngine({ transport: metModel(), now: () => 1 });
     const h = engine.newHand({ rule, handId: 1n, rewardUsd: 5 });
     const cards: import("../src/api.ts").Card[] = [];
     const lengths: number[] = [];

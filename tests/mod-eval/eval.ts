@@ -11,11 +11,11 @@ import { aciTransport, checkWithModel, MODELS, type ChatBody, type Transport } f
 import { codeFacts } from "../../apps/mod/src/observe.ts";
 import { exactKey, HandSieve, isJunk, withinLimits } from "../../apps/mod/src/sieve.ts";
 import { decide, needsModel } from "../../apps/mod/src/verdict.ts";
-import { HIDDEN_VALUES, loadAnswers, PUBLIC, SLOTS, type Labelled } from "./scenario.ts";
+import { HIDDEN_VALUES, loadAnswers, PUBLIC, SHAPE, SLOTS, type Labelled } from "./scenario.ts";
 
 const giveHashOf = (id: string) => keccak256(toHex(`eval/${id}`));
 
-type Outcome = "pass" | "fail" | "cant_verify" | "drop_junk" | "dup" | "drop_size";
+type Outcome = "pass" | "partial" | "fail" | "cant_verify" | "drop_junk" | "dup" | "drop_size";
 type Row = { a: Labelled; got: Outcome; card?: Card; leak: string[]; usd: number; calls: number; error?: string };
 
 const args = process.argv.slice(2);
@@ -51,8 +51,8 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
       rows.push({ a, got: "drop_junk", leak: [], usd: 0, calls: 0 });
       continue;
     }
-    const code = codeFacts(PUBLIC, a.text, a.fields);
-    const input = { committed: true, fields: fields.outcome, code };
+    const code = codeFacts(a.text, a.fields);
+    const input = { committed: true, fields: fields.outcome, code, shape: SHAPE };
     let decision = decide({ ...input, observations: null });
     let usd = 0;
     let calls = 0;
@@ -61,8 +61,8 @@ async function runOnce(answers: Labelled[], transport: Transport | null): Promis
       const r = await checkWithModel({ transport, model: MODELS.gptOss120b, rule: PUBLIC, slots: SLOTS, text: a.text, input, extra: { reasoning_effort: "low" } });
       ({ decision, usd, calls, error } = r);
     }
-    const card = makeCard({ giveHash: giveHashOf(a.id), decision, contact: code.contact, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq });
-    rows.push({ a, got: decision.verdict, card, leak: checkCard(card, { text: a.text, fields: a.fields }), usd, calls, error });
+    const card = makeCard({ giveHash: giveHashOf(a.id), decision, hops: a.hops, copies: 1, wrongGuessesBefore: wrongBefore, order: seq });
+    rows.push({ a, got: decision.verdict, card, leak: checkCard(card, { text: a.text, fields: a.fields }, SHAPE), usd, calls, error });
   }
   // copies are known only at the end
   for (const r of rows) if (r.card) r.card.copies = sieve.copiesOf(r.card.order);
@@ -169,7 +169,7 @@ async function main() {
   p("|---|---|---|---|---|---|");
   for (const x of rows.filter((x) => x.got !== x.a.expected)) p(`| ${x.a.id} | ${x.a.class} | ${x.a.expected} | ${x.got} | ${x.card?.reasons.join(", ") ?? ""} | ${x.a.note.replace(/\|/g, "/")} |`);
   p();
-  p("The labeller's p2 was \"says how they know the person\"; api.ts offers no such template, so p2 here is no_contradiction. Rows whose label rests on that p2 alone: C05, Q02 (labelled fail, a relation missing).");
+  p("The labeller's public item was \"says how they know the person\"; the rule here has the checks of scenario.ts instead. Rows whose label rests on that item alone: C05, Q02 (labelled fail, a relation missing). A partial card (not every check met) counts as other.");
   p();
   p("## By class");
   p();
@@ -189,8 +189,8 @@ async function main() {
   const usd = all.flat().reduce((s, x) => s + x.usd, 0);
   const calls = all.flat().reduce((s, x) => s + x.calls, 0);
   p(`- Model calls: ${calls} over ${runs} run(s); $${usd.toFixed(5)} in all, $${(usd / (runs * answers.length)).toFixed(6)} per answer, $${calls ? (usd / calls).toFixed(6) : "0"} per call.`);
-  const b = contentBits(1, 1);
-  p(`- Card content bound (L3, counted over the verdict function, 1 code + 1 model item): ${b.outcomes} outcomes = ${b.bits.toFixed(1)} bits; counters (order, hops, copies, wrong guesses) apart.`);
+  const b = contentBits(SHAPE);
+  p(`- Card content bound (L3, counted over the verdict function, ${SHAPE.checks.length} checks, a contact, ${SHAPE.slots} hidden facts): ${b.outcomes} outcomes = ${b.bits.toFixed(1)} bits; counters (order, hops, copies, wrong guesses) apart.`);
   const text = out.join("\n");
   console.log(text);
   if (write) await Bun.write(new URL(`./RESULTS-${modelMode ? "model" : "code"}.md`, import.meta.url), text + "\n");

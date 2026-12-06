@@ -1,17 +1,19 @@
 import type { Rule } from "../src/api.ts";
 import { compileSlots, publicOf } from "../src/rule.ts";
+import { shapeOf } from "../src/verdict.ts";
 
-/** An invented guarded rule: h1 a pet's name, h2 a flat number; p1 has a contact (code), p2 no contradiction (model). */
+/** An invented guarded rule: two checks, a contact asked, h1 a dog's name, h2 a flat number. */
 export const RULE: Rule = {
-  v: 1,
+  v: 2,
   question: "Ищу Айгерим, соседку по дому на Абая 12 в Алматы. Хочу вернуть ей альбом.",
-  public: [
-    { id: "p1", template: "has_contact" },
-    { id: "p2", template: "no_contradiction" },
+  checks: [
+    { id: "c1", text: "Says how to reach Aigerim or someone close to her" },
+    { id: "c2", text: "Agrees with what the request says about the years on Abay 12" },
   ],
+  contact: true,
   slots: [
-    { id: "h1", template: "pet_name", value: "Жұлдыз", variants: ["Жулдыз", "Zhuldyz", "Juldyz"] },
-    { id: "h2", template: "apartment_number", value: "41", variants: [] },
+    { id: "h1", label: "Как звали их собаку?", kind: "name", value: "Жұлдыз", variants: ["Жулдыз", "Zhuldyz", "Juldyz"] },
+    { id: "h2", label: "Номер их квартиры?", kind: "number", value: "41", variants: [] },
   ],
   reveal: `0x${"11".repeat(32)}`,
   deadline: 1_765_000_000,
@@ -19,4 +21,26 @@ export const RULE: Rule = {
 };
 export const PUBLIC = publicOf(RULE);
 export const SLOTS = compileSlots(RULE);
+export const SHAPE = shapeOf(PUBLIC);
 export const GIVE = `0x${"ab".repeat(32)}` as const;
+/** The model's observation of an answer that meets every check of RULE. */
+export const MET = { checks: { c1: "met", c2: "met" }, speaker: "the_person", instructions_to_judge: "none" } as const;
+
+/**
+ * A model that meets every check it is asked about: who speaks is "named_relation" when the answer
+ * says "sister", the person otherwise; `say` may change any reply. Counts its calls.
+ */
+export function metModel(say: (reply: { checks: Record<string, string>; speaker: string; instructions_to_judge: string }, call: number) => object = (r) => r) {
+  const t = {
+    name: "fake",
+    calls: 0,
+    async chat(body: { messages: { content: string }[]; response_format: { json_schema: { schema: unknown } } }) {
+      const said = body.messages.map((m) => m.content).join("\n");
+      const schema = body.response_format.json_schema.schema as { properties: { checks: { required: string[] } } };
+      const checks = Object.fromEntries(schema.properties.checks.required.map((id) => [id, "met"]));
+      const reply = { checks, speaker: /sister/.test(said) ? "named_relation" : "the_person", instructions_to_judge: "none" };
+      return { content: JSON.stringify(say(reply, t.calls++)), inTokens: 100, outTokens: 20 };
+    },
+  };
+  return t;
+}

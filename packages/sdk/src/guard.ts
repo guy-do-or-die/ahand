@@ -13,10 +13,26 @@ import {
   type PublicClient,
 } from "viem";
 
-import type { HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../../apps/mod/src/api.ts";
+import type { Check, HandBody, HeldBody, PublicRule, Signed, SlotId } from "../../../apps/mod/src/api.ts";
 
 /** The mod's wire types a helper's app reads (apps/mod/src/api.ts). */
-export type { Card, CardsPlain, HandBody, HeldBody, HiddenFields, PublicItem, PublicRule, PublicTemplate, Signed, SlotId, SlotTemplate } from "../../../apps/mod/src/api.ts";
+export type {
+  Card,
+  CardsPlain,
+  Check as GuardCheck,
+  CheckId,
+  CheckState,
+  HandBody,
+  HeldBody,
+  HiddenFields,
+  PublicRule,
+  RulesError,
+  Signed,
+  SlotId,
+  SlotKind,
+  Speaker,
+  Verdict,
+} from "../../../apps/mod/src/api.ts";
 import { readHand } from "./chain.js";
 import { dataHashOf, isDataOf, normalizeText, textValue, type Statement } from "./data.js";
 import { describeHand } from "./describe.js";
@@ -130,15 +146,46 @@ export function isGuarded(opened: Pick<OpenedLink, "hand" | "ofHand">): boolean 
   return !!root?.some((statement) => statement.name === GUARD_STATEMENT.guard);
 }
 
-/** Parses and checks the shape of a public rule's JSON text; throws on anything else. */
+const SLOT_KINDS = ["name", "number", "word"];
+const chars = (text: string) => Array.from(text).length;
+
+/**
+ * Parses and checks the shape of a public rule's JSON text (version 2: the question, one to five
+ * checks of at most 160 characters, whether a contact is asked, none to two hidden facts each with
+ * its label of at most 80 characters and its kind); throws on anything else.
+ */
 export function parsePublicRule(text: string): PublicRule {
   const rule = JSON.parse(text) as PublicRule;
-  if (!rule || rule.v !== 1 || typeof rule.question !== "string") throw new Error("public rule: bad shape");
-  if (!Array.isArray(rule.public) || rule.public.length > 5) throw new Error("public rule: bad public items");
-  if (!Array.isArray(rule.slots) || rule.slots.length < 1 || rule.slots.length > 2) throw new Error("public rule: one or two slots");
-  for (const slot of rule.slots) if (slot.id !== "h1" && slot.id !== "h2") throw new Error("public rule: bad slot id");
+  if (!rule || rule.v !== 2 || typeof rule.question !== "string") throw new Error("public rule: bad shape");
+  if (!Array.isArray(rule.checks) || rule.checks.length < 1 || rule.checks.length > 5) throw new Error("public rule: one to five checks");
+  for (const [i, check] of rule.checks.entries())
+    if (check?.id !== `c${i + 1}` || typeof check.text !== "string" || check.text.trim() === "" || chars(check.text) > 160) throw new Error("public rule: bad check");
+  if (typeof rule.contact !== "boolean") throw new Error("public rule: bad contact");
+  if (!Array.isArray(rule.slots) || rule.slots.length > 2) throw new Error("public rule: at most two hidden facts");
+  for (const [i, slot] of rule.slots.entries()) {
+    if (slot?.id !== `h${i + 1}` || !SLOT_KINDS.includes(slot.kind)) throw new Error("public rule: bad slot");
+    if (typeof slot.label !== "string" || slot.label.trim() === "" || chars(slot.label) > 80) throw new Error("public rule: bad slot label");
+  }
   if (!Number.isSafeInteger(rule.deadline) || typeof rule.autoAward !== "boolean") throw new Error("public rule: bad deadline");
+  if (rule.consent !== undefined && rule.consent !== true) throw new Error("public rule: bad consent");
   return rule;
+}
+
+/** The most a card may disclose about one answer, in bits: the mod refuses a rule over it. */
+export const DISCLOSURE_CAP_BITS = 14;
+
+/**
+ * The bound, in bits, on what one card can tell the raiser about an answer before payment: each
+ * check met, not met or unclear, who speaks (four ways), a contact found or not (when the rule
+ * asks one), the hidden facts right or not (when it has them), the person's consent (three ways,
+ * when it names one), and a handful of fail and can't-verify reasons. Counters (order, hops,
+ * copies, wrong guesses before it) come from the sender, not the answer's content, and are apart.
+ * The mod counts the exact number by enumerating its verdict function (apps/mod/src/leak.ts
+ * `contentBits`) and holds it under this.
+ */
+export function disclosureBits(rule: Pick<PublicRule, "checks" | "contact" | "slots" | "consent">): number {
+  const vectors = 3 ** rule.checks.length * 4 + 8;
+  return Math.log2(vectors * (rule.contact ? 2 : 1) * (rule.slots.length > 0 ? 2 : 1) * (rule.consent ? 3 : 1));
 }
 
 /**
@@ -207,18 +254,19 @@ export function slotValue(typed: string): string {
 }
 
 /**
- * Every field a card can carry, in the order the helper's line lists them (§7.6): the verdict and
- * why, who speaks, the contact and its kind, a contradiction or commands to the mod, which
- * public item is not met, hops, order of arrival, copies and wrong guesses before it, code or
- * model. The public items are the rule's own. Nothing outside this list reaches the asker before payment.
+ * Every field a card can carry, in the order the helper's line lists them (§7.6): the verdict,
+ * each of the rule's checks met, not met or unclear, whether a contact was found (when the rule
+ * asks), whether the hidden facts were right (when it has them), who speaks, commands to the mod,
+ * hops, order of arrival, copies and wrong guesses before it, code or model. The checks are the
+ * rule's own. Nothing outside this list reaches the raiser before payment.
  */
 export type CardField =
   | "verdict"
-  | "speaker"
+  | { check: Check }
   | "contact"
-  | "contradiction"
+  | "facts"
+  | "speaker"
   | "commands"
-  | { publicItem: PublicRule["public"][number] }
   | "hops"
   | "order"
   | "copies"
@@ -226,7 +274,19 @@ export type CardField =
   | "mode";
 
 export function cardFields(rule: PublicRule): CardField[] {
-  return ["verdict", "speaker", "contact", "contradiction", "commands", ...rule.public.map((item) => ({ publicItem: item })), "hops", "order", "copies", "wrongGuesses", "mode"];
+  return [
+    "verdict",
+    ...rule.checks.map((check) => ({ check })),
+    ...(rule.contact ? (["contact"] as const) : []),
+    ...(rule.slots.length > 0 ? (["facts"] as const) : []),
+    "speaker",
+    "commands",
+    "hops",
+    "order",
+    "copies",
+    "wrongGuesses",
+    "mode",
+  ];
 }
 
 /** The slots a helper fills, in order. */
@@ -587,9 +647,20 @@ export async function checkSealTarget(input: SealCheckInput): Promise<SealCheck>
     set(5, { state: "pass", facts });
   }
 
-  // 7. What the asker will learn: the public rule's card fields, shown before the button.
+  // 7. What the raiser will learn: the public rule's card fields, shown before the button: how many
+  // checks, whether a contact and hidden facts count, and the bound in bits on what a card tells.
   const fields = cardFields(said.rulePublic);
-  set(7, { state: "pass", facts: { publicItems: String(said.rulePublic.public.length), slots: slotsOf(said.rulePublic).join(",") } });
+  const bits = disclosureBits(said.rulePublic);
+  if (bits > DISCLOSURE_CAP_BITS) return fail(7, "discloses-too-much", { bits: bits.toFixed(1) }), stop();
+  set(7, {
+    state: "pass",
+    facts: {
+      checks: String(said.rulePublic.checks.length),
+      contact: said.rulePublic.contact ? "asked" : "not asked",
+      slots: slotsOf(said.rulePublic).join(","),
+      bits: bits.toFixed(1),
+    },
+  });
 
   // 8. Sealing is the next step's: ready.
   set(8, { state: "wait", why: "ready", facts: { inbox: n } });

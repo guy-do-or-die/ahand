@@ -29,6 +29,7 @@ import type { GuardedGive, Rule } from "../src/api.ts";
 import { settle } from "../src/award.ts";
 import type { ModChain } from "../src/chain.ts";
 import { coreEngine } from "../src/engine.ts";
+import { publicOf } from "../src/rule.ts";
 import { keysWith } from "../src/keys.ts";
 import { LIMITS, Mod, type Config, type ServedHand } from "../src/main.ts";
 import { sealTo } from "../src/nostr.ts";
@@ -54,11 +55,11 @@ async function stand() {
   const config = { mode: "operator", model: "stub", chain: { chainId: CHAIN, rpcs: [], core: CORE, factory: CORE, usdc: CORE }, relays: [], port: 0, revealAfter: "safe" } as unknown as Config;
   const engine = coreEngine({ transport: null, now: () => 1_000 });
   const mod = new Mod(config, keys, chain as unknown as ModChain, {} as Tee, engine);
-  const rule: Rule = { v: 1, question: "Find Aigerim", public: [], slots: [{ id: "h1", template: "pet_name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
+  const rule: Rule = { v: 2, question: "Find Aigerim", checks: [{ id: "c1", text: "Says how to reach her" }], slots: [{ id: "h1", label: "The cat's name?", kind: "name", value: "Barsik", variants: [] }], reveal: keys.n, deadline: 2_000, autoAward: true };
   const h: ServedHand = {
     chainId: CHAIN, handId: 7n, guard, owner: privateKeyToAddress(generatePrivateKey()),
     terms: { mod: keys.k.address, deadline: 2_000, autoAward: true, ruleHash: zeroHash }, expiry: 99_999, hand, rule,
-    publicRule: { v: 1, question: rule.question, public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: 2_000, autoAward: true },
+    publicRule: publicOf(rule),
     engine: engine.newHand({ rule, handId: 7n, rewardUsd: 5 }),
     counts: { received: 0, dropped: { size: 0, route: 0, commit: 0, dup: 0, late: 0, junk: 0 } },
     links: new Set(), exact: new Map(), copies: new Map(), seq: 0, answers: new Map(), cards: [], published: new Set(), erased: false, judging: Promise.resolve(), revealTries: 0, nameStands: false, nameTries: 0,

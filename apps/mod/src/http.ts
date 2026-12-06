@@ -300,8 +300,9 @@ async function precheck(mod: Mod, req: Request): Promise<Response> {
     // a code point is at most two UTF-16 units: a longer string is over the limit without counting
     else if (v.length > 2 * LIMITS.fieldChars || [...v].length > LIMITS.fieldChars) problems.push("field_too_long");
   }
-  // A text over the limit is refused as it is; the pattern runs only on one that could be sent.
-  if (!tooLong && !/\+?\d[\d\s().-]{6,}\d|[^\s@]+@[^\s@]+\.[a-z]{2,}|(^|\s)@[a-z0-9_.]{2,}/i.test(text)) problems.push("no_contact");
+  // A text over the limit is refused as it is; the pattern runs only on one that could be sent, and
+  // only when the rule asks a contact.
+  if (!tooLong && h.publicRule.contact && !/\+?\d[\d\s().-]{6,}\d|[^\s@]+@[^\s@]+\.[a-z]{2,}|(^|\s)@[a-z0-9_.]{2,}/i.test(text)) problems.push("no_contact");
   const out: PrecheckBody = { chainId: r.chainId, handId: r.handId, problems: [...new Set(problems)] };
   return ok(mod, req, out);
 }

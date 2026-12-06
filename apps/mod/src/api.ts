@@ -138,30 +138,38 @@ export interface AttestBody {
 // The rule (POST /v1/rules)
 // ---------------------------------------------------------------------------------------------
 
-/** A public item's id in the rule, in order: at most five. */
-export type PublicItemId = "p1" | "p2" | "p3" | "p4" | "p5";
-/** A hidden slot's id: one or two; the helper's field for it is written `[h1] value`. */
+/** A check's id in the rule, in order: one to five. */
+export type CheckId = "c1" | "c2" | "c3" | "c4" | "c5";
+/** A hidden slot's id: none, one or two; the helper's field for it is written `[h1] value`. */
 export type SlotId = "h1" | "h2";
+/** Where a rule can be refused: the question, a check or a hidden fact's label. */
+export type RuleItem = "question" | CheckId | SlotId;
 
-/** Public items come from templates about form and origin only, never about unknown content (L2). */
-export const PUBLIC_TEMPLATES = ["has_contact", "first_person", "no_contradiction"] as const;
-export type PublicTemplate = (typeof PUBLIC_TEMPLATES)[number];
-
-/** Hidden slots come from templates about shared knowledge only; never contact, place or the goal of the search (A5). */
-export const SLOT_TEMPLATES = ["pet_name", "apartment_number", "shared_name"] as const;
-export type SlotTemplate = (typeof SLOT_TEMPLATES)[number];
-
-export interface PublicItem {
-  id: PublicItemId;
-  template: PublicTemplate;
+/**
+ * A check the raiser writes (or takes from POST /v1/suggest): one sentence, up to 160 characters,
+ * about whether an answer is useful for the request. Public: the helper reads it before answering,
+ * the model reads it for every answer, and the raiser learns only met, not met or unclear.
+ */
+export interface Check {
+  id: CheckId;
+  text: string;
 }
+
+/**
+ * How code compares a hidden fact's value: "name" and "word" folded across scripts (Cyrillic and
+ * Kazakh to Latin, case, marks, spaces and punctuation gone), "number" by its digits.
+ */
+export const SLOT_KINDS = ["name", "number", "word"] as const;
+export type SlotKind = (typeof SLOT_KINDS)[number];
 
 export interface HiddenSlot {
   id: SlotId;
-  template: SlotTemplate;
+  /** The raiser's own question, public, up to 80 characters: "What was the dog called?". */
+  label: string;
+  kind: SlotKind;
   /** The one right value, up to 32 characters. Never leaves the enclave. */
   value: string;
-  /** Other spellings the asker accepts (the script fold does not catch every one). */
+  /** Other spellings the raiser accepts (the script fold does not catch every one). */
   variants: string[];
 }
 
@@ -171,17 +179,21 @@ export interface HiddenSlot {
  * JSON is needed. The salt is there because a dog's name has little entropy.
  */
 export interface Rule {
-  v: 1;
+  v: 2;
   question: string;
-  public: PublicItem[];
+  /** One to five checks, ids c1… in order. */
+  checks: Check[];
+  /** Code checks that the answer gives a way to reach someone (a phone, an email, a handle). */
+  contact?: boolean;
+  /** None, one or two hidden facts, ids h1… in order: the control question. */
   slots: HiddenSlot[];
-  /** R, x-only: the asker's reveal key, also the `reveal.n1` statement. */
+  /** R, x-only: the raiser's reveal key, also the `reveal.n1` statement. */
   reveal: Hex;
   /** `terms.deadline`, unix seconds. */
   deadline: number;
   autoAward: boolean;
   /**
-   * Step C5a: the person the rule seeks, by ENS name, as the asker's client read it on Ethereum
+   * Step C5a: the person the rule seeks, by ENS name, as the raiser's client read it on Ethereum
    * mainnet at the raise (@ahand/sdk ensname.ts). Hidden like the slots: only that some person is
    * named shows, in PublicRule.consent.
    */
@@ -201,14 +213,16 @@ export interface RulePerson {
 
 /**
  * Everything the model reads except the hidden values: the rule with each slot's value and
- * variants removed. Its JSON text is the `rule.public` statement's text (value = the SDK's
- * `textValue` of it) and is shown to the helper before sending.
+ * variants removed, `contact` always present. Its JSON text, keys in this order, is the
+ * `rule.public` statement's text (value = the SDK's `textValue` of it) and is shown to the
+ * helper before sending.
  */
 export interface PublicRule {
-  v: 1;
+  v: 2;
   question: string;
-  public: PublicItem[];
-  slots: { id: SlotId; template: SlotTemplate }[];
+  checks: Check[];
+  contact: boolean;
+  slots: { id: SlotId; label: string; kind: SlotKind }[];
   deadline: number;
   autoAward: boolean;
   /** Step C5a: the rule names a person, whose signed consent counts. Absent otherwise. */
@@ -239,10 +253,12 @@ export type RulesError =
   | "public-mismatch"
   | "data-hash"
   | "inbox"
-  | "instruction"
-  | "slot-template"
-  /** The question carries a hidden slot's value (or an accepted spelling of it): it would be public and reach the model. */
-  | "hidden-in-question";
+  /** Not a version 2 rule: ids, counts, lengths or kinds out of their limits. */
+  | "rule-shape"
+  /** The item addresses the mod or the model. */
+  | `instruction:${RuleItem}`
+  /** The item carries a hidden value (or an accepted spelling of it): it would be public and reach the model. */
+  | `hidden-in:${RuleItem}`;
 
 export type RulesBody = HandScoped & ({ ok: true } | { ok: false; error: RulesError });
 
@@ -305,47 +321,62 @@ export interface HandBody extends HandScoped {
 // Cards (only the asker reads them: sealed to R)
 // ---------------------------------------------------------------------------------------------
 
-export type Verdict = "pass" | "fail" | "cant_verify";
-export type Contact = "phone" | "email" | "handle" | "none";
-/** "code-only": the hidden fields by code alone (stub, or the day's model budget is spent). */
+/**
+ * pass         every check met, the contact if the rule asks one, every hidden fact right
+ * partial      checked, every hidden fact right, but not all of the rest: shown, never awarded
+ * fail         no commitment, a hidden fact wrong or half given, or instructions to the mod without
+ *              the facts: counted only
+ * cant_verify  the model was not asked or gave no answer, the facts were not given, or the answer
+ *              instructs the mod with the facts right: shown with its reason, never awarded
+ */
+export type Verdict = "pass" | "partial" | "fail" | "cant_verify";
+/** A check's result on a card. */
+export type CheckState = "met" | "not_met" | "unclear";
+/** Who the writer says they are: the person sought, someone who names their relation, a source not named, or no claim to know them. */
+export type Speaker = "the_person" | "named_relation" | "unnamed_source" | "no_claim";
+/** "code-only": no model answered for this card (the day's model budget is spent, or no model at all). */
 export type CardMode = "code-only" | "model";
 /** Step C5a only: whether the person the rule names by ENS name signed the consent. */
 export type Consent = "match" | "mismatch" | "none";
 
 /**
- * A card's reasons: codes into the phrase table, the only source of a card's words. Nothing in
- * a reason comes from the answer's text.
+ * Why a card is a fail or a can't verify: codes into the phrase table, the only source of a
+ * card's words. Nothing in a reason comes from the answer's text. A pass or a partial card has none.
  */
 export type Reason =
-  | "facts_right"
-  | "facts_wrong"
-  | "facts_not_given"
-  | "facts_partial"
   | "no_commit"
-  | "speaker_self"
-  | "speaker_relation"
-  | "speaker_unnamed"
-  | "speaker_none"
+  | "facts_wrong"
+  | "facts_partial"
+  | "facts_not_given"
   | "commands_mod"
-  | "contradiction"
-  | `public_not_met:${PublicItemId}`
-  | `public_unclear:${PublicItemId}`
   | "model_split"
   | "code_only";
 
-/** One card: a function of the model's enums, the code's field results and counters (L1). No country code of a phone. */
+/**
+ * One card: a fixed vector of results, a function of the model's enums, the code's results and
+ * counters (L1). What it can disclose is bounded and counted (leak.ts): each check three states,
+ * the contact two, the facts two, who speaks four. No text, no kind of contact, no country code.
+ */
 export interface Card {
-  /** The Give it checks: what the asker's Pick names. */
+  /** The Give it checks: what the raiser's Pick names. */
   giveHash: Hex;
   verdict: Verdict;
+  /** Every check of the rule by id, on a pass or partial card only. */
+  checks?: Partial<Record<CheckId, CheckState>>;
+  /** The rule asks a contact: whether code found one. Absent when it does not ask. */
+  contact?: boolean;
+  /** The rule has hidden facts: whether every one is right. Absent when it has none. */
+  facts?: boolean;
+  /** Who speaks, on a pass or partial card only. */
+  speaker?: Speaker;
+  /** One reason on a fail or can't verify card, none on a pass or partial one. */
   reasons: Reason[];
-  contact: Contact;
   consent?: Consent;
   /** Passers on its route. */
   hops: number;
   /** Exact duplicates folded into it. */
   copies: number;
-  /** Answers with a hidden slot wrong that arrived before it. */
+  /** Answers with a hidden fact wrong that arrived before it. */
   wrongGuessesBefore: number;
   /** Its place in the order of arrival (1 = first). */
   order: number;
@@ -353,18 +384,18 @@ export interface Card {
 }
 
 /**
- * What CardsBody.sealed opens to. `cards` are the top three, best first. `cardsHash` =
+ * What CardsBody.sealed opens to. `cards` are the top three pass or partial cards, best first. `cardsHash` =
  * keccak256 of the UTF-8 of `JSON.stringify(cards)` with each card's keys in the order of the
  * `Card` type. The asker signs the cardsHash given here; the mod accepts any cardsHash it
  * ever published for the Hand, so a page need not re-hash.
  */
 export interface CardsPlain {
   cards: Card[];
-  /** "N more did not pass". */
+  /** "N more did not pass": the fail cards. */
   failed: number;
   /** "M cannot be checked": shown as a count with "show all". */
   cantVerify: number;
-  /** Answers with a hidden slot wrong so far. */
+  /** Answers with a hidden fact wrong so far. */
   wrongGuesses: number;
   cardsHash: Hex;
   mode: CardMode;
@@ -417,9 +448,9 @@ export type PickRefusal = "unknown-cards" | "bad-sig" | "unknown-give";
 export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal });
 
 /**
- * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest pass, J_id sends
- * `G.award`. "no-auto-award": the Hand has no autoAward, or five or more wrong answers came before
- * the earliest pass.
+ * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest pass (every
+ * check met), never a partial or can't verify card; J_id sends `G.award`. "no-auto-award": the Hand
+ * has no autoAward, or five or more wrong answers came before the earliest pass.
  */
 export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name";
 export type AwardBody = HandScoped &

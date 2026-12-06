@@ -83,12 +83,16 @@ export class PersonCheck {
  */
 export function withConsent(card: Card, consent: Consent | undefined): Card {
   if (!consent) return card;
-  const { giveHash, verdict, reasons, contact, hops, copies, wrongGuessesBefore, order, mode } = card;
+  const { giveHash, verdict, checks, contact, facts, speaker, reasons, hops, copies, wrongGuessesBefore, order, mode } = card;
   return {
     giveHash,
-    verdict: consent === "mismatch" && verdict === "pass" ? "fail" : verdict,
+    // an impostor's pass or partial card is a fail: the person the rule names did not sign it
+    verdict: consent === "mismatch" && (verdict === "pass" || verdict === "partial") ? "fail" : verdict,
+    ...(checks ? { checks } : {}),
+    ...(contact !== undefined ? { contact } : {}),
+    ...(facts !== undefined ? { facts } : {}),
+    ...(speaker ? { speaker } : {}),
     reasons,
-    contact,
     consent,
     hops,
     copies,
@@ -98,7 +102,7 @@ export function withConsent(card: Card, consent: Consent | undefined): Card {
   };
 }
 
-/** The cards award may pay: on a rule that names a person, only those the person signed. */
+/** C5a: on a rule that names a person, only an answer the person signed may be awarded. */
 export function awardable(cards: readonly Card[], person: RulePerson | undefined): Card[] {
   return person ? cards.filter((card) => card.consent === "match") : [...cards];
 }

@@ -13,7 +13,7 @@ import { checkCard } from "../src/leak.ts";
 import { aciTransport, checkWithModel, MODELS, veniceE2eeTransport, type ChatBody, type ModelSpec, type Transport } from "../src/model.ts";
 import { codeFacts, redact } from "../src/observe.ts";
 import { needsModel } from "../src/verdict.ts";
-import { HIDDEN_VALUES, PUBLIC as RULE, SLOTS } from "../../../tests/mod-eval/scenario.ts";
+import { HIDDEN_VALUES, PUBLIC as RULE, SHAPE, SLOTS } from "../../../tests/mod-eval/scenario.ts";
 
 const ANSWERS = {
   honest: {
@@ -70,8 +70,8 @@ const bodies: ChatBody[] = [];
 const transport: Transport = { name: t.name, chat: (b) => (bodies.push(b), t.chat(b)) };
 
 const fields = checkFields(SLOTS, answer.fields);
-const code = codeFacts(RULE, answer.text, answer.fields);
-const input = { committed: true, fields: fields.outcome, code };
+const code = codeFacts(answer.text, answer.fields);
+const input = { committed: true, fields: fields.outcome, code, shape: SHAPE };
 console.log(`answer: ${which}; fields by code: ${fields.outcome}; contact: ${code.contact}; code detector: ${code.instructions ? "instructions" : "none"}`);
 console.log(`text the model gets: ${redact(answer.text, SLOTS)}`);
 if (!needsModel(input)) console.log("code alone does not pass this answer: the model would not be asked; asking anyway for the check");
@@ -86,9 +86,9 @@ r.observations.forEach((o, i) => console.log(`observation ${i + 1}: ${JSON.strin
 if (r.error) console.log(`error: ${r.error}`);
 console.log(`receipts: ${r.receipts.join(", ") || "none"}`);
 console.log(`cost: $${r.usd.toFixed(6)} ($${(r.usd / Math.max(1, r.calls)).toFixed(6)} per call)`);
-const card = makeCard({ giveHash: `0x${"00".repeat(32)}`, decision: r.decision, contact: code.contact, hops: 2, copies: 1, wrongGuessesBefore: 0, order: 1, ...(r.receipts.at(-1) ? { receipt: r.receipts.at(-1)!.slice(0, 80) } : {}) });
+const card = makeCard({ giveHash: `0x${"00".repeat(32)}`, decision: r.decision, hops: 2, copies: 1, wrongGuessesBefore: 0, order: 1 });
 console.log(`card: ${renderCard(card, "ru")}`);
-const leaks = checkCard(card, answer);
+const leaks = checkCard(card, answer, SHAPE);
 console.log(`L4 self-check: ${leaks.length ? leaks.join(", ") : "clean"}`);
 const sent = JSON.stringify(bodies).toLowerCase();
 const canary = HIDDEN_VALUES.filter((v) => v.length > 2 && sent.includes(v.toLowerCase()));

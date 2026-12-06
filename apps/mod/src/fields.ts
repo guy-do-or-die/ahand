@@ -1,8 +1,9 @@
 // S7: hidden facts are separate one-value fields, checked by code (READER §7.4, §12 decision 2 = A).
 // The model never sees a hidden value and never decides a field.
+import type { SlotKind } from "./api.ts";
 import { fold, LIMITS } from "./sieve.ts";
 
-export type SlotKind = "name" | "number";
+export type { SlotKind };
 export type FieldState = "all_right" | "wrong" | "not_given";
 /** All slots right, any wrong, some right and the rest empty (H3: a fail), or none given. */
 export type FieldsOutcome = "all_right" | "wrong" | "partial" | "not_given";
@@ -10,10 +11,14 @@ export type FieldsOutcome = "all_right" | "wrong" | "partial" | "not_given";
 /** A slot as the enclave holds it: only compact folded forms of the accepted spellings. */
 export type CompiledSlot = { id: string; kind: SlotKind; accept: ReadonlySet<string> };
 
-/** One comparable form: folded, spaces and hyphens gone; a number keeps its digits without leading zeros. */
+/**
+ * One comparable form: folded (NFKC, case, marks, Cyrillic and Kazakh to Latin), spaces and
+ * punctuation gone; a number keeps its digits without leading zeros. A word compares as a name
+ * does: the kind tells the helper what is asked, not how to spell it.
+ */
 export function compact(kind: SlotKind, raw: string): string {
   const f = fold(raw).replace(/ /g, "");
-  if (kind === "name") return f;
+  if (kind !== "number") return f;
   // "№41", "кв. 41", "kv41", "041" -> "41"; "41a" stays "41a"
   const m = /^[a-z]*?0*(\d+[a-z]?)$/.exec(f);
   return m ? m[1]! : f;

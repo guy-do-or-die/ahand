@@ -28,6 +28,9 @@ import {
   ruleHashOf,
   slotValue,
   cardFields,
+  disclosureBits,
+  DISCLOSURE_CAP_BITS,
+  parsePublicRule,
   type GuardEns,
   type HandNameRecords,
   type ModRecords,
@@ -53,10 +56,21 @@ const NOW = 1_800_000_000;
 const DEADLINE = NOW + 3600;
 const EXPIRY = DEADLINE + 7 * 3600;
 
-const RULE: PublicRule = { v: 1, question: "Where is my school friend Zhuldyz?", public: [{ id: "p1", template: "has_contact" }], slots: [{ id: "h1", template: "pet_name" }], deadline: DEADLINE, autoAward: true };
+const RULE: PublicRule = {
+  v: 2,
+  question: "Where is my school friend Zhuldyz?",
+  checks: [
+    { id: "c1", text: "Says how to reach Zhuldyz or someone close to her" },
+    { id: "c2", text: "Names the city she lives in now or says it is unknown" },
+  ],
+  contact: true,
+  slots: [{ id: "h1", label: "What was our cat called?", kind: "name" }],
+  deadline: DEADLINE,
+  autoAward: true,
+};
 const RULE_TEXT = JSON.stringify(RULE);
 const RULE_SALT: Hex = `0x${"aa".repeat(32)}`;
-const RULE_HASH = ruleHashOf(RULE_SALT, JSON.stringify({ ...RULE, slots: [{ id: "h1", template: "pet_name", value: "Barsik", variants: [] }] }));
+const RULE_HASH = ruleHashOf(RULE_SALT, JSON.stringify({ ...RULE, slots: [{ ...RULE.slots[0], value: "Barsik", variants: [] }] }));
 
 const described = describeGuarded({ title: "Where is Zhuldyz?", guard: GUARD, k: K.address, inbox: N, reveal: R, ruleHash: RULE_HASH, rulePublicText: RULE_TEXT, author: OWNER.address });
 
@@ -100,8 +114,36 @@ describe("a guarded Hand's description", () => {
     expect(readGuardDescription({ ...opened, ofHand: { ...opened.ofHand, texts: opened.ofHand.texts.slice(0, 1) } })).toEqual({ missing: "rule.public" });
   });
 
-  test("the card's fields name every public item of the rule", () => {
-    expect(cardFields(RULE)).toEqual(["verdict", "speaker", "contact", "contradiction", "commands", { publicItem: RULE.public[0] }, "hops", "order", "copies", "wrongGuesses", "mode"]);
+  test("the card's fields name every check of the rule, the contact and the facts when it has them", () => {
+    expect(cardFields(RULE)).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "contact", "facts", "speaker", "commands", "hops", "order", "copies", "wrongGuesses", "mode"]);
+    expect(cardFields({ ...RULE, contact: false, slots: [] })).toEqual(["verdict", { check: RULE.checks[0] }, { check: RULE.checks[1] }, "speaker", "commands", "hops", "order", "copies", "wrongGuesses", "mode"]);
+  });
+});
+
+describe("a public rule, version 2", () => {
+  test("is parsed with its checks, its contact and its labels", () => {
+    expect(parsePublicRule(RULE_TEXT)).toEqual(RULE);
+    expect(parsePublicRule(JSON.stringify({ ...RULE, slots: [] })).slots).toEqual([]);
+    expect(parsePublicRule(JSON.stringify({ ...RULE, consent: true })).consent).toBe(true);
+  });
+  test.each([
+    ["the template rule", { v: 1, question: "q", public: [], slots: [{ id: "h1", template: "pet_name" }], deadline: DEADLINE, autoAward: true }],
+    ["no check", { ...RULE, checks: [] }],
+    ["six checks", { ...RULE, checks: Array.from({ length: 6 }, (_, i) => ({ id: `c${i + 1}`, text: "x" })) }],
+    ["a check out of order", { ...RULE, checks: [{ id: "c2", text: "x" }] }],
+    ["a check over 160 characters", { ...RULE, checks: [{ id: "c1", text: "x".repeat(161) }] }],
+    ["no contact field", { ...RULE, contact: undefined }],
+    ["three hidden facts", { ...RULE, slots: [1, 2, 3].map((i) => ({ id: `h${i}`, label: "x", kind: "name" })) }],
+    ["an unknown kind", { ...RULE, slots: [{ id: "h1", label: "x", kind: "pet_name" }] }],
+    ["a label over 80 characters", { ...RULE, slots: [{ id: "h1", label: "x".repeat(81), kind: "word" }] }],
+  ])("refuses %s", (_, rule) => {
+    expect(() => parsePublicRule(JSON.stringify(rule))).toThrow(/public rule/);
+  });
+  test("the bound in bits on what a card tells: each check three ways, who speaks four, the contact and the facts two", () => {
+    expect(disclosureBits(RULE)).toBeCloseTo(Math.log2((9 * 4 + 8) * 2 * 2), 10);
+    expect(disclosureBits({ ...RULE, checks: [RULE.checks[0]!], contact: false, slots: [] })).toBeCloseTo(Math.log2(20), 10);
+    const five = Array.from({ length: 5 }, (_, i) => ({ id: `c${i + 1}` as "c1", text: "x" }));
+    expect(disclosureBits({ checks: five, contact: true, slots: RULE.slots, consent: true })).toBeLessThanOrEqual(DISCLOSURE_CAP_BITS);
   });
 });
 
@@ -239,8 +281,11 @@ describe("checkSealTarget", () => {
     const result = await checkSealTarget(inputOf(world()));
     expect(states(result.lines)).toBe("pass pass operator pass pass wait pass wait");
     expect(result.ok).toBe(true);
-    expect(result.target).toMatchObject({ guard: GUARD, k: K.address, inbox: N, endpoint: "https://mod.example", slots: ["h1"], deadline: DEADLINE });
+    expect(result.target).toMatchObject({ guard: GUARD, k: K.address, inbox: N, endpoint: "https://mod.example", slots: ["h1"], deadline: DEADLINE, rule: RULE });
     expect(result.lines[5].why).toBe("waiting-name");
+    // line 7: what the raiser learns, the number of checks and the bound in bits
+    expect(result.lines[6]).toMatchObject({ name: "learns", state: "pass", facts: { checks: "2", contact: "asked", slots: "h1", bits: disclosureBits(RULE).toFixed(1) } });
+    expect(result.target?.cardFields.filter((f) => typeof f === "object")).toEqual(RULE.checks.map((check) => ({ check })));
   });
 
   test("off a stand, the operator's machine is a red line 3 and nothing after it runs", async () => {

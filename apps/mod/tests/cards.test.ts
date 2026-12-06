@@ -1,60 +1,107 @@
 import { describe, expect, test } from "bun:test";
-import { cardsHash, cardsPlain, makeCard, renderCard, type Card } from "../src/cards.ts";
+import { disclosureBits, DISCLOSURE_CAP_BITS } from "@ahand/sdk";
+import { cardsHash, cardsPlain, firstPass, makeCard, renderCard, type Card } from "../src/cards.ts";
 import { assertCardSafe, checkCard, contentBits } from "../src/leak.ts";
 import { rankCards } from "../src/rank.ts";
-import type { Decision } from "../src/verdict.ts";
-import { GIVE } from "./fixture.ts";
+import type { CardShape, Decision } from "../src/verdict.ts";
+import { GIVE, SHAPE } from "./fixture.ts";
 
-const dec = (verdict: Decision["verdict"], reasons: Decision["reasons"], mode: Decision["mode"] = "model"): Decision => ({ verdict, reasons, mode });
-const card = (order: number, d: Decision, contact: Card["contact"] = "phone"): Card =>
-  makeCard({ giveHash: GIVE, decision: d, contact, hops: 2, copies: 1, wrongGuessesBefore: 0, order });
+type Over = Partial<Omit<Decision, "verdict">>;
+const vec = (c1: string, c2: string) => ({ c1, c2 }) as Decision["checks"];
+const pass = (over: Over = {}): Decision => ({ verdict: "pass", checks: vec("met", "met"), contact: true, facts: true, speaker: "the_person", reasons: [], mode: "model", ...over });
+const partial = (over: Over = {}): Decision => ({ ...pass(), verdict: "partial", checks: vec("met", "not_met"), ...over });
+const cant = (reason: Decision["reasons"][number]): Decision => ({ verdict: "cant_verify", contact: true, facts: reason !== "facts_not_given", reasons: [reason], mode: "model" });
+const fail = (reason: Decision["reasons"][number]): Decision => ({ verdict: "fail", reasons: [reason], mode: "model" });
+const card = (order: number, d: Decision, wrongGuessesBefore = 0): Card => makeCard({ giveHash: GIVE, decision: d, hops: 2, copies: 1, wrongGuessesBefore, order });
 
 describe("cards", () => {
+  test("keys in the Card type's order, checks by id", () => {
+    const c = card(1, { ...pass(), checks: { c2: "met", c1: "met" } });
+    expect(Object.keys(c)).toEqual(["giveHash", "verdict", "checks", "contact", "facts", "speaker", "reasons", "hops", "copies", "wrongGuessesBefore", "order", "mode"]);
+    expect(Object.keys(c.checks!)).toEqual(["c1", "c2"]);
+  });
   test("render from the table only", () => {
-    const c = makeCard({ giveHash: GIVE, decision: dec("pass", ["facts_right", "speaker_self"]), contact: "phone", hops: 2, copies: 3, wrongGuessesBefore: 12, order: 5 });
+    const c = makeCard({ giveHash: GIVE, decision: partial(), hops: 2, copies: 3, wrongGuessesBefore: 12, order: 5 });
     expect(renderCard(c, "ru")).toBe(
-      "прошёл · скрытые факты названы верно · говорит от себя · есть телефон · через 2 передающих · пришёл 5-м · до него 12 неверных догадок · копий: 3 · проверяли код и модель",
+      "выполнены не все проверки · проверка 1 выполнена · проверка 2 не выполнена · контрольные вопросы: верно · есть контакт · говорит от себя · через 2 передающих · пришёл 5-м · до него 12 неверных догадок · копий: 3 · проверяли код и модель",
     );
-    expect(renderCard(c)).toContain("passed · hidden facts named right");
+    expect(renderCard(card(1, pass()))).toContain("passed · check 1 met · check 2 met");
   });
-  test("ranking: verdict, speaker, contact, arrival", () => {
+  test("ranking: verdict, more checks met, the contact, who speaks, arrival", () => {
     const cs = [
-      card(1, dec("fail", ["facts_wrong"])),
-      card(2, dec("pass", ["facts_right", "speaker_relation"])),
-      card(3, dec("pass", ["facts_right", "speaker_self"]), "none"),
-      card(4, dec("pass", ["facts_right", "speaker_self"])),
-      card(5, dec("cant_verify", ["facts_not_given"])),
-      card(6, dec("pass", ["facts_right", "code_only"], "code-only")),
+      card(1, fail("facts_wrong")),
+      card(2, pass({ speaker: "named_relation" })),
+      card(3, partial({ checks: vec("unclear", "not_met") })),
+      card(4, pass()),
+      card(5, cant("facts_not_given")),
+      card(6, partial({ checks: vec("met", "met"), contact: false })),
+      card(7, partial({ checks: vec("met", "unclear") })),
+      card(8, partial({ checks: vec("met", "unclear"), speaker: "named_relation" })),
+      card(9, partial({ checks: vec("met", "unclear"), contact: false })),
     ];
-    expect(rankCards(cs).map((c) => c.order)).toEqual([4, 3, 2, 6, 5, 1]);
+    expect(rankCards(cs).map((c) => c.order)).toEqual([4, 2, 6, 7, 8, 9, 3, 5, 1]);
   });
-  test("the view: top passes hashed, the rest counted, show-all on request", () => {
-    const cs = [card(1, dec("fail", ["facts_wrong"])), card(2, dec("pass", ["facts_right", "speaker_self"])), card(3, dec("cant_verify", ["facts_not_given"]))];
+  test("the view: top pass and partial cards hashed, the rest counted, show-all on request", () => {
+    const cs = [card(1, fail("facts_wrong")), card(2, pass()), card(3, cant("facts_not_given")), card(4, partial())];
     const v = cardsPlain(cs, { wrongGuesses: 1, mode: "model" });
-    expect(v.cards.map((c) => c.order)).toEqual([2]);
+    expect(v.cards.map((c) => c.order)).toEqual([2, 4]);
     expect([v.failed, v.cantVerify]).toEqual([1, 1]);
     expect(v.cardsHash).toBe(cardsHash(v.cards));
     expect(v.cantVerifyCards).toBeUndefined();
     expect(cardsPlain(cs, { wrongGuesses: 1, mode: "model", showAll: true }).cantVerifyCards?.map((c) => c.order)).toEqual([3]);
   });
   test("a new can't-verify or fail does not change the hash of the top (H7)", () => {
-    const cs = [card(2, dec("pass", ["facts_right", "speaker_self"]))];
+    const cs = [card(2, pass())];
     const h = cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cardsHash;
-    const more = [...cs, card(9, dec("cant_verify", ["facts_not_given"])), card(10, dec("fail", ["facts_wrong"]))];
+    const more = [...cs, card(9, cant("facts_not_given")), card(10, fail("facts_wrong"))];
     expect(cardsPlain(more, { wrongGuesses: 1, mode: "model" }).cardsHash).toBe(h);
   });
 });
 
+describe("the award's choice", () => {
+  test("the earliest pass, never a partial or can't verify, whatever ranks first", () => {
+    const cs = [card(1, partial({ checks: vec("met", "met"), contact: false })), card(2, cant("commands_mod")), card(3, pass({ speaker: "unnamed_source" })), card(4, pass())];
+    expect(rankCards(cs)[0]!.order).toBe(4);
+    expect(firstPass(cs)?.order).toBe(3);
+  });
+  test("no pass, no award", () => {
+    expect(firstPass([card(1, partial()), card(2, cant("code_only"))])).toBeUndefined();
+  });
+});
+
 describe("L4 self-check", () => {
-  const good = card(5, dec("pass", ["facts_right", "speaker_self"]));
+  const good = card(5, pass());
   const answer = { text: "Сәлем! Это я, Айгерим. Собаку звали Жұлдыз. +7 700 000 12 34", fields: { h1: "Жұлдыз" } };
-  test("a clean card passes", () => expect(checkCard(good, answer)).toEqual([]));
-  test("an answer word in the card is caught", () => {
-    const bad = { ...good, reasons: ["facts_right", "жұлдыз"] } as unknown as Card;
+  test("clean cards pass, with the rule's shape too", () => {
+    for (const c of [good, card(1, partial()), card(2, cant("commands_mod")), card(3, cant("facts_not_given"))]) {
+      expect(checkCard(c, answer)).toEqual([]);
+      expect(checkCard(c, answer, SHAPE)).toEqual([]);
+    }
+  });
+  test("a card never carries text: an answer word, or any word outside the table, is caught", () => {
+    const bad = { ...good, speaker: "жұлдыз" } as unknown as Card;
     expect(() => assertCardSafe(bad, answer)).toThrow(/E_CARD_LEAK/);
     expect(checkCard(bad, answer)).toContain("answer-token:жұлдыз");
+    expect(checkCard({ ...good, checks: { c1: "met", c2: "almaty" } } as unknown as Card)).toContain("word:almaty");
+    expect(checkCard({ ...good, reasons: ["abay"] } as unknown as Card)).toContain("reasons");
   });
-  test("an extra field, a bad enum, an out-of-range counter are caught", () => {
+  test("the vector must be the rule's", () => {
+    expect(checkCard({ ...good, checks: { c1: "met" } }, undefined, SHAPE)).toContain("checks-rule");
+    expect(checkCard({ ...good, checks: { c1: "met", c3: "met" } } as unknown as Card)).toContain("checks");
+    const { contact: _c, ...noContact } = good;
+    expect(checkCard(noContact as Card, undefined, SHAPE)).toContain("contact-rule");
+    const shape: CardShape = { checks: ["c1", "c2"], contact: false, slots: 0 };
+    expect(checkCard(good, undefined, shape)).toEqual(expect.arrayContaining(["contact-rule", "facts-rule"]));
+  });
+  test("a pass is all met, with the contact and the facts; a shown card has no reason, a can't verify one", () => {
+    expect(checkCard({ ...good, checks: { c1: "met", c2: "unclear" } })).toContain("checks-verdict");
+    expect(checkCard({ ...good, contact: false })).toContain("pass-short");
+    expect(checkCard({ ...good, reasons: ["code_only"] })).toContain("reasons-verdict");
+    expect(checkCard({ ...card(1, cant("commands_mod")), reasons: [] })).toContain("reasons-verdict");
+    expect(checkCard({ ...card(1, cant("commands_mod")), speaker: "the_person" })).toContain("speaker");
+    expect(checkCard({ ...card(1, cant("commands_mod")), checks: { c1: "met" } })).toContain("checks-verdict");
+  });
+  test("an extra field, a bad enum, an out-of-range counter, keys out of order are caught", () => {
     expect(checkCard({ ...good, note: "x" } as unknown as Card)).toContain("key:note");
     expect(checkCard({ ...good, contact: "+77000001234" } as unknown as Card)).toContain("contact");
     expect(checkCard({ ...good, hops: 77000 })).toContain("count:hops");
@@ -62,16 +109,34 @@ describe("L4 self-check", () => {
     // a model receipt is no key of a card, however clean it looks: it goes with the reveal only
     expect(checkCard({ ...good, receipt: "rcpt_1" } as unknown as Card)).toContain("key:receipt");
     expect(checkCard({ ...good, receipt: "aigerim-77015551234-almaty-abay12" } as unknown as Card, answer)).toContain("key:receipt");
-    expect(checkCard({ ...good, reasons: ["facts_right", "facts_wrong"] })).toContain("reasons-verdict");
     expect(checkCard({ ...good, giveHash: "0x41" as `0x${string}` })).toContain("giveHash");
+    const { giveHash, ...rest } = good;
+    expect(checkCard({ ...rest, giveHash } as Card)).toContain("key-order");
   });
   test("an answer that uses table words is no false alarm", () => {
-    expect(checkCard(good, { text: "I speak as myself, the facts are right, phone below: contact me" })).toEqual([]);
+    expect(checkCard(good, { text: "I speak as myself, the check is met, contact me, control questions answered" })).toEqual([]);
   });
-  test("L3: bits an answer can steer, counted over the verdict function", () => {
-    const b = contentBits(1, 1);
-    expect(b.bits).toBeGreaterThan(4);
-    expect(b.bits).toBeLessThan(11);
-    expect(contentBits(1, 4).bits).toBeLessThan(16);
+});
+
+describe("L3: what a card can disclose, counted", () => {
+  const shapes: CardShape[] = [];
+  for (let n = 1; n <= 5; n++) for (const contact of [false, true]) for (const slots of [0, 1, 2]) shapes.push({ checks: (["c1", "c2", "c3", "c4", "c5"] as const).slice(0, n), contact, slots });
+  test("each check three states, contact two, facts two, speaker four: the count stays under the SDK's bound", () => {
+    for (const s of shapes) {
+      const counted = contentBits(s);
+      const bound = disclosureBits({ checks: s.checks.map((id) => ({ id, text: "x" })), contact: s.contact, slots: Array(s.slots).fill({ id: "h1", label: "x", kind: "name" }) });
+      expect(counted.bits).toBeLessThanOrEqual(bound);
+    }
+  });
+  test("the vector is all of it: one check, no contact, no facts is 3 × 4 cards and a few reasons", () => {
+    const c = contentBits({ checks: ["c1"], contact: false, slots: 0 });
+    // 12 vectors (pass and partial); can't verify: commands, model split, code only; fail: no commit
+    // (without hidden facts every answer has them "right", so instructions are never a fail)
+    expect(c.outcomes).toBe(12 + 3 + 1);
+  });
+  test("the hard cap holds for the largest rule, with a named person too", () => {
+    const largest = { checks: (["c1", "c2", "c3", "c4", "c5"] as const).map((id) => ({ id, text: "x" })), contact: true, slots: [{ id: "h1" as const, label: "x", kind: "name" as const }, { id: "h2" as const, label: "x", kind: "number" as const }], consent: true as const };
+    expect(disclosureBits(largest)).toBeLessThanOrEqual(DISCLOSURE_CAP_BITS);
+    expect(contentBits({ checks: ["c1", "c2", "c3", "c4", "c5"], contact: true, slots: 2 }, true).bits).toBeLessThanOrEqual(disclosureBits(largest));
   });
 });
