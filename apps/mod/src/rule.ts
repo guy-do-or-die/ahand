@@ -19,7 +19,7 @@ export const MAX_CHECK_CHARS = 160;
 export const MAX_LABEL_CHARS = 80;
 
 /** What this module can refuse, as api.ts `RulesError` names it. The rest (hashes, guard, gate) is the service's. */
-export type RuleRefusal = "rule-shape" | `instruction:${RuleItem}` | `hidden-in:${RuleItem}`;
+export type RuleRefusal = "rule-shape" | "award-needs-fact" | `instruction:${RuleItem}` | `hidden-in:${RuleItem}`;
 
 // --------------------------------------------------------------------------------- instructions
 
@@ -177,12 +177,20 @@ function shaped(rule: Rule): boolean {
 }
 
 /**
- * POST /v1/rules, the code part: a version 2 shape, no instructions in the question, a check or a
- * label, no hidden value in any of them. The raise client runs it too, before anything goes on
- * chain. The probe gate (gate.ts) runs after it, in the enclave only.
+ * The award at the deadline pays without a human, so it rests on code: a rule with autoAward must
+ * have a hidden fact for code to compare. Without one the raiser picks by hand.
+ */
+const awardWithoutFact = (rule: Pick<Rule, "autoAward" | "slots">) => rule.autoAward && rule.slots.length === 0;
+
+/**
+ * POST /v1/rules, the code part: a version 2 shape, autoAward only with a hidden fact, no
+ * instructions in the question, a check or a label, no hidden value in any of them. The raise
+ * client runs it too, before anything goes on chain. The probe gate (gate.ts) runs after it, in the
+ * enclave only.
  */
 export function checkRule(rule: Rule): RuleCheck {
   if (!shaped(rule)) return { ok: false, error: "rule-shape" };
+  if (awardWithoutFact(rule)) return { ok: false, error: "award-needs-fact" };
   for (const [item, text] of publicTexts(rule))
     if (item === "question" ? askerTextHasInstructions(text) : ruleTextHasInstructions(text)) return { ok: false, error: `instruction:${item}` };
   let slots: CompiledSlot[];
@@ -205,13 +213,15 @@ export function checkRule(rule: Rule): RuleCheck {
 
 /**
  * The code checks a public rule can take without its hidden values (POST /v1/gate, before the
- * raise): the shape, and no instruction in the question, a check or a label. Whether a hidden value
+ * raise): the shape, autoAward only with a hidden fact, and no instruction in the question, a
+ * check or a label. Whether a hidden value
  * stands in a public text only the raiser's client (`checkRule`) and POST /v1/rules can tell.
  */
 export function checkPublicRule(pub: PublicRule): { ok: true } | { ok: false; error: RuleRefusal } {
   if (!pub || pub.v !== 2 || typeof pub.contact !== "boolean" || !Array.isArray(pub.slots) || (pub.consent !== undefined && pub.consent !== true)) return { ok: false, error: "rule-shape" };
   const rule = { ...pub, reveal: "0x", slots: pub.slots.map((s) => ({ ...s, value: "0", variants: [] })) } as unknown as Rule;
   if (!shaped({ ...rule, person: undefined })) return { ok: false, error: "rule-shape" };
+  if (awardWithoutFact(rule)) return { ok: false, error: "award-needs-fact" };
   for (const [item, text] of publicTexts(rule))
     if (item === "question" ? askerTextHasInstructions(text) : ruleTextHasInstructions(text)) return { ok: false, error: `instruction:${item}` };
   return { ok: true };

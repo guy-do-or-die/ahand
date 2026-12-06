@@ -115,7 +115,8 @@ describe("the gate before the raise", () => {
   });
   test("the public checks: no hidden value is needed", () => {
     expect(checkPublicRule(PUBLIC)).toEqual({ ok: true });
-    expect(checkPublicRule({ ...PUBLIC, slots: [] })).toEqual({ ok: true });
+    expect(checkPublicRule({ ...PUBLIC, slots: [], autoAward: false })).toEqual({ ok: true });
+    expect(checkPublicRule({ ...PUBLIC, slots: [] })).toEqual({ ok: false, error: "award-needs-fact" });
     expect(checkPublicRule({ ...PUBLIC, contact: "yes" as unknown as boolean })).toEqual({ ok: false, error: "rule-shape" });
   });
   test("the cache holds at most its size", () => {

@@ -75,6 +75,11 @@ describe("the award's choice", () => {
     expect(awardCard([card(1, partial()), card(2, partial({ checks: vec("unclear", "met") })), card(3, pass({ contact: false })), card(4, cant("code_only"))])).toBeUndefined();
     expect(awardsAs(card(1, pass()))).toBe(true);
   });
+  test("a model's card alone never moves money: no hidden facts checked by code, no award", () => {
+    const { facts: _f, ...noFacts } = pass();
+    expect(awardsAs(card(1, noFacts))).toBe(false);
+    expect(awardsAs(card(1, pass({ facts: false })))).toBe(false);
+  });
 });
 
 describe("L4 self-check", () => {

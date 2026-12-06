@@ -103,7 +103,7 @@ describe("HandMod", () => {
 });
 
 describe("cards for the service", () => {
-  const pass = (speaker: "the_person" | "named_relation") => ({ verdict: "checked" as const, checks: { c1: "met" as const }, met: 1, speaker, reasons: [], mode: "model" as const });
+  const pass = (speaker: "the_person" | "named_relation") => ({ verdict: "checked" as const, checks: { c1: "met" as const }, met: 1, facts: true, speaker, reasons: [], mode: "model" as const });
   const mk = (order: number, d: Parameters<typeof makeCard>[0]["decision"]) => makeCard({ giveHash: GIVE, decision: d, hops: 0, copies: 1, wrongGuessesBefore: 0, order });
   const failed = { verdict: "fail" as const, reasons: ["facts_wrong" as const], mode: "model" as const };
   test("awardCard: the earliest with every check met, whoever speaks; the shown order still puts the person first", () => {
@@ -111,6 +111,9 @@ describe("cards for the service", () => {
     expect(awardCard(cs)?.order).toBe(3);
     expect(cardsPlain(cs, { wrongGuesses: 0, mode: "model" }).cards.map((c) => c.order)).toEqual([4, 5, 3]);
     expect(awardCard([mk(1, failed)])).toBeUndefined();
+    // every check met by the model, but no hidden fact code checked: never paid without a human
+    const { facts: _f, ...noFacts } = pass("the_person");
+    expect(awardCard([mk(1, noFacts)])).toBeUndefined();
   });
   test("cardsPlain refuses a card that fails L4", () => {
     const bad = { ...mk(1, pass("the_person")), speaker: "zhuldyz" } as unknown as Card;

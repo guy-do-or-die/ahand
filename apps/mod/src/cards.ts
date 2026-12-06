@@ -104,14 +104,16 @@ export function renderCard(c: Card, lang: "en" | "ru" = "en"): string {
 export const AWARD_WRONG_BEFORE = 5;
 
 /**
- * Whether the award at the deadline may pay this card: a checked card with every check met by the
- * majority of the model's reads, and the contact if the rule asks one. The award pays without a
- * human, so it stays conservative where the ranking does not.
+ * Whether the award at the deadline may pay this card: its hidden facts right by code, and a checked
+ * card with every check met by the majority of the model's reads, and the contact if the rule asks
+ * one. The award pays without a human, so it rests on what code checked and stays conservative
+ * where the ranking does not: a card without hidden facts (`facts` absent) is never paid by it,
+ * whatever the model said.
  */
 export function awardsAs(c: Card): boolean {
-  if (c.verdict !== "checked" || !c.checks) return false;
+  if (c.verdict !== "checked" || c.facts !== true || !c.checks) return false;
   const states = Object.values(c.checks);
-  return states.length > 0 && states.every((s) => s === "met") && c.contact !== false && c.facts !== false;
+  return states.length > 0 && states.every((s) => s === "met") && c.contact !== false;
 }
 
 /**

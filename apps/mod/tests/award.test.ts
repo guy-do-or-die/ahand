@@ -20,9 +20,9 @@ const CHAIN = 84532;
 const RIGHT = { h1: "Zhuldyz", h2: "41" };
 
 /** Checks `answers` in order on one Hand, then asks for the award after the deadline. The model meets every check. */
-async function awardAfter(answers: { text?: string; fields: Record<string, string> }[], transport: Transport | null = metModel()) {
+async function awardAfter(answers: { text?: string; fields: Record<string, string> }[], transport: Transport | null = metModel(), rule = RULE) {
   const engine = coreEngine({ transport, now: () => 1 });
-  const eh = engine.newHand({ rule: structuredClone(RULE), handId: 7n, rewardUsd: 100 });
+  const eh = engine.newHand({ rule: structuredClone(rule), handId: 7n, rewardUsd: 100 });
   const cards: Card[] = [];
   const held = new Map<string, { giveHash: Hex; shakes: []; give: object }>();
   for (const [i, a] of answers.entries()) {
@@ -103,6 +103,14 @@ describe("the award at the deadline", () => {
   test("a card without the contact the rule asks is ranked and shown, never paid", async () => {
     const r = await awardAfter([{ text: "It is me, Aigerim, write to me at the old address", fields: RIGHT }]);
     expect(r.cards[0]).toMatchObject({ verdict: "checked", contact: false, checks: { c1: "met", c2: "met" }, met: 2 });
+    expect(r.refused).toBe("no-pass");
+  });
+
+  test("a rule without hidden facts is never paid at the deadline, whatever the model met", async () => {
+    // POST /v1/rules refuses autoAward on such a rule; the award refuses it again on its own
+    const r = await awardAfter([{ fields: {} }], metModel(), { ...RULE, slots: [] });
+    expect(r.cards[0]).toMatchObject({ verdict: "checked", met: 2 });
+    expect(r.cards[0]!.facts).toBeUndefined();
     expect(r.refused).toBe("no-pass");
   });
 

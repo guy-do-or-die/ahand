@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Rule } from "../src/api.ts";
-import { askerTextHasInstructions, checkIds, checkRule, detectInstructions, publicOf, ruleHashOf, ruleTextHasInstructions } from "../src/rule.ts";
+import { askerTextHasInstructions, checkIds, checkPublicRule, checkRule, detectInstructions, publicOf, ruleHashOf, ruleTextHasInstructions } from "../src/rule.ts";
 import { RULE } from "./fixture.ts";
 
 const with_ = (over: Partial<Rule>): Rule => ({ ...RULE, ...over });
@@ -29,8 +29,13 @@ describe("rule, version 2", () => {
     const { contact: _c, ...rest } = RULE;
     expect(publicOf(rest as Rule).contact).toBe(false);
   });
-  test("no hidden fact at all is a rule too, with a warning", () => {
-    expect(checkRule(with_({ slots: [] }))).toEqual({ ok: true, warnings: ["no-slot"] });
+  test("no hidden fact at all is a rule too, with a warning, if the raiser picks by hand", () => {
+    expect(checkRule(with_({ slots: [], autoAward: false }))).toEqual({ ok: true, warnings: ["no-slot"] });
+  });
+  test("the award at the deadline needs a hidden fact: autoAward without one is refused", () => {
+    expect(checkRule(with_({ slots: [], autoAward: true }))).toEqual({ ok: false, error: "award-needs-fact" });
+    expect(checkPublicRule(publicOf(with_({ slots: [], autoAward: true })))).toEqual({ ok: false, error: "award-needs-fact" });
+    expect(checkRule(with_({ slots: RULE.slots.slice(0, 1), autoAward: true })).ok).toBe(true);
   });
   test("the shape: one to five checks in order, a sentence of at most 160 characters, labels of at most 80, known kinds", () => {
     const bad = (r: unknown) => expect(checkRule(r as Rule)).toEqual({ ok: false, error: "rule-shape" });

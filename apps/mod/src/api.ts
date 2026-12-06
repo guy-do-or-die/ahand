@@ -270,6 +270,11 @@ export type RulesError =
   | "inbox"
   /** Not a version 2 rule: ids, counts, lengths or kinds out of their limits. */
   | "rule-shape"
+  /**
+   * autoAward with no hidden fact. The award at the deadline pays without a human, so it may rest
+   * only on what code checked: the hidden facts right. A model's check results alone never move money.
+   */
+  | "award-needs-fact"
   /** The item addresses the mod or the model. */
   | `instruction:${RuleItem}`
   /** The item carries a hidden value (or an accepted spelling of it): it would be public and reach the model. */
@@ -520,8 +525,9 @@ export type PickBody = HandScoped & ({ txHash: Hex } | { refused: PickRefusal })
 
 /**
  * After terms.deadline: K signs `Award(handId, giveHash, cardsHash)` for the earliest checked card
- * with every check met (and the contact, if the rule asks one), never one with fewer or a can't
- * verify card; J_id sends `G.award`. "no-pass": no such card. "no-auto-award": the Hand has no
+ * whose hidden facts code found right and whose every check the model's reads met by majority (and
+ * the contact, if the rule asks one), never one with fewer or a can't verify card; J_id sends
+ * `G.award`. A rule with autoAward has at least one hidden fact (POST /v1/rules refuses it otherwise). "no-pass": no such card. "no-auto-award": the Hand has no
  * autoAward, or five or more wrong answers came before that card.
  */
 export type AwardRefusal = "too-early" | "no-auto-award" | "no-pass" | "no-name";
