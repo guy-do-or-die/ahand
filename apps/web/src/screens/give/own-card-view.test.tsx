@@ -79,11 +79,11 @@ describe("the helper's own card", () => {
   test("says the mod checked the answer and shows each check in the raiser's words with its result", () => {
     const doc = view(hint({ c1: "met", c2: "not_met" }));
     expect(doc.querySelector("h2")?.textContent).toBe(give["give.guard.hint.title"]);
-    // The result is a mark named by the check's words and the result; the words stand beside it.
-    const rows = [...doc.querySelectorAll(`[data-testid="${TID.guarded.check}"]`)].map((row) => [row.getAttribute("data-value"), row.getAttribute("data-state"), row.querySelector('[role="img"]')?.getAttribute("aria-label"), row.textContent]);
+    // The result is a mark named by the result, its tooltip the check's words and the result; the words stand beside it.
+    const rows = [...doc.querySelectorAll(`[data-testid="${TID.guarded.check}"]`)].map((row) => [row.getAttribute("data-value"), row.getAttribute("data-state"), row.querySelector('[role="img"]')?.getAttribute("aria-label"), row.querySelector('[role="img"]')?.getAttribute("title"), row.textContent]);
     expect(rows).toEqual([
-      ["c1", "met", `${RULE.checks[0]!.text}: ${guarded["guarded.check.met"]}`, RULE.checks[0]!.text],
-      ["c2", "not_met", `${RULE.checks[1]!.text}: ${guarded["guarded.check.notMet"]}`, RULE.checks[1]!.text],
+      ["c1", "met", guarded["guarded.check.met"], `${RULE.checks[0]!.text}: ${guarded["guarded.check.met"]}`, RULE.checks[0]!.text],
+      ["c2", "not_met", guarded["guarded.check.notMet"], `${RULE.checks[1]!.text}: ${guarded["guarded.check.notMet"]}`, RULE.checks[1]!.text],
     ]);
     expect(doc.body.textContent).toContain("1 of 2 checks met");
   });
