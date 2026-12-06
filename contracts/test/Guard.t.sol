@@ -962,7 +962,7 @@ abstract contract GuardBase is Test {
         assertEq(IERC20(usdc).balanceOf(address(impl)), REWARD);
     }
 
-    function test_withdrawPending_toTheOwner() public virtual {
+    function test_withdrawPending_toTheOwner() public {
         uint256 id = _raise();
         uint256 before = IERC20(usdc).balanceOf(owner);
         vm.warp(expiry);
@@ -1088,8 +1088,9 @@ contract DeployChecksTest is Test {
 /// On a fork of Base Sepolia, against Core as deployed there and Circle's USDC. Skipped without
 /// BASE_SEPOLIA_RPC_URL.
 contract GuardForkTest is GuardBase {
-    uint256 constant BLOCK = 67_739_000; // 5.12.2026
-    AHandCore constant CORE = AHandCore(0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251);
+    uint256 constant BLOCK = 68_222_000; // 6.12.2026
+    /// The Core this tree builds, as deployments/84532.json records it.
+    AHandCore constant CORE = AHandCore(0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7);
     address constant USDC = 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
     /// MetaMask's EIP7702StatelessDeleGator, which the owner's account on Base Sepolia delegates to.
     address constant DELEGATOR = 0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B;
@@ -1109,30 +1110,6 @@ contract GuardForkTest is GuardBase {
         core = CORE;
         usdc = USDC;
         assertGt(address(core).code.length, 0);
-    }
-
-    /// The Core deployed on Base Sepolia predates the amount in `withdraw`, so the guard's
-    /// `withdrawPending` reverts there and the money keeps waiting. The way round on that Core: anyone
-    /// withdraws it to the guard by its three-argument call, and `sweep` forwards it to the owner.
-    function test_withdrawPending_toTheOwner() public override {
-        uint256 id = _raise();
-        uint256 before = IERC20(usdc).balanceOf(owner);
-        vm.warp(expiry);
-
-        _block(address(guard), true);
-        core.refund(id);
-        _block(address(guard), false);
-
-        vm.expectRevert();
-        guard.withdrawPending(usdc, owner);
-        assertEq(core.pending(usdc, address(guard)), REWARD);
-
-        (bool ok,) = address(core)
-            .call(abi.encodeWithSignature("withdraw(address,address,address)", usdc, address(guard), address(guard)));
-        assertTrue(ok);
-        assertEq(core.pending(usdc, address(guard)), 0);
-        guard.sweep(usdc, owner);
-        assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
     }
 
     function _mint(address to, uint256 amount) internal override {
