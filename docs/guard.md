@@ -267,7 +267,7 @@ clone raises in Core as the Hand's raiser. Its checks:
 | Call | Refuses with |
 |---|---|
 | `raise` | `NotOwner`, `TokenNotMeasure` (only the measure, USDC here), `RewardTooLow` (< 1 USDC), `PayoutGasTooLow`, `MinClaimTooLow` (`minClaimBps` < 8000), `ZeroModKey`, `DeadlineTooEarly` (not later than now), `DeadlineTooLate` (deadline + 6 h past the expiry) |
-| `thank` | `NotGuarded`, `GiverIsOwner`, `GiverIsMod`, `PayeeIsOwner` (the Give or a Shake on its route pays the owner or the guard), `InvalidThankSig` (neither the owner's signature, EOA, EIP-7702 or ERC-1271, nor K's), and for K's signature `ModThanksOff` and `BeforeDeadline` |
+| `thank` | `NotGuarded`, `GiverIsOwner`, `GiverIsMod`, `PayeeIsOwner` (the Give pays the owner or the guard; a Shake on its route may pay anyone, as in Core), `InvalidThankSig` (neither the owner's signature, EOA, EIP-7702 or ERC-1271, nor K's), and for K's signature `ModThanksOff` and `BeforeDeadline` |
 | `sweep`, `withdrawPending` | `NotOwner` (to another address than the owner's, by someone else), `ZeroDestination` |
 
 One call thanks, `thank`, on one signed message, `Thank`, and who signed it decides when: the

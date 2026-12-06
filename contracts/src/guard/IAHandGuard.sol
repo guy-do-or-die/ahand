@@ -92,8 +92,7 @@ interface IAHandGuard {
     error GiverIsOwner();
     /// @notice The Give's signer is the mod's key.
     error GiverIsMod();
-    /// @notice The Give or a Shake on its route pays the owner or the guard itself, whose money
-    ///         goes to the owner.
+    /// @notice The Give pays the owner or the guard itself, whose money goes to the owner.
     error PayeeIsOwner();
     /// @notice The mod signed, and the Hand was raised without `modThanks`.
     error ModThanksOff();
@@ -128,8 +127,8 @@ interface IAHandGuard {
     ///         Hand's expiry; or the mod's key's, from the deadline on and only with
     ///         `modThanks`. Anyone may submit it. A key that is both the mod's and one the owner
     ///         accepts thanks as the owner until the mod may thank, and as the mod from then on.
-    ///         Refused if the Give is the owner's or the mod's own, or if it or a Shake on its
-    ///         route pays the owner or the guard.
+    ///         Refused if the Give is the owner's or the mod's own, or pays the owner or the
+    ///         guard. A Shake on its route may pay anyone, the owner included, as in Core.
     ///         The thank's data hash in Core says who signed:
     ///         keccak256(abi.encode("aHand.guard/owner", cardsHash)) or, for the mod,
     ///         keccak256(abi.encode("aHand.guard/mod", cardsHash)).

@@ -133,8 +133,10 @@ contract AHandGuard is IAHandGuard, EIP712 {
     }
 
     /// @dev Core's hash of the Give, after what the guard adds to Core's own checks: neither the
-    ///      owner nor the mod signed the Give, and neither the Give nor a Shake on its route pays
-    ///      the owner or this guard, whose money anyone may sweep to the owner.
+    ///      owner nor the mod signed the Give, and it pays neither the owner nor this guard, whose
+    ///      money anyone may sweep to the owner. The Shakes on its route are Core's alone to
+    ///      judge: a Shake's payee is its signer's choice, so refusing one here would let anyone
+    ///      who passes a Hand on spoil every Give behind them.
     function _checkGive(
         uint256 handId,
         SignedShake[] calldata signedShakes,
@@ -146,10 +148,6 @@ contract AHandGuard is IAHandGuard, EIP712 {
         if (give.signer == owner_) revert GiverIsOwner();
         if (give.signer == modKey) revert GiverIsMod();
         if (give.payee == owner_ || give.payee == address(this)) revert PayeeIsOwner();
-        for (uint256 i; i < signedShakes.length; ++i) {
-            address payee = signedShakes[i].shake.payee;
-            if (payee == owner_ || payee == address(this)) revert PayeeIsOwner();
-        }
         return core.checkGive(handId, signedShakes, signedGive);
     }
 

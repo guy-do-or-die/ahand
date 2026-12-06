@@ -855,19 +855,24 @@ abstract contract GuardBase is Test {
         assertEq(IERC20(usdc).balanceOf(owner), before + REWARD);
     }
 
-    /// A Shake on the route that pays the owner or the guard is refused as such a Give is: otherwise
-    /// up to a fifth of the reward could go round to the owner.
-    function test_thank_refusesARouteThatPaysTheOwner() public {
-        uint256 id = _raise();
+    /// One Dollar Audit 1292, finding 1: a Shake's payee is its signer's choice, so a Shake that
+    /// names the owner or the guard does not spoil the Gives behind it: the guard thanks them as
+    /// Core does, and the named one gets that Shake's margin.
+    function test_oda1292_1_aShakeThatPaysTheOwnerDoesNotSpoilTheRoute() public {
         address[2] memory payees = [owner, address(guard)];
         for (uint256 i; i < payees.length; i++) {
+            uint256 snap = vm.snapshotState();
+            uint256 id = _raise();
             SignedShake[] memory shakes = new SignedShake[](1);
             shakes[0].shake = Shake(next, payees[i], 10_000, 9000, keccak256("shake"));
             shakes[0].keySig = _sign(ROOT_PK, digestOf(address(core), shakeStructHash(core, id, shakes[0].shake)));
             SignedGive memory sg = _give(id, shakes);
-            bytes memory sig = _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS);
-            vm.expectRevert(IAHandGuard.PayeeIsOwner.selector);
-            guard.thank(id, shakes, sg, CARDS, sig);
+            uint256 before = IERC20(usdc).balanceOf(payees[i]);
+
+            guard.thank(id, shakes, sg, CARDS, _thankSig(OWNER_PK, address(guard), id, _giveHash(id, sg), CARDS));
+            assertEq(IERC20(usdc).balanceOf(giver), REWARD - REWARD / 10);
+            assertEq(IERC20(usdc).balanceOf(payees[i]), before + REWARD / 10);
+            vm.revertToState(snap);
         }
     }
 
