@@ -7,10 +7,11 @@
 //   VENICE_API_KEY=… bun apps/mod/scripts/one-call.ts --venice    Venice E2EE (needs @noble/curves, @phala/dcap-qvl)
 //   … --unpinned --base-url http://127.0.0.1:8787/v1                    a local stand-in, for the script's own check
 //   … --answer injection                                                 the injected answer instead of the honest one
+//   … --model openai/gpt-oss-120b                                        another known model (model.ts ACI_MODELS) than the first
 import { makeCard, renderCard } from "../src/cards.ts";
 import { checkFields } from "../src/fields.ts";
 import { checkCard } from "../src/leak.ts";
-import { aciTransport, checkWithModel, MODELS, veniceE2eeTransport, type ChatBody, type ModelSpec, type Transport } from "../src/model.ts";
+import { ACI_MODELS, aciTransport, checkWithModel, effortOf, MODELS, modelById, veniceE2eeTransport, type ChatBody, type ModelSpec, type Transport } from "../src/model.ts";
 import { codeFacts, redact } from "../src/observe.ts";
 import { needsModel } from "../src/verdict.ts";
 import { HIDDEN_VALUES, PUBLIC as RULE, SHAPE, SLOTS } from "../../../tests/mod-eval/scenario.ts";
@@ -59,7 +60,10 @@ async function phala(): Promise<{ t: Transport; model: ModelSpec; close: () => P
   if (!key) throw new Error("set PHALA_ACI_KEY in this terminal");
   const base = args.includes("--base-url") ? args[args.indexOf("--base-url") + 1] : undefined;
   const t = await aciTransport(key, { unpinned: args.includes("--unpinned"), ...(base ? { baseURL: base } : {}) });
-  return { t, model: MODELS.gptOss120b, close: t.close };
+  const id = args.includes("--model") ? args[args.indexOf("--model") + 1]! : ACI_MODELS[0]!.id;
+  const model = modelById(id);
+  if (!model) throw new Error(`no spec for the model ${id}: one of ${ACI_MODELS.map((m) => m.id).join(", ")}`);
+  return { t, model, close: t.close };
 }
 
 const { t, model, close } = await (args.includes("--venice") ? venice() : phala()).catch((e: Error) => {
@@ -77,7 +81,7 @@ console.log(`text the model gets: ${redact(answer.text, SLOTS)}`);
 if (!needsModel(input)) console.log("code alone does not pass this answer: the model would not be asked; asking anyway for the check");
 
 const t0 = performance.now();
-const r = await checkWithModel({ transport, model, rule: RULE, slots: SLOTS, text: answer.text, input: { ...input, code: { ...code, instructions: false } }, extra: model.seed ? { reasoning_effort: "low" } : {} });
+const r = await checkWithModel({ transport, model, rule: RULE, slots: SLOTS, text: answer.text, input: { ...input, code: { ...code, instructions: false } }, extra: effortOf(model, "observe") });
 await close();
 const ms = performance.now() - t0;
 

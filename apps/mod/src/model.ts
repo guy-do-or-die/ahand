@@ -1,5 +1,5 @@
-// The model behind the checks (READER §7.5, §7.7): Phala ACI (OpenAI-compatible, gpt-oss-120b in a GPU
-// TEE, a signed receipt per answer), Venice E2EE as a fallback. The only network code of the mod core.
+// The model behind the checks (READER §7.5, §7.7): Phala ACI (OpenAI-compatible, the compose's
+// MODEL_ID in a GPU TEE, a signed receipt per answer), Venice E2EE as a fallback. The only network code of the mod core.
 // Keys come from the caller; nothing here reads or writes a key file.
 import type { Hex } from "viem";
 import type { Card, CardMode, HiddenFields, Rule } from "./api.ts";
@@ -12,16 +12,47 @@ import type { PublicRule } from "./api.ts";
 import { checkIds, compileSlots, publicOf } from "./rule.ts";
 import { decide, needsModel, shapeOf, type CardShape, type DecideInput, type Decision } from "./verdict.ts";
 
-/** `free`: the stand-in model (stub.ts), whose calls cost nothing and spend no budget. */
-export type ModelSpec = { id: string; usdPerIn: number; usdPerOut: number; seed: boolean; free?: true };
+/**
+ * A model the mod can call: its id at the gateway, its prices per token, whether it takes `seed`,
+ * and the `reasoning_effort` it is sent for an observation or a suggestion (`observe`) and for the
+ * probe gate (`gate`); a model without `effort` is never sent one. What a model takes is the
+ * gateway's catalogue (`supported_parameters` of GET /v1/models): a parameter it does not list is
+ * left out. `free`: the stand-in model (stub.ts), whose calls cost nothing and spend no budget.
+ */
+export type ModelSpec = {
+  id: string;
+  usdPerIn: number;
+  usdPerOut: number;
+  seed: boolean;
+  effort?: { observe: string; gate: string };
+  free?: true;
+};
 
-/** Prices per token from the Phala and Venice catalogues (read 5 Dec 2026). */
+/**
+ * Prices per token and parameters from the Phala and Venice catalogues (read 6 Dec 2026). Gemma 4
+ * takes `seed` and a strict json_schema but no `reasoning_effort`, nor does GLM 5.3 Flash.
+ */
 export const MODELS = {
-  gptOss120b: { id: "openai/gpt-oss-120b", usdPerIn: 0.15e-6, usdPerOut: 0.6e-6, seed: true },
+  gptOss120b: { id: "openai/gpt-oss-120b", usdPerIn: 0.15e-6, usdPerOut: 0.6e-6, seed: true, effort: { observe: "low", gate: "medium" } },
+  gemma4_31b: { id: "google/gemma-4-31b-it", usdPerIn: 0.15e-6, usdPerOut: 0.46e-6, seed: true },
+  qwen4_35b: { id: "qwen/qwen4-35b-a3b", usdPerIn: 0.06e-6, usdPerOut: 0.36e-6, seed: true, effort: { observe: "low", gate: "medium" } },
   glm53Flash: { id: "z-ai/glm-5.3-flash", usdPerIn: 0.15e-6, usdPerOut: 0.5e-6, seed: true },
   veniceGlmE2ee: { id: "e2ee-glm-5-3-flash", usdPerIn: 0.16e-6, usdPerOut: 0.54e-6, seed: false },
   stub: { id: "stub", usdPerIn: 0, usdPerOut: 0, seed: true, free: true },
 } as const satisfies Record<string, ModelSpec>;
+
+/** The models MODEL_ID may name with MODEL=aci, by their id at the gateway; the first is the default. */
+export const ACI_MODELS: readonly ModelSpec[] = [MODELS.gemma4_31b, MODELS.gptOss120b, MODELS.qwen4_35b];
+
+/** The known model whose gateway id is `id`, or undefined: the mod never calls a model it has no spec for. */
+export function modelById(id: string): ModelSpec | undefined {
+  return ACI_MODELS.find((m) => m.id === id);
+}
+
+/** The extra body keys of a call: the model's reasoning effort for that kind of call, when it takes one. */
+export function effortOf(model: ModelSpec, kind: keyof NonNullable<ModelSpec["effort"]>): Record<string, unknown> {
+  return model.effort && !model.free ? { reasoning_effort: model.effort[kind] } : {};
+}
 
 export const PHALA_ACI_URL = "https://inference.phala.com/v1";
 export const VENICE_URL = "https://api.venice.ai/api/v1";
@@ -499,7 +530,7 @@ export class HandMod {
         text: a.text,
         input,
         ...(this.o.seed !== undefined ? { seed: this.o.seed } : {}),
-        extra: model.seed && !model.free ? { reasoning_effort: "low" } : {},
+        extra: effortOf(model, "observe"),
         allow,
       });
       budget.spend(handId, r.charge, now());

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Budget, CALL_RESERVE_USD as RESERVE, checkWithModel, MODELS, HAND_FLOOR_USD, openAiTransport, type ChatBody, type Transport } from "../src/model.ts";
+import { ACI_MODELS, Budget, CALL_RESERVE_USD as RESERVE, checkWithModel, effortOf, MODELS, HAND_FLOOR_USD, modelById, openAiTransport, type ChatBody, type ModelSpec, type Transport } from "../src/model.ts";
 import { MET as ok, PUBLIC as rule, SHAPE as shape, SLOTS as slots } from "./fixture.ts";
 
 const input = { committed: true, fields: "all_right" as const, code: { contact: "phone" as const, instructions: false, thirdParty: false }, shape };
@@ -121,6 +121,47 @@ describe("check with the model", () => {
     expect(dear.calls).toBe(3);
     expect(dear.charge).toBeCloseTo(3 * (1000 * 1e-5 + 200 * MODELS.gptOss120b.usdPerOut), 10);
     expect(dear.charge).toBeCloseTo(dear.usd, 10);
+  });
+});
+
+describe("model specs", () => {
+  /** Every body one model is sent for an answer, a suggestion and a gate, through the engine. */
+  async function bodiesOf(model: ModelSpec): Promise<Record<string, ChatBody[]>> {
+    const seen: ChatBody[] = [];
+    const { coreEngine } = await import("../src/engine.ts");
+    const { RULE, GIVE } = await import("./fixture.ts");
+    const engine = coreEngine({ transport: fake([JSON.stringify(ok)], seen), model, now: () => 0 });
+    await engine.newHand({ rule: RULE, handId: 5n, rewardUsd: 10 }).mod({ text: "Это я, Айгерим. +7 700 000 12 34", fields: { h1: "Zhuldyz", h2: "41" }, giveHash: GIVE, hops: 0, seq: 1, copies: 1 });
+    await engine.suggest("Where can I fix a Bosch dishwasher in Tashkent this week?", "1.2.3.4", 1000);
+    await engine.pregate(JSON.stringify(rule), "1.2.3.4", 1000);
+    const by: Record<string, ChatBody[]> = {};
+    for (const b of seen) (by[b.response_format.json_schema.name] ??= []).push(b);
+    return by;
+  }
+  test("gemma 4 is sent a seed and a strict schema on every call, and never a reasoning effort", async () => {
+    const by = await bodiesOf(MODELS.gemma4_31b);
+    expect(Object.keys(by).sort()).toEqual(["gate", "observation", "suggest"]);
+    for (const b of Object.values(by).flat()) {
+      expect(b.model).toBe("google/gemma-4-31b-it");
+      expect(b.seed).toBeNumber();
+      expect(b.response_format.json_schema.strict).toBe(true);
+      expect("reasoning_effort" in b).toBe(false);
+    }
+  });
+  test("gpt-oss-120b is sent low effort for an answer and a suggestion, medium for the gate", async () => {
+    const by = await bodiesOf(MODELS.gptOss120b);
+    expect(by.observation!.map((b) => b.reasoning_effort)).toEqual(["low", "low", "low"]);
+    expect(by.suggest!.map((b) => b.reasoning_effort)).toEqual(["low"]);
+    expect(by.gate!.map((b) => b.reasoning_effort)).toEqual(["medium", "medium", "medium"]);
+  });
+  test("the known models by their gateway id; any other is none", () => {
+    expect(ACI_MODELS.map((m) => m.id)).toEqual(["google/gemma-4-31b-it", "openai/gpt-oss-120b", "qwen/qwen4-35b-a3b"]);
+    expect(modelById("google/gemma-4-31b-it")).toBe(MODELS.gemma4_31b);
+    expect(modelById("qwen/qwen4-35b-a3b")).toBe(MODELS.qwen4_35b);
+    expect(modelById("google/gemma-4-31B-it")).toBeUndefined();
+    expect(modelById("stub")).toBeUndefined();
+    expect(effortOf(MODELS.stub, "gate")).toEqual({});
+    expect(effortOf(MODELS.glm53Flash, "observe")).toEqual({});
   });
 });
 

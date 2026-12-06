@@ -14,7 +14,7 @@ import type { Address, Hex } from "viem";
 import type { Card, CardMode, CardsPlain, GateBody, GateBy, HiddenFields, PublicRule, Rule, RulesError, RulesSealed, SuggestError } from "./api.ts";
 import { awardCard, cardsPlain } from "./cards.ts";
 import { GATE_READS, GateCache, runGate, type GateResult } from "./gate.ts";
-import { Budget, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
+import { Budget, effortOf, HandMod, MODELS, type ModelSpec, type Transport } from "./model.ts";
 import { acceptRule, checkPublicRule } from "./rule.ts";
 import { SuggestLimits, suggestChecks, type Suggested } from "./suggest.ts";
 import { exactKey } from "./sieve.ts";
@@ -97,12 +97,12 @@ export function coreEngine(o: {
 }): Engine {
   const budget = o.budget ?? new Budget();
   const model: ModelSpec = o.model ?? MODELS.gptOss120b;
-  const extra = model.seed && !model.free ? { reasoning_effort: "low" } : {};
+  const extra = effortOf(model, "observe");
   const limits = o.suggestLimits ?? new SuggestLimits(budget);
   const cache = o.gateCache ?? new GateCache();
   const hostNow = o.hostNow ?? (() => Math.floor(Date.now() / 1000));
   // The gate thinks harder than an observation: at low effort its classes flipped between runs.
-  const gateExtra = model.seed && !model.free ? { reasoning_effort: "medium" } : {};
+  const gateExtra = effortOf(model, "gate");
   /** The gate's model runs for each Hand in the last window (POST /v1/rules), at most 10 000 Hands remembered. */
   const handRuns = new Map<string, number[]>();
   /** Counts one run for `handId` if it may go. */
