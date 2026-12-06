@@ -442,6 +442,7 @@ export const TID = {
     match: "guarded-match", // "the very answer you said thanks for"
     replyInput: "guarded-reply-input",
     replySend: "guarded-reply-send",
+    tip: "guarded-tip", // after the words open: a tip to the paid answer, on /tip as in My hands
     lens: "guarded-lens", // under the lens: keys, seals, roles, restarts
     roles: "guarded-roles",
     restarts: "guarded-restarts",

@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
-import { useOpened } from "../../store/memory";
+import { rememberText, useOpened } from "../../store/memory";
 import { Addr, Chat, ChatBox, CopyRow, ErrorBand, MetaLine, SwipeButton, minute, useLens, type ChatLine } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { MAX_WORDS } from "../give/flow";
@@ -293,6 +293,7 @@ function Revealed({ chainId, core, handId, r, paid, pickTx }: { chainId: number;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const explorer = pickTx ? explorerUrl("tx", pickTx) : undefined;
+  const tippable = config.tip !== null && config.cores.canonical !== null && isAddressEqual(core, config.cores.canonical);
   if (!r) return <p className="ah-note m-0 rounded-[var(--r-control)] px-4 py-3">{t("guarded.noKey")}</p>;
   const fields = check?.ok ? Object.values(check.fields).filter(Boolean) : [];
   const lines: ChatLine[] = check?.ok
@@ -320,6 +321,23 @@ function Revealed({ chainId, core, handId, r, paid, pickTx }: { chainId: number;
           </p>
           <Chat lines={lines} label={t("guarded.reveal.answer")} their={t("guarded.reveal.helper")} peer="giver" testId={GTID.words} replies={notes.filter((n) => !n.mine).length} />
           {send ? <ChatBox value={draft} onChange={setDraft} onSend={() => void answer()} label={t("guarded.reveal.reply")} maxLength={MAX_NOTE} busy={busy} inputTestId={GTID.replyInput} sendTestId={GTID.replySend} /> : null}
+          {/* A tip, as on a closed answer in My hands: the paid Give's own link opens /tip, where AHandTip stands over this Core. */}
+          {tippable ? (
+            <div className="flex flex-col gap-3 pt-2">
+              <SwipeButton
+                gesture="tip"
+                className="w-full"
+                data-testid={GTID.tip}
+                onClick={() => {
+                  rememberText(check.giveLink, "handover");
+                  navigate("/tip");
+                }}
+              >
+                {t("my.answer.tip")}
+              </SwipeButton>
+              <p className="ah-meta m-0">{t("my.answer.tipWhy")}</p>
+            </div>
+          ) : null}
         </>
       ) : null}
       {explorer ? (

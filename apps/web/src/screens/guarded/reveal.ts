@@ -20,7 +20,7 @@ export { guardedWords };
 export type RevealEnvelope = Envelope & { fields?: Record<string, string>; salt?: Hex; helper?: Hex };
 
 export type RevealCheck =
-  | { ok: true; words: string; text: string; fields: Record<string, string>; giveHash: Hex; helper?: Hex }
+  | { ok: true; words: string; text: string; fields: Record<string, string>; giveHash: Hex; giveLink: string; helper?: Hex }
   | { ok: false; why: "other-hand" | "not-paid" | "not-the-words" | "malformed" };
 
 /**
@@ -49,5 +49,5 @@ export async function checkReveal(
   const text = envelope.text ?? "";
   const words = guardedWords(text, fields);
   if (!isAnswerOf(give.dataHash, words, envelope.salt)) return { ok: false, why: "not-the-words" };
-  return { ok: true, words, text: normalizeText(text), fields, giveHash: hash, ...(envelope.helper ? { helper: envelope.helper } : {}) };
+  return { ok: true, words, text: normalizeText(text), fields, giveHash: hash, giveLink: envelope.giveLink, ...(envelope.helper ? { helper: envelope.helper } : {}) };
 }
