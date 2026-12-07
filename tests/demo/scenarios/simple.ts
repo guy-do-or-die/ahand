@@ -201,7 +201,7 @@ export const publicPages = defineScenario({
   personas: { sam: { name: "Sam", role: "visitor", wallet: { kind: "none" } } },
   steps: [
     { who: "sam", do: "goto", path: "/core", caption: "Sam opens the page about the contract", expect: [{ see: "core.address", text: "$core" }, { see: "core.absent", count: 0 }] },
-    { who: "sam", do: "goto", path: "/{chain}/1/proof", caption: "Sam opens the passport of Hand 1", expect: [{ see: "proof.tally", attr: { "data-done": "true" } }] },
+    { who: "sam", do: "goto", path: "/1/proof", caption: "Sam opens the passport of Hand 1", expect: [{ see: "proof.tally", attr: { "data-done": "true" } }] },
   ],
   checks: [],
 });
