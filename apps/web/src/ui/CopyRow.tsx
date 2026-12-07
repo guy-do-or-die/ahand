@@ -130,7 +130,8 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     </button>
   ) : null;
   return (
-    <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow}>
+    // The link stands in `data-value` too, so a test reads it whether or not the lens shows it as text.
+    <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow} data-value={value}>
       {inMiniApp ? shareButton : copyButton}
       {inMiniApp ? copyButton : shareButton}
       {/* The link itself, to read or select by hand: exact data, so the lens's, and in the calm view
