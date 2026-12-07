@@ -65,7 +65,7 @@ export function AnswerCard(props: {
     // that belongs to it is the device's and is shown meanwhile; nothing is offered to act on
     // (no "Thank", no split) until Core has answered for now.
     return (
-      <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
+      <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
         <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} receiptAt={receiptAt} />
         <Line dim>{t("my.answers.checking")}</Line>
         {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
@@ -76,7 +76,7 @@ export function AnswerCard(props: {
   if (!judged || judged.verdict === "offline") {
     // Not judged yet: still asking Core, or the network did not answer (asked again when it does).
     return (
-      <article className="ah-card flex flex-col gap-2 p-4" aria-busy={judged ? undefined : "true"}>
+      <article className="ah-answer flex flex-col gap-2" aria-busy={judged ? undefined : "true"}>
         <Line>{t("my.answers.checking")}</Line>
         {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
       </article>
@@ -85,7 +85,7 @@ export function AnswerCard(props: {
 
   if (judged.verdict === "refused") {
     return (
-      <article className="ah-card flex flex-col gap-2 border-dashed p-4" data-testid={TID.my.answerRefused} data-value={judged.messageId}>
+      <article className="ah-answer flex flex-col gap-2" data-testid={TID.my.answerRefused} data-value={judged.messageId}>
         <p className="ah-meta m-0">{t("my.refused.title")}</p>
         <p className="m-0 font-semibold">{t(judged.messageId)}</p>
         {read.record.words ? (
@@ -119,7 +119,7 @@ export function AnswerCard(props: {
   };
 
   return (
-    <article className="ah-card flex flex-col gap-4 p-4 md:p-5" data-testid={TID.my.answer} data-value={judged.giveHash}>
+    <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <Line dim>{t("my.answer.noWords")}</Line>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} receiptAt={receiptAt} />

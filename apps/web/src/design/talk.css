@@ -486,6 +486,16 @@ dialog.ah-sheet .ah-sheet__panel {
   font-weight: var(--fw-bold);
   color: var(--ink);
 }
+/* ── An answer on the raiser's page of a Hand (screens/my/Answer.tsx) ──
+   The conversation lies on the page itself, as Handy's does (shell/HandyChat.tsx): the same chat
+   (ui/Chat.tsx), no card under it and no padding round it, so a message has the page's width to
+   use on a phone. "Thank" stands under the conversation. Two answers are parted by a hairline and
+   room, on the same surface (docs/phone.md). */
+.ah-answer + .ah-answer {
+  border-top: var(--bw-hair) solid var(--ink-a10);
+  padding-top: 24px;
+}
+
 /* ── Rows: a screen's lesser ways on, as a short list (ui/Rows.tsx) ──
    The same row as the person sheet's: no frame, a tone under the pointer, an arrow at the end. */
 .ah-rows {
