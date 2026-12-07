@@ -1,6 +1,6 @@
 # A phone screen
 
-A proposal (2026-12-08), not yet a rule of [the app](app.md). The owner kept two of its rules on 2026-12-08, the Hand pinned over its conversation and Back inside a Farcaster client, kept the strip and the gesture's word on the screens, and kept the lens for proof alone. It says what a screen of `apps/web` holds when the lens is off, and why, so that a person who arrives on a phone by a link sees what is happening and the one thing to do. On a wide screen the same rules hold: one component at any width.
+The rules of a phone screen, as [the app](app.md) follows them. Written as a proposal on 2026-12-08. That day the owner kept two of its rules, the Hand pinned over its conversation and Back inside a Farcaster client, kept the strip and the gesture's word on the screens, and kept the lens for proof alone. It says what a screen of `apps/web` holds when the lens is off, and why, so that a person who arrives on a phone by a link sees what is happening and the one thing to do. On a wide screen the same rules hold: one component at any width.
 
 Most people meet aHand on a phone: a link in a chat, or the Farcaster client's frame of about 420 px. The round's screens were drawn so that everything true stands on the screen at once. On a desktop that reads as a calm page. At 390 px it is two to three screens of text in which the action is one of twenty things. The atlas pictures of 2026-12-08 show it ([audit](#what-the-audit-found)).
 
@@ -111,4 +111,3 @@ Before and after this branch, as "before → after", measured while the strip an
 2. **Headings** are one component now, `ui/Title.tsx`, 32 px and 40 px from 768 px. The owner chose to keep the growth on a wide screen (2026-12-08): the one place a width changes a size.
 3. **The device's font.** The owner's rule says the device's font. The tokens load Schibsted Grotesk and Onest. The owner decides later.
 4. **The browser smokes** (`tests/e2e`) that read the calm view of these screens (the rows under a link now behind "Other ways", the card's rows) are not run on this branch yet. They turn the lens on where they read what is now the lens's, once the owner keeps these rules.
-5. **[The app](app.md) still describes the screens as they were** (the rows under a ready link, the card's rows, the stop-gap inside a Farcaster client). Its paragraphs change with the owner's verdict, and this page then folds into it.
