@@ -131,13 +131,14 @@ export function inlineScriptHashes(html: string): string[] {
 /**
  * exit.html's CSP, as the view server's `cspFor(…, { inline, anyRpc: true })` writes it: the app's policy with
  * its inline script named by hash, any https RPC or this machine, and the fonts it carries as data:.
- * Never Privy's sources: exit.html carries no sign-in, only the reader's own wallet.
+ * Never Privy's sources: exit.html carries no sign-in, only the reader's own wallet. No frame may show it.
  */
 export function exitCsp(sources: CspSources, exitHtml: string): string {
   const inline = inlineScriptHashes(exitHtml);
   return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}) }, "header")
     .replace("script-src 'self'", ["script-src 'self'", ...inline].join(" "))
     .replace("font-src 'self'", "font-src 'self' data:")
+    .replace(/frame-ancestors [^;]*/, "frame-ancestors 'none'")
     .replace(/connect-src ([^;]*)/, (_all, list: string) => `connect-src ${[...new Set([...list.split(" "), "https:", "http://127.0.0.1:*", "http://localhost:*"])].join(" ")}`);
 }
 

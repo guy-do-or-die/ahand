@@ -237,7 +237,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(page).toContain("img-src 'self' data: https://explorer-api.walletconnect.com;");
     // The built page's meta tag says the same (without frame-ancestors, which only works as a header).
     const meta = readFileSync(join(dist, "index.html"), "utf8").match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/)![1]!.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
-    expect(meta).toBe(page.replace("; frame-ancestors 'none'", ""));
+    expect(meta).toBe(page.replace("; frame-ancestors https://farcaster.xyz https://*.farcaster.xyz", ""));
     // A Hand's address (the view server's function) carries the same policy as any other page.
     expect(serve("/84532/12").headers["Content-Security-Policy"]).toBe(page);
     // exit.html is the reader's own way out: no sign-in, so nothing of Privy, in its policy or its code.

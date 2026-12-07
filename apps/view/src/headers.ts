@@ -7,7 +7,11 @@ import type { ViewConfig } from "./config.ts";
  *
  *   default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
  *   font-src 'self'; connect-src 'self' <rpc urls> <relay urls>; worker-src 'none';
- *   object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+ *   object-src 'none'; base-uri 'none'; form-action 'none';
+ *   frame-ancestors https://farcaster.xyz https://*.farcaster.xyz
+ *
+ * Only Farcaster's web client may show the app in a frame (aHand as a mini app); a page that takes
+ * any RPC (exit.html, ahand.html) says frame-ancestors 'none'.
  *
  * Two additions, both for pages of the build that carry their code inline (exit.html and the copy
  * people keep, ahand.html, are each one self-contained file): script-src also names the sha256 of
@@ -29,6 +33,9 @@ export const PRIVY_SOURCES = {
   connect: ["https://auth.privy.io", "https://*.rpc.privy.systems", "wss://relay.walletconnect.com", "wss://relay.walletconnect.org", "wss://www.walletlink.org", "https://explorer-api.walletconnect.com"],
   img: ["https://explorer-api.walletconnect.com"],
 } as const;
+
+/** Who may show the app's pages in a frame (the app's apps/web/csp.ts FRAME_ANCESTORS holds the same). */
+export const FRAME_ANCESTORS = ["https://farcaster.xyz", "https://*.farcaster.xyz"] as const;
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
 const sourceOf = (url: string): string => new URL(url).origin;
@@ -63,7 +70,7 @@ export function cspFor(config: Pick<ViewConfig, "rpc" | "relays" | "privy" | "ke
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${page.anyRpc ? "'none'" : FRAME_ANCESTORS.join(" ")}`,
   ].join("; ");
 }
 

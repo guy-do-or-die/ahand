@@ -6,7 +6,11 @@
  *
  *   default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
  *   font-src 'self'; connect-src 'self' <rpc urls> <relay urls>; worker-src 'none';
- *   object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+ *   object-src 'none'; base-uri 'none'; form-action 'none';
+ *   frame-ancestors https://farcaster.xyz https://*.farcaster.xyz
+ *
+ * `frame-ancestors` lets Farcaster's web client, and nobody else, open the app in its frame: aHand
+ * as a Farcaster mini app (src/miniapp.ts). exit.html and the copy people keep say 'none'.
  *
  * The copy people keep (one file, pack.ts) carries the same policy with `COPY_CONNECT` added to
  * connect-src. pack.ts `copyCsp` then names its one inline script by sha256 and lets it load the
@@ -60,6 +64,9 @@ export interface CspSources {
   bundler?: string;
 }
 
+/** Who may show the app's pages in a frame: Farcaster's web client, which runs a mini app in one (src/miniapp.ts). */
+export const FRAME_ANCESTORS = ["https://farcaster.xyz", "https://*.farcaster.xyz"] as const;
+
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
@@ -94,7 +101,7 @@ export function appCsp(sources: CspSources, delivery: "header" | "meta" = "heade
     "base-uri 'none'",
     "form-action 'none'",
   ];
-  if (delivery === "header") directives.push("frame-ancestors 'none'");
+  if (delivery === "header") directives.push(`frame-ancestors ${sources.copy ? "'none'" : FRAME_ANCESTORS.join(" ")}`);
   return directives.join("; ");
 }
 

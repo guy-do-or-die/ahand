@@ -293,7 +293,7 @@ describe("files, headers and the log", () => {
     writeFileSync(join(dist, "kit", "exit.html"), EXIT);
     const other = (await get("/kit/exit.html")).response.headers.get("content-security-policy")!;
     expect(other).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
-    expect(other).not.toContain("https:");
+    expect(other).not.toMatch(/connect-src[^;]*https:/);
 
     const build = await get("/build.json");
     expect(build.response.headers.get("content-type")).toStartWith("application/json");
@@ -316,9 +316,11 @@ describe("files, headers and the log", () => {
       const { response } = await get(path);
       const csp = response.headers.get("content-security-policy")!;
       expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-      for (const directive of ["default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", "worker-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"]) {
+      for (const directive of ["default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", "worker-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
         expect(csp).toContain(directive);
       }
+      // Only Farcaster's web client may frame the app; nobody may frame exit.html.
+      expect(csp).toContain(path === "/exit.html" ? "frame-ancestors 'none'" : "frame-ancestors https://farcaster.xyz https://*.farcaster.xyz");
       expect(csp).toContain(`connect-src 'self' ${chain.rpc} ws://127.0.0.1:18547`);
       expect(response.headers.get("cross-origin-opener-policy")).toBe("same-origin");
       expect(response.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");

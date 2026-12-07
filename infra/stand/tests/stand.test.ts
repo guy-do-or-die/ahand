@@ -171,7 +171,7 @@ describe("static server: rule and headers", () => {
     expect(contentSecurityPolicy(["http://127.0.0.1:18635", "ws://127.0.0.1:18637"])).toBe(
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
         "connect-src 'self' http://127.0.0.1:18635 ws://127.0.0.1:18637; worker-src 'none'; object-src 'none'; base-uri 'none'; " +
-        "form-action 'none'; frame-ancestors 'none'",
+        "form-action 'none'; frame-ancestors https://farcaster.xyz https://*.farcaster.xyz",
     );
     expect(() => contentSecurityPolicy(["http://a.example; script-src *"])).toThrow();
     const headers = securityHeaders([]);
@@ -231,7 +231,7 @@ describe("static server: rule and headers", () => {
 
       // index.html has no inline script: the plain app policy, no extra RPC.
       expect(deep.headers.get("content-security-policy")).toContain("script-src 'self';");
-      expect(deep.headers.get("content-security-policy")).not.toContain("https:");
+      expect(deep.headers.get("content-security-policy")).not.toMatch(/connect-src[^;]*https:/);
 
       const exit = await fetch(`${base}/exit.html`);
       expect(await exit.text()).toContain("<title>exit</title>");

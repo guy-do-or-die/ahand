@@ -76,7 +76,8 @@ export function contentSecurityPolicy(connect: readonly string[], page: PageSour
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
-    "frame-ancestors 'none'",
+    // Farcaster's web client may frame the app (a mini app); a page that takes any RPC, nobody.
+    `frame-ancestors ${page.anyRpc ? "'none'" : "https://farcaster.xyz https://*.farcaster.xyz"}`,
   ].join("; ");
 }
 
