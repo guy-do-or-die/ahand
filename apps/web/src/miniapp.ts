@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { EIP1193Provider } from "viem";
 
+import { placeNow, watchPlace } from "./router";
+
 /**
  * aHand as a Farcaster mini app (miniapps.farcaster.xyz). A Farcaster client opens the app's page
  * in its frame (the web client, farcaster.xyz) or its webview (the phone apps) and speaks to it
@@ -12,7 +14,8 @@ import type { EIP1193Provider } from "viem";
  *     connects in place of Privy's window (wallet/config.ts). It pays gas in ETH: the client's
  *     account has no paymaster, and its batches run one call after another;
  *   - the link the page was opened for, when a cast's card opened it (`launchedLink`);
- *   - casting a link from the client's own composer (`castLink`), which "Share" does inside a client.
+ *   - casting a link from the client's own composer (`castLink`), which "Share" does inside a client;
+ *   - the client's own back button (`miniAppBack`), which a client's frame has in place of a browser's.
  *
  * Nothing of the SDK loads on a page that is neither framed nor in a phone app's webview: `framed`
  * says no at once, and the SDK, which adds its own listeners to the window, is imported only behind it.
@@ -72,6 +75,39 @@ export async function miniAppReady(): Promise<void> {
   if (!sdk || readied) return;
   readied = true;
   await sdk.actions.ready().catch(() => undefined);
+}
+
+/**
+ * Inside a client there is no browser's Back: the client draws its own button over the frame when
+ * the app asks for it. It stands while there is a step to go back to in this app and takes the tab
+ * one entry back, as a browser's Back does; every screen's history is the app's own (router.ts,
+ * tab-kept.ts), so Back from a form finds the Hand, and from what a form made finds that again.
+ * Whether there is a step back: the Navigation API's own answer where the webview has it, else
+ * whether the tab has left the address it stood on once the cast's link was taken in.
+ */
+export async function miniAppBack(): Promise<void> {
+  const sdk = await miniApp();
+  if (!sdk) return;
+  try {
+    const can = await sdk.getCapabilities();
+    if (!can.includes("back")) return;
+  } catch {
+    return;
+  }
+  const at = (p = placeNow()) => p.path + p.search;
+  const start = at();
+  const navigation = (window as { navigation?: { canGoBack?: unknown } }).navigation;
+  const canGoBack = () => (typeof navigation?.canGoBack === "boolean" ? navigation.canGoBack : at() !== start);
+  sdk.back.onback = () => window.history.back();
+  let shown: boolean | undefined;
+  const sync = () => {
+    const show = canGoBack();
+    if (show === shown) return;
+    shown = show;
+    void (show ? sdk.back.show() : sdk.back.hide()).catch(() => undefined);
+  };
+  watchPlace(sync);
+  sync();
 }
 
 /** The client's own account as an EIP-1193 provider, or undefined outside a client or where it offers none. */

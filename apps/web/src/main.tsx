@@ -8,7 +8,7 @@ import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
 import { intakeLink, startIntake } from "./link-intake";
-import { framed, launchedLink, miniApp, miniAppReady } from "./miniapp";
+import { framed, launchedLink, miniApp, miniAppBack, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
@@ -65,14 +65,16 @@ const MINIAPP_WAIT_MS = 10_000;
 
 /**
  * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
- * cast carried when the client opened its address without the part after `#`, and let the person
- * in with the client's own account, with no window. Outside a client nothing of this loads.
+ * cast carried when the client opened its address without the part after `#`, let the client's own
+ * Back walk the app's history, and let the person in with the client's own account, with no window. Outside a client nothing of this loads.
  */
 async function joinMiniApp(): Promise<void> {
   if (!(await miniApp())) return;
   void miniAppReady();
   const link = await launchedLink();
   if (link) intakeLink(link);
+  // The client's own Back, once the address the page stays on is known (after the cast's link).
+  void miniAppBack();
   // Until this ends the frame draws no "Log in": the person is being let in. A client may first ask
   // the person which account its mini apps use (Farcaster's web client does, once) and never answer
   // while that is open: after a while "Log in" comes back, and the connection lands whenever it does.

@@ -117,6 +117,8 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+/** Calls `listener` each time the tab moves, outside React (miniapp.ts keeps a client's back button by it). */
+export const watchPlace = subscribe;
 const current = () => place;
 
 /** Where the router last read this tab to be, outside React (link-carry.ts keeps the Hand-view mark by it). */
