@@ -37,7 +37,7 @@ function hostScript(): string {
 const html = () => `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>aHand</title>
 <style>
   html, body { margin: 0; height: 100%; background: #f4f4f2; font-family: system-ui, sans-serif; color: #101014; }
-  #main { display: flex; flex-direction: column; height: 100%; }
+  #main { position: fixed; inset: 0; display: flex; flex-direction: column; }
   .bar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; background: #fff; border-bottom: 1px solid #0001; flex: none; }
   .bar .name { font-weight: 700; font-size: 16px; flex: 1; }
   .bar .x, .bar .dots { color: #0008; font-size: 18px; }
@@ -95,6 +95,16 @@ export async function appFrame(page: Page, site: string): Promise<Frame> {
 export async function openClient(page: Page, site: string, o: { url: string; rpc: string; account: string; embed?: string }): Promise<void> {
   await serve(page, site);
   await page.goto(clientUrl(site, { view: "app", app: o.url, rpc: o.rpc, account: o.account, ...(o.embed ? { embed: o.embed } : {}) }));
+  await page.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45_000 });
+
+}
+
+/**
+ * Reloads the client: in a recording a phone is drawn short of its screen until it navigates after
+ * the director takes the stage, and a client's app moves only inside its frame.
+ */
+export async function settleClient(page: Page): Promise<void> {
+  await page.reload();
   await page.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45_000 });
 }
 

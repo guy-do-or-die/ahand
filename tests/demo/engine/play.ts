@@ -22,7 +22,7 @@ import { preflight } from "./preflight";
 import { targetOf } from "./target";
 import { walletOf, walletOnTarget } from "./wallets";
 import { watch } from "./watch";
-import { clientPage, openClient } from "./farcaster";
+import { clientPage, hostOf, openClient, settleClient } from "./farcaster";
 import { dollars, World } from "./world";
 
 /**
@@ -100,6 +100,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     const ctx: Ctx = { world, director, actors, notes: { rail: [], predicted: [], gave: {}, said: {} }, form: async () => {} };
     const captions = scenario.steps.map((step) => captionIn(step, step.who ? scenario.personas[step.who]!.name : undefined, captionOf));
     await director.stage(browser, cast, [...captions, DIRECTOR_WORDS.checks], world.stand.site ?? undefined);
+    for (const actor of actors.values()) if (actor.persona.wallet.kind === "farcaster") await settleClient(hostOf(actor.page));
     const pages = cast.map((c) => c.page);
 
     for (const [i, step] of scenario.steps.entries()) {
