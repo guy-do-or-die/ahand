@@ -104,9 +104,12 @@ export async function launchedLink(): Promise<string | undefined> {
 /** The longest address a cast carries as an embed, in bytes (Farcaster's protocol limit). */
 export const EMBED_MAX_BYTES = 256;
 
-/** What a cast of this link says and carries: the link as the cast's card when it fits, the words without it. */
+/**
+ * What a cast of this link says and carries: the link as the cast's card when it fits, the words
+ * without it; a link too long for a card stays in the words, whole.
+ */
 export function castOf(text: string, link: string): { text: string; embeds?: [string] } {
-  if (new TextEncoder().encode(link).byteLength > EMBED_MAX_BYTES) return { text };
+  if (new TextEncoder().encode(link).byteLength > EMBED_MAX_BYTES) return { text: text.includes(link) ? text : `${text}\n${link}`.trim() };
   return { text: text.replace(link, "").trim(), embeds: [link] };
 }
 

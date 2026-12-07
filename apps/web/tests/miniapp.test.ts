@@ -36,6 +36,7 @@ describe("a cast of a link", () => {
     const link = `https://www.ahand.in/84532/12?d=${"A".repeat(240)}#key`;
     expect(new TextEncoder().encode(link).byteLength).toBeGreaterThan(miniapp.EMBED_MAX_BYTES);
     expect(miniapp.castOf(`Can you help?\n${link}`, link)).toEqual({ text: `Can you help?\n${link}` });
+    expect(miniapp.castOf("", link)).toEqual({ text: link });
   });
 });
 

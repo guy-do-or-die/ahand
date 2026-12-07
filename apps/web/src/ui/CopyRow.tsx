@@ -75,7 +75,8 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
   const canShare = isLink && (inMiniApp || (typeof navigator !== "undefined" && typeof navigator.share === "function"));
   const share = () => {
     const text = shareText ?? value;
-    if (inMiniApp) void castLink(text, value);
+    // A cast starts with no words of ours: the card carries the hand, and the words are the person's own.
+    if (inMiniApp) void castLink("", value);
     else void navigator.share({ text }).catch(() => undefined);
   };
 
