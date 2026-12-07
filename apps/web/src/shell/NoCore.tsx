@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { QuietButton } from "../ui/QuietButton";
+import { Title } from "../ui";
 
 /**
  * "This contract is not on <network> yet" (chain/presence.ts): the build names a Core whose
@@ -25,7 +26,7 @@ export function NoCore({ heading = true }: { heading?: boolean }) {
   return (
     <section data-screen="no-core" data-testid={TID.shell.noCore} data-value={CANONICAL_CORE ?? ""} className="mx-auto flex w-full max-w-[680px] flex-col gap-4 px-6 py-12 md:px-10">
       {heading ? (
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{title}</h1>
+        <Title>{title}</Title>
       ) : (
         <p className="m-0 font-bold">{title}</p>
       )}

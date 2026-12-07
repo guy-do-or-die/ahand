@@ -2138,6 +2138,20 @@ span.ah-exact[title^="0x"] {
   align-items: flex-start;
 }
 
+/* ── A screen's heading (ui/Title.tsx): 32 px on a phone, 40 px from 768 px ── */
+.ah-title {
+  margin: 0;
+  font-size: var(--fs-title-m);
+  font-weight: var(--fw-heavy);
+  line-height: var(--lh-headline);
+  letter-spacing: -0.03em;
+}
+@media (min-width: 768px) {
+  .ah-title {
+    font-size: var(--fs-title);
+  }
+}
+
 /* ── Stack: the kit's one vertical rhythm ── */
 .ah-stack {
   display: flex;

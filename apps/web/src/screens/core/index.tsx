@@ -8,7 +8,7 @@ import { isCopy } from "../../config/own-rpc";
 import { t } from "../../i18n";
 import { KEEPS, readKept, resumeKeeping, stopKeeping, type Kept } from "../../keep";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, ErrorBand, Mark, QuietButton, count, useLang } from "../../ui";
+import { ProofPage, CopyRow, ErrorBand, Mark, QuietButton, count, useLang, Title } from "../../ui";
 import { capDays, derive, paidShakesAtWorst, readServedBuild, reproduceLine, type ServedBuild } from "./facts";
 import { LIMIT_NUMBERS } from "./limits";
 import "./core.css";
@@ -181,7 +181,7 @@ function CoreScreenBody() {
   return (
     <section className="core mx-auto flex w-full max-w-[720px] flex-col gap-7 px-6 py-10 md:px-10" data-screen="core">
       <header className="flex flex-col gap-3">
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("core.title")}</h1>
+        <Title>{t("core.title")}</Title>
         <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t("core.intro")}</p>
       </header>
 

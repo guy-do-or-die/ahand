@@ -39,6 +39,7 @@ import {
   routeHandsOf,
   useLens,
   useWords,
+  Title as ScreenTitle,
 } from "../../ui";
 import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
@@ -93,7 +94,7 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 function Title() {
-  return <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("give.title")}</h1>;
+  return <ScreenTitle>{t("give.title")}</ScreenTitle>;
 }
 
 export default function GiveScreen() {

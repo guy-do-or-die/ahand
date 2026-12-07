@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import { usePlace } from "../../router";
 import { rememberText, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, HandCard, handDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode, Title } from "../../ui";
 import { Logo } from "../../ui/Logo";
 import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type Format } from "./fit";
 import { closingOf, namesHand, paperDate } from "./head";
@@ -360,7 +360,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
 function Head({ title, lead }: { title: string; lead: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{title}</h1>
+      <Title>{title}</Title>
       <p className="ah-label m-0">{lead}</p>
     </div>
   );

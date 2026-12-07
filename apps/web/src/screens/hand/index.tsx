@@ -13,7 +13,7 @@ import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
-import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, shakerStatements, routeHands, type Failure, type Held } from "./held";
@@ -58,7 +58,7 @@ export default function HandViewScreen({ params }: ScreenProps) {
       {arrival.kind === "public" ? <PublicView chainId={arrival.chainId} core={arrival.core} handId={arrival.handId} path={place.path} search={arrival.search} /> : null}
       {arrival.kind === "nothing" ? (
         <div className="mx-auto flex max-w-[620px] flex-col gap-4">
-          <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("hand.nothing.title")}</h1>
+          <Title>{t("hand.nothing.title")}</Title>
           <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{t("hand.nothing.body")}</p>
           <QuietButton onClick={() => navigate("/")} className="self-start">
             {t("hand.toStart")}

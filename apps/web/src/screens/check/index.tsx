@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
-import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang } from "../../ui";
+import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title } from "../../ui";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
@@ -501,7 +501,7 @@ function CheckScreenBody() {
   return (
     <section className="check mx-auto flex w-full max-w-[960px] flex-col gap-7 px-6 py-10 md:px-10" data-screen="check">
       <header className="flex max-w-[680px] flex-col gap-3">
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("check.title")}</h1>
+        <Title>{t("check.title")}</Title>
         <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t("check.intro")}</p>
       </header>
 

@@ -8,7 +8,7 @@ import { intlLocale, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { deviceClock } from "../../store/db";
 import { TID } from "../../testids";
-import { ErrorBand, Identity, QuietButton, TxRail, type TxReached } from "../../ui";
+import { ErrorBand, Identity, QuietButton, TxRail, type TxReached, Title } from "../../ui";
 import { LogInButton, useSend, useTypedSigner, useWallet, type SendResult, type TypedAnswer } from "../../wallet";
 import { sayNoNext, willSayNo } from "../../wallet/dev";
 
@@ -244,7 +244,7 @@ export default function DevWalletScreen() {
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="dev-wallet">
       <div className="flex flex-col gap-3">
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("dev-wallet.title")}</h1>
+        <Title>{t("dev-wallet.title")}</Title>
         <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{t("dev-wallet.intro")}</p>
       </div>
       <Account />

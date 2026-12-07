@@ -38,6 +38,7 @@ export { RewardBar, type RewardBarProps } from "./RewardBar";
 export { Sheet, type SheetProps } from "./Sheet";
 export { SwipeButton, type Gesture, type SwipeButtonProps } from "./SwipeButton";
 export { ThemeToggle } from "./ThemeToggle";
+export { Title } from "./Title";
 export { TxRail, type TxRailProps, type TxReached } from "./TxRail";
 
 export { amountsIn, payeeOf, readAddress, readRaiserWords, readMoney, type AddressReading, type MentionedAmount, type MoneyReading, type PayeeContext, type WordsPiece, type WordsReading } from "./judge";

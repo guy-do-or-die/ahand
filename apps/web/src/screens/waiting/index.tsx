@@ -35,6 +35,7 @@ import { addrsIn,
   useLens,
   type AddressReading,
   type Lang,
+  Title,
 } from "../../ui";
 import { LogInButton, ConnectSheet, ownWindow, pressedNow, useKeptSend, useWallet, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent, type KeptSend, type SendResult } from "../../wallet";
 import {
@@ -579,7 +580,7 @@ export default function WaitingScreen() {
       {/* The page speaks to whoever is here: the person whose money waits, a visitor who can
           deliver someone else's, or someone with no account in yet. What waits is said in the title. */}
       <div className="flex flex-col gap-3" data-testid={TID.waiting.head} data-value={status} data-mine={mine ? "true" : "false"}>
-        <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{title}</h1>
+        <Title>{title}</Title>
         {lead ? (
           <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug" {...(status === "nothing" ? { "data-testid": TID.waiting.nothing } : {})}>
             {lead}

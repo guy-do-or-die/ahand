@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { ErrorBand, QuietButton } from "../../ui";
+import { ErrorBand, QuietButton, Title } from "../../ui";
 import { retryWhileVisible } from "./held";
 
 /**
@@ -21,7 +21,7 @@ export function Unreachable({ retry, auto = retry, held, heading }: { retry: () 
   useEffect(() => retryWhileVisible(auto, document), [auto]);
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-4" data-testid={TID.hand.unreachable} data-held={held} data-code="NETWORK">
-      <h1 className={heading ? "m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em]" : "sr-only"}>{heading ?? t("hand.title")}</h1>
+      {heading ? <Title>{heading}</Title> : <h1 className="sr-only">{t("hand.title")}</h1>}
       <div className="ah-card ah-card--lg flex flex-col gap-4 p-6" aria-hidden="true">
         <span className="text-[44px] leading-none opacity-30">✋</span>
         <span className="h-7 w-4/5 rounded-[var(--r-bar)] bg-[var(--ink-a10)]" />

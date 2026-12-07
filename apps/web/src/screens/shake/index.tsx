@@ -9,7 +9,7 @@ import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
-import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked } from "../../ui";
+import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked, Title } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useShort } from "../../short-view";
@@ -99,7 +99,7 @@ function Checking() {
 function NoLink() {
   return (
     <div className="mx-auto flex max-w-[620px] flex-col gap-4">
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.title")}</h1>
+      <Title>{t("shake.title")}</Title>
       <p className="ah-note m-0">{t("shake.noLink")}</p>
       <LinkAgain />
       <QuietButton onClick={() => navigate("/")} className="self-start">
@@ -112,7 +112,7 @@ function NoLink() {
 function Failed({ failure }: { failure: Failure }) {
   return (
     <div className="mx-auto flex max-w-[620px] flex-col gap-4" data-testid={TID.shake.error} data-value={failure.id}>
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em]">{t("shake.title")}</h1>
+      <Title>{t("shake.title")}</Title>
       <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
     </div>
   );
@@ -225,7 +225,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_420px] md:items-start md:gap-10">
           <div className="order-2 min-w-0 md:order-1">{card}</div>
           <div className="order-1 flex min-w-0 flex-col gap-6 md:order-2">
-            <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.title")}</h1>
+            <Title>{t("shake.title")}</Title>
             <p className="ah-note m-0">{stop}</p>
             {/* Not inside a Farcaster client, where the cast keeps the link (link-intake.ts). */}
             {inMiniApp ? null : <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>}
@@ -380,7 +380,7 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
   const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.made")}</h1>
+      <Title>{t("shake.made")}</Title>
       <div className="flex flex-col gap-2" data-testid={TID.shake.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.marginBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
           {readBack.payee && readBack.marginBps === 0 ? (

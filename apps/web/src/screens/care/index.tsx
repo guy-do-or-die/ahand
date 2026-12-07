@@ -11,7 +11,7 @@ import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, costMoney, ethText, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, costMoney, ethText, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { exactMoney } from "../raise/exact";
@@ -608,7 +608,7 @@ function Title({ id, mine }: { id: bigint; mine: boolean }) {
           <span className="ah-meta--exact">{id.toString()}</span>
         </Proof>
       </span>
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("care.title")}</h1>
+      <ScreenTitle>{t("care.title")}</ScreenTitle>
     </div>
   );
 }

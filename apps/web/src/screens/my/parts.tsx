@@ -22,10 +22,8 @@ export function Section({ title, children, testId, state }: { title: string; chi
   );
 }
 
-/** The heading every screen of this pair carries. */
-export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{children}</h1>;
-}
+/** The heading every screen of this pair carries: the app's one screen heading (ui/Title.tsx). */
+export { Title } from "../../ui";
 
 /** A small statement in the human voice. */
 export function Line({ children, testId, dim }: { children: ReactNode; testId?: string; dim?: boolean }) {

@@ -7,7 +7,7 @@ import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { chainName } from "../../i18n/common/chain";
 import { OnExplorer } from "../../shell/OnExplorer";
-import { ErrorBand, Proof, QuietButton } from "../../ui";
+import { ErrorBand, Proof, QuietButton, Title } from "../../ui";
 import { privyMarked } from "../../wallet/privy-mark";
 import { readServedBuild, type ServedBuild } from "../core/facts";
 
@@ -193,7 +193,7 @@ function OwnRpc() {
 function Frame({ children }: { children: ReactNode }) {
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="without-us">
-      <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("without-us.title")}</h1>
+      <Title>{t("without-us.title")}</Title>
       {children}
     </section>
   );
