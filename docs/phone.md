@@ -72,17 +72,19 @@ Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.a
 
 ## What the audit found
 
-The atlas at 390 px, Russian, light, the lens off, before this branch (`tests/demo/atlas.ts`, measured by the page's own boxes). "Lines" counts the lines of paragraphs that explain, outside the card, the headings and the controls.
+The atlas at 390 px, Russian, light, the lens off (`tests/demo/atlas.ts`, measured by the page's own boxes). "Lines" counts the lines of paragraphs that explain, outside the card, the headings and the controls.
 
-| Screen | Its one thing | Screens tall | Controls | Lines | What competes |
+Before and after this branch, as "before → after". On /give and /shake the length stays: the sections' room and their shade are [open](#open).
+
+| Screen | Its one thing | Screens tall | Controls | Lines | What competed |
 |---|---|---|---|---|---|
-| Raise | Raise a hand | 2.8 | 22 | 12 | the strip of four and the word "raise" behind it, three ways of seeing with two or three lines each, three lines under the date, the fine-tune, the preview's switch, sections in shade that look switched off |
-| Raised | Copy link | 1.4 | 6 | 5 | the link as text under the button, a line on when to open it, three rows, a line on where the answers come, two links |
-| A Hand opened | Pass it on, I can help | 1.3 | 3 | 2 | the row of what happens if nobody is thanked |
-| Pass it on | Make my link | 1.7 | 12 | 5 | the strip and the word "shake", the chips of who gets the thanks in shade, the Hand a second time at the end |
-| Answer | Send the answer | 1.7 | 8 | 4 | the strip and the word "give", a three-line line under the words, who gets the thanks in shade |
-| My hand with an answer | Thank | 1.8 | 8 | 8 | three rows of terms on the card push the answer and Thank under the first screen, a waiting line, the tip, three rows |
-| Thank | Say thanks | 1.2 | 1 | 1 | the word "thank" and an empty band above the heading |
+| Raise | Raise a hand | 2.8 → 2.5 | 22 → 14 | 12 → 8 | the strip of four and the word "raise" behind it, three ways of seeing with two or three lines each, three lines under the date, the fine-tune, the preview's switch, sections in shade that look switched off |
+| Raised | Copy link | 1.4 → 1.1 | 6 → 3 | 5 → 4 | the link as text under the button, a line on when to open it, three rows, a line on where the answers come, two links |
+| A Hand opened | Pass it on, I can help | 1.3 → 1.2 | 3 → 3 | 2 → 2 | the row of what happens if nobody is thanked |
+| Pass it on | Make my link | 1.7 → 1.7 | 12 → 9 | 5 → 5 | the strip and the word "shake", the chips of who gets the thanks in shade, the Hand a second time at the end |
+| Answer | Send the answer | 1.7 → 1.7 | 8 → 5 | 4 → 4 | the strip and the word "give", a three-line line under the words, who gets the thanks in shade |
+| My hand with an answer | Thank | 1.8 → 1.5 | 8 → 7 | 8 → 7 | three rows of terms on the card push the answer and Thank under the first screen, a waiting line, the tip, three rows |
+| Thank | Say thanks | 1.2 → 1.1 | 1 → 1 | 1 → 1 | the word "thank" and an empty band above the heading |
 
 ## Open
 
