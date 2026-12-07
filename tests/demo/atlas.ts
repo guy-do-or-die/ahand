@@ -3,8 +3,8 @@
  * without doing anything on a chain. A fresh stand on a free slot (about 3 s), every seed fixture
  * of infra/stand/seed.ts (about 2 s: open, public, hidden, a lost-and-found tag, a route with two
  * shakes, an answer, a re-signed route, a giver not set up yet, no reward, thanked, time's up,
- * refunded, a blocked payee's margin waiting), two states it makes itself (a Hand raised on the
- * screen, and the raiser's page of a Hand with an answer), then a picture of each screen in each state, in
+ * refunded, a blocked payee's margin waiting), three states it makes itself (a Hand raised on the
+ * screen, an answer sent on the screen, and the raiser's page of a Hand with an answer), then a picture of each screen in each state, in
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
  * switches and a link that opens the same screen live on the stand.
  *
@@ -136,6 +136,25 @@ export function cards(s: Seeded): Card[] {
     },
   });
   /**
+   * The helper's page once an answer is sent: the Hand and the conversation, the answer its first
+   * message. Answered on the screen as account 4 ("Me"), delivered to the stand's relay.
+   */
+  const answeredByMe: Card = {
+    screen: "give",
+    state: { en: "answered: the conversation", ru: "ответ отправлен: переписка" },
+    go: async (page) => {
+      await visit(page, f("unlisted").address);
+      await page.getByTestId("hand-give").click();
+      const ru = (await page.evaluate(() => navigator.language)).startsWith("ru");
+      await page.getByTestId("give-words").fill(ru ? "Кафе «Люмен», в двух минутах от вокзала: розетки у каждого стола." : "Café Lumen, two minutes from the station: a socket at every table.");
+      await page.getByRole("radio", { name: ru ? "Меня" : "Me", exact: true }).click();
+      await page.getByTestId("dev-account-4").click();
+      await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", /^0x/, { timeout: 20_000 });
+      await page.getByTestId("give-swipe").click();
+    },
+    ready: async (page) => void (await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", /^[1-9]\d*\//, { timeout: 45_000 })),
+  };
+  /**
    * A Hand raised on the screen itself, by the stand's account 1: the screen that hands out the
    * first link. Each picture raises its own Hand (a few seconds on the stand), in the page's language.
    */
@@ -163,7 +182,8 @@ export function cards(s: Seeded): Card[] {
   let answered: Promise<Record<string, string> & { handId: string; chainId: number; core: string; n: number }> | undefined;
   const answeredHand = () =>
     (answered ??= (async () => {
-      const stand = ["--slot", String(s.slot)];
+      // The stand's own file, in the checkout whose stand it is (--repo), for the tools run from this one.
+      const stand = ["--stand", join(REPO, "infra/stand/.run", String(s.slot), "stand.json")];
       const json = (script: string, args: string[]) => JSON.parse(runProgram(script, [...args, ...stand]).stdout);
       const r = json("tests/e2e/lib/feat-my/raise.ts", ["--title", "Who knows a quiet café to work from near the station?", "--reward", "20"]);
       const give = json("tests/e2e/lib/craft.ts", ["give", r.address, "--giver", "4"]);
@@ -224,6 +244,7 @@ export function cards(s: Seeded): Card[] {
     { screen: "hand", state: { en: "by number, no link", ru: "по номеру, без ссылки" }, go: at(`/${f("thanked").handId}`), live: `/${f("thanked").handId}` },
     form("shake", "shaking it on", "передать дальше"),
     form("give", "answering", "ответить"),
+    answeredByMe,
     plain("thank", "/thank", "empty", "пусто"),
     thank("give", "giveAddress", "an answer to thank", "ответ, за который благодарят"),
     thank("resigned", "secondGiveAddress", "a re-signed route: a shaker left out", "переподписанный путь: держателя пропустили"),
