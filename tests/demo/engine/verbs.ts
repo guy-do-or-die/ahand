@@ -286,7 +286,11 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
           world.links.set(action.link, embed);
           const host = hostOf(page);
           const site = world.stand.site!;
-          await showCast(host, site, { from: nameIn(sender.persona.name), color: sender.persona.color ?? "#868e96", text: cast.text, embed, title, reward }, { rpc: world.rpcUrl, account: walletOf(who!.persona.wallet).address(who!.persona.wallet as never)! });
+          // The app puts only the hand's card in the composer; the words are the sender's own, typed there.
+          const own = sender.persona.role === "raiser"
+            ? (LANG === "ru" ? "Поможете или передадите тому, кто сможет?" : "Can you help, or pass this on to someone who can?")
+            : (LANG === "ru" ? "Передаю дальше. Вдруг вы знаете кого-то?" : "Passing this on. Maybe you know someone?");
+          await showCast(host, site, { from: nameIn(sender.persona.name), color: sender.persona.color ?? "#868e96", text: cast.text.trim() || own, embed, title, reward }, { rpc: world.rpcUrl, account: walletOf(who!.persona.wallet).address(who!.persona.wallet as never)! });
           await ctx.director.beat(1_500);
           await press(ctx, host.locator('[data-demo="cast-card"]'));
           await host.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45_000 });
