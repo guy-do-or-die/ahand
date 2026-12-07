@@ -42,6 +42,7 @@ import {
 } from "../../ui";
 import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
+import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
@@ -787,9 +788,16 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
     ) : undefined;
   const hand = { chainId: opened.domain.chainId, core: opened.domain.verifyingContract, handId: opened.hand.handId.toString() };
 
+  // Read down into the conversation, the Hand stays a press away (docs/phone.md), as on the asker's page.
+  const pin = usePinned();
+  const said = readDescription(opened);
+
   return (
     <div className="flex flex-col gap-7" data-signer={give.signer} data-payee={give.payee}>
-      {card(note)}
+      {pin.pinned && said.status === "attached" ? (
+        <SectionStrip pinned label={t("give.nav.hand")} sections={[{ id: "hand", label: t("give.nav.hand"), value: said.title }]} current={undefined} onMove={pin.back} testId={TID.give.pinned} />
+      ) : null}
+      <div ref={pin.ref}>{card(note)}</div>
 
       {thanked ? (
         <p className="ah-note m-0 flex items-center gap-3 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.give.thanked} role="status">

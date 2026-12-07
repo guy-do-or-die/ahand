@@ -163,6 +163,7 @@ export const TID = {
     answerThank: "my-answer-thank",
     answerTip: "my-answer-tip",
     answerTipOpen: "my-answer-tip-open",
+    pinned: "my-pinned", // the Hand pinned over the window's top while its card is scrolled out of view
     thread: "my-thread", // the conversation under an answer; its lines carry data-from: you | giver
     threadLocked: "my-thread-locked", // messages the device keeps sealed for an account that is not in; data-value: how many
     answerKept: "my-answer-kept", // an answer Core accepted before, shown with its conversation while Core is asked again; data-value: the record's id
@@ -381,6 +382,7 @@ export const TID = {
     copy: "give-copy",
     qr: "give-qr",
     thread: "give-thread",
+    pinned: "give-pinned", // the Hand pinned over the window's top while its card is scrolled out of view
     replyInput: "give-reply-input",
     replySend: "give-reply-send",
     toWaiting: "give-to-waiting",

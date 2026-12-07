@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface StripSection {
   /** The id of the element the strip moves to (it should carry `ah-section` and `tabIndex={-1}`). */
@@ -21,8 +21,13 @@ export interface StripSection {
  * Which section is in front is the frame's to say (ui/Sectioned.tsx): the strip shows it and asks
  * for another. Nothing is written to the address or to history: on this site the part of the
  * address after `#` can carry a link's secret (link-intake.ts), so the strip's items are buttons.
+ *
+ * `pinned`: the strip stands over the window's top edge instead of in the page, for a screen whose
+ * subject has gone up out of view while the reader is further down (`usePinned`): one item names
+ * it, and pressing it brings it back. The conversation under a Hand is read this way, as a
+ * messenger keeps a pinned message over its chat (docs/phone.md).
  */
-export function SectionStrip({ label, sections, current, onMove, testId }: { label: string; sections: StripSection[]; current: string | undefined; onMove: (id: string) => void; testId?: string }) {
+export function SectionStrip({ label, sections, current, onMove, testId, pinned = false }: { label: string; sections: StripSection[]; current: string | undefined; onMove: (id: string) => void; testId?: string; pinned?: boolean }) {
   const row = useRef<HTMLUListElement>(null);
 
   // The marked item is kept in sight inside the row when the row itself scrolls sideways.
@@ -39,7 +44,7 @@ export function SectionStrip({ label, sections, current, onMove, testId }: { lab
   const move = onMove;
 
   return (
-    <nav className="ah-strip" aria-label={label} data-testid={testId}>
+    <nav className={pinned ? "ah-strip ah-strip--pinned" : "ah-strip"} aria-label={label} data-testid={testId}>
       <ul className="ah-strip__row" ref={row}>
         {sections.map((section) => (
           <li key={section.id} className={section.beside ? "ah-strip__beside" : undefined}>
@@ -52,6 +57,39 @@ export function SectionStrip({ label, sections, current, onMove, testId }: { lab
       </ul>
     </nav>
   );
+}
+
+/**
+ * Whether what `ref` is set on has mostly gone up out of the window, the reader further down the
+ * page: more than half of it is above the window's top. That is the moment a screen pins its
+ * subject's strip (`SectionStrip` `pinned`): before it, what is left in view still says what the
+ * page is about. `back` brings it into view again.
+ */
+export function usePinned(): { ref: (element: HTMLElement | null) => void; pinned: boolean; back: () => void } {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    if (!element) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const box = element.getBoundingClientRect();
+      setPinned(box.height > 0 && box.top + box.height / 2 < 0);
+    };
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    return () => {
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [element]);
+  const back = useCallback(() => element?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }), [element]);
+  return { ref: setElement, pinned, back };
 }
 
 function calm(): boolean {

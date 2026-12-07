@@ -15,6 +15,7 @@ import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerObjectionRow } from "../object/entry";
+import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
 import { readOf } from "./inbox";
@@ -81,11 +82,17 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   // card, said to be the device's; a copy that does not match is never shown as the Hand's.
   const description: HandDescription = handDescriptionOf(words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
   const care = view && wantsCare(state, left) ? daysLeft(left!) : undefined;
+  // Read down into the conversation, the Hand stays a press away: one line pinned over the window's
+  // top while its card is out of view, as a messenger pins a message over a chat (docs/phone.md).
+  const hand = usePinned();
 
   return (
     <div className="flex flex-col gap-8">
+      {hand.pinned && record?.title ? (
+        <SectionStrip pinned label={t("give.nav.hand")} sections={[{ id: "hand", label: t("give.nav.hand"), value: record.title }]} current={undefined} onMove={hand.back} testId={TID.my.pinned} />
+      ) : null}
       {/* 1. The Hand itself. Its card is the page's heading once its words are checked. */}
-      <div className="flex flex-col gap-3">
+      <div ref={hand.ref} className="flex flex-col gap-3">
         {record?.title && words !== "attached" ? (
           <div className="flex flex-col gap-2">
             <Title>{record.title}</Title>

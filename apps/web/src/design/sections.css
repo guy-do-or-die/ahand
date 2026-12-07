@@ -25,6 +25,29 @@
   padding: 8px var(--pad-screen);
   border-bottom: var(--bw-hair) solid var(--ink-a10);
 }
+/* Pinned (ui/SectionStrip.tsx `pinned`): the subject of a screen that has gone up out of view, one
+   item over the window's top edge, on the page's own ground and in the page's column. It takes no
+   room in the page, so nothing under it moves when it comes and goes. */
+.ah-strip--pinned {
+  position: fixed;
+  inset: 0 0 auto;
+  margin: 0;
+  background: var(--paper);
+}
+.ah-strip--pinned .ah-strip__row {
+  max-width: 720px;
+  margin-inline: auto;
+}
+.ah-strip--pinned .ah-strip__item {
+  max-width: 100%;
+}
+.ah-strip--pinned li {
+  min-width: 0;
+}
+.ah-strip--pinned .ah-strip__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Once it has come to the window's top it lies over what scrolls under it, on the page's own
    ground. Before that it is a part of the page and stands on whatever the page's top holds
    (ui/Sectioned.tsx sets `data-stuck`). */
