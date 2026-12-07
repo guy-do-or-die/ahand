@@ -10,9 +10,9 @@ import { renderToStaticMarkup } from "react-dom/server";
  * The one block of a ready link (ui/LinkOut.tsx) with a short link beside it: what is copied
  * waits until the short link is settled, then is the short one when two relays kept it, with the
  * long one a row away; when none could be made, the long one with a line saying so. A screen that
- * makes no short link draws the block as before. With the lens off the block is the link's one
- * action alone: the link as text, the line on when to open it and the rows of other ways are the
- * lens's (docs/phone.md), so the tests below draw it under the lens unless they say otherwise. The
+ * makes no short link draws the block as before. The other ways (the code, the long link, the
+ * screen's own rows) stand in a sheet that one row, "Other ways", opens; the link as text is the
+ * lens's (docs/phone.md). The tests draw the block under the lens unless they say otherwise. The
  * browser half is tests/e2e/smoke/hand.spec.ts and raise.spec.ts.
  */
 
@@ -46,84 +46,119 @@ function draw(node: ReactNode, lens = true, lang: "en" | "ru" = "en"): string {
 const esc = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;");
 const copied = (html: string): string[] => [...html.matchAll(/class="ah-linkrow__value ah-exact">([^<]*)</g)].map((match) => match[1]!);
 
+/** The list "Other ways" opens: drawn in a document, the row pressed, the sheet's markup read. */
+async function ways(node: ReactNode, lens = true): Promise<string> {
+  const { GlobalRegistrator } = await import("@happy-dom/global-registrator");
+  GlobalRegistrator.register({ url: "http://127.0.0.1:18302/" });
+  try {
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+    const root = createRoot(box);
+    await act(async () => root.render(<Ambient lang="en" lens={lens}>{node}</Ambient>));
+    const more = box.querySelector<HTMLButtonElement>('[data-testid="kit-link-more"]');
+    if (!more) return "";
+    await act(async () => more.click());
+    const html = document.body.innerHTML;
+    await act(async () => root.unmount());
+    return html;
+  } finally {
+    await GlobalRegistrator.unregister();
+  }
+}
+
 describe("LinkOut with the lens off", () => {
-  test("is the link's one action: no link as text, no line on when to open it, no rows of other ways", () => {
-    const made = draw(
+  test("is the link's action, when to open it, and one row that opens the other ways; the link as text is the lens's", async () => {
+    const page = (
       <LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr">
         <Row label="Add a reminder" testId="reminder" />
-      </LinkOut>,
-      false,
+      </LinkOut>
     );
+    const made = draw(page, false);
     expect(made).toContain('data-testid="kit-copy-button"');
     expect(copied(made)).toEqual([]);
-    expect(made).not.toContain(esc(WORDS.en.link.short.hint));
-    expect(made).not.toContain('data-testid="qr"');
-    expect(made).not.toContain('data-testid="reminder"');
-    expect(made).not.toContain('data-testid="short-long"');
-    // That a short link could not be made is news, not an explanation: it stays.
+    expect(made).toContain(esc(WORDS.en.link.short.hint));
+    // One row, the rest in the sheet it opens: in the calm view as under the lens.
+    expect(made).toContain('data-testid="kit-link-more"');
+    for (const id of ["qr", "reminder", "short-long"]) expect(made).not.toContain(`data-testid="${id}"`);
+    const sheet = await ways(page, false);
+    for (const id of ["qr", "reminder", "short-long"]) expect(sheet).toContain(`data-testid="${id}"`);
     expect(draw(<LinkOut address={LONG} short={{ status: "none" }} />, false)).toContain(esc(WORDS.en.link.short.failed));
   });
 });
 
 describe("LinkOut without a short link", () => {
-  test("copies the address and offers its code, as before", () => {
-    const html = draw(<LinkOut address={LONG} qr={LONG_QR} copyTestId="copy" qrTestId="qr" />);
+  test("copies the address and offers its code among the other ways", async () => {
+    const page = <LinkOut address={LONG} qr={LONG_QR} copyTestId="copy" qrTestId="qr" />;
+    const html = draw(page);
     expect(copied(html)).toEqual([LONG]);
-    expect(html).toContain('data-testid="qr"');
+    expect(html).toContain('data-testid="kit-link-more"');
     expect(html).not.toContain('data-testid="short-');
+    const sheet = await ways(page);
+    expect(sheet).toContain('data-testid="qr"');
+    expect(sheet).not.toContain('data-testid="short-long"');
   });
 
-  test("shares the text the screen makes of the address", () => {
+  test("shares the text the screen makes of the address, and has no other ways when it offers none", () => {
     const html = draw(<LinkOut address={LONG} shareText={(address) => `Can you help?\n${address}`} />);
     expect(copied(html)).toEqual([LONG]);
+    expect(html).not.toContain('data-testid="kit-link-more"');
   });
 });
 
 describe("LinkOut with a short link", () => {
-  test("while it is being made: one line in place of the copy row, no code yet, the screen's own rows stay", () => {
-    const html = draw(
+  test("while it is being made: one line in place of the copy row, no code yet, the screen's own rows stay", async () => {
+    const page = (
       <LinkOut address={LONG} qr={LONG_QR} short={{ status: "making" }} copyTestId="copy" qrTestId="qr">
         <Row label="Add a reminder" testId="reminder" />
-      </LinkOut>,
+      </LinkOut>
     );
+    const html = draw(page);
     expect(html).toContain('data-testid="short-making"');
     expect(html).toContain('role="status"');
     expect(html).toContain(esc(WORDS.en.link.short.making));
     expect(copied(html)).toEqual([]);
-    expect(html).not.toContain('data-testid="qr"');
-    expect(html).not.toContain('data-testid="short-long"');
-    expect(html).toContain('data-testid="reminder"');
+    const sheet = await ways(page);
+    expect(sheet).not.toContain('data-testid="qr"');
+    expect(sheet).not.toContain('data-testid="short-long"');
+    expect(sheet).toContain('data-testid="reminder"');
   });
 
-  test("made: the short one is copied, with when to open it; the long one is a row in the list, shut", () => {
-    const html = draw(<LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr" />);
+  test("made: the short one is copied, with when to open it; the long one is a row among the other ways, shut", async () => {
+    const page = <LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr" />;
+    const html = draw(page);
     expect(html).toMatch(/data-testid="copy"><div[^>]*data-testid="short-row"[^>]*data-value="made"/);
     expect(copied(html)).toEqual([SHORT]);
     expect(html).toContain(esc(WORDS.en.link.short.hint));
-    expect(html).toContain('data-testid="qr"');
-    expect(html).toMatch(/data-testid="short-long"[^>]*>/);
-    expect(html).toContain(esc(WORDS.en.link.short.long));
-    // The long one opens in a sheet on request: not drawn until then.
-    expect(html).not.toContain('data-testid="short-long-row"');
     expect(html).not.toContain(LONG);
     // How a short link works is the lens's.
     expect(html).toContain(esc(WORDS.en.link.short.lens));
-    expect(draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, false)).not.toContain(esc(WORDS.en.link.short.lens));
+    expect(draw(page, false)).not.toContain(esc(WORDS.en.link.short.lens));
+    const sheet = await ways(page);
+    expect(sheet).toContain('data-testid="qr"');
+    expect(sheet).toMatch(/data-testid="short-long"[^>]*>/);
+    expect(sheet).toContain(WORDS.en.link.short.long);
+    // The long one opens in a sheet of its own on request: not drawn until then.
+    expect(sheet).not.toContain('data-testid="short-long-row"');
+    expect(sheet).not.toContain(LONG);
   });
 
-  test("none: the long one is copied, with a line that the short one could not be made, and no row for a long one", () => {
-    const html = draw(<LinkOut address={LONG} qr={LONG_QR} short={{ status: "none" }} copyTestId="copy" qrTestId="qr" />);
+  test("none: the long one is copied, with a line that the short one could not be made, and no row for a long one", async () => {
+    const page = <LinkOut address={LONG} qr={LONG_QR} short={{ status: "none" }} copyTestId="copy" qrTestId="qr" />;
+    const html = draw(page);
     expect(html).toMatch(/data-testid="short-row"[^>]*data-value="none"/);
     expect(copied(html)).toEqual([LONG]);
     expect(html).toContain('data-testid="short-failed"');
     expect(html).toContain(esc(WORDS.en.link.short.failed));
-    expect(html).toContain('data-testid="qr"');
-    expect(html).not.toContain('data-testid="short-long"');
+    const sheet = await ways(page);
+    expect(sheet).toContain('data-testid="qr"');
+    expect(sheet).not.toContain('data-testid="short-long"');
   });
 
   test("speaks the page's language", () => {
     const html = draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true, "ru");
     expect(html).toContain(esc(WORDS.ru.link.short.hint));
-    expect(html).toContain(esc(WORDS.ru.link.short.long));
+    expect(html).toContain(esc(WORDS.ru.link.more));
   });
 });

@@ -32,7 +32,6 @@ const en = {
   "raise.expiry.label": "Open until",
   "raise.expiry.for": "Days it stays open",
   "raise.expiry.until": "If you thank nobody by then, the reward can be sent back to you.",
-  "raise.expiry.untilMore": "Anyone can do it, and it goes only to you. You can extend the date later.",
   "raise.expiry.untilNone": "You can extend the date later.",
   "raise.expiry.utc": "The link's preview counts days in UTC and will show {date}.",
   "raise.expiry.how": "How the date is counted",

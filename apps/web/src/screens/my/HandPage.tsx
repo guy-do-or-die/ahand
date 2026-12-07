@@ -170,8 +170,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
                 {line.id === "my.answers.listening" ? <Proof> {t("my.answers.relays", line.values)}</Proof> : null}
               </Line>
             );
-            // Once an answer stands under it, that the page still listens is how it works, not news: the lens's (docs/phone.md).
-            return line.id === "my.answers.listening" && answers.length > 0 ? <Proof key={line.id}>{said}</Proof> : said;
+            // Once an answer stands under it, that the page still listens is not news: it is said while there is none (docs/phone.md).
+            return line.id === "my.answers.listening" && answers.length > 0 ? null : said;
           })}
           {answers.map((answer) => (
             <AnswerCard

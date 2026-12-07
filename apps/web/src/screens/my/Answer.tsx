@@ -134,11 +134,9 @@ export function AnswerCard(props: {
           {judged.needsSetup ? <Line dim>{t("my.answer.setup")}</Line> : null}
           {/* Paying an answer that helped in part, and waiting on: quiet, under the one action the card has. */}
           {tippable ? (
-            <Proof>
-              <QuietButton variant="text" className="self-start" data-testid={TID.my.answerTipOpen} onClick={tip}>
-                {t("my.answer.tipOpen")}
-              </QuietButton>
-            </Proof>
+            <QuietButton variant="text" className="self-start" data-testid={TID.my.answerTipOpen} onClick={tip}>
+              {t("my.answer.tipOpen")}
+            </QuietButton>
           ) : null}
         </div>
       ) : tippable ? (

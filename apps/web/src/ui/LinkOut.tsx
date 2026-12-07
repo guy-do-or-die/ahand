@@ -12,9 +12,10 @@ import { useWords } from "./words";
 /**
  * A ready link and the ways to hand it on: the one drawing of it, whichever screen made the link
  * (a Hand just raised, a link shown again, a Shake, an answer that has to go by hand). First the
- * link's own action ("Copy link", and "Share" where the system can), then, under the lens, a short
- * list of quiet rows: the code to scan, and whatever else the screen adds (`children`: rows of
- * ui/Rows.tsx). With the lens off the block is the link's action alone (docs/phone.md).
+ * link's own action ("Copy link", and "Share" where the system can), then one quiet row, "Other
+ * ways", that opens the lesser ways as a list in a sheet: the code to scan, the long link, and
+ * whatever else the screen adds (`children`: rows of ui/Rows.tsx). The link as text is the lens's
+ * (ui/CopyRow.tsx), the rest stands in both views (docs/phone.md).
  *
  * The code opens in a sheet over the page, at a size a camera reads, and closing it leaves the
  * page as it was: a code drawn inside the list would push the list apart. The code on paper is
@@ -72,6 +73,7 @@ export function LinkOut({
   const lens = useLens();
   const [code, setCode] = useState(false);
   const [long, setLong] = useState(false);
+  const [ways, setWays] = useState(false);
   const made = short?.status === "made" ? short : undefined;
   const settled = short?.status !== "making";
   // What is copied and what the code holds: the short ones once made, else the long ones.
@@ -93,7 +95,7 @@ export function LinkOut({
             <div className="flex flex-col gap-2" data-testid={TID.short.row} data-value={short.status}>
               {copyRow(shown)}
               {made ? (
-                lens ? <p className="ah-label m-0">{words.short.hint}</p> : null
+                <p className="ah-label m-0">{words.short.hint}</p>
               ) : (
                 <p className="ah-label m-0" data-testid={TID.short.failed}>
                   {words.short.failed}
@@ -104,13 +106,42 @@ export function LinkOut({
           )}
         </div>
       </div>
-      {/* The other ways are lesser ways on: the lens's (docs/phone.md). The calm view is the link's one action. */}
-      {lens && ((shownQr && settled) || made || children) ? (
+      {/* The other ways are lesser ways on: one quiet row under the link's action, which opens them
+          as a list in a sheet, so the screen keeps one thing to do and none of them is out of reach
+          (docs/phone.md). The code and the long link open in a sheet of their own. */}
+      {(shownQr && settled) || made || children ? (
         <Rows label={words.more}>
-          {shownQr && settled ? <Row label={words.showQr} {...(qrTestId ? { testId: qrTestId } : {})} expanded={code} onPress={() => setCode(true)} /> : null}
-          {made ? <Row label={words.short.long} testId={TID.short.long} expanded={long} onPress={() => setLong(true)} /> : null}
-          {children}
+          <Row label={words.more} testId={TID.kit.linkMore} expanded={ways} onPress={() => setWays(true)} />
         </Rows>
+      ) : null}
+      {ways ? (
+        <Sheet label={words.more} onClose={() => setWays(false)}>
+          <Rows label={words.more}>
+            {shownQr && settled ? (
+              <Row
+                label={words.showQr}
+                {...(qrTestId ? { testId: qrTestId } : {})}
+                expanded={code}
+                onPress={() => {
+                  setWays(false);
+                  setCode(true);
+                }}
+              />
+            ) : null}
+            {made ? (
+              <Row
+                label={words.short.long}
+                testId={TID.short.long}
+                expanded={long}
+                onPress={() => {
+                  setWays(false);
+                  setLong(true);
+                }}
+              />
+            ) : null}
+            {children}
+          </Rows>
+        </Sheet>
       ) : null}
       {shownQr && code ? (
         <Sheet label={words.qrTitle} onClose={() => setCode(false)}>

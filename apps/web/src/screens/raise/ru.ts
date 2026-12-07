@@ -30,7 +30,6 @@ const ru: Record<keyof typeof en, string> = {
   "raise.expiry.label": "Открыта до",
   "raise.expiry.for": "Сколько дней будет открыта",
   "raise.expiry.until": "Если до тех пор никого не поблагодарите, награду можно будет вернуть вам.",
-  "raise.expiry.untilMore": "Это может сделать кто угодно, и она придёт только вам. Срок потом можно продлить.",
   "raise.expiry.untilNone": "Срок потом можно продлить.",
   "raise.expiry.utc": "Превью ссылки считает дни по UTC и покажет {date}.",
   "raise.expiry.how": "Как считается дата",

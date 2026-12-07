@@ -579,6 +579,7 @@ export const TID = {
     costLine: "kit-cost-line",
     copyRow: "kit-copy-row",
     copyButton: "kit-copy-button",
+    linkMore: "kit-link-more", // "Other ways" under a ready link: opens the code, the long link and the screen's own rows in a sheet
     shareButton: "kit-share-button",
     qr: "kit-qr",
     mark: "kit-mark", // data-value: checked | on-chain | waiting

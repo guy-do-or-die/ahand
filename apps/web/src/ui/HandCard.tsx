@@ -475,7 +475,9 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
         ) : null}
       </ol>
       {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
-      {/* What happens if: the lens's (docs/phone.md). The calm card is who asked, what, and what reached the reader. */}
+      {/* What happens if: the lens's, with Core's floor in it. In plain words each is said where it is
+          decided (the share on /shake, who decides on /give, the reward back at the date on /raise
+          and on a Hand whose time is up), so the calm card is who asked, what, and what reached the reader (docs/phone.md). */}
       {state === "open" && !picture && !short && lens ? (
         <dl className="ah-hand__rows">
           {funded && floor !== undefined && own ? (
