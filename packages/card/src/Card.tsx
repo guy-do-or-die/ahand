@@ -24,8 +24,8 @@ import type { CardModel } from "./model.ts";
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
 
-const INK = "#101014";
-const PAPER = "#FAFAF7";
+export const INK = "#101014";
+export const PAPER = "#FAFAF7";
 const AMBER = "#F5B841";
 
 /** The quiet voice: the foreground at 62%, as a colour, since satori draws a span's opacity unevenly. */

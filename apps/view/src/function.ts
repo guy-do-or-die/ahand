@@ -3,7 +3,7 @@ import type { PublicClient } from "viem";
 import type { ViewConfig } from "./config.ts";
 import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
-import type { CardModel } from "./og.tsx";
+import type { CardModel, Shape } from "./og.tsx";
 import { GENERIC, SITE, isHandPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
 import { langOf, type Lang } from "./words.ts";
 
@@ -16,7 +16,7 @@ import { langOf, type Lang } from "./words.ts";
  *                                               another chain and Core before the number as in an address
  *   GET /<open key>                             the same, for a short link with a card
  *   GET /h/                                     index.html with the generic card: a bare link's
- *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark
+ *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark, ar=3x2 for 1200×800
  *   GET /og/generic.png, /og/site.png           the generic card, the site's card
  *   GET anything else                           index.html as built, which carries the site's card
  *
@@ -72,7 +72,11 @@ export function siteOf(request: Request): string {
   return LOCAL.has(url.hostname) ? url.origin : `https://${url.host}`;
 }
 
-type Drawing = { modelOf: (preview: Preview, lang: Lang, dark: boolean) => CardModel; draw: (model: CardModel) => Promise<Uint8Array> | undefined };
+type Drawing = {
+  modelOf: (preview: Preview, lang: Lang, dark: boolean) => CardModel;
+  shapeOf: (query: URLSearchParams) => Shape;
+  draw: (model: CardModel, shape: Shape) => Promise<Uint8Array> | undefined;
+};
 
 export function viewFunction(config: FunctionConfig, indexHtml: string, options: FunctionOptions = {}): (request: Request) => Promise<Response> {
   // The reader checks an address's form with the SDK, which wants a whole web address; the site
@@ -82,7 +86,7 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
   const indexCsp = cspFor(config, { inline: inlineScriptHashes(indexHtml) });
   let drawing: Promise<Drawing> | undefined;
   const drawer = () =>
-    (drawing ??= import("./og.tsx").then((og) => ({ modelOf: og.modelOf, draw: og.cardCache((model) => og.renderCard(model)) })));
+    (drawing ??= import("./og.tsx").then((og) => ({ modelOf: og.modelOf, shapeOf: og.shapeOf, draw: og.cardCache((model, shape) => og.renderCard(model, shape)) })));
 
   const answer = (head: boolean, status: number, csp: string, headers: Record<string, string>, body: Uint8Array | string) => {
     const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
@@ -108,8 +112,8 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
     if (og) {
       try {
         const preview = og[1] === "/generic" ? GENERIC : og[1] === "/site" ? SITE : await reader.preview(og[1]!, rawQuery);
-        const { modelOf, draw } = await drawer();
-        const png = await draw(modelOf(preview, lang, dark))!;
+        const { modelOf, shapeOf, draw } = await drawer();
+        const png = await draw(modelOf(preview, lang, dark), shapeOf(url.searchParams))!;
         // A generic card that stands for a failed or late reading is not this Hand's: nobody keeps it.
         const cache = isTransient(preview) ? "no-store" : CARD_CACHE_CONTROL;
         return answer(head, 200, indexCsp, { "Content-Type": "image/png", "Cache-Control": cache, Vary: "Accept-Language" }, png);

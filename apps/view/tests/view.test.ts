@@ -219,6 +219,27 @@ describe("the card image", () => {
     expect(untrusted.response.headers.get("cache-control")).toBe("public, max-age=300");
   });
 
+  it("is 1200×800 for a Farcaster cast (ar=3x2), and the page names that picture in its fc:miniapp embed", async () => {
+    const { before } = await raise({ mode: "unlisted", title: "A cast for this hand", reward: 5n * USD });
+    const path = `/og${before.replace("?", ".png?")}`;
+    const tall = await get(`${path}&ar=3x2`);
+    expect(tall.status).toBe(200);
+    expect(pngSize(tall.bytes)).toMatchObject({ width: 1200, height: 800 });
+    expect(pngSize((await get("/og/generic.png?ar=3x2")).bytes)).toMatchObject({ width: 1200, height: 800 });
+    expect(pngSize((await get("/og/generic.png")).bytes)).toMatchObject({ width: 1200, height: 630 });
+
+    const page = await get(before);
+    const embed = JSON.parse(unescape(metaOf(page.text, "fc:miniapp")!)) as { version: string; imageUrl: string; button: { title: string; action: { type: string; name: string; url?: string } } };
+    expect(embed.version).toBe("1");
+    expect(embed.imageUrl).toBe(`${unescape(metaOf(page.text, "og:image")!)}&ar=3x2`);
+    expect(embed.button.title).toBe("Open");
+    expect(embed.button.action).toMatchObject({ type: "launch_miniapp", name: "aHand" });
+    // No url: the client opens the cast's own address, the part after # included.
+    expect(embed.button.action.url).toBeUndefined();
+    const frame = JSON.parse(unescape(metaOf(page.text, "fc:frame")!)) as { button: { action: { type: string } } };
+    expect(frame.button.action.type).toBe("launch_frame");
+  });
+
   it("a parameter the SDK would refuse (a backslash) blanks neither the page nor the card of the address it rides on", async () => {
     const title = "A backslash next door";
     const { before } = await raise({ mode: "unlisted", title, reward: USD });

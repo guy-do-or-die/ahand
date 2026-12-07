@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { cardModelOf, type CardModel, type Lang } from "@ahand/card";
-import { Card, CARD_HEIGHT, CARD_WIDTH } from "@ahand/card/Card";
+import { Card, CARD_HEIGHT, CARD_WIDTH, INK, PAPER } from "@ahand/card/Card";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 
@@ -70,13 +70,36 @@ export function modelOf(preview: Preview, lang: Lang, dark: boolean): CardModel 
  */
 const FAMILY = "Schibsted Grotesk, Onest, Noto Sans";
 
-/** The card as SVG, then PNG at 1200×630. */
-export async function renderCard(model: CardModel): Promise<Uint8Array> {
-  const svg = await satori(<Card model={model} target="png" family={FAMILY} marks={marksOnce()} />, {
-    width: CARD_WIDTH,
-    height: CARD_HEIGHT,
-    fonts: fontsOnce(),
-  });
+/**
+ * The picture's shape: "og" is the card itself, 1200×630; "3:2" is the same card centred on its own
+ * background at 1200×800, for a Farcaster cast's embed (tags.ts `MINIAPP_RATIO`), which draws 3:2.
+ */
+export type Shape = "og" | "3:2";
+
+/** 1200×800: the 3:2 picture's height. */
+export const TALL_HEIGHT = (CARD_WIDTH * 2) / 3;
+
+/** The shape a request for a card's image asks for: `ar=3x2` gives "3:2", anything else the card itself. */
+export function shapeOf(query: URLSearchParams): Shape {
+  return query.get("ar") === "3x2" ? "3:2" : "og";
+}
+
+/** The card as SVG, then PNG at 1200×630, or 1200×800 for "3:2". */
+export async function renderCard(model: CardModel, shape: Shape = "og"): Promise<Uint8Array> {
+  const card = <Card model={model} target="png" family={FAMILY} marks={marksOnce()} />;
+  const tall = shape === "3:2";
+  const svg = await satori(
+    tall ? (
+      <div style={{ width: CARD_WIDTH, height: TALL_HEIGHT, display: "flex", alignItems: "center", backgroundColor: model.dark ? INK : PAPER }}>{card}</div>
+    ) : (
+      card
+    ),
+    {
+      width: CARD_WIDTH,
+      height: tall ? TALL_HEIGHT : CARD_HEIGHT,
+      fonts: fontsOnce(),
+    },
+  );
   // satori has already turned every glyph into a path, so resvg needs no font. Left to itself it
   // loads every font of the machine for each card: on a host with a few thousand fonts that was
   // ~130 ms of a ~140 ms render. Off, a card takes ~11 ms, with the same bytes on any host.
@@ -85,23 +108,23 @@ export async function renderCard(model: CardModel): Promise<Uint8Array> {
 }
 
 /**
- * A memory of drawn cards in front of `draw` (the render pool), keyed by the card's model: the
- * model is everything the picture depends on (words, terms, theme, language) and nothing else, so
+ * A memory of drawn cards in front of `draw` (the render pool), keyed by the card's model and shape:
+ * the model is everything the card depends on (words, terms, theme, language) and nothing else, so
  * two addresses that draw the same card share one entry, and a card whose Hand changed on chain
  * gets a new model and so a new entry. Least recently used out first, at most `entries` cards and
  * `bytes` bytes (a card is 25 to 40 kB). A card being drawn is shared by every request that asks
  * for it meanwhile. When `draw` refuses (every renderer busy, queue full) the answer is undefined.
  */
 export function cardCache(
-  draw: (model: CardModel) => Promise<Uint8Array> | undefined,
+  draw: (model: CardModel, shape: Shape) => Promise<Uint8Array> | undefined,
   limits: { entries?: number; bytes?: number } = {},
 ) {
   const cache = new Lru<Promise<Uint8Array>>(limits.entries ?? 2_048, limits.bytes ?? 32 * 1024 * 1024);
-  return (model: CardModel): Promise<Uint8Array> | undefined => {
-    const key = JSON.stringify(model);
+  return (model: CardModel, shape: Shape = "og"): Promise<Uint8Array> | undefined => {
+    const key = JSON.stringify([shape, model]);
     const found = cache.get(key);
     if (found) return found;
-    const drawn = draw(model);
+    const drawn = draw(model, shape);
     if (!drawn) return undefined;
     cache.set(key, drawn);
     drawn.then(

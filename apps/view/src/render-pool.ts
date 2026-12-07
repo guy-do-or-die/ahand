@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 
-import type { CardModel } from "./og.tsx";
+import type { CardModel, Shape } from "./og.tsx";
 
 /**
  * A fixed number of card renderers (worker threads running render-worker.ts) and a short queue in
@@ -12,7 +12,7 @@ import type { CardModel } from "./og.tsx";
 
 export interface RenderPool {
   /** The card's PNG, or undefined at once when every renderer is busy and the queue is full. */
-  render(model: CardModel): Promise<Uint8Array> | undefined;
+  render(model: CardModel, shape?: Shape): Promise<Uint8Array> | undefined;
   /** Cards being drawn or waiting, for tests and the curious. */
   readonly pending: number;
   close(): Promise<void>;
@@ -21,6 +21,7 @@ export interface RenderPool {
 interface Job {
   id: number;
   model: CardModel;
+  shape: Shape;
   resolve: (png: Uint8Array) => void;
   reject: (error: Error) => void;
 }
@@ -74,17 +75,17 @@ export function renderPool(options: { workers?: number; queue?: number } = {}): 
       if (slot.job || waiting.length === 0) continue;
       const job = waiting.shift()!;
       slot.job = job;
-      slot.worker.postMessage({ id: job.id, model: job.model });
+      slot.worker.postMessage({ id: job.id, model: job.model, shape: job.shape });
     }
   }
 
   return {
-    render(model) {
+    render(model, shape = "og") {
       if (closed) return Promise.reject(new Error("the renderers are stopped"));
       const busy = slots.filter((slot) => slot.job).length;
       if (busy === size && waiting.length >= limit) return undefined;
       return new Promise<Uint8Array>((resolve, reject) => {
-        waiting.push({ id: next++, model, resolve, reject });
+        waiting.push({ id: next++, model, shape, resolve, reject });
         feed();
       });
     },

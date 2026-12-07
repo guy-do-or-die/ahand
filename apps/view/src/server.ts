@@ -7,7 +7,7 @@ import { configFromEnv, type ViewConfig } from "./config.ts";
 import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import { codingFor, compress, compressible, fileCompressor, type Coding } from "./compress.ts";
-import { cardCache, modelOf } from "./og.tsx";
+import { cardCache, modelOf, shapeOf } from "./og.tsx";
 import { GENERIC, SITE, isTransient, readerFor, type Reader } from "./preview.ts";
 import { cacheControlOf, fileIn, readDist, typeOf } from "./static.ts";
 import { renderPool } from "./render-pool.ts";
@@ -27,7 +27,7 @@ import { LANGS, langOf, type Lang } from "./words.ts";
  *   GET /<hand>[?d=…]                           index.html with the Hand's card; another chain and
  *                                               Core before the number as in an address
  *   GET /<open key>                             the same, for a short link with a card
- *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark
+ *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark, ar=3x2 for 1200×800
  *   GET /og/generic.png, /og/site.png           the generic card, the site's card
  *   GET anything else                           the file when it exists, else index.html with the
  *                                               generic card on /h/ (a bare link's) and the site's
@@ -66,7 +66,7 @@ const TEXT = "text/plain; charset=utf-8";
 export function createView(config: ViewConfig, options: ViewOptions = {}): Server {
   const reader: Reader = readerFor(config, options.client, { ttlMs: options.previewTtlMs });
   const pool = renderPool({ workers: options.renderers, queue: options.renderQueue });
-  const render = cardCache((model) => pool.render(model));
+  const render = cardCache((model, shape) => pool.render(model, shape));
   const files = fileCompressor();
   const log = options.log ?? ((line: string) => console.log(line));
   const appCsp = cspFor(config);
@@ -134,8 +134,10 @@ export function createView(config: ViewConfig, options: ViewOptions = {}): Serve
     const og = OG_PATH.exec(pathname);
     if (og) {
       const preview = og[1] === "/generic" ? GENERIC : og[1] === "/site" ? SITE : await reader.preview(og[1]!, rawQuery);
-      const ready = preview.kind === "generic" ? generic.get(genericKey(lang, dark)) : undefined;
-      const drawing = ready ? Promise.resolve(ready) : render(modelOf(preview, lang, dark));
+      const shape = shapeOf(query);
+      // The generic card kept in memory is the 1200×630 one; a 3:2 one is drawn like any other.
+      const ready = preview.kind === "generic" && shape === "og" ? generic.get(genericKey(lang, dark)) : undefined;
+      const drawing = ready ? Promise.resolve(ready) : render(modelOf(preview, lang, dark), shape);
       if (drawing) {
         return send(200, {
           "Content-Type": "image/png",

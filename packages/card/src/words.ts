@@ -100,6 +100,11 @@ export interface CardWords {
   site: { heading: string; line: string; about: string };
   /** At the foot of an open Hand's card: what opening the link is for. Words, not a button: a picture in a chat cannot be pressed, and the whole preview opens the link. */
   invite: string;
+  /**
+   * The one button under the card in a Farcaster cast (the `fc:miniapp` embed): it opens the link
+   * inside the client. At most 32 characters, as the embed allows.
+   */
+  open: { hand: string; site: string };
   /** The whole reward (`route.reward`), the amount on amber. */
   reward(amount: string): Line;
   noReward: string;
@@ -128,6 +133,7 @@ export const WORDS: Record<Lang, CardWords> = {
       about: "Ask for what you need and put a reward on it. The link goes from person to person until it reaches someone who can help.",
     },
     invite: "Open it to help or pass it on.",
+    open: { hand: "Open", site: "Raise a hand" },
     reward: (amount) => ({ before: "Reward ", amount, after: "" }),
     noReward: "No reward: a thank-you only",
     unknownToken: "A reward in a token aHand does not list",
@@ -151,6 +157,7 @@ export const WORDS: Record<Lang, CardWords> = {
       about: "Попросите о том, что нужно, и предложите награду. Ссылка идёт от человека к человеку, пока не дойдёт до того, кто может помочь.",
     },
     invite: "Откройте, чтобы помочь или передать дальше.",
+    open: { hand: "Открыть", site: "Поднять руку" },
     reward: (amount) => ({ before: "Награда ", amount, after: "" }),
     noReward: "Без награды: только спасибо",
     unknownToken: "Награда в токене, которого aHand не знает",

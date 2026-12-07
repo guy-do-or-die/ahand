@@ -1,4 +1,4 @@
-import { metaOf, type Lang } from "@ahand/card";
+import { metaOf, WORDS, type Lang } from "@ahand/card";
 
 /**
  * The preview tags a page carries, and the site's own card: what a messenger's robot reads. Kept
@@ -22,6 +22,8 @@ export interface Card {
   lang: Lang;
   /** The page's own <title>, only when the Hand's title matched; otherwise the page keeps its own. */
   pageTitle?: string;
+  /** The words on the one button a Farcaster cast draws under the card (`fc:miniapp`). */
+  button: string;
 }
 
 /** The query the page passes on to its image: the matched `d`, the theme and the language. */
@@ -35,10 +37,41 @@ export function imageQuery(d: string | undefined, dark: boolean, lang: Lang): st
 
 /** The site's own card: its start page and every page that is not a Hand's. */
 export function siteCardOf(site: string, lang: Lang, dark: boolean, pathname = "/"): Card {
-  return { ...metaOf({ kind: "site" }, lang), image: `${site}/og/site.png${imageQuery(undefined, dark, lang)}`, url: `${site}${pathname}`, lang };
+  return { ...metaOf({ kind: "site" }, lang), image: `${site}/og/site.png${imageQuery(undefined, dark, lang)}`, url: `${site}${pathname}`, lang, button: WORDS[lang].open.site };
 }
 
-/** The tags a messenger's preview robot reads (Open Graph and Twitter's). */
+/**
+ * The query a card's image takes to be drawn 3:2 (1200×800) rather than 1200×630: the same card,
+ * centred on its own background. A Farcaster cast draws a mini app's card at 3:2 and crops anything else.
+ */
+export const MINIAPP_RATIO = "ar=3x2";
+
+/** The address of a card's image drawn 3:2, for the `fc:miniapp` embed. */
+export function miniAppImage(image: string): string {
+  return `${image}${image.includes("?") ? "&" : "?"}${MINIAPP_RATIO}`;
+}
+
+/** The app's name as a Farcaster client shows it over the launched page (32 characters at most). */
+export const MINIAPP_NAME = "aHand";
+
+/** The app's paper (apps/web/src/design/tokens.css), behind the client's splash while the page loads. */
+export const MINIAPP_SPLASH = "#FAFAF7";
+
+/**
+ * The `fc:miniapp` embed (miniapps.farcaster.xyz/docs/specification, version "1"): the card drawn
+ * 3:2 and one button that opens the page inside the client. The action names no `url`, so the
+ * client opens the very address the cast carries, the text after `#` included, which this server
+ * never sees. `type` is "launch_miniapp"; the `fc:frame` copy for older clients says "launch_frame".
+ */
+export function miniAppEmbed(card: Card, type: "launch_miniapp" | "launch_frame" = "launch_miniapp"): string {
+  return JSON.stringify({
+    version: "1",
+    imageUrl: miniAppImage(card.image),
+    button: { title: card.button, action: { type, name: MINIAPP_NAME, splashBackgroundColor: MINIAPP_SPLASH } },
+  });
+}
+
+/** The tags a messenger's preview robot reads (Open Graph and Twitter's), and a Farcaster cast's embed. */
 export function metaTags(card: Card): string {
   const e = escapeHtml;
   const og = (property: string, content: string) => `<meta property="${property}" content="${e(content)}" />`;
@@ -61,6 +94,8 @@ export function metaTags(card: Card): string {
     tw("twitter:image", card.image),
     tw("twitter:image:alt", card.imageAlt),
     tw("description", card.description),
+    tw("fc:miniapp", miniAppEmbed(card)),
+    tw("fc:frame", miniAppEmbed(card, "launch_frame")),
   ].join("\n    ");
 }
 
@@ -70,7 +105,7 @@ export function metaTags(card: Card): string {
  */
 export function withCard(indexHtml: string, card: Card): string {
   const cleaned = indexHtml.replace(
-    /\s*<meta\s+(?:property="(?:og|twitter):[^"]*"|name="(?:twitter:[^"]*|description)")[^>]*>/gi,
+    /\s*<meta\s+(?:property="(?:og|twitter):[^"]*"|name="(?:twitter:[^"]*|fc:[^"]*|description)")[^>]*>/gi,
     "",
   );
   const titled = card.pageTitle

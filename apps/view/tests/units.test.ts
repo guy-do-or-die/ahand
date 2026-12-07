@@ -7,7 +7,7 @@ import { createPublicClient, custom, type PublicClient } from "viem";
 
 import { configFromEnv, viewTokensOf, tokensOf } from "../src/config.ts";
 import { cspFor, inlineScriptHashes } from "../src/headers.ts";
-import { cardOf, escapeHtml, oneLine, withCard } from "../src/meta.ts";
+import { cardOf, escapeHtml, oneLine, withCard, withSiteCard } from "../src/meta.ts";
 import { codingFor, compressible } from "../src/compress.ts";
 import { Lru } from "../src/lru.ts";
 import { cardCache, drawable, modelOf } from "../src/og.tsx";
@@ -112,6 +112,17 @@ describe("tags", () => {
     expect(html).toContain("<title>aHand</title>");
     expect(html).toContain(`content="${WORDS.en.bare}"`);
     expect(html).toContain(`content="http://x.test/og/generic.png"`);
+  });
+
+  it("the site's card carries a Farcaster embed whose button raises a hand", () => {
+    const html = withSiteCard(INDEX, "https://x.test");
+    const embed = /<meta name="fc:miniapp" content="([^"]*)"/.exec(html)?.[1];
+    const parsed = JSON.parse(embed!.replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))) as { imageUrl: string; button: { title: string } };
+    expect(parsed.imageUrl).toBe("https://x.test/og/site.png?ar=3x2");
+    expect(parsed.button.title).toBe(WORDS.en.open.site);
+    expect(html.match(/name="fc:miniapp"/g)).toHaveLength(1);
+    // Written twice, the tags stay once.
+    expect(withSiteCard(html, "https://x.test").match(/name="fc:frame"/g)).toHaveLength(1);
   });
 
   it("cuts a long line at a word", () => {
