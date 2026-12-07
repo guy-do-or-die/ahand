@@ -229,14 +229,14 @@ describe("the card image", () => {
     expect(pngSize((await get("/og/generic.png")).bytes)).toMatchObject({ width: 1200, height: 630 });
 
     const page = await get(before);
-    const embed = JSON.parse(unescape(metaOf(page.text, "fc:miniapp")!)) as { version: string; imageUrl: string; button: { title: string; action: { type: string; name: string; url?: string } } };
+    const embed = JSON.parse(unescape(metaOf(page.text, "fc:miniapp"))!) as { version: string; imageUrl: string; button: { title: string; action: { type: string; name: string; url?: string } } };
     expect(embed.version).toBe("1");
     expect(embed.imageUrl).toBe(`${unescape(metaOf(page.text, "og:image")!)}&ar=3x2`);
     expect(embed.button.title).toBe("Open");
     expect(embed.button.action).toMatchObject({ type: "launch_miniapp", name: "aHand" });
     // No url: the client opens the cast's own address, the part after # included.
     expect(embed.button.action.url).toBeUndefined();
-    const frame = JSON.parse(unescape(metaOf(page.text, "fc:frame")!)) as { button: { action: { type: string } } };
+    const frame = JSON.parse(unescape(metaOf(page.text, "fc:frame"))!) as { button: { action: { type: string } } };
     expect(frame.button.action.type).toBe("launch_frame");
   });
 
