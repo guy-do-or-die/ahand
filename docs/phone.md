@@ -1,0 +1,93 @@
+# A phone screen
+
+A proposal (2026-12-08), not yet a rule of [the app](app.md). It says what a screen of `apps/web` holds when the lens is off, and why, so that a person who arrives on a phone by a link sees what is happening and the one thing to do. On a wide screen the same rules hold: one component at any width.
+
+Most people meet aHand on a phone: a link in a chat, or the Farcaster client's frame of about 420 px. The round's screens were drawn so that everything true stands on the screen at once. On a desktop that reads as a calm page. At 390 px it is two to three screens of text in which the action is one of twenty things. The atlas pictures of 2026-12-08 show it ([audit](#what-the-audit-found)).
+
+## The screen, top to bottom
+
+1. **The heading says what is happening now**, in the reader's words: "Your hand is up", "How can you help?", "Someone raised a hand:". Not the gesture's name over the screen where it is made.
+2. **The subject**: the one thing the screen is about. The Hand card, the answer as a message, the split of the reward, the form.
+3. **At most one line under it**, and one short line under a control.
+4. **Status in one line**: where the action has got to (the transaction's line), or what it still waits for, said over the action.
+5. **The action at the foot**, within the thumb's reach: one gesture button, or one ink button where the action is no gesture. The Hand's own screen has two, because that screen is the choice between them.
+6. **The rest is the lens's** ("Show details"): proof, how a thing works, what happens if, the other ways on, receipts of what was spent.
+
+## The rules and their reasons
+
+Each rule names its reason from aHand. Where the reason is only taste, it says so.
+
+| Rule | Reason |
+|---|---|
+| One action per screen, at the foot | A round is a chain of single moves: raise, hand the link on, pass it on or help, thank. Most people arrive by a link at one screen and do one thing ([Getting around](app.md#getting-around)). On a phone the foot is where the thumb is, and `Go` (ui/Sectioned.tsx) already keeps the action there while the page scrolls. |
+| The heading says what is happening now | Someone who arrives in the middle of a story reads the top first. A heading that names the state ("Your hand is up") orients them, a gesture's name does not. |
+| One line under a control | The owner's rule for copy. A second sentence under a control is read as a second thing to do. |
+| Status in one line | A person needs to know whether it worked, not each step. The four steps of a transaction already collapse to one line in the calm view (`ui/TxRail.tsx`). |
+| What only explains is the lens's | The lens is "Show details". `ui/Proof.tsx` is its one switch, extended here from proof alone to what only explains: one component for one function, no second switch. |
+| What a person needs to act safely is never the lens's | Proof's own contract, kept: a warning, an error, the test network's band, a cost before it is paid, a refusal and its reason, that the raiser's words are not checked, that an address is public in every mode. |
+| A line that is not true here is not said here | Inside a Farcaster client the cast keeps the link and a reload takes it from there (`link-intake.ts`), so "keep the message with the link" is not said there. This is the content, not a style for the client. |
+| The strip is the lens's | Each section says its own name and value where it stands. On a phone the strip said them a second time over the first section and read as tabs ("The Hand's view says each thing once", [app](app.md#getting-around)). It stays under the lens as the summary it is. |
+| No word behind a screen's top | The gesture's name in Latin letters stood behind the heading and the strip in every language, under the text a phone reads first. The landing's cards still teach the four names. *Partly taste*: the reason is legibility on a phone, and the owner may keep the word on the landing only or everywhere. |
+| One component at any width | The owner's rule. A screen that is calm on a phone is calm on a desktop. No rule here depends on the window's width. |
+| Tone and space, hairlines, no frames | Already the rule ([Surfaces](app.md#getting-around), `design/talk.css`). Nothing here adds a frame. |
+
+## Type and space
+
+Every value is a token of `design/tokens.css`. A phone screen uses five steps of type out of the twenty-five the file has.
+
+| Role | Token | Size | Why this one |
+|---|---|---|---|
+| The screen's heading | `--fs-title-m-sm` | 28 px, weight 800, line 1.06 | the largest that keeps a two-line heading and the subject's first line on the first screen at 360 px |
+| A section's heading, the card's title | `--fs-card-title` | 19 px, weight 800 | one step under the heading, as the sections already use (`design/sections.css`) |
+| Body, every control | `--fs-body-lg` | 16 px | a field under 16 px makes Safari on an iPhone zoom the page when it is touched |
+| The one line, status | `--fs-body-sm` | 14 px at `--ink-quiet` | 60% ink is the lightest step that passes WCAG AA at this size on paper and on card (measured in tokens.css) |
+| Exact values (addresses, Core's names) | `--fs-mono-md` | 12 px mono | only under the lens |
+
+Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-stack`), 24 px between groups (`--gap-section`), 24 px at the screen's sides (`--pad-screen`), 72 px between the sections of a form (`design/sections.css`). *Taste*: the exact steps. The reason is only that one rhythm reads as one screen.
+
+## Which component carries each role
+
+| Role | Component |
+|---|---|
+| Heading | the screen's `h1` (written by hand on each screen today, see [open](#open)) |
+| Subject | `ui/HandCard.tsx` (the route), `ui/Chat.tsx` (an answer), `ui/ReceiptTable.tsx` (the split), the compose surface of `screens/raise/parts.tsx` |
+| One line | a paragraph in `.ah-label` |
+| Status | `ui/TxRail.tsx`, `ui/StepList.tsx` while working, `ui/ErrorBand.tsx` for what went wrong, `.ah-note` for "check this" |
+| The action | `ui/SwipeButton.tsx` for a gesture, `ui/ActButton.tsx` or the copy row's ink button otherwise, inside `Go` on a screen in sections |
+| Lesser ways on | `ui/Rows.tsx`, under the action |
+| The lens | `ui/Proof.tsx`, `ui/Disclose.tsx`, `ui/Source.tsx`, `ui/Mark.tsx` |
+
+## Applied on this branch: the round
+
+| Screen | With the lens off now |
+|---|---|
+| Raise | no strip and no word behind the top. The date's second and third sentences (who may send the reward back, that the date moves), the line about the preview's UTC day, the fine-tune of the split and the switch between the chat and the page look are the lens's. The preview shows the chat look. Of the three ways of seeing, the chosen one says what it does and the other two are their names (the lens says all three). The line that the reward, the dates and the address are public stays: it is about safety. |
+| Raised, the link to share | the heading, the status line, the Hand as a chat shows it, one line, Copy link (Share first in a Farcaster client). The link as text, its "open within days" line and the rows (QR code, long link, reminder) are the lens's. The link as text comes back when copying fails. |
+| A Hand opened | the card without its rows of what happens if, the two gestures. "Keep the message with the link" stays in a browser and is not said in a Farcaster client. |
+| Pass it on, answer | no strip, no word. The sections, their shade and the pinned action are as they were. |
+| My hand with an answer | the card without its rows of terms, then the answer. "Waiting for answers while this page is open" is the lens's once an answer stands under it. The tip under Thank is the lens's. The rows under the page (show the link again, add to the reward, keep it open) stay: the last one says how many days are left, which is a warning. The line that a helper may object if you reply and thank someone else stays: it is about what follows from a reply. |
+| Thank | no word and no empty band over the heading. After the thanks, what it cost is the lens's (the cost before it stays by the action). |
+
+Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Only Handy stays off the page there.
+
+## What the audit found
+
+The atlas at 390 px, Russian, light, the lens off, before this branch (`tests/demo/atlas.ts`, measured by the page's own boxes). "Lines" counts the lines of paragraphs that explain, outside the card, the headings and the controls.
+
+| Screen | Its one thing | Screens tall | Controls | Lines | What competes |
+|---|---|---|---|---|---|
+| Raise | Raise a hand | 2.8 | 22 | 12 | the strip of four and the word "raise" behind it, three ways of seeing with two or three lines each, three lines under the date, the fine-tune, the preview's switch, sections in shade that look switched off |
+| Raised | Copy link | 1.4 | 6 | 5 | the link as text under the button, a line on when to open it, three rows, a line on where the answers come, two links |
+| A Hand opened | Pass it on, I can help | 1.3 | 3 | 2 | the row of what happens if nobody is thanked |
+| Pass it on | Make my link | 1.7 | 12 | 5 | the strip and the word "shake", the chips of who gets the thanks in shade, the Hand a second time at the end |
+| Answer | Send the answer | 1.7 | 8 | 4 | the strip and the word "give", a three-line line under the words, who gets the thanks in shade |
+| My hand with an answer | Thank | 1.8 | 8 | 8 | three rows of terms on the card push the answer and Thank under the first screen, a waiting line, the tip, three rows |
+| Thank | Say thanks | 1.2 | 1 | 1 | the word "thank" and an empty band above the heading |
+
+## Open
+
+1. **The shade of a form's sections reads as switched off on a phone.** On /give and /shake "Who gets the thanks?" and its chips stand at 30% ink until scrolled to, and look disabled to someone who does not know the screen. The rule "a piece at a time" needs one section in front, not the rest grey. A lighter shade or none is the owner's choice.
+2. **Headings change size at 768 px** (`md:` classes on a dozen hand-written `h1`s, 28, 32 and 40 px). That is a per-width variant. One heading component (`Title` of `screens/my/parts.tsx`, lifted into `ui/`) at one size would hold the rule.
+3. **The device's font.** The owner's rule says the device's font. The tokens load Schibsted Grotesk and Onest. Either the rule or the tokens change.
+4. **The browser smokes** (`tests/e2e`) that read the calm view of these screens (the strip, the rows under a link, the card's rows, the cost after thanks) are not run on this branch yet. They turn the lens on where they read what is now the lens's, once the owner keeps these rules.
+5. **[The app](app.md) still describes the screens as they were** (the strip, the gesture's word behind a screen, the rows under a ready link, the stop-gap inside a Farcaster client). Its paragraphs change with the owner's verdict, and this page then folds into it.
