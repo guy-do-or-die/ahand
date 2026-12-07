@@ -60,6 +60,9 @@ async function boot(): Promise<void> {
   startKeeping();
 }
 
+/** How long the frame waits, with no "Log in", for a client to let the person in with its own account. */
+const MINIAPP_WAIT_MS = 10_000;
+
 /**
  * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
  * cast carried when the client opened its address without the part after `#`, and let the person
@@ -70,11 +73,13 @@ async function joinMiniApp(): Promise<void> {
   void miniAppReady();
   const link = await launchedLink();
   if (link) intakeLink(link);
-  // Until this ends the frame draws no "Log in": the person is being let in.
+  // Until this ends the frame draws no "Log in": the person is being let in. A client may first ask
+  // the person which account its mini apps use (Farcaster's web client does, once) and never answer
+  // while that is open: after a while "Log in" comes back, and the connection lands whenever it does.
   setComingBack(true);
   try {
     const { connectMiniApp } = await import("./wallet/state");
-    await connectMiniApp();
+    await Promise.race([connectMiniApp(), new Promise((resolve) => setTimeout(resolve, MINIAPP_WAIT_MS))]);
   } catch {
     // The code failed to load: "Log in" offers the client's account.
   } finally {
