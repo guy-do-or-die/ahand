@@ -39,9 +39,34 @@ export function intake(where: Where = window): boolean {
   return fragment !== "";
 }
 
+let arrived = false;
+
+/**
+ * A link this page was opened for but did not carry: a Farcaster client opens a cast's card at the
+ * link's address without the part after `#` (src/miniapp.ts `launchedLink`). Taken in as if it had
+ * come in the address bar, only when no link arrived in it, and only when it names this very page:
+ * this site, this path and query. Returns whether a link arrived.
+ */
+export function intakeLink(link: string, where: Where = window): boolean {
+  if (arrived) return false;
+  const mark = link.indexOf("#");
+  if (mark < 0 || mark === link.length - 1) return false;
+  let url: URL;
+  try {
+    url = new URL(link.slice(0, mark));
+  } catch {
+    return false;
+  }
+  const here = new URL(where.location.href);
+  if (url.origin !== here.origin || url.pathname + url.search !== where.location.pathname + where.location.search) return false;
+  where.history.replaceState(where.history.state, "", `${url.pathname}${url.search}${link.slice(mark)}`);
+  arrived = intake(where);
+  return arrived;
+}
+
 /** Runs intake now and again on every `hashchange` (a link pasted into this tab's address bar). */
 export function startIntake(): () => void {
-  intake();
+  arrived = intake();
   const again = () => void intake();
   window.addEventListener("hashchange", again);
   return () => window.removeEventListener("hashchange", again);

@@ -1,8 +1,10 @@
+import type { EIP1193Provider } from "viem";
 import { createConfig, injected, type Config, type CreateConnectorFn } from "wagmi";
 
 import { config as app } from "../config";
 import { pollMsOf, type ChainConfig } from "../config/schema";
 import { chainOf, transportOf } from "../chain/clients";
+import { miniAppProvider } from "../miniapp";
 import { privyAllowsOrigin, privyConnector, PrivyUnavailableError } from "./privy";
 
 /**
@@ -16,17 +18,21 @@ import { privyAllowsOrigin, privyConnector, PrivyUnavailableError } from "./priv
  * after a reload the person connects again (a sent action is still followed: `useSend.resume`
  * needs only its stored hash and the RPC).
  *
+ * Inside a Farcaster client (src/miniapp.ts) the one way in is the client's own account
+ * (`farcasterConnector`): no Privy, whose wallet a client's page cannot make, and no browser
+ * wallets, since a client's page has none of its own. It pays gas in ETH.
+ *
  * Screens never import wagmi: they use `wallet/index.ts`.
  */
 
 /** A wagmi configuration for one chain, with these extra connectors. Pure, for tests and the app. */
-export function walletConfigOf(chain: ChainConfig, connectors: CreateConnectorFn[] = []): Config {
+export function walletConfigOf(chain: ChainConfig, connectors: CreateConnectorFn[] = [], discover = true): Config {
   const viemChain = chainOf(chain);
   return createConfig({
     chains: [viemChain],
     connectors,
     transports: { [viemChain.id]: transportOf(chain) },
-    multiInjectedProviderDiscovery: true,
+    multiInjectedProviderDiscovery: discover,
     storage: null,
     ssr: false,
     pollingInterval: pollMsOf(chain),
@@ -38,6 +44,14 @@ export function walletConfigOf(chain: ChainConfig, connectors: CreateConnectorFn
  */
 export function browserFallback(): CreateConnectorFn {
   return injected({ shimDisconnect: false });
+}
+
+/** The Farcaster client's account's connector id. */
+export const FARCASTER_ID = "farcaster";
+
+/** A Farcaster client's own account as a connector: wagmi's `injected()` over the client's provider. */
+export function farcasterConnector(provider: EIP1193Provider): CreateConnectorFn {
+  return injected({ target: { id: FARCASTER_ID, name: "Farcaster", provider: () => provider as never }, shimDisconnect: false });
 }
 
 /**
@@ -60,6 +74,8 @@ let made: Promise<Config> | undefined;
 export function walletConfig(): Promise<Config> {
   made ??= (async () => {
     const dev = LOCAL ? (await import("./dev")).devConnectors(app) : [];
+    const farcaster = await miniAppProvider();
+    if (farcaster) return walletConfigOf(app.chain, [...dev, farcasterConnector(farcaster)], false);
     // The SDK's import stays inside this branch, so a build without Privy drops it and its chunks.
     // On a site address Privy's dashboard does not allow, its window would still open and fail
     // only after the person typed their email: say at once that logging in can't be reached here.

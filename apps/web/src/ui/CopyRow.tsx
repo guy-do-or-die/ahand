@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { clsx } from "../lib/clsx";
+import { castLink, useInMiniApp } from "../miniapp";
 import { TID } from "../testids";
 import { useWords } from "./words";
 
@@ -30,12 +31,21 @@ export interface CopyRowProps {
  * A link is what a done screen is for: it gets a full-width ink "Copy link", "Share"
  * where the browser can share, and the dashed row under them shows the link itself, to read
  * or to select by hand. Any other value (a command, a code) is the row alone, as before.
+ *
+ * Inside a Farcaster client (src/miniapp.ts) "Share" opens the client's own composer with the link
+ * as the cast's card and the share text as its words: passing a Hand on there is a cast.
  */
 export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText }: CopyRowProps) {
   const words = useWords();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const isLink = link ?? /^https?:\/\//i.test(value);
-  const canShare = isLink && typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const inMiniApp = useInMiniApp();
+  const canShare = isLink && (inMiniApp || (typeof navigator !== "undefined" && typeof navigator.share === "function"));
+  const share = () => {
+    const text = shareText ?? value;
+    if (inMiniApp) void castLink(text, value);
+    else void navigator.share({ text }).catch(() => undefined);
+  };
 
   useEffect(() => {
     if (state !== "copied") return;
@@ -84,7 +94,7 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
           type="button"
           className="ah-quiet ah-copyrow__share"
           data-testid={TID.kit.shareButton}
-          onClick={() => void navigator.share({ text: shareText ?? value }).catch(() => undefined)}
+          onClick={share}
         >
           {words.copy.share}
         </button>

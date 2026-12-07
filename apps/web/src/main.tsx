@@ -7,7 +7,8 @@ import { App } from "./app";
 import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
-import { startIntake } from "./link-intake";
+import { intakeLink, startIntake } from "./link-intake";
+import { framed, launchedLink, miniApp, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
@@ -52,10 +53,33 @@ async function boot(): Promise<void> {
       <App />
     </StrictMode>,
   );
+  void joinMiniApp();
   void resumeOutbox();
   void sweepCopies();
   void restoreLogin();
   startKeeping();
+}
+
+/**
+ * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
+ * cast carried when the client opened its address without the part after `#`, and let the person
+ * in with the client's own account, with no window. Outside a client nothing of this loads.
+ */
+async function joinMiniApp(): Promise<void> {
+  if (!(await miniApp())) return;
+  void miniAppReady();
+  const link = await launchedLink();
+  if (link) intakeLink(link);
+  // Until this ends the frame draws no "Log in": the person is being let in.
+  setComingBack(true);
+  try {
+    const { connectMiniApp } = await import("./wallet/state");
+    await connectMiniApp();
+  } catch {
+    // The code failed to load: "Log in" offers the client's account.
+  } finally {
+    setComingBack(false);
+  }
 }
 
 /**
@@ -68,6 +92,8 @@ async function restoreLogin(): Promise<void> {
   // every load (store/key-carry.ts); it is used only while someone is on their way back in.
   const carried = takeCarriedKeys();
   if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return;
+  // Inside a Farcaster client the client's own account is the way in (joinMiniApp), never Privy.
+  if (framed() && (await miniApp())) return;
   if (!privyMarked() && !privyReturning()) return;
   // Until this ends the frame draws no "Log in": the person is logged in, and is being let back in.
   setComingBack(true);

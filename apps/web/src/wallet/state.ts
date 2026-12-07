@@ -6,7 +6,7 @@ import { connect, disconnect, getConnection, getConnectors, switchChain, watchCo
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
-import { walletConfig } from "./config";
+import { FARCASTER_ID, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
@@ -211,6 +211,27 @@ export function enterPrivy(): Promise<ConnectOutcome> {
 /** Opens Privy's one window with every way in: email, social accounts, a passkey and crypto wallets. */
 export function logIn(): Promise<ConnectOutcome> {
   return connectWallet(PRIVY_ID, { methods: PRIVY_METHODS });
+}
+
+/**
+ * Inside a Farcaster client: lets the person in with the client's own account at once, with no
+ * window, on the build's chain where the client's account can move to it (else on its own, and
+ * each action asks to move first, as with any wallet). False where there is no such account or it refused.
+ */
+export async function connectMiniApp(): Promise<boolean> {
+  const config = await start();
+  const connector = getConnectors(config).find((c) => c.id === FARCASTER_ID);
+  if (!connector) return false;
+  if (getConnection(config).status === "connected") return true;
+  for (const chain of [{ chainId: app.chain.id }, {}]) {
+    try {
+      await connect(config, { connector, ...chain });
+      return true;
+    } catch {
+      // The next try asks for no network; a refusal ends there too.
+    }
+  }
+  return false;
 }
 
 let restoring: Promise<void> | undefined;

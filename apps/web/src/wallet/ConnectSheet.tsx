@@ -7,6 +7,7 @@ import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { ErrorBand, Identity, LogIn, QuietButton, Sheet, useWords } from "../ui";
 import { clsx } from "../lib/clsx";
+import { inMiniApp } from "../miniapp";
 import { PRIVY } from "./config";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
@@ -101,9 +102,13 @@ export interface ConnectSheetProps {
   onConnected?: (address: Address) => void;
 }
 
-/** The way in, opened: Privy's window directly in a build with `privy`, else the app's own sheet. */
+/**
+ * The way in, opened: Privy's window directly in a build with `privy`, else the app's own sheet.
+ * Inside a Farcaster client (src/miniapp.ts) the app's own sheet too, whose one row is the client's
+ * own account: the person is normally in with it already, let in as the page opened (main.tsx).
+ */
 export function ConnectSheet(props: ConnectSheetProps) {
-  if (!VIA_PRIVY) return <WalletSheet {...props} />;
+  if (!VIA_PRIVY || inMiniApp()) return <WalletSheet {...props} />;
   // Draft: the app's own first screen by default; `?login=privy` Privy's window as before.
   const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("login");
   if (asked === "privy") return <PrivyLogin {...props} />;
