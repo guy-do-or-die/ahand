@@ -35,6 +35,38 @@ export interface CopyRowProps {
  * Inside a Farcaster client (src/miniapp.ts) "Share" opens the client's own composer with the link
  * as the cast's card and the share text as its words: passing a Hand on there is a cast.
  */
+/**
+ * Puts `text` on the clipboard: the Clipboard API first, then, where it refuses (a page inside
+ * another's frame, such as a Farcaster client's, or an app's own browser), the older way of
+ * selecting the text in a field the page never shows and asking the browser to copy it. The field
+ * is removed at once and focus goes back where it was. True when either way copied.
+ */
+export async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // The older way below.
+  }
+  const before = document.activeElement as HTMLElement | null;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.setAttribute("aria-hidden", "true");
+  field.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;";
+  document.body.appendChild(field);
+  try {
+    field.select();
+    field.setSelectionRange(0, text.length);
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    before?.focus?.();
+  }
+}
+
 export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText }: CopyRowProps) {
   const words = useWords();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -54,11 +86,10 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
   }, [state]);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await writeClipboard(value)) {
       setState("copied");
       onCopied?.();
-    } catch {
+    } else {
       setState("failed");
     }
   };
