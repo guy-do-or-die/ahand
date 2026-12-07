@@ -41,7 +41,7 @@ Every value is a token of `design/tokens.css`. A phone screen uses five steps of
 
 | Role | Token | Size | Why this one |
 |---|---|---|---|
-| The screen's heading | `--fs-title-m-sm` | 28 px, weight 800, line 1.06 | the largest that keeps a two-line heading and the subject's first line on the first screen at 360 px |
+| The screen's heading | `--fs-title-m`, `--fs-title` from 768 px | 32 px, 40 px on a wide screen, weight 800, line 1.06 | one component, `ui/Title.tsx`, on every screen. It grows on a wide screen: the owner's choice, 2026-12-08 |
 | A section's heading, the card's title | `--fs-card-title` | 19 px, weight 800 | one step under the heading, as the sections already use (`design/sections.css`) |
 | Body, every control | `--fs-body-lg` | 16 px | a field under 16 px makes Safari on an iPhone zoom the page when it is touched |
 | The one line, status | `--fs-body-sm` | 14 px at `--ink-quiet` | 60% ink is the lightest step that passes WCAG AA at this size on paper and on card (measured in tokens.css) |
@@ -53,7 +53,7 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 
 | Role | Component |
 |---|---|
-| Heading | the screen's `h1` (written by hand on each screen today, see [open](#open)) |
+| Heading | `ui/Title.tsx` |
 | Subject | `ui/HandCard.tsx` (the route), `ui/ReceiptTable.tsx` (the split), the compose surface of `screens/raise/parts.tsx` |
 | A conversation | `ui/Chat.tsx` and its field `ChatBox`, the same on the asker's page, the helper's page, /thank and Handy's chat (`shell/HandyChat.tsx`) |
 | One line | a paragraph in `.ah-label` |
@@ -82,7 +82,6 @@ Places where one function has two components today. None is merged on this branc
 
 | Function | Today | Merge into |
 |---|---|---|
-| A screen's heading | an `h1` written by hand with its classes on a dozen screens, `Title` in `screens/my/parts.tsx` and `screens/give/index.tsx`, `Heading` in `screens/waiting/index.tsx` | one `Title` in `ui/`, one size |
 | A section of a screen | `Section` in `ui/Sectioned.tsx`, and separate ones in `screens/my/parts.tsx`, `screens/care/index.tsx` and `shell/PersonSheet.tsx` | `ui/Sectioned.tsx`'s `Section`, with a plain form for a screen that is not a form |
 | A disclosure | `ui/Disclose.tsx` (the lens's evidence) and `Opens` in `screens/raise/parts.tsx` (controls folded away), both drawn with `.ah-disclose` | `Disclose`, with a calm form for controls |
 | The one ink action | `ui/ActButton.tsx`, and a bare button with `.ah-act` in `ui/CopyRow.tsx` and `screens/without-us` | `ActButton` |
@@ -108,8 +107,8 @@ Before and after this branch, as "before → after", measured while the strip an
 
 ## Open
 
-1. **The shade of a form's sections reads as switched off on a phone.** On /give and /shake "Who gets the thanks?" and its chips stand at 30% ink until scrolled to, and look disabled to someone who does not know the screen. The rule "a piece at a time" needs one section in front, not the rest grey. A lighter shade or none is the owner's choice.
-2. **Headings change size at 768 px** (`md:` classes on a dozen hand-written `h1`s, 28, 32 and 40 px). That is a per-width variant. One heading component (`Title` of `screens/my/parts.tsx`, lifted into `ui/`) at one size would hold the rule.
-3. **The device's font.** The owner's rule says the device's font. The tokens load Schibsted Grotesk and Onest. Either the rule or the tokens change.
+1. **The shade of a form's sections** reads as switched off to someone who does not know the screen. The owner keeps it as it is (2026-12-08).
+2. **Headings** are one component now, `ui/Title.tsx`, 32 px and 40 px from 768 px. The owner chose to keep the growth on a wide screen (2026-12-08): the one place a width changes a size.
+3. **The device's font.** The owner's rule says the device's font. The tokens load Schibsted Grotesk and Onest. The owner decides later.
 4. **The browser smokes** (`tests/e2e`) that read the calm view of these screens (the rows under a link now behind "Other ways", the card's rows) are not run on this branch yet. They turn the lens on where they read what is now the lens's, once the owner keeps these rules.
 5. **[The app](app.md) still describes the screens as they were** (the rows under a ready link, the card's rows, the stop-gap inside a Farcaster client). Its paragraphs change with the owner's verdict, and this page then folds into it.
