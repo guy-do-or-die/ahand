@@ -496,7 +496,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
 
       <WithoutUs calls={calls} />
 
-      {done || outcome?.kind === "failed" || outcome?.kind === "unconfirmed" ? (
+      {/* Only when it did not go through: after the thanks there is nothing left to do here. */}
+      {outcome?.kind === "failed" || outcome?.kind === "unconfirmed" ? (
         <QuietButton className="self-start" onClick={onAnother}>
           {t("thank.again")}
         </QuietButton>
