@@ -71,3 +71,15 @@ describe("the link a cast carried", () => {
     expect(memory.openedLink()?.fragment).toBe("secret");
   });
 });
+
+describe("a wallet that never says what it can do", () => {
+  test("the calls go one after another once the wait is over", async () => {
+    const { canBatch } = await import("../src/wallet/send");
+    const silent = { account: { address: "0x0000000000000000000000000000000000000001" }, getCapabilities: () => new Promise(() => undefined) };
+    const started = Date.now();
+    expect(await canBatch(silent as never, 84532, 50)).toBe(false);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    const atomic = { ...silent, getCapabilities: async () => ({ atomic: { status: "supported" } }) };
+    expect(await canBatch(atomic as never, 84532, 50)).toBe(true);
+  });
+});

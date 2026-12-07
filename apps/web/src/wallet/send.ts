@@ -238,10 +238,15 @@ function sentOf(intent: Intent): Omit<Sent, "hash"> | undefined {
   return { from: intent.from, nonce: intent.nonce, ...(intent.fromBlock !== undefined ? { fromBlock: intent.fromBlock } : {}) };
 }
 
+/** How long a wallet has to say what it can do before the calls go one after another. */
+export const CAPABILITIES_WAIT_MS = 3_000;
+
 /** Whether the wallet can run these calls as one that must go whole (EIP-5792 `atomic`). */
-export async function canBatch(wallet: SignedInWallet, chainId: number): Promise<boolean> {
+export async function canBatch(wallet: SignedInWallet, chainId: number, waitMs = CAPABILITIES_WAIT_MS): Promise<boolean> {
   try {
-    const capabilities = (await wallet.getCapabilities({ account: wallet.account, chainId })) as { atomic?: { status?: string } } | undefined;
+    // A wallet that never answers (a Farcaster client's, seen 2026-12-08) must not hold the send: after a while, one call after another.
+    const silent = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), waitMs));
+    const capabilities = (await Promise.race([wallet.getCapabilities({ account: wallet.account, chainId }), silent])) as { atomic?: { status?: string } } | undefined;
     const status = capabilities?.atomic?.status;
     return status === "supported" || status === "ready";
   } catch {
