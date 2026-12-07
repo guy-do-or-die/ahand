@@ -12,6 +12,7 @@
  */
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 
+import { hostOf } from "./farcaster";
 import { DIRECTOR_WORDS, nameIn, roleIn, THEME, titleOf } from "./lang";
 import type { Persona, Scenario } from "./scenario";
 
@@ -33,6 +34,8 @@ const COLORS = ["#d9480f", "#1971c2", "#2f9e44", "#9c36b5", "#e67700", "#0c8599"
 
 /** Installed before the app's scripts in every page of a persona's context. Draws nothing until called. */
 function overlayScript(me: { name: string; role: string; color: string }): void {
+  // The overlay is the phone's: a frame inside it (the app in a Farcaster client) draws none.
+  if (window.top !== window) return;
   type Api = { caption(text: string): void; dim(on: boolean): void; ring(box: { x: number; y: number; width: number; height: number } | null): void };
   const host = document.createElement("ahand-demo-overlay");
   const root = host.attachShadow({ mode: "closed" });
@@ -230,7 +233,8 @@ export class Director {
   /** What each page shows: its caption and whether it is dimmed, kept across its navigations. */
   private readonly shown = new Map<Page, { text: string; dim: boolean }>();
 
-  private async draw(p: Page, change: Partial<{ text: string; dim: boolean }>): Promise<void> {
+  private async draw(screen: Page, change: Partial<{ text: string; dim: boolean }>): Promise<void> {
+    const p = hostOf(screen);
     if (!this.shown.has(p)) p.on("domcontentloaded", () => void this.paint(p));
     this.shown.set(p, { text: "", dim: false, ...this.shown.get(p), ...change });
     await this.paint(p);

@@ -195,6 +195,19 @@ when the site runs another commit than this checkout. anvil's public keys never 
 network, the dev wallet exists in local builds only, and the burner wallet signs for chain 84532
 only. `public-pages` needs no money and runs on a site as it is.
 
+## In a Farcaster client
+
+`bun run show miniapp` plays the loop inside Farcaster clients: each phone is a stand-in client
+(`engine/farcaster-host.ts`, built on Farcaster's own `@farcaster/miniapp-host`) with aHand inside
+as a mini app. A persona with `wallet: { kind: "farcaster", account: n }` is in with the client's
+own account (anvil's test account n on the stand), so nobody logs in. "Share" opens the client's
+composer, and a step that opens a link `from` someone shows the next phone their cast in a feed;
+the persona taps its card and the client opens aHand from it, with the link in the context as a
+client does. The client's page is served on the site's origin by a route; the app's own framing
+rule (Farcaster's web client only) is lifted for it in that browser, and the app's frame is let
+reach the stand's chain on 127.0.0.1 (Chromium's Local Network Access). The look is no real
+client's: a plain bar over the app and a plain feed.
+
 ## The Hand model
 
 `model/hand.ts` is one Hand's life as an xstate machine whose guards are Core's rules: thank,
@@ -277,6 +290,8 @@ in plain words.
 | `engine/watch.ts` | a persona's requests, errors, address bar and wallet prompts |
 | `engine/wallets.ts` | wallet kinds: `none`, `dev` (local builds), `injected` (EIP-6963, key in the test process), `burner`, `privy-test` |
 | `engine/privy.ts` | Privy test accounts: the file, the sign-in through Privy's window |
+| `engine/farcaster.ts`, `engine/farcaster-host.ts` | the stand-in Farcaster client: its page, the app's frame as the verbs' page, casts |
+| `engine/messenger.ts` | a link handed over in a plain chat |
 | `engine/world.ts` | the target, its chain and tokens, the links and addresses the personas carry, faults |
 | `engine/director.ts` | overlay, director window, tiling, pace, pause and step |
 | `engine/play.ts` | plays one scenario as `test.step`s, then the checks; undoes faults |

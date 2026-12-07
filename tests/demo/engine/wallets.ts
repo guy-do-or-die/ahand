@@ -147,7 +147,17 @@ const privyTest: WalletKind<{ kind: "privy-test"; account: number }> = {
   address: (spec) => privyAddress(spec.account),
 };
 
-export const WALLETS = { none, dev, injected, burner, "privy-test": privyTest } as const;
+/** A Farcaster client's own account: the app is already in with it, so nothing is ever chosen. */
+const farcaster: WalletKind<{ kind: "farcaster"; account: 1 | 2 | 3 | 4 | 5 }> = {
+  async prepare(_context, _spec, world) {
+    if (world.target !== "stand") throw new Error("the stand-in Farcaster client signs with the stand's unlocked anvil accounts: the stand only");
+  },
+  async choose() {},
+  entry: (page) => page.locator('[data-demo="a-farcaster-client-asks-nothing"]'),
+  address: (spec) => account(spec.account).address as Address,
+};
+
+export const WALLETS = { none, dev, injected, burner, "privy-test": privyTest, farcaster } as const;
 
 /**
  * A scenario's wallet on a target. A scenario says "test account n" (`dev`); each target has its
@@ -157,6 +167,10 @@ export const WALLETS = { none, dev, injected, burner, "privy-test": privyTest } 
  */
 export function walletOnTarget(spec: WalletSpec, target: "stand" | "fork" | "site"): WalletSpec {
   if (spec.kind === "none") return spec;
+  if (spec.kind === "farcaster") {
+    if (target !== "stand") throw new Error("the stand-in Farcaster client runs on the stand only");
+    return spec;
+  }
   if (spec.kind === "privy-test") {
     if (target === "stand") throw new Error("Privy test accounts sign in on a fork with Privy or a branch site, not the stand");
     return spec;

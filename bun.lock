@@ -9,6 +9,7 @@
         "@ahand/deliver": "workspace:*",
         "@ahand/sdk": "workspace:*",
         "@axe-core/playwright": "4.14.0",
+        "@farcaster/miniapp-host": "0.4.0",
         "@playwright/test": "1.65.1",
         "@rrweb/record": "2.2.2",
         "@rrweb/replay": "2.2.2",
@@ -312,6 +313,8 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
     "@farcaster/miniapp-core": ["@farcaster/miniapp-core@0.7.0", "", { "dependencies": { "ox": "^0.14.0", "zod": "^4.0.0" }, "peerDependencies": { "@solana/web3.js": "^1.98.2" }, "optionalPeers": ["@solana/web3.js"] }, "sha512-8JsMRHz+m1rT1vTfAUOZ2gazgz+Hc0r8i7rG5QmBXgVXfKAvV0wUlZ/JNEjl+GHTyuRuZ9JVn8orpkuJXVBlkw=="],
+
+    "@farcaster/miniapp-host": ["@farcaster/miniapp-host@0.4.0", "", { "dependencies": { "@farcaster/miniapp-core": "0.7.0", "ox": "^0.14.0" }, "peerDependencies": { "@solana/web3.js": "^1.98.2", "react": ">=17.0.0" }, "optionalPeers": ["@solana/web3.js"] }, "sha512-qAYyI0YfvbkRHg2h4lHH9kumHn54HynbjxXrmMg/Nhq8ExGI/aTWwLH1rt4ZIzbd/pNImNY4yPYQ8SamBV412g=="],
 
     "@farcaster/miniapp-sdk": ["@farcaster/miniapp-sdk@0.4.0", "", { "dependencies": { "@farcaster/miniapp-core": "0.7.0", "@farcaster/quick-auth": "^0.0.6", "comlink": "^4.4.2", "eventemitter3": "^5.0.1", "ox": "^0.14.0" }, "peerDependencies": { "@solana/web3.js": "^1.98.2" }, "optionalPeers": ["@solana/web3.js"] }, "sha512-8YKc5MM5rquNfxYq9mGCyh+lvBwV9N4w+ZErsO4rABTQcMI4XemHmzVCaYiU97khClJS38pCJrZS4UbAzH36BQ=="],
 

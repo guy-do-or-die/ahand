@@ -8,6 +8,7 @@ import { care, entropySigner, exitWithoutSite, lostAndFound, notSetUp, offline, 
 import { appShake, blockedPayee, branching, hiring, publicPages, zeroReward } from "./simple";
 import { longChain } from "./long-chain";
 import { privyEmail } from "./privy";
+import { miniapp } from "./miniapp";
 import expired from "./expired";
 import { withRussian } from "./ru";
 
@@ -52,5 +53,5 @@ const emailLogin: Scenario = variantOf(firstThanks, {
   ],
 });
 
-export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedGiver, emailLogin, expired, longChain(3, "hidden"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appShake, blockedPayee,
+export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedGiver, emailLogin, miniapp, expired, longChain(3, "hidden"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appShake, blockedPayee,
   withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail].map(withRussian);

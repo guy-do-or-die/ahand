@@ -22,6 +22,7 @@ import { preflight } from "./preflight";
 import { targetOf } from "./target";
 import { walletOf, walletOnTarget } from "./wallets";
 import { watch } from "./watch";
+import { clientPage, openClient } from "./farcaster";
 import { dollars, World } from "./world";
 
 /**
@@ -82,11 +83,17 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       const page = await context.newPage();
       // Leaving /raise before "I saved the link" asks first (beforeunload): the persona agrees.
       page.on("dialog", (dialog) => void dialog.accept());
-      await page.goto("/");
+      // A persona in a Farcaster client opens the client, with aHand inside from its launcher.
+      let screen = page;
+      if (persona.wallet.kind === "farcaster") {
+        const site = world.stand.site!;
+        await openClient(page, site, { url: `${site}/`, rpc: world.rpcUrl, account: walletOf(persona.wallet).address(persona.wallet as never)! });
+        screen = clientPage(page, site);
+      } else await page.goto("/");
       // Screens open in the calm view; the checks read the proof, which stands under the lens.
       // A persona with `lens: false` keeps the calm view, as an ordinary person sees it.
-      if (persona.lens !== false && LENS === "on") await lensOn(page);
-      actors.set(key, { key, persona, page, watched });
+      if (persona.lens !== false && LENS === "on") await lensOn(screen);
+      actors.set(key, { key, persona, page: screen, watched });
       cast.push({ persona, context, page });
     }
 

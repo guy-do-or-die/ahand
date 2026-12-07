@@ -31,7 +31,12 @@ export type WalletSpec =
   /** The engine's burner n for Base Sepolia (tests/demo/burners.ts), injected the same way. */
   | { kind: "burner"; index: number }
   /** Privy test account n (engine/privy.ts): signs in through Privy's window by email and its fixed code; a fork with Privy or a branch site only. */
-  | { kind: "privy-test"; account: number };
+  | { kind: "privy-test"; account: number }
+  /**
+   * A Farcaster client's own account (engine/farcaster.ts): the persona's phone is a stand-in client
+   * with aHand inside as a mini app, its account anvil's test account n. The stand only.
+   */
+  | { kind: "farcaster"; account: 1 | 2 | 3 | 4 | 5 };
 
 export interface Persona {
   /** Shown on the persona's window and in captions. */

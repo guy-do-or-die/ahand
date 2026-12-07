@@ -8,10 +8,10 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 
 | Use case | | Covered by | Planned |
 |---|---|---|---|
-| uc:chain Human seeks human through a chain (flagship) | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public) |  |
+| uc:chain Human seeks human through a chain (flagship) | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public) |  |
 | uc:hiring Hiring / recruiting | ✅ | [hiring](#hiring) |  |
 | uc:lost-and-found Lost-and-found: a QR tag as a bearer link, hidden, zero reward | ✅ | [lost-and-found-tag](#lost-and-found-tag) |  |
-| uc:household Household services: $8–150, short expiry | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email) |  |
+| uc:household Household services: $8–150, short expiry | ✅ | [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp) |  |
 | uc:agents Agents as shakers, raisers, givers (ERC-1271) | ⚙️ Core/SDK |  |  |
 | uc:app-shaker Apps as shakers with a disclosed margin | ✅ | [app-shake-margin](#app-shake-margin) |  |
 | uc:contract-raisers Contract raisers, pools, DAOs | ⚙️ Core/SDK |  |  |
@@ -36,13 +36,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
 | uc:walletless-shake Walletless paid shake | ✅ | [life](#life) |  |
-| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
+| flow:raise Raise: compose, steps, share | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [zero-reward](#zero-reward), [entropy-signer](#entropy-signer) |  |
 | flow:my-hands My hands: unlock, answers, rebuild on another device | ✅ | [first-loop](#first-loop), [life](#life), [branching](#branching), [rebuild-other-device](#rebuild-other-device) | answers-on-a-new-device |
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
-| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
+| flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
 | flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
-| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [privy-email](#privy-email) | give-words-survive-social-login |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [relay-down](#relay-down) |  |
+| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [privy-email](#privy-email) | give-words-survive-social-login |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down) |  |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
@@ -80,7 +80,7 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 | refunded p1 g0 f0 e0 | ⬜ |  | raise → shake → expire → refund (`model-shake-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
-| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-giver](#not-set-up-giver), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
+| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-giver](#not-set-up-giver), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
 | refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → expire → refund (`model-fund-extend-expire-refund`) |
 | refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → expire → refund (`model-give-extend-expire-refund`) |
 | refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → expire → refund (`model-give-fund-expire-refund`) |
@@ -390,6 +390,39 @@ Runs on: fork · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:gi
 10. Aiko writes back: “Dr. Lee: +1 555 0187, Saturdays 10 to 2. Mine is +1 555 0162.”
    - giver-reached-raiser (Dr. Lee: +1 555 0187, Saturdays 10 to 2.…)
 11. Maya thanks the answer: one transaction pays everyone
+   - tx-builder-code
+
+Checked on the chain at the end:
+
+- Hand "dentist" is thanked
+- Alex received 2 test dollars
+- Aiko received 18 test dollars
+
+### miniapp
+
+**Inside a Farcaster client: raise, cast, shake, give, thank**
+
+Maya, Alex and Aiko each have a Farcaster client, with aHand inside as a mini app and their own account in it. Maya raises a hand and casts it. Alex opens aHand from the cast, shakes it on with a 10% margin and casts it on. Aiko opens it from Alex's cast and answers. Maya and Aiko trade numbers in the app's chat, and Maya thanks her: one transaction pays Aiko and Alex.
+
+Runs on: stand · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:give, flow:thank · tags: miniapp, farcaster, core-loop
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | none |
+| Alex | shaker | none |
+| Aiko | giver | none |
+
+1. Three people, three phones. In each, a Farcaster client with aHand inside, already in with its own account.
+2. Maya raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
+3. Maya casts the link; Alex sees the cast in his feed and opens aHand from its card
+4. Alex shakes it on with a 10% margin
+5. Alex casts it on; Aiko opens aHand from his cast: two hands on the route
+6. Aiko can help and answers
+7. Maya opens My hands on the device that raised it and reads the answer
+8. Maya replies: “Thank you! Could you send me her number? Mine is +1 555 0134.”
+9. Aiko writes back: “Dr. Lee: +1 555 0187, Saturdays 10 to 2. Mine is +1 555 0162.”
+   - giver-reached-raiser (Dr. Lee: +1 555 0187, Saturdays 10 to 2.…)
+10. Maya thanks the answer: one transaction pays everyone
    - tx-builder-code
 
 Checked on the chain at the end:

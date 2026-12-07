@@ -58,6 +58,7 @@
     "@ahand/deliver": "workspace:*",
     "@ahand/sdk": "workspace:*",
     "@axe-core/playwright": "4.14.0",
+    "@farcaster/miniapp-host": "0.4.0",
     "@playwright/test": "1.65.1",
     "@rrweb/record": "2.2.2",
     "@rrweb/replay": "2.2.2",

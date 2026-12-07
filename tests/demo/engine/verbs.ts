@@ -23,6 +23,7 @@ import { walletOf } from "./wallets";
 import type { Watched } from "./watch";
 import { LANG, LENS, nameIn } from "./lang";
 import { showChat } from "./messenger";
+import { appFrame, castsOf, hostOf, showCast } from "./farcaster";
 import { phrase } from "./words";
 import type { World } from "./world";
 import { HOLD_PRESS_MS } from "../../e2e/lib/ways";
@@ -267,16 +268,37 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       if (action.from) {
         const sender = ctx.actors.get(action.from);
         if (!sender) throw new Error(`open: no persona "${action.from}" sent ${action.link}`);
+        const root = raiseOf(world, action.link);
+        const reward = typeof root.reward === "string" ? root.reward : root.reward.custom;
+        const title = LANG === "ru" ? (root.titleRu ?? root.title) : root.title;
+        if (who!.persona.wallet.kind === "farcaster") {
+          // In a Farcaster client the sender shares by casting: "Share" opens the client's composer
+          // with the link as the cast's card. The persona sees the cast in their feed and taps the card.
+          const row = sender.page.getByTestId(TID.raise.copy).or(sender.page.getByTestId(TID.shake.copy)).first();
+          const before = (await castsOf(hostOf(sender.page))).length;
+          await press(ctx, row.getByTestId(TID.kit.shareButton).first());
+          await expect.poll(async () => (await castsOf(hostOf(sender.page))).length, { timeout: 20_000 }).toBeGreaterThan(before);
+          const cast = (await castsOf(hostOf(sender.page))).at(-1)!;
+          const embed = cast.embeds?.[0] ?? cast.text.match(/https?:\/\/\S+/)?.[0];
+          if (!embed?.includes("#")) throw new Error(`open: the cast carries no whole link (${JSON.stringify(cast)})`);
+          const host = hostOf(page);
+          const site = world.stand.site!;
+          await showCast(host, site, { from: nameIn(sender.persona.name), color: sender.persona.color ?? "#868e96", text: cast.text, embed, title, reward }, { rpc: world.rpcUrl, account: walletOf(who!.persona.wallet).address(who!.persona.wallet as never)! });
+          await ctx.director.beat(1_500);
+          await press(ctx, host.locator('[data-demo="cast-card"]'));
+          await host.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45_000 });
+          await appFrame(host, site);
+          await expect(page.getByTestId(TID.hand.card)).toBeVisible({ timeout: 30_000 });
+          return ctx.director.beat(1_200);
+        }
         // The sender copies the link on their own screen, as one does before pasting it in a chat.
         const copy = sender.page.getByTestId(TID.raise.copy).or(sender.page.getByTestId(TID.shake.copy)).first();
         if (await copy.isVisible().catch(() => false)) await press(ctx, copy);
-        const root = raiseOf(world, action.link);
-        const reward = typeof root.reward === "string" ? root.reward : root.reward.custom;
         await showChat(page, world.stand.site!, {
           from: nameIn(sender.persona.name),
           color: sender.persona.color ?? "#868e96",
           link: world.link(action.link),
-          title: LANG === "ru" ? (root.titleRu ?? root.title) : root.title,
+          title,
           reward,
         });
         await ctx.director.beat(1_500);
@@ -292,7 +314,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const actor = who!;
       const { page } = actor;
       await press(ctx, page.getByTestId(TID.hand.shake));
-      await expect(page).toHaveURL(/\/shake$/);
+      await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/shake$/);
       const bps = action.marginBps ?? 0;
       let payee: Address | null = null;
       if (bps > 0) {
@@ -336,7 +358,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       ctx.notes.gave[actor.key] = words;
       ctx.notes.said[action.words] = words;
       await press(ctx, page.getByTestId(TID.hand.give));
-      await expect(page).toHaveURL(/\/give$/);
+      await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/give$/);
       await type(ctx, page.getByTestId(TID.give.words), words);
       const choice = action.payee ?? "wallet";
       const payee = payeeAddress(ctx, actor, choice);
@@ -435,7 +457,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await press(ctx, ctx.notes.answer!.getByTestId(TID.my.answerThank));
         ctx.notes.answer = undefined;
       }
-      await expect(page).toHaveURL(/\/thank$/);
+      await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/thank$/);
       await expect(page.getByTestId(TID.thank.predicted)).toBeVisible({ timeout: 30_000 });
       await connected(actor);
       ctx.notes.predicted = (await rows(page, TID.thank.predictedRow)).map(({ kind, payee, amount }) => ({ kind, payee, amount }));
