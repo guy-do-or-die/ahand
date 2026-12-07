@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Tick } from "./Tick";
 import { WindowWhy } from "./WindowWhy";
 
 /** One thing an action does on its way, in the person's own words. */
@@ -32,10 +33,12 @@ export function StepList({
         <li key={item.key} className="flex items-start gap-3" aria-current={i === at ? "step" : undefined} data-state={i < at ? "done" : i === at ? "now" : "next"}>
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-meta)] text-[length:var(--fs-mono-xs)]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[length:var(--fs-body-sm)] font-bold tabular-nums"
             style={{ background: i < at ? "var(--ink)" : i === at ? "var(--amber)" : "var(--sunken)", color: i < at ? "var(--paper)" : i === at ? "var(--on-amber)" : "var(--ink-quiet)" }}
           >
-            {i < at ? "✓" : i + 1}
+            {/* A step done is the app's own tick (ui/Tick.tsx), drawn at a size that reads as one: a
+                text "✓" in the mono face at 10 px read as a dot. The number is the reading face. */}
+            {i < at ? <Tick alone width={14} height={11} /> : i + 1}
           </span>
           <span className="flex min-h-7 min-w-0 flex-col justify-center gap-1">
             <span className={i === at ? "font-bold" : "ah-label"}>{item.label}</span>

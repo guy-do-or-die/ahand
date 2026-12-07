@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useLang } from "./ambient";
 import { ComposeText } from "./Compose";
 import { clockTime, day, second } from "./format";
+import { Tick } from "./Tick";
 import { useWords } from "./words";
 
 /** One message of a conversation. */
@@ -87,19 +88,14 @@ export function Chat({ lines, label, their, peer, testId, replies }: { lines: re
 function Mark({ state, label }: { state: "waiting" | "sent" | "seen"; label: string }) {
   return (
     <span className="ah-chat__mark" role="img" aria-label={label} title={label}>
-      <svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true" focusable="false">
-        {state === "waiting" ? (
-          <>
-            <circle cx="14" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M14 3.4V6l1.9 1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        ) : (
-          <>
-            {state === "seen" ? <path d="M1.5 6.4 4.6 9.5 11 2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> : null}
-            <path d="M8 6.4 11.1 9.5 17.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        )}
-      </svg>
+      {state === "waiting" ? (
+        <svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true" focusable="false">
+          <circle cx="14" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M14 3.4V6l1.9 1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : (
+        <Tick second={state === "seen"} width={18} height={11} />
+      )}
     </span>
   );
 }
