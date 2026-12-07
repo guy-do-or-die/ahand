@@ -1,0 +1,41 @@
+{
+  "chain": {
+    "id": 8453,
+    "rpcUrls": ["https://base-rpc.publicnode.com"],
+    "pollMs": 2000,
+    "logWindow": 200,
+    "local": false
+  },
+  "cores": {
+    "trusted": [{ "chainId": 8453, "core": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" }],
+    "canonical": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7"
+  },
+  "deployment": {
+    "factory": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+    "salt": "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
+    "initcodeHash": "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4",
+    "deployBlock": 0,
+    "commit": "",
+    "dirty": false
+  },
+  "tokens": [
+    { "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "symbol": "USDC", "decimals": 6, "kind": "usdc", "label": "USDC" }
+  ],
+  "accountFactory": null,
+  "tip": "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6",
+  "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
+  "site": "https://www.ahand.in",
+  "previews": true,
+  "keep": true,
+  "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
+  "gas": { "bundler": "https://public.pimlico.io/v2/8453/rpc" },
+  "prices": {
+    "date": "2026-12-08",
+    "ethUsd": 1454,
+    "base": { "gwei": 0.006 },
+    "ethereum": { "gwei": 0.3 },
+    "source": "Base: eth_gasPrice of base-rpc.publicnode.com on 2026-12-08; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70) the same day; ethereum gwei kept from 2026-11-10, not re-measured"
+  },
+  "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
+  "handy": { "origin": "https://handy-one-sandy.vercel.app" }
+}
