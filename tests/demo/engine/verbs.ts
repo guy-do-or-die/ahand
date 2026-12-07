@@ -240,7 +240,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       world.handIds.set(action.as, BigInt((await up.getAttribute("data-hand-id"))!));
       world.raisers.set(action.as, actor.key);
       await ctx.director.beat(800);
-      world.links.set(action.as, await longLink(ctx, page, page.getByTestId(TID.raise.copy)));
+      // Inside a Farcaster client the link goes on as a cast (open's `from`), which names it then.
+      if (actor.persona.wallet.kind !== "farcaster") world.links.set(action.as, await longLink(ctx, page, page.getByTestId(TID.raise.copy)));
       ctx.notes.rail = await page.evaluate(() => (window as unknown as { __demoRail?: string[] }).__demoRail ?? []);
       // A signer that answers differently each time cannot rebuild the link: the page keeps a
       // locked copy until the person says the link is saved. They saved it: they copied it.
@@ -281,6 +282,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
           const cast = (await castsOf(hostOf(sender.page))).at(-1)!;
           const embed = cast.embeds?.[0] ?? cast.text.match(/https?:\/\/\S+/)?.[0];
           if (!embed?.includes("#")) throw new Error(`open: the cast carries no whole link (${JSON.stringify(cast)})`);
+          expect([...world.links.entries()].filter(([name, link]) => name !== action.link && link === embed), "a cast carries a new address").toEqual([]);
+          world.links.set(action.link, embed);
           const host = hostOf(page);
           const site = world.stand.site!;
           await showCast(host, site, { from: nameIn(sender.persona.name), color: sender.persona.color ?? "#868e96", text: cast.text, embed, title, reward }, { rpc: world.rpcUrl, account: walletOf(who!.persona.wallet).address(who!.persona.wallet as never)! });
@@ -344,10 +347,12 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const readBack = page.getByTestId(TID.shake.readBack);
       await expect(readBack).toHaveAttribute("data-bps", String(bps));
       if (payee) await expect(readBack).toHaveAttribute("data-payee", payee);
-      const text = await longLink(ctx, page, page.getByTestId(TID.shake.copy));
-      expect(text, "a shake makes an address").toContain("#");
-      expect([...world.links.values()], "a shake makes a new address").not.toContain(text);
-      world.links.set(action.as, text);
+      if (actor.persona.wallet.kind !== "farcaster") {
+        const text = await longLink(ctx, page, page.getByTestId(TID.shake.copy));
+        expect(text, "a shake makes an address").toContain("#");
+        expect([...world.links.values()], "a shake makes a new address").not.toContain(text);
+        world.links.set(action.as, text);
+      }
       return ctx.director.beat(800);
     }
 
