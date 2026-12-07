@@ -263,6 +263,18 @@ One way in through Privy, with email, social accounts and wallets in the same wi
 - viem: the root `overrides` pin viem 2.58.4 for the whole tree, so the app, the SDK, wagmi and Privy share one copy. `@privy-io/react-auth` 3.52.0 pins 2.57.17, so Privy's code runs on a newer minor of the same major (before, the tree held 2.52.0 under Privy 3.51.3's 2.57.8, an older viem under Privy). On 2026-11-24 a round on the branch's deploy ran on it: a Privy test account logged in, raised a Hand, had it answered and thanked it on Base Sepolia, so Privy's own signing and sending inside its provider work on 2.58.4.
 - Privy unreachable: offline, at once; blocked or not answering, after 20 s (`MOUNT_MS`; Privy was seen ready 1.3 to 2.5 s after the press on a good line, and it gives each of its own requests 20 s); a site address outside `privy.origins`, at once. The sheet says which in one plain sentence (offline, not answering in time, not on this site address, could not start in this browser), with Privy's own message under the lens and "Try again" except for the site address. Closing Privy's window is "no": the app is as it was.
 
+## Inside a Farcaster client
+
+A Farcaster client can open the app as a mini app (`src/miniapp.ts`, miniapps.farcaster.xyz):
+
+- Every page's card carries a `fc:miniapp` embed (and a `fc:frame` copy for older clients): the card's picture drawn 3:2 (`/og/…png?ar=3x2`, the same card centred on its own background) and one button, "Open" on a Hand's card and "Raise a hand" on the site's, which opens the address the cast carries. The embed names no `url`, so the client opens that address itself, the part after `#` included (`apps/view/src/tags.ts`).
+- In a frame or a phone app's webview the app loads the mini app SDK and asks whether a client is there; anywhere else nothing of it loads. Inside a client the app calls `ready()` once the page is drawn, lets the person in with the client's own account and no window (wagmi's `injected()` over the client's provider; never Privy there), and pays gas in ETH: the client's account has no paymaster, and its batches run one call after another.
+- When the client opened the cast's address without the part after `#`, the app takes the link from the cast the client names (`link-intake.ts` `intakeLink`), only for this very page.
+- "Share" on a link opens the client's composer: the link as the cast's card when it fits Farcaster's 256 bytes, the share text as its words. Passing a Hand on there is a cast.
+- Only Farcaster's web client may frame the app (`frame-ancestors`, see [Headers](#headers)).
+
+No manifest (`/.well-known/farcaster.json`) yet: a mini app's domain can never change, so it waits for the site's lasting domain.
+
 ## Not built
 
 Links to a personal wallet (`addressed`), Coinbase's `baseAccount`, WalletConnect outside Privy's window, a paymaster, ENS names without an L1 RPC, local nicknames, WebKit tests.
