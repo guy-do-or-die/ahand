@@ -30,6 +30,8 @@ Each rule names its reason from aHand. Where the reason is only taste, it says s
 | No word behind a screen's top | The gesture's name in Latin letters stood behind the heading and the strip in every language, under the text a phone reads first. The landing's cards still teach the four names. *Partly taste*: the reason is legibility on a phone, and the owner may keep the word on the landing only or everywhere. |
 | One component at any width | The owner's rule. A screen that is calm on a phone is calm on a desktop. No rule here depends on the window's width. |
 | Tone and space, hairlines, no frames | Already the rule ([Surfaces](app.md#getting-around), `design/talk.css`). Nothing here adds a frame. |
+| A conversation lies on the page | A conversation is drawn by one component, `ui/Chat.tsx`, on both sides of a Hand and with Handy. Handy's lies on the page, and so do the asker's and the helper's: no card under it and no padding round it. A card under a conversation put a surface under a surface, and on a phone its padding took the width the messages need. "Thank" stands under the conversation. |
+| One component for one function | The owner's rule: an existing component is extended, never given a sibling. Every role below names the one component that carries it, and [the duplicates](#duplicates-to-merge) are listed to be merged. |
 
 ## Type and space
 
@@ -50,7 +52,8 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 | Role | Component |
 |---|---|
 | Heading | the screen's `h1` (written by hand on each screen today, see [open](#open)) |
-| Subject | `ui/HandCard.tsx` (the route), `ui/Chat.tsx` (an answer), `ui/ReceiptTable.tsx` (the split), the compose surface of `screens/raise/parts.tsx` |
+| Subject | `ui/HandCard.tsx` (the route), `ui/ReceiptTable.tsx` (the split), the compose surface of `screens/raise/parts.tsx` |
+| A conversation | `ui/Chat.tsx` and its field `ChatBox`, the same on the asker's page, the helper's page, /thank and Handy's chat (`shell/HandyChat.tsx`) |
 | One line | a paragraph in `.ah-label` |
 | Status | `ui/TxRail.tsx`, `ui/StepList.tsx` while working, `ui/ErrorBand.tsx` for what went wrong, `.ah-note` for "check this" |
 | The action | `ui/SwipeButton.tsx` for a gesture, `ui/ActButton.tsx` or the copy row's ink button otherwise, inside `Go` on a screen in sections |
@@ -65,10 +68,24 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 | Raised, the link to share | the heading, the status line, the Hand as a chat shows it, one line, Copy link (Share first in a Farcaster client). The link as text, its "open within days" line and the rows (QR code, long link, reminder) are the lens's. The link as text comes back when copying fails. |
 | A Hand opened | the card without its rows of what happens if, the two gestures. "Keep the message with the link" stays in a browser and is not said in a Farcaster client. |
 | Pass it on, answer | no strip, no word. The sections, their shade and the pinned action are as they were. |
-| My hand with an answer | the card without its rows of terms, then the answer. "Waiting for answers while this page is open" is the lens's once an answer stands under it. The tip under Thank is the lens's. The rows under the page (show the link again, add to the reward, keep it open) stay: the last one says how many days are left, which is a warning. The line that a helper may object if you reply and thank someone else stays: it is about what follows from a reply. |
+| My hand with an answer | the card without its rows of terms, then the answer: its conversation on the page itself, with no card under it, and Thank under it. Two answers are parted by a hairline. "Waiting for answers while this page is open" is the lens's once an answer stands under it. The tip under Thank is the lens's. The rows under the page (show the link again, add to the reward, keep it open) stay: the last one says how many days are left, which is a warning. The line that a helper may object if you reply and thank someone else stays: it is about what follows from a reply. |
+| The helper's page after the answer | the card without its rows of what happens if, then the conversation. It already lay on the page with no card under it, as Handy's does: the asker's side now matches it. |
 | Thank | no word and no empty band over the heading. After the thanks, what it cost is the lens's (the cost before it stays by the action). |
 
 Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Only Handy stays off the page there.
+
+## Duplicates to merge
+
+Places where one function has two components today. None is merged on this branch.
+
+| Function | Today | Merge into |
+|---|---|---|
+| A screen's heading | an `h1` written by hand with its classes on a dozen screens, `Title` in `screens/my/parts.tsx` and `screens/give/index.tsx`, `Heading` in `screens/waiting/index.tsx` | one `Title` in `ui/`, one size |
+| A section of a screen | `Section` in `ui/Sectioned.tsx`, and separate ones in `screens/my/parts.tsx`, `screens/care/index.tsx` and `shell/PersonSheet.tsx` | `ui/Sectioned.tsx`'s `Section`, with a plain form for a screen that is not a form |
+| A disclosure | `ui/Disclose.tsx` (the lens's evidence) and `Opens` in `screens/raise/parts.tsx` (controls folded away), both drawn with `.ah-disclose` | `Disclose`, with a calm form for controls |
+| The one ink action | `ui/ActButton.tsx`, and a bare button with `.ah-act` in `ui/CopyRow.tsx` and `screens/without-us` | `ActButton` |
+| A conversation's frame | `Thread` in `screens/my/Answer.tsx` (the asker's side) and `AnswerThread` in `screens/give/Thread.tsx` (the helper's): each builds the lines and the field round `ui/Chat.tsx` | one conversation in `ui/`, fed by either side's messages |
+| A line in the human voice | `Line` in `screens/my/parts.tsx`, a paragraph with `.ah-label` everywhere else | the paragraph, or `Line` lifted into `ui/` and used everywhere |
 
 ## What the audit found
 
