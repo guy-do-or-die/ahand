@@ -109,7 +109,7 @@ function cards(s: Seeded): Card[] {
     screen: "person",
     state: { en, ru },
     go: async (page) => {
-      if (options.broke) await rpc(s.rpc, "anvil_setBalance", [s.accounts.holderB, "0x0"]);
+      if (options.broke) await rpc(s.rpc, "anvil_setBalance", [s.accounts.shakerB, "0x0"]);
       await page.goto("/", { waitUntil: "networkidle" });
       await page.getByTestId("shell-log-in").click();
       await page.getByTestId(`dev-account-${options.account}`).click();
