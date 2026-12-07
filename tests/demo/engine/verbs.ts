@@ -67,6 +67,28 @@ async function type(ctx: Ctx, locator: Locator, text: string): Promise<void> {
   else await locator.fill(text);
 }
 
+/**
+ * The long address of a link block (ui/LinkOut.tsx), which the checks and craft.ts read. Once the
+ * relays keep the short link the block shows that one; the long one is copied from the "Long link"
+ * sheet, closed again after. With no short link made the block's own copy is the long address.
+ */
+async function longLink(ctx: Ctx, page: Page, block: Locator): Promise<string> {
+  const row = block.getByTestId(TID.short.row);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  if ((await row.getAttribute("data-value")) !== "made") {
+    await press(ctx, row.getByTestId(TID.kit.copyButton).first());
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+  // The "Long link" row stands beside the copy block, not in it; a screen has one link block.
+  await press(ctx, page.getByTestId(TID.short.long));
+  const long = page.getByTestId(TID.short.longRow);
+  await press(ctx, long.getByTestId(TID.kit.copyButton).first());
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  await page.keyboard.press("Escape");
+  await expect(long).toHaveCount(0);
+  return text;
+}
+
 async function choose(actor: Actor): Promise<void> {
   await walletOf(actor.persona.wallet).choose(actor.page, actor.persona.wallet as never);
 }
@@ -197,8 +219,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       world.handIds.set(action.as, BigInt((await up.getAttribute("data-hand-id"))!));
       world.raisers.set(action.as, actor.key);
       await ctx.director.beat(800);
-      await press(ctx, page.getByTestId(TID.raise.copy).getByRole("button"));
-      world.links.set(action.as, await page.evaluate(() => navigator.clipboard.readText()));
+      world.links.set(action.as, await longLink(ctx, page, page.getByTestId(TID.raise.copy)));
       ctx.notes.rail = await page.evaluate(() => (window as unknown as { __demoRail?: string[] }).__demoRail ?? []);
       // A signer that answers differently each time cannot rebuild the link: the page keeps a
       // locked copy until the person says the link is saved. They saved it: they copied it.
@@ -259,7 +280,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const readBack = page.getByTestId(TID.shake.readBack);
       await expect(readBack).toHaveAttribute("data-bps", String(bps));
       if (payee) await expect(readBack).toHaveAttribute("data-payee", payee);
-      const text = ((await page.getByTestId(TID.shake.copy).locator(".ah-linkrow__value").textContent()) ?? "").trim();
+      const text = await longLink(ctx, page, page.getByTestId(TID.shake.copy));
       expect(text, "a shake makes an address").toContain("#");
       expect([...world.links.values()], "a shake makes a new address").not.toContain(text);
       world.links.set(action.as, text);
