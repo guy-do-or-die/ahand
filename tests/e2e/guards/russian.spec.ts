@@ -18,6 +18,7 @@ import { hands, rpc } from "../lib/rpc";
 import { readStand } from "../lib/stand";
 import { forge, quiet, visit } from "./lib/guard";
 import { allowClipboard } from "../lib/clipboard";
+import { linkIn } from "../lib/ways";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -125,7 +126,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await shaker.getByTestId("shake-swipe").click();
   await expect(shaker.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");
   await noEnglish(shaker, "/shake, the link is made");
-  const passed = ((await shaker.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  const passed = (await linkIn(shaker.getByTestId("shake-copy")));
 
   // 4. Help, as dev account 4.
   const giver = await person(browser);

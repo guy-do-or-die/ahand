@@ -26,6 +26,7 @@ import { readStand, tokenOf } from "../lib/stand";
 import { craft, forge, quiet, secretsOf, visit } from "./lib/guard";
 import { Recorder, describeHits, linkNeedles, search, type Hay, type Needle } from "./lib/record";
 import { allowClipboard } from "../lib/clipboard";
+import { linkIn, way } from "../lib/ways";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -115,10 +116,10 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await shaker.page.getByTestId("shake-swipe").click();
   await expect(shaker.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "1000");
   // What is copied is the short link; the long one is under "Long link". The giver opens the short one.
-  const passed = ((await shaker.page.getByTestId("shake-copy").getByTestId("short-row").locator(".ah-linkrow__value").first().textContent()) ?? "").trim();
+  const passed = (await linkIn(shaker.page.getByTestId("shake-copy").getByTestId("short-row")));
   expect(passed).toContain("#");
-  await shaker.page.getByTestId("short-long").click();
-  const passedLong = ((await shaker.page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await way(shaker.page, "short-long");
+  const passedLong = (await linkIn(shaker.page.getByTestId("short-long-row")));
   expect(passedLong).toContain("#");
 
   // 3. A giver with no wallet answers to a pasted address.

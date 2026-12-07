@@ -14,6 +14,7 @@ import { chromium, type Page } from "@playwright/test";
 import { flagValue } from "../../../../infra/stand/seed.ts";
 import { readStand, seed } from "../stand";
 import { craft, quietDevServer, type SeedRun } from "./helpers";
+import { way } from "../ways";
 
 const argv = process.argv.slice(2);
 const slot = Number(flagValue(argv, "--slot") ?? "2");
@@ -69,7 +70,7 @@ await shot("shake-made", f("hidden").address, async (page) => {
   await page.locator("#shake-payee textarea").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
   await page.getByTestId("shake-swipe").click();
   await page.getByTestId("shake-read-back").waitFor();
-  await page.getByTestId("shake-qr").click();
+  await way(page, "shake-qr");
 });
 await shot("lost", f("lost").address, undefined, [390]);
 await shot("no-reward", f("noReward").address, undefined, [390]);

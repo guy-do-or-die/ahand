@@ -11,6 +11,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { chromium } from "@playwright/test";
+import { way } from "../ways";
 
 const [site, out, what = "compose"] = process.argv.slice(2);
 if (!site || !out) throw new Error("usage: shots.ts <site> <out-dir> [compose|filled]");
@@ -35,7 +36,7 @@ try {
           const who = scheme === "dark" ? 5 : 2;
           await page.getByTestId(`dev-account-${who}`).click();
           await page.getByTestId("raise-up").waitFor({ timeout: 30_000 });
-          await page.getByTestId("raise-qr").click();
+          await way(page, "raise-qr");
         }
         if (what === "filled") {
           await page.getByTestId("raise-what").fill(lang === "ru" ? "Кто посоветует тихую комнату в Тбилиси на неделю?" : "Who can recommend a quiet room in Tbilisi for a week?");

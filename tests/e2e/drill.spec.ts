@@ -28,6 +28,7 @@ import { injectWallet, rpcCall } from "./lib/exit-page/provider";
 import { balanceOf, hands, pending, rpc, thanks, type Rpc } from "./lib/rpc";
 import { readStand, REPO_ROOT, runProgram, seed, standFile, standSlot, startService, stopService, tokenOf, type StandInfo } from "./lib/stand";
 import { allowClipboard } from "./lib/clipboard";
+import { linkIn, way } from "./lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -118,8 +119,8 @@ test("the view server off, static.ts on: a shaker opens a hidden link and passes
   await expect(shaker.page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   // The short link is what is copied; the SDK outside the browser reads the long one behind "Long link".
   await expect(shaker.page.getByTestId("short-row")).toBeVisible({ timeout: 20_000 });
-  await shaker.page.getByTestId("short-long").click();
-  passed = ((await shaker.page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await way(shaker.page, "short-long");
+  passed = (await linkIn(shaker.page.getByTestId("short-long-row")));
   await shaker.page.keyboard.press("Escape");
   expect(passed.startsWith(`${stand.site}/`)).toBe(true);
   expect(passed).toContain("#");

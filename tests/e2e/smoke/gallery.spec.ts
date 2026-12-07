@@ -120,7 +120,8 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(card("expired").locator('[data-role="end"]')).toContainText("Time's up.");
     await expect(card("expired").locator('[data-role="you"]')).toHaveCount(0);
     await expect(card("thanked").locator('[data-role="end"]')).toContainText("Thanked on 3 Dec.");
-    await expect(card("open")).toContainText("anyone can send the whole reward back to the asker");
+    // What happens if nobody is thanked is the lens's (docs/phone.md): said where it happens, on a Hand whose time is up.
+    await expect(card("open")).not.toContainText("anyone can send the whole reward back to the asker");
     await expect(card("expired")).toContainText("Time's up.");
     await expect(card("expired")).not.toContainText("If you help");
     await expect(card("thanked")).toContainText("Thanked on 3 Dec.");
@@ -141,7 +142,8 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     await expect(bare.locator('[data-role="you"]')).toContainText("No reward: a thank-you only");
     await expect(bare.locator('[data-role="raiser"]')).not.toContainText("No reward");
     await expect(bare).not.toContainText("If you pass it on");
-    await expect(bare).toContainText("the hand closes");
+    // "If nobody is thanked, the hand closes" is the card's row of what happens if: the lens's (docs/phone.md).
+    await expect(bare).not.toContainText("the hand closes");
     await expect(bare).not.toContainText("at least");
     await expect(bare).not.toContainText("$0");
     await expect(panel(page, theme).locator('[data-case="receipt-thanks-only"]')).not.toContainText("$0");
@@ -153,7 +155,7 @@ test("the Hand card shows each state in words, and a hand with no reward never s
   await expect(bareRu.locator('[data-role="raiser"]')).toContainText("рука открыта до 20 дек, через 1 месяц");
   await expect(bareRu.locator('[data-role="you"]')).toContainText("Без награды: только спасибо");
   await expect(bareRu).not.toContainText("Передадите дальше");
-  await expect(bareRu).toContainText("рука закроется");
+  await expect(bareRu).not.toContainText("рука закроется");
   await expect(bareRu).not.toContainText("$0");
   const openRu = panel(page, "light").locator('[data-case="open"] .ah-hand');
   // A condition, not a promise of thanks.
@@ -167,8 +169,9 @@ test("the Hand card shows each state in words, and a hand with no reward never s
   await expect(panel(page, "light").locator('[data-case="thanked"] table caption')).toHaveText("Кому сколько отправлено — по записям самой сети");
 });
 
-test("the raiser's own card speaks about whoever helps and calls the 70% the floor they set", async ({ page }) => {
-  await open(page);
+test("the raiser's own card speaks about whoever helps and calls the 70% the floor they set, under the lens", async ({ page }) => {
+  // The card's rows of what happens if are the lens's (docs/phone.md).
+  await open(page, "?lens=on");
   const card = panel(page, "light").locator('[data-case="raiser"] .ah-hand');
   await expect(card).toHaveAttribute("data-viewer", "raiser");
   await expect(card.locator(".ah-hand__intro")).toHaveText("You raised a hand:");
@@ -180,7 +183,7 @@ test("the raiser's own card speaks about whoever helps and calls the 70% the flo
   await expect(card).not.toContainText("If you help");
   await expect(card).not.toContainText("If you pass it on");
   await expect(card).not.toContainText("Someone raised a hand");
-  await open(page, "?lang=ru");
+  await open(page, "?lang=ru&lens=on");
   const ru = panel(page, "light").locator('[data-case="raiser"] .ah-hand');
   await expect(ru.locator(".ah-hand__intro")).toHaveText("Вы подняли руку:");
   await expect(ru).toContainText("минимум $35 (нижняя граница, которую вы задали: 70%)");
@@ -536,7 +539,7 @@ test("direction controls and invisible characters are drawn as tokens, isolated,
   await expect(card.getByTestId("kit-hand-amount-flag")).toHaveAttribute("data-value", "5 5000");
 });
 
-test("long words are clamped behind Read all, so the reward and the rows stay near the top", async ({ page }) => {
+test("long words are clamped behind Read all, so the reward stays near the top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   const card = panel(page, "light").locator('[data-case="long-words"] .ah-hand');
@@ -546,8 +549,8 @@ test("long words are clamped behind Read all, so the reward and the rows stay ne
   await expect(more).toHaveAttribute("aria-expanded", "false");
   const top = (await card.boundingBox())!.y;
   const money = (await card.locator(".ah-hand__money").boundingBox())!;
-  // The card's last part in the calm view: its rows (the "Asked by" row is the lens's).
-  const asked = (await card.locator(".ah-hand__rows").last().boundingBox())!;
+  // The card's end in the calm view: what reached the reader (its rows of what happens if are the lens's).
+  const asked = (await card.boundingBox())!;
   // The whole card, words clamped, is shorter than a phone's screen.
   expect(asked.y + asked.height - top).toBeLessThan(844);
   expect(money.y - top).toBeLessThan(560);
@@ -559,9 +562,12 @@ test("long words are clamped behind Read all, so the reward and the rows stay ne
   await expect(panel(page, "light").locator('[data-case="open"] [data-testid="kit-hand-read-all"]')).toHaveCount(0);
 });
 
-test("a link's copy row: a full-width Copy link first, the link itself under it", async ({ page, context }) => {
+test("a link's copy row: a full-width Copy link first, the link itself under it under the lens", async ({ page, context }) => {
   await allowClipboard(context);
+  // The link as text is exact data, the lens's (docs/phone.md): with the lens off only the button stands.
   await open(page);
+  await expect(panel(page, "light").locator('[data-case="copy-link"] .ah-linkrow--field')).toHaveCount(0);
+  await open(page, "?lens=on");
   for (const theme of THEMES) {
     const link = panel(page, theme).locator('[data-case="copy-link"]');
     const copy = link.getByTestId("kit-copy-button");

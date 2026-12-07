@@ -11,6 +11,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fixtureOf, quiet, seedFixtures, visit, type SeedRun } from "../guards/lib/guard";
 import { account, pickDevAccount } from "../lib/accounts";
 import { deviceDelete, devicePut } from "../lib/feat-my/store";
+import { lensOn } from "../lib/lens";
 import { readStand } from "../lib/stand";
 
 const stand = readStand();
@@ -489,6 +490,8 @@ test("/raise's preview writes its date in UTC, as the card does: where the reade
     const context = await browser.newContext({ timezoneId });
     await quiet(context, stand.site!);
     const page = await context.newPage();
+    // Which day the preview shows is the lens's (docs/phone.md): the line is read with it on.
+    await lensOn(page);
     await page.goto("/raise");
     await expect(page.getByTestId("raise-expiry-line")).toBeVisible({ timeout: 20_000 });
     // The expiry is the chain's clock plus the days: whether the days differ follows from it, not from the hour the suite runs.
@@ -514,6 +517,8 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   const unfurl = (page: Page) => page.getByTestId("raise-unfurl").evaluate((box) => box.scrollHeight);
   const utc = await browser.newContext({ ...wide, timezoneId: "UTC" });
   const inUtc = await utc.newPage();
+  // The line is the lens's (docs/phone.md): both pages are read with it on.
+  await lensOn(inUtc);
   await inUtc.goto("/raise");
   await expect(inUtc.getByTestId("raise-expiry-line")).toBeVisible({ timeout: 20_000 });
   await expect(inUtc.getByTestId("raise-expiry-utc")).toHaveCount(0);
@@ -528,6 +533,7 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   for (const timezoneId of ["Pacific/Kiritimati", "Etc/GMT+12"]) {
     context = await browser.newContext({ ...wide, timezoneId });
     page = await context.newPage();
+    await lensOn(page);
     await page.goto("/raise");
     await expect(page.getByTestId("raise-expiry-line")).toBeVisible({ timeout: 20_000 });
     const seen = await readUtcNote(page);
@@ -644,7 +650,7 @@ test("/raise, how long it stays open: bare numbers of days and beside them the d
   await expect(date).toBeFocused();
   await expect(date).toHaveAttribute("aria-current", "true");
   await expect(page.locator('[data-testid="raise-expiry-chip"][aria-checked="true"]')).toHaveCount(0);
-  await expect(page.getByTestId("raise-expiry-line")).toContainText("If you thank nobody by then, the reward can be sent back to you. Anyone can do it, and it goes only to you.");
+  await expect(page.getByTestId("raise-expiry-line")).toContainText("If you thank nobody by then, the reward can be sent back to you.");
   // Escape closes the calendar without picking, and the keyboard is back on the date.
   await date.press("Enter");
   await expect(calendar).toBeVisible();

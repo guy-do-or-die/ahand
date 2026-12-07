@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 import { runProgram, standSlot } from "../stand";
+import { way } from "../ways";
 
 export interface Compose {
   title: string;
@@ -138,7 +139,7 @@ export async function copied(page: Page): Promise<string> {
     await row.getByTestId("kit-copy-button").first().click();
     return page.evaluate(() => navigator.clipboard.readText());
   }
-  await page.getByTestId("short-long").click();
+  await way(page, "short-long");
   const long = page.getByTestId("short-long-row");
   await long.getByTestId("kit-copy-button").first().click();
   const text = await page.evaluate(() => navigator.clipboard.readText());

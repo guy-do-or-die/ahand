@@ -29,6 +29,7 @@ import { FORK_WALLET_NAME, injectForkWallet } from "../lib/fork/key-wallet";
 import { compose, copied, swipeWith } from "../lib/feat-raise/raise";
 import { hands, rpc } from "../lib/rpc";
 import type { StandInfo } from "../lib/stand";
+import { linkIn } from "../lib/ways";
 
 const PHASE = process.env.FORK_PHASE ?? "";
 const RPC = process.env.FORK_RPC ?? "";
@@ -209,7 +210,7 @@ test.describe("the life on the fork", () => {
       await expect(page).toHaveURL(/\/shake$/);
       await page.getByTestId("shake-swipe").click();
       await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");
-      passed = ((await page.getByTestId("shake-copy").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+      passed = (await linkIn(page.getByTestId("shake-copy")));
       expect(passed).toContain("#");
       expect(alice.watch.prompt).toBe(false);
     });

@@ -79,7 +79,8 @@ async function longLink(ctx: Ctx, page: Page, block: Locator): Promise<string> {
     await press(ctx, row.getByTestId(TID.kit.copyButton).first());
     return page.evaluate(() => navigator.clipboard.readText());
   }
-  // The "Long link" row stands beside the copy block, not in it; a screen has one link block.
+  // The "Long link" row stands among the other ways under the copy block (ui/LinkOut.tsx), which one row opens; a screen has one link block.
+  if (!(await page.getByTestId(TID.short.long).isVisible())) await press(ctx, page.getByTestId(TID.kit.linkMore).first());
   await press(ctx, page.getByTestId(TID.short.long));
   const long = page.getByTestId(TID.short.longRow);
   await press(ctx, long.getByTestId(TID.kit.copyButton).first());

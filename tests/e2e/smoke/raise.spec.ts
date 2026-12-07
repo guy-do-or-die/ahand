@@ -21,6 +21,7 @@ import { readStand, tokenOf, type StandInfo } from "../lib/stand";
 import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
 import { answerPrompts, compose, copied, copiedShort, craft, dumpDb, escrowKeys, keptHands, swipe, swipeWith } from "../lib/feat-raise/raise";
 import { allowClipboard } from "../lib/clipboard";
+import { way } from "../lib/ways";
 
 const DAY = 86_400;
 const USD = 1_000_000n;
@@ -456,19 +457,19 @@ test("the hand that is up stays on its history entry: Back from the card and the
 
   // Away and Back: the hand, not an empty form.
   // Printing stands with the code: the same code on paper.
-  await page.getByTestId("raise-qr").click();
+  await way(page, "raise-qr");
   await page.getByTestId("raise-print").click();
   await expect(page).toHaveURL(/\/print$/);
   await page.goBack();
   await expect(up).toHaveAttribute("data-hand-id", handId.toString());
   await expect(page.getByTestId("raise-what")).toHaveCount(0);
-  await page.getByTestId("raise-reminder").click();
+  await way(page, "raise-reminder");
   await expect(page).toHaveURL(new RegExp(`/care/${handId}$`));
   await page.goBack();
   await expect(up).toHaveAttribute("data-hand-id", handId.toString());
 
   // The code opens in a sheet over the page and leaves the page as it was.
-  await page.getByTestId("raise-qr").click();
+  await way(page, "raise-qr");
   await expect(page.getByTestId("raise-qr-code").locator("[data-qr-dense]")).toBeVisible();
   await page.locator("dialog[open] .ah-sheet__close").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

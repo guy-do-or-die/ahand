@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 
 import { readStand, REPO_ROOT, runProgram } from "../stand";
+import { way } from "../ways";
 
 const argv = process.argv.slice(2);
 const flag = (name: string) => {
@@ -132,7 +133,7 @@ try {
         await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
         await p.getByTestId("give-swipe").click();
         await p.getByTestId("give-fallback").waitFor({ timeout: 20_000 });
-        await p.getByTestId("give-qr").click();
+        await way(p, "give-qr");
         await shot(p, `give-fallback-${which}-390`);
         await p.context().close();
       }

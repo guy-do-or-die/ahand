@@ -32,6 +32,7 @@ import { lensOn } from "../lib/lens";
 import { storageText } from "../lib/feat-give/storage";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
 import { allowClipboard } from "../lib/clipboard";
+import { way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -411,7 +412,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
     const address = await produced(page);
     await page.getByTestId("give-copy").getByRole("button", { name: "Copy link" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
-    await page.getByTestId("give-qr").click();
+    await way(page, "give-qr");
     await expect(page.locator("[data-qr-dense]")).toBeVisible();
     expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
     expectSealedDataHash(raiser<GiveOf>(["give-of", address]));

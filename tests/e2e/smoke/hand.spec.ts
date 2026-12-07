@@ -16,6 +16,7 @@ import { hands, handsCount, rpc, type Rpc } from "../lib/rpc";
 import { deviceAll } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { readStand, seed, tokenOf } from "../lib/stand";
+import { linkIn, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -46,15 +47,15 @@ async function axe(page: Page): Promise<string[]> {
 
 /** The text of the new address in the Shake screen's copy row (the row shows it whole): the short link once it is made. */
 async function newAddress(page: Page): Promise<string> {
-  const text = (await page.getByTestId("shake-copy").getByTestId("short-row").locator(".ah-linkrow__value").first().textContent()) ?? "";
+  const text = await linkIn(page.getByTestId("shake-copy").getByTestId("short-row"));
   expect(text).toContain("#");
   return text.trim();
 }
 
 /** The long address in the sheet the Shake screen's "Long link" row opens (closed again after): what the SDK outside the browser reads. */
 async function newLongAddress(page: Page): Promise<string> {
-  await page.getByTestId("short-long").click();
-  const text = (await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "";
+  await way(page, "short-long");
+  const text = await linkIn(page.getByTestId("short-long-row"));
   expect(text).toContain("#");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("short-long-row")).toHaveCount(0);
@@ -103,8 +104,8 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   // What is copied is the short link, with the open key before # for the card; the long one is a press away.
   const next = await newAddress(page);
   expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{22}#`));
-  await page.getByTestId("short-long").click();
-  const long = ((await page.getByTestId("short-long-row").locator(".ah-linkrow__value").textContent()) ?? "").trim();
+  await way(page, "short-long");
+  const long = (await linkIn(page.getByTestId("short-long-row")));
   expect(long.startsWith(`${stand.site}/${unlisted.handId}?d=`)).toBe(true);
 
   // A preview robot asks for the short link's page (what stands before #): the view server reads the
