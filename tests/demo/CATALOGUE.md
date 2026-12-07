@@ -186,7 +186,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
    - screen: `hand.route` shows, data-value=1
 3. Alice shakes it on with no margin
    - no-wallet-asked
-   - the browser reached only: rpc, site
+   - the browser reached only: rpc, site, relay
    - Core's checkRoute on ladder-via-alice: a Shake with no payee, 0%
    - Core: Hand "ladder" state open
 4. Bob opens the link

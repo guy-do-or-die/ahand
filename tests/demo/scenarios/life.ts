@@ -52,7 +52,7 @@ export default defineScenario({
         { balance: "@nina", change: "-50" },
       ],
     },
-    // 2. Alice, no wallet, shakes at 0%: no wallet prompt, nothing but the RPC and the site.
+    // 2. Alice, no wallet, shakes at 0%: no wallet prompt, nothing but the RPC, the site and the relay that keeps the short link.
     {
       who: "alice",
       do: "open",
@@ -68,7 +68,7 @@ export default defineScenario({
       as: "ladder-via-alice",
       expect: [
         { assert: "no-wallet-asked" },
-        { origins: ["rpc", "site"] },
+        { origins: ["rpc", "site", "relay"] },
         { route: "ladder-via-alice", is: [{ payee: null, marginBps: 0 }] },
         { hand: "ladder", state: "open" },
       ],
