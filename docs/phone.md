@@ -1,6 +1,6 @@
 # A phone screen
 
-A proposal (2026-12-08), not yet a rule of [the app](app.md). It says what a screen of `apps/web` holds when the lens is off, and why, so that a person who arrives on a phone by a link sees what is happening and the one thing to do. On a wide screen the same rules hold: one component at any width.
+A proposal (2026-12-08), not yet a rule of [the app](app.md). The owner kept two of its rules on 2026-12-08: the Hand pinned over its conversation and Back inside a Farcaster client. It says what a screen of `apps/web` holds when the lens is off, and why, so that a person who arrives on a phone by a link sees what is happening and the one thing to do. On a wide screen the same rules hold: one component at any width.
 
 Most people meet aHand on a phone: a link in a chat, or the Farcaster client's frame of about 420 px. The round's screens were drawn so that everything true stands on the screen at once. On a desktop that reads as a calm page. At 390 px it is two to three screens of text in which the action is one of twenty things. The atlas pictures of 2026-12-08 show it ([audit](#what-the-audit-found)).
 
