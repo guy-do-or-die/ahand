@@ -7,14 +7,14 @@
     "local": false
   },
   "cores": {
-    "trusted": [{ "chainId": 84532, "core": "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" }],
-    "canonical": "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251"
+    "trusted": [{ "chainId": 84532, "core": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" }],
+    "canonical": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7"
   },
   "deployment": {
     "factory": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
     "salt": "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
-    "initcodeHash": "0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8",
-    "deployBlock": 61370000,
+    "initcodeHash": "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4",
+    "deployBlock": 67913766,
     "commit": "",
     "dirty": false
   },
@@ -22,14 +22,13 @@
     { "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e", "symbol": "USDC", "decimals": 6, "kind": "usdc", "label": "Test USDC" }
   ],
   "accountFactory": null,
-  "tip": "0x572fe84Bcddf0aC2c06d90899eA48f0298b050B5",
+  "tip": "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6",
   "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
   "site": "https://www.ahand.in",
   "previews": true,
   "keep": true,
   "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
   "gas": { "bundler": "https://public.pimlico.io/v2/84532/rpc" },
-  "signals": { "address": "0xA1393468a5addD266e886045D1E45DeF01bC5441", "measure": "0x036CbD53842c5426634e7929541eC2318f3dCF7e" },
   "faucets": [
     { "asset": "USDC", "url": "https://faucet.circle.com" },
     { "asset": "ETH", "url": "https://docs.base.org/base-chain/tools/network-faucets" }

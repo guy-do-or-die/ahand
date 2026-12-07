@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { getContractAddress, keccak256, toHex } from "viem";
 
-import { checkRecord, initcodeHashOf, PINNED_CORE_INITCODE_HASHES, readRecords, RECORDED_CORE_INITCODE_HASH } from "../plugins/deployments.js";
+import { checkRecord, CORE_INITCODE_HASH, initcodeHashOf, PINNED_CORE_INITCODE_HASHES, readRecords } from "../plugins/deployments.js";
 import { placeholderOf } from "./deployment.js";
 import { aHandCoreAbi, aHandSignalsAbi, DEPLOYMENTS, mockUsdAbi } from "./generated.js";
 
@@ -96,7 +96,7 @@ describe("a placeholder among the records", () => {
   });
 });
 
-// Base Sepolia keeps the earlier Core; every other chain's record names the Core this tree builds.
+// Base Sepolia and Ethereum Sepolia pin the Core this tree builds; the earlier Core of Base Sepolia is refused.
 describe("the Core pinned per chain", () => {
   const read = (files: Record<string, unknown>) => {
     const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
@@ -111,16 +111,21 @@ describe("the Core pinned per chain", () => {
   const built = initcodeHashOf(artifactOf("AHandCore"));
   const of = (initcodeHash: `0x${string}`) =>
     getContractAddress({ opcode: "CREATE2", from: base.factory, salt: base.salt, bytecodeHash: initcodeHash });
-  const sepolia = { ...base, chainId: 11155111, initcodeHash: built, core: of(built), tip: null };
+  const sepolia = { ...base, chainId: 11155111, core: of(built), initcodeHash: built, tip: null };
+  // The earlier Core of Base Sepolia, built before the audit's fixes (contracts/deployments/84532-history.json).
+  const earlierInitcode = "0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8";
+  const earlier = { ...base, core: of(earlierInitcode), initcodeHash: earlierInitcode, tip: null };
 
-  test("Base Sepolia names the earlier Core; Ethereum Sepolia the Core this tree builds", () => {
-    expect(base.initcodeHash).toBe(RECORDED_CORE_INITCODE_HASH);
-    expect(built).not.toBe(RECORDED_CORE_INITCODE_HASH);
+  test("Base Sepolia and Ethereum Sepolia name the Core this tree builds", () => {
+    expect(built).toBe(CORE_INITCODE_HASH);
+    expect(base.initcodeHash).toBe(CORE_INITCODE_HASH);
+    expect(base.core).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
     expect([...read({ "84532.json": base, "11155111.json": sepolia }).keys()]).toEqual([84532, 11155111]);
   });
 
-  test("refuses the earlier Core off Base Sepolia, and this tree's Core on Base Sepolia", () => {
-    expect(() => read({ "11155111.json": { ...base, chainId: 11155111 } })).toThrow(/11155111.json: initcodeHash/);
-    expect(() => read({ "84532.json": { ...sepolia, chainId: 84532 } })).toThrow(/84532.json: initcodeHash/);
+  test("refuses the earlier Core on Base Sepolia and on Ethereum Sepolia", () => {
+    expect(earlier.core).toBe("0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251");
+    expect(() => read({ "84532.json": earlier })).toThrow(/84532.json: initcodeHash/);
+    expect(() => read({ "11155111.json": { ...earlier, chainId: 11155111 } })).toThrow(/11155111.json: initcodeHash/);
   });
 });

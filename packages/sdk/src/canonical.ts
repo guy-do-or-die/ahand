@@ -14,10 +14,10 @@ import { getContractAddress, type Address, type Hex } from "viem";
  * another (`ProofOptions.coreBuild`): tests do, against a Core of their own, and so could a reader of
  * a future version.
  *
- * This Core is the earlier Core, the one Base Sepolia keeps (contracts/deployments/84532.json), and it stays the
- * default: links already printed without an address name it. The Core this tree builds, after the
- * audit's fixes, is a new version at another address (0xA04fBac5…eb9A7, Ethereum Sepolia); an app on
- * that chain names it from its config, as the site, the mod and the viewer do.
+ * This Core is the one this tree builds, after the audit's fixes, recorded on Base Sepolia
+ * (contracts/deployments/84532.json) and pinned for Ethereum Sepolia. The earlier Core of Base
+ * Sepolia (contracts/deployments/84532-history.json) is not a default: a link that leaves the
+ * address out names this one.
  */
 
 /** How a Core was created: CREATE2 from `factory`, with `salt`, of the initcode whose keccak256 is `initcodeHash`. */
@@ -35,7 +35,7 @@ export const CANONICAL_CORE_BUILD: CoreBuild = {
   factory: "0x4e59b44847b379578588920cA78FbF26c0B4956C",
   // keccak256("aHand.core/1"): the same salt on every chain.
   salt: "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
-  initcodeHash: "0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8",
+  initcodeHash: "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4",
 };
 
 /** The address CREATE2 gives a Core built this way. */
@@ -43,5 +43,5 @@ export function coreAddressOf(build: CoreBuild): Address {
   return getContractAddress({ opcode: "CREATE2", from: build.factory, salt: build.salt, bytecodeHash: build.initcodeHash });
 }
 
-/** The canonical Core's address, the earlier Core's (tests check it is `coreAddressOf(CANONICAL_CORE_BUILD)`). */
-export const CANONICAL_CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
+/** The canonical Core's address, the same on every chain (tests check it is `coreAddressOf(CANONICAL_CORE_BUILD)`). */
+export const CANONICAL_CORE: Address = "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7";
