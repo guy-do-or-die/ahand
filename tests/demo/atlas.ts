@@ -3,7 +3,8 @@
  * without doing anything on a chain. A fresh stand on a free slot (about 3 s), every seed fixture
  * of infra/stand/seed.ts (about 2 s: open, public, hidden, a lost-and-found tag, a route with two
  * shakes, an answer, a re-signed route, a giver not set up yet, no reward, thanked, time's up,
- * refunded, a blocked payee's margin waiting), then a picture of each screen in each state, in
+ * refunded, a blocked payee's margin waiting), two states it makes itself (a Hand raised on the
+ * screen, and the raiser's page of a Hand with an answer), then a picture of each screen in each state, in
  * English and Russian, light and dark, the lens off and on, and one page that shows them with the
  * switches and a link that opens the same screen live on the stand.
  *
@@ -25,7 +26,11 @@ import { chromium, expect, webkit, type Browser, type Page } from "@playwright/t
 
 import { slotInUse } from "../../infra/stand/stand.ts";
 import { quiet, visit } from "../e2e/guards/lib/guard";
+import { pickDevAccount } from "../e2e/lib/accounts";
+import { compose, swipe } from "../e2e/lib/feat-raise/raise";
+import { devicePut, handKey } from "../e2e/lib/feat-my/store";
 import { lensOn } from "../e2e/lib/lens";
+import { runProgram } from "../e2e/lib/stand";
 
 const argv = process.argv.slice(2);
 const ENGINE = resolve(import.meta.dirname, "../..");
@@ -45,7 +50,9 @@ const env = { ...(process.env as Record<string, string>), STAND_PORT_BASE: proce
 const bun = process.execPath;
 
 type Fixture = Record<string, string> & { handId: string; address: string };
-interface Seeded {
+export interface Seeded {
+  /** The stand's slot, for the tools a card runs on it. */
+  slot: number;
   chainId: number;
   site: string;
   rpc: string;
@@ -54,7 +61,7 @@ interface Seeded {
 }
 
 /** One picture: a screen in a state. `go` brings a fresh page to it; `live` is the address that opens it in a browser, if one does. */
-interface Card {
+export interface Card {
   screen: string;
   state: { en: string; ru: string };
   go(page: Page): Promise<void>;
@@ -69,7 +76,7 @@ interface Card {
   top?: { px: number; why: string };
 }
 
-function cards(s: Seeded): Card[] {
+export function cards(s: Seeded): Card[] {
   const f = (name: string) => s.fixtures[name]!;
   const at = (path: string) => async (page: Page) => void (await page.goto(path, { waitUntil: "networkidle" }));
   const hand = (name: string, en: string, ru: string, key: "address" | "giveAddress" | "secondGiveAddress" | "firstGiveAddress" = "address"): Card => ({
@@ -128,9 +135,80 @@ function cards(s: Seeded): Card[] {
       else await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
     },
   });
+  /**
+   * A Hand raised on the screen itself, by the stand's account 1: the screen that hands out the
+   * first link. Each picture raises its own Hand (a few seconds on the stand), in the page's language.
+   */
+  const raised: Card = {
+    screen: "raise",
+    state: { en: "raised: the link to share", ru: "поднята: ссылка, чтобы поделиться" },
+    go: async (page) => {
+      await page.goto("/raise", { waitUntil: "networkidle" });
+      const ru = (await page.evaluate(() => navigator.language)).startsWith("ru");
+      await compose(page, {
+        title: ru ? "Кто знает тихую кофейню у вокзала, где можно поработать?" : "Who knows a quiet café to work from near the station?",
+        details: ru ? "Wi-Fi, который держит, розетка у стола, открыто до девяти." : "Wi-Fi that holds, a socket by the table, open before nine.",
+        reward: "20",
+      });
+      await swipe(page, 1);
+    },
+    ready: async (page) => void (await expect(page.getByTestId("raise-up")).toBeVisible({ timeout: 45_000 })),
+  };
+  /**
+   * The raiser's page of a Hand with one answer waiting: a Hand raised once on the stand with a
+   * device's own book (tests/e2e/lib/feat-my/raise.ts), answered by account 4 and delivered to its
+   * inbox on the stand's relay; each picture writes the Hand into its fresh device and logs in as
+   * account 1, whose confirmation needs no window, so the answers unlock by themselves.
+   */
+  let answered: Promise<Record<string, string> & { handId: string; chainId: number; core: string; n: number }> | undefined;
+  const answeredHand = () =>
+    (answered ??= (async () => {
+      const stand = ["--slot", String(s.slot)];
+      const json = (script: string, args: string[]) => JSON.parse(runProgram(script, [...args, ...stand]).stdout);
+      const r = json("tests/e2e/lib/feat-my/raise.ts", ["--title", "Who knows a quiet café to work from near the station?", "--reward", "20"]);
+      const give = json("tests/e2e/lib/craft.ts", ["give", r.address, "--giver", "4"]);
+      json("tests/e2e/lib/craft.ts", ["deliver-send", give.address, "--to", r.inbox, "--text", "Café Lumen, two minutes from the station: sockets everywhere, opens at eight."]);
+      return r;
+    })());
+  const mine: Card = {
+    screen: "my",
+    state: { en: "a hand of mine with an answer", ru: "моя рука с ответом" },
+    go: async (page) => {
+      const r = await answeredHand();
+      await page.goto("/my/raised", { waitUntil: "networkidle" });
+      await devicePut(page, [
+        { store: "books", value: { raiser: r.raiser!.toLowerCase(), book: r.book, next: r.n + 1, repeats: true } },
+        {
+          store: "hands",
+          value: {
+            intent: `atlas-${r.handId}`,
+            raiser: r.raiser!.toLowerCase(),
+            chainId: r.chainId,
+            core: r.core,
+            book: r.book,
+            n: r.n,
+            mode: r.mode,
+            title: r.title,
+            content: r.content,
+            ...(r.salt ? { salt: r.salt } : {}),
+            hand: handKey(r.chainId, r.core, r.handId),
+            handId: r.handId,
+            status: "up",
+          },
+        },
+      ]);
+      await page.goto(`/my/raised/${r.handId}`, { waitUntil: "networkidle" });
+      await pickDevAccount(page, 1);
+    },
+    ready: async (page) => {
+      await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 30_000 });
+      await expect(page.getByTestId("my-answer").first()).toBeVisible({ timeout: 30_000 });
+    },
+  };
   return [
     plain("landing", "/", "the start", "начало"),
     plain("raise", "/raise", "empty form", "пустая форма"),
+    raised,
     hand("unlisted", "open, by link", "открыта, по ссылке"),
     hand("public", "open, public", "открыта, публичная"),
     hand("hidden", "open, hidden link", "открыта, скрытая ссылка"),
@@ -174,6 +252,7 @@ function cards(s: Seeded): Card[] {
     plain("care", `/care/${f("unlisted").handId}`, "open: top up, extend", "открыта: пополнить, продлить"),
     plain("care", `/care/${f("expired").handId}`, "time's up", "время вышло"),
     plain("my", "/my/raised", "no wallet", "без кошелька"),
+    mine,
     person("money: add money", "деньги: добавить", "add", { account: 2 }),
     person("money: take out, filled in", "деньги: вывести, форма заполнена", "out", { account: 2, fill: true }),
     person("money: take out, no ETH for the cost", "деньги: вывести, нет ETH на стоимость", "out", { account: 3, broke: true }),
@@ -236,7 +315,7 @@ export function routeGaps(screens: string[]): string[] {
  */
 function screensOfCards(): string[] {
   const any: unknown = new Proxy({}, { get: (_t, key) => (key === "pending" ? { payee: "0x0" } : key === Symbol.toPrimitive ? () => "0" : "0") });
-  const standIn = { chainId: 0, site: "http://stand-in.invalid", accounts: any, fixtures: new Proxy({}, { get: () => any }) } as unknown as Seeded;
+  const standIn = { slot: 0, chainId: 0, site: "http://stand-in.invalid", accounts: any, fixtures: new Proxy({}, { get: () => any }) } as unknown as Seeded;
   return [...new Set(cards(standIn).map((c) => c.screen))];
 }
 export const ATLAS_SCREENS = screensOfCards();
@@ -386,7 +465,7 @@ async function main(): Promise<void> {
   try {
     const seeded = run(["infra/stand/seed.ts", "--slot", String(slot), "--json"]);
     if (seeded.status !== 0) throw new Error(`seed failed: ${seeded.stderr.slice(-2000)}`);
-    const s = JSON.parse(seeded.stdout) as Seeded;
+    const s = { ...JSON.parse(seeded.stdout), slot } as Seeded;
     console.log(`atlas: ${Object.keys(s.fixtures).length} fixtures on ${s.site}`);
     // --only shoots some screens again and keeps the others' pictures.
     if (!ONLY) rmSync(OUT, { recursive: true, force: true });

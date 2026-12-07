@@ -59,8 +59,10 @@ and written captions in Russian (else the verb's Russian caption stands in); a r
 `bun tests/demo/atlas.ts` brings a fresh stand up, seeds every fixture of `infra/stand/seed.ts`
 (open by link, public, hidden, a lost-and-found tag, two Shakes, an answer, a re-signed route, a
 giver not set up yet, no reward, thanked, time's up, refunded, a margin waiting for a blocked
-payee) and takes a picture of each screen in each of those states, in Russian and English, light
-and dark, the lens off and on, phone (390) and desktop (1280): 41 states, 656 pictures, about
+payee), makes two states of its own on the stand (a Hand raised on the screen, with its link to
+share, and the raiser's page of a Hand with an answer waiting) and takes a picture of each screen
+in each of those states, in Russian and English, light
+and dark, the lens off and on, phone (390) and desktop (1280): 43 states, 688 pictures, about
 35 minutes. The page
 `tests/demo/.atlas/index.html` shows them with the three switches, each with a link that opens the
 same screen live on the stand, which stays up for that (`--down` takes it down). Nothing in it is
