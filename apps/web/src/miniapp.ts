@@ -38,6 +38,8 @@ export function miniApp(): Promise<Sdk | undefined> {
       const { sdk } = await import("@farcaster/miniapp-sdk");
       if (!(await sdk.isInMiniApp())) return undefined;
       inside = true;
+      // The page's styles keep the show path quiet inside a client (design/components.css, `data-miniapp`).
+      document.documentElement.dataset.miniapp = "";
       for (const listener of [...listeners]) listener();
       return sdk;
     } catch {

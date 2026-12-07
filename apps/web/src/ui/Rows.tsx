@@ -50,9 +50,9 @@ export function Row({
 }
 
 /** A short list of rows, named for a screen reader. */
-export function Rows({ label, children }: { label: string; children: ReactNode }) {
+export function Rows({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <nav className="ah-rows" aria-label={label}>
+    <nav className={className ? `ah-rows ${className}` : "ah-rows"} aria-label={label}>
       {children}
     </nav>
   );

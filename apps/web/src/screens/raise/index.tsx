@@ -792,14 +792,14 @@ export default function RaiseScreen() {
             testIds={{ chip: TID.raise.expiryChip, date: TID.raise.expiryDate, calendar: TID.raise.expiryCalendar }}
           />
           {expiry !== undefined && untilDate ? (
-            <p className="ah-label m-0" data-expiry={expiry} data-testid={TID.raise.expiryLine}>
+            <p className="ah-label m-0 ah-miniapp-quiet" data-expiry={expiry} data-testid={TID.raise.expiryLine}>
               {t(reward !== undefined && reward > 0n ? "raise.expiry.until" : "raise.expiry.untilNone")}
             </p>
           ) : (
             <p className="ah-note m-0">{t("common.time.offline")}</p>
           )}
           {previewDay ? (
-            <p className="ah-label m-0" data-testid={TID.raise.expiryUtc}>
+            <p className="ah-label m-0 ah-miniapp-quiet" data-testid={TID.raise.expiryUtc}>
               {t("raise.expiry.utc", { date: previewDay })}
             </p>
           ) : null}

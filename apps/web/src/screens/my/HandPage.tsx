@@ -156,7 +156,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       {record && core ? (
         <Section title={t("my.answers.title")} testId={TID.my.answers} state={sight}>
           {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => (
-            <Line key={line.id} dim={line.id === "my.answers.listening"}>
+            <Line key={line.id} dim={line.id === "my.answers.listening"} {...(line.id === "my.answers.listening" ? { quiet: true } : {})}>
               {t(line.id, line.values)}
               {/* How many relays carry the answers is the lens's, added after the same sentence. */}
               {line.id === "my.answers.listening" ? <Proof> {t("my.answers.relays", line.values)}</Proof> : null}
@@ -184,7 +184,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       ) : null}
 
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
-      <Rows label={t("my.hand.more")}>
+      <Rows label={t("my.hand.more")} className="ah-miniapp-quiet">
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
         {view ? <AskerObjectionRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}

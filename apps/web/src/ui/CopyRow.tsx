@@ -115,22 +115,22 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     );
   }
 
+  // Inside a Farcaster client passing a link on is a cast: "Share" comes first and is the ink button.
+  const copyButton = (
+    <button type="button" onClick={copy} className={inMiniApp ? "ah-quiet ah-copyrow__share" : "ah-act"} data-testid={TID.kit.copyButton} data-state={state}>
+      <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>
+    </button>
+  );
+  const shareButton = canShare ? (
+    <button type="button" className={inMiniApp ? "ah-act" : "ah-quiet ah-copyrow__share"} data-testid={TID.kit.shareButton} onClick={share}>
+      {words.copy.share}
+    </button>
+  ) : null;
   return (
     <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow}>
-      <button type="button" onClick={copy} className="ah-act" data-testid={TID.kit.copyButton} data-state={state}>
-        <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>
-      </button>
-      {canShare ? (
-        <button
-          type="button"
-          className="ah-quiet ah-copyrow__share"
-          data-testid={TID.kit.shareButton}
-          onClick={share}
-        >
-          {words.copy.share}
-        </button>
-      ) : null}
-      <div className={clsx("ah-linkrow ah-linkrow--field", dashed && "ah-linkrow--dashed", className)}>
+      {inMiniApp ? shareButton : copyButton}
+      {inMiniApp ? copyButton : shareButton}
+      <div className={clsx("ah-linkrow ah-linkrow--field ah-miniapp-quiet", dashed && "ah-linkrow--dashed", className)}>
         <span className="ah-linkrow__value ah-exact">{display ?? value}</span>
       </div>
       {failed}

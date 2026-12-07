@@ -92,7 +92,7 @@ export function LinkOut({
             <div className="flex flex-col gap-2" data-testid={TID.short.row} data-value={short.status}>
               {copyRow(shown)}
               {made ? (
-                <p className="ah-label m-0">{words.short.hint}</p>
+                <p className="ah-label m-0 ah-miniapp-quiet">{words.short.hint}</p>
               ) : (
                 <p className="ah-label m-0" data-testid={TID.short.failed}>
                   {words.short.failed}
@@ -104,7 +104,7 @@ export function LinkOut({
         </div>
       </div>
       {(shownQr && settled) || made || children ? (
-        <Rows label={words.more}>
+        <Rows label={words.more} className="ah-miniapp-quiet">
           {shownQr && settled ? <Row label={words.showQr} {...(qrTestId ? { testId: qrTestId } : {})} expanded={code} onPress={() => setCode(true)} /> : null}
           {made ? <Row label={words.short.long} testId={TID.short.long} expanded={long} onPress={() => setLong(true)} /> : null}
           {children}

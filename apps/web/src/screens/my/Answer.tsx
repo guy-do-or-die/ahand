@@ -134,7 +134,7 @@ export function AnswerCard(props: {
           {judged.needsSetup ? <Line dim>{t("my.answer.setup")}</Line> : null}
           {/* Paying an answer that helped in part, and waiting on: quiet, under the one action the card has. */}
           {tippable ? (
-            <QuietButton variant="text" className="self-start" data-testid={TID.my.answerTipOpen} onClick={tip}>
+            <QuietButton variant="text" className="self-start ah-miniapp-quiet" data-testid={TID.my.answerTipOpen} onClick={tip}>
               {t("my.answer.tipOpen")}
             </QuietButton>
           ) : null}
@@ -276,7 +276,7 @@ function Thread({
       ) : null}
       {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="giver" testId={TID.my.thread} /> : null}
       {secret && peer && receipts && said === false && !replied && notes.length === 0 ? (
-        <p className="ah-label m-0" data-testid={TID.my.replyObjection}>
+        <p className="ah-label m-0 ah-miniapp-quiet" data-testid={TID.my.replyObjection}>
           {t("my.reply.objection")}
         </p>
       ) : null}

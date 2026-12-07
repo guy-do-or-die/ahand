@@ -225,7 +225,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           <div className="order-1 flex min-w-0 flex-col gap-6 md:order-2">
             <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.title")}</h1>
             <p className="ah-note m-0">{stop}</p>
-            <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>
+            <p className="ah-label ah-label--dim m-0 ah-miniapp-quiet">{t("common.tabOnly")}</p>
           </div>
         </div>
       </Frame>

@@ -2175,3 +2175,18 @@ html[data-privy-skip] #privy-dialog {
 #privy-modal-content {
   box-shadow: none;
 }
+
+/* Inside a Farcaster client (src/miniapp.ts sets `data-miniapp`), in a frame about 420 px wide:
+   no gesture word behind a heading, no Handy over the page, and with the lens off no section strip,
+   no card rows of terms, and nothing marked `.ah-miniapp-quiet` (lines that only explain, rows of
+   other ways). Each screen keeps its one action; "Show details" brings the rest back. */
+html[data-miniapp] .ah-gesture-word,
+html[data-miniapp] .ah-handy-wrap,
+html[data-miniapp] .ah-handy-peek {
+  display: none;
+}
+html[data-miniapp]:not([data-lens]) .ah-strip,
+html[data-miniapp]:not([data-lens]) .ah-hand__rows,
+html[data-miniapp]:not([data-lens]) .ah-miniapp-quiet {
+  display: none;
+}
