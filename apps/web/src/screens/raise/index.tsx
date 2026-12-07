@@ -560,22 +560,18 @@ export default function RaiseScreen() {
           chat, then the page it opens. One is shown at a time, the chat first, and each follows
           every choice above as it is made. */}
       <Section id="raise-preview" label={t("raise.preview.label")} beside>
-        {/* The chat is what the receiver meets first and is shown in the calm view; the switch to
-            the page it opens is the lens's (docs/phone.md). */}
-        <Proof>
-          <ChipRow
-            quiet
-            label={t("raise.preview.label")}
-            options={[
-              { key: "chat", label: t("raise.preview.chat") },
-              { key: "page", label: t("raise.preview.page") },
-            ]}
-            selectedKey={look}
-            onSelect={(key) => setLook(key as "chat" | "page")}
-          />
-        </Proof>
-        <div className="flex flex-col gap-3" data-testid={TID.raise.looks} {...(lens ? lookSwipe : {})}>
-        {look === "chat" || !lens ? (
+        <ChipRow
+          quiet
+          label={t("raise.preview.label")}
+          options={[
+            { key: "chat", label: t("raise.preview.chat") },
+            { key: "page", label: t("raise.preview.page") },
+          ]}
+          selectedKey={look}
+          onSelect={(key) => setLook(key as "chat" | "page")}
+        />
+        <div className="flex flex-col gap-3" data-testid={TID.raise.looks} {...lookSwipe}>
+        {look === "chat" ? (
           <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
         ) : (
           <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
