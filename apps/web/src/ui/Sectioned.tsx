@@ -1,7 +1,7 @@
 import { clsx } from "../lib/clsx";
+import { GestureWord, type GestureKind } from "./Gesture";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { useShown } from "./Proof";
 import { SectionStrip, type StripSection } from "./SectionStrip";
 
 /** From this width the side stands beside the sections (design/sections.css). */
@@ -19,9 +19,7 @@ const Front = createContext<{ front: string | undefined; last: string | undefine
  * places, and a screen fills them without writing any layout of its own:
  *
  * - the strip at the window's top, which names the sections with what each is set to now and
- *   moves to one when it is pressed (ui/SectionStrip.tsx). It is the lens's: each section already
- *   says its own name and value where it stands, so with the lens off the strip would say them a
- *   second time over the first section (docs/phone.md);
+ *   moves to one when it is pressed (ui/SectionStrip.tsx);
  * - the sections (`children`, each a `Section` with an `id`), one under another in a page that
  *   scrolls as any page does. One of them is in front and the rest stand in shade, so a long form
  *   is read a piece at a time and never lies on the screen as one sheet;
@@ -222,11 +220,10 @@ export function Sectioned({
   const ids = useMemo(() => sections.map((section) => section.id), [sections]);
   const shown = front && ids.includes(front) ? front : ids[0];
   const told = useMemo(() => ({ front: shown, last, locked }), [shown, last, locked]);
-  const strip = useShown();
   return (
     <Front.Provider value={told}>
       <div ref={frame} className="ah-sided">
-        {strip ? <SectionStrip label={label} sections={sections} current={front} onMove={move} {...(testId ? { testId } : {})} /> : null}
+        <SectionStrip label={label} sections={sections} current={front} onMove={move} {...(testId ? { testId } : {})} />
         <fieldset ref={form} className="ah-lock" disabled={locked}>
           <div className="ah-sections">{children}</div>
         </fieldset>
@@ -248,12 +245,13 @@ function calm(): boolean {
 
 /**
  * The box of a screen that holds `Sectioned`: the page's width and the padding the strip and the
- * action reach across. A screen's top is its heading: no gesture's word stands behind it (the
- * landing's cards teach the four names, docs/phone.md).
+ * action reach across. `gesture`: the screen is where that gesture is made, and its name stands
+ * as a quiet word behind the screen's top (ui/Gesture.tsx, `GestureWord`).
  */
-export function SectionedScreen({ name, children }: { name: string; children: ReactNode }) {
+export function SectionedScreen({ name, gesture, children }: { name: string; gesture?: GestureKind; children: ReactNode }) {
   return (
     <section className="ah-sided-page" data-screen={name}>
+      {gesture ? <GestureWord kind={gesture} className="ah-gesture-word--page" /> : null}
       {children}
     </section>
   );

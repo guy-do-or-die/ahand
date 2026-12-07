@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { forHand, handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Addr, Carried, ChipRow, CostLine, ErrorBand, HandCard, handDescriptionOf, money, Proof, StepList, SwipeButton, TxRail, WindowWhy, day } from "../../ui";
+import { Addr, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, money, Proof, StepList, SwipeButton, TxRail, WindowWhy, day } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { ConnectSheet, ownWindow, useSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
@@ -136,7 +136,9 @@ function AskerObjection({ chainId, handId }: { chainId: number; handId: bigint }
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="object">
+    <section className="ah-worded relative isolate mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="object">
+      <div aria-hidden="true" className="ah-wordband" />
+      <GestureWord kind="down" className="ah-gesture-word--page" />
       <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("object.title")}</h1>
       {children}
     </section>

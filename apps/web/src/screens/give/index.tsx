@@ -476,7 +476,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   );
 
   return (
-    <SectionedScreen name="give">
+    <SectionedScreen name="give" gesture="give">
       {/* The screen in sections (ui/Sectioned.tsx): the answer and where the money lands; the Hand
           being answered and the one action stand beside them from 1100 px. The lens adds no section. */}
       <Sectioned

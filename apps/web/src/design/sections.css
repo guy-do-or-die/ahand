@@ -9,10 +9,6 @@
   /* The strip's own height, for everything that must stop below it: the strip sticks to the window's top. */
   --strip-h: 60px;
 }
-/* The strip is the lens's (ui/Sectioned.tsx): without it nothing in the frame has to stop below it. */
-.ah-sided:not(:has(> .ah-strip)) {
-  --strip-h: 0px;
-}
 
 /* The strip names the screen's sections and what each is set to now, stays at the window's top
    while the screen scrolls, and moves to a section when one is pressed. The page's address is
@@ -237,6 +233,7 @@ html:has(.ah-strip) {
 /* The screen's own box. Its side padding is the page's padding, which the strip and the pinned
    action reach across to the window's edges, so the two are one number here and not two. */
 .ah-sided-page {
+  /* a layer of its own, so the gesture's word can stand behind what the screen holds */
   position: relative;
   isolation: isolate;
   margin-inline: auto;
@@ -245,10 +242,10 @@ html:has(.ah-strip) {
   padding: 40px var(--pad-screen);
 }
 /* On a phone the strip stands right under the header: the two read as one head of the screen,
-   and the first section starts higher. Without the strip the screen's heading keeps the page's
-   own room under the header. */
+   the gesture's word behind the strip reaches from the strip's line to the header's edge, and
+   the first section starts higher. */
 @media (max-width: 639px) {
-  .ah-sided-page:has(> .ah-sided > .ah-strip) {
+  .ah-sided-page {
     padding-top: 0;
   }
 }

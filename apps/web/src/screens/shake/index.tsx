@@ -275,7 +275,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   );
 
   return (
-    <SectionedScreen name="shake">
+    <SectionedScreen name="shake" gesture="shake">
       <Sectioned
         label={t("shake.nav.label")}
         testId={TID.shake.nav}
