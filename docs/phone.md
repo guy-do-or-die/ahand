@@ -31,6 +31,8 @@ Each rule names its reason from aHand. Where the reason is only taste, it says s
 | One component at any width | The owner's rule. A screen that is calm on a phone is calm on a desktop. No rule here depends on the window's width. |
 | Tone and space, hairlines, no frames | Already the rule ([Surfaces](app.md#getting-around), `design/talk.css`). Nothing here adds a frame. |
 | A conversation lies on the page | A conversation is drawn by one component, `ui/Chat.tsx`, on both sides of a Hand and with Handy. Handy's lies on the page, and so do the asker's and the helper's: no card under it and no padding round it. A card under a conversation put a surface under a surface, and on a phone its padding took the width the messages need. "Thank" stands under the conversation. |
+| The Hand stays a press away from its conversation | Reading a long conversation, the reader wants the messages, not the card over them, and still needs to know which Hand it is about. Once more than half of the card has gone up out of the window, one line stands pinned over the window's top with the Hand's title, as a messenger pins a message over a chat, and a press brings the card back. It is the strip of a form (`ui/SectionStrip.tsx`, `pinned`) with one item, not a new bar. A short conversation never pins it. |
+| Back is always there | A browser's Back walks the app's history, and every screen's steps are entries of it ([What a screen made belongs to its history entry](app.md#getting-around)). A Farcaster client's frame has no browser's Back: the app asks the client for its own button (`sdk.back`) while there is a step to go back to, and it takes the tab one entry back. |
 | One component for one function | The owner's rule: an existing component is extended, never given a sibling. Every role below names the one component that carries it, and [the duplicates](#duplicates-to-merge) are listed to be merged. |
 
 ## Type and space
@@ -55,7 +57,7 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 | Subject | `ui/HandCard.tsx` (the route), `ui/ReceiptTable.tsx` (the split), the compose surface of `screens/raise/parts.tsx` |
 | A conversation | `ui/Chat.tsx` and its field `ChatBox`, the same on the asker's page, the helper's page, /thank and Handy's chat (`shell/HandyChat.tsx`) |
 | One line | a paragraph in `.ah-label` |
-| Status | `ui/TxRail.tsx`, `ui/StepList.tsx` while working, `ui/ErrorBand.tsx` for what went wrong, `.ah-note` for "check this" |
+| Status | `ui/TxRail.tsx`, `ui/StepList.tsx` while working (a step done is `ui/Tick.tsx`, the tick a message's mark draws), `ui/ErrorBand.tsx` for what went wrong, `.ah-note` for "check this" |
 | The action | `ui/SwipeButton.tsx` for a gesture, `ui/ActButton.tsx` or the copy row's ink button otherwise, inside `Go` on a screen in sections |
 | Lesser ways on | `ui/Rows.tsx`, under the action |
 | The lens | `ui/Proof.tsx`, `ui/Disclose.tsx`, `ui/Source.tsx`, `ui/Mark.tsx` |
@@ -85,6 +87,7 @@ Places where one function has two components today. None is merged on this branc
 | A disclosure | `ui/Disclose.tsx` (the lens's evidence) and `Opens` in `screens/raise/parts.tsx` (controls folded away), both drawn with `.ah-disclose` | `Disclose`, with a calm form for controls |
 | The one ink action | `ui/ActButton.tsx`, and a bare button with `.ah-act` in `ui/CopyRow.tsx` and `screens/without-us` | `ActButton` |
 | A conversation's frame | `Thread` in `screens/my/Answer.tsx` (the asker's side) and `AnswerThread` in `screens/give/Thread.tsx` (the helper's): each builds the lines and the field round `ui/Chat.tsx` | one conversation in `ui/`, fed by either side's messages |
+| A tick | `ui/Tick.tsx` for a message's mark and a step that is done, and a text "✓" on /check, the passport, `ui/RouteProofs.tsx`, `ui/ShakeBack.tsx` and `ui/GiveBack.tsx` | `Tick` |
 | A line in the human voice | `Line` in `screens/my/parts.tsx`, a paragraph with `.ah-label` everywhere else | the paragraph, or `Line` lifted into `ui/` and used everywhere |
 
 ## What the audit found
