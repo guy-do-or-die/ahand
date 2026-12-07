@@ -155,13 +155,17 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       {/* 3. What the page is for: the answers, each a conversation. */}
       {record && core ? (
         <Section title={t("my.answers.title")} testId={TID.my.answers} state={sight}>
-          {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => (
-            <Line key={line.id} dim={line.id === "my.answers.listening"} {...(line.id === "my.answers.listening" ? { quiet: true } : {})}>
-              {t(line.id, line.values)}
-              {/* How many relays carry the answers is the lens's, added after the same sentence. */}
-              {line.id === "my.answers.listening" ? <Proof> {t("my.answers.relays", line.values)}</Proof> : null}
-            </Line>
-          ))}
+          {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => {
+            const said = (
+              <Line key={line.id} dim={line.id === "my.answers.listening"}>
+                {t(line.id, line.values)}
+                {/* How many relays carry the answers is the lens's, added after the same sentence. */}
+                {line.id === "my.answers.listening" ? <Proof> {t("my.answers.relays", line.values)}</Proof> : null}
+              </Line>
+            );
+            // Once an answer stands under it, that the page still listens is how it works, not news: the lens's (docs/phone.md).
+            return line.id === "my.answers.listening" && answers.length > 0 ? <Proof key={line.id}>{said}</Proof> : said;
+          })}
           {answers.map((answer) => (
             <AnswerCard
               key={answer.record.id}
@@ -184,7 +188,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       ) : null}
 
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
-      <Rows label={t("my.hand.more")} className="ah-miniapp-quiet">
+      <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
         {view ? <AskerObjectionRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}

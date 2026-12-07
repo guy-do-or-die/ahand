@@ -12,8 +12,9 @@ import { useWords } from "./words";
 /**
  * A ready link and the ways to hand it on: the one drawing of it, whichever screen made the link
  * (a Hand just raised, a link shown again, a Shake, an answer that has to go by hand). First the
- * link's own action ("Copy link", and "Share" where the system can), then a short list of quiet
- * rows: the code to scan, and whatever else the screen adds (`children`: rows of ui/Rows.tsx).
+ * link's own action ("Copy link", and "Share" where the system can), then, under the lens, a short
+ * list of quiet rows: the code to scan, and whatever else the screen adds (`children`: rows of
+ * ui/Rows.tsx). With the lens off the block is the link's action alone (docs/phone.md).
  *
  * The code opens in a sheet over the page, at a size a camera reads, and closing it leaves the
  * page as it was: a code drawn inside the list would push the list apart. The code on paper is
@@ -92,7 +93,7 @@ export function LinkOut({
             <div className="flex flex-col gap-2" data-testid={TID.short.row} data-value={short.status}>
               {copyRow(shown)}
               {made ? (
-                <p className="ah-label m-0 ah-miniapp-quiet">{words.short.hint}</p>
+                lens ? <p className="ah-label m-0">{words.short.hint}</p> : null
               ) : (
                 <p className="ah-label m-0" data-testid={TID.short.failed}>
                   {words.short.failed}
@@ -103,8 +104,9 @@ export function LinkOut({
           )}
         </div>
       </div>
-      {(shownQr && settled) || made || children ? (
-        <Rows label={words.more} className="ah-miniapp-quiet">
+      {/* The other ways are lesser ways on: the lens's (docs/phone.md). The calm view is the link's one action. */}
+      {lens && ((shownQr && settled) || made || children) ? (
+        <Rows label={words.more}>
           {shownQr && settled ? <Row label={words.showQr} {...(qrTestId ? { testId: qrTestId } : {})} expanded={code} onPress={() => setCode(true)} /> : null}
           {made ? <Row label={words.short.long} testId={TID.short.long} expanded={long} onPress={() => setLong(true)} /> : null}
           {children}

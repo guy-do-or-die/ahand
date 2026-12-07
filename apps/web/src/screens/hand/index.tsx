@@ -12,6 +12,7 @@ import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
+import { useInMiniApp } from "../../miniapp";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
@@ -180,6 +181,7 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
  * time. `opened` is the proven link; without it this is the public view.
  */
 function HandBody({ core, hand, opened, description, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; onRetry: () => void }) {
+  const inMiniApp = useInMiniApp();
   const read = useHand(core, hand.handId);
   const now = useNow();
   const chain = useChainStatus();
@@ -288,9 +290,10 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         {kind === "give" && !closed ? <GiveArrived raiser={isRaiser} check={giveCheck} /> : null}
         {state === "expired" ? <Refund core={core} handId={view.handId} funded={funded} raiser={view.raiser} /> : null}
         {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} listed={isListed(view.token)} sent={opened !== undefined} /> : null}
-        {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more. */}
-        {opened && state === "open" ? (
-          <p className="ah-label ah-label--dim m-0 ah-miniapp-quiet" data-testid={TID.hand.tabOnly}>
+        {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more.
+            Not inside a Farcaster client, where the cast keeps the link and a reload takes it from there (link-intake.ts). */}
+        {opened && state === "open" && !inMiniApp ? (
+          <p className="ah-label ah-label--dim m-0" data-testid={TID.hand.tabOnly}>
             {t("common.tabOnly")}
           </p>
         ) : null}

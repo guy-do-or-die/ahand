@@ -28,9 +28,9 @@ export function Title({ children }: { children: ReactNode }) {
 }
 
 /** A small statement in the human voice. */
-export function Line({ children, testId, dim, quiet }: { children: ReactNode; testId?: string; dim?: boolean; quiet?: boolean }) {
+export function Line({ children, testId, dim }: { children: ReactNode; testId?: string; dim?: boolean }) {
   return (
-    <p className={`${dim ? "ah-label ah-label--dim m-0" : "ah-label m-0"}${quiet ? " ah-miniapp-quiet" : ""}`} data-testid={testId}>
+    <p className={dim ? "ah-label ah-label--dim m-0" : "ah-label m-0"} data-testid={testId}>
       {children}
     </p>
   );

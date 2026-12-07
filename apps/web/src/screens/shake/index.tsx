@@ -8,6 +8,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
+import { useInMiniApp } from "../../miniapp";
 import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
@@ -118,6 +119,7 @@ function Failed({ failure }: { failure: Failure }) {
 }
 
 function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void }) {
+  const inMiniApp = useInMiniApp();
   const read = useHand(opened.head.core, opened.hand.handId);
   const now = useNow();
   const chain = useChainStatus();
@@ -225,7 +227,8 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           <div className="order-1 flex min-w-0 flex-col gap-6 md:order-2">
             <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t("shake.title")}</h1>
             <p className="ah-note m-0">{stop}</p>
-            <p className="ah-label ah-label--dim m-0 ah-miniapp-quiet">{t("common.tabOnly")}</p>
+            {/* Not inside a Farcaster client, where the cast keeps the link (link-intake.ts). */}
+            {inMiniApp ? null : <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p>}
           </div>
         </div>
       </Frame>
@@ -272,7 +275,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   );
 
   return (
-    <SectionedScreen name="shake" gesture="shake">
+    <SectionedScreen name="shake">
       <Sectioned
         label={t("shake.nav.label")}
         testId={TID.shake.nav}

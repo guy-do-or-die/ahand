@@ -75,8 +75,8 @@ describe("the receiver's card as the route", () => {
     expect(markup).toContain('data-plate="reaches"');
     // The whole and the kept stand with whose they are, so the sentence that joined them is gone.
     expect(calm).not.toContain("of $40:");
-    // What happens when nobody is thanked is still said.
-    expect(calm).toContain("If nobody is thanked by");
+    // What happens when nobody is thanked is the lens's (docs/phone.md).
+    expect(calm).not.toContain("If nobody is thanked by");
     // No bubble around the words, no plate under a mark, and the people stay folded until asked for.
     expect(markup).not.toContain("ah-raiser__bubble");
     expect(markup).not.toContain("ah-hand__gesture");
@@ -163,8 +163,8 @@ describe("the receiver's card as the route", () => {
     expect(expired).not.toContain("It reached you");
   });
 
-  test("the raiser's own card is the same route in the raiser's words, with the floor they set and no amount on amber", () => {
-    const markup = draw(false, <HandCard state="open" viewer="raiser" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
+  test("the raiser's own card is the same route in the raiser's words, with the floor they set under the lens and no amount on amber", () => {
+    const markup = draw(true, <HandCard state="open" viewer="raiser" description={{ status: "attached", title: fx.HAND_WORDS.en.title }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={7_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" />);
     const calm = text(markup);
     expect(markup.match(/class="ah-route__row"/g)?.length).toBe(1);
     expect(calm).toContain("You raised a hand:");
@@ -222,7 +222,9 @@ describe("each fact of a Hand stands once on its card", () => {
     expect(whole.match(/\$40/g)?.length).toBe(1);
     expect(whole).toMatch(/open until 20 Dec ?, in 1 month/);
     expect(whole.match(/20 Dec/g)?.length).toBe(1);
-    expect(whole).toContain("If nobody is thanked by then anyone can send the whole reward back to the asker");
+    // The last row, what happens if nobody is thanked, is the lens's (docs/phone.md).
+    expect(whole).not.toContain("If nobody is thanked by");
+    expect(text(draw(true, <HandCard {...base} state="open" claimBps={10_000} />))).toContain("If nobody is thanked by then anyone can send the whole reward back to the asker");
     // A share was kept: both amounts stand, each with whose it is.
     const kept = text(draw(false, <HandCard {...base} state="open" claimBps={9_000} route={{ hands: route(1) }} />));
     expect(kept).toContain("Reward $40 · open until 20 Dec");

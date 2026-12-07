@@ -9,6 +9,7 @@ import { useLate, useTurns } from "../../lib/turns";
 import type { Mode } from "../../store/db";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
+import { useLens } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { EXAMPLES, titleKey } from "../landing/examples";
 
@@ -196,6 +197,9 @@ export const MODE_WORD: Record<Mode, string> = { public: "common.word.public", u
  */
 export function Visibility({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   const name = useId();
+  // One line under a control (docs/phone.md): the chosen way says what it does, the other two are
+  // their names until one is chosen. The lens says all three.
+  const lens = useLens();
   return (
     <fieldset className="ah-choices">
       <legend className="sr-only">{t("raise.who.label")}</legend>
@@ -205,7 +209,7 @@ export function Visibility({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) 
             <input type="radio" className="ah-choice__radio" name={name} value={each} checked={mode === each} onChange={() => onMode(each)} />
             <span className="flex flex-col gap-1">
               <span className="ah-choice__title">{t(MODE_WORD[each])}</span>
-              <span className="ah-label">{t(`raise.who.${each}.site`)}</span>
+              {mode === each || lens ? <span className="ah-label">{t(`raise.who.${each}.site`)}</span> : null}
             </span>
           </label>
         </div>

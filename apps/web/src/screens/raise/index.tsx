@@ -560,18 +560,22 @@ export default function RaiseScreen() {
           chat, then the page it opens. One is shown at a time, the chat first, and each follows
           every choice above as it is made. */}
       <Section id="raise-preview" label={t("raise.preview.label")} beside>
-        <ChipRow
-          quiet
-          label={t("raise.preview.label")}
-          options={[
-            { key: "chat", label: t("raise.preview.chat") },
-            { key: "page", label: t("raise.preview.page") },
-          ]}
-          selectedKey={look}
-          onSelect={(key) => setLook(key as "chat" | "page")}
-        />
-        <div className="flex flex-col gap-3" data-testid={TID.raise.looks} {...lookSwipe}>
-        {look === "chat" ? (
+        {/* The chat is what the receiver meets first and is shown in the calm view; the switch to
+            the page it opens is the lens's (docs/phone.md). */}
+        <Proof>
+          <ChipRow
+            quiet
+            label={t("raise.preview.label")}
+            options={[
+              { key: "chat", label: t("raise.preview.chat") },
+              { key: "page", label: t("raise.preview.page") },
+            ]}
+            selectedKey={look}
+            onSelect={(key) => setLook(key as "chat" | "page")}
+          />
+        </Proof>
+        <div className="flex flex-col gap-3" data-testid={TID.raise.looks} {...(lens ? lookSwipe : {})}>
+        {look === "chat" || !lens ? (
           <Unfurl mode={mode} host={config.site.replace(/^https?:\/\//, "")} title={title} content={content} reward={reward} decimals={decimals} token={TOKEN} expiry={expiry} />
         ) : (
           <div className="ah-example" data-testid={TID.raise.preview} data-raiser={wallet.address ? "connected" : "none"}>
@@ -648,7 +652,7 @@ export default function RaiseScreen() {
   );
 
   return (
-    <SectionedScreen name="raise" gesture="raise">
+    <SectionedScreen name="raise">
       {/* The screen in sections (ui/Sectioned.tsx). The strip names them with what each is set to
           now and moves between them; on a phone the one action stays within reach under them, and
           from 1100 px the example and the action stand beside them. */}
@@ -732,7 +736,10 @@ export default function RaiseScreen() {
           <Disclose label={TOKEN.symbol}>
             <span className="ah-meta ah-meta--exact break-all">{t("raise.reward.lens.token", { address: TOKEN.address, decimals: String(decimals) })}</span>
           </Disclose>
-            {/* How the reward may be split: a setting of the reward, so it stands with it, folded. */}
+          {/* How the reward may be split: a setting of the reward, so it stands with it, folded, and
+              the lens's: the default holds for a first Hand, and one more thing to read stands
+              between the reward and the next section (docs/phone.md). */}
+          <Proof>
           <Opens label={t("raise.fine.label")} summary={`${t("raise.fine.calm", { pct: percent(minClaimBps, lang) })}${lens ? ` · ${payoutGasK}` : ""}`} testId={TID.raise.fineTune}>
             <div className="flex flex-col gap-2" data-testid={TID.raise.minClaim} data-value={minClaimBps}>
               <span className="ah-field__label">{t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}</span>
@@ -762,6 +769,7 @@ export default function RaiseScreen() {
             <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(minClaimBps), k: String(payoutGasK) })}</span>
             </Proof>
           </Opens>
+          </Proof>
         </Section>
 
         {/* 3. How many days it stays open: a ready number, or any date in the system's own date field.
@@ -792,16 +800,20 @@ export default function RaiseScreen() {
             testIds={{ chip: TID.raise.expiryChip, date: TID.raise.expiryDate, calendar: TID.raise.expiryCalendar }}
           />
           {expiry !== undefined && untilDate ? (
-            <p className="ah-label m-0 ah-miniapp-quiet" data-expiry={expiry} data-testid={TID.raise.expiryLine}>
+            <p className="ah-label m-0" data-expiry={expiry} data-testid={TID.raise.expiryLine}>
               {t(reward !== undefined && reward > 0n ? "raise.expiry.until" : "raise.expiry.untilNone")}
+              {/* Who may send it back and that the date moves: how it works, the lens's (docs/phone.md). */}
+              {reward !== undefined && reward > 0n ? <Proof> {t("raise.expiry.untilMore")}</Proof> : null}
             </p>
           ) : (
             <p className="ah-note m-0">{t("common.time.offline")}</p>
           )}
           {previewDay ? (
-            <p className="ah-label m-0 ah-miniapp-quiet" data-testid={TID.raise.expiryUtc}>
-              {t("raise.expiry.utc", { date: previewDay })}
-            </p>
+            <Proof>
+              <p className="ah-label m-0" data-testid={TID.raise.expiryUtc}>
+                {t("raise.expiry.utc", { date: previewDay })}
+              </p>
+            </Proof>
           ) : null}
           {days > NUDGE_DAYS ? (
             <p className="ah-label m-0" data-testid={TID.raise.nudge}>

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { clsx } from "../lib/clsx";
 import { castLink, useInMiniApp } from "../miniapp";
 import { TID } from "../testids";
+import { useLens } from "./ambient";
 import { useWords } from "./words";
 
 export interface CopyRowProps {
@@ -29,8 +30,8 @@ export interface CopyRowProps {
  * Share). Where the clipboard is closed, the row says so and the text can be selected by hand.
  *
  * A link is what a done screen is for: it gets a full-width ink "Copy link", "Share"
- * where the browser can share, and the dashed row under them shows the link itself, to read
- * or to select by hand. Any other value (a command, a code) is the row alone, as before.
+ * where the browser can share, and under the lens (or once copying failed) the dashed row under
+ * them shows the link itself, to read or to select by hand. Any other value (a command, a code) is the row alone, as before.
  *
  * Inside a Farcaster client (src/miniapp.ts) "Share" opens the client's own composer with the link
  * as the cast's card and the share text as its words: passing a Hand on there is a cast.
@@ -72,6 +73,7 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const isLink = link ?? /^https?:\/\//i.test(value);
   const inMiniApp = useInMiniApp();
+  const lens = useLens();
   const canShare = isLink && (inMiniApp || (typeof navigator !== "undefined" && typeof navigator.share === "function"));
   const share = () => {
     const text = shareText ?? value;
@@ -131,9 +133,13 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow}>
       {inMiniApp ? shareButton : copyButton}
       {inMiniApp ? copyButton : shareButton}
-      <div className={clsx("ah-linkrow ah-linkrow--field ah-miniapp-quiet", dashed && "ah-linkrow--dashed", className)}>
-        <span className="ah-linkrow__value ah-exact">{display ?? value}</span>
-      </div>
+      {/* The link itself, to read or select by hand: exact data, so the lens's, and in the calm view
+          too once copying has failed and selecting it is the way left. */}
+      {lens || state === "failed" ? (
+        <div className={clsx("ah-linkrow ah-linkrow--field", dashed && "ah-linkrow--dashed", className)}>
+          <span className="ah-linkrow__value ah-exact">{display ?? value}</span>
+        </div>
+      ) : null}
       {failed}
     </div>
   );

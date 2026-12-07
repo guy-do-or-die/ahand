@@ -118,7 +118,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
               <Mark kind="checked" source={<span className="ah-meta ah-meta--exact">{t("raise.share.lens.size", { bytes: written.linkBytes, shape: written.shape, qrBytes: written.qrBytes })}</span>} />
             </p>
           </Proof>
-          {!locked ? <p className="ah-label ah-label--dim m-0 ah-miniapp-quiet">{t("raise.share.tabOnly")}</p> : null}
+          {!locked ? <p className="ah-label ah-label--dim m-0">{t("raise.share.tabOnly")}</p> : null}
         </div>
       ) : onShow ? (
         <div className="flex flex-col items-start gap-3">

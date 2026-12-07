@@ -475,7 +475,8 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
         ) : null}
       </ol>
       {state === undefined && !offlineSaid ? <p className="ah-note">{words.noClock}</p> : null}
-      {state === "open" && !picture && !short ? (
+      {/* What happens if: the lens's (docs/phone.md). The calm card is who asked, what, and what reached the reader. */}
+      {state === "open" && !picture && !short && lens ? (
         <dl className="ah-hand__rows">
           {funded && floor !== undefined && own ? (
             <div className="ah-hand__row">

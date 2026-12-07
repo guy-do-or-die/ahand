@@ -187,39 +187,9 @@
 .ah-gesture-word::before {
   content: attr(data-word);
 }
-/* Behind the top of the screen where the gesture is made, where it joins the header to what
-   stands under it. It stands on a line (its baseline is 0.755em under its box's top) and is as
-   large as the band above that line allows, its tallest letters (0.735em) reaching the band's top.
-   On a narrow screen the line is the strip's, the band ends at the header's lower edge, and the
-   word is no wider than the larger part of the screen cut at the golden section, 61.8% from the
-   right: clear of the strip's first item, which stands on a tone of its own. */
-.ah-gesture-word--page {
-  /* One size for all four names: the longest, "shake", is 2.93em wide as set here (the display
-     face at weight 900, letters 0.03em closer; "raise" is 2.46, "thank" 2.83, "give" 2), and it
-     is the one fitted to the measure. */
-  --word-em: 2.93;
-  --word-line: calc(41px + var(--strip-h, 60px));
-  --word-band: var(--word-line);
-  --word-measure: min(61.8vw, 400px);
-  top: calc(var(--word-line) - 0.755em);
-  right: 0;
-  font-size: min(calc(var(--word-band) / 0.735), calc(var(--word-measure) / var(--word-em)));
-}
-/* On a phone a screen with a strip has no room over it (design/sections.css): the line is the
-   strip's own, right under the header. A screen without sections is headed the same way. */
-@media (max-width: 639px) {
-  .ah-sided-page > .ah-gesture-word--page,
-  .ah-worded .ah-gesture-word--page {
-    --word-line: calc(1px + var(--strip-h, 60px));
-  }
-}
-/* A screen with no sections (thank, a list of My hands) is headed as a screen in sections is:
-   under the header stands a band as tall as the strip, and the screen's own content begins under
-   it. On /thank the gesture's word stands behind the band on its lower edge. A list of My hands
-   carries no word: its row of places stands in the band as a strip's items stand in the strip,
-   over a line, and names the list in the gestures' own words. With nothing to hold, the band is
-   empty and has no line. On a wide screen /thank's word rises through the header instead, so an
-   empty band is not kept there. */
+/* A list of My hands is headed by its row of places: it stands in a band under the header, over a
+   line, and names the list in the gestures' own words. With nothing to hold, the band is empty
+   and has no line, and on a wide screen an empty band is not kept. */
 .ah-worded {
   --band-pad: 24px;
 }
@@ -256,35 +226,6 @@
 @media (min-width: 1100px) {
   .ah-wordband:not(.ah-wordband--row) {
     display: none;
-  }
-}
-/* On a wide screen the header has room between the lockup and the viewer's part, and the word
-   takes it: centred on the screen, it rises from its line through the whole header (144px there,
-   less a margin under the window's edge), no wider than the golden part of the content and never
-   under the header's sides (--head-side: the wider of them and a gap).
-   A name with a tail (--word-drop, ems under the baseline) keeps it off what is read. A screen
-   without a strip has its title right under the line, so the whole word, tail and all, stands
-   above it. A screen with a strip stands the word on the strip's line by its baseline, and the
-   tail may cross the line but stops short of the first field under it (--word-room: fields
-   start 63px under the line). */
-@media (min-width: 1100px) {
-  .ah-gesture-word--page {
-    --head-h: 144px;
-    --head-side: 272px;
-    --word-line: 40px;
-    --word-band: calc(var(--word-line) + var(--head-h) - 12px);
-    --word-measure: min(calc((min(100vw, 1120px) - 2 * var(--pad-screen-desktop)) * 0.618), calc(100vw - 2 * var(--head-side)));
-    top: calc(var(--word-line) - (0.755 + var(--word-drop, 0)) * 1em);
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: min(calc(var(--word-band) / (0.735 + var(--word-drop, 0))), calc(var(--word-measure) / var(--word-em)));
-  }
-  .ah-sided-page > .ah-gesture-word--page {
-    --word-line: calc(41px + var(--strip-h, 60px));
-    --word-room: 52px;
-    top: calc(var(--word-line) - 0.755em);
-    font-size: min(calc(var(--word-band) / 0.735), calc(var(--word-measure) / var(--word-em)), calc(var(--word-room) / max(var(--word-drop, 0), 0.001)));
   }
 }
 .ah-gesture--still {
@@ -2177,16 +2118,8 @@ html[data-privy-skip] #privy-dialog {
 }
 
 /* Inside a Farcaster client (src/miniapp.ts sets `data-miniapp`), in a frame about 420 px wide:
-   no gesture word behind a heading, no Handy over the page, and with the lens off no section strip,
-   no card rows of terms, and nothing marked `.ah-miniapp-quiet` (lines that only explain, rows of
-   other ways). Each screen keeps its one action; "Show details" brings the rest back. */
-html[data-miniapp] .ah-gesture-word,
+   no Handy over the page. Everything else holds there as in any browser (docs/phone.md). */
 html[data-miniapp] .ah-handy-wrap,
 html[data-miniapp] .ah-handy-peek {
-  display: none;
-}
-html[data-miniapp]:not([data-lens]) .ah-strip,
-html[data-miniapp]:not([data-lens]) .ah-hand__rows,
-html[data-miniapp]:not([data-lens]) .ah-miniapp-quiet {
   display: none;
 }

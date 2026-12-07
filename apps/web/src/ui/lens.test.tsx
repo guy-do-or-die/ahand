@@ -134,7 +134,7 @@ describe("marks and disclosures are proof", () => {
 });
 
 describe("the Hand card", () => {
-  test("calm: the reward, the date and the rows in words; no field, no block, no mark, no address", () => {
+  test("calm: the reward and the date in words; no row of what happens if, no field, no block, no mark, no address", () => {
     const calm = text(draw(false, card));
     expect(calm).toContain("$40");
     expect(calm).toContain("open until 20 Dec");
@@ -143,7 +143,9 @@ describe("the Hand card", () => {
     expect(calm).toContain("If you help and they thank you");
     expect(calm).not.toContain("If you pass it on");
     expect(calm).not.toContain("Asked by");
-    expect(calm).toContain("If nobody is thanked by");
+    // What happens if nobody is thanked is how a Hand works: the lens's (docs/phone.md).
+    expect(calm).not.toContain("If nobody is thanked by");
+    expect(text(draw(true, card))).toContain("If nobody is thanked by");
     // The raiser's words stand under the line that says who asks, with no bubble around them; the
     // line that nobody checked them is for the lens, and for words that give a reason for care (below).
     expect(calm).not.toContain("In the asker's words — not checked");
@@ -172,15 +174,16 @@ describe("the Hand card", () => {
     }
   });
 
-  test("lens: the same card with what the lens adds, and no source open until its figure is pressed", () => {
+  test("lens: the same card with what the lens adds (the rows of what happens if too), and no source open until its figure is pressed", () => {
     const calm = draw(false, card);
     const drawn = draw(true, card);
     const lensed = text(drawn);
-    // The calm card's own words all stand.
-    for (const words of ["Someone raised a hand:", "open until", "20 Dec", "If you help and they thank you", "If nobody is thanked by"]) {
+    // The calm card's own words all stand, and in the same order the lens adds what happens if nobody is thanked.
+    for (const words of ["Someone raised a hand:", "open until", "20 Dec", "If you help and they thank you"]) {
       expect(text(calm)).toContain(words);
       expect(lensed).toContain(words);
     }
+    expect(lensed).toContain("If nobody is thanked by");
     expect(drawn).toContain("ah-hand--route");
     // Added: the raiser's address, the figures as buttons, the network's time.
     expect(lensed).toContain(shortAddress(fx.ASKER));

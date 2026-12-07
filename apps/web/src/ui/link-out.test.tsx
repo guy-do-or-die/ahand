@@ -10,8 +10,10 @@ import { renderToStaticMarkup } from "react-dom/server";
  * The one block of a ready link (ui/LinkOut.tsx) with a short link beside it: what is copied
  * waits until the short link is settled, then is the short one when two relays kept it, with the
  * long one a row away; when none could be made, the long one with a line saying so. A screen that
- * makes no short link draws the block as before. The browser half is tests/e2e/smoke/hand.spec.ts
- * and raise.spec.ts.
+ * makes no short link draws the block as before. With the lens off the block is the link's one
+ * action alone: the link as text, the line on when to open it and the rows of other ways are the
+ * lens's (docs/phone.md), so the tests below draw it under the lens unless they say otherwise. The
+ * browser half is tests/e2e/smoke/hand.spec.ts and raise.spec.ts.
  */
 
 const example = readFileSync(join(import.meta.dir, "../config/config.example.json"), "utf8");
@@ -32,7 +34,7 @@ const LONG_QR = "HTTPS://AHAND.IN/#0123456789";
 const SHORT = "https://ahand.in/p/abcdefghijklmnopqrstuv#ABCDEFGHIJKLMNOPQRSTUVW";
 const SHORT_QR = "HTTPS://AHAND.IN/#98765432101234";
 
-function draw(node: ReactNode, lens = false, lang: "en" | "ru" = "en"): string {
+function draw(node: ReactNode, lens = true, lang: "en" | "ru" = "en"): string {
   return renderToStaticMarkup(
     <Ambient lang={lang} lens={lens}>
       {node}
@@ -43,6 +45,25 @@ function draw(node: ReactNode, lens = false, lang: "en" | "ru" = "en"): string {
 /** A sentence as the markup writes it. */
 const esc = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;");
 const copied = (html: string): string[] => [...html.matchAll(/class="ah-linkrow__value ah-exact">([^<]*)</g)].map((match) => match[1]!);
+
+describe("LinkOut with the lens off", () => {
+  test("is the link's one action: no link as text, no line on when to open it, no rows of other ways", () => {
+    const made = draw(
+      <LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr">
+        <Row label="Add a reminder" testId="reminder" />
+      </LinkOut>,
+      false,
+    );
+    expect(made).toContain('data-testid="kit-copy-button"');
+    expect(copied(made)).toEqual([]);
+    expect(made).not.toContain(esc(WORDS.en.link.short.hint));
+    expect(made).not.toContain('data-testid="qr"');
+    expect(made).not.toContain('data-testid="reminder"');
+    expect(made).not.toContain('data-testid="short-long"');
+    // That a short link could not be made is news, not an explanation: it stays.
+    expect(draw(<LinkOut address={LONG} short={{ status: "none" }} />, false)).toContain(esc(WORDS.en.link.short.failed));
+  });
+});
 
 describe("LinkOut without a short link", () => {
   test("copies the address and offers its code, as before", () => {
@@ -86,8 +107,8 @@ describe("LinkOut with a short link", () => {
     expect(html).not.toContain('data-testid="short-long-row"');
     expect(html).not.toContain(LONG);
     // How a short link works is the lens's.
-    expect(html).not.toContain(esc(WORDS.en.link.short.lens));
-    expect(draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true)).toContain(esc(WORDS.en.link.short.lens));
+    expect(html).toContain(esc(WORDS.en.link.short.lens));
+    expect(draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, false)).not.toContain(esc(WORDS.en.link.short.lens));
   });
 
   test("none: the long one is copied, with a line that the short one could not be made, and no row for a long one", () => {
@@ -101,7 +122,7 @@ describe("LinkOut with a short link", () => {
   });
 
   test("speaks the page's language", () => {
-    const html = draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, false, "ru");
+    const html = draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true, "ru");
     expect(html).toContain(esc(WORDS.ru.link.short.hint));
     expect(html).toContain(esc(WORDS.ru.link.short.long));
   });

@@ -8,7 +8,7 @@ import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
 import { TID } from "../../testids";
-import { ErrorBand, GestureWord, QuietButton, TxRail } from "../../ui";
+import { ErrorBand, QuietButton, TxRail } from "../../ui";
 import { thankedProbe, useSend, type SendResult } from "../../wallet";
 import { checkThank, isGiveFragment, keepIntent, type CheckResult, type ThankRecord } from "./check";
 import { ThankFlow } from "./Flow";
@@ -69,10 +69,7 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
   const showInput = !result?.ok && !checking;
 
   return (
-    <section className="ah-worded relative isolate mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="thank">
-      {/* The place a screen in sections gives its strip, kept for the gesture's word (design/components.css, `.ah-wordband`). */}
-      <div aria-hidden="true" className="ah-wordband" />
-      <GestureWord kind={tip ? "tip" : "thank"} className="ah-gesture-word--page" />
+    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="thank">
       <header className="flex flex-col gap-3">
         <h1 className="m-0 text-[length:var(--fs-title-m)] font-extrabold leading-[1.06] tracking-[-0.03em] md:text-[length:var(--fs-title)]">{t(tip ? "thank.tip.title" : "thank.title")}</h1>
         {showInput ? <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t(tip ? "thank.tip.lead" : "thank.lead")}</p> : null}

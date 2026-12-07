@@ -61,7 +61,7 @@ export function ThankSpent({ sent, inHand, chainId }: { sent: readonly Hex[]; in
   if (reading.status !== "read") {
     return (
       <p className="ah-label m-0" role="status" data-testid={TID.thank.spent} data-status={reading.status}>
-        {t(reading.status === "reading" ? "thank.spent.reading" : "thank.spent.unread")}
+        <Proof>{t(reading.status === "reading" ? "thank.spent.reading" : "thank.spent.unread")}</Proof>
       </p>
     );
   }
@@ -76,12 +76,14 @@ export function ThankSpent({ sent, inHand, chainId }: { sent: readonly Hex[]; in
   const steps = rows.length > 1;
 
   return (
-    <div className="flex flex-col ah-miniapp-quiet" data-testid={TID.thank.spent} data-status="read" data-count={rows.length} data-gas-used={total.gasUsed.toString()} data-fee={total.fee.toString()}>
-      <p className="ah-label m-0" data-testid={TID.thank.spentSentence}>
-        {/* The price snapshot's date is the lens's, like the estimate's before sending. */}
-        {t(steps ? "thank.spent.steps" : "thank.spent", { usd: usd(total.fee) })}
-        <Proof>, {t("thank.spent.asOf", { date })}</Proof>
-      </p>
+    <div className="flex flex-col" data-testid={TID.thank.spent} data-status="read" data-count={rows.length} data-gas-used={total.gasUsed.toString()} data-fee={total.fee.toString()}>
+      {/* What the thanks cost, once it is done, is a receipt: the lens's (docs/phone.md). The cost
+          before sending stays in the calm view, by the action (ui/CostLine.tsx). */}
+      <Proof>
+        <p className="ah-label m-0" data-testid={TID.thank.spentSentence}>
+          {t(steps ? "thank.spent.steps" : "thank.spent", { usd: usd(total.fee) })}, {t("thank.spent.asOf", { date })}
+        </p>
+      </Proof>
       <Disclose label={t("thank.lens.tx")}>
         {rows.map((row, index) => (
           <div

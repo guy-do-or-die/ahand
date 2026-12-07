@@ -18,9 +18,12 @@ export interface ProofProps {
  * stays out of sight; with it on, what is wrapped here is added to the same page. A screen wraps
  * what the lens adds, never another version of what the calm view says.
  *
- * Only proof goes behind it. What a person needs to act safely (a warning, an error, the
- * test-network ribbon, a fee they pay, a refusal and its reason, that the raiser's words are
- * not checked) never does: those stay in plain words whatever the lens says.
+ * Proof goes behind it, and so does what only explains or offers a lesser way on (docs/phone.md):
+ * how a thing works, what happens if, the other ways to hand a link on, a receipt of what was
+ * spent. A screen with the lens off is its heading, its subject, one line, its status and its one
+ * action. What a person needs to act safely (a warning, an error, the test-network ribbon, a fee
+ * they are about to pay, a refusal and its reason, that the raiser's words are not checked) never
+ * goes behind it: those stay in plain words whatever the lens says.
  */
 export function Proof({ children, calm }: ProofProps) {
   const shown = useShown();
