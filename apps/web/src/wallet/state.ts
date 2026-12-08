@@ -213,25 +213,29 @@ export function logIn(): Promise<ConnectOutcome> {
   return connectWallet(PRIVY_ID, { methods: PRIVY_METHODS });
 }
 
+/** How long a Farcaster client's account has to let the person in before the app stops waiting. */
+export const MINIAPP_CONNECT_MS = 15_000;
+
 /**
- * Inside a Farcaster client: lets the person in with the client's own account at once, with no
- * window, on the build's chain where the client's account can move to it (else on its own, and
- * each action asks to move first, as with any wallet). False where there is no such account or it refused.
+ * Inside a Farcaster client: lets the person in with the client's own account, with no window of
+ * the app's. Only the account is asked for: a client's wallet may not answer a move to another
+ * network (a phone app's, seen 2026-12-08, never did), so the move to the build's chain is asked
+ * after, without waiting, and each action asks again before it sends, as with any wallet.
+ * The address, or undefined where there is no such account, it refused, or it did not answer in time.
  */
-export async function connectMiniApp(): Promise<boolean> {
+export async function connectMiniApp(): Promise<Address | undefined> {
   const config = await start();
   const connector = getConnectors(config).find((c) => c.id === FARCASTER_ID);
-  if (!connector) return false;
-  if (getConnection(config).status === "connected") return true;
-  for (const chain of [{ chainId: app.chain.id }, {}]) {
-    try {
-      await connect(config, { connector, ...chain });
-      return true;
-    } catch {
-      // The next try asks for no network; a refusal ends there too.
-    }
-  }
-  return false;
+  if (!connector) return undefined;
+  const now = getConnection(config);
+  if (now.status === "connected") return now.address;
+  const asked = connect(config, { connector }).then(
+    (result) => result.accounts[0] as Address | undefined,
+    () => undefined,
+  );
+  const address = await Promise.race([asked, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MINIAPP_CONNECT_MS))]);
+  if (address && getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
+  return address;
 }
 
 let restoring: Promise<void> | undefined;

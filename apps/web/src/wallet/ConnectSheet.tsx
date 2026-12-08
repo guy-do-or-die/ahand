@@ -11,7 +11,7 @@ import { inMiniApp } from "../miniapp";
 import { PRIVY } from "./config";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
-import { connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
@@ -108,11 +108,35 @@ export interface ConnectSheetProps {
  * own account: the person is normally in with it already, let in as the page opened (main.tsx).
  */
 export function ConnectSheet(props: ConnectSheetProps) {
-  if (!VIA_PRIVY || inMiniApp()) return <WalletSheet {...props} />;
+  if (inMiniApp()) return <MiniAppIn {...props} />;
+  if (!VIA_PRIVY) return <WalletSheet {...props} />;
   // Draft: the app's own first screen by default; `?login=privy` Privy's window as before.
   const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("login");
   if (asked === "privy") return <PrivyLogin {...props} />;
   return <OwnLogin {...props} />;
+}
+
+/**
+ * Inside a Farcaster client the one way in is the client's own account: "Log in" asks it at once,
+ * with no sheet of the app's (the client shows its own window, if any). Only when it refuses or does
+ * not answer does the app's sheet come, saying so, with the client's account to try again.
+ */
+function MiniAppIn({ onClose, onConnected }: ConnectSheetProps) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void connectMiniApp().then((address) => {
+      if (!live) return;
+      if (!address) return setFailed(true);
+      onConnected?.(address);
+      onClose();
+    });
+    return () => {
+      live = false;
+    };
+    // Asked once, when "Log in" is pressed: the callbacks of that press, not later ones.
+  }, []);
+  return failed ? <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="failed" /> : null;
 }
 
 /** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
@@ -420,7 +444,7 @@ export function LogInButton({ className, onConnected }: { className?: string; on
   if (comingBack && !open) return null;
   return (
     <div className={clsx("flex flex-wrap items-center gap-3", className)}>
-      <LogIn testId={CONNECT_TID} disabled={open && VIA_PRIVY} onPress={() => setOpen(true)} />
+      <LogIn testId={CONNECT_TID} disabled={open && (VIA_PRIVY || inMiniApp())} onPress={() => setOpen(true)} />
       {open ? <ConnectSheet onClose={() => setOpen(false)} {...(onConnected ? { onConnected } : {})} /> : null}
     </div>
   );

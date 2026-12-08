@@ -61,7 +61,7 @@ async function boot(): Promise<void> {
 }
 
 /** How long the frame waits, with no "Log in", for a client to let the person in with its own account. */
-const MINIAPP_WAIT_MS = 10_000;
+const MINIAPP_WAIT_MS = 4_000;
 
 /**
  * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
