@@ -20,6 +20,7 @@ import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
 import { readSignals, SignalRows, signalsShown } from "./signals";
+import { Section } from "../ui/Sectioned";
 
 /**
  * The sheet of a person: the viewer's own, opened from the header at any time, or anyone else's,
@@ -64,14 +65,6 @@ function go(path: string): void {
   navigate(path);
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="ah-person__section">
-      <h3 className="ah-person__title">{title}</h3>
-      {children}
-    </section>
-  );
-}
 
 /** A row that leads to a screen (ui/Rows.tsx): the sheet closes first, so the screen is not left under a layer. */
 function RowLink({ to, label, value, testId }: { to: string; label: string; value?: string | undefined; testId?: string }) {
@@ -166,7 +159,7 @@ function Money({ address }: { address: Address }) {
   if (!TOKEN) return null;
   const decimals = held.data?.decimals;
   return (
-    <Section title={t("common.person.money")}>
+    <Section heading="h3" className="gap-1.5" label={t("common.person.money")}>
       <p className="ah-person__sum" data-testid={TID.shell.personBalance} data-value={held.data?.amount.toString() ?? ""}>
         {held.data ? money(held.data.amount, held.data.decimals, lang) : held.error ? "—" : "…"}
       </p>
@@ -201,7 +194,7 @@ function Hands({ address }: { address: Address | undefined }) {
   const sent = useMyAnswers().entries;
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
-    <Section title={t("common.person.hands")}>
+    <Section heading="h3" className="gap-1.5" label={t("common.person.hands")}>
       <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
       {shaken.status === "ok" && shaken.value.length > 0 ? <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} /> : null}
       {/* Like the row above: the answers this device sent stand here only when there are some. */}
@@ -220,7 +213,7 @@ function Hands({ address }: { address: Address | undefined }) {
 function Settings() {
   const lang = useLang();
   return (
-    <Section title={t("common.person.settings")}>
+    <Section heading="h3" className="gap-1.5" label={t("common.person.settings")}>
       <div className="ah-person__row">
         <span id="person-language">{t("common.language")}</span>
         <span role="group" aria-labelledby="person-language" className="ah-person__choice">
@@ -254,7 +247,7 @@ function Other({ address, name, role }: { address: Address; name?: string | unde
   return (
     <>
       <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />
-      <Section title={t("common.person.address")}>
+      <Section heading="h3" className="gap-1.5" label={t("common.person.address")}>
         <div data-testid={TID.shell.personAddress}>
           <CopyRow value={address} />
         </div>
@@ -277,7 +270,7 @@ function Signals({ address, facts }: { address: Address; facts: boolean }) {
   const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts));
   if (!signals || !signalsShown(read.data, lens)) return null;
   return (
-    <Section title={t("common.person.signals")}>
+    <Section heading="h3" className="gap-1.5" label={t("common.person.signals")}>
       <SignalRows read={read.data} lens={lens} />
     </Section>
   );

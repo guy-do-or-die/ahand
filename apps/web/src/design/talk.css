@@ -385,19 +385,8 @@ dialog.ah-sheet .ah-sheet__panel {
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
-/* The groups are parted by room, not by rules: three lines down one sheet read as a form. */
-.ah-person__section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.ah-person__title {
-  margin: 0;
-  font-size: var(--fs-body-sm);
-  font-weight: var(--fw-semibold);
-  line-height: 1.3;
-  color: var(--ink-quiet);
-}
+/* The groups are parted by room, not by rules: three lines down one sheet read as a form. Each is
+   the app's one section (ui/Sectioned.tsx), its heading an h3 under the sheet's own. */
 /* The money is one of the things the sheet says, not its headline: the person's name is. */
 .ah-person__sum {
   margin: 0;

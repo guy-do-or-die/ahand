@@ -20,6 +20,7 @@ import { reminderIcs, reminderName, alarmLead } from "./calendar";
 import { DAY, capDays, extendBy, extendChoices, inLastMinutes, type ChipKey } from "./extend";
 import { daysBetween, fieldDate } from "../raise/link";
 import { useCareWords, type CareWords } from "./words";
+import { Section } from "../../ui/Sectioned";
 
 /**
  * /care/<chain>/<hand>: what the raiser needs after the raise. Add to the reward,
@@ -270,7 +271,7 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
   // Offered to the raiser only. Without them it stands just to follow a send from before a reload.
   if (!raiser && !kept.resumed) return null;
   return (
-    <Section title={t("care.fund.title")} lead={t("care.fund.stays")}>
+    <Section rule label={t("care.fund.title")} lead={t("care.fund.stays")}>
       <div data-testid={TID.care.fundInput}>
         <MoneyInput
           key={round}
@@ -379,7 +380,7 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
   // Offered to the raiser only. Without them it stands just to follow a send from before a reload.
   if (!raiser && !kept.resumed) return null;
   return (
-    <Section title={t("care.extend.title")} lead={t("care.extend.later")}>
+    <Section rule label={t("care.extend.title")} lead={t("care.extend.later")}>
       {choices ? (
         // The same row a term is chosen in when a Hand is raised: ready terms, then the date, which opens the calendar.
         <TermPick
@@ -488,7 +489,7 @@ function Reminder({ view, now, chainId, handId, lang }: { view: CoreHand; now: N
     setTimeout(() => URL.revokeObjectURL(href), 1_000);
   };
   return (
-    <Section title={t("care.reminder.title")} lead={t("care.reminder.when", { n: lead })}>
+    <Section rule label={t("care.reminder.title")} lead={t("care.reminder.when", { n: lead })}>
       <QuietButton className="self-start" data-testid={TID.care.reminder} onClick={download}>
         {t("care.reminder.button")}
       </QuietButton>
@@ -587,15 +588,6 @@ function Band({ what, code }: { what: string; code?: string }) {
   );
 }
 
-function Section({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)] pt-5">
-      <h2 className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">{title}</h2>
-      <p className="ah-label m-0">{lead}</p>
-      {children}
-    </section>
-  );
-}
 
 function Title({ id, mine }: { id: bigint; mine: boolean }) {
   return (

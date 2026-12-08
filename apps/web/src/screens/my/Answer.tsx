@@ -340,7 +340,7 @@ export function ThanksOnWay() {
   const records = useThanksOnWay();
   if (records.status !== "ok" || records.value.length === 0) return null;
   return (
-    <Section title={t("my.onWay.title")}>
+    <Section rule label={t("my.onWay.title")}>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {records.value.map((record) => (
           <OnWay key={record.id} record={record} />

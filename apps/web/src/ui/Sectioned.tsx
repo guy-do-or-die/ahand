@@ -267,19 +267,31 @@ export function SectionedScreen({ name, gesture, children }: { name: string; ges
  *
  * `beside`: the section stands in the side. There it is never taller than the window: when its
  * end does not show, its foot fades, and it can be scrolled by the keyboard.
+ *
+ * Without an `id` it is a part of any screen that is not a form, the one drawing of a part with
+ * a heading (docs/phone.md): `rule` parts it from what stands over it with a hairline, `lead` is
+ * its one line under the heading, `heading` "h3" for a part inside a sheet that has its own h2.
  */
 export function Section({
   id,
   label,
   heading: Heading = "h2",
   beside = false,
+  rule = false,
+  lead,
+  testId,
+  state,
   className,
   children,
 }: {
   id?: string;
   label: ReactNode;
-  heading?: "h1" | "h2";
+  heading?: "h1" | "h2" | "h3";
   beside?: boolean;
+  rule?: boolean;
+  lead?: ReactNode;
+  testId?: string;
+  state?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -293,9 +305,12 @@ export function Section({
       tabIndex={id ? -1 : undefined}
       data-front={id && front !== undefined ? (front === id && !(locked && !beside) ? "true" : "false") : undefined}
       data-last={id && last === id ? "" : undefined}
-      className={clsx("flex flex-col gap-3", id && "ah-section", className)}
+      className={clsx("flex flex-col gap-3", id && "ah-section", rule && "border-t-[length:var(--bw-hair)] border-[var(--ink-a12)] pt-4", className)}
+      data-testid={testId}
+      data-state={state}
     >
       <Heading className="ah-field__label m-0">{label}</Heading>
+      {lead ? <p className="ah-label m-0">{lead}</p> : null}
       {children}
     </section>
   );

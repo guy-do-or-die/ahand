@@ -12,18 +12,10 @@ import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, type OwnPro
 import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
-/** A section of the screen: a mono heading over a 1.5px ink rule. */
-export function Section({ title, children, testId, state }: { title: string; children: ReactNode; testId?: string; state?: string }) {
-  return (
-    <section className="flex flex-col gap-4 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)] pt-4" data-testid={testId} data-state={state}>
-      <h2 className="ah-meta ah-meta--ink m-0">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 /** The heading every screen of this pair carries: the app's one screen heading (ui/Title.tsx). */
 export { Title } from "../../ui";
+/** A part of a screen with its heading: the app's one section (ui/Sectioned.tsx). */
+export { Section } from "../../ui/Sectioned";
 
 /** The build's chain and Core the keys confirmation is bound to. */
 export function keysPlace(): { chainId: number; core: Address } | undefined {

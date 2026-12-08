@@ -161,7 +161,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
       {/* 3. What the page is for: the answers, each a conversation. */}
       {record && core ? (
-        <Section title={t("my.answers.title")} testId={TID.my.answers} state={sight}>
+        <Section rule label={t("my.answers.title")} testId={TID.my.answers} state={sight}>
           {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => {
             const said = (
               <p className={line.id === "my.answers.listening" ? "ah-label ah-label--dim m-0" : "ah-label m-0"} key={line.id}>
@@ -212,7 +212,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       </Rows>
 
       {lens && record ? (
-        <Section title={t("my.lens.title")}>
+        <Section rule label={t("my.lens.title")}>
           {view ? <p className="ah-meta ah-meta--exact m-0">{t("my.lens.rootKey", { key: view.rootKey })}</p> : null}
           {secrets?.inbox ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("my.lens.inbox", { key: secrets.inbox.pub })}</p> : null}
           {hasBook(record) ? (

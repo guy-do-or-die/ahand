@@ -72,7 +72,7 @@ export default function MyList() {
       ) : null}
 
       {lens ? (
-        <Section title={t("my.lens.title")}>
+        <Section rule label={t("my.lens.title")}>
           {/* A hand this device does not list is a matter of numbers and codes: the lens's. */}
           <AddByNumber account={account} />
           <DeviceCode account={account} />
@@ -240,7 +240,7 @@ function AddByNumber({ account }: { account: Address | undefined }) {
     }
   };
   return (
-    <Section title={t("my.add.title")}>
+    <Section rule label={t("my.add.title")}>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
