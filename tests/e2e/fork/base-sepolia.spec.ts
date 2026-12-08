@@ -56,7 +56,8 @@ function onlyRelaysOffHost(one: Person): void {
   for (const origin of off) expect(RELAYS, `${one.name} reached ${origin}`).toContain(origin);
 }
 
-const GATED = ["/raise", `/${CHAIN}/1`, `/${CHAIN}/1/proof`, "/check", "/waiting", "/thank", "/my/raised", "/shake", "/give", `/care/${CHAIN}/1`];
+// A Hand's path leaves out the site's own chain (apps/web/src/chain/paths.ts).
+const GATED = ["/raise", "/1", "/1/proof", "/check", "/waiting", "/thank", "/my/raised", "/shake", "/give", "/care/1"];
 
 test.describe("before Core is on the fork", () => {
   test.skip(PHASE !== "absent");
@@ -191,7 +192,7 @@ test.describe("the life on the fork", () => {
       await expect(up).toBeVisible({ timeout: 90_000 });
       handId = BigInt((await up.getAttribute("data-hand-id"))!);
       raised = await copied(page);
-      expect(raised).toMatch(new RegExp(`^${SITE}/${CHAIN}/${handId}\\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$`));
+      expect(raised).toMatch(new RegExp(`^${SITE}/${handId}\\?d=[A-Za-z0-9_-]+#[A-Za-z0-9_-]+$`));
       const row = await hands(rpc(RPC), CORE, handId);
       expect(getAddress(row.raiser)).toBe(wallet.address);
       expect(getAddress(row.token)).toBe(getAddress(USDC));
@@ -276,7 +277,7 @@ test.describe("the life on the fork", () => {
 
     await test.step("the passport of the thanked Hand: every line ticks in, none failed", async () => {
       const { page } = bob;
-      await page.goto(`/${CHAIN}/${handId}/proof`);
+      await page.goto(`/${handId}/proof`);
       await expect(page.getByTestId("proof-tally")).toHaveAttribute("data-done", "true", { timeout: 60_000 });
       const lines = await page.getByTestId("proof-check").evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute("data-value") ?? "", verdict: node.getAttribute("data-verdict") ?? "" })));
       expect(lines.length).toBeGreaterThan(5);
