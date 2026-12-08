@@ -33,7 +33,7 @@ Each rule names its reason from aHand. Where the reason is only taste, it says s
 | A conversation lies on the page | A conversation is drawn by one component, `ui/Chat.tsx`, on both sides of a Hand and with Handy. Handy's lies on the page, and so do the asker's and the helper's: no card under it and no padding round it. A card under a conversation put a surface under a surface, and on a phone its padding took the width the messages need. "Thank" stands under the conversation. |
 | The Hand stays a press away from its conversation | Reading a long conversation, the reader wants the messages, not the card over them, and still needs to know which Hand it is about. Once more than half of the card has gone up out of the window, one line stands pinned over the window's top with the Hand's title, as a messenger pins a message over a chat, and a press brings the card back. It is the strip of a form (`ui/SectionStrip.tsx`, `pinned`) with one item, not a new bar. A short conversation never pins it. |
 | Back is always there | A browser's Back walks the app's history, and every screen's steps are entries of it ([What a screen made belongs to its history entry](app.md#getting-around)). A Farcaster client's frame has no browser's Back: the app asks the client for its own button (`sdk.back`) while there is a step to go back to, and it takes the tab one entry back. |
-| One component for one function | The owner's rule: an existing component is extended, never given a sibling. Every role below names the one component that carries it, and [the duplicates](#duplicates-to-merge) are listed to be merged. |
+| One component for one function | The owner's rule: an existing component is extended, never given a sibling. Every role below names the one component that carries it, and [the duplicates](#duplicates-merged) are merged. |
 
 ## Type and space
 
@@ -76,18 +76,20 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 
 Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip, the word and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Only Handy stays off the page there.
 
-## Duplicates to merge
+## Duplicates merged
 
-Places where one function has two components today. None is merged on this branch.
+Places where one function had two components, and what each became on this branch.
 
-| Function | Today | Merge into |
+| Function | Was | Now |
 |---|---|---|
-| A section of a screen | `Section` in `ui/Sectioned.tsx`, and separate ones in `screens/my/parts.tsx`, `screens/care/index.tsx` and `shell/PersonSheet.tsx` | `ui/Sectioned.tsx`'s `Section`, with a plain form for a screen that is not a form |
-| A disclosure | `ui/Disclose.tsx` (the lens's evidence) and `Opens` in `screens/raise/parts.tsx` (controls folded away), both drawn with `.ah-disclose` | `Disclose`, with a calm form for controls |
-| The one ink action | `ui/ActButton.tsx`, and a bare button with `.ah-act` in `ui/CopyRow.tsx` and `screens/without-us` | `ActButton` |
-| A conversation's frame | `Thread` in `screens/my/Answer.tsx` (the asker's side) and `AnswerThread` in `screens/give/Thread.tsx` (the helper's): each builds the lines and the field round `ui/Chat.tsx` | one conversation in `ui/`, fed by either side's messages |
-| A tick | `ui/Tick.tsx` for a message's mark and a step that is done, and a text "✓" on /check, the passport, `ui/RouteProofs.tsx`, `ui/ShakeBack.tsx` and `ui/GiveBack.tsx` | `Tick` |
-| A line in the human voice | `Line` in `screens/my/parts.tsx`, a paragraph with `.ah-label` everywhere else | the paragraph, or `Line` lifted into `ui/` and used everywhere |
+| A screen's heading | an `h1` written by hand with its classes on a score of screens, `Title` in `screens/my/parts.tsx` | `ui/Title.tsx` |
+| A section of a screen | `Section` in `ui/Sectioned.tsx`, and separate ones in `screens/my/parts.tsx`, `screens/care/index.tsx` and `shell/PersonSheet.tsx`, each with its own heading | `ui/Sectioned.tsx`'s `Section`, with a hairline over it (`rule`), a line under its heading (`lead`) or an h3 inside a sheet, and one look for its heading |
+| A disclosure | `ui/Disclose.tsx` (the lens's evidence) and `Opens` in `screens/raise/parts.tsx` (controls folded away) | `Disclose`, `controls` for what stands folded in the calm view |
+| The one ink action | `ui/ActButton.tsx`, and a bare button or link with `.ah-act` in `ui/CopyRow.tsx` and `screens/without-us` | `ActButton`, a link with `href` |
+| A tick | a message's own tick, a text "✓" in a step that is done, on /check, the passport, `ui/RouteProofs.tsx`, `ui/ShakeBack.tsx` and `ui/GiveBack.tsx`, and "✗"/"✕" beside them | `ui/Tick.tsx`, a cross with `fail` |
+| A line in the human voice | `Line` in `screens/my/parts.tsx`, a paragraph with `.ah-label` everywhere else | the paragraph |
+
+Kept apart, and why: the asker's conversation (`Thread` in `screens/my/Answer.tsx`) and the helper's (`AnswerThread` in `screens/give/Thread.tsx`) are drawn by the same `ui/Chat.tsx` and `ChatBox`. What differs is where each reads its messages (the asker's sealed inbox and outbox, the helper's chat key) and what follows a reply (a receipt for the helper, the held gist for the asker): data, not drawing. `Section`s of the local workbench (`gallery/`, `screens/dev-wallet/`) stay their own: no person sees them.
 
 ## What the audit found
 
