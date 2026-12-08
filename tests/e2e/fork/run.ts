@@ -274,8 +274,9 @@ async function previews(configFile: string, dist: string): Promise<void> {
     described: unlisted.before,
     numbered: path,
     public: open.before,
-    hidden: `/${CHAIN_ID}/${hidden.handId}`,
-    unknown: `/${CHAIN_ID}/999999999`,
+    // A Hand's path leaves out the site's own chain (apps/web/src/chain/paths.ts).
+    hidden: `/${hidden.handId}`,
+    unknown: "/999999999",
     changed: `${path}?d=${toText(changed)}`,
     otherChain: `/8453/${unlisted.handId}`,
     huge: `${path}?d=${"A".repeat(16_000)}`,
@@ -294,7 +295,8 @@ async function previews(configFile: string, dist: string): Promise<void> {
   expectThat(titleOf("described") === isolate(title), "the described address shows the title", titleOf("described"));
   expectThat(/^Reward \$5 · open until \d{1,2}\u00a0[A-Z][a-z]{2}\.$/.test(descriptionOf("described")), "the described address shows the terms", descriptionOf("described"));
   expectThat(!by.described!.text!.includes("Hidden from robots"), "an unlisted Hand's details stay hidden", "");
-  expectThat(unescape(metaOf(by.described!.text!, "og:image")) === `${ORIGIN}${card}`, "og:image names the card", metaOf(by.described!.text!, "og:image"));
+  // The function names the configured site (VIEW_SITE, which function-entry.ts always gives), not the request's.
+  expectThat(unescape(metaOf(by.described!.text!, "og:image")) === `${SITE}${card}`, "og:image names the card on the configured site", metaOf(by.described!.text!, "og:image"));
   expectThat(by.described!.headers["cache-control"] === "no-cache" && by.described!.headers["content-type"] === "text/html; charset=utf-8", "a page is no-cache HTML", by.described!.headers);
   expectThat(titleOf("numbered") === "Someone raised a hand." && descriptionOf("numbered").startsWith("Reward $5 · "), "a numbered address shows the terms only", [titleOf("numbered"), descriptionOf("numbered")]);
   expectThat(titleOf("public") === isolate("Fork check: who can fix a 1978 Vespa?") && descriptionOf("public").includes(isolate("It stalls at idle.")), "a public Hand shows its details", descriptionOf("public"));
@@ -302,9 +304,13 @@ async function previews(configFile: string, dist: string): Promise<void> {
   for (const name of ["unknown", "changed", "otherChain", "huge"]) {
     expectThat(titleOf(name) === "Someone raised a hand." && descriptionOf(name) === "Open to see.", `${name} gives the generic card`, [titleOf(name), descriptionOf(name)]);
   }
+  // index.html as built carries the site's own card since 2026-12-04 (apps/view/src/tags.ts
+  // withSiteCard), and the function replaces it: both are compared without their card's tags.
+  const bare = (html: string) =>
+    html.replace(/\s*<meta\s+(?:property="(?:og|twitter):[^"]*"|name="(?:twitter:[^"]*|fc:[^"]*|description)")[^>]*>/gi, "").replace(/<title>[\s\S]*?<\/title>/, "<title>aHand</title>");
   for (const name of ["described", "numbered", "public", "hidden", "unknown", "changed"]) {
-    const untagged = by[name]!.text!.replace(/ {4}<meta (?:property|name)="[^"]*" content="[^"]*" \/>(?:\n {4}<meta (?:property|name)="[^"]*" content="[^"]*" \/>)*\n {2}(?=<\/head>)/, "").replace(/<title>[\s\S]*?<\/title>/, "<title>aHand</title>");
-    expectThat(untagged === index, `${name} is index.html as built apart from the tags`, untagged.slice(0, 200));
+    const untagged = bare(by[name]!.text!);
+    expectThat(untagged === bare(index), `${name} is index.html as built apart from the tags`, untagged.slice(0, 200));
   }
   for (const name of ["card", "cardDark", "generic"]) {
     const png = by[name]!.png;

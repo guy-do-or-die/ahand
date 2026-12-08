@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { allowClipboard, WEBKIT } from "../lib/clipboard";
+import { readStand } from "../lib/stand";
 
 /**
  * The design system's gallery (apps/web/gallery.html), served by Vite or by a built stand:
@@ -42,7 +43,18 @@ const THEMES = ["light", "dark"] as const;
 const PAPER = { light: "rgb(250, 250, 247)", dark: "rgb(16, 16, 20)" } as const;
 
 const ZERO = "0x0000000000000000000000000000000000000000";
-const EXAMPLE_CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
+/**
+ * The Core the gallery's fields refuse as a payee: the build's own (gallery/fixtures.ts reads the
+ * configuration's canonical Core), the stand's when one serves the page, else the Core this tree
+ * builds, as a Vite build of the gallery names it.
+ */
+const EXAMPLE_CORE = (() => {
+  try {
+    return readStand().core;
+  } catch {
+    return "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7";
+  }
+})();
 const ASKER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const SOMEONE_ELSE = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65";
 
