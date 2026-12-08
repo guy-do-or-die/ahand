@@ -35,12 +35,15 @@ const RAISED = getAbiItem({ abi: CORE_ABI, name: "Raised" }) as AbiEvent;
 export async function readSignals(client: PublicClient, signals: Address, core: Address, account: Address, fromBlock: bigint, facts: boolean): Promise<SignalsRead> {
   const counts = (await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "balanceOfBatch", args: [SIGNAL_ROWS.map(() => account), SIGNAL_ROWS.map((row) => row.id)] })) as bigint[];
   if (!facts || (counts[3] ?? 0n) === 0n) return { counts };
-  const head = await client.getBlockNumber();
-  const logs = await readLogWindows(client, { fromBlock, toBlock: head }, (from, to) => client.getLogs({ address: core, event: RAISED, args: { raiser: account }, fromBlock: from, toBlock: to, strict: true } as never) as unknown as Promise<{ args: { handId: bigint } }[]>);
+  const head = await client.getBlock();
+  // Never scan from block 0 on a live chain when deployBlock was not configured.
+  if (fromBlock <= 0n && head.number > 10_000n) return { counts };
+  const now = Number(head.timestamp);
+  const logs = await readLogWindows(client, { fromBlock, toBlock: head.number }, (from, to) => client.getLogs({ address: core, event: RAISED, args: { raiser: account }, fromBlock: from, toBlock: to, strict: true } as never) as unknown as Promise<{ args: { handId: bigint } }[]>);
   const states = await Promise.all(
     logs.map(async (log) => {
       const read = await readHand(client, core, log.args.handId);
-      return read.stateAt(Number((await client.getBlock()).timestamp));
+      return read.stateAt(now);
     }),
   );
   return { counts, facts: { raised: logs.length, thanked: states.filter((state) => state === "thanked").length, returned: states.filter((state) => state === "refunded").length } };
