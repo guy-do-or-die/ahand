@@ -59,9 +59,13 @@ function clamp(spot: Spot): Spot {
   return { x: Math.min(Math.max(spot.x, 4), innerWidth - SIZE - 4), y: Math.min(Math.max(spot.y, 4), innerHeight - SIZE - 4) };
 }
 
-/** Right of the bottom, above where a screen keeps its own buttons. */
+/**
+ * Where Handy rests until someone moves it: at the right edge, a little above the middle, where a
+ * screen keeps neither its heading nor its one action (docs/phone.md). Low on the screen it stood
+ * on "I can help" and "Send my answer"; high, on a section's heading.
+ */
 function home(): Spot {
-  return clamp({ x: innerWidth - SIZE - 16, y: innerHeight - SIZE - 120 });
+  return clamp({ x: innerWidth - SIZE - 16, y: Math.round(innerHeight * 0.4) });
 }
 
 /**
@@ -124,7 +128,9 @@ function HandyFigure({ path }: { path: string }) {
   const saved = useMemo(readSaved, []);
   const place = (): Spot => (saved && !(saved.fx === 0 && saved.fy === 0) ? clamp({ x: saved.fx * innerWidth, y: saved.fy * innerHeight }) : home());
   const [spot, setSpot] = useState<Spot>(place);
-  const [hidden, setHidden] = useState(saved?.hidden ?? false);
+  // Until someone has brought it out, only its eyes peek from the edge: it waits to be asked and
+  // stands over nothing a screen needs. Once brought out or tucked away, that choice is kept.
+  const [hidden, setHidden] = useState(saved?.hidden ?? true);
   const [open, setOpen] = useState(false);
   const [large, setLarge] = useState(false);
   const [carried, setCarried] = useState(false);
@@ -305,9 +311,11 @@ function HandyFigure({ path }: { path: string }) {
     setHidden(true);
     writeSaved(spot, true);
   }
+  // The eyes are asked: Handy steps out and its chat opens at once, so help is one press away.
   function show() {
     setHidden(false);
     writeSaved(spot, false);
+    openChat(true);
   }
 
   if (hidden) {
