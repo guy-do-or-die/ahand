@@ -54,6 +54,9 @@ export function miniAppImage(image: string): string {
 /** The app's name as a Farcaster client shows it over the launched page (32 characters at most). */
 export const MINIAPP_NAME = "aHand";
 
+/** The lockup on the app's paper, 200×200 (apps/web/public/splash.png): the client's splash while the page loads. */
+export const MINIAPP_SPLASH_IMAGE = "/splash.png";
+
 /** The app's paper (apps/web/src/design/tokens.css), behind the client's splash while the page loads. */
 export const MINIAPP_SPLASH = "#FAFAF7";
 
@@ -67,7 +70,7 @@ export function miniAppEmbed(card: Card, type: "launch_miniapp" | "launch_frame"
   return JSON.stringify({
     version: "1",
     imageUrl: miniAppImage(card.image),
-    button: { title: card.button, action: { type, name: MINIAPP_NAME, splashBackgroundColor: MINIAPP_SPLASH } },
+    button: { title: card.button, action: { type, name: MINIAPP_NAME, splashImageUrl: `${new URL(card.url).origin}${MINIAPP_SPLASH_IMAGE}`, splashBackgroundColor: MINIAPP_SPLASH } },
   });
 }
 

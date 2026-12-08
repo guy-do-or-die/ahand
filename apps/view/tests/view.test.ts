@@ -233,7 +233,7 @@ describe("the card image", () => {
     expect(embed.version).toBe("1");
     expect(embed.imageUrl).toBe(`${unescape(metaOf(page.text, "og:image")!)}&ar=3x2`);
     expect(embed.button.title).toBe("Open");
-    expect(embed.button.action).toMatchObject({ type: "launch_miniapp", name: "aHand" });
+    expect(embed.button.action).toMatchObject({ type: "launch_miniapp", name: "aHand", splashImageUrl: `${new URL(unescape(metaOf(page.text, "og:url"))!).origin}/splash.png` });
     // No url: the client opens the cast's own address, the part after # included.
     expect(embed.button.action.url).toBeUndefined();
     const frame = JSON.parse(unescape(metaOf(page.text, "fc:frame"))!) as { button: { action: { type: string } } };
