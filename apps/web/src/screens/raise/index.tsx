@@ -35,7 +35,7 @@ import {
   type Up,
 } from "./flow";
 import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TITLE, shakesAt, previewDayApart, weigh } from "./link";
-import { MODE_WORD, Opens, Poster, Unfurl, Visibility } from "./parts";
+import { MODE_WORD, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
@@ -733,7 +733,7 @@ export default function RaiseScreen() {
             <span className="ah-meta ah-meta--exact break-all">{t("raise.reward.lens.token", { address: TOKEN.address, decimals: String(decimals) })}</span>
           </Disclose>
             {/* How the reward may be split: a setting of the reward, so it stands with it, folded. */}
-          <Opens label={t("raise.fine.label")} summary={`${t("raise.fine.calm", { pct: percent(minClaimBps, lang) })}${lens ? ` · ${payoutGasK}` : ""}`} testId={TID.raise.fineTune}>
+          <Disclose controls label={t("raise.fine.label")} summary={`${t("raise.fine.calm", { pct: percent(minClaimBps, lang) })}${lens ? ` · ${payoutGasK}` : ""}`} testId={TID.raise.fineTune}>
             <div className="flex flex-col gap-2" data-testid={TID.raise.minClaim} data-value={minClaimBps}>
               <span className="ah-field__label">{t("raise.fine.minClaim", { pct: percent(minClaimBps, lang) })}</span>
               <ChipRow
@@ -761,7 +761,7 @@ export default function RaiseScreen() {
             </div>
             <span className="ah-meta ah-meta--exact">{t("raise.fine.lens.terms", { bps: String(minClaimBps), k: String(payoutGasK) })}</span>
             </Proof>
-          </Opens>
+          </Disclose>
         </Section>
 
         {/* 3. How many days it stays open: a ready number, or any date in the system's own date field.

@@ -9,24 +9,36 @@ export interface DiscloseProps {
   label: string;
   /** A short fact beside the label, shown while closed and open. */
   summary?: string;
-  /** The evidence: exact values in mono, a command. */
+  /** The evidence: exact values in mono, a command. Or, with `controls`, the controls folded away. */
   children: ReactNode;
   className?: string;
+  /**
+   * Controls folded away rather than evidence (the split's fine-tune on /raise): they stand in the
+   * calm view too, under the same toggle, on a panel of their own tone, laid out as a form is.
+   */
+  controls?: boolean;
+  testId?: string;
 }
 
 /**
- * A plain sentence first, the evidence behind it. A Disclose is proof, so it stands only under
- * the lens and on a page that is itself the proof (the passport, `ProofPage`); in the calm view
- * the sentence above it is all there is. It is always drawn closed and opens when pressed, one at
- * a time on a page (ui/open-one.ts): the lens shows where the evidence is, it does not unfold it.
+ * The one disclosure: a toggle with a dotted underline, and what it opens right under it.
+ *
+ * Evidence (the default): a plain sentence first, the evidence behind it. It is proof, so it stands
+ * only under the lens and on a page that is itself the proof (the passport, `ProofPage`); in the
+ * calm view the sentence above it is all there is. It is always drawn closed and opens when
+ * pressed, one at a time on a page (ui/open-one.ts): the lens shows where the evidence is, it does
+ * not unfold it.
+ *
+ * Controls (`controls`): a setting most people leave as it is, folded under its toggle with what
+ * it is set to beside it, in both views.
  */
-export function Disclose({ label, summary, children, className }: DiscloseProps) {
+export function Disclose({ label, summary, children, className, controls = false, testId }: DiscloseProps) {
   const shown = useShown();
   const { id, open, toggle } = useOpenOne();
-  if (!shown) return null;
+  if (!shown && !controls) return null;
   return (
-    <div className={clsx("flex flex-col items-start", className)}>
-      <button type="button" className="ah-disclose" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
+    <div className={clsx("flex flex-col", controls ? "items-stretch gap-3" : "items-start", className)}>
+      <button type="button" className={clsx("ah-disclose", controls && "self-start")} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle} data-testid={testId}>
         <span className="ah-disclose__toggle">{label}</span>
         {summary ? <span className="ah-disclose__summary">{summary}</span> : null}
         <span aria-hidden="true" className="ah-disclose__caret">
@@ -34,7 +46,7 @@ export function Disclose({ label, summary, children, className }: DiscloseProps)
         </span>
       </button>
       {open ? (
-        <div id={id} className="ah-evidence ah-evidence--wide">
+        <div id={id} className={controls ? "ah-panel flex flex-col gap-4" : "ah-evidence ah-evidence--wide"}>
           {children}
         </div>
       ) : null}

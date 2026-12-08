@@ -314,22 +314,3 @@ const MARKS = { light: "/ahand-mark-light.svg", dark: "/ahand-mark-dark.svg" };
 /** The site's own name: the title of index.html, all a preview shows where no server writes one. */
 const SITE_NAME = "aHand";
 
-/** A disclosure for controls: the kit's dotted toggle, its content in the page's own voice. */
-export function Opens({ label, summary, children, testId }: { label: string; summary?: string; children: ReactNode; testId?: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <div className="flex flex-col items-stretch gap-3">
-      <button type="button" className="ah-disclose self-start" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} data-testid={testId}>
-        <span className="ah-disclose__toggle">{label}</span>
-        {summary ? <span className="ah-disclose__summary">{summary}</span> : null}
-        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
-      {open ? (
-        <div id={id} className="ah-panel flex flex-col gap-4">
-          {children}
-        </div>
-      ) : null}
-    </div>
-  );
-}
