@@ -304,11 +304,18 @@ export async function addMoneyByCard(asset: string, amount = "20"): Promise<AddM
   }
 }
 
-/** Asks the connected wallet to move to the build's chain. */
+/** How long a wallet has to move to the build's chain (its own window included) before the action stops on "wrong network". */
+export const SWITCH_WAIT_MS = 30_000;
+
+/**
+ * Asks the connected wallet to move to the build's chain. A wallet that never answers (a Farcaster
+ * phone app's, seen 2026-12-08) is taken as one that cannot, after `SWITCH_WAIT_MS`.
+ */
 export async function switchToAppChain(): Promise<boolean> {
   const config = await start();
   try {
-    await switchChain(config, { chainId: app.chain.id });
+    const silent = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the wallet did not answer")), SWITCH_WAIT_MS));
+    await Promise.race([switchChain(config, { chainId: app.chain.id }), silent]);
     return true;
   } catch {
     return false;
