@@ -250,7 +250,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
   const objectionSaid = objection === "yes" && oneTime ? "oneTime" : objection;
   const busy = phase.kind === "busy";
-  const canSwipe = payeeChoice !== undefined && state === "open" && !busy;
+  // An answer is its first line: with none there is nothing to send, as a Hand with no title is not raised.
+  const hasWords = wordsOf(text) !== "";
+  const canSwipe = hasWords && payeeChoice !== undefined && state === "open" && !busy;
 
   async function send() {
     if (!payeeChoice || !canSwipe) return;
@@ -433,8 +435,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const atRaiser = raiserShakes(opened.hand.raiser, opened.signedShakes);
 
   const typedCount = Array.from(text).length;
-  // Why the swipe is off, said at the swipe: the money has no place to land yet.
-  const waitingFor = payeeChoice ? undefined : payeeWords.pick;
+  // Why the swipe is off, said at the swipe, one reason at a time: nothing written yet, or the money has no place to land yet.
+  const payeeWaiting = payeeChoice ? undefined : payeeWords.pick;
+  const waitingFor = !hasWords ? t("give.swipe.needWords") : payeeWaiting;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
   // being answered, then the swipe with what it is doing above it and why it is off under it.
@@ -585,7 +588,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               already: what they stand to get, under their words, and where it lands, above. */}
           <Disclose label={t("give.agree.title")}>
             <div className="w-full" data-testid={TID.give.agree}>
-              {decimals !== undefined ? <AgreeCard opened={opened} payeeChoice={payeeChoice} waitingFor={waitingFor} claim={claim} decimals={decimals} listed={listed} noReward={noReward} lang={lang} /> : null}
+              {decimals !== undefined ? <AgreeCard opened={opened} payeeChoice={payeeChoice} waitingFor={payeeWaiting} claim={claim} decimals={decimals} listed={listed} noReward={noReward} lang={lang} /> : null}
             </div>
           </Disclose>
         </Section>

@@ -52,6 +52,7 @@ const ru: Record<keyof typeof en, string> = {
 
   "give.swipe": "Отправить ответ",
   "give.swipe.busy": "Проверяем…",
+  "give.swipe.needWords": "Сначала напишите ответ.",
   "give.working": "Отправляем ваш ответ",
 
   "give.check.confirm": "Подтверждаем ваш ответ",

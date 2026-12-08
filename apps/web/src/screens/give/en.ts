@@ -52,6 +52,7 @@ const en = {
 
   "give.swipe": "Send my answer",
   "give.swipe.busy": "Checking…",
+  "give.swipe.needWords": "Write your answer first.",
   "give.working": "Sending your answer",
 
   "give.check.confirm": "Confirming your answer",
