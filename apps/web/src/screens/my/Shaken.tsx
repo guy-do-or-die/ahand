@@ -7,7 +7,7 @@ import { TID } from "../../testids";
 import { useShaken } from "./hooks";
 import { StateLine } from "./List";
 import { TipsLine } from "./tips";
-import { Line, Title } from "./parts";
+import { Title } from "./parts";
 
 /** /my/shaken: the Hands this device passed on, each with its place on the route and where the Hand stands now. */
 export default function MyShaken() {
@@ -22,7 +22,7 @@ export default function MyShaken() {
           ))}
         </ul>
       ) : (
-        <Line>{shaken.status === "loading" ? t("common.loading") : t("my.shaken.empty")}</Line>
+        <p className="ah-label m-0">{shaken.status === "loading" ? t("common.loading") : t("my.shaken.empty")}</p>
       )}
     </div>
   );

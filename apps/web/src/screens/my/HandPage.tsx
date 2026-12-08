@@ -25,7 +25,7 @@ import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
 import { hasBook, replyNamed, type HandSecrets } from "./session";
 import { raiseSettled } from "../give/receipt";
-import { Line, Section, Title, UnlockBar, useOpensItself } from "./parts";
+import { Section, Title, UnlockBar, useOpensItself } from "./parts";
 
 type Shown =
   | { status: "idle" | "building" }
@@ -97,7 +97,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           <div className="flex flex-col gap-2">
             <Title>{record.title}</Title>
             {record.content ? <p className="m-0 text-[length:var(--fs-body-lg)]">{record.content}</p> : null}
-            <Line dim>{words === "mismatch" ? t("my.hand.wordsMismatch") : t(sight === "other" ? "my.hand.keptWords.only" : "my.hand.keptWords")}</Line>
+            <p className="ah-label ah-label--dim m-0">{words === "mismatch" ? t("my.hand.wordsMismatch") : t(sight === "other" ? "my.hand.keptWords.only" : "my.hand.keptWords")}</p>
           </div>
         ) : null}
         {!record?.title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
@@ -120,7 +120,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             />
           </div>
         ) : (
-          <Line>{read.error ? t("common.time.offline") : t("common.loading")}</Line>
+          <p className="ah-label m-0">{read.error ? t("common.time.offline") : t("common.loading")}</p>
         )}
         {/* Past its end and still open: the reward goes back only when someone sends it, so the button is here as on the Hand's own page.
             The refund is sent on the app's own chain, so only a Hand on that chain gets it here. */}
@@ -155,7 +155,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       {stored.status === "ok" && !record ? (
         <div className="flex flex-col gap-2">
           <p className="m-0 font-semibold">{t("my.hand.notHere")}</p>
-          <Line dim>{t("my.hand.notHereWhy")}</Line>
+          <p className="ah-label ah-label--dim m-0">{t("my.hand.notHereWhy")}</p>
         </div>
       ) : null}
 
@@ -164,11 +164,11 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         <Section title={t("my.answers.title")} testId={TID.my.answers} state={sight}>
           {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => {
             const said = (
-              <Line key={line.id} dim={line.id === "my.answers.listening"}>
+              <p className={line.id === "my.answers.listening" ? "ah-label ah-label--dim m-0" : "ah-label m-0"} key={line.id}>
                 {t(line.id, line.values)}
                 {/* How many relays carry the answers is the lens's, added after the same sentence. */}
                 {line.id === "my.answers.listening" ? <Proof> {t("my.answers.relays", line.values)}</Proof> : null}
-              </Line>
+              </p>
             );
             // Once an answer stands under it, that the page still listens is not news: it is said while there is none (docs/phone.md).
             return line.id === "my.answers.listening" && answers.length > 0 ? null : said;
@@ -326,7 +326,7 @@ function ShowLink({
               <span className="ah-label ah-label--dim">{t("my.link.keyOk")}</span>
             </div>
           </Proof>
-          {shown.words === "mismatch" ? <Line dim>{t("my.hand.wordsMismatch")}</Line> : null}
+          {shown.words === "mismatch" ? <p className="ah-label ah-label--dim m-0">{t("my.hand.wordsMismatch")}</p> : null}
         </div>
       ) : null}
     </div>

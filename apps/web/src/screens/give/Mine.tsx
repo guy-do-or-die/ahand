@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
 import { handPath } from "../../chain/paths";
-import { Line, Section, Title } from "../my/parts";
+import { Section, Title } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
@@ -37,7 +37,7 @@ export function MyGiven() {
       {rows.length > 0 ? (
         <ul className="ah-hand-rows">{rows.map(({ row }) => row)}</ul>
       ) : (
-        <Line>{loaded && given.loaded ? t("my.mine.empty") : t("common.loading")}</Line>
+        <p className="ah-label m-0">{loaded && given.loaded ? t("my.mine.empty") : t("common.loading")}</p>
       )}
     </div>
   );
@@ -120,11 +120,11 @@ function GivenPage({ record }: { record: GivenRecord }) {
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
-        {record.words ? <p className="ah-note m-0 whitespace-pre-wrap">{record.words}</p> : <Line dim>{t("my.mine.noWords")}</Line>}
+        {record.words ? <p className="ah-note m-0 whitespace-pre-wrap">{record.words}</p> : <p className="ah-label ah-label--dim m-0">{t("my.mine.noWords")}</p>}
       </div>
       <SaltLine salt={record.answerSalt} />
       <div className="flex flex-col gap-3">
-        <Line>{t("give.fallback")}</Line>
+        <p className="ah-label m-0">{t("give.fallback")}</p>
         <LinkOut address={record.giveLink} line={<Proof>{t("give.answer.label")}</Proof>} />
       </div>
       <Rows label={t("my.mine.one")}>
@@ -154,7 +154,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
     return (
       <div className="flex flex-col gap-4">
         <Title>{t("my.mine.one")}</Title>
-        <Line>{loaded && given.loaded ? t("my.mine.notHere") : t("common.loading")}</Line>
+        <p className="ah-label m-0">{loaded && given.loaded ? t("my.mine.notHere") : t("common.loading")}</p>
         {loaded && given.loaded ? (
           <Rows label={t("my.mine.one")}>
             <Row href="/my/given" label={t("my.mine.title")} />
@@ -175,7 +175,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
-        {envelope.text ? null : <Line dim>{t("my.mine.noWords")}</Line>}
+        {envelope.text ? null : <p className="ah-label ah-label--dim m-0">{t("my.mine.noWords")}</p>}
       </div>
 
       {entry.answerSalt ? <SaltLine salt={entry.answerSalt} /> : null}
@@ -184,7 +184,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
           Only an answer that has not got through says so here, with the way to try again. */}
       {delivery === "delivered" ? null : (
         <div className="flex flex-wrap items-center gap-3">
-          <Line>{t("my.mine.waiting")}</Line>
+          <p className="ah-label m-0">{t("my.mine.waiting")}</p>
           <QuietButton compact variant="text" onClick={() => void retryNow()}>
             {t("give.retry")}
           </QuietButton>
@@ -192,7 +192,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
       )}
       {delivery === "fallback" ? (
         <div className="flex flex-col gap-3">
-          <Line>{t("give.fallback")}</Line>
+          <p className="ah-label m-0">{t("give.fallback")}</p>
           {link}
         </div>
       ) : (

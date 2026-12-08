@@ -25,15 +25,6 @@ export function Section({ title, children, testId, state }: { title: string; chi
 /** The heading every screen of this pair carries: the app's one screen heading (ui/Title.tsx). */
 export { Title } from "../../ui";
 
-/** A small statement in the human voice. */
-export function Line({ children, testId, dim }: { children: ReactNode; testId?: string; dim?: boolean }) {
-  return (
-    <p className={dim ? "ah-label ah-label--dim m-0" : "ah-label m-0"} data-testid={testId}>
-      {children}
-    </p>
-  );
-}
-
 /** The build's chain and Core the keys confirmation is bound to. */
 export function keysPlace(): { chainId: number; core: Address } | undefined {
   const core = config.cores.canonical ?? config.cores.trusted.find((entry) => entry.chainId === config.chain.id)?.core;
@@ -117,7 +108,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       </p>
     );
   }
-  if (!account) return <Line>{t("my.unlock.logIn")}</Line>;
+  if (!account) return <p className="ah-label m-0">{t("my.unlock.logIn")}</p>;
   if (unlocked) {
     // An account whose confirmation gives no master may take keys of its own: a passkey of this site.
     const keyless = !unlocked.master && !unlocked.changed;
@@ -125,10 +116,10 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
       <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
         <Proof>
-          <Line>{t("my.unlock.done")}</Line>
-          {unlocked.own ? <Line dim>{t("my.unlock.own")}</Line> : null}
+          <p className="ah-label m-0">{t("my.unlock.done")}</p>
+          {unlocked.own ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.own")}</p> : null}
         </Proof>
-        {unlocked.notKey ? <Line dim>{t("my.unlock.notKey")}</Line> : unlocked.changed ? <Line dim>{t("my.unlock.changed")}</Line> : !unlocked.repeats && !unlocked.master ? <Line dim>{t("my.unlock.differs")}</Line> : null}
+        {unlocked.notKey ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.notKey")}</p> : unlocked.changed ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.changed")}</p> : !unlocked.repeats && !unlocked.master ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.differs")}</p> : null}
         {(keyless && passkeysHere()) || madeNow ? <OwnPasskey account={account} made={madeNow} onMade={() => setMadeNow(true)} /> : null}
       </div>
     );
@@ -146,7 +137,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       <QuietButton data-testid={TID.my.unlock} data-value="locked" disabled={asking} onClick={() => void press()} className="self-start">
         {asking ? t("my.unlock.asking") : t("my.unlock")}
       </QuietButton>
-      <Line dim>{t("my.unlock.why")}</Line>
+      <p className="ah-label ah-label--dim m-0">{t("my.unlock.why")}</p>
       {problem ? (
         <p className="ah-label m-0" role="status">
           {problem}
@@ -200,7 +191,7 @@ function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean
             <QuietButton data-testid={TID.my.ownSpare} onClick={() => saveKeyFile(account, line)} className="self-start">
               {t("my.own.spare")}
             </QuietButton>
-            <Line dim>{t("my.own.spareWhy")}</Line>
+            <p className="ah-label ah-label--dim m-0">{t("my.own.spareWhy")}</p>
           </>
         ) : null}
       </div>
@@ -223,7 +214,7 @@ function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean
           {t("my.own.have")}
         </QuietButton>
       </div>
-      <Line dim>{t("my.own.why")}</Line>
+      <p className="ah-label ah-label--dim m-0">{t("my.own.why")}</p>
       {state !== "idle" && state !== "asking" ? (
         <p className="ah-label m-0" role="status" data-testid={TID.my.ownState} data-value={state}>
           {ownProblem(state)}

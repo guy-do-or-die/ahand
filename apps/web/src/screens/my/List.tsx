@@ -18,7 +18,7 @@ import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
 import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
-import { Line, Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpensItself } from "./parts";
+import { Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
 import { handPath } from "../../chain/paths";
 
@@ -51,7 +51,7 @@ export default function MyList() {
           ))}
         </ul>
       ) : hands.status === "loading" ? (
-        <Line>{t("common.loading")}</Line>
+        <p className="ah-label m-0">{t("common.loading")}</p>
       ) : (
         <div className="flex flex-col items-start gap-3" data-testid={TID.my.empty}>
           <p className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold tracking-[-0.02em]">{t("my.empty")}</p>
@@ -61,14 +61,14 @@ export default function MyList() {
         </div>
       )}
       {others > 0 ? (
-        <Line testId={TID.my.others} dim>
+        <p className="ah-label ah-label--dim m-0" data-testid={TID.my.others}>
           {t("my.others", { n: others })}
-        </Line>
+        </p>
       ) : null}
       {some ? (
-        <Line testId={TID.my.deviceOnly} dim>
+        <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly}>
           {t("my.deviceOnly")}
-        </Line>
+        </p>
       ) : null}
 
       {lens ? (
@@ -189,7 +189,7 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
           <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </a>
-      {!record.title ? <Line dim>{t("my.addedWhy")}</Line> : null}
+      {!record.title ? <p className="ah-label ah-label--dim m-0">{t("my.addedWhy")}</p> : null}
     </li>
   );
 }
@@ -318,7 +318,7 @@ function KeyFile({ account }: { account: Address | undefined }) {
           <QuietButton data-testid={TID.my.fileSave} onClick={() => save(line)} className="self-start">
             {t("my.lens.fileSave")}
           </QuietButton>
-          <Line dim>{t("my.lens.fileWhy")}</Line>
+          <p className="ah-label ah-label--dim m-0">{t("my.lens.fileWhy")}</p>
         </>
       ) : null}
       {!line && session && !session.master ? (
@@ -326,7 +326,7 @@ function KeyFile({ account }: { account: Address | undefined }) {
           <QuietButton data-testid={TID.my.fileMake} onClick={() => void make()} className="self-start">
             {t("my.lens.fileMake")}
           </QuietButton>
-          <Line dim>{t("my.lens.fileMakeWhy")}</Line>
+          <p className="ah-label ah-label--dim m-0">{t("my.lens.fileMakeWhy")}</p>
         </>
       ) : null}
       {!session?.master ? (
@@ -335,7 +335,7 @@ function KeyFile({ account }: { account: Address | undefined }) {
           <input type="file" accept=".txt,text/plain" data-testid={TID.my.fileOpen} onChange={(event) => void open(event.target.files?.[0])} />
         </label>
       ) : null}
-      {state === "opened" ? <Line>{t("my.lens.fileOpened")}</Line> : null}
+      {state === "opened" ? <p className="ah-label m-0">{t("my.lens.fileOpened")}</p> : null}
       {problem ? (
         <p className="ah-label m-0" role="status">
           {problem}
@@ -363,8 +363,8 @@ function DeviceCode({ account }: { account: Address | undefined }) {
   return (
     <div className="flex flex-col gap-2" data-testid={TID.my.deviceCode} data-value={book ?? ""}>
       <p className="ah-meta m-0">{t("my.lens.code")}</p>
-      {book ? <CopyRow value={formatCode(book)} dashed={false} /> : <Line>{t("my.lens.noCode")}</Line>}
-      <Line dim>{t("my.lens.codeWhy")}</Line>
+      {book ? <CopyRow value={formatCode(book)} dashed={false} /> : <p className="ah-label m-0">{t("my.lens.noCode")}</p>}
+      <p className="ah-label ah-label--dim m-0">{t("my.lens.codeWhy")}</p>
     </div>
   );
 }
@@ -453,7 +453,7 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
           {t("my.lens.rebuildGo")}
         </QuietButton>
       </form>
-      {state.status === "searching" ? <Line>{t("my.lens.rebuildSearching", { max: String(MATCH_ROOT_MAX_N) })}</Line> : null}
+      {state.status === "searching" ? <p className="ah-label m-0">{t("my.lens.rebuildSearching", { max: String(MATCH_ROOT_MAX_N) })}</p> : null}
       {state.status === "error" ? (
         <p className="ah-label m-0" role="status" data-testid={TID.my.rebuildError} data-value={state.id}>
           {t(state.id, state.values)}
@@ -464,8 +464,8 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
           <p className="m-0 font-semibold">{t("my.lens.rebuildDone", { id: state.handId.toString(), n: String(state.n) })}</p>
           <Mark kind="checked" />
           <CopyRow value={state.address} />
-          <Line>{t("my.lens.rebuildWhy")}</Line>
-          {state.kept ? <Line dim>{t("my.lens.rebuildKept")}</Line> : null}
+          <p className="ah-label m-0">{t("my.lens.rebuildWhy")}</p>
+          {state.kept ? <p className="ah-label ah-label--dim m-0">{t("my.lens.rebuildKept")}</p> : null}
           <a href={state.address} className="ah-quiet ah-quiet--compact self-start" data-testid={TID.my.rebuildOpen}>
             {t("my.lens.rebuildOpen")}
           </a>

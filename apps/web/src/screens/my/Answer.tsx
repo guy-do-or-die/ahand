@@ -19,7 +19,7 @@ import { receiptFor } from "../give/receipt";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
-import { Line, Section } from "./parts";
+import { Section } from "./parts";
 
 /**
  * One message that reached this Hand's inbox. An answer only after Core's
@@ -67,8 +67,8 @@ export function AnswerCard(props: {
     return (
       <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
         <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} receiptAt={receiptAt} />
-        <Line dim>{t("my.answers.checking")}</Line>
-        {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
+        <p className="ah-label ah-label--dim m-0">{t("my.answers.checking")}</p>
+        {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
       </article>
     );
   }
@@ -77,8 +77,8 @@ export function AnswerCard(props: {
     // Not judged yet: still asking Core, or the network did not answer (asked again when it does).
     return (
       <article className="ah-answer flex flex-col gap-2" aria-busy={judged ? undefined : "true"}>
-        <Line>{t("my.answers.checking")}</Line>
-        {judged ? <Line dim>{t("common.time.offline")}</Line> : null}
+        <p className="ah-label m-0">{t("my.answers.checking")}</p>
+        {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
       </article>
     );
   }
@@ -121,7 +121,7 @@ export function AnswerCard(props: {
   return (
     <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
-      {read.record.words || read.record.sealed ? null : <Line dim>{t("my.answer.noWords")}</Line>}
+      {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} receiptAt={receiptAt} />
 
       {open ? (
@@ -130,8 +130,8 @@ export function AnswerCard(props: {
             {t("my.answer.thank")}
           </SwipeButton>
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
-          <Line dim>{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { giver: sum(helps), passed: sum(passed) })}</Line>
-          {judged.needsSetup ? <Line dim>{t("my.answer.setup")}</Line> : null}
+          <p className="ah-label ah-label--dim m-0">{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { giver: sum(helps), passed: sum(passed) })}</p>
+          {judged.needsSetup ? <p className="ah-label ah-label--dim m-0">{t("my.answer.setup")}</p> : null}
           {/* Paying an answer that helped in part, and waiting on: quiet, under the one action the card has. */}
           {tippable ? (
             <QuietButton variant="text" className="self-start" data-testid={TID.my.answerTipOpen} onClick={tip}>
@@ -145,10 +145,10 @@ export function AnswerCard(props: {
           <SwipeButton gesture="tip" className="w-full" data-testid={TID.my.answerTip} onClick={tip}>
             {t("my.answer.tip")}
           </SwipeButton>
-          <Line dim>{t("my.answer.tipWhy")}</Line>
+          <p className="ah-label ah-label--dim m-0">{t("my.answer.tipWhy")}</p>
         </div>
       ) : (
-        <Line>{t("my.answer.closed")}</Line>
+        <p className="ah-label m-0">{t("my.answer.closed")}</p>
       )}
 
       {/* The route, Core's verdict and the answer's own figures are proof: the lens's. */}
@@ -286,7 +286,7 @@ function Thread({
           is said in words, with the way to try now; how many relays took the last one is the lens's. */}
       {last && waiting && last.tries > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Line dim>{t("my.mine.waiting")}</Line>
+          <p className="ah-label ah-label--dim m-0">{t("my.mine.waiting")}</p>
           <QuietButton compact variant="text" onClick={() => void retryNow()}>
             {t("give.retry")}
           </QuietButton>
