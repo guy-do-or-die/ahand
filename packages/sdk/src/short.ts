@@ -3,85 +3,76 @@ import { bytesToHex, concat, sha256, stringToBytes, type Hex } from "viem";
 import { LinkError, fromBase64Url, fromText, toDigits, toText } from "./link.js";
 
 /**
- * The short link: a pointer to a whole aHand address kept elsewhere, encrypted.
+ * The short link (v2): an unforgeable pointer to a whole aHand address kept elsewhere, encrypted.
  *
- * After `#` stands one byte of kind (`SHORT_KIND`) and a key K of 16 random bytes: 17 bytes,
- * 23 characters of base64url, or 41 digits for a QR code. Its first half-byte is 2, so a reader
- * of link version 1 refuses it as unsupported instead of reading it wrongly.
+ * The creator generates a fresh ephemeral Nostr keypair (`sign`, `author` = 32-byte x-only pubkey)
+ * and a 16-byte random key `K`. Only the public `author` and `K` travel in the URL; `sign` is
+ * discarded immediately after publishing the blobs, so nobody holding the link or seeing the open
+ * path can ever overwrite or spam-evict the stored blobs on relays.
  *
- * Everything else is derived from K here, with SHA-256 and a label per use (K is uniformly random,
- * so a plain labelled hash is a sound derivation):
+ * Two shapes of the short address:
  *
- *   openKeyOf(K)        16 bytes that may stand before `#` (`/<open key>`): the key of the open
- *                       part, what a preview robot may read. K cannot be learned from it.
- *   blobSecretsOf(k)    two secp256k1 secrets of a 16-byte key: `sign` signs the stored blob,
- *                       `rcpt` is the key it is addressed to. For K they hold the whole address;
- *                       for the open key, the part before `#` only.
+ *   <site>/<author>#<0x21 || K>             43-char base64url author in path (card preview),
+ *                                           17-byte (23-char) fragment
+ *   <site>/h/#<0x21 || author || K>         bare / QR shape: 49-byte (66-char or 118-digit) fragment
  *
- * Where the blobs are kept, and how, is not this package's: `@ahand/deliver` stores them on Nostr
- * relays. What is stored is `restOf` the address: the address without its site, written as is.
- *
- * Two shapes of the short address, by what stands before `#`:
- *
- *   <site>/h/#<K>               that it is a Hand, not which (the one a QR code takes)
- *   <site>/<open key>#<K>       the open part can be read by whoever has the address before `#`:
- *                               a site draws the Hand's card from it, as from `d`
- *
- * The open key is 22 characters of base64url, so it is told apart from the site's pages (none is
- * named with 22 characters) and from a Hand's number by its letters: a K whose open key would be
- * all digits is never made (`newShortKey`).
- *
- * A reader takes the open key in the path only if it is the one K gives: one K cannot be shown
- * under another Hand's card.
+ * Recipient keys are derived solely from the public `author` (for the preview open-part blob)
+ * and `(author, K)` (for the full address blob) via SHA-256 with "aHand.short/2 " labels.
  */
 
-export const SHORT_KIND = 0x20;
+export const SHORT_KIND = 0x21;
 export const SHORT_KEY_BYTES = 16;
-/** Characters of the open key in a path: 16 bytes in base64url. */
-export const OPEN_KEY_CHARS = 22;
+export const SHORT_AUTHOR_BYTES = 32;
+/** Characters of the open key (32-byte x-only Nostr author pubkey) in a path: 32 bytes in base64url. */
+export const OPEN_KEY_CHARS = 43;
 
-const LABEL = "aHand.short/1 ";
+const LABEL = "aHand.short/2 ";
 const ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
-function labelled(label: string, key: Uint8Array): Uint8Array {
-  return sha256(concat([stringToBytes(LABEL + label), key]), "bytes");
+function labelled(label: string, input: Uint8Array): Uint8Array {
+  return sha256(concat([stringToBytes(LABEL + label), input]), "bytes");
 }
 
 function checkKey(key: Uint8Array, what: string): void {
   if (!(key instanceof Uint8Array) || key.length !== SHORT_KEY_BYTES) throw new LinkError("malformed", `${what} is ${SHORT_KEY_BYTES} bytes`);
 }
 
-/** A fresh K, whose open key is not all digits (it would read as a Hand's number). */
+function checkAuthor(author: Uint8Array): void {
+  if (!(author instanceof Uint8Array) || author.length !== SHORT_AUTHOR_BYTES) throw new LinkError("malformed", `a short link's author is ${SHORT_AUTHOR_BYTES} bytes`);
+}
+
+/** A fresh random 16-byte short key K. */
 export function newShortKey(): Uint8Array {
-  for (;;) {
-    const key = globalThis.crypto.getRandomValues(new Uint8Array(SHORT_KEY_BYTES));
-    if (!/^[0-9]+$/.test(toText(openKeyOf(key)))) return key;
-  }
+  return globalThis.crypto.getRandomValues(new Uint8Array(SHORT_KEY_BYTES));
 }
 
-/** The open part's key: what a path carries for a short link with a card. */
-export function openKeyOf(key: Uint8Array): Uint8Array {
-  checkKey(key, "a short link's key");
-  return labelled("open", key).slice(0, SHORT_KEY_BYTES);
-}
-
-/** A secp256k1 secret from a label and a key: the hash, hashed again with a counter in the (never seen) case it is 0 or past the curve's order. */
-function scalar(label: string, key: Uint8Array): Hex {
+/** A secp256k1 secret from a label and input bytes, retrying if 0 or >= curve order. */
+function scalar(label: string, input: Uint8Array): Hex {
   for (let round = 0; ; ++round) {
-    const value = BigInt(bytesToHex(labelled(round === 0 ? label : `${label}/${round}`, key)));
+    const value = BigInt(bytesToHex(labelled(round === 0 ? label : `${label}/${round}`, input)));
     if (value > 0n && value < ORDER) return `0x${value.toString(16).padStart(64, "0")}`;
   }
 }
 
-/** The two secrets a stored blob is signed with and addressed to, for K or for an open key. */
-export function blobSecretsOf(key: Uint8Array): { sign: Hex; rcpt: Hex } {
-  checkKey(key, "a blob's key");
-  return { sign: scalar("sign", key), rcpt: scalar("rcpt", key) };
+/** Reader keys (`author` pubkey + `rcpt` decryption secret) for the open preview blob (`openPartOf`). */
+export function openBlobReader(author: Uint8Array): { author: Hex; rcpt: Hex } {
+  checkAuthor(author);
+  return { author: bytesToHex(author), rcpt: scalar("open-rcpt", author) };
+}
+
+/** Reader keys (`author` pubkey + `rcpt` decryption secret) for the full address blob (`restOf`). */
+export function fullBlobReader(author: Uint8Array, key: Uint8Array): { author: Hex; rcpt: Hex } {
+  checkAuthor(author);
+  checkKey(key, "a short link's key");
+  return { author: bytesToHex(author), rcpt: scalar("full-rcpt", concat([author, key])) };
 }
 
 export interface ShortParts {
   /** Scheme, host and, if the site has one, a path of its own, without a slash at the end. */
   site: string;
+  /** 32-byte x-only Nostr pubkey of the ephemeral author that signed the blobs. */
+  author: Uint8Array;
+  /** 16-byte random key K. */
   key: Uint8Array;
   /** Writes `/<open key>` before `#`, so a site can draw the Hand's card. */
   card?: boolean;
@@ -89,31 +80,38 @@ export interface ShortParts {
   form?: "text" | "digits";
 }
 
-function fragmentOf(key: Uint8Array, form: "text" | "digits" = "text"): string {
-  const bytes = Uint8Array.from([SHORT_KIND, ...key]);
-  return form === "digits" ? toDigits(bytes) : toText(bytes);
+function fragmentOf(parts: ShortParts): string {
+  const bytes = parts.card
+    ? Uint8Array.from([SHORT_KIND, ...parts.key])
+    : Uint8Array.from([SHORT_KIND, ...parts.author, ...parts.key]);
+  return parts.form === "digits" ? toDigits(bytes) : toText(bytes);
 }
 
 /** Writes a short address. */
 export function toShortAddress(parts: ShortParts): string {
+  checkAuthor(parts.author);
   checkKey(parts.key, "a short link's key");
   if (/[\s?#]/.test(parts.site) || parts.site.endsWith("/")) throw new LinkError("malformed", "this site's address cannot carry a short link");
-  const open = toText(openKeyOf(parts.key));
+  const open = toText(parts.author);
   if (parts.card && /^[0-9]+$/.test(open)) throw new LinkError("malformed", "an open key of digits only would read as a Hand's number");
   const before = parts.card ? `${parts.site}/${open}` : `${parts.site}/h/`;
-  return `${before}#${fragmentOf(parts.key, parts.form)}`;
+  return `${before}#${fragmentOf(parts)}`;
 }
 
-/** The K a fragment carries, when the fragment is a short link; undefined for anything else, a version 1 link included. */
-export function shortKeyIn(fragment: string): Uint8Array | undefined {
+/** Parsed fragment payload for a v2 short link, or undefined for anything else (including v1). */
+export function shortKeyIn(fragment: string): { author?: Uint8Array; key: Uint8Array } | undefined {
   let bytes: Uint8Array;
   try {
-    bytes = fromText(fragment, { maxBytes: 1 + SHORT_KEY_BYTES });
+    bytes = fromText(fragment, { maxBytes: 1 + SHORT_AUTHOR_BYTES + SHORT_KEY_BYTES });
   } catch {
     return undefined;
   }
-  if (bytes.length !== 1 + SHORT_KEY_BYTES || bytes[0] !== SHORT_KIND) return undefined;
-  return bytes.slice(1);
+  if (bytes[0] !== SHORT_KIND) return undefined;
+  if (bytes.length === 1 + SHORT_KEY_BYTES) return { key: bytes.slice(1) };
+  if (bytes.length === 1 + SHORT_AUTHOR_BYTES + SHORT_KEY_BYTES) {
+    return { author: bytes.slice(1, 1 + SHORT_AUTHOR_BYTES), key: bytes.slice(1 + SHORT_AUTHOR_BYTES) };
+  }
+  return undefined;
 }
 
 /** The open key a path carries (`/<open key>`, its last segment), or undefined. */
@@ -129,26 +127,28 @@ export function openKeyIn(path: string): Uint8Array | undefined {
 
 function fromBase64(text: string): Uint8Array {
   const bytes = fromBase64Url(text);
-  if (bytes.length !== SHORT_KEY_BYTES) throw new LinkError("malformed", "not an open key");
+  if (bytes.length !== SHORT_AUTHOR_BYTES) throw new LinkError("malformed", "not an open key");
   return bytes;
 }
 
 export interface SeenShort {
+  author: Uint8Array;
   key: Uint8Array;
-  /** Whether `/<open key>` stood before `#` (checked against K). */
+  /** Whether `/<open key>` stood before `#`. */
   card: boolean;
 }
 
 /**
- * Reads a short address: what stood before `#` (empty when the short link was pasted alone) and
- * the fragment. Undefined when the fragment is not a short link. A path other than `/h/` or
- * `/<open key>`, or an open key other than K's, is refused: the address would show one Hand's card
- * and open another.
+ * Reads a short address: what stood before `#` (empty when a bare short link was pasted alone) and
+ * the fragment. Undefined when the fragment is not a v2 short link.
  */
 export function seenShort(before: string, fragment: string): SeenShort | undefined {
-  const key = shortKeyIn(fragment);
-  if (!key) return undefined;
-  if (before === "") return { key, card: false };
+  const parsed = shortKeyIn(fragment);
+  if (!parsed) return undefined;
+  if (before === "") {
+    if (!parsed.author) throw new LinkError("malformed", "a card short link needs its open key path");
+    return { author: parsed.author, key: parsed.key, card: false };
+  }
   let path: string;
   try {
     const url = new URL(before);
@@ -158,11 +158,14 @@ export function seenShort(before: string, fragment: string): SeenShort | undefin
     if (error instanceof LinkError) throw error;
     throw new LinkError("malformed", "not a web address");
   }
-  if (path.endsWith("/h/")) return { key, card: false };
+  if (path.endsWith("/h/")) {
+    if (!parsed.author) throw new LinkError("malformed", "a bare short link must carry its full key");
+    return { author: parsed.author, key: parsed.key, card: false };
+  }
   const open = openKeyIn(path);
   if (!open) throw new LinkError("malformed", "a short link stands under /h/ or under its open key");
-  if (toText(open) !== toText(openKeyOf(key))) throw new LinkError("another-hand", "the open key before # is not this link's");
-  return { key, card: true };
+  if (parsed.author && toText(open) !== toText(parsed.author)) throw new LinkError("another-hand", "the open key before # is not this link's");
+  return { author: open, key: parsed.key, card: true };
 }
 
 /** The longest address a short link stores, in characters. */

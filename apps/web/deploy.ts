@@ -68,8 +68,8 @@ export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
  * the site's own card (vite.shared.ts `siteCard`). Unnamed groups, so Vercel adds nothing to the
  * query: `d` arrives as written.
  */
-export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{22})";
-export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{22})\\.png";
+export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})";
+export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})\\.png";
 
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */
 export const FUNCTION_ENTRY = "api/view.mjs";

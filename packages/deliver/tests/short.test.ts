@@ -2,51 +2,80 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { bytesToHex } from "nostr-tools/utils";
 import { generateSecretKey, getPublicKey } from "nostr-tools/pure";
 
-import { BLOB_LIFETIME, blobFilter, fetchBlob, openBlob, sealBlob, storeBlobs, type BlobKeys } from "../src/index.ts";
+import {
+  BLOB_LIFETIME,
+  blobFilter,
+  fetchBlob,
+  newBlobAuthor,
+  openBlob,
+  sealBlob,
+  storeBlobs,
+  type BlobReadKeys,
+  type BlobWriteKeys,
+} from "../src/index.ts";
 import { fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
-const keysOf = (): BlobKeys => ({ sign: `0x${bytesToHex(generateSecretKey())}`, rcpt: `0x${bytesToHex(generateSecretKey())}` });
+const pairOf = (): { write: BlobWriteKeys; read: BlobReadKeys } => {
+  const { sign, author } = newBlobAuthor();
+  const rcpt = `0x${bytesToHex(generateSecretKey())}` as const;
+  return { write: { sign, rcpt }, read: { author: `0x${bytesToHex(author)}`, rcpt } };
+};
 const TEXT = "/8453/12?d=AAAA#BBBBBBBB";
 
 describe("blob", () => {
-  it("opens with its keys only", () => {
-    const keys = keysOf();
-    const event = sealBlob(keys, TEXT);
+  it("opens with its read keys only", () => {
+    const pair = pairOf();
+    const event = sealBlob(pair.write, TEXT);
     expect(event.kind).toBe(1059);
-    expect(openBlob(keys, event)).toBe(TEXT);
-    expect(openBlob(keysOf(), event)).toBeUndefined();
-    expect(openBlob({ sign: keys.sign, rcpt: keysOf().rcpt }, event)).toBeUndefined();
+    expect(openBlob(pair.read, event)).toBe(TEXT);
+    expect(openBlob(pairOf().read, event)).toBeUndefined();
+    expect(openBlob({ author: pair.read.author, rcpt: pairOf().read.rcpt }, event)).toBeUndefined();
   });
 
-  it("names its recipient, expires, and is back-dated as a gift wrap", () => {
-    const keys = keysOf();
+  it("refuses forged events signed with another key even when an attacker holds full BlobReadKeys", () => {
+    const pair = pairOf();
+    const attacker = generateSecretKey();
+    // Attacker knows author pubkey + rcpt secret (everything in the URL) and encrypts a hijacked route to rcpt
+    const forged = sealBlob({ sign: `0x${bytesToHex(attacker)}`, rcpt: pair.read.rcpt }, "/8453/99#HIJACKED");
+    expect(openBlob(pair.read, forged)).toBeUndefined();
+    // Even spoofing event.pubkey without re-signing (invalid sig) or changing id fails verifyEvent
+    expect(openBlob(pair.read, { ...forged, pubkey: pair.read.author.slice(2) })).toBeUndefined();
+  });
+
+  it("names its recipient, expires in 180 days, and is back-dated as a gift wrap", () => {
+    const pair = pairOf();
     const now = 1_800_000_000;
-    const event = sealBlob(keys, TEXT, { now });
-    expect(event.tags).toContainEqual(["p", getPublicKey(Buffer.from(keys.rcpt.slice(2), "hex"))]);
+    const event = sealBlob(pair.write, TEXT, { now });
+    expect(BLOB_LIFETIME).toBe(180 * 24 * 60 * 60);
+    expect(event.tags).toContainEqual(["p", getPublicKey(Buffer.from(pair.read.rcpt.slice(2), "hex"))]);
     expect(event.tags).toContainEqual(["expiration", String(now + BLOB_LIFETIME)]);
     expect(event.created_at).toBeLessThanOrEqual(now);
     expect(event.created_at).toBeGreaterThan(now - 2 * 24 * 3600 - 1);
-    expect(blobFilter(keys)).toEqual({ kinds: [1059], authors: [event.pubkey], "#p": [getPublicKey(Buffer.from(keys.rcpt.slice(2), "hex"))] });
+    expect(blobFilter(pair.read)).toEqual({
+      kinds: [1059],
+      authors: [event.pubkey],
+      "#p": [getPublicKey(Buffer.from(pair.read.rcpt.slice(2), "hex"))],
+    });
   });
 
   it("hides the length in a bucket", () => {
-    const keys = keysOf();
-    const a = sealBlob(keys, "/#" + "A".repeat(20));
-    const b = sealBlob(keys, "/#" + "A".repeat(500));
-    const c = sealBlob(keys, "/#" + "A".repeat(600));
+    const pair = pairOf();
+    const a = sealBlob(pair.write, "/#" + "A".repeat(20));
+    const b = sealBlob(pair.write, "/#" + "A".repeat(500));
+    const c = sealBlob(pair.write, "/#" + "A".repeat(600));
     expect(a.content.length).toBe(b.content.length);
     expect(c.content.length).toBeGreaterThan(b.content.length);
-    expect(() => sealBlob(keys, "/#" + "A".repeat(17_000))).toThrow();
-    expect(() => sealBlob(keys, "/# with space")).toThrow();
+    expect(() => sealBlob(pair.write, "/#" + "A".repeat(17_000))).toThrow();
+    expect(() => sealBlob(pair.write, "/# with space")).toThrow();
   });
 
   it("refuses a tampered or forged copy", () => {
-    const keys = keysOf();
-    const event = sealBlob(keys, TEXT);
-    expect(openBlob(keys, { ...event, content: event.content.slice(0, -4) + "AAAA" })).toBeUndefined();
-    expect(openBlob(keys, { ...event, tags: [] })).toBeUndefined();
-    expect(openBlob(keys, { ...event, sig: "00".repeat(64) })).toBeUndefined();
-    expect(openBlob(keys, null)).toBeUndefined();
+    const pair = pairOf();
+    const event = sealBlob(pair.write, TEXT);
+    expect(openBlob(pair.read, { ...event, content: event.content.slice(0, -4) + "AAAA" })).toBeUndefined();
+    expect(openBlob(pair.read, { ...event, tags: [] })).toBeUndefined();
+    expect(openBlob(pair.read, { ...event, sig: "00".repeat(64) })).toBeUndefined();
+    expect(openBlob(pair.read, null)).toBeUndefined();
   });
 });
 
@@ -61,12 +90,12 @@ describe("on relays", () => {
   });
 
   it("stores on two relays and reads back from either", async () => {
-    const keys = keysOf();
-    const stored = await storeBlobs([one.url, two.url], [sealBlob(keys, TEXT)]);
+    const pair = pairOf();
+    const stored = await storeBlobs([one.url, two.url], [sealBlob(pair.write, TEXT)]);
     expect(stored.ok).toBe(true);
     expect(stored.kept.sort()).toEqual([one.url, two.url].sort());
-    expect(await fetchBlob([one.url], keys)).toBe(TEXT);
-    expect(await fetchBlob([two.url], keys)).toBe(TEXT);
+    expect(await fetchBlob([one.url], pair.read)).toBe(TEXT);
+    expect(await fetchBlob([two.url], pair.read)).toBe(TEXT);
   });
 
   it("does not count a relay that answers OK and keeps nothing", async () => {
@@ -77,8 +106,8 @@ describe("on relays", () => {
       },
     });
     try {
-      const keys = keysOf();
-      const stored = await storeBlobs([one.url, liar.url], [sealBlob(keys, TEXT)]);
+      const pair = pairOf();
+      const stored = await storeBlobs([one.url, liar.url], [sealBlob(pair.write, TEXT)]);
       expect(stored.kept).toEqual([one.url]);
       expect(stored.ok).toBe(false);
       expect(stored.answers[0]!.every((answer) => answer.ok)).toBe(true);
@@ -88,28 +117,28 @@ describe("on relays", () => {
   });
 
   it("stores two blobs as one: a relay counts only when it serves both", async () => {
-    const keys = keysOf();
-    const open = keysOf();
-    const stored = await storeBlobs([one.url, two.url], [sealBlob(keys, TEXT), sealBlob(open, "/8453/12?d=AAAA".replace("#", ""))]);
+    const pair = pairOf();
+    const open = pairOf();
+    const stored = await storeBlobs([one.url, two.url], [sealBlob(pair.write, TEXT), sealBlob(open.write, "/8453/12?d=AAAA".replace("#", ""))]);
     expect(stored.ok).toBe(true);
-    expect(await fetchBlob([one.url, two.url], open)).toBe("/8453/12?d=AAAA");
+    expect(await fetchBlob([one.url, two.url], open.read)).toBe("/8453/12?d=AAAA");
   });
 
   it("is read past a dead relay, a silent one and junk under the same filter", async () => {
-    const keys = keysOf();
-    await storeBlobs([one.url], [sealBlob(keys, TEXT)], { need: 1 });
+    const pair = pairOf();
+    await storeBlobs([one.url], [sealBlob(pair.write, TEXT)], { need: 1 });
     const silent = fixtureRelay({});
     const junk = fixtureRelay({
       onMessage(ws, message) {
         if (message[0] !== "REQ") return;
-        const forged = { ...sealBlob(keysOf(), "/#junk"), pubkey: (message[2] as { authors: string[] }).authors[0] };
+        const forged = { ...sealBlob(pairOf().write, "/#junk"), pubkey: (message[2] as { authors: string[] }).authors[0] };
         ws.send(["EVENT", message[1], forged]);
         ws.send(["EOSE", message[1]]);
       },
     });
     try {
       const started = Date.now();
-      const text = await fetchBlob([`ws://127.0.0.1:${freePort()}`, silent.url, junk.url, one.url], keys, { timeoutMs: 5000 });
+      const text = await fetchBlob([`ws://127.0.0.1:${freePort()}`, silent.url, junk.url, one.url], pair.read, { timeoutMs: 5000 });
       expect(text).toBe(TEXT);
       expect(Date.now() - started).toBeLessThan(2000);
     } finally {
@@ -119,7 +148,7 @@ describe("on relays", () => {
 
   it("says none once every relay has answered without it", async () => {
     const started = Date.now();
-    expect(await fetchBlob([one.url, two.url], keysOf(), { timeoutMs: 5000 })).toBeUndefined();
+    expect(await fetchBlob([one.url, two.url], pairOf().read, { timeoutMs: 5000 })).toBeUndefined();
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
@@ -127,7 +156,7 @@ describe("on relays", () => {
     const silent = fixtureRelay({});
     try {
       const started = Date.now();
-      expect(await fetchBlob([silent.url], keysOf(), { timeoutMs: 300 })).toBeUndefined();
+      expect(await fetchBlob([silent.url], pairOf().read, { timeoutMs: 300 })).toBeUndefined();
       expect(Date.now() - started).toBeLessThan(1500);
     } finally {
       await silent.stop();

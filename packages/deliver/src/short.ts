@@ -15,21 +15,42 @@
  * verifies and opens.
  */
 import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
-import { finalizeEvent, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
+import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
+import { bytesToHex, hexToBytes } from "nostr-tools/utils";
 
-import { secretBytes, type Hex } from "./envelope.ts";
+import { bare, secretBytes, type Hex } from "./envelope.ts";
 import { DELIVERED_ACKS, acksNeeded } from "./relays.ts";
 import type { RelayAnswer } from "./transport.ts";
 import { GIFT_WRAP_KIND, WRAP_BACKDATE } from "./wrap.ts";
 
-/** The secrets a blob is signed with and addressed to (`blobSecretsOf` in `@ahand/sdk`). */
-export interface BlobKeys {
+/** The secrets used once at creation to sign and encrypt a stored blob; `sign` is never kept in the link. */
+export interface BlobWriteKeys {
   sign: Hex;
   rcpt: Hex;
 }
 
-/** How long a blob is kept at most: a short link is needed until it is first opened. */
-export const BLOB_LIFETIME = 30 * 24 * 60 * 60;
+/** The public author pubkey and recipient decryption secret needed to query, verify, and decrypt a blob. */
+export interface BlobReadKeys {
+  author: Hex;
+  rcpt: Hex;
+}
+
+/**
+ * Generates an ephemeral secp256k1 keypair for signing short-link blobs once.
+ * `sign` is discarded after publishing; `author` (32-byte x-only pubkey) travels in the link.
+ */
+export function newBlobAuthor(): { sign: Hex; author: Uint8Array } {
+  for (;;) {
+    const sk = generateSecretKey();
+    const pubHex = getPublicKey(sk);
+    const author = hexToBytes(pubHex);
+    const b64 = btoa(String.fromCharCode(...author)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    if (!/^[0-9]+$/.test(b64)) return { sign: `0x${bytesToHex(sk)}`, author };
+  }
+}
+
+/** How long a blob is kept at most: matches Core's 180-day MAX_EXPIRY_PERIOD. */
+export const BLOB_LIFETIME = 180 * 24 * 60 * 60;
 const BUCKETS = [512, 1024, 2048, 4096, 8192, 16384] as const;
 /** The longest text a blob holds. */
 export const MAX_BLOB_TEXT = BUCKETS[BUCKETS.length - 1];
@@ -41,13 +62,13 @@ function bucketOf(length: number): number {
   return bucket;
 }
 
-/** The relay filter that finds a blob: by its author and its recipient. */
-export function blobFilter(keys: BlobKeys): { kinds: number[]; authors: string[]; "#p": string[] } {
-  return { kinds: [GIFT_WRAP_KIND], authors: [getPublicKey(secretBytes(keys.sign))], "#p": [getPublicKey(secretBytes(keys.rcpt))] };
+/** The relay filter that finds a blob: by its author's public key and its recipient. */
+export function blobFilter(keys: BlobReadKeys): { kinds: number[]; authors: string[]; "#p": string[] } {
+  return { kinds: [GIFT_WRAP_KIND], authors: [bare(keys.author, "author")], "#p": [getPublicKey(secretBytes(keys.rcpt))] };
 }
 
 /** Seals `text` (printable ASCII: an address, without white space) into a blob that expires `lifetime` seconds from `now`. */
-export function sealBlob(keys: BlobKeys, text: string, options: { now?: number; lifetime?: number } = {}): NostrEvent {
+export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: number; lifetime?: number } = {}): NostrEvent {
   if (!PRINTABLE.test(text)) throw new Error("a blob holds printable text without spaces");
   const padded = text + " ".repeat(bucketOf(text.length) - text.length);
   const sign = secretBytes(keys.sign);
@@ -70,16 +91,16 @@ export function sealBlob(keys: BlobKeys, text: string, options: { now?: number; 
 }
 
 /**
- * The text in `raw` if it is a blob of these keys: kind 1059, by the `sign` key, to the `rcpt`
+ * The text in `raw` if it is a blob of these read keys: kind 1059, signed by `author`, to the `rcpt`
  * key, a valid signature, content that decrypts, and printable text in its bucket. Otherwise
  * undefined: junk under the same tag, a forged copy or a stranger's wrap never opens.
  */
-export function openBlob(keys: BlobKeys, raw: unknown): string | undefined {
+export function openBlob(keys: BlobReadKeys, raw: unknown): string | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const e = raw as Record<string, unknown>;
   if (typeof e.content !== "string" || e.content.length > 4 * MAX_BLOB_TEXT) return undefined;
   const event = { id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig } as NostrEvent;
-  const author = getPublicKey(secretBytes(keys.sign));
+  const author = bare(keys.author, "author");
   const to = getPublicKey(secretBytes(keys.rcpt));
   if (event.kind !== GIFT_WRAP_KIND || event.pubkey !== author) return undefined;
   if (!Array.isArray(event.tags) || !event.tags.some((tag) => Array.isArray(tag) && tag[0] === "p" && tag[1] === to)) return undefined;
@@ -181,10 +202,10 @@ function readFrom(
  * undefined once every relay has answered without one or `timeoutMs` (default 8 000) has passed.
  * Relays that are slow or dead do not hold the answer back while another one has it.
  */
-export function fetchBlob(relays: readonly string[], keys: BlobKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<string | undefined> {
+export function fetchBlob(relays: readonly string[], keys: BlobReadKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<string | undefined> {
   const WS = options.WebSocket ?? globalThis.WebSocket;
   const timeoutMs = options.timeoutMs ?? 8000;
-  const filter = { ...blobFilter(keys), limit: 4 };
+  const filter = { ...blobFilter(keys), limit: 2 };
   const signal = { stopped: false, stops: [] as (() => void)[] };
   return new Promise((resolve) => {
     let left = relays.length;

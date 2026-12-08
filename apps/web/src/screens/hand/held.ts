@@ -58,7 +58,7 @@ export function arrivalOf(place: PlaceOf, held: Held | undefined, peek?: (fragme
     const path = pathOf(held.before);
     if (!numbered && (held.before === "" || path === "/h/")) return { kind: "link", held };
     // A short link with a card (/<open key>) belongs to the path it arrived on, until it is opened into its long address.
-    if (!numbered && path !== undefined && path === place.path && /^\/[A-Za-z0-9_-]{22}$/.test(path)) return { kind: "link", held };
+    if (!numbered && path !== undefined && path === place.path && /^\/[A-Za-z0-9_-]{43}$/.test(path)) return { kind: "link", held };
     if (numbered && path === place.path) return { kind: "link", held };
     if (numbered && held.before === "" && peek) {
       const head = peek(held.fragment);

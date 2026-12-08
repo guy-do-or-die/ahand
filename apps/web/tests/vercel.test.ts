@@ -340,9 +340,9 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
 });
 
 describe("link previews: a Hand's address and its card reach the view server's Vercel Function", () => {
-  // A Hand's number alone (the site's chain), after another chain, after a Core; a bare link's /h/; a short link's open key.
-  const HANDS = ["/12", "/84532/12", "/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62B211DF8CEE1B1B30E2BC0E265DD22238C78251/12", "/31337/1", "/1/99", "/h", "/h/", "/R5xvXBaJ0tHSHinF5R4riw"];
-  const CARDS = ["/og/generic.png", "/og/site.png", "/og/12.png", "/og/84532/12.png", "/og/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png", "/og/R5xvXBaJ0tHSHinF5R4riw.png"];
+  // A Hand's number alone (the site's chain), after another chain, after a Core; a bare link's /h/; a short link's 43-char open key.
+  const HANDS = ["/12", "/84532/12", "/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12", "/84532/0x62B211DF8CEE1B1B30E2BC0E265DD22238C78251/12", "/31337/1", "/1/99", "/h", "/h/", "/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"];
+  const CARDS = ["/og/generic.png", "/og/site.png", "/og/12.png", "/og/84532/12.png", "/og/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png", "/og/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8.png"];
 
   test("the function's files are exactly what the generator writes, and the configuration says previews", () => {
     for (const [path, text] of Object.entries(functionFiles())) expect(readFileSync(join(VERCEL_ROOT, path), "utf8")).toBe(text);

@@ -231,7 +231,7 @@ describe("the reader's own client", () => {
 });
 
 describe("a short link's card (/<open key>)", () => {
-  const OPEN = "AAECAwQFBgcICQoLDA0ODw";
+  const OPEN = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 
   it("reads the open part from the relays once, and cards the Hand it names under its own path", async () => {
     node.mode = "hand";

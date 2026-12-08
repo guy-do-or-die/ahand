@@ -40,9 +40,9 @@ describe("a Hand's paths leave out what is the site's own, as its address does",
     expect(at("/").name).toBe("landing");
   });
 
-  test("a short link's open key is its own path: 22 characters, never digits only", () => {
-    expect(at("/R5xvXBaJ0tHSHinF5R4riw")).toMatchObject({ name: "hand", params: { open: "R5xvXBaJ0tHSHinF5R4riw" } });
-    expect(at(`/${"1".repeat(22)}`)).toMatchObject({ name: "hand", params: { hand: "1".repeat(22) } });
+  test("a short link's open key is its own path: 43 characters, never digits only", () => {
+    expect(at("/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")).toMatchObject({ name: "hand", params: { open: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8" } });
+    expect(at(`/${"1".repeat(43)}`)).toMatchObject({ name: "hand", params: { hand: "1".repeat(43) } });
     expect(at("/raise").name).toBe("raise");
   });
 });

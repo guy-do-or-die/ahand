@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   LinkError,
   OPEN_KEY_CHARS,
+  SHORT_AUTHOR_BYTES,
   SHORT_KIND,
   addressFromRest,
-  blobSecretsOf,
   fromText,
+  fullBlobReader,
   newShortKey,
+  openBlobReader,
   openKeyIn,
-  openKeyOf,
   openPartOf,
   peekLink,
   restOf,
@@ -21,28 +22,32 @@ import {
 
 const SITE = "https://ahand.in";
 const K = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
+const AUTHOR = Uint8Array.from({ length: SHORT_AUTHOR_BYTES }, (_, i) => i + 0x11);
+const OTHER_AUTHOR = Uint8Array.from({ length: SHORT_AUTHOR_BYTES }, (_, i) => i + 0x51);
 
-describe("short link", () => {
-  it("is 43 characters on a short site, with only /h/ before #", () => {
-    const address = toShortAddress({ site: SITE, key: K });
-    expect(address).toBe(`${SITE}/h/#${toText(Uint8Array.from([SHORT_KIND, ...K]))}`);
-    expect(address.length).toBe(43);
+describe("short link (v2 ephemeral author)", () => {
+  it("encodes bare short links with author and K in fragment under /h/", () => {
+    const address = toShortAddress({ site: SITE, author: AUTHOR, key: K });
+    expect(address).toBe(`${SITE}/h/#${toText(Uint8Array.from([SHORT_KIND, ...AUTHOR, ...K]))}`);
+    const [before, fragment] = address.split("#");
+    expect(seenShort(before, fragment)).toEqual({ author: AUTHOR, key: K, card: false });
   });
 
-  it("carries the open key before # when a card is wanted, and it reads back", () => {
-    const address = toShortAddress({ site: SITE, key: K, card: true });
-    expect(address.length).toBe(63);
+  it("carries the 43-char author before # and 17-byte K after # when a card is wanted", () => {
+    const address = toShortAddress({ site: SITE, author: AUTHOR, key: K, card: true });
     const [before, fragment] = address.split("#");
     expect(before.slice(SITE.length + 1)).toHaveLength(OPEN_KEY_CHARS);
-    expect(seenShort(before, fragment)).toEqual({ key: K, card: true });
-    expect(openKeyIn(new URL(before).pathname)).toEqual(openKeyOf(K));
+    expect(fragment).toHaveLength(23);
+    expect(seenShort(before, fragment)).toEqual({ author: AUTHOR, key: K, card: true });
+    expect(openKeyIn(new URL(before).pathname)).toEqual(AUTHOR);
   });
 
   it("reads the digits form a QR code takes", () => {
-    const address = toShortAddress({ site: SITE, key: K, form: "digits" });
-    const fragment = address.split("#")[1];
+    const address = toShortAddress({ site: SITE, author: AUTHOR, key: K, form: "digits" });
+    const [before, fragment] = address.split("#");
     expect(fragment).toMatch(/^[0-9]+$/);
-    expect(shortKeyIn(fragment)).toEqual(K);
+    expect(shortKeyIn(fragment)).toEqual({ author: AUTHOR, key: K });
+    expect(seenShort(before, fragment)).toEqual({ author: AUTHOR, key: K, card: false });
   });
 
   it("is not a version 1 link: the link reader refuses it", () => {
@@ -50,39 +55,51 @@ describe("short link", () => {
     expect(() => peekLink(bytes)).toThrow(LinkError);
   });
 
-  it("is not taken for anything else", () => {
+  it("refuses v1 short kind (0x20) and non-short fragments", () => {
     expect(shortKeyIn("")).toBeUndefined();
     expect(shortKeyIn("not a link!")).toBeUndefined();
     expect(shortKeyIn(toText(Uint8Array.from([0x10, ...K])))).toBeUndefined();
+    expect(shortKeyIn(toText(Uint8Array.from([0x20, ...K])))).toBeUndefined();
     expect(shortKeyIn(toText(Uint8Array.from([SHORT_KIND, ...K, 0])))).toBeUndefined();
     expect(seenShort(`${SITE}/8453/1`, "AQ")).toBeUndefined();
   });
 
-  it("refuses another link's open key before #", () => {
-    const other = toShortAddress({ site: SITE, key: newShortKey(), card: true }).split("#")[0];
-    const fragment = toShortAddress({ site: SITE, key: K }).split("#")[1];
-    expect(() => seenShort(other, fragment)).toThrow(/open key/);
+  it("refuses mismatched open key before # when bare fragment carries another author", () => {
+    const other = toShortAddress({ site: SITE, author: OTHER_AUTHOR, key: newShortKey(), card: true }).split("#")[0];
+    const bareFragment = toShortAddress({ site: SITE, author: AUTHOR, key: K }).split("#")[1];
+    expect(() => seenShort(other, bareFragment)).toThrow(/open key/);
   });
 
-  it("stands only under /h/ or under its open key", () => {
-    const fragment = toShortAddress({ site: SITE, key: K }).split("#")[1];
-    expect(seenShort(`${SITE}/h/`, fragment)?.card).toBe(false);
-    // The site's root is the site: a short link does not stand there.
-    expect(() => seenShort(`${SITE}/`, fragment)).toThrow(LinkError);
-    expect(seenShort("", fragment)?.card).toBe(false);
-    expect(() => seenShort(`${SITE}/8453/12`, fragment)).toThrow(LinkError);
-    expect(() => seenShort(`${SITE}/?d=AA`, fragment)).toThrow(LinkError);
-    expect(() => seenShort(`${SITE}/short`, fragment)).toThrow(LinkError);
-    // An open key of digits only would read as a Hand's number: it is never a card's path.
+  it("produces distinct fullBlobReader rcpt secrets for <author_A>#<key_B>", () => {
+    const a = fullBlobReader(AUTHOR, K);
+    const b = fullBlobReader(OTHER_AUTHOR, K);
+    const c = fullBlobReader(AUTHOR, newShortKey());
+    expect(new Set([a.rcpt, b.rcpt, c.rcpt]).size).toBe(3);
+  });
+
+  it("stands only under /h/ or under its 43-char open key", () => {
+    const bareFragment = toShortAddress({ site: SITE, author: AUTHOR, key: K }).split("#")[1];
+    const cardFragment = toShortAddress({ site: SITE, author: AUTHOR, key: K, card: true }).split("#")[1];
+    expect(seenShort(`${SITE}/h/`, bareFragment)?.card).toBe(false);
+    expect(seenShort("", bareFragment)?.card).toBe(false);
+    expect(() => seenShort("", cardFragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/h/`, cardFragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/`, bareFragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/8453/12`, bareFragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/?d=AA`, bareFragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/short`, bareFragment)).toThrow(LinkError);
     expect(openKeyIn(`/${"1".repeat(OPEN_KEY_CHARS)}`)).toBeUndefined();
   });
 
-  it("derives keys that differ by use and by key, and are valid secrets", () => {
-    const a = blobSecretsOf(K);
-    const b = blobSecretsOf(openKeyOf(K));
-    expect(new Set([a.sign, a.rcpt, b.sign, b.rcpt]).size).toBe(4);
-    for (const secret of [a.sign, a.rcpt]) expect(secret).toMatch(/^0x[0-9a-f]{64}$/);
-    expect(blobSecretsOf(K)).toEqual(a);
+  it("derives pure reader keys with no signing secret exposed", () => {
+    const full = fullBlobReader(AUTHOR, K);
+    const open = openBlobReader(AUTHOR);
+    expect(full.author).toBe(open.author);
+    expect(full.rcpt).not.toBe(open.rcpt);
+    expect(full.rcpt).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(open.rcpt).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(Object.keys(full).sort()).toEqual(["author", "rcpt"]);
+    expect(Object.keys(open).sort()).toEqual(["author", "rcpt"]);
   });
 
   it("stores the address without its site, and puts it back on any site", () => {
@@ -98,11 +115,5 @@ describe("short link", () => {
     for (const rest of ["8453#x", "//evil.example/#x", "/a b#x", "/#x#y", "/\u0000#x"]) expect(() => addressFromRest(SITE, rest)).toThrow(LinkError);
     expect(() => addressFromRest(SITE, "/8453/1#x", { withLink: false })).toThrow(LinkError);
     expect(() => restOf("https://other.example/#x", SITE)).toThrow(LinkError);
-  });
-});
-
-describe("a fresh short key", () => {
-  it("never has an open key of digits only", () => {
-    for (let i = 0; i < 200; ++i) expect(toText(openKeyOf(newShortKey()))).not.toMatch(/^[0-9]+$/);
   });
 });

@@ -1,6 +1,6 @@
 import { createPublicClient, http, isAddressEqual, type Address, type PublicClient } from "viem";
 
-import { LinkError, addressFromRest, blobSecretsOf, chainNow, openKeyIn, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
+import { LinkError, addressFromRest, chainNow, openBlobReader, openKeyIn, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
 
 import type { ViewConfig, ListedToken } from "./config.ts";
 import { Lru } from "./lru.ts";
@@ -66,12 +66,12 @@ export function isTransient(preview: Preview): boolean {
 export const HAND_PATH = /^\/(?:([0-9]+)\/)?(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/;
 
 /**
- * A short link's path with a card (`@ahand/sdk` short.ts): `/<open key>`, 22 characters of
+ * A short link's path with a card (`@ahand/sdk` short.ts): `/<open key>`, 43 characters of
  * base64url, never digits only. The open part it names (what stood before `#` in the long
  * address: the Hand's path and `d`) is read from the relays (VIEW_RELAYS), and the card is that
  * address's, under this path.
  */
-export const SHORT_PATH = /^\/(?![0-9]+$)[A-Za-z0-9_-]{22}$/;
+export const SHORT_PATH = /^\/(?![0-9]+$)[A-Za-z0-9_-]{43}$/;
 
 /** A bare link's path, `/h/`: an address that says it is a Hand and not which. Its card is the generic one. */
 export const BARE_PATH = /^\/h\/?$/;
@@ -143,7 +143,7 @@ export interface ReaderOptions {
   /** How long one reading may take before it is the generic card (default PREVIEW_DEADLINE_MS). */
   deadlineMs?: number;
   /** Reads a short link's open part from the relays; `@ahand/deliver`'s `fetchBlob` by default (tests give their own). */
-  fetchOpen?: (relays: readonly string[], keys: { sign: `0x${string}`; rcpt: `0x${string}` }, timeoutMs: number) => Promise<string | undefined>;
+  fetchOpen?: (relays: readonly string[], keys: { author: `0x${string}`; rcpt: `0x${string}` }, timeoutMs: number) => Promise<string | undefined>;
 }
 
 /**
@@ -153,7 +153,7 @@ export interface ReaderOptions {
 async function openPartOf(config: ViewConfig, pathname: string, fetchOpen: NonNullable<ReaderOptions["fetchOpen"]>): Promise<{ pathname: string; query: string } | undefined> {
   const open = openKeyIn(pathname);
   if (!open || config.relays.length === 0) return undefined;
-  const text = await fetchOpen(config.relays, blobSecretsOf(open), SHORT_DEADLINE_MS);
+  const text = await fetchOpen(config.relays, openBlobReader(open), SHORT_DEADLINE_MS);
   if (text === undefined) return undefined;
   const url = new URL(addressFromRest(config.site, text, { withLink: false }));
   if (!HAND_PATH.test(url.pathname)) return undefined;

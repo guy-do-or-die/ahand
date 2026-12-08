@@ -28,8 +28,8 @@ const BARE = /^[A-Za-z0-9_-]+$/;
  * and after the Core when that is not the canonical one (packages/sdk address.ts).
  */
 const HAND_PATH = /\/(?:[0-9]+\/)?(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/;
-/** A short link's open key, its path's last segment: 22 characters of base64url, never digits only. */
-const OPEN_KEY_PATH = /\/(?![0-9]+$)[A-Za-z0-9_-]{22}$/;
+/** A short link's open key, its path's last segment: 43 characters of base64url, never digits only. */
+const OPEN_KEY_PATH = /\/(?![0-9]+$)[A-Za-z0-9_-]{43}$/;
 /** A bracket or a quote a sentence opens right before an address. */
 const LEADING = /^[(\[«"'“‘]+/u;
 /** Punctuation a sentence puts right after an address. */

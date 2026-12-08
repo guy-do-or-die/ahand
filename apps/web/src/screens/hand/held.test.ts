@@ -67,9 +67,11 @@ describe("arrivalOf: which link a place shows", () => {
   });
 
   test("a short link with a card belongs to the open key's path it arrived on, and to no other", () => {
-    const held = { before: "https://ahand.in/AAAAAAAAAAAAAAAAAAAAAA", fragment: "IAECAwQFBgcICQoLDA0ODxA" };
-    expect(arrivalOf({ path: "/AAAAAAAAAAAAAAAAAAAAAA", search: "", params: { open: "AAAAAAAAAAAAAAAAAAAAAA" } }, held).kind).toBe("link");
-    expect(arrivalOf({ path: "/BBBBBBBBBBBBBBBBBBBBBB", search: "", params: { open: "BBBBBBBBBBBBBBBBBBBBBB" } }, held).kind).toBe("nothing");
+    const openA = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    const openB = "BBECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    const held = { before: `https://ahand.in/${openA}`, fragment: "IQECAwQFBgcICQoLDA0ODxA" };
+    expect(arrivalOf({ path: `/${openA}`, search: "", params: { open: openA } }, held).kind).toBe("link");
+    expect(arrivalOf({ path: `/${openB}`, search: "", params: { open: openB } }, held).kind).toBe("nothing");
   });
 
   test("a short link no relay gave is its own sentence, and may be tried again", () => {

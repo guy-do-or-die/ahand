@@ -1,9 +1,10 @@
-import { addressFromRest, blobSecretsOf, newShortKey, openKeyOf, openPartOf, restOf, seenShort, toShortAddress, type SeenShort } from "@ahand/sdk";
+import { LinkError, addressFromRest, fullBlobReader, newShortKey, openBlobReader, openPartOf, restOf, seenShort, toShortAddress, type SeenShort } from "@ahand/sdk";
 
 /**
  * The short link in this app (`@ahand/sdk` short.ts for the format, `@ahand/deliver` short.ts for
  * the relays). A pass or a raise writes the long address as always; `makeShort` then stores it on
- * the delivery relays and returns the short one, or nothing when two relays did not serve it back.
+ * the delivery relays using an ephemeral author keypair (`sign` discarded immediately) and returns
+ * the short one, or nothing when two relays did not serve it back.
  * The long address is always shown too. `openShort` turns a short link that arrived back into the
  * long address it points at; the screens then open that one exactly as before.
  *
@@ -12,9 +13,9 @@ import { addressFromRest, blobSecretsOf, newShortKey, openKeyOf, openPartOf, res
  */
 
 export interface Short {
-  /** What is copied and sent: `/<open key>#K` when the address shows a card, `/h/#K` otherwise. */
+  /** What is copied and sent: `/<author>#K` when the address shows a card, `/h/#<author+K>` otherwise. */
   link: string;
-  /** What the QR code holds: `/h/#K` as digits. */
+  /** What the QR code holds: `/h/#<author+K>` as digits. */
   qr: string;
 }
 
@@ -24,22 +25,24 @@ export const STORE_MS = 3_000;
 export const FETCH_MS = 8_000;
 
 /**
- * Stores `address` (a long address on `site`) and returns its short form. The open part (what
- * stood before `#`) is stored apart, under the open key, when the address shows one: a site can
- * then draw the Hand's card for the short link as it does for the long one.
+ * Stores `address` (a long address on `site`) and returns its short form. An ephemeral signing key
+ * is generated once, seals both blobs, and is discarded immediately when this function returns so
+ * neither link holders nor preview readers can overwrite or evict the blobs.
  */
 export async function makeShort(address: string, site: string, relays: readonly string[]): Promise<Short | undefined> {
   if (relays.length === 0) return undefined;
-  const { sealBlob, storeBlobs } = await import("@ahand/deliver");
+  const { newBlobAuthor, sealBlob, storeBlobs } = await import("@ahand/deliver");
+  const { sign, author } = newBlobAuthor();
   const key = newShortKey();
   const rest = restOf(address, site);
   const open = openPartOf(rest);
   // A bare address shows no card: only that it is a Hand (/h/).
   const card = open !== "/h/";
-  const events = [sealBlob(blobSecretsOf(key), rest), ...(card ? [sealBlob(blobSecretsOf(openKeyOf(key)), open)] : [])];
+  const fullRead = fullBlobReader(author, key);
+  const events = [sealBlob({ sign, rcpt: fullRead.rcpt }, rest), ...(card ? [sealBlob({ sign, rcpt: openBlobReader(author).rcpt }, open)] : [])];
   const stored = await storeBlobs(relays, events, { timeoutMs: STORE_MS });
   if (!stored.ok) return undefined;
-  return { link: toShortAddress({ site, key, card }), qr: toShortAddress({ site, key, form: "digits" }) };
+  return { link: toShortAddress({ site, author, key, card }), qr: toShortAddress({ site, author, key, form: "digits" }) };
 }
 
 /** The short link a held address carries, if it is one; throws a `LinkError` for a short link under a wrong path. */
@@ -61,8 +64,9 @@ export class ShortNotFound extends Error {
  */
 export async function openShort(seen: SeenShort, before: string, site: string, relays: readonly string[]): Promise<{ before: string; fragment: string }> {
   const { fetchBlob } = await import("@ahand/deliver");
-  const rest = await fetchBlob(relays, blobSecretsOf(seen.key), { timeoutMs: FETCH_MS });
+  const rest = await fetchBlob(relays, fullBlobReader(seen.author, seen.key), { timeoutMs: FETCH_MS });
   if (rest === undefined) throw new ShortNotFound();
+  if (seen.card && openPartOf(rest) === "/h/") throw new LinkError("malformed", "a card short link cannot point to /h/");
   const origin = before === "" ? site : new URL(before).origin;
   const address = addressFromRest(origin, rest);
   const mark = address.indexOf("#");
