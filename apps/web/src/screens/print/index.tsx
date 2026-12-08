@@ -97,9 +97,9 @@ function Paste() {
         </label>
         <textarea id="print-paste" data-testid={TID.print.paste} className="ah-input" rows={3} value={text} onChange={(event) => setText(event.target.value)} />
       </div>
-      <QuietButton className="self-start" data-testid={TID.print.open} disabled={text.trim() === ""} onClick={() => rememberText(text, "paste")}>
+      <ActButton data-testid={TID.print.open} disabled={text.trim() === ""} onClick={() => rememberText(text, "paste")}>
         {t("print.paste.open")}
-      </QuietButton>
+      </ActButton>
     </div>
   );
 }

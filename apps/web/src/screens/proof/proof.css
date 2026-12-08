@@ -203,12 +203,6 @@
   overflow-wrap: anywhere;
 }
 
-.proof-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 /* How the closing was sent: information beside the checks, so it carries no verdict. */
 .proof-line--info {
   align-self: stretch;

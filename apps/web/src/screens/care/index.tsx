@@ -177,7 +177,8 @@ export default function CareScreen({ params }: ScreenProps) {
 
       {!closed && now ? <Reminder view={view} now={now} chainId={chainId} handId={handId} lang={lang} /> : null}
 
-      <a href={`/my/raised${handPath({ chainId, handId })}`} className="ah-quiet ah-quiet--compact self-start">
+      {/* The way back is a plain link, not a second button beside the reminder's (docs/phone.md). */}
+      <a href={`/my/raised${handPath({ chainId, handId })}`} className="ah-quiet ah-quiet--compact ah-quiet--text self-start">
         {t("care.back")}
       </a>
     </Frame>

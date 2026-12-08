@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
-import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title, Tick } from "../../ui";
+import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title, Tick, ActButton } from "../../ui";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
@@ -528,9 +528,9 @@ function CheckScreenBody() {
           }}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <QuietButton type="submit" data-testid={TID.check.run}>
+          <ActButton type="submit" data-testid={TID.check.run}>
             {measured || failure ? t("check.another") : t("check.run")}
-          </QuietButton>
+          </ActButton>
           {measured || failure ? <span className="ah-label ah-label--dim">{fromMemory ? t("check.fromMemory") : t("check.cleared")}</span> : null}
         </div>
         <p className="ah-label m-0">{t("check.privacy")}</p>

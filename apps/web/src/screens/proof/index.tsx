@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick } from "../../ui";
+import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick, Row, Rows } from "../../ui";
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
@@ -563,20 +563,14 @@ function Passport({
         })}
       </ol>
 
-      <div className="proof-actions">
-        <QuietButton data-testid={TID.proof.again} disabled={running || !done} onClick={onAgain}>
-          {running || !done ? t("proof.again.running") : t("proof.again")}
-        </QuietButton>
-        <QuietButton data-testid={TID.proof.download} onClick={() => onDownload(record, facts)}>
-          {t("proof.download")}
-        </QuietButton>
-        <QuietButton data-testid={TID.proof.print} onClick={() => navigate(`/print?receipt=${record.chainId}/${record.handId}`)}>
-          {t("proof.print")}
-        </QuietButton>
-        <a href={handPath} className="ah-quiet">
-          {t("proof.openHand")}
-        </a>
-      </div>
+      {/* What can be done with the passport is a short list of quiet rows, never a row of equal
+          buttons (docs/phone.md): the passport itself is what the page is for. */}
+      <Rows label={t("proof.title")}>
+        <Row label={running || !done ? t("proof.again.running") : t("proof.again")} testId={TID.proof.again} disabled={running || !done} onPress={onAgain} />
+        <Row label={t("proof.download")} testId={TID.proof.download} onPress={() => onDownload(record, facts)} />
+        <Row label={t("proof.print")} testId={TID.proof.print} onPress={() => navigate(`/print?receipt=${record.chainId}/${record.handId}`)} />
+        <Row label={t("proof.openHand")} href={handPath} />
+      </Rows>
       <p className="ah-label ah-label--dim m-0">{t("proof.download.note")}</p>
       <p className="ah-meta m-0" data-testid={TID.proof.meta}>
         {addrsIn(t("proof.meta", { chain: chainId, core: shortAddress(core), hand: record.handId.toString(), block: count(record.block) }), [core])}
