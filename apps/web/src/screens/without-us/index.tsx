@@ -7,7 +7,7 @@ import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { chainName } from "../../i18n/common/chain";
 import { OnExplorer } from "../../shell/OnExplorer";
-import { ErrorBand, Proof, QuietButton, Title } from "../../ui";
+import { ActButton, ErrorBand, Proof, QuietButton, Title } from "../../ui";
 import { privyMarked } from "../../wallet/privy-mark";
 import { readServedBuild, type ServedBuild } from "../core/facts";
 
@@ -225,9 +225,9 @@ export default function WithoutUsScreen() {
       ) : (
         <div className="flex flex-col gap-3 sm:max-w-[420px]">
           {/* The file is named by the build's own record; until it is read, the name every build writes it under. */}
-          <a href={`/${copy?.file ?? "ahand.html"}`} download className="ah-act no-underline" data-testid={TID.about.getApp} aria-describedby="without-us-keep">
+          <ActButton href={`/${copy?.file ?? "ahand.html"}`} download data-testid={TID.about.getApp} aria-describedby="without-us-keep">
             {t("without-us.get")}
-          </a>
+          </ActButton>
           <p id="without-us-keep" className="ah-label m-0">
             {t("without-us.keep")}
           </p>

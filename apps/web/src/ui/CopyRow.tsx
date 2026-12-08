@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { clsx } from "../lib/clsx";
 import { castLink, useInMiniApp } from "../miniapp";
 import { TID } from "../testids";
+import { ActButton } from "./ActButton";
 import { useLens } from "./ambient";
+import { QuietButton } from "./QuietButton";
 import { useWords } from "./words";
 
 export interface CopyRowProps {
@@ -119,16 +121,25 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
   }
 
   // Inside a Farcaster client passing a link on is a cast: "Share" comes first and is the ink button.
-  const copyButton = (
-    <button type="button" onClick={copy} className={inMiniApp ? "ah-quiet ah-copyrow__share" : "ah-act"} data-testid={TID.kit.copyButton} data-state={state}>
-      <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>
-    </button>
+  const copyWords = <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>;
+  const copyButton = inMiniApp ? (
+    <QuietButton onClick={copy} className="ah-copyrow__share" data-testid={TID.kit.copyButton} data-state={state}>
+      {copyWords}
+    </QuietButton>
+  ) : (
+    <ActButton onClick={copy} data-testid={TID.kit.copyButton} data-state={state}>
+      {copyWords}
+    </ActButton>
   );
-  const shareButton = canShare ? (
-    <button type="button" className={inMiniApp ? "ah-act" : "ah-quiet ah-copyrow__share"} data-testid={TID.kit.shareButton} onClick={share}>
+  const shareButton = !canShare ? null : inMiniApp ? (
+    <ActButton data-testid={TID.kit.shareButton} onClick={share}>
       {words.copy.share}
-    </button>
-  ) : null;
+    </ActButton>
+  ) : (
+    <QuietButton className="ah-copyrow__share" data-testid={TID.kit.shareButton} onClick={share}>
+      {words.copy.share}
+    </QuietButton>
+  );
   return (
     // The link stands in `data-value` too, so a test reads it whether or not the lens shows it as text.
     <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow} data-value={value}>
