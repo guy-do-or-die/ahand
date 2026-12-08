@@ -206,6 +206,17 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
       ) : call ? (
         <p className="ah-label ah-label--dim m-0">{t("common.person.money.out.checking")}</p>
       ) : null}
+      {/* What the button still waits for stands over it, one reason at a time, as on every screen's action
+          (docs/phone.md). A refused address says why in its own field. */}
+      {!busy && !call && reading.status === "empty" ? (
+        <p className="ah-label m-0" data-testid={TID.shell.personOutWaiting} data-value="to">
+          {t("common.person.money.out.needTo")}
+        </p>
+      ) : !busy && !call && to && value === undefined ? (
+        <p className="ah-label m-0" data-testid={TID.shell.personOutWaiting} data-value="amount">
+          {t("common.person.money.out.needAmount")}
+        </p>
+      ) : null}
       <ActButton
         variant="amber"
         data-testid={TID.shell.personOutSend}

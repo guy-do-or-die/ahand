@@ -65,6 +65,7 @@ export const TID = {
     personOtherApp: "shell-person-other-app", // the line on sending from another app
     personOutForm: "shell-person-out-form",
     personOutTo: "shell-person-out-to",
+    personOutWaiting: "shell-person-out-waiting", // data-value: to | amount, what Take out still waits for
     personOutSend: "shell-person-out-send",
     personOutNoEth: "shell-person-out-no-eth", // the account has no ETH for the cost
     personOutNone: "shell-person-out-none", // nothing at the address to take out

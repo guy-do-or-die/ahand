@@ -103,6 +103,8 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.money.out.amount": "Сколько",
   "common.person.money.out.none": "Выводить пока нечего.",
   "common.person.money.out.noEth": "Отправка стоит немного ETH, а на этом счёте его нет.",
+  "common.person.money.out.needTo": "Сначала вставьте, куда отправить.",
+  "common.person.money.out.needAmount": "Сначала укажите сумму.",
   "common.person.money.out.checking": "Считаем, сколько это стоит…",
   "common.person.money.out.refused": "Токен не принял этот перевод. Ничего не отправлено.",
   "common.person.money.out.sent": "Отправлено {amount} на {to}.",
