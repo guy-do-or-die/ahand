@@ -258,7 +258,7 @@ async function previews(configFile: string, dist: string): Promise<void> {
   say(`function: ${files.length} files (${traced.length} traced), resvg ${binary.split("/").pop()}`);
 
   // Hands raised here through the SDK from anvil's account 5 (1 000 test USDC), as the app raises them.
-  const ORIGIN = "https://www.ahand.in";
+  const ORIGIN = "https://ahand.in";
   const usd: ChainToken = { address: USDC, symbol: "USDC", decimals: 6, kind: "usd" } as ChainToken;
   const chain: RaiseChain = { rpc: RPC, client: createPublicClient({ transport: http(RPC) }) as PublicClient, core: CORE, chainId: CHAIN_ID, tokens: [usd] };
   const key = ANVIL_KEYS[5]!;
