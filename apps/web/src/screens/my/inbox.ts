@@ -1,5 +1,5 @@
 import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Receipt } from "@ahand/deliver";
-import { fromText, getHandFor, giveHash, openAddress, openLink, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
+import { fromText, getHandFor, giveHash, LinkError, openAddress, openLink, UntrustedCore, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
@@ -199,9 +199,32 @@ export async function rekey(provisional: InboxRecord, opened: OpenedLink, getHan
   return kept;
 }
 
+export const MAX_PROVISIONAL_PER_HAND = 50;
+
+/** Parses `handKey(chainId, core, handId)` into a HandRef, or undefined if malformed. */
+export function handRefOf(hand: string): HandRef | undefined {
+  const parts = hand.split(":");
+  if (parts.length !== 3) return undefined;
+  const [chainText, core, handId] = parts;
+  if (!chainText || !/^[1-9][0-9]*$/.test(chainText)) return undefined;
+  if (!core || !/^0x[0-9a-f]{40}$/i.test(core)) return undefined;
+  if (!handId || !/^[0-9]{1,78}$/.test(handId)) return undefined;
+  const chainId = Number(chainText);
+  return Number.isSafeInteger(chainId) ? { chainId, core: core as Hex, handId } : undefined;
+}
+
 /** One delivered "give" envelope into the store: one record per copy of a Give, written once. */
 export async function intake(hand: string, envelope: Envelope, messageId: string, getHand: GetHand = defaultGetHand()): Promise<InboxRecord | undefined> {
   if (envelope.kind !== "give" || !envelope.giveLink) return undefined;
+  const expected = handRefOf(hand);
+  if (
+    expected &&
+    (envelope.hand.chainId !== expected.chainId ||
+      envelope.hand.core.toLowerCase() !== expected.core.toLowerCase() ||
+      envelope.hand.handId !== expected.handId)
+  ) {
+    return undefined;
+  }
   const record: InboxRecord = {
     id: `${hand}:${messageId}`,
     hand,
@@ -213,11 +236,26 @@ export async function intake(hand: string, envelope: Envelope, messageId: string
   let opened: OpenedLink | undefined;
   try {
     opened = await openGiveLink(envelope.giveLink, getHand);
-  } catch {
-    opened = undefined; // offline, or a link that never opens: kept under its message id
+  } catch (error) {
+    // Permanently invalid links or untrusted Cores are dropped before storage.
+    if (error instanceof LinkError || error instanceof UntrustedCore) return undefined;
+    opened = undefined; // offline or transient RPC error: kept under its message id
   }
   const provisional = await get("inbox", record.id);
-  if (!opened?.signedGive) return provisional ?? keepOnce(record);
+  if (opened && !opened.signedGive) return undefined;
+  if (!opened?.signedGive) {
+    if (provisional) return provisional;
+    if ((await forHand("inbox", hand)).filter(isProvisional).length >= MAX_PROVISIONAL_PER_HAND) return undefined;
+    return keepOnce(record);
+  }
+  if (
+    expected &&
+    (opened.head.chainId !== expected.chainId ||
+      opened.head.core.toLowerCase() !== expected.core.toLowerCase() ||
+      opened.head.handId.toString() !== expected.handId)
+  ) {
+    return undefined;
+  }
   // An earlier session kept it under its message id: its first-seen time comes along.
   if (provisional) return rekey(provisional, opened, getHand);
   const { id: _message, ...rest } = record;
@@ -233,26 +271,32 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
   if (listening.has(hand) || RELAYS.length === 0) return;
   const inbox = publicKeyOf(secret);
   const wire = carrier();
+  const ref = handRefOf(hand);
   reads!.expect(inbox); // before the first socket opens, so its answer is counted
-  const stop = wire.listen(secret, (envelope: Envelope, from: Hex, meta) => {
-    if (envelope.kind === "give" && envelope.giveLink) {
-      storing.set(hand, (storing.get(hand) ?? 0) + 1);
-      // One at a time in this tab, so two copies of one Give never race to be first.
-      intakes = intakes
-        .then(() => intake(hand, envelope, meta.id, getHand))
-        .then(() => keepThreads(hand)) // the notes that came before their answer are the device's now
-        .catch(() => undefined) // storage refused: the answer is lost on reload, like everything else in a private window
-        .finally(() => {
-          storing.set(hand, storing.get(hand)! - 1);
-          stored++;
-          emit();
-        });
-    } else if (envelope.kind === "note" && envelope.text) {
-      const message = { id: meta.id, text: envelope.text, at: meta.at, live: meta.live };
-      // In the same line as the answers: a note that follows its answer finds the answer stored.
-      intakes = intakes.then(() => hearNote(hand, from, message)).catch(() => undefined);
-    }
-  });
+  const stop = wire.listen(
+    secret,
+    (envelope: Envelope, from: Hex, meta) => {
+      if (envelope.kind === "give" && envelope.giveLink) {
+        storing.set(hand, (storing.get(hand) ?? 0) + 1);
+        // One at a time in this tab, so two copies of one Give never race to be first.
+        intakes = intakes
+          .then(() => intake(hand, envelope, meta.id, getHand))
+          .then(() => keepThreads(hand)) // the notes that came before their answer are the device's now
+          .catch(() => undefined) // storage refused: the answer is lost on reload, like everything else in a private window
+          .finally(() => {
+            storing.set(hand, storing.get(hand)! - 1);
+            stored++;
+            emit();
+          });
+      } else if (envelope.kind === "note" && envelope.text) {
+        const message = { id: meta.id, text: envelope.text, at: meta.at, live: meta.live };
+        // In the same line as the answers: a note that follows its answer finds the answer stored.
+        intakes = intakes.then(() => hearNote(hand, from, message)).catch(() => undefined);
+      }
+    },
+    undefined,
+    ref ? { hand: ref } : undefined,
+  );
   listening.set(hand, { inbox, stop });
   emit();
 }

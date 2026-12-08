@@ -46,6 +46,9 @@ export const KEY_REMOVED = "[key removed]";
 const KEY_LEAST = 22;
 /** An account or a hash written as hex: public, never a link. */
 const HEX = /^0x[0-9a-f]+$/i;
+/** Key backup line marker (packages/sdk keys.ts) and the 32-byte secret hex token on that line. */
+const KEY_FILE_TAG = "aHand-key/1";
+const KEY_FILE_SECRET = /^0x[0-9a-f]{64}$/i;
 
 /** Whether a word written alone could be a link: what readPaste opens as a bare link, at a link's length. */
 function bareKey(word: string): boolean {
@@ -81,60 +84,76 @@ const ADDRESS_IN = /https?:\/\/|(?:^|[^a-z0-9.-])[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::
  * whatever its length (a short word right under a key is cut with it). Hex (an account, a hash)
  * stays. Running it twice changes nothing.
  */
+/** Line break splitter preserving delimiters so `cutKeys` knows each line's context. */
+const LINE_SPLIT = /([\n\r\u0085\u2028\u2029]+)/;
+
 export function cutKeys(text: string): string {
   // A key was cut that ran to the end of its word, and a line break has come since.
   let open = false;
   let broken = false;
   return text
-    .split(SPACE)
-    .map((part, index) => {
-      // split with a group puts the space between words at odd places.
-      if (index % 2 === 1) {
-        if (LINE_BREAK.test(part)) broken = true;
-        return part;
+    .split(LINE_SPLIT)
+    .map((line, lineIndex) => {
+      if (lineIndex % 2 === 1) {
+        if (open) broken = true;
+        return line;
       }
-      // NFKC reads a full-width `＃` or key as the plain one.
-      const word = part.normalize("NFKC").replace(INVISIBLE, "").replace(ESCAPED_MARK, "#");
-      // Nothing seen (an empty word, or invisible characters alone) neither ends nor opens a key.
-      if (word === "") return part;
-      const wrapped = open && broken;
-      open = false;
-      broken = false;
-      const lead = LEADING.exec(word)?.[0] ?? "";
-      const trail = TRAILING.exec(word.slice(lead.length))?.[0] ?? "";
-      const core = word.slice(lead.length, word.length - trail.length);
-      const mark = core.indexOf("#");
-      if (mark >= 0) {
-        const before = core.slice(0, mark);
-        const after = core.slice(mark + 1);
-        // A lone `#` is held to a link's length, so a hashtag stays a hashtag.
-        const address = ADDRESS_IN.test(before) || before.endsWith("/");
-        // What an earlier cut left stays: cutting twice changes nothing.
-        if (after.startsWith(KEY_REMOVED_HEAD)) return part;
-        // After an address's `#` the key runs to the end of the word, or to where a message app's
-        // own parameters go on (`&text=` in a share address): whatever else stands inside it (an
-        // escaped character, a second `#`, a quote) does not end it. After a lone `#` it is base64url.
-        const key = (address ? /^[^&]+/ : /^[A-Za-z0-9_-]+/).exec(after)?.[0] ?? "";
-        if (key !== "" && (address || key.length >= KEY_LEAST)) {
-          open = key.length === after.length && trail === "";
-          return `${lead}${before}#${KEY_REMOVED}${after.slice(key.length)}${trail}`;
-        }
-        // An address that ends at its `#`: the key, if any, is on the next line.
-        if (address && after === "" && trail === "") open = true;
-        return part;
-      }
-      if (bareKey(core)) {
-        open = trail === "";
-        return `${lead}${KEY_REMOVED}${trail}`;
-      }
-      // The line goes on with the key's tail, up to where a message app's own parameters go on.
-      // What an earlier cut left is no tail, so cutting twice changes nothing.
-      const tail = wrapped && !word.includes(KEY_REMOVED_HEAD) ? (/^[A-Za-z0-9_-]+/.exec(core)?.[0] ?? "") : "";
-      if (tail !== "") {
-        open = tail.length === core.length && trail === "";
-        return `${lead}${KEY_REMOVED}${core.slice(tail.length)}${trail}`;
-      }
-      return part;
+      const isKeyFileLine = line.normalize("NFKC").replace(INVISIBLE, "").includes(KEY_FILE_TAG);
+      return line
+        .split(SPACE)
+        .map((part, index) => {
+          // split with a group puts the space between words at odd places.
+          if (index % 2 === 1) {
+            if (LINE_BREAK.test(part)) broken = true;
+            return part;
+          }
+          // NFKC reads a full-width `＃` or key as the plain one.
+          const word = part.normalize("NFKC").replace(INVISIBLE, "").replace(ESCAPED_MARK, "#");
+          // Nothing seen (an empty word, or invisible characters alone) neither ends nor opens a key.
+          if (word === "") return part;
+          const wrapped = open && broken;
+          open = false;
+          broken = false;
+          const lead = LEADING.exec(word)?.[0] ?? "";
+          const trail = TRAILING.exec(word.slice(lead.length))?.[0] ?? "";
+          const core = word.slice(lead.length, word.length - trail.length);
+          const mark = core.indexOf("#");
+          if (mark >= 0) {
+            const before = core.slice(0, mark);
+            const after = core.slice(mark + 1);
+            // A lone `#` is held to a link's length, so a hashtag stays a hashtag.
+            const address = ADDRESS_IN.test(before) || before.endsWith("/");
+            // What an earlier cut left stays: cutting twice changes nothing.
+            if (after.startsWith(KEY_REMOVED_HEAD)) return part;
+            // After an address's `#` the key runs to the end of the word, or to where a message app's
+            // own parameters go on (`&text=` in a share address): whatever else stands inside it (an
+            // escaped character, a second `#`, a quote) does not end it. After a lone `#` it is base64url.
+            const key = (address ? /^[^&]+/ : /^[A-Za-z0-9_-]+/).exec(after)?.[0] ?? "";
+            if (key !== "" && (address || key.length >= KEY_LEAST)) {
+              open = key.length === after.length && trail === "";
+              return `${lead}${before}#${KEY_REMOVED}${after.slice(key.length)}${trail}`;
+            }
+            // An address that ends at its `#`: the key, if any, is on the next line.
+            if (address && after === "" && trail === "") open = true;
+            return part;
+          }
+          if (isKeyFileLine && KEY_FILE_SECRET.test(core)) {
+            return `${lead}${KEY_REMOVED}${trail}`;
+          }
+          if (bareKey(core)) {
+            open = trail === "";
+            return `${lead}${KEY_REMOVED}${trail}`;
+          }
+          // The line goes on with the key's tail, up to where a message app's own parameters go on.
+          // What an earlier cut left is no tail, so cutting twice changes nothing.
+          const tail = wrapped && !word.includes(KEY_REMOVED_HEAD) ? (/^[A-Za-z0-9_-]+/.exec(core)?.[0] ?? "") : "";
+          if (tail !== "") {
+            open = tail.length === core.length && trail === "";
+            return `${lead}${KEY_REMOVED}${core.slice(tail.length)}${trail}`;
+          }
+          return part;
+        })
+        .join("");
     })
     .join("");
 }

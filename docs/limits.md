@@ -47,7 +47,7 @@ Every route starts with a signature of the Hand's root key. Without it nobody ca
 
 ### 10. Nobody can fix it or rescue anything
 
-Core has no owner, no admin, no fee and no rescue function. A mistake in it is permanent.
+Core has no owner, no admin, no fee and no rescue function. A mistake in it is permanent. Naming Core itself (or any contract that cannot withdraw or sweep ERC-20 tokens, such as Tip or Signals) as a payee permanently locks that share; the app refuses known protocol contracts as payees.
 
 ### 11. A refund can be pushed into waiting
 

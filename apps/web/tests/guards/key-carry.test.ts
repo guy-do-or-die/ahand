@@ -66,6 +66,9 @@ describe("carrying a store key across a reload", () => {
   test("the next load takes the key out and erases both shares at once; taken twice, there is nothing", () => {
     Date.now = () => T0;
     carry.holdKey(BY, KEY);
+    expect(window.name.toLowerCase()).not.toContain(ASKER.slice(2).toLowerCase());
+    expect(window.name).not.toContain("84532");
+    expect(window.name.toLowerCase()).not.toContain("62b2");
     leave();
     Date.now = () => T0 + 3_000;
     expect(carry.takeCarriedKeys()).toEqual([[BY, KEY]]);
@@ -92,8 +95,15 @@ describe("carrying a store key across a reload", () => {
     expect(carry.takeCarriedKeys()).toEqual([]);
     expect(sessionStorage.getItem(SLOT)).toBeNull();
 
-    for (const junk of ["{", "null", '{"at":"now","shares":{}}', `{"at":${T0},"shares":{"${BY}":"0x12"}}`]) {
-      window.name = `ahand-key:{"${BY}":"0x${"11".repeat(32)}"}`;
+    for (const junk of [
+      "{",
+      "null",
+      '{"at":"now","shares":{}}',
+      `{"at":${T0},"shares":{"slot1":{"by":"${BY}","share":"0x12"}}}`,
+      `{"at":${T0},"shares":{"slot1":{"by":"","share":"0x${"22".repeat(32)}"}}}`,
+      `{"at":${T0},"shares":{"slot1":"not-an-object"}}`,
+    ]) {
+      window.name = `ahand-key:{"slot1":"0x${"11".repeat(32)}"}`;
       sessionStorage.setItem(SLOT, junk);
       expect(carry.takeCarriedKeys()).toEqual([]);
       expect(sessionStorage.getItem(SLOT)).toBeNull();

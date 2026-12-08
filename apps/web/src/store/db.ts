@@ -122,7 +122,7 @@ export interface HandRecord {
   dataHash?: Hex;
   /** A dropped raise /raise has told about, and the raiser has raised again since. */
   droppedSeen?: boolean;
-  /** `title`, `content` and `salt` as ciphertext; then `title` is "" and the other two are absent. */
+  /** `title`, `content`, `salt`, `inboxSecret` and `replySecret` as ciphertext; `title` is "" and the rest absent. */
   sealed?: Sealed;
 }
 
@@ -449,7 +449,7 @@ type Keyed = keyof Records;
  * opens nothing by itself: it is taken only when the account confirms its keys again, beside the
  * derived one (`takeDeviceStoreKey`). Only a device that refuses to keep a key writes plain.
  *
- * What is sealed: `hands` title, content, salt; `inbox` words, sent; `heard` text; `outbox` the
+ * What is sealed: `hands` title, content, salt, inboxSecret, replySecret; `inbox` words, sent; `heard` text; `outbox` the
  * text of a reply written from a Hand's inbox key (an entry with a wrap and no chat key). Whose it
  * is: a Hand's record names its raiser; an answer, a message and a reply belong to the raiser of
  * the Hand they are about, found in `hands`. Records of a Hand this device does not hold, and
@@ -461,7 +461,11 @@ export function ownerKey(chainId: number, core: string, raiser: string): string 
   return `${chainId}:${core.toLowerCase()}:${raiser.toLowerCase()}`;
 }
 
-const SEALED_FIELDS = { hands: ["title", "content", "salt"], inbox: ["words", "sent"], heard: ["text"] } as const;
+const SEALED_FIELDS = {
+  hands: ["title", "content", "salt", "inboxSecret", "replySecret"],
+  inbox: ["words", "sent"],
+  heard: ["text"],
+} as const;
 type SealedStore = keyof typeof SEALED_FIELDS | "outbox";
 /** Fields a record type requires: emptied, not removed, when sealed. */
 const REQUIRED: Record<string, string> = { title: "", text: "" };

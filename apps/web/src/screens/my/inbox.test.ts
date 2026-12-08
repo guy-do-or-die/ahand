@@ -1,6 +1,7 @@
 import { A, Abroken, B, CHAIN, CORE, SITE, client, deliver, getHand, hashOf, newInbox, offlineGetHand, relay, startRelay, until } from "../../../tests/integration/relay-fixture";
 
-import { newChatKey, nostrTransport, type ChatKey, type OutboxEntry } from "@ahand/deliver";
+import { newChatKey, nostrTransport, type ChatKey, type Envelope, type OutboxEntry } from "@ahand/deliver";
+import { UntrustedCore } from "@ahand/sdk";
 
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -297,5 +298,44 @@ describe("my: one card per Give", () => {
       ["checking", 1, null, null],
       ["refused", 0, null, null],
     ]);
+  });
+});
+
+describe("my: inbox intake drops spam and bounds provisional records", () => {
+  const envelope = (giveLink: string, hand = { chainId: CHAIN, core: CORE, handId: "7" }): Envelope => ({
+    v: 1,
+    kind: "give",
+    hand,
+    giveLink,
+    replyTo: `0x${"11".repeat(32)}`,
+  });
+
+  test("drops LinkError, UntrustedCore, and wrong-Hand envelopes without writing to IndexedDB", async () => {
+    db.configureDb({ name: `inbox-drop-spam-${process.pid}` });
+    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+
+    expect(await inbox.intake(key, envelope("not-a-valid-link"), "m-bad", getHand)).toBeUndefined();
+    expect(
+      await inbox.intake(key, envelope(A), "m-untrusted", async () => {
+        throw new UntrustedCore(CHAIN, CORE);
+      }),
+    ).toBeUndefined();
+    expect(await inbox.intake(db.handKey(CHAIN, CORE, 99n), envelope(A), "m-wrong-hand", getHand)).toBeUndefined();
+    expect(await inbox.intake(key, envelope(A, { chainId: CHAIN, core: CORE, handId: "99" }), "m-mismatch", getHand)).toBeUndefined();
+
+    expect(await db.all("inbox")).toEqual([]);
+  });
+
+  test("stores transient offline provisional records up to MAX_PROVISIONAL_PER_HAND", async () => {
+    db.configureDb({ name: `inbox-provisional-cap-${process.pid}` });
+    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+
+    for (let i = 0; i < inbox.MAX_PROVISIONAL_PER_HAND; i++) {
+      const kept = await inbox.intake(key, envelope(A), `msg-${i}`, offlineGetHand);
+      expect(kept?.id).toBe(`${key}:msg-${i}`);
+    }
+    const overCap = await inbox.intake(key, envelope(A), "msg-overflow", offlineGetHand);
+    expect(overCap).toBeUndefined();
+    expect((await db.forHand("inbox", key)).length).toBe(inbox.MAX_PROVISIONAL_PER_HAND);
   });
 });

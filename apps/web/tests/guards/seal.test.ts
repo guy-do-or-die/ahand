@@ -285,4 +285,27 @@ describe("what the device keeps for an account", () => {
     expect(key.algorithm).toMatchObject({ name: "AES-GCM", length: 256 });
     expect(key.extractable).toBe(false);
   });
+
+  test("Hand inboxSecret and replySecret are sealed at rest and restored with the key", async () => {
+    fresh();
+    const inboxSecret = `0x${"71".repeat(32)}` as const;
+    const replySecret = `0x${"72".repeat(32)}` as const;
+    const withSecrets: HandRecord = { ...hand(), inboxSecret, replySecret };
+    setStoreKey(BY, await keyOf(1));
+    await put("hands", withSecrets);
+
+    const raw = await rawText();
+    expect(raw).not.toContain(inboxSecret);
+    expect(raw).not.toContain(replySecret);
+
+    dropStoreKeysOf(ASKER);
+    const locked = (await get("hands", "raise-7"))!;
+    expect(locked.inboxSecret).toBeUndefined();
+    expect(locked.replySecret).toBeUndefined();
+    expect((await forHand("hands", HAND))[0]!.inboxSecret).toBeUndefined();
+
+    setStoreKey(BY, await keyOf(1));
+    expect(await get("hands", "raise-7")).toEqual(withSecrets);
+    expect((await forHand("hands", HAND))[0]).toEqual(withSecrets);
+  });
 });

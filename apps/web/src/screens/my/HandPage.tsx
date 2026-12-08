@@ -311,7 +311,7 @@ function ShowLink({
       {shown.status === "ok" ? (
         <div className="flex flex-col gap-2" data-testid={TID.my.linkRow} data-value={shown.address} data-words={shown.words}>
           {/* The same block as on the screen a Hand goes up on: one drawing of a ready link. */}
-          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} copyTestId={TID.my.linkCopy}
+          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} publicShare={record.mode === "public"} copyTestId={TID.my.linkCopy}
             qrTestId={TID.my.linkQr}
             printTestId={TID.my.print}
             // /print takes the link from the tab's memory, as from the screen a Hand goes up on.

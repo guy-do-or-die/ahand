@@ -52,7 +52,7 @@ const en = {
 
   "core.limitsTitle": "What it accepts it can't do",
   "core.limits.body": "The twelve limits Core accepts by design.",
-  "core.unaudited": "Unaudited: seven AI reviews and one AI scan found no defect. No professional audit has been done.",
+  "core.unaudited": "Unaudited: AI reviews and scans found defects fixed in the app and periphery. Core itself has no professional audit.",
 
   // The specialist layer: Core's accepted limits in its own vocabulary.
   "core.lens.domain": "eip712Domain()",
@@ -77,7 +77,7 @@ const en = {
   "core.lens.limit.9": "Lost root key",
   "core.lens.limit.9.body": ": only refund after expiry remains.",
   "core.lens.limit.10": "Unaudited.",
-  "core.lens.limit.10.body": "Seven AI reviews and one AI scan found no defect. No professional audit has been done, and signatures have not been tested with real wallets beyond Coinbase Smart Wallet and Safe 1.4.1. The AuditAgent report forbids calling it a Nethermind audit.",
+  "core.lens.limit.10.body": "No professional audit has been done. AI reviews and scans found defects that were fixed in the app and periphery, and signatures have not been tested with real wallets beyond Coinbase Smart Wallet and Safe 1.4.1. The AuditAgent report forbids calling it a Nethermind audit.",
   "core.lens.limit.11": "Immutable, no owner, no fee, no rescue function.",
   "core.lens.limit.11.body": "Mistakes in Core are permanent.",
   "core.lens.limit.12": "Gas-heavy refund",

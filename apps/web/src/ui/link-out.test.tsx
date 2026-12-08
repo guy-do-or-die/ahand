@@ -25,6 +25,7 @@ plugin({
 });
 
 const { Ambient } = await import("./ambient");
+const { shareMode } = await import("./CopyRow");
 const { LinkOut } = await import("./LinkOut");
 const { Row } = await import("./Rows");
 const { WORDS } = await import("./words.data");
@@ -160,5 +161,18 @@ describe("LinkOut with a short link", () => {
     const html = draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true, "ru");
     expect(html).toContain(esc(WORDS.ru.link.short.hint));
     expect(html).toContain(esc(WORDS.ru.link.more));
+  });
+});
+
+describe("CopyRow / LinkOut publicShare guard", () => {
+  test("hides miniapp Share cast option unless publicShare is true", () => {
+    expect(shareMode(true, true, true, false)).toBe("cast");
+    expect(shareMode(true, true, false, true)).toBe("none");
+    expect(shareMode(true, false, false, true)).toBe("web");
+    expect(shareMode(true, false, false, false)).toBe("none");
+    expect(shareMode(false, true, true, true)).toBe("none");
+
+    const html = draw(<LinkOut address={LONG} publicShare={false} />);
+    expect(html).toContain('data-testid="kit-copy-button"');
   });
 });

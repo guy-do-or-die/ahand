@@ -45,12 +45,13 @@ export const KEY_CARRY_MS = 10 * 60_000;
 const NAME_TAG = "ahand-key:";
 const HEX32 = /^0x[0-9a-f]{64}$/;
 
-/** `ownerKey` → the key's bytes, and the share of it that stands in `window.name`. */
-const held = new Map<string, { key: Hex; pad: Hex }>();
+/** `ownerKey` → the key's bytes, its random slot id, and the share of it that stands in `window.name`. */
+const held = new Map<string, { slot: string; key: Hex; pad: Hex }>();
 let watching = false;
 
 const xor = (a: Hex, b: Hex): Hex => `0x${Array.from({ length: 32 }, (_, i) => (parseInt(a.slice(2 + 2 * i, 4 + 2 * i), 16) ^ parseInt(b.slice(2 + 2 * i, 4 + 2 * i), 16)).toString(16).padStart(2, "0")).join("")}`;
 const randomPad = (): Hex => `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+const randomSlot = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** Our own `window.name`, or a free one: never one that something else set. */
 function nameIsOurs(): boolean {
@@ -59,7 +60,7 @@ function nameIsOurs(): boolean {
 
 function writeName(): void {
   if (!nameIsOurs()) return;
-  window.name = held.size === 0 ? "" : NAME_TAG + JSON.stringify(Object.fromEntries([...held].map(([by, one]) => [by, one.pad])));
+  window.name = held.size === 0 ? "" : NAME_TAG + JSON.stringify(Object.fromEntries([...held.values()].map((one) => [one.slot, one.pad])));
 }
 
 function eraseSlot(): void {
@@ -73,7 +74,7 @@ function eraseSlot(): void {
 function leaving(): void {
   if (held.size === 0 || !nameIsOurs() || !window.name.startsWith(NAME_TAG)) return;
   try {
-    sessionStorage.setItem("ahand-key-carry", JSON.stringify({ at: deviceClock(), shares: Object.fromEntries([...held].map(([by, one]) => [by, xor(one.key, one.pad)])) }));
+    sessionStorage.setItem("ahand-key-carry", JSON.stringify({ at: deviceClock(), shares: Object.fromEntries([...held].map(([by, one]) => [one.slot, { by, share: xor(one.key, one.pad) }])) }));
   } catch {
     // storage refused: the next load waits for the confirmation
   }
@@ -98,7 +99,7 @@ export function heldKey(by: string): Hex | undefined {
 export function holdKey(by: string, key: Hex): void {
   if (!HEX32.test(key)) return;
   if (held.get(by)?.key === key) return;
-  held.set(by, { key, pad: randomPad() });
+  held.set(by, { slot: randomSlot(), key, pad: randomPad() });
   writeName();
   watch();
 }
@@ -152,9 +153,13 @@ export function takeCarriedKeys(): [string, Hex][] {
   const shares = carried.shares;
   if (!(age >= 0 && age <= KEY_CARRY_MS) || !shares || typeof shares !== "object") return [];
   const out: [string, Hex][] = [];
-  for (const [by, share] of Object.entries(shares as Record<string, unknown>)) {
-    const pad = pads[by];
-    if (typeof share === "string" && typeof pad === "string" && HEX32.test(share) && HEX32.test(pad)) out.push([by, xor(share as Hex, pad as Hex)]);
+  for (const [slot, entry] of Object.entries(shares as Record<string, unknown>)) {
+    const pad = pads[slot];
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const { by, share } = entry as { by?: unknown; share?: unknown };
+    if (typeof by === "string" && by.length > 0 && typeof share === "string" && typeof pad === "string" && HEX32.test(share) && HEX32.test(pad)) {
+      out.push([by, xor(share as Hex, pad as Hex)]);
+    }
   }
   return out;
 }

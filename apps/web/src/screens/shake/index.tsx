@@ -211,6 +211,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           made={made}
           decimals={decimals}
           reward={view.reward}
+          publicShare={seenAs(opened) === "public"}
           // The link as a chat will show it: the same picture the screen a Hand goes up on shows.
           message={token ? <Unfurl mode={seenAs(opened)} host={config.site.replace(/^https?:\/\//, "")} title={said.title ?? ""} content={said.content ?? ""} reward={view.reward} decimals={decimals} token={token} expiry={view.expiry} /> : undefined}
         />
@@ -372,7 +373,7 @@ function seenAs(opened: OpenedAddress): Mode {
   return opened.publicPart.texts.length > 1 ? "public" : "unlisted";
 }
 
-function MadeView({ made, decimals, reward, message }: { made: Made; decimals: number; reward: bigint; message?: ReactNode }) {
+function MadeView({ made, decimals, reward, publicShare = true, message }: { made: Made; decimals: number; reward: bigint; publicShare?: boolean; message?: ReactNode }) {
   const lang = useLang();
   const { readBack } = made;
   // The short link of the new address, made once it is on screen (short-view.tsx).
@@ -417,7 +418,7 @@ function MadeView({ made, decimals, reward, message }: { made: Made; decimals: n
       {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
       {/* What was made, as whoever gets it will see it. */}
       {message}
-      <LinkOut address={made.address} qr={made.qr} short={short} line={t("shake.sendIt")} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
+      <LinkOut address={made.address} qr={made.qr} short={short} line={t("shake.sendIt")} publicShare={publicShare} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
       {/* One note, about this link: it lives on this page only. */}
       <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
     </div>

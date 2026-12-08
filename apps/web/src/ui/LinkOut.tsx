@@ -46,6 +46,7 @@ export function LinkOut({
   printTestId,
   onCopied,
   short,
+  publicShare,
   children,
 }: {
   /** The link as text: what is copied and shared. */
@@ -66,6 +67,8 @@ export function LinkOut({
   onCopied?: () => void;
   /** The short link made beside `address`; without it the block is the long address alone. */
   short?: ShortOut;
+  /** Whether the link may be cast publicly in a Farcaster mini app (passed to `CopyRow`). */
+  publicShare?: boolean;
   /** More rows for the list under the link. */
   children?: ReactNode;
 }) {
@@ -79,7 +82,7 @@ export function LinkOut({
   // What is copied and what the code holds: the short ones once made, else the long ones.
   const shown = made ? made.address : address;
   const shownQr = made ? made.qr : qr;
-  const copyRow = (value: string) => <CopyRow value={value} {...(shareText ? { shareText: shareText(value) } : {})} {...(onCopied ? { onCopied } : {})} />;
+  const copyRow = (value: string) => <CopyRow value={value} {...(shareText ? { shareText: shareText(value) } : {})} {...(onCopied ? { onCopied } : {})} {...(publicShare === undefined ? {} : { publicShare })} />;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">

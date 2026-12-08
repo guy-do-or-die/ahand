@@ -125,7 +125,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
       <SaltLine salt={record.answerSalt} />
       <div className="flex flex-col gap-3">
         <p className="ah-label m-0">{t("give.fallback")}</p>
-        <LinkOut address={record.giveLink} line={<Proof>{t("give.answer.label")}</Proof>} />
+        <LinkOut address={record.giveLink} publicShare={false} line={<Proof>{t("give.answer.label")}</Proof>} />
       </div>
       <Rows label={t("my.mine.one")}>
         <Row href={handPath(hand)} label={t("my.openHand")} />
@@ -166,7 +166,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
   const { envelope } = entry;
   const hand = envelope.hand;
   const delivery = deliveryState(entry.to, relayCount(), entry);
-  const link = <LinkOut address={envelope.giveLink!} line={<Proof>{t("give.answer.label")}</Proof>} />;
+  const link = <LinkOut address={envelope.giveLink!} publicShare={false} line={<Proof>{t("give.answer.label")}</Proof>} />;
   return (
     <div className="flex flex-col gap-6" data-testid={TID.my.givenPage} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <div className="flex flex-col gap-2">

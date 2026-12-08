@@ -24,6 +24,18 @@ export interface CopyRowProps {
   link?: boolean;
   /** What "Share" hands to the system's share sheet; by default the value itself. */
   shareText?: string;
+  /**
+   * Whether the link's terms are public: inside a Farcaster mini app, "Share" opens the public
+   * cast composer, so non-public or answer links hide it rather than offering to cast a secret
+   * link in public. Default `true`.
+   */
+  publicShare?: boolean;
+}
+
+export function shareMode(isLink: boolean, inMiniApp: boolean, publicShare: boolean, hasWebShare: boolean): "cast" | "web" | "none" {
+  if (!isLink) return "none";
+  if (inMiniApp) return publicShare ? "cast" : "none";
+  return hasWebShare ? "web" : "none";
 }
 
 /**
@@ -70,17 +82,20 @@ export async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText }: CopyRowProps) {
+export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText, publicShare = true }: CopyRowProps) {
   const words = useWords();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const isLink = link ?? /^https?:\/\//i.test(value);
   const inMiniApp = useInMiniApp();
   const lens = useLens();
-  const canShare = isLink && (inMiniApp || (typeof navigator !== "undefined" && typeof navigator.share === "function"));
+  const mode = shareMode(isLink, inMiniApp, publicShare, typeof navigator !== "undefined" && typeof navigator.share === "function");
+  const canShare = mode !== "none";
+  const castPrimary = mode === "cast";
   const share = () => {
+    if (mode === "none") return;
     const text = shareText ?? value;
     // A cast starts with no words of ours: the card carries the hand, and the words are the person's own.
-    if (inMiniApp) void castLink("", value);
+    if (mode === "cast") void castLink("", value);
     else void navigator.share({ text }).catch(() => undefined);
   };
 
@@ -120,9 +135,9 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     );
   }
 
-  // Inside a Farcaster client passing a link on is a cast: "Share" comes first and is the ink button.
+  // Inside a Farcaster client passing a public link on is a cast: "Share" comes first and is the ink button.
   const copyWords = <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>;
-  const copyButton = inMiniApp ? (
+  const copyButton = castPrimary ? (
     <QuietButton onClick={copy} className="ah-copyrow__share" data-testid={TID.kit.copyButton} data-state={state}>
       {copyWords}
     </QuietButton>
@@ -131,7 +146,7 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
       {copyWords}
     </ActButton>
   );
-  const shareButton = !canShare ? null : inMiniApp ? (
+  const shareButton = !canShare ? null : castPrimary ? (
     <ActButton data-testid={TID.kit.shareButton} onClick={share}>
       {words.copy.share}
     </ActButton>
@@ -143,8 +158,8 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
   return (
     // The link stands in `data-value` too, so a test reads it whether or not the lens shows it as text.
     <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow} data-value={value}>
-      {inMiniApp ? shareButton : copyButton}
-      {inMiniApp ? copyButton : shareButton}
+      {castPrimary ? shareButton : copyButton}
+      {castPrimary ? copyButton : shareButton}
       {/* The link itself, to read or select by hand: exact data, so the lens's, and in the calm view
           too once copying has failed and selecting it is the way left. */}
       {lens || state === "failed" ? (

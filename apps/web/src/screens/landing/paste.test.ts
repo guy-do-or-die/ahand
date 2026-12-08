@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { readPaste } from "./paste";
+import { cutKeys, KEY_REMOVED, readPaste } from "./paste";
 
 const HERE = "http://127.0.0.1:18361";
 const LINK = "AQIDBAUGBwgJCgsMDQ4PEA";
@@ -75,5 +75,23 @@ describe("readPaste: what the landing's box was given", () => {
     expect(readPaste(`${HERE}/`, HERE)).toEqual({ kind: "bad" });
     expect(readPaste("ftp://x.example/#link", HERE)).toEqual({ kind: "bad" });
     expect(readPaste(`${HERE}/31337/12#`, HERE)).toEqual({ kind: "public", to: "/31337/12", host: "127.0.0.1:18361", foreign: false });
+  });
+});
+
+describe("cutKeys: secrets removed from text that leaves this device", () => {
+  test("redacts the 32-byte key on an aHand-key/1 backup line while keeping addresses and other hashes", () => {
+    const secret = `0x${"ab".repeat(32)}`;
+    const raiser = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+    const txHash = `0x${"cd".repeat(32)}`;
+    const keyLine = `aHand-key/1 84532 ${CORE} ${raiser} ${secret} 12345678`;
+    const input = `Check tx ${txHash}\n${keyLine}\nAnd invisible aHand\u200B-key/1 84532 ${CORE} ${raiser} ${secret} deadbeef`;
+    const cut = cutKeys(input);
+
+    expect(cut).toContain(txHash);
+    expect(cut).toContain(CORE);
+    expect(cut).toContain(raiser);
+    expect(cut).not.toContain(secret);
+    expect(cut).toContain(`aHand-key/1 84532 ${CORE} ${raiser} ${KEY_REMOVED} 12345678`);
+    expect(cutKeys(cut)).toBe(cut);
   });
 });
