@@ -41,8 +41,7 @@ export function miniApp(): Promise<Sdk | undefined> {
       const { sdk } = await import("@farcaster/miniapp-sdk");
       if (!(await sdk.isInMiniApp())) return undefined;
       inside = true;
-      // The page's styles keep Handy off the page inside a client (design/components.css, `data-miniapp`).
-      document.documentElement.dataset.miniapp = "";
+      // No style of the page depends on the client: a screen inside it is the screen any phone shows (docs/phone.md).
       for (const listener of [...listeners]) listener();
       return sdk;
     } catch {

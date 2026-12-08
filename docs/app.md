@@ -273,7 +273,7 @@ A Farcaster client can open the app as a mini app (`src/miniapp.ts`, miniapps.fa
 - When the client opened the cast's address without the part after `#`, the app takes the link from the cast the client names (`link-intake.ts` `intakeLink`), only for this very page.
 - "Share" on a link opens the client's composer: the link as the cast's card when it fits Farcaster's 256 bytes (in the words when it does not), and no words of the app's: the card carries the hand, the words are the person's own. Passing a Hand on there is a cast, so "Share" comes first and is the ink button.
 - A client's frame has no browser's Back: where the client offers its own (`getCapabilities` names `back`), the app shows it while there is a step to go back to and it takes the tab one entry back (`miniapp.ts` `miniAppBack`).
-- The screens are the same as in any browser. "Keep the message with the link" is not said there: the cast keeps the link and a reload takes it from there. Handy does not stand over the page.
+- The screens are the same as in any browser, Handy included: no style of the page depends on the client. "Keep the message with the link" is not said there: the cast keeps the link and a reload takes it from there.
 - Only Farcaster's web client may frame the app (`frame-ancestors`, see [Headers](#headers)).
 
 No manifest (`/.well-known/farcaster.json`) yet: a mini app's domain can never change, so it waits for the site's lasting domain.

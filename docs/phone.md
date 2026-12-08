@@ -85,7 +85,7 @@ Beyond the round:
 | The landing | its one action and one quiet question already, its gesture cards teach the four names |
 | /core | not moved: the contract's page for those who check, five screens of facts at 390 px with two framed blocks, as [the app](app.md) leaves the specialist screens for later |
 
-Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip, the word and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Only Handy stays off the page there.
+Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip, the word and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Handy stands over the page there as in any browser (the owner, 2026-12-08: the same rule for every phone, the person tucks it to the edge with one move). No style of the page depends on the client.
 
 ## Duplicates merged
 

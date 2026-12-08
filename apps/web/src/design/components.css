@@ -2195,10 +2195,3 @@ html[data-privy-skip] #privy-dialog {
 #privy-modal-content {
   box-shadow: none;
 }
-
-/* Inside a Farcaster client (src/miniapp.ts sets `data-miniapp`), in a frame about 420 px wide:
-   no Handy over the page. Everything else holds there as in any browser (docs/phone.md). */
-html[data-miniapp] .ah-handy-wrap,
-html[data-miniapp] .ah-handy-peek {
-  display: none;
-}
