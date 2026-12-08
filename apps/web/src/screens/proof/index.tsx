@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title } from "../../ui";
+import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick } from "../../ui";
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
@@ -337,7 +337,11 @@ function Part({ name, index, title, state, children }: { name: string; index: nu
         <button type="button" className="proof-section__row" aria-expanded={part.open} aria-controls={part.id} data-testid={TID.proof.part} onClick={part.toggle}>
           <span>{title}</span>
           <span className="proof-section__state">
-            {state === "pending" ? "· · ·" : state === "ok" ? `✓ ${t("proof.part.ok")}` : state === "fail" ? t("proof.part.fail") : t("proof.part.nc")}
+            {state === "pending" ? "· · ·" : state === "ok" ? (
+              <>
+                <Tick alone /> {t("proof.part.ok")}
+              </>
+            ) : state === "fail" ? t("proof.part.fail") : t("proof.part.nc")}
             <span aria-hidden="true" className="ah-disclose__caret">
               {part.open ? " ▴" : " ▾"}
             </span>

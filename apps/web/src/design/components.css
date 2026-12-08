@@ -2152,6 +2152,12 @@ span.ah-exact[title^="0x"] {
   }
 }
 
+/* ── The tick (ui/Tick.tsx): set in a line of text, it sits on the letters' middle ── */
+.ah-tick {
+  display: inline-block;
+  vertical-align: -0.04em;
+}
+
 /* ── Stack: the kit's one vertical rhythm ── */
 .ah-stack {
   display: flex;

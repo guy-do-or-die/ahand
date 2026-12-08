@@ -9,7 +9,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
-import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title } from "../../ui";
+import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title, Tick } from "../../ui";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
@@ -163,7 +163,7 @@ function StepsView({ here, shown }: { here: Extract<Here, { state: "done" }>; sh
         return (
           <li key={index} className={`check-step check-step--${status}`} data-testid={TID.check.step} data-index={index} data-check={step.check} data-status={status}>
             <span className="check-step__mark" aria-hidden="true">
-              {status === "pass" ? "✓" : status === "fail" ? "✕" : status === "pending" ? "·" : "–"}
+              {status === "pass" ? <Tick alone /> : status === "fail" ? <Tick alone fail /> : status === "pending" ? "·" : "–"}
             </span>
             <span className="flex min-w-0 flex-col gap-1">
               <span>{t(stepKey(step), { n: (step.position ?? 0) + 1 })}</span>

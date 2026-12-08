@@ -1,3 +1,4 @@
+import { Tick } from "./Tick";
 import {
   askSigner,
   BPS,
@@ -207,7 +208,7 @@ export function ProofBody({ proof, sentence, checks = true }: { proof: ProofStat
               data-shown={String(index < shown)}
             >
               <span aria-hidden="true" className="ah-back__tick">
-                {index < shown ? (step.status === "pass" ? "✓" : step.status === "fail" ? "✗" : "–") : "·"}
+                {index < shown ? step.status === "pass" ? <Tick alone /> : step.status === "fail" ? <Tick alone fail /> : "–" : "·"}
               </span>
               <span>
                 {step.status === "fail" ? (refusalSentence(step.check, lang) ?? sentence(step)) : sentence(step)}
@@ -242,7 +243,7 @@ function AnswerLine({ answer }: { answer: CoreAnswer }) {
     <div className="ah-back__core" data-testid={TID.twist.core} data-status={answer.kind} data-block={answer.block.toString()}>
       <p className="ah-back__label">{words.coreAnswer}</p>
       <p className="ah-back__answer">
-        <span aria-hidden="true">{answer.kind === "ok" ? "✓ " : "✗ "}</span>
+        <span aria-hidden="true">{answer.kind === "ok" ? <Tick alone /> : <Tick alone fail />} </span>
         <CoreText text={words.callLine(answer.fn, count(answer.block), name)} />
       </p>
       {answer.kind === "ok" && answer.detail ? (

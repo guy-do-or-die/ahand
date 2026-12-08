@@ -38,6 +38,7 @@ export { RewardBar, type RewardBarProps } from "./RewardBar";
 export { Sheet, type SheetProps } from "./Sheet";
 export { SwipeButton, type Gesture, type SwipeButtonProps } from "./SwipeButton";
 export { ThemeToggle } from "./ThemeToggle";
+export { Tick } from "./Tick";
 export { Title } from "./Title";
 export { TxRail, type TxRailProps, type TxReached } from "./TxRail";
 

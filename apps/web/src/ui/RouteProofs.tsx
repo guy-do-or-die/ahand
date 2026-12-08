@@ -1,3 +1,4 @@
+import { Tick } from "./Tick";
 import { handHash, readHand, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import type { Address } from "viem";
 
@@ -187,7 +188,7 @@ function TermsBack({ route }: { route: SignedRoute }) {
       const after =
         same === undefined ? undefined : (
           <p className="ah-back__verdict" data-testid={TID.twist.match} data-status={same ? "match" : "differ"}>
-            <span aria-hidden="true">{same ? "✓ " : "✗ "}</span>
+            <span aria-hidden="true">{same ? <Tick alone /> : <Tick alone fail />} </span>
             {same ? twist.termsMatch : twist.termsDiffer}
           </p>
         );

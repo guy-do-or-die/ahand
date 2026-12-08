@@ -1,3 +1,4 @@
+import { Tick } from "./Tick";
 import {
   askSigner,
   checkGiveOnChain,
@@ -135,7 +136,7 @@ function HashMatch({ rebuilt, stored, answer, words }: { rebuilt: `0x${string}`;
     <>
       <RebuiltLine rebuilt={rebuilt} words={words} />
       <p className="ah-back__verdict" data-testid={TID.twist.match} data-status={same ? "match" : "differ"} data-block={count(answer.block)}>
-        <span aria-hidden="true">{same ? "✓ " : "✗ "}</span>
+        <span aria-hidden="true">{same ? <Tick alone /> : <Tick alone fail />} </span>
         <CoreText text={same ? words.match : words.differ} />
       </p>
     </>
