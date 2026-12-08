@@ -74,6 +74,17 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 | The helper's page after the answer | the card without its rows of what happens if, then the conversation. It already lay on the page with no card under it, as Handy's does: the asker's side now matches it. |
 | Thank | the word over the heading as before, and after the thanks what it cost, as before. |
 
+Beyond the round:
+
+| Screen | With the lens off now |
+|---|---|
+| The passport | its ways on (check again, download, print the receipt, open the Hand) are a list of quiet rows under the checks, not four equal buttons |
+| /care | the way back to the Hand is a plain link under the reminder, not a second button beside its button |
+| /print, /check | the screen's one action is the ink button (`ui/ActButton.tsx`), as on every other screen |
+| /waiting, /without-us, My hands with nobody in | already one screen with one action |
+| The landing | its one action and one quiet question already, its gesture cards teach the four names |
+| /core | not moved: the contract's page for those who check, five screens of facts at 390 px with two framed blocks, as [the app](app.md) leaves the specialist screens for later |
+
 Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip, the word and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Only Handy stays off the page there.
 
 ## Duplicates merged
