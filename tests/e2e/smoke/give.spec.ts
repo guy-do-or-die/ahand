@@ -275,6 +275,10 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   // The attribute is empty until the account is chosen: wait for it before reading.
   await expect(page.getByTestId("give-payee-choice")).not.toHaveAttribute("data-value", "");
   const payee = (await page.getByTestId("give-payee-choice").getAttribute("data-value")) as Address;
+  // An answer is its first line: with none the swipe waits (screens/give/index.tsx).
+  await expect(page.getByTestId("give-swipe")).toBeDisabled();
+  await expect(page.locator("#give-swipe-note")).toHaveText("Write your answer first.");
+  await page.getByTestId("give-words").fill("I can translate it by Friday.");
   await page.getByTestId("give-swipe").click();
   await expect(page.getByTestId("give-setup-band")).toHaveText(
     "Your account isn't set up on this network yet. That's fine: it gets set up when the asker thanks you.",
@@ -404,6 +408,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
     await openGive(page, hand.address);
     await page.getByRole("radio", { name: "Someone else" }).click();
     await page.getByLabel("The address", { exact: true }).fill(PASTED);
+    await page.getByTestId("give-words").fill("The repair shop on Rustaveli fixes Leicas.");
     await page.getByTestId("give-swipe").click();
     await expect(page.getByTestId("give-fallback")).toContainText(
       "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
@@ -485,6 +490,9 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   const strip = page.getByTestId("give-nav");
   const payeeSection = strip.locator('[data-section="give-payee"]');
   await expect(payeeSection).toHaveText(/Thanks go to\s*not chosen/);
+  // What the swipe waits for, one reason at a time: the first line, then who gets the thanks.
+  await expect(page.locator("#give-swipe-note")).toHaveText("Write your answer first.");
+  await page.getByTestId("give-words").fill("Ask at the bakery on the corner.");
   await expect(page.locator("#give-swipe-note")).toHaveText("Choose who gets the thanks first.");
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
