@@ -2,7 +2,7 @@ import { keccak256, stringToBytes, zeroHash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { openAddress, toAddress, type AddressShape, type OpenedAddress } from "../src/address.js";
-import { dataHashOf, normalizeText } from "../src/data.js";
+import { dataHashOf, isDataOf, normalizeText } from "../src/data.js";
 import * as Sdk from "../src/index.js";
 import * as App from "../src/app.js";
 import { PUBLIC_PART_MAX_CHARS } from "../src/app.js";
@@ -85,13 +85,29 @@ describe("describeHand", () => {
     expect(d.salt).toBe(salt);
   });
 
-  it("hidden: everything in the link part, with a salt, and a bare address", () => {
+  it("hidden: everything in the link part, every word behind the salt, and a bare address", () => {
     const d = describeHand({ mode: "hidden", title, content, inbox, salt });
     expect(d.shape).toBe("bare");
     expect(d.publicPart).toBeUndefined();
-    const [list] = d.linkPart!.statements!;
-    expect(list.map(({ name }) => name).sort()).toEqual([STATEMENT.content, STATEMENT.inbox, STATEMENT.salt, STATEMENT.title].sort());
+    const [root, hidden] = d.linkPart!.statements!;
+    expect(root.map(({ name }) => name)).toEqual([STATEMENT.private]);
+    expect(hidden.map(({ name }) => name).sort()).toEqual([STATEMENT.content, STATEMENT.inbox, STATEMENT.salt, STATEMENT.title].sort());
+    expect(root[0].value).toBe(dataHashOf(hidden));
+    expect(d.dataHash).toBe(dataHashOf(root));
     expect(d.linkPart!.texts).toEqual([title, normalizeText(content)]);
+  });
+
+  it("the root list a hidden or unlisted Hand publishes confirms no guess of its details", () => {
+    // Signals is shown the root list: no value in it may be a bare hash of the words.
+    for (const mode of ["unlisted", "hidden"] as const) {
+      const d = describeHand({ mode, title, content, inbox, salt });
+      const root = [...(d.publicPart?.statements ?? []), ...(d.linkPart?.statements ?? [])].find((list) => isDataOf(d.dataHash, list))!;
+      const values = root.map(({ value }) => value);
+      expect(values).not.toContain(keccak256(stringToBytes(normalizeText(content))));
+      expect(values).not.toContain(inbox.toLowerCase());
+      expect(values).not.toContain(salt.toLowerCase());
+      if (mode === "hidden") expect(values).not.toContain(keccak256(stringToBytes(title)));
+    }
   });
 
   it("makes a fresh salt when none is given, so equal words give different hashes", () => {

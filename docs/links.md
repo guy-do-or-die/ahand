@@ -57,6 +57,8 @@ A list of named statements, each a name of 1 to 32 bytes of text (padded with ze
 
 This build uses `title`, `content`, `salt`, `private`, `inbox.n1` (the raiser's 32-byte inbox key for answers) and `reply.a1` (the address of the Hand's reply key, which signs the receipts in the raiser's replies; always in the root list: [sdk](sdk.md#the-reply-receipt)). A reader says `attached`, `none` or `lost` (`readDescription`); a lost description still lets the link pass.
 
+The arrangements (`describeHand`): a public Hand's root list holds `title`, `content`, `inbox.n1` and `reply.a1`; an unlisted Hand's holds `title`, `private` and `reply.a1`, where `private` is the `dataHash` of {`content`, `salt`, `inbox.n1`}; a hidden Hand's holds only `private` and `reply.a1`, where `private` is the `dataHash` of {`title`, `content`, `salt`, `inbox.n1`}. So every word of an unlisted or hidden Hand stands behind the salt, except an unlisted title, which `d` shows anyway: publishing the root list (Signals' `mintThank`, [sdk](sdk.md)) confirms no guess of what the raiser hid.
+
 ## The root key
 
 The first key of a Hand's link is derived, not stored (`packages/sdk/src/keys.ts`):
@@ -87,12 +89,12 @@ From `packages/sdk/tests/sizes.test.ts`: canonical Core, Hand 1, a 68-byte title
 | unlisted | 3 | 561 | 979 | 203 | 1714 | 1733 |
 | unlisted | 6 | 819 | 1323 | 203 | 2335 | 2354 |
 | unlisted | 10 | 1163 | 1782 | 203 | 3164 | 3183 |
-| hidden | 0 | 428 | 590 | 0 | 1030 | 1049 |
-| hidden | 1 | 498 | 683 | 0 | 1199 | 1218 |
-| hidden | 3 | 670 | 913 | 0 | 1613 | 1632 |
-| hidden | 6 | 928 | 1257 | 0 | 2234 | 2253 |
-| hidden | 10 | 1272 | 1715 | 0 | 3063 | 3082 |
+| hidden | 0 | 471 | 649 | 0 | 1134 | 1155 |
+| hidden | 1 | 541 | 743 | 0 | 1302 | 1323 |
+| hidden | 3 | 713 | 972 | 0 | 1717 | 1738 |
+| hidden | 6 | 971 | 1316 | 0 | 2338 | 2359 |
+| hidden | 10 | 1315 | 1775 | 0 | 3166 | 3187 |
 
-The test asserts the link bytes at 0 Shakes (37, 319, 428) and the hidden QR digits (1 030); address lengths depend on the site and the Hand number and are printed, not asserted.
+The test asserts the link bytes at 0 Shakes (37, 319, 471) and the hidden QR digits (1 134); address lengths depend on the site and the Hand number and are printed, not asserted.
 
 How far a link can go: `shakesLeft` counts the passes that still fit one thank at the worst gas: 66 at `payoutGasK` 200, 55 at 250 (`packages/sdk/tests/gas.test.ts`); reading stops past 369 Shakes (`LONGEST_ROUTE` in `packages/sdk/src/gas.ts`) and past 128 KiB (`MAX_LINK_BYTES` in `packages/sdk/src/link.ts`).

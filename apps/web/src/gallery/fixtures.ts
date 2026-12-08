@@ -86,7 +86,7 @@ export const THANKS_ONLY_ROWS: ReceiptRow[] = [row("Thanked", 0, { amount: 0n })
 
 /**
  * Bytes that stand in for a link of a given length. They are not a real link (no Hand stands
- * behind them); they exist to show a code of the real size: a hidden Hand's first link is 428
+ * behind them); they exist to show a code of the real size: a hidden Hand's first link is 471
  * bytes.
  */
 export function sampleLink(length: number): Uint8Array {

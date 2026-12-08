@@ -154,8 +154,8 @@ export interface Described {
  *   public    the description is published where the board is; the link carries the route alone
  *   unlisted  the title is public and rides before `#`; the rest is a second list behind one
  *             statement of the first, salted, and rides after `#`
- *   hidden      the whole description rides after `#`; a salt keeps the dataHash on the chain from
- *             confirming a guess
+ *   hidden    the whole description rides after `#`, every statement behind one statement of the
+ *             root list, salted, so neither the dataHash nor the root list confirms a guess
  */
 export function describeHand(visibility: Visibility, title: string, content: string, salt: Hex): Described {
   const titled: Statement = { name: "title", value: textValue(title) };
@@ -176,8 +176,9 @@ export function describeHand(visibility: Visibility, title: string, content: str
       shape: "described",
     };
   }
-  const list = [titled, told, salted];
-  return { visibility, dataHash: dataHashOf(list), linkPart: { statements: [list], texts: [title, content] }, shape: "bare" };
+  const hidden = [titled, told, salted];
+  const root: Statement[] = [{ name: "private", value: dataHashOf(hidden) }];
+  return { visibility, dataHash: dataHashOf(root), linkPart: { statements: [root, hidden], texts: [title, content] }, shape: "bare" };
 }
 
 /** A salt for tests: fixed, so that links repeat. */

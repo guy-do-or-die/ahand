@@ -376,10 +376,10 @@ test("zero is a valid amount", async ({ page }) => {
   await expect(section.getByRole("alert")).toBeVisible();
 });
 
-test("a 428-byte link gets a code and its version; a link past version 25 is called too dense", async ({ page }) => {
+test("a 471-byte link gets a code and its version; a link past version 25 is called too dense", async ({ page }) => {
   await open(page);
   for (const theme of THEMES) {
-    const code = panel(page, theme).locator('[data-case="qr-428"] .ah-qr');
+    const code = panel(page, theme).locator('[data-case="qr-471"] .ah-qr');
     await expect(code).toHaveAttribute("data-qr-dense", "false");
     const version = Number(await code.getAttribute("data-qr-version"));
     expect(version).toBeGreaterThanOrEqual(13);

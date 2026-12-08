@@ -55,7 +55,7 @@ describe("check offline: what a link's bytes say with no network", () => {
   test("the words inside a hidden link, and the open part of an unlisted address", async () => {
     const hidden = describeHand("hidden", "A title", "Some words", testSalt("offline"));
     const hiddenLink = await encodeLive({ domain: ownDomain, hand: { ...hand, dataHash: hidden.dataHash }, signedShakes: [], seed: rootSeed, attachments: hidden.linkPart }, ownOptions);
-    expect(read(hiddenLink).inside).toEqual({ names: ["content", "salt", "title"], texts: ["A title", "Some words"] });
+    expect(read(hiddenLink).inside).toEqual({ names: ["private", "content", "salt", "title"], texts: ["A title", "Some words"] });
 
     const unlisted = describeHand("unlisted", "Shown to the site", "Kept in the link", testSalt("offline"));
     const withData = { ...hand, dataHash: unlisted.dataHash };

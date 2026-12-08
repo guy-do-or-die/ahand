@@ -12,7 +12,7 @@ import type { Hand } from "./types.js";
  *   title      the hash of the title's text
  *   content    the hash of the details' text
  *   salt       32 random bytes: the dataHash on the chain then confirms no guess of the words
- *   private    the dataHash of a second, hidden list (unlisted Hands)
+ *   private    the dataHash of a second, hidden list (unlisted and hidden Hands)
  *   inbox.n1   the Hand's inbox: a 32-byte x-only public key replies are wrapped to (NIP-17)
  *   reply.a1   the address of the Hand's reply key, which signs the raiser's receipts (reply.ts),
  *              as a 32-byte word; always in the root list, so checking a receipt opens nothing
@@ -22,7 +22,12 @@ import type { Hand } from "./types.js";
  *   public    {title, content, inbox.n1, reply.a1}; the list and both texts in `d`   described address
  *   unlisted  {title, private, reply.a1} and the title in `d`;
  *             private = dataHash {content, salt, inbox.n1}, carried with the details inside the link
- *   hidden    {title, content, salt, inbox.n1, reply.a1}, both texts inside the link  bare address
+ *   hidden    {private, reply.a1}; private = dataHash {title, content, salt, inbox.n1};
+ *             both lists and both texts inside the link                         bare address
+ *
+ * Every word of an unlisted or hidden Hand stands behind the salt, so publishing the root list
+ * (Signals' `mintThank`) confirms no guess: only an unlisted title, already in `d`,
+ * stands in it as a bare hash.
  *
  * A writer of an unlisted (or public) link passes the public part to the encoder as
  * `options.publicPart`, because a link proves its attachments against the Hand together with them:
@@ -160,8 +165,11 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
     };
   }
   if (d.mode === "hidden") {
-    const list = [titled, ...detailed, salted, ...inboxed, ...replied];
-    return { dataHash: dataHashOf(list), shape: "bare", linkPart: { statements: [list], texts: texts(title, told) }, salt };
+    // The words sit behind the salt as well: the root list is the one a Hand shows Signals,
+    // and an unsalted text hash there would let anyone test a guess of the words.
+    const hidden = [titled, ...detailed, salted, ...inboxed];
+    const root: Statement[] = [{ name: STATEMENT.private, value: dataHashOf(hidden) }, ...replied];
+    return { dataHash: dataHashOf(root), shape: "bare", linkPart: { statements: [root, hidden], texts: texts(title, told) }, salt };
   }
   throw new Error(`no such mode: ${String((d as { mode: unknown }).mode)}`);
 }

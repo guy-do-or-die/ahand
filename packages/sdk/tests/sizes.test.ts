@@ -89,9 +89,9 @@ describe("sizes of links and addresses", () => {
 
     // The first measurement found these link sizes at 0 Shakes; the code that writes them must agree.
     const at0 = (mode: DescribeMode) => rows.find((r) => r.mode === mode && r.shakes === 0)!;
-    expect([at0("public").link, at0("unlisted").link, at0("hidden").link]).toEqual([37, 319, 428]);
+    expect([at0("public").link, at0("unlisted").link, at0("hidden").link]).toEqual([37, 319, 471]);
     // Address lengths depend on the site's own address and the Hand's number as well; the first measurement had 550, 658 and 589.
-    expect(at0("hidden").qrDigits).toBe(1030);
+    expect(at0("hidden").qrDigits).toBe(1134);
     // Every Shake adds the same bytes in every mode: what a Shake adds does not depend on the description.
     for (const mode of ["public", "unlisted", "hidden"] as const) {
       const grown = rows.filter((r) => r.mode === mode).map((r) => r.link - at0(mode).link);
