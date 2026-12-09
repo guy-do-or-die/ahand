@@ -8,7 +8,7 @@ import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
 import { intakeLink, startIntake } from "./link-intake";
-import { framed, launchedLink, miniApp, miniAppBack, miniAppReady } from "./miniapp";
+import { framed, launchedLink, miniApp, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
@@ -73,8 +73,8 @@ async function joinMiniApp(): Promise<void> {
   void miniAppReady();
   const link = await launchedLink();
   if (link) intakeLink(link);
-  // The client's own Back, once the address the page stays on is known (after the cast's link).
-  void miniAppBack();
+  // The client's own Back (miniapp.ts `miniAppBack`) is not asked for: Farcaster's Android app
+  // reloaded the whole mini app, splash and all, the first time the app showed it (2026-12-09).
   // Until this ends the frame draws no "Log in": the person is being let in. A client may first ask
   // the person which account its mini apps use (Farcaster's web client does, once) and never answer
   // while that is open: after a while "Log in" comes back, and the connection lands whenever it does.
