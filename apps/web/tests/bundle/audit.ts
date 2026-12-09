@@ -186,6 +186,8 @@ export function audit(folder: string, config: AuditConfig): { findings: Finding[
       seen.get(origin)!.add(file);
       if (allowed.has(origin) || origin in LIBRARY_TEXT || origin in CHAIN_TEXT || origin in READING_LINKS) continue;
       if (config.privy && privySdk.has(file)) continue;
+      // The domain's Farcaster manifest names the site it was signed for; Farcaster clients read it, the app never fetches it.
+      if (file === ".well-known/farcaster.json") continue;
       if (file === "exit.html" && `${origin}:`.startsWith(EXIT_LOCAL_HINT)) continue;
       if (file === "ahand.html" && COPY_LOCAL.some((local) => `${origin}:`.startsWith(local))) continue;
       findings.push({ file, what: `an address that is not the configured RPC, relay or site: ${origin}` });

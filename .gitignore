@@ -25,6 +25,8 @@ dist/
 .*
 # ...except the CI workflows: the rule above would hide .github/ too.
 !.github/
+# ...and the site's Farcaster manifest, which Farcaster reads at /.well-known/farcaster.json.
+!apps/web/public/.well-known/
 
 # Secrets & deploy metadata
 .env*

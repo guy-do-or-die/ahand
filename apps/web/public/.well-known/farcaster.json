@@ -1,0 +1,28 @@
+{
+  "accountAssociation": {
+    "header": "",
+    "payload": "",
+    "signature": ""
+  },
+  "miniapp": {
+    "version": "1",
+    "name": "aHand",
+    "homeUrl": "https://ahand.in/",
+    "iconUrl": "https://ahand.in/icon-1024.png",
+    "splashImageUrl": "https://ahand.in/splash.png",
+    "splashBackgroundColor": "#FAFAF7",
+    "subtitle": "Raise a hand.",
+    "tagline": "Your people take it from there",
+    "description": "Ask for what you need and put a reward on it. The link goes from person to person until it reaches someone who can help.",
+    "primaryCategory": "social",
+    "tags": [
+      "help",
+      "reward",
+      "ask"
+    ],
+    "heroImageUrl": "https://ahand.in/og/site.png",
+    "ogTitle": "aHand",
+    "ogDescription": "Raise a hand. Your people take it from there.",
+    "ogImageUrl": "https://ahand.in/og/site.png"
+  }
+}
