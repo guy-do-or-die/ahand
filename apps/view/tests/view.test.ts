@@ -232,7 +232,7 @@ describe("the card image", () => {
     const embed = JSON.parse(unescape(metaOf(page.text, "fc:miniapp"))!) as { version: string; imageUrl: string; button: { title: string; action: { type: string; name: string; url?: string } } };
     expect(embed.version).toBe("1");
     expect(embed.imageUrl).toBe(`${unescape(metaOf(page.text, "og:image")!)}&ar=3x2`);
-    expect(embed.button.title).toBe("Open");
+    expect(embed.button.title).toBe("Help or pass it on");
     expect(embed.button.action).toMatchObject({ type: "launch_miniapp", name: "aHand", splashImageUrl: `${new URL(unescape(metaOf(page.text, "og:url"))!).origin}/splash.png` });
     // No url: the client opens the cast's own address, the part after # included.
     expect(embed.button.action.url).toBeUndefined();
