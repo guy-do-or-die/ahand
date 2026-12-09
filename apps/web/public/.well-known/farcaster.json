@@ -1,8 +1,8 @@
 {
   "accountAssociation": {
-    "header": "",
-    "payload": "",
-    "signature": ""
+    "header": "eyJmaWQiOjMyMTMwMSwidHlwZSI6ImN1c3RvZHkiLCJrZXkiOiIweDM1NjREOEQyNDI0RjRFRGQwMTAzMEJmMzQzY0VFQTUyNEUyQWYwRWYifQ",
+    "payload": "eyJkb21haW4iOiJhaGFuZC5pbiJ9",
+    "signature": "gi+r6dMCvKlH6MiQEBI4rBxgkLMG9X0biQWez5geNZ0KkBQWJKpOliDx+ferFWbq/RWpqetDIOCbNtZsv9oCeRw="
   },
   "miniapp": {
     "version": "1",
