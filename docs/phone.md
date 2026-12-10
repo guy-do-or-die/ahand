@@ -87,9 +87,9 @@ Beyond the round:
 
 Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.ah-miniapp-quiet` items, the strip, the word and the card's rows under `html[data-miniapp]`) is replaced by these rules, which hold in every browser. Handy stands over the page there as in any browser (the owner, 2026-12-08: the same rule for every phone, the person tucks it to the edge with one move). No style of the page depends on the client.
 
-## Decide, then confirm (a proposal, 2026-12-08)
+## Decide, then confirm
 
-The owner, using the app on his phone: after "Thank" on his hand the next screen asked "Say thanks" again, under the same 🙏. And an action that cannot be undone was meant to need more than a tap. Not built yet. The rule:
+The owner, using the app on his phone: after "Thank" on his hand the next screen asked "Say thanks" again, under the same 🙏. And an action that cannot be undone was meant to need more than a tap. Proposed and kept on 2026-12-09, built: `ui/hold.ts`, `ui/ActButton.tsx` `hold`, tests in `apps/web/src/ui/hold.test.tsx`. The rule:
 
 1. **A gesture's button is the decision, pressed once.** The button with the gesture's hand (✋ 🤝 🙌 🙏) stands where a person decides: "Raise a hand" on the landing, "Pass it on" and "I can help" on a Hand, "Thank" under an answer. A tap is enough: nothing has happened yet, the next screen is where it will.
 2. **The next screen says what will happen, and its button is the confirmation, in other words and with no hand.** It names the consequence: "Send $20 to the helper", "Put $20 aside and raise", "Send my answer to the asker". It never repeats the decision's word and hand. Where a screen is both, the decision and its consequence (the raise form, /thank opened from a pasted link), its one button is the confirmation.
@@ -103,9 +103,9 @@ The owner, using the app on his phone: after "Thank" on his hand the next screen
 
 **For everyone.** The keyboard holds Space or Enter the same 0.7 s. VoiceOver and TalkBack have "double-tap and hold", which holds. Where a press comes with no hold at all (a switch, an assistive tool that only clicks), the first press turns the button to "Press again to confirm" for five seconds, said aloud (`aria-live`), and a second press confirms. With reduced motion the fill does not grow: it fills in three still steps, and the hold is as long.
 
-**One component.** `ui/SwipeButton.tsx` takes `hold` for these actions, and `ui/ActButton.tsx` the same for the ones without a gesture (take out, send back). No second button is made for it.
+**One component.** Every confirmation is `ui/ActButton.tsx`, with `hold` where it cannot be undone, and the hold itself is one hook, `ui/hold.ts`. `ui/SwipeButton.tsx`, the gesture's button with its hand, stands only where a person decides, and is a tap. With nobody logged in a confirmation's press opens the way in, so it is not held then.
 
-**What changes on the screens.** My hand's "Thank" (🙏, a tap) opens /thank, whose button becomes "Send $20 to the helper", held, with no hand. The landing's "Raise a hand" (✋, a tap) opens the form, whose button becomes "Put $20 aside and raise", held. "I can help" (🙌) opens /give, whose button stays "Send my answer", held, with no hand. "Pass it on" (🤝) opens /shake, whose "Make my link" stays a tap.
+**On the screens.** My hand's "Thank" (🙏, a tap) opens /thank, whose button is "Pay out $20" ("Close it with thanks" with no reward), held, with no hand. The landing's "Raise a hand" (✋, a tap) opens the form, whose button is "Put $20 aside and raise" ("Raise without a reward"), held. "I can help" (🙌) opens /give, whose "Send my answer" is held, with no hand. "Pass it on" (🤝) opens /shake, whose "Make my link" is a tap, with no hand. A tip ("Send a $3 tip"), an objection, adding to the reward, taking money out, delivering waiting money and sending the reward back are held. The glossary's word for thanking is now the decision's, "Thank".
 
 ## Duplicates merged
 
