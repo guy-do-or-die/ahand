@@ -2069,9 +2069,11 @@ span.ah-exact[title^="0x"] {
   -webkit-appearance: none;
   flex-shrink: 0;
   box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  margin: 2px 0 0;
+  /* 24 px, the least a target may be on its own (WCAG 2.2 target size): with one line under the
+     chosen way only, the three stand closer than they did. */
+  width: 24px;
+  height: 24px;
+  margin: 1px 0 0;
   border: var(--bw-emph) solid var(--ink-a40);
   border-radius: var(--r-pill);
   background: none;
