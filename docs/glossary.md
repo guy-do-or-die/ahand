@@ -15,7 +15,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
 | Give | I can help | Могу помочь | `common.word.give` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
-| Thank | Say thanks | Сказать спасибо | `thank.swipe` | `thank`, `Thanked` |
+| Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |
 | Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
 | Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |

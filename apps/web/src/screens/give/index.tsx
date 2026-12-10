@@ -34,6 +34,7 @@ import {
   addrsIn,
   StepList,
   SwipeButton,
+  ActButton,
   type HandDescription,
   type PayeeChoice,
   routeHandsOf,
@@ -467,9 +468,10 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             {waitingFor}
           </p>
         ) : null}
-        <SwipeButton gesture="give" variant="amber" className="w-full" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
+        {/* The confirmation of "I can help" (docs/phone.md): no hand, held, since a signed answer cannot be called back. */}
+        <ActButton hold variant="amber" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
           {busy ? t("give.swipe.busy") : t("give.swipe")}
-        </SwipeButton>
+        </ActButton>
       </Go>
       {offline ? (
         <section>

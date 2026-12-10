@@ -64,7 +64,7 @@ const ru: Record<keyof typeof en, string> = {
   "raise.preview.chat": "В чате",
   "raise.preview.page": "На странице",
 
-  "raise.swipe": "Поднять руку",
+  "raise.swipe": "Поднять без награды",
   "raise.swipe.needTitle": "Сначала напишите, что ищете.",
   "raise.swipe.noClock": "Сеть сейчас недоступна.",
   "raise.steps.label": "Шаги",
@@ -126,7 +126,7 @@ const ru: Record<keyof typeof en, string> = {
   "raise.error.accountChangedAllow": "После шага с разрешением аккаунт сменился с {was} на {now}, поэтому подъём остановлен. Разрешение ушло с {was}, и за него заплачено. Награда никуда не делась.",
   "raise.error.tooLarge": "Текст открытой руки должен уместиться в {max} знаков адреса, а сейчас занимает {bytes}. Сократите его или выберите «По ссылке» или «Скрытая» — там подробности передаются внутри ссылки. Ничего не отправлено.",
   "raise.size": "В адресе до #: {bytes} из {max} знаков.",
-  "raise.swipe.amount": "Поднять руку · {amount}",
+  "raise.swipe.amount": "Отложить {amount} и поднять руку",
   "raise.pending.unknown": "Ваша рука в пути?",
   "raise.pending.offline": "Как только сеть ответит, экран продолжит проверять.",
   "raise.my.checking": "Проверяем, ушла ли эта рука…",

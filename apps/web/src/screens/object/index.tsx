@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { forHand, handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Addr, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, money, Proof, StepList, SwipeButton, TxRail, WindowWhy, day, Title } from "../../ui";
+import { Addr, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, money, Proof, StepList, SwipeButton, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { ConnectSheet, ownWindow, useSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
@@ -281,15 +281,14 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
           ) : null}
           {outcome?.kind === "failed" ? <ErrorBand what={outcome.what} {...(outcome.code ? { code: outcome.code } : {})} /> : null}
 
-          <SwipeButton
-            gesture="down"
-            className="w-full"
+          <ActButton
+            hold={wallet.status === "connected"}
             data-testid={TID.object.swipe}
             disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" : false}
             onClick={() => (wallet.status === "connected" ? void object() : setAsking(true))}
           >
             {takes > 0n ? t("object.swipe", { amount: sum(takes) }) : t("object.swipeEmpty")}
-          </SwipeButton>
+          </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </>
       )}

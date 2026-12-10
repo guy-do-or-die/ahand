@@ -218,6 +218,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
         </p>
       ) : null}
       <ActButton
+        hold
         variant="amber"
         data-testid={TID.shell.personOutSend}
         disabled={busy || broke || !call || cost.status !== "ok"}

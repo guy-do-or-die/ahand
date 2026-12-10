@@ -7,7 +7,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
 import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -468,17 +468,17 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
               )}
             </div>
           ) : null}
-          <SwipeButton
-            gesture="thank"
+          {/* The confirmation of "Thank" on the asker's page (docs/phone.md): it says what goes out, with no
+              hand, and is held, since a payout does not come back. With nobody in, a press opens the way in. */}
+          <ActButton
+            hold={wallet.status === "connected"}
             variant="amber"
-            className="w-full"
             data-testid={TID.thank.swipe}
-            // With nobody in, the press opens the way in and sends nothing.
             disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "failed" : false}
             onClick={() => (wallet.status === "connected" ? void sayThanks() : setAsking(true))}
           >
-            {t("thank.swipe")}
-          </SwipeButton>
+            {noReward ? t("thank.swipe.noReward") : view && decimals !== undefined ? t("thank.swipe.amount", { amount: money(view.reward, decimals, lang, { listed: isListed(view.token) }) }) : t("thank.swipe")}
+          </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </div>
       ) : null}

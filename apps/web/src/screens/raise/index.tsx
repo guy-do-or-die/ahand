@@ -11,7 +11,7 @@ import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title } from "../../ui";
+import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { exactMoney } from "./exact";
@@ -632,9 +632,11 @@ export default function RaiseScreen() {
             {waitingFor}
           </p>
         ) : null}
-        <SwipeButton gesture="raise" variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} {...(waitingFor ? { "aria-describedby": "raise-swipe-note" } : {})} onClick={() => void swipe()} className="w-full">
+        {/* The confirmation of a decision made on the landing (docs/phone.md "Decide, then confirm"): it says
+            what will happen, with no hand, and is held, since the reward put aside does not come back. */}
+        <ActButton hold variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} {...(waitingFor ? { "aria-describedby": "raise-swipe-note" } : {})} onClick={() => void swipe()}>
           {reward !== undefined && reward > 0n ? t("raise.swipe.amount", { amount: exactMoney(reward, decimals, lang) }) : t("raise.swipe")}
-        </SwipeButton>
+        </ActButton>
       </Go>
       <section className="flex flex-col gap-4">
         {waitingFor ? null : <p className="ah-label m-0">{t("raise.steps.tried")}</p>}

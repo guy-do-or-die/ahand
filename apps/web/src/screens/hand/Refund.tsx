@@ -86,7 +86,7 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
           {/* One button, named by what it does. With nobody in, its press opens the way in and
               sends nothing; the card above already says that anyone may do this and where the
               reward goes. */}
-          <ActButton data-testid={TID.hand.refund} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
+          <ActButton hold={wallet.status === "connected"} data-testid={TID.hand.refund} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
             {t(funded ? "hand.refund.title" : "hand.refund.title.noReward")}
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}

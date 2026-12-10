@@ -9,7 +9,7 @@ import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
-import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked, Title } from "../../ui";
+import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked, Title, ActButton } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
 import { useShort } from "../../short-view";
@@ -255,9 +255,10 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         </section>
       ) : null}
       <Go>
-        <SwipeButton gesture="shake" className="w-full" data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
+        {/* The confirmation of "Pass it on" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
+        <ActButton data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
           {t("shake.make")}
-        </SwipeButton>
+        </ActButton>
       </Go>
       {/* While the link is made the page is covered: the Shake kept and the name on it are what was pressed. */}
       {making ? (

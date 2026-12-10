@@ -6,7 +6,7 @@ import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from
 import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading } from "../../ui";
+import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading, ActButton } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
@@ -208,16 +208,16 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           ) : null}
           {/* A tip carries this answer's route onto the chain; a thanked answer's route is there already. */}
           {!thankedThis ? <p className="ah-label m-0">{t("thank.tip.public")}</p> : null}
-          <SwipeButton
-            gesture="tip"
-            className="w-full"
+          <ActButton
+            hold={wallet.status === "connected"}
+            variant="amber"
             data-testid={TID.thank.tipSwipe}
             // With nobody in, the press opens the way in and sends nothing.
             disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "failed" : false}
             onClick={() => (wallet.status === "connected" ? void sendTip() : setAsking(true))}
           >
             {amount !== undefined && decimals !== undefined ? t("thank.tip.swipe", { amount: sum(amount) }) : t("thank.tip.swipeEmpty")}
-          </SwipeButton>
+          </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </div>
       ) : null}

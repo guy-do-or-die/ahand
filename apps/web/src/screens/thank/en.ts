@@ -74,7 +74,9 @@ const en = {
   "thank.lens.giveFormula": "{reward} − {paid} = {amount} · claim {bps} bps",
 
   // The action
-  "thank.swipe": "Say thanks",
+  "thank.swipe": "Pay out the reward",
+  "thank.swipe.amount": "Pay out {amount}",
+  "thank.swipe.noReward": "Close it with thanks",
   "thank.connect": "To say thanks, log in with the account that raised this hand.",
   "thank.costChecking": "Working out what it costs…",
   "thank.step": "Step {step} of {of}",
@@ -119,7 +121,7 @@ const en = {
   // Failures after asking
   "thank.reverted": "The network refused it.",
   "thank.reverted.kept": "The reward is still in the contract. Only the cost of trying was spent.",
-  "thank.setupDone": "First step done: the helper's account is set up. Say thanks again to send the thanks itself.",
+  "thank.setupDone": "First step done: the helper's account is set up. Hold the button again to pay out.",
   "thank.firstStepOnly": "The helper's account is set up. The thanks didn't go. Only the first step's cost was spent.",
   "thank.onWay": "A thanks sent from this device is on its way: hand {id}. Nothing is sent again.",
   "thank.onWay.done": "That thanks went through: hand {id}.",
@@ -132,8 +134,8 @@ const en = {
   "thank.tip.balance": "You have {amount}",
   "thank.tip.public": "This answer's route will be seen on the network.",
   "thank.tip.short": "You don't have that much.",
-  "thank.tip.swipe": "Tip {amount}",
-  "thank.tip.swipeEmpty": "Tip",
+  "thank.tip.swipe": "Send a {amount} tip",
+  "thank.tip.swipeEmpty": "Send a tip",
   "thank.tip.step.approve": "Letting the tip go",
   "thank.tip.step.tip": "Sending the tip",
   "thank.tip.why.approve": "This confirmation lets the tip contract move exactly {amount}.",

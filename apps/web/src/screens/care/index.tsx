@@ -295,6 +295,7 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
           {problem ? <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} /> : null}
           {raiser ? (
             <ActButton
+              hold
               variant="amber"
               data-testid={TID.care.fundSwipe}
               disabled={!calls || busy || cost.status === "refused" || done !== undefined}

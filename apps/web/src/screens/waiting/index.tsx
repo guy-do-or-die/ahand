@@ -296,6 +296,8 @@ function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: T
         <p className="ah-label ah-label--dim m-0">{t("waiting.cost.checking")}</p>
       ) : null}
       <ActButton
+        // Money moved is held to confirm (docs/phone.md); with nobody in, a press opens the way in.
+        hold={!visitor}
         variant={withdraw ? "amber" : "ink"}
         data-testid={withdraw ? TID.waiting.withdraw : TID.waiting.withdrawToPayee}
         data-token={token.address}
