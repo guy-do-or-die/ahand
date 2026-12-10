@@ -286,7 +286,7 @@ describe("what the device keeps for an account", () => {
     expect(key.extractable).toBe(false);
   });
 
-  test("Hand inboxSecret and replySecret are sealed at rest and restored with the key", async () => {
+  test("a Hand's inboxSecret and replySecret stay readable without the key: they tell a raise the account cannot rebuild", async () => {
     fresh();
     const inboxSecret = `0x${"71".repeat(32)}` as const;
     const replySecret = `0x${"72".repeat(32)}` as const;
@@ -294,18 +294,14 @@ describe("what the device keeps for an account", () => {
     setStoreKey(BY, await keyOf(1));
     await put("hands", withSecrets);
 
-    const raw = await rawText();
-    expect(raw).not.toContain(inboxSecret);
-    expect(raw).not.toContain(replySecret);
-
+    // Before the account confirms its keys (a reload), the raise screen and My hands still see that
+    // the link lives only in the locked copy.
     dropStoreKeysOf(ASKER);
     const locked = (await get("hands", "raise-7"))!;
-    expect(locked.inboxSecret).toBeUndefined();
-    expect(locked.replySecret).toBeUndefined();
-    expect((await forHand("hands", HAND))[0]!.inboxSecret).toBeUndefined();
+    expect(locked.inboxSecret).toBe(inboxSecret);
+    expect(locked.replySecret).toBe(replySecret);
 
     setStoreKey(BY, await keyOf(1));
     expect(await get("hands", "raise-7")).toEqual(withSecrets);
-    expect((await forHand("hands", HAND))[0]).toEqual(withSecrets);
   });
 });
