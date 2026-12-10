@@ -21,6 +21,7 @@ import { fixtureOf, quiet, seedFixtures, visit, type SeedRun } from "./guards/li
 import { lensOn } from "./lib/lens";
 import { settled, settleProof } from "./lib/settle";
 import { readStand, seed, standSlot } from "./lib/stand";
+import { HOLD_PRESS_MS } from "./lib/ways";
 
 const stand = readStand();
 const OUT = join(import.meta.dirname, "shots");
@@ -216,7 +217,7 @@ for (const [width, theme, lang] of [
       await pickDevAccount(page, 1);
       await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
       await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
-      await page.getByTestId("thank-swipe").click();
+      await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
       await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
       await expect(page.getByTestId("thank-receipt")).not.toHaveAttribute("data-landed", /false|^$/, { timeout: 15_000 });
       const table = page.getByTestId("thank-receipt").locator("table");

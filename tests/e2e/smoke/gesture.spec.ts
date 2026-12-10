@@ -20,6 +20,7 @@ import { answerPrompts, compose } from "../lib/feat-raise/raise";
 import { quietDevServer } from "../lib/feat-hand/helpers";
 import { shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { readStand, seed, standSlot } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -248,13 +249,13 @@ test("the swipe button answers with its tone: a step under the pointer, deeper a
   await context.close();
 });
 
-test("raise: the swipe's hand rises, and so does the one on 'Your hand is up'", async ({ browser }) => {
+test("raise: the form's button carries no hand, it confirms (docs/phone.md), and the hand rises on 'Your hand is up'", async ({ browser }) => {
   const page = await fresh(browser, "/raise");
   await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   await compose(page, { title: `Gesture check ${Date.now() % 100000}`, reward: "5" });
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
-  await expectMoving(page, page.getByTestId("raise-swipe").locator("[data-gesture]"), "raise", "raise-swipe-raise");
-  await page.getByTestId("raise-swipe").click();
+  await expect(page.getByTestId("raise-swipe").locator("[data-gesture]")).toHaveCount(0);
+  await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
   await answerPrompts(page, 1);
   const up = page.getByTestId("raise-up");
   await expect(up).toBeVisible({ timeout: 30_000 });
@@ -262,7 +263,7 @@ test("raise: the swipe's hand rises, and so does the one on 'Your hand is up'", 
   await page.context().close();
 });
 
-test("thank: the thank button bows, and so does the receipt's hand", async ({ browser }) => {
+test("thank: the payout's button carries no hand, it confirms (docs/phone.md), and the receipt's hand bows", async ({ browser }) => {
   const fixture = shakenAndGiven({ reward: "6" });
   const page = await fresh(browser, "/thank");
   await page.getByTestId("thank-input").fill(fixture.given.address);
@@ -271,8 +272,8 @@ test("thank: the thank button bows, and so does the receipt's hand", async ({ br
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
-  await expectMoving(page, page.getByTestId("thank-swipe").locator("[data-gesture]"), "thank", "thank-swipe-thank");
-  await page.getByTestId("thank-swipe").click();
+  await expect(page.getByTestId("thank-swipe").locator("[data-gesture]")).toHaveCount(0);
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   const done = page.getByTestId("thank-done");
   await expect(done).toBeVisible({ timeout: 45_000 });
   await expectMoving(page, done.locator("[data-gesture]").first(), "thank", "thank-done-thank");

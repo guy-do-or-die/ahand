@@ -14,3 +14,9 @@ export async function way(page: Page, testId: string, within?: Locator): Promise
 export async function linkIn(scope: Locator): Promise<string> {
   return ((await scope.getByTestId("kit-copy-row").first().getAttribute("data-value")) ?? "").trim();
 }
+
+/**
+ * How long a spec holds a button that is held to confirm (apps/web/src/ui/hold.ts, HOLD_MS 700):
+ * a little longer, as a person does. `locator.click({ delay })` holds the pointer that long.
+ */
+export const HOLD_PRESS_MS = 900;

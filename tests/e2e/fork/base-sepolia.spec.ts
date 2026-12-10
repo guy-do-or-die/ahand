@@ -29,7 +29,7 @@ import { FORK_WALLET_NAME, injectForkWallet } from "../lib/fork/key-wallet";
 import { compose, copied, swipeWith } from "../lib/feat-raise/raise";
 import { hands, rpc } from "../lib/rpc";
 import type { StandInfo } from "../lib/stand";
-import { linkIn } from "../lib/ways";
+import { HOLD_PRESS_MS, linkIn } from "../lib/ways";
 
 const PHASE = process.env.FORK_PHASE ?? "";
 const RPC = process.env.FORK_RPC ?? "";
@@ -226,7 +226,7 @@ test.describe("the life on the fork", () => {
       await page.getByRole("radio", { name: "Someone else" }).click();
       await page.getByRole("textbox", { name: "The address", exact: true }).fill(giverPayee);
       await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", giverPayee);
-      await page.getByTestId("give-swipe").click();
+      await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
       const copy = page.getByTestId("give-copy");
       await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 60_000 });
       given = (await copy.getAttribute("data-value"))!;
@@ -253,7 +253,7 @@ test.describe("the life on the fork", () => {
       await expect(page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", wallet.address, { timeout: 20_000 });
       await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 30_000 });
       await expect(page.getByTestId("thank-swipe")).toBeEnabled();
-      await page.getByTestId("thank-swipe").click();
+      await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
       const done = page.getByTestId("thank-done");
       await expect(done).toBeVisible({ timeout: 90_000 });
       const hash = (await done.getAttribute("data-hash")) as Hex;

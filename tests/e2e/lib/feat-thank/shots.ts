@@ -15,6 +15,7 @@ import { chromium, type Page } from "@playwright/test";
 import { devAccountTestId } from "../accounts";
 import { readStand, seed, standSlot } from "../stand";
 import { craft, shakenAndGiven } from "./fixtures";
+import { HOLD_PRESS_MS } from "../ways";
 
 interface SeedRun {
   fixtures: {
@@ -77,7 +78,7 @@ try {
     await connect(page, 1);
     await page.getByTestId("thank-cost").getByText(/costs about|стоит около/).waitFor({ timeout: 20_000 });
     await shot(page, `${lang}-02-predicted`);
-    await page.getByTestId("thank-swipe").click();
+    await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
     await page.getByTestId("thank-done").waitFor({ timeout: 45_000 });
     await page.waitForTimeout(1_500);
     await page.locator('[data-testid="thank-spent"][data-status="read"]').waitFor({ timeout: 15_000 });
@@ -91,7 +92,7 @@ try {
     await page.getByTestId("thank-cost").waitFor({ timeout: 20_000 });
     await page.getByTestId("thank-cost").getByText(/costs about|стоит около/).waitFor({ timeout: 20_000 });
     await shot(page, `${lang}-04-setup`);
-    await page.getByTestId("thank-swipe").click();
+    await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
     await page.getByTestId("thank-done").waitFor({ timeout: 45_000 });
     await openTransaction(page, lang);
     await shot(page, `${lang}-04b-setup-thanked-two-steps`);
@@ -107,7 +108,7 @@ try {
     await page.getByTestId("thank-no-reward").waitFor({ timeout: 20_000 });
     await connect(page, 1);
     await page.getByTestId("thank-cost").getByText(/costs about|стоит около/).waitFor({ timeout: 20_000 });
-    await page.getByTestId("thank-swipe").click();
+    await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
     await page.getByTestId("thank-done").waitFor({ timeout: 45_000 });
     await shot(page, `${lang}-06-no-reward-thanked`);
 
@@ -135,7 +136,7 @@ try {
   await connect(page, 1);
   await page.getByTestId("thank-cost").getByText(/costs about/).waitFor({ timeout: 20_000 });
   await shot(page, "en-09-predicted-desk");
-  await page.getByTestId("thank-swipe").click();
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await page.getByTestId("thank-done").waitFor({ timeout: 45_000 });
   await page.locator('[data-testid="thank-spent"][data-status="read"]').waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1_500);

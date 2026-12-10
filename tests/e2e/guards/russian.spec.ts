@@ -18,7 +18,7 @@ import { hands, rpc } from "../lib/rpc";
 import { readStand } from "../lib/stand";
 import { forge, quiet, visit } from "./lib/guard";
 import { allowClipboard } from "../lib/clipboard";
-import { linkIn } from "../lib/ways";
+import { HOLD_PRESS_MS, linkIn } from "../lib/ways";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -94,7 +94,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(raiser.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   await expect(raiser.locator("html")).toHaveAttribute("lang", "ru");
   await expect(raiser.getByTestId("shell-main")).toContainText("Кого или что ищете?");
-  await expect(raiser.getByTestId("raise-swipe")).toContainText("Поднять руку");
+  await expect(raiser.getByTestId("raise-swipe")).toContainText(/Отложить \$\d+ и поднять руку/);
   // The calm view says one thing under the reward; what holds the money and what its issuer can do is the lens's.
   await expect(raiser.getByTestId("raise-reward-later")).toHaveText("Потом можно добавить.");
   await expect(raiser.getByTestId("raise-issuer-line")).toHaveCount(0);
@@ -140,7 +140,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await giver.getByRole("radio", { name: "Меня", exact: true }).click();
   await pickDevAccount(giver, 4);
   await expect(giver.getByTestId("give-swipe")).toContainText("Отправить ответ");
-  await giver.getByTestId("give-swipe").click();
+  await giver.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   // The calm view says it plainly; how many relays took it is the lens's (data-value keeps the count).
   await expect(giver.getByTestId("give-delivered")).toHaveText("Доставлено", { timeout: 30_000 });
   await expect(giver.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1");
@@ -154,10 +154,10 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(raiser.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
   if (!(await raiser.getByTestId("shell-person-open").isVisible())) await pickDevAccount(raiser, 1);
   await expect(raiser.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(1).address);
-  await expect(raiser.getByTestId("thank-swipe")).toContainText("Сказать спасибо");
+  await expect(raiser.getByTestId("thank-swipe")).toContainText("Выплатить");
   await expect(raiser.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
   await noEnglish(raiser, "/thank");
-  await raiser.getByTestId("thank-swipe").click();
+  await raiser.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(raiser.getByTestId("thank-done")).toContainText("Спасибо сказано. Вот все выплаты.", { timeout: 45_000 });
   await noEnglish(raiser, "/thank, thanked");
   expect((await hands(chain, stand.core, handId)).closedAt).toBeGreaterThan(0);

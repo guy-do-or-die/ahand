@@ -16,6 +16,7 @@ import { devicePut, handKey } from "../lib/feat-my/store";
 import { shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { balanceOf, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -49,7 +50,7 @@ async function predicted(page: Page) {
 
 async function tipAndWait(page: Page): Promise<void> {
   await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
-  await page.getByTestId("thank-tip-swipe").click();
+  await page.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-tip-done")).toBeVisible({ timeout: 45_000 });
 }
 
@@ -89,7 +90,7 @@ test("in Russian: the screen speaks of a tip in plain words, and with TIP_SHOTS_
   await pickDevAccount(page, 3);
   await page.getByTestId("thank-tip-amount").locator("input").fill("3");
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId("thank-tip-swipe")).toContainText("Дать $3 чаевых");
+  await expect(page.getByTestId("thank-tip-swipe")).toContainText("Отправить $3 чаевых");
   await expect(page.getByText("Путь этого ответа станет виден в сети.")).toBeVisible();
   await expect(page.getByTestId("thank-cost")).toBeVisible({ timeout: 20_000 });
   const shots = process.env.TIP_SHOTS_DIR;

@@ -20,6 +20,7 @@ import { foundry } from "viem/chains";
 import { account } from "../accounts";
 import { pauseBlocks, resumeBlocks, rpc } from "../rpc";
 import { readStand, tokenOf } from "../stand";
+import { HOLD_PRESS_MS } from "../ways";
 
 const [slotText, out] = process.argv.slice(2);
 if (!slotText || !out) throw new Error("usage: shots.ts <slot> <out-dir>");
@@ -43,7 +44,7 @@ try {
       await page.getByTestId("raise-what").waitFor({ timeout: 30_000 });
       await page.getByTestId("raise-what").fill(lang === "ru" ? "Кто одолжит лестницу в Батуми на выходные?" : "Who can lend a ladder in Batumi this weekend?");
       await page.locator('[data-testid="raise-reward-chip"][data-value="50"]').click();
-      await page.getByTestId("raise-swipe").click();
+      await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
       // No block comes until resumed: the raise waits in the pool after it is sent.
       await pauseBlocks(chain);
       try {

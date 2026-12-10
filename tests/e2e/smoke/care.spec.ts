@@ -15,6 +15,7 @@ import { account } from "../lib/accounts";
 import { DAY, MARGIN, USD, capOf, connectAs, craft, downloaded, icsSeconds, keepOnDevice, myRaise, parseIcs, shakeTimes, phone, printAddress, raise, shot } from "../lib/care-print/care";
 import { chainNow, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, seed, type StandInfo } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -46,7 +47,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   await expect(page.getByTestId("kit-cost-line").first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Every link already out there stays good.").first()).toBeVisible();
   await shot(page, "care-fund-390-en");
-  await page.getByTestId("care-fund-swipe").click();
+  await page.getByTestId("care-fund-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("care-tx-rail-fund-done")).toBeVisible({ timeout: 30_000 });
 
   const after = await hands(chain, stand.core, id);
@@ -58,7 +59,7 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   await expect(page.getByTestId("care-fund-swipe")).toBeDisabled();
   await expect(page.getByTestId("care-fund-swipe")).toHaveText(/^Add to the reward/);
   await shot(page, "care-fund-done-390-en");
-  await page.getByTestId("care-fund-swipe").click({ force: true });
+  await page.getByTestId("care-fund-swipe").click({ force: true, delay: HOLD_PRESS_MS });
   await page.waitForTimeout(2_000);
   expect((await hands(chain, stand.core, id)).reward).toBe(after.reward);
 

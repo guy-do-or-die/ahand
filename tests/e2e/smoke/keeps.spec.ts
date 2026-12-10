@@ -20,6 +20,7 @@ import { account } from "../lib/accounts";
 import { injectWallet } from "../lib/exit-page/provider";
 import { balanceOf, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, seed, standSlot, tokenOf, type StandInfo } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -131,7 +132,7 @@ test("with the server gone, the same address opens there and thanks", async () =
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("shell-person")).toBeHidden();
   await expect(page.getByTestId("thank-cost")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("thank-swipe").click();
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   expect((await thanks(chain, stand.core, BigInt(give.handId))).giveHash).not.toBe(zeroHash);
   expect((await balanceOf(chain, usd, give.giver)) > before).toBe(true);

@@ -18,6 +18,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { account, pickDevAccount } from "./lib/accounts";
 import { fixtureOf, quiet, seedFixtures, visit, type SeedRun } from "./guards/lib/guard";
 import { readStand, seed, standSlot } from "./lib/stand";
+import { HOLD_PRESS_MS } from "./lib/ways";
 
 const OUT = process.env.LENS_SHOTS;
 const ONLY = process.env.LENS_ONLY?.split(",").filter(Boolean);
@@ -58,7 +59,7 @@ async function thanked(page: Page): Promise<void> {
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
   await pickDevAccount(page, 1);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
-  await page.getByTestId("thank-swipe").click();
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   const table = page.getByTestId("thank-receipt").locator("table");
   await expect(table).toHaveAttribute("data-sweep", /^(\d+)\/\1$/, { timeout: 20_000 });

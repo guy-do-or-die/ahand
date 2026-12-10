@@ -16,7 +16,7 @@ import { hands, handsCount, rpc, type Rpc } from "../lib/rpc";
 import { deviceAll } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { readStand, seed, tokenOf } from "../lib/stand";
-import { linkIn, way } from "../lib/ways";
+import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -103,7 +103,8 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });
   // What is copied is the short link, with the open key before # for the card; the long one is a press away.
   const next = await newAddress(page);
-  expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{22}#`));
+  // The open key is a 32-byte author key since short v2.
+  expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{43}#`));
   await way(page, "short-long");
   const long = (await linkIn(page.getByTestId("short-long-row")));
   expect(long.startsWith(`${stand.site}/${unlisted.handId}?d=`)).toBe(true);
@@ -117,7 +118,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   // Only when the stand serves through the view server (stand.json "server"), not static.ts.
   if ((stand as unknown as { server?: string }).server === "view") {
     expect(meta("og:title")).toContain(unlisted.title);
-    expect(meta("og:image")).toMatch(/\/og\/[A-Za-z0-9_-]{22}\.png/);
+    expect(meta("og:image")).toMatch(/\/og\/[A-Za-z0-9_-]{43}\.png/);
     const image = await page.request.get(meta("og:image").replaceAll("&amp;", "&"), { headers: robot });
     expect(image.headers()["content-type"]).toBe("image/png");
   }
@@ -355,7 +356,7 @@ test("past its end by the network's clock (the browser's two years behind) it re
   await expect(page.getByTestId("hand-shake")).toHaveCount(0);
 
   await pickDevAccount(page, 3);
-  await page.getByTestId("hand-refund").click();
+  await page.getByTestId("hand-refund").click({ delay: HOLD_PRESS_MS });
   // The send lands; the next block's read of hands(id) turns the view to the closed one, whose
   // receipt comes from the Refunded and Paid events.
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 20_000 });

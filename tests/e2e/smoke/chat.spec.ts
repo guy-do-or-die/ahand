@@ -39,6 +39,7 @@ import { deviceAll, devicePut, handKey } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { jump, rpc } from "../lib/rpc";
 import { readStand, runProgram, standSlot, startService, stopService } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 
 const slot = standSlot();
@@ -137,7 +138,7 @@ async function giverSends(page: Page, words: string, gist?: string): Promise<voi
   if (gist) await page.getByTestId("give-gist").fill(gist);
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
-  await page.getByTestId("give-swipe").click();
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
 }
 
@@ -424,7 +425,7 @@ test("a thanked hand: the conversation stays on both sides, and both can still w
   await expect(giver.getByTestId("give-thread").locator('[data-from="raiser"]')).toHaveCount(1, { timeout: 15_000 });
   await raiser.getByTestId("my-answer-thank").click();
   await expect(raiser.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
-  await raiser.getByTestId("thank-swipe").click();
+  await raiser.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(raiser.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
 
   await raiserIn(raiser, raised);
@@ -708,7 +709,7 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
   await giver.getByTestId("give-gist").fill(GIST);
   await giver.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(giver, 4);
-  await giver.getByTestId("give-swipe").click();
+  await giver.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(giver.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
 
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
@@ -737,7 +738,7 @@ test("an objection, end to end: a helper the raiser replied to objects once the 
   if (!(await giver.getByTestId("shell-person-open").isVisible())) await pickDevAccount(giver, 4);
   await expect(giver.getByTestId("shell-person-open")).toHaveAttribute("data-value", account(4).address);
   await expect(giver.getByTestId("object-swipe")).toBeEnabled({ timeout: 30_000 });
-  await giver.getByTestId("object-swipe").click();
+  await giver.getByTestId("object-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(giver.getByTestId("object-done")).toHaveAttribute("data-value", "1", { timeout: 45_000 });
   if (shots) {
     await speak(giver, "ru");

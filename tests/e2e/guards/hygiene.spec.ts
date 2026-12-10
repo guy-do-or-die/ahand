@@ -26,7 +26,7 @@ import { readStand, tokenOf } from "../lib/stand";
 import { craft, forge, quiet, secretsOf, visit } from "./lib/guard";
 import { Recorder, describeHits, linkNeedles, search, type Hay, type Needle } from "./lib/record";
 import { allowClipboard } from "../lib/clipboard";
-import { linkIn, way } from "../lib/ways";
+import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -130,7 +130,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await giver.page.getByTestId("give-words").fill("I run a film club myself; you can borrow ours on Friday.");
   await giver.page.getByRole("radio", { name: "Someone else" }).click();
   await giver.page.getByRole("textbox", { name: "The address", exact: true }).fill(account(8).address);
-  await giver.page.getByTestId("give-swipe").click();
+  await giver.page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   const copy = giver.page.getByTestId("give-copy");
   await expect(copy).toHaveAttribute("data-value", /#/, { timeout: 30_000 });
   const given = (await copy.getAttribute("data-value"))!;
@@ -143,7 +143,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await expect(raiser.page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
   if (!(await raiser.page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(raiser.page, 1);
   await expect(raiser.page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
-  await raiser.page.getByTestId("thank-swipe").click();
+  await raiser.page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(raiser.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   expect((await hands(chain, stand.core, handId)).closedAt).toBeGreaterThan(0);
 
@@ -189,7 +189,7 @@ test("dev account 5: the escrow store holds one locked record between sending an
 
   // No blocks: the raise is sent and waits, so the device's state "between" can be read.
   await pauseBlocks(chain);
-  await page.getByTestId("raise-swipe").click();
+  await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
   await answerPrompts(page, 5);
   await expect.poll(async () => JSON.parse(await dumpDb(page)).escrow.length, { timeout: 20_000 }).toBe(1);
   const whileSent = await dumpDb(page);

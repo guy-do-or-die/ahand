@@ -14,6 +14,7 @@ import { answerPrompts, compose } from "../lib/feat-raise/raise";
 import { chainNow, hands, rpc } from "../lib/rpc";
 import { readStand } from "../lib/stand";
 import { fixtureOf, quiet, seedFixtures, visit, type SeedRun } from "./lib/guard";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -39,7 +40,7 @@ async function raiseWithChip(page: Page, days: 7 | 180): Promise<bigint> {
   await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   await compose(page, { title: `The clock guard, ${days} days`, reward: "5", days, mode: "hidden" });
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
-  await page.getByTestId("raise-swipe").click();
+  await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
   await answerPrompts(page, 1);
   const up = page.getByTestId("raise-up");
   await expect(up).toBeVisible({ timeout: 40_000 });

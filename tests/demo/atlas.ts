@@ -31,6 +31,7 @@ import { compose, swipe } from "../e2e/lib/feat-raise/raise";
 import { devicePut, handKey } from "../e2e/lib/feat-my/store";
 import { lensOn } from "../e2e/lib/lens";
 import { runProgram } from "../e2e/lib/stand";
+import { HOLD_PRESS_MS } from "../e2e/lib/ways";
 
 const argv = process.argv.slice(2);
 const ENGINE = resolve(import.meta.dirname, "../..");
@@ -150,7 +151,7 @@ export function cards(s: Seeded): Card[] {
       await page.getByRole("radio", { name: ru ? "Меня" : "Me", exact: true }).click();
       await page.getByTestId("dev-account-4").click();
       await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", /^0x/, { timeout: 20_000 });
-      await page.getByTestId("give-swipe").click();
+      await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
     },
     ready: async (page) => void (await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", /^[1-9]\d*\//, { timeout: 45_000 })),
   };

@@ -83,7 +83,8 @@ for (const scheme of ["light", "dark"] as const) {
         expect(a.raise![4]).toContain("linear-gradient");
       } else {
         expect(a.ask![6]).toMatch(/rgba\(/);
-        expect(a.swipe![4]).toContain("linear-gradient");
+        // The form's button confirms and carries no hand and no fade (docs/phone.md): the gesture button's fade is read on the landing above.
+        expect(a.swipe![4]).toBe("none");
       }
       await served.context().close();
       await without.context().close();

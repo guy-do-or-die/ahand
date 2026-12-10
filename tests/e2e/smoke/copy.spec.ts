@@ -26,6 +26,7 @@ import { injectWallet, rpcCall } from "../lib/exit-page/provider";
 import { lensOn } from "../lib/lens";
 import { balanceOf, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, seed, standSlot, tokenOf, type StandInfo } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -195,7 +196,7 @@ test("from disk, with a wallet that can see a file, it sends back an expired Han
   await expect(page.getByTestId("hand-expired")).toBeVisible({ timeout: 20_000 });
   expect(page.url().startsWith(`${onDisk}?at=`)).toBe(true);
   await connect(page);
-  await page.getByTestId("hand-refund").click();
+  await page.getByTestId("hand-refund").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
   expect((await hands(chain, stand.core, BigInt(expired.handId))).closedAt).toBeGreaterThan(0);
   expect((await balanceOf(chain, usd, RAISER.address)) - before).toBe(BigInt(expired.reward));
@@ -233,7 +234,7 @@ test("in a folder of a bare server, the copy thanks a pasted answer whose addres
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 25_000 });
   await connect(page);
   await expect(page.getByTestId("thank-cost")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("thank-swipe").click();
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   expect((await thanks(chain, stand.core, BigInt(give.handId))).giveHash).not.toBe(zeroHash);
   expect((await balanceOf(chain, usd, give.giver!)) > before).toBe(true);
@@ -256,7 +257,7 @@ test("the copy delivers waiting money, and goes back to the build's own addresse
   const withdrawToPayee = page.getByTestId("waiting-withdraw-to-payee").first();
   await expect(withdrawToPayee).toBeVisible({ timeout: 25_000 });
   await connect(page);
-  await withdrawToPayee.click();
+  await withdrawToPayee.click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("waiting-withdrawn").first()).toBeVisible({ timeout: 45_000 });
   expect(await pending(chain, stand.core, token, payee)).toBe(0n);
   expect((await balanceOf(chain, token, payee)) - before).toBe(waiting);

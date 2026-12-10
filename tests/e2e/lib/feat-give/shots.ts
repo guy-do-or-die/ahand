@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 
 import { readStand, REPO_ROOT, runProgram } from "../stand";
-import { way } from "../ways";
+import { HOLD_PRESS_MS, way } from "../ways";
 
 const argv = process.argv.slice(2);
 const flag = (name: string) => {
@@ -80,7 +80,7 @@ try {
     await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
     await shot(p, `give-form-${which}-390`);
     // 2. The done screen, delivered, with a reply from the raiser.
-    await p.getByTestId("give-swipe").click();
+    await p.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
     await p.getByTestId("give-delivered").waitFor({ state: "attached", timeout: 20_000 });
     const listen = JSON.parse(runProgram("tests/e2e/lib/craft.ts", ["deliver-listen", "--n", String(fx.unlisted!.n), "--slot", String(slot), "--count", "9", "--wait", "4000"], { allowFailure: true }).stdout) as { envelopes: { kind: string; replyTo: string; at: number }[] };
     const last = listen.envelopes.filter((e) => e.kind === "give").sort((a, b) => a.at - b.at).at(-1)!;
@@ -107,7 +107,7 @@ try {
     await p.getByTestId("dev-account-not-set-up").click();
     await p.locator('[data-testid="give-payee-choice"]:not([data-value=""])').waitFor();
     await shot(p, "give-account-en-390");
-    await p.getByTestId("give-swipe").click();
+    await p.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
     await p.getByTestId("give-setup-band").waitFor({ timeout: 20_000 });
     await shot(p, "give-setup-en-390");
     await p.context().close();
@@ -131,7 +131,7 @@ try {
         await lang(p, which);
         await p.locator('#give-payee [role="radio"][data-value="address"]').click();
         await p.locator("textarea.ah-input--exact").fill("0x14dC79964da2C08b23698B3D3cc7Ca32193d9955");
-        await p.getByTestId("give-swipe").click();
+        await p.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
         await p.getByTestId("give-fallback").waitFor({ timeout: 20_000 });
         await way(p, "give-qr");
         await shot(p, `give-fallback-${which}-390`);

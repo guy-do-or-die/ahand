@@ -21,7 +21,7 @@ import { readStand, tokenOf, type StandInfo } from "../lib/stand";
 import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
 import { answerPrompts, compose, copied, copiedShort, craft, dumpDb, escrowKeys, keptHands, swipe, swipeWith } from "../lib/feat-raise/raise";
 import { allowClipboard } from "../lib/clipboard";
-import { way } from "../lib/ways";
+import { HOLD_PRESS_MS, way } from "../lib/ways";
 
 const DAY = 86_400;
 const USD = 1_000_000n;
@@ -111,7 +111,8 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
 
   // The short link that is copied first: the open key before # for a card, K after it; it opens the same Hand.
   const short = await copiedShort(page);
-  expect(short).toMatch(/\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{23}$/);
+  // The open key is a 32-byte author key since short v2.
+  expect(short).toMatch(/\/[A-Za-z0-9_-]{43}#[A-Za-z0-9_-]{23}$/);
   const shownShort = await openedTitle(browser, short);
   expect(shownShort).toContain(title);
   expect(shownShort).toContain("$50");
@@ -180,7 +181,7 @@ async function pausedRaise(page: Page, index: number): Promise<bigint> {
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
   const count = await handsCount(chain, stand.core);
   await pauseBlocks(chain);
-  await page.getByTestId("raise-swipe").click();
+  await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
   await answerPrompts(page, index);
   // The raise is in the pool and its hash is on the device before the reload.
   await expect.poll(async () => JSON.parse(await dumpDb(page)).hands.some((h: { status?: string }) => h.status === "sent"), { timeout: 20_000 }).toBe(true);

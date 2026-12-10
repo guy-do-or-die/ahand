@@ -20,6 +20,7 @@ import { craft, shakenAndGiven, setBlocked } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { balanceOf, code, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, seed, standSlot, tokenOf, type StandInfo } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -75,7 +76,7 @@ async function readyToThank(page: Page): Promise<void> {
 }
 
 async function thankAndWait(page: Page): Promise<void> {
-  await page.getByTestId("thank-swipe").click();
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   // Every receipt row found again in the chain's logs.
   await expect(page.getByTestId("thank-receipt")).not.toHaveAttribute("data-landed", /false|^$/, { timeout: 10_000 });

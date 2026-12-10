@@ -15,6 +15,7 @@ import { account, pickDevAccount } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
 import { balanceOf, rpc } from "../lib/rpc";
 import { readStand } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -54,7 +55,7 @@ test("Take out sends exactly the amount typed to the pasted address, as the toke
   await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
   // A transfer is not one of the gestures: its button carries no hand (ui/ActButton.tsx).
   await expect(sheet.getByTestId("shell-person-out-send").locator(".ah-gesture")).toHaveCount(0);
-  await sheet.getByTestId("shell-person-out-send").click();
+  await sheet.getByTestId("shell-person-out-send").click({ delay: HOLD_PRESS_MS });
   await expect(sheet.getByTestId("shell-person-out-sent")).toContainText("Sent $12.50 to 0x23", { timeout: 30_000 });
   expect(await balanceOf(chain, token.address, FROM.address)).toBe(before.from - amount);
   expect(await balanceOf(chain, token.address, TO.address)).toBe(before.to + amount);

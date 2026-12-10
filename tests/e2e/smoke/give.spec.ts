@@ -32,7 +32,7 @@ import { lensOn } from "../lib/lens";
 import { storageText } from "../lib/feat-give/storage";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
 import { allowClipboard } from "../lib/clipboard";
-import { way } from "../lib/ways";
+import { HOLD_PRESS_MS, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -160,7 +160,7 @@ test("a pasted payee and no wallet: a one-time key confirms, Core accepts, deliv
   await expect(page.getByTestId("give-nav").locator('[data-section="give-agree"]')).toHaveCount(0);
 
   const download = page.waitForEvent("download");
-  await page.getByTestId("give-swipe").click();
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   const file = JSON.parse(readFileSync((await (await download).path())!, "utf8")) as { address: Address; privateKey: Hex };
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
@@ -256,7 +256,7 @@ test("dev account 4 as the wallet: it confirms and receives", async ({ page }) =
   await pickDevAccount(page, 4);
   const me = account(4).address;
   await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", me);
-  await page.getByTestId("give-swipe").click();
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
   const give = raiser<GiveOf>(["give-of", address]);
@@ -279,7 +279,7 @@ test("an account not set up yet: the set-up sentence, a wrapped answer Core acce
   await expect(page.getByTestId("give-swipe")).toBeDisabled();
   await expect(page.locator("#give-swipe-note")).toHaveText("Write your answer first.");
   await page.getByTestId("give-words").fill("I can translate it by Friday.");
-  await page.getByTestId("give-swipe").click();
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("give-setup-band")).toHaveText(
     "Your account isn't set up on this network yet. That's fine: it gets set up when the asker thanks you.",
     { timeout: 20_000 },
@@ -321,7 +321,7 @@ test("a Hand with no reward: said by the answer and by where the money would lan
   await expect(payeeSection.getByRole("radio", { name: "Someone else" })).toBeChecked();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("give-swipe")).toBeEnabled();
-  await page.getByTestId("give-swipe").click();
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
   const address = await produced(page);
   // Delivered, the screen offers no link to send by hand: the people a hand brings together do
@@ -409,7 +409,7 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
     await page.getByRole("radio", { name: "Someone else" }).click();
     await page.getByLabel("The address", { exact: true }).fill(PASTED);
     await page.getByTestId("give-words").fill("The repair shop on Rustaveli fixes Leicas.");
-    await page.getByTestId("give-swipe").click();
+    await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
     await expect(page.getByTestId("give-fallback")).toContainText(
       "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
       { timeout: 20_000 },
@@ -446,7 +446,7 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
   await page.getByTestId("give-words").fill(words);
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
-  await page.getByTestId("give-swipe").click();
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("give-fallback")).toBeVisible({ timeout: 20_000 });
   const address = await produced(page);
   const give = raiser<GiveOf>(["give-of", address]);

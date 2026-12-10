@@ -223,7 +223,7 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 
-  test("I can help: Tab to it, write, choose 'Someone else' with the arrows, type it, swipe with Enter", async ({ page }) => {
+  test("I can help: Tab to it, write, choose 'Someone else' with the arrows, type it, send by holding Enter", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
     await tabTo(page, byTestId("hand-give"), "I can help");
@@ -241,7 +241,12 @@ test.describe("keyboard only", () => {
     await page.keyboard.type(account(7).address);
     await tabTo(page, byTestId("give-swipe"), "the swipe 'Send my answer'");
     await expectRing(page, "Send my answer");
+    // A short press of Enter sends nothing: an answer is held to confirm (ui/hold.ts), as Enter held down holds it.
     await page.keyboard.press("Enter");
+    await expect(page.getByTestId("give-swipe")).toContainText("Hold to confirm");
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(900);
+    await page.keyboard.up("Enter");
     await expect(page.getByTestId("give-copy")).toHaveAttribute("data-value", /#/, { timeout: 30_000 });
   });
 });

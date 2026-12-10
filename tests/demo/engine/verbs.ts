@@ -24,6 +24,7 @@ import type { Watched } from "./watch";
 import { LANG, LENS } from "./lang";
 import { phrase } from "./words";
 import type { World } from "./world";
+import { HOLD_PRESS_MS } from "../../e2e/lib/ways";
 
 export interface Actor {
   key: string;
@@ -54,9 +55,10 @@ export interface Ctx {
   form: () => Promise<void>;
 }
 
-async function press(ctx: Ctx, locator: Locator): Promise<void> {
+/** Presses a button as a person does; `hold` keeps the press down as a button held to confirm wants (apps/web/src/ui/hold.ts). */
+async function press(ctx: Ctx, locator: Locator, hold = false): Promise<void> {
   await ctx.director.point(locator);
-  await locator.click();
+  await locator.click(hold ? { delay: HOLD_PRESS_MS } : undefined);
 }
 
 async function type(ctx: Ctx, locator: Locator, text: string): Promise<void> {
@@ -213,7 +215,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const nonce = raiser ? await world.chain.client.getTransactionCount({ address: raiser }) : 0;
       ctx.notes.raiseAt = { timestamp: now.timestamp, nonce, days, hand: action.as };
       await expect(page.getByTestId(TID.raise.swipe)).toBeEnabled({ timeout: 15_000 });
-      await press(ctx, page.getByTestId(TID.raise.swipe));
+      await press(ctx, page.getByTestId(TID.raise.swipe), true);
       await answerPrompts(ctx, actor);
       const up = page.getByTestId(TID.raise.up);
       await expect(up).toBeVisible({ timeout: 45_000 });
@@ -309,7 +311,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await expect(page.getByTestId(TID.give.payee)).toHaveAttribute("data-value", payee);
       }
       await ctx.form();
-      await press(ctx, page.getByTestId(TID.give.swipe));
+      await press(ctx, page.getByTestId(TID.give.swipe), true);
       await walletOf(actor.persona.wallet).approve?.(page, actor.persona.wallet as never);
       // Delivered: under the lens the count in words, in the calm view (DEMO_LENS=off) "Sent to the
       // raiser"; both carry the count of relays that took it (data-value "1/1").
@@ -394,7 +396,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await ctx.director.point(page.getByTestId(TID.thank.predicted));
       await ctx.form();
       await expect(page.getByTestId(TID.thank.swipe)).toBeEnabled();
-      await press(ctx, page.getByTestId(TID.thank.swipe));
+      await press(ctx, page.getByTestId(TID.thank.swipe), true);
       const done = page.getByTestId(TID.thank.done);
       await expect(done).toBeVisible({ timeout: 60_000 });
       world.lastTx = { hash: (await done.getAttribute("data-hash")) as Hex, what: "thank" };
@@ -411,7 +413,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await ctx.director.point(page.getByTestId(TID.hand.expired));
       if ((await page.getByTestId(TID.shell.personOpen).count()) === 0) await choose(actor);
       await ctx.form();
-      await press(ctx, page.getByTestId(TID.hand.refund));
+      await press(ctx, page.getByTestId(TID.hand.refund), true);
       await expect(page.getByTestId(TID.hand.closed)).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
       return ctx.director.beat(1_200);
     }
@@ -471,7 +473,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         await type(ctx, page.getByTestId(TID.care.fundInput).locator("input"), action.amount);
         await expect(page.getByTestId(TID.kit.costLine).first()).toBeVisible({ timeout: 15_000 });
         await ctx.form();
-        await press(ctx, page.getByTestId(TID.care.fundSwipe));
+        await press(ctx, page.getByTestId(TID.care.fundSwipe), true);
         await expect(page.getByTestId(TID.care.fundDone)).toBeVisible({ timeout: 30_000 });
       } else {
         await press(ctx, page.locator(`[data-testid="${TID.care.extendChip}"][data-value="${action.by}"]`));
@@ -498,7 +500,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await type(ctx, page.getByTestId(TID.waiting.withdrawTo).locator("textarea"), to);
       await expect(page.getByTestId(TID.waiting.withdraw)).toBeEnabled({ timeout: 20_000 });
       await ctx.form();
-      await press(ctx, page.getByTestId(TID.waiting.withdraw));
+      await press(ctx, page.getByTestId(TID.waiting.withdraw), true);
       await expect(page.getByTestId(TID.waiting.withdrawn)).toHaveAttribute("data-to", to, { timeout: 30_000 });
       return ctx.director.beat(1_200);
     }
@@ -616,7 +618,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const withdrawToPayee = page.getByTestId(TID.waiting.withdrawToPayee);
       await expect(withdrawToPayee).toBeEnabled({ timeout: 20_000 });
       await ctx.form();
-      await press(ctx, withdrawToPayee);
+      await press(ctx, withdrawToPayee, true);
       const withdrawn = page.getByTestId(TID.waiting.withdrawn);
       await expect(withdrawn).toBeVisible({ timeout: 30_000 });
       await expect(withdrawn).toHaveAttribute("data-to", forAddress);

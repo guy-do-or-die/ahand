@@ -23,6 +23,7 @@ import { account, pickDevAccount } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
 import { balanceOf, pauseBlocks, pending, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, runProgram, seed, standSlot, type StandInfo } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -161,7 +162,7 @@ test("a pasted address shows what waits for it, read only, with the sentence for
   await expect(row(page, token).getByTestId("kit-without-us")).toBeVisible();
   await expect(page.getByTestId("waiting-withdraw")).toHaveCount(0);
   // Pressed and then left with Escape: nothing is connected, nothing was sent, and the focus is back on Deliver.
-  await row(page, token).getByTestId("waiting-withdraw-to-payee").click();
+  await row(page, token).getByTestId("waiting-withdraw-to-payee").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("kit-connect-sheet")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("kit-connect-sheet")).toHaveCount(0);
@@ -242,7 +243,7 @@ test("after the unblock command, account 5 presses Deliver, the reloaded tab hol
   });
   await pauseBlocks(chain);
   try {
-    await withdrawToPayee.click();
+    await withdrawToPayee.click({ delay: HOLD_PRESS_MS });
     // A send pressed here covers the page, with its line on the layer.
     await expect(page.getByTestId("waiting-busy").getByTestId("waiting-tx-rail")).toBeVisible();
     await page.reload();
@@ -308,7 +309,7 @@ test("the payee connected takes it out to another address; the money lands there
   await expect(row(page, token).getByTestId("kit-without-us").getByRole("button", { name: "Do it without us" })).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, token).getByTestId("kit-without-us")).toContainText("cast send");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await withdraw.click();
+  await withdraw.click({ delay: HOLD_PRESS_MS });
 
   const withdrawn = page.getByTestId("waiting-withdrawn");
   await expect(withdrawn).toHaveAttribute("data-amount", amount.toString(), { timeout: 20_000 });

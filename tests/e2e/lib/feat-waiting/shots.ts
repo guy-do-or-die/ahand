@@ -23,6 +23,7 @@ import { chromium, type Page } from "@playwright/test";
 
 import { flagValue } from "../../../../infra/stand/seed.ts";
 import { readStand } from "../stand";
+import { HOLD_PRESS_MS } from "../ways";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
@@ -79,7 +80,7 @@ async function main(argv: string[]): Promise<void> {
       await page.getByTestId("waiting-withdraw-to-payee").waitFor();
       await shot("2-visitor");
       // The press sends nothing: it opens "Connect a wallet".
-      await page.getByTestId("waiting-withdraw-to-payee").click();
+      await page.getByTestId("waiting-withdraw-to-payee").click({ delay: HOLD_PRESS_MS });
       await page.getByTestId("kit-connect-sheet").waitFor();
       await shot("3-visitor-pressed-withdraw-to-payee", { fullPage: false });
       await page.getByTestId("kit-connect-sheet").getByTestId("dev-account-5").click();

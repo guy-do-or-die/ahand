@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 import { runProgram, standSlot } from "../stand";
-import { way } from "../ways";
+import { HOLD_PRESS_MS, way } from "../ways";
 
 export interface Compose {
   title: string;
@@ -50,7 +50,7 @@ export async function compose(page: Page, c: Compose): Promise<void> {
  */
 export async function swipe(page: Page, account: number): Promise<void> {
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
-  await page.getByTestId("raise-swipe").click();
+  await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
   await answerPrompts(page, account);
 }
 
@@ -118,7 +118,7 @@ export function craft<T = Record<string, unknown>>(...args: string[]): T {
  */
 export async function swipeWith(page: Page, walletName: string, opts: { connected?: boolean } = {}): Promise<void> {
   await expect(page.getByTestId("raise-swipe")).toBeEnabled({ timeout: 15_000 });
-  await page.getByTestId("raise-swipe").click();
+  await page.getByTestId("raise-swipe").click({ delay: HOLD_PRESS_MS });
   if (!opts.connected) await page.getByTestId("kit-connect-option").filter({ hasText: walletName }).click();
 }
 

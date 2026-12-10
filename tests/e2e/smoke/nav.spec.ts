@@ -577,6 +577,12 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   await expect(page.locator("#raise-who")).toBeFocused();
   const last = await look();
   expect(last.action[1]).toBeLessThanOrEqual(last.height);
+  // The page is judged as a person first sees it, at the same place: the lens was on only to read
+  // the preview's day, and its switch at the page's foot moved the page there.
+  await page.getByTestId("shell-lens").click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
+  await strip.locator(".ah-strip__item:visible").nth(3).click();
+  await expect(page.locator("#raise-who")).toBeFocused();
   expect(await serious(page)).toEqual([]);
   await context.close();
 });

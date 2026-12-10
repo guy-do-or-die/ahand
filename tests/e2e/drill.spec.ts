@@ -28,7 +28,7 @@ import { injectWallet, rpcCall } from "./lib/exit-page/provider";
 import { balanceOf, hands, pending, rpc, thanks, type Rpc } from "./lib/rpc";
 import { readStand, REPO_ROOT, runProgram, seed, standFile, standSlot, startService, stopService, tokenOf, type StandInfo } from "./lib/stand";
 import { allowClipboard } from "./lib/clipboard";
-import { linkIn, way } from "./lib/ways";
+import { HOLD_PRESS_MS, linkIn, way } from "./lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -161,7 +161,7 @@ test("relay off: the giver sees the fallback sentence, and the raiser thanks fro
   await giver.page.getByRole("radio", { name: "Me", exact: true }).click();
   await pickDevAccount(giver.page, 4);
   await expect(giver.page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", HELPER.address);
-  await giver.page.getByTestId("give-swipe").click();
+  await giver.page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(giver.page.getByTestId("give-fallback")).toContainText(
     "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
     { timeout: 30_000 },
@@ -185,7 +185,7 @@ test("relay off: the giver sees the fallback sentence, and the raiser thanks fro
   await pickDevAccount(raiser.page, 1);
   await expect(raiser.page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", RAISER.address);
   await expect(raiser.page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
-  await raiser.page.getByTestId("thank-swipe").click();
+  await raiser.page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(raiser.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   await shot(raiser.page, "2-relay-off-thanked-390-en");
   await raiser.context.close();
