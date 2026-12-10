@@ -21,6 +21,8 @@ const EN = {
   units: (amount: string) => `${amount} units`,
   underUnit: "under 0.01 units",
   theme: { switch: "Switch between light and dark", light: "light", dark: "dark" },
+  /** A button held to confirm what cannot be undone (ui/hold.ts). */
+  hold: { short: "Hold to confirm", armed: "Press again to confirm" },
   copy: {
     copy: "Copy",
     copied: "Copied",
@@ -256,6 +258,7 @@ const RU: Words = {
   units: (amount: string) => `${amount} ед.`,
   underUnit: "меньше 0,01 ед.",
   theme: { switch: "Переключить светлую и тёмную тему", light: "светлая", dark: "тёмная" },
+  hold: { short: "Удерживайте, чтобы подтвердить", armed: "Нажмите ещё раз, чтобы подтвердить" },
   copy: {
     copy: "Копировать",
     copied: "Скопировано",

@@ -1075,6 +1075,39 @@
 .ah-copyrow__share {
   width: 100%;
 }
+/* Held to confirm (ui/hold.ts): the fill grows from the left while the press is held and is gone
+   the moment it lets go. It is the button's own words' colour, thin, so the words stay readable. A
+   long press opens no system menu and selects nothing. With reduced motion it fills in three
+   still steps, as long. */
+.ah-act[data-hold] {
+  position: relative;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ah-act[data-hold]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.18;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.ah-act[data-holding]::after {
+  transform: scaleX(1);
+  transition: transform 700ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-act[data-holding]::after {
+    transition-timing-function: steps(3, end);
+  }
+}
+.ah-act__label {
+  position: relative;
+}
 
 /* ── Grouped settings panel (fine-tune) — a quiet cluster that reads as
       secondary to the main flow. Flat tint, hairline, no shadow. ── */
