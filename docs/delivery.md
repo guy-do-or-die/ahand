@@ -127,4 +127,8 @@ PORT=18547 bun infra/relay/relay.ts        # listens on 127.0.0.1
 - It logs counts, never content, ids or keys.
 - Tests: `infra/relay/tests/relay.test.ts`; ports 15100–15119 (`RELAY_TEST_PORTS`). The delivery package's tests start it as its own process on ports 15120–15149 (`DELIVER_TEST_PORTS`), next to scripted relays for the cases it never produces (forged copies, `CLOSED`, NIP-42, refusals).
 
+## Telling the recipient
+
+A relay does not tell anyone that a wrap arrived: a page that is not open hears nothing. The site's notify server ([notifications](notify.md)) can: a sender's page says which wrap it sent, and the server reads that very wrap by its id (`fetchWrap`, `src/short.ts`: every relay at once, the first copy whose id and signature verify and whose `p` tag names the recipient) before it tells anyone. A watch on a key is a request signed by that key (`signedWatch`, `checkWatch`, `src/notify.ts`).
+
 Licences: `@ahand/deliver` is MIT; `infra/relay` is AGPL-3.0-only (`infra/relay/LICENSE`).

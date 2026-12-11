@@ -285,7 +285,8 @@ A Farcaster client can open the app as a mini app (`src/miniapp.ts`, miniapps.fa
 - The screens are the same as in any browser, Handy included: no style of the page depends on the client. "Keep the message with the link" is not said there: the cast keeps the link and a reload takes it from there.
 - Only Farcaster's web client may frame the app (`frame-ancestors`, see [Headers](#headers)).
 
-No manifest (`/.well-known/farcaster.json`) yet: a mini app's domain can never change, so it waits for the site's lasting domain.
+- The manifest (`public/.well-known/farcaster.json`) names the mini app for `ahand.in`, carries the account's signature over that domain alone, and names `webhookUrl`, the notify server's `/api/notify/farcaster`, without which a client sends no notification.
+- Inside a client that gives the page notification details, a raiser and a giver are told of an answer, a reply or a thanks without opening the app ([notifications](notify.md)): right after a raise or an answer the client is asked once on the device to add the app, with its own sheet.
 
 ## Not built
 
