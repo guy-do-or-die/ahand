@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { type Address, type EIP1193Provider } from "viem";
 import type { Config, Connector } from "wagmi";
-import { connect, disconnect, getConnection, getConnectors, switchChain, watchConnection, watchConnectors } from "wagmi/actions";
+import { connect, disconnect, getConnection, getConnectors, reconnect, switchChain, watchConnection, watchConnectors } from "wagmi/actions";
 
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
@@ -234,6 +234,27 @@ export async function connectMiniApp(): Promise<Address | undefined> {
     () => undefined,
   );
   const address = await Promise.race([asked, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MINIAPP_CONNECT_MS))]);
+  if (address && getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
+  return address;
+}
+
+/**
+ * Inside a Farcaster client, as the page opens: lets the person in only with an account the client
+ * already gives without asking (`eth_accounts`), so opening a Hand never brings up a window of the
+ * client's. Farcaster's web client answers a request for an account in a browser it has not seen
+ * with its own "continue in the app" code; that waits for "Log in" or an action (`connectMiniApp`).
+ */
+export async function rejoinMiniApp(): Promise<Address | undefined> {
+  const config = await start();
+  const connector = getConnectors(config).find((c) => c.id === FARCASTER_ID);
+  if (!connector) return undefined;
+  const now = getConnection(config);
+  if (now.status === "connected") return now.address;
+  const found = await Promise.race([
+    reconnect(config, { connectors: [connector] }).catch(() => []),
+    new Promise<[]>((resolve) => setTimeout(() => resolve([]), MINIAPP_CONNECT_MS)),
+  ]);
+  const address = found[0]?.accounts[0] as Address | undefined;
   if (address && getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
   return address;
 }

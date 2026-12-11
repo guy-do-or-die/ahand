@@ -65,8 +65,9 @@ const MINIAPP_WAIT_MS = 4_000;
 
 /**
  * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
- * cast carried when the client opened its address without the part after `#`, let the client's own
- * Back walk the app's history, and let the person in with the client's own account, with no window. Outside a client nothing of this loads.
+ * cast carried when the client opened its address without the part after `#`, and let the person in
+ * with the client's own account where the client gives it without asking (no window of the client's
+ * as a Hand opens: "Log in" or an action asks). Outside a client nothing of this loads.
  */
 async function joinMiniApp(): Promise<void> {
   if (!(await miniApp())) return;
@@ -80,8 +81,8 @@ async function joinMiniApp(): Promise<void> {
   // while that is open: after a while "Log in" comes back, and the connection lands whenever it does.
   setComingBack(true);
   try {
-    const { connectMiniApp } = await import("./wallet/state");
-    await Promise.race([connectMiniApp(), new Promise((resolve) => setTimeout(resolve, MINIAPP_WAIT_MS))]);
+    const { rejoinMiniApp } = await import("./wallet/state");
+    await Promise.race([rejoinMiniApp(), new Promise((resolve) => setTimeout(resolve, MINIAPP_WAIT_MS))]);
   } catch {
     // The code failed to load: "Log in" offers the client's account.
   } finally {
