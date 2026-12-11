@@ -26,6 +26,7 @@ import type { Intent } from "../wallet/send";
  * | held    | a giver's gist, kept here until it is sent, and who signed the Give   | chat key       |
  * | links   | the relays' copies of short links made here, under the `vault` key     | random id      |
  * | watches | the watch for notifications on one of my keys, and what it lacks yet   | the key        |
+ * | cursors | how far a log read got: the last block read and what it summed      | read + place   |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -41,8 +42,8 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 8;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches"] as const;
+export const DB_VERSION = 9;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "hidden";
@@ -316,6 +317,24 @@ export interface KeptRaise {
   at: number;
 }
 
+/**
+ * How far a log read got on this device, so a reload goes on from there instead of from the
+ * Hand's first block (screens/my/tips.tsx). Blocks and sums are decimal strings. Nothing here is a
+ * secret: the place's address or give link already sits in `shaken` or `inbox`.
+ */
+export interface CursorRecord {
+  /** `<read>:<chainId>:<core>:<handId>:<place>`. */
+  id: string;
+  /** The first block the read covers: the Hand's opening block. */
+  from: string;
+  /** The last block read. */
+  to: string;
+  /** What the logs from `from` to `to` add up to. */
+  sum: string;
+  /** A giver's place: the Give's signer and payee, read once from its link. */
+  give?: { signer: Address; payee: Address };
+}
+
 interface EscrowRecord {
   intent: string;
   iv: Uint8Array;
@@ -402,6 +421,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("held")) db.createObjectStore("held", { keyPath: "id" });
   if (!has("links")) db.createObjectStore("links", { keyPath: "id" });
   if (!has("watches")) db.createObjectStore("watches", { keyPath: "pubkey" });
+  if (!has("cursors")) db.createObjectStore("cursors", { keyPath: "id" });
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -468,6 +488,7 @@ interface Records {
   given: GivenRecord;
   held: HeldRecord;
   watches: WatchRecord;
+  cursors: CursorRecord;
 }
 type Keyed = keyof Records;
 

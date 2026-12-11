@@ -3,6 +3,7 @@ import { getAbiItem, isAddressEqual, type AbiEvent, type Address, type PublicCli
 
 import { clientOf, useBlockRead, useHand } from "../../chain";
 import { config } from "../../config";
+import { get, put, remove } from "../../store/db";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Emoji, gestureEmoji, money } from "../../ui";
@@ -27,18 +28,66 @@ export interface TipCursor {
   give?: { signer: Address; payee: Address };
 }
 
+/** Where cursors are kept: this device's IndexedDB on the site (`deviceCursors`), a Map in tests. */
+export interface TipCursors {
+  get(key: string): Promise<TipCursor | undefined>;
+  set(key: string, cursor: TipCursor): Promise<void>;
+  drop(key: string): Promise<void>;
+}
+
 const SHAKER = getAbiItem({ abi: TIP_ABI, name: "ShakerTipped" }) as AbiEvent;
 const GIVER = getAbiItem({ abi: TIP_ABI, name: "GiverTipped" }) as AbiEvent;
 
 type Found = { args: Record<string, unknown> };
 
-const tipCursors = new Map<string, TipCursor>();
-
-export function clearTipCursors(): void {
-  tipCursors.clear();
+/** Cursors in a Map: for tests, and where this device refuses storage. */
+export function memoryCursors(map = new Map<string, TipCursor>()): TipCursors {
+  return {
+    get: async (key) => map.get(key),
+    set: async (key, cursor) => void map.set(key, cursor),
+    drop: async (key) => void map.delete(key),
+  };
 }
 
-export async function readTipsTo(
+const spare = new Map<string, TipCursor>();
+
+/**
+ * Cursors in this device's IndexedDB (store `cursors`), so a reload goes on from the last block
+ * read instead of from the Hand's opening block. Where storage is refused (some private windows),
+ * they live in this tab's memory.
+ */
+export const deviceCursors: TipCursors = {
+  async get(key) {
+    const record = await get("cursors", `tips:${key}`).catch(() => undefined);
+    if (!record) return spare.get(key);
+    return { openedBlock: BigInt(record.from), scannedTo: BigInt(record.to), sum: BigInt(record.sum), ...(record.give ? { give: record.give } : {}) };
+  },
+  async set(key, cursor) {
+    spare.set(key, cursor);
+    await put("cursors", { id: `tips:${key}`, from: cursor.openedBlock.toString(), to: cursor.scannedTo.toString(), sum: cursor.sum.toString(), ...(cursor.give ? { give: cursor.give } : {}) }).catch(() => undefined);
+  },
+  async drop(key) {
+    spare.delete(key);
+    await remove("cursors", `tips:${key}`).catch(() => undefined);
+  },
+};
+
+/** The reads on their way, by cursor: a new block while one is out waits for it, never starts a second. */
+const inFlight = new Map<string, Promise<bigint>>();
+
+export function clearTipCursors(): void {
+  spare.clear();
+  inFlight.clear();
+}
+
+/**
+ * The sum of the tips to `place` up to block `headNumber`. The first read starts at the Hand's
+ * opening block (never `deployBlock`); later ones read only the blocks after the cursor. One read
+ * per cursor is out at a time: a call while one is out gets that read's answer, and the next block
+ * goes on from where it got to. A head behind the cursor (another RPC, a reorganised chain) starts
+ * the place over.
+ */
+export function readTipsTo(
   client: PublicClient,
   tip: Address,
   hand: { chainId: number; core: string; handId: string },
@@ -47,19 +96,35 @@ export async function readTipsTo(
   options: {
     deployBlock?: bigint;
     openedAt?: number;
-    cursors?: Map<string, TipCursor>;
+    cursors?: TipCursors;
     getHand?: Parameters<typeof openAddress>[1];
   } = {},
 ): Promise<bigint> {
-  const map = options.cursors ?? tipCursors;
   const placeKey = place.kind === "shaker" ? place.payee.toLowerCase() : place.giveLink;
   const cursorKey = `${hand.chainId}:${hand.core.toLowerCase()}:${hand.handId}:${placeKey}`;
-  let cursor = map.get(cursorKey);
+  const out = inFlight.get(cursorKey);
+  if (out) return out;
+  const read = readOnce(client, tip, hand, place, headNumber, cursorKey, options).finally(() => inFlight.delete(cursorKey));
+  inFlight.set(cursorKey, read);
+  return read;
+}
+
+async function readOnce(
+  client: PublicClient,
+  tip: Address,
+  hand: { chainId: number; core: string; handId: string },
+  place: TipPlace,
+  headNumber: bigint,
+  cursorKey: string,
+  options: { deployBlock?: bigint; openedAt?: number; cursors?: TipCursors; getHand?: Parameters<typeof openAddress>[1] },
+): Promise<bigint> {
+  const store = options.cursors ?? deviceCursors;
+  let cursor = await store.get(cursorKey);
 
   if (cursor) {
     if (headNumber === cursor.scannedTo) return cursor.sum;
     if (headNumber < cursor.scannedTo) {
-      map.delete(cursorKey);
+      await store.drop(cursorKey);
       cursor = undefined;
     }
   }
@@ -118,7 +183,7 @@ export async function readTipsTo(
   }
 
   const sum = baseSum + delta;
-  map.set(cursorKey, { openedBlock, scannedTo: headNumber, sum, ...(give ? { give } : {}) });
+  await store.set(cursorKey, { openedBlock, scannedTo: headNumber, sum, ...(give ? { give } : {}) });
   return sum;
 }
 

@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { plugin } from "bun";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,8 @@ plugin({
   },
 });
 
-const { clearTipCursors, readTipsTo } = await import("./tips");
+const { clearTipCursors, memoryCursors, readTipsTo } = await import("./tips");
+const { configureDb, closeDb } = await import("../../store/db");
 
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
 const TIP = "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6" as Address;
@@ -53,6 +55,7 @@ function mockClient(openedBlock: bigint, openedTimestamp: number, logsByBlock: M
 describe("readTipsTo incremental cursor", () => {
   beforeEach(() => {
     clearTipCursors();
+    configureDb({ name: `tips-${Math.random()}` });
   });
 
   test("starts at openedBlock (not block 0), does 0 getLogs on same block, and scans only delta on new blocks", async () => {
@@ -104,4 +107,59 @@ describe("readTipsTo incremental cursor", () => {
     expect(sum).toBe(0n);
     expect(mock.getLogsCalls).toHaveLength(0);
   });
+  test("a block that comes while a read is out gets that read's answer: one read per place at a time", async () => {
+    const openedAt = 1_800_000_000;
+    const mock = mockClient(950n, openedAt, new Map([[960n, [5n]]]));
+    const hand = { chainId: 8453, core: CORE, handId: "8" };
+    const place = { kind: "shaker" as const, payee: PAYEE };
+    const both = await Promise.all([
+      readTipsTo(mock.client, TIP, hand, place, 1_000n, { openedAt }),
+      readTipsTo(mock.client, TIP, hand, place, 1_001n, { openedAt }),
+    ]);
+    expect(both).toEqual([5n, 5n]);
+    expect(mock.getLogsCalls).toEqual([{ fromBlock: 950n, toBlock: 1_000n }]);
+    // The next block goes on from where the read that was out got to.
+    expect(await readTipsTo(mock.client, TIP, hand, place, 1_001n, { openedAt })).toBe(5n);
+    expect(mock.getLogsCalls).toEqual([
+      { fromBlock: 950n, toBlock: 1_000n },
+      { fromBlock: 1_001n, toBlock: 1_001n },
+    ]);
+  });
+
+  test("a kept cursor outlives the tab: a reload reads only the blocks after it", async () => {
+    const openedAt = 1_800_000_000;
+    const kept = new Map();
+    const hand = { chainId: 8453, core: CORE, handId: "9" };
+    const place = { kind: "shaker" as const, payee: PAYEE };
+    const before = mockClient(950n, openedAt, new Map([[960n, [5n]]]));
+    expect(await readTipsTo(before.client, TIP, hand, place, 1_000n, { openedAt, cursors: memoryCursors(kept) })).toBe(5n);
+    clearTipCursors(); // the tab is gone
+    const after = mockClient(950n, openedAt, new Map([[1_002n, [2n]]]));
+    expect(await readTipsTo(after.client, TIP, hand, place, 1_003n, { openedAt, cursors: memoryCursors(kept) })).toBe(7n);
+    expect(after.getLogsCalls).toEqual([{ fromBlock: 1_001n, toBlock: 1_003n }]);
+  });
+
+  test("the device's own cursors are kept in IndexedDB, as decimal strings", async () => {
+    try {
+      const openedAt = 1_800_000_000;
+      const hand = { chainId: 8453, core: CORE, handId: "10" };
+      const place = { kind: "shaker" as const, payee: PAYEE };
+      const mock = mockClient(950n, openedAt, new Map([[960n, [5n]]]));
+      expect(await readTipsTo(mock.client, TIP, hand, place, 1_000n, { openedAt })).toBe(5n);
+      clearTipCursors();
+      const { get } = await import("../../store/db");
+      expect(await get("cursors", `tips:8453:${CORE.toLowerCase()}:10:${PAYEE.toLowerCase()}`)).toEqual({
+        id: `tips:8453:${CORE.toLowerCase()}:10:${PAYEE.toLowerCase()}`,
+        from: "950",
+        to: "1000",
+        sum: "5",
+      });
+      const again = mockClient(950n, openedAt, new Map([[1_001n, [1n]]]));
+      expect(await readTipsTo(again.client, TIP, hand, place, 1_001n, { openedAt })).toBe(6n);
+      expect(again.getLogsCalls).toEqual([{ fromBlock: 1_001n, toBlock: 1_001n }]);
+    } finally {
+      closeDb();
+    }
+  });
 });
+
