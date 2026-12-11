@@ -1,0 +1,43 @@
+# aHand's own relay (README.md): one more copy of what delivery, short links and watches write, on a machine
+# the project pays for. nostr-rs-relay 0.10.0's keys (its sample config.toml); what each value is for
+# is said beside it.
+
+[info]
+relay_url = "wss://relay.ahand.in/"
+name = "aHand relay"
+description = "Carries aHand's private messages (NIP-17 gift wraps) and short-link blobs (kind 1059), watches for notifications (kind 30078) and requests to delete them (kind 5). Anyone may write and read them; nothing else is kept."
+
+[database]
+# The volume fly.toml mounts (the Dockerfile passes the same path as --db).
+data_directory = "/usr/src/app/db"
+
+[network]
+address = "0.0.0.0"
+port = 8080
+# Fly's proxy names the visitor's address here; without it every limit would see the proxy.
+remote_ip_header = "fly-client-ip"
+
+[options]
+# A wrap is back-dated up to two days (NIP-59); one dated ahead of the clock by more than this is refused.
+reject_future_seconds = 1800
+
+[limits]
+# Only what aHand writes, the kinds infra/relay keeps: gift wraps and short-link blobs (1059), a watch for
+# the notify server (30078, packages/deliver/src/notify.ts) and a request to delete one (5).
+event_kind_allowlist = [1059, 30078, 5]
+# A gift wrap is about 5 kB; a short link's blob, up to 16 384 characters padded, about 22 kB.
+max_event_bytes = 131072
+max_ws_message_bytes = 131072
+max_ws_frame_bytes = 131072
+# Every read aHand makes names ids, a recipient (#p), an author with #p, or an author with a kind (the notify
+# server's read of a watch): a filter of a kind or an author alone is refused.
+limit_scrapers = true
+# One page listens on every inbox of its Hands, and asks each connection for a sign of life every 25 s.
+subscriptions_per_min = 120
+max_subscriptions = 50
+# For the whole server, not per address: well above what aHand sends.
+messages_per_sec = 50
+
+[authorization]
+# A read that had to sign would prove to the relay that the reader holds the key (docs/delivery.md).
+nip42_auth = false

@@ -1,0 +1,26 @@
+# aHand's own relay on Fly.io (README.md). One machine, always on, its database on one volume.
+app = "ahand-relay"
+primary_region = "fra"
+
+[build]
+dockerfile = "Dockerfile"
+
+[mounts]
+source = "relay_data"
+destination = "/usr/src/app/db"
+
+[http_service]
+internal_port = 8080
+force_https = true
+# A relay is asked at any moment: it never stops, and never waits to be started.
+auto_stop_machines = "off"
+auto_start_machines = false
+
+[http_service.concurrency]
+type = "connections"
+soft_limit = 500
+hard_limit = 1000
+
+[[vm]]
+size = "shared-cpu-1x"
+memory = "256mb"
