@@ -142,7 +142,12 @@ export function LinkOut({
                 }}
               />
             ) : null}
-            {children}
+            {/* A screen's own row closes the list as it acts, as the code and the long link do: one
+                that leaves the page (Add a reminder) finds the hand, not the list, on Back. On the
+                way up, after the row's own press: closed on the way down, the row is gone before it. */}
+            <div className="contents" onClick={() => setWays(false)}>
+              {children}
+            </div>
           </Rows>
         </Sheet>
       ) : null}

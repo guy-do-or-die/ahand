@@ -89,6 +89,36 @@ describe("LinkOut with the lens off", () => {
   });
 });
 
+describe("LinkOut's other ways", () => {
+  test("a screen's own row closes the list as it acts, as the code and the long link do, so Back finds the hand", async () => {
+    const { GlobalRegistrator } = await import("@happy-dom/global-registrator");
+    GlobalRegistrator.register({ url: "http://127.0.0.1:18302/" });
+    try {
+      const { createRoot } = await import("react-dom/client");
+      const { act } = await import("react");
+      let pressed = 0;
+      const box = document.createElement("div");
+      document.body.appendChild(box);
+      const root = createRoot(box);
+      const page = (
+        <LinkOut address={LONG} qr={LONG_QR} copyTestId="copy" qrTestId="qr">
+          <Row label="Add a reminder" testId="reminder" onPress={() => (pressed += 1)} />
+        </LinkOut>
+      );
+      await act(async () => root.render(<Ambient lang="en" lens={false}>{page}</Ambient>));
+      await act(async () => box.querySelector<HTMLButtonElement>('[data-testid="kit-link-more"]')!.click());
+      expect(document.body.innerHTML).toContain('data-testid="reminder"');
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="reminder"]')!.click());
+      expect(pressed).toBe(1);
+      expect(document.body.innerHTML).not.toContain('data-testid="reminder"');
+      expect(box.querySelector('[data-testid="kit-link-more"]')!.getAttribute("aria-expanded")).toBe("false");
+      await act(async () => root.unmount());
+    } finally {
+      await GlobalRegistrator.unregister();
+    }
+  });
+});
+
 describe("LinkOut without a short link", () => {
   test("copies the address and offers its code among the other ways", async () => {
     const page = <LinkOut address={LONG} qr={LONG_QR} copyTestId="copy" qrTestId="qr" />;
