@@ -24,7 +24,7 @@ Only `GET` and `HEAD` are accepted (`405` otherwise); no request body is read. A
 
 The address before `#`, and nothing after it: a browser never sends the fragment, so the link itself never reaches the server. From the address it reads the Hand's number, the chain when it is not `VIEW_CHAIN` (an address leaves the site's own chain out), the Core when one is named, and `d`, the public part of the description (see [links](links.md)).
 
-From the chain, for one Hand: `hands(id)` and the latest block, sent together as one JSON-RPC batch to `VIEW_RPC` (a closed Hand adds `thanks(id)`). The reading has one deadline of 2.5 seconds, after which the answer is the generic card. CCIP-Read is off, so no contract can send the server to a URL of its choosing. Every state (open, time's up, thanked, refunded) is judged by the latest block's timestamp, never by the server's clock. The title and details are shown only after the SDK's `viewOf` matched `d` against the `dataHash` Core keeps; only Cores listed in `VIEW_CORES` on `VIEW_CHAIN` are read at all.
+From the chain, for one Hand: `hands(id)` and the latest block, sent together as one JSON-RPC batch to the first of `VIEW_RPC` that answers (a closed Hand adds `thanks(id)`). The reading has one deadline of 2.5 seconds, after which the answer is the generic card. CCIP-Read is off, so no contract can send the server to a URL of its choosing. Every state (open, time's up, thanked, refunded) is judged by the latest block's timestamp, never by the server's clock. The title and details are shown only after the SDK's `viewOf` matched `d` against the `dataHash` Core keeps; only Cores listed in `VIEW_CORES` on `VIEW_CHAIN` are read at all.
 
 It never calls a token. An amount is written only in a token listed in `VIEW_TOKENS`, with the decimals and symbol written there, and in dollars ("$40") only for a token marked as a dollar there. A reward in any other token reads "A reward in a token aHand does not list", with no amount: anyone can deploy a token whose `symbol()` says "USDC".
 
@@ -44,7 +44,7 @@ Every setting is public; nothing here is a secret.
 | `VIEW_PORT` | the port to listen on (default 8080) |
 | `VIEW_HOST` | the address to listen on (default `127.0.0.1`) |
 | `VIEW_DIST` | the built app's folder: `index.html`, `exit.html`, `build.json`, `sw.js`, `ahand.html`, `assets/` |
-| `VIEW_RPC` | one JSON-RPC address of the chain to read |
+| `VIEW_RPC` | the JSON-RPC addresses of the chain to read, comma-separated: the first that answers serves, and the CSP names them all |
 | `VIEW_CHAIN` | that chain's id |
 | `VIEW_CORES` | the Cores to trust on that chain, comma-separated |
 | `VIEW_CANONICAL` | the Core an address names by leaving its address out; must be among `VIEW_CORES`. May be empty: then no Core is canonical, and an address that leaves Core's address out gets the generic card (the SDK's own default, `CANONICAL_CORE`, is not assumed) |

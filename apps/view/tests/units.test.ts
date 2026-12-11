@@ -303,6 +303,15 @@ describe("configuration", () => {
     VIEW_SITE: "http://127.0.0.1:18300/",
   };
 
+  it("reads a list of RPCs in VIEW_RPC: the first serves, the CSP names each origin once", () => {
+    const config = configFromEnv({ ...env, VIEW_RPC: "https://base-rpc.publicnode.com, https://base.gateway.tenderly.co,https://mainnet.base.org" });
+    expect(config.rpc).toBe("https://base-rpc.publicnode.com");
+    expect(config.rpcs).toEqual(["https://base-rpc.publicnode.com", "https://base.gateway.tenderly.co", "https://mainnet.base.org"]);
+    expect(cspFor({ ...config, relays: [] })).toContain("connect-src 'self' https://base-rpc.publicnode.com https://base.gateway.tenderly.co https://mainnet.base.org;");
+    expect(configFromEnv(env).rpcs).toBeUndefined();
+    expect(() => configFromEnv({ ...env, VIEW_RPC: "https://a.test,not a url" })).toThrow("VIEW_RPC");
+  });
+
   it("reads the VIEW_* names", () => {
     const config = configFromEnv(env);
     expect(config.port).toBe(16199);

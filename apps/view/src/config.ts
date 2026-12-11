@@ -10,7 +10,8 @@ export { DOLLAR_KINDS } from "@ahand/card";
  *
  *   VIEW_PORT       the port to listen on, 1 to 65535 (default 8080)
  *   VIEW_DIST       the built app's folder (index.html, exit.html, build.json, assets/)
- *   VIEW_RPC        one JSON-RPC address of the chain the view server reads
+ *   VIEW_RPC        the JSON-RPC addresses of the chain the view server reads, comma-separated:
+ *                   the first that answers serves (viem `fallback`), and the CSP names them all
  *   VIEW_CHAIN      that chain's id
  *   VIEW_CORES      the Cores the view server trusts on that chain, comma-separated
  *   VIEW_CANONICAL  the Core an address names by leaving its address out (may be empty)
@@ -70,7 +71,10 @@ export function tokensOf(value: string | undefined): ListedToken[] {
 export interface ViewConfig {
   port: number;
   dist: string;
+  /** The first RPC the view server reads. */
   rpc: string;
+  /** Every RPC in order, when VIEW_RPC names more than one: read the first that answers, all in the CSP. */
+  rpcs?: string[];
   chainId: number;
   trusted: Address[];
   canonical?: Address;
@@ -123,8 +127,9 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
   if (!/^[0-9]+$/.test(portText) || port < 1 || port > 65_535) throw new Error(`VIEW_PORT: ${portText} is not a port from 1 to 65535`);
   const chainId = Number(need("VIEW_CHAIN"));
   if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error(`VIEW_CHAIN: ${env.VIEW_CHAIN} is not a chain id`);
-  const rpc = need("VIEW_RPC");
-  origin(rpc, "VIEW_RPC");
+  const rpcs = list(need("VIEW_RPC"));
+  for (const one of rpcs) origin(one, "VIEW_RPC");
+  const rpc = rpcs[0]!;
   const trusted = list(env.VIEW_CORES).map((core) => address(core, "VIEW_CORES"));
   if (trusted.length === 0) throw new Error("VIEW_CORES names no Core");
   const canonicalText = env.VIEW_CANONICAL?.trim();
@@ -160,6 +165,7 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     port,
     dist: resolve(need("VIEW_DIST")),
     rpc,
+    ...(rpcs.length > 1 ? { rpcs } : {}),
     chainId,
     trusted,
     canonical,

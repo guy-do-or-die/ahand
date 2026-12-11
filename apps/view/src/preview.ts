@@ -1,4 +1,4 @@
-import { createPublicClient, http, isAddressEqual, type Address, type PublicClient } from "viem";
+import { createPublicClient, fallback, http, isAddressEqual, type Address, type PublicClient } from "viem";
 
 import { LinkError, addressFromRest, chainNow, openBlobReader, openKeyIn, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
 
@@ -228,7 +228,9 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
   const chainClient =
     client ??
     (createPublicClient({
-      transport: http(config.rpc, { timeout: deadlineMs, retryCount: 0, batch: true }),
+      transport: config.rpcs
+        ? fallback(config.rpcs.map((rpc) => http(rpc, { timeout: deadlineMs, retryCount: 0, batch: true })), { retryCount: 0 })
+        : http(config.rpc, { timeout: deadlineMs, retryCount: 0, batch: true }),
       ccipRead: false,
     }) as PublicClient);
   // No VIEW_CANONICAL means no canonical Core: an address that leaves Core's address out is then
