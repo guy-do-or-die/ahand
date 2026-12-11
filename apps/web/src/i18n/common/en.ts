@@ -84,7 +84,7 @@ const en = {
   "common.updated": "This site was updated while this tab was open.",
   "common.updated.kept": "Reload the page to go on. Nothing was sent. A link opened in this tab will have to be opened again.",
   "common.updated.reload": "Reload",
-  "common.tabOnly": "Keep the message with the link: after a reload it won't open here.",
+  "common.tabOnly": "We don't keep the link. To come back, open it again from the message it came in.",
   "common.gallery": "Opening the component gallery…",
 
   // ── A person: the header's button and the sheet it opens (shell/PersonSheet.tsx) ──
