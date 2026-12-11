@@ -16,6 +16,7 @@ import { ThankReceipt, WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
 import { SendNote } from "../../shell/SendNote";
 import { isListed, useDecimals } from "../hand/useHeld";
+import { toldThanked } from "../../notify";
 
 /** What the screen shows after the swipe. */
 type Outcome =
@@ -187,6 +188,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         return;
       }
       setOutcome({ kind: "done", receipt: verdict.receipt, payouts: verdict.payouts, hash: result.receipt.transactionHash, sent: result.hashes, inHand: result.receipt });
+      // The site's notify server may tell the giver, from this transaction's own logs.
+      toldThanked(result.receipt.transactionHash);
       void flagLanded(verdict.receipt, result.receipt.blockNumber);
     },
     [calls.length, checked.record, core, hand.handId, signedShakes, signedGive, flagLanded],

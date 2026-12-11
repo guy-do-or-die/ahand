@@ -9,6 +9,7 @@ import { RELAYS, isProvisional, listenOn, readOf, rekey, useInboxVersion, useSto
 import { inboxSight, type InboxSight } from "./logic";
 import { GET_HAND, OPTIONS } from "./place";
 import { checkedSecrets, secretsOf, unlockedFor, useSessionVersion, type HandSecrets } from "./session";
+import { watchKey } from "../../notify";
 
 /**
  * The screen's reads of the device's store and of what an unlocked session gives. The list's one
@@ -130,7 +131,11 @@ export function useSecrets(record: HandRecord | undefined, connected: Address | 
         // A key from the device's record is compared with Core's record of the Hand first (session.ts).
         const found = checkedSecrets(record, derivedOrKept, dataHash);
         setSecrets(found);
-        if (found.inbox && record.hand) listenOn(record.hand, found.inbox.secret);
+        if (found.inbox && record.hand) {
+          listenOn(record.hand, found.inbox.secret);
+          // Inside a Farcaster client that gives notification details, the raiser may be told of what comes to the inbox.
+          void watchKey("raiser", found.inbox.secret);
+        }
       },
       () => live && setSecrets({}),
     );

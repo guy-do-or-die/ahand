@@ -54,6 +54,7 @@ import { isListed, useDecimals, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
+import { watchKey } from "../../notify";
 import { chainName } from "../../i18n/common/chain";
 
 /**
@@ -331,6 +332,11 @@ function Answer({ opened }: { opened: OpenedAddress }) {
         await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, helper: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
       }
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
+      // Inside a Farcaster client the giver may be told of the raiser's reply and of the thanks for this Give.
+      if (entry.chatKey) {
+        const { give } = outcome.signedGive;
+        void watchKey("giver", entry.chatKey, { ask: true, thanks: { chainId: ref.chainId, core: ref.core, handId: ref.handId, signer: give.signer, dataHash: give.dataHash } });
+      }
     } catch {
       // Not written down by the outbox: the fallback below still holds the link, and the giver's record the salt.
       await keepByHand();

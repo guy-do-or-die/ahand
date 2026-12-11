@@ -288,6 +288,8 @@ export interface Prefs {
   raiseForm?: KeptRaise;
   /** The raiser has sent a reply that carried a receipt, under the line that says what it gives (screens/my/Answer.tsx). */
   receiptSaid?: boolean;
+  /** A Farcaster client has been asked once on this device to add the app, for notifications (notify.ts). */
+  notifyAsked?: boolean;
 }
 
 /**

@@ -8,6 +8,7 @@ import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, type K
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
 import type { Intent, Probe, SendResult, StepInfo, TypedOutcome } from "../../wallet";
 import { assertNewRoot, expiryFor, inboxKeyOf, MAX_DETAILS, MAX_TITLE, raisedIn, weigh, writeLinks, type Raised, type Weighed, type Written } from "./link";
+import { watchKey } from "../../notify";
 
 /** What the device keeps of a raise: the store's record (with `batchId` while a batch has no hash yet). */
 export type RaiseRecord = HandRecord;
@@ -504,7 +505,10 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     }
   }
 
-  return landed(record, result.receipt, ctx, { seed, described });
+  const up = await landed(record, result.receipt, ctx, { seed, described });
+  // Inside a Farcaster client the raiser may be told of an answer: the client is asked once to add the app.
+  if (up.ok) void watchKey("raiser", secret, { ask: true });
+  return up;
 }
 
 /** The receipt is in: the Hand from its own `Raised` log, checked against what was sent, and its link. */

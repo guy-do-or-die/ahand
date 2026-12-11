@@ -2,6 +2,7 @@ import { nostrTransport, openOutbox, publicKeyOf, sameHand, type Envelope, type 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { config } from "../../config";
+import { toldSent } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
@@ -52,6 +53,8 @@ function changed(entry: OutboxEntry): void {
   entries.set(entry.key, entry);
   notify();
   tellTabs({ outbox: entry.key });
+  // A relay took it: the site's notify server may tell the one it is for (notify.ts).
+  toldSent(entry);
 }
 
 // An account's store key arrived or left: the words of its replies open or close with it, so the
