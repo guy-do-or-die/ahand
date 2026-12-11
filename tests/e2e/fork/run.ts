@@ -4,6 +4,10 @@
  *   bun tests/e2e/fork/run.ts            # FORK_URL, FORK_PORT, FORK_SITE_PORT to move it;
  *                                        # FORK_KEEP=1 keeps the fork and the site up afterwards
  *
+ * FORK_NETWORK=base does the same for Base mainnet (chain 8453, apps/web/src/config/base.json, a
+ * fork of https://base-rpc.publicnode.com by default): the dry run of the mainnet deployment.
+ * Core and Tip both go out (DEPLOY_TIP=true), as they will on the real network.
+ *
  *  1. anvil forks Base Sepolia at a block near its head (once Core is on Base Sepolia, the last block
  *     before it; FORK_BLOCK pins one), as chain 84532, on 127.0.0.1:FORK_PORT (default 32200), a
  *     block a second;
@@ -40,13 +44,15 @@ import { ANVIL_KEYS, type ChainToken } from "@ahand/sdk/testing";
 
 import { isolate } from "../../../packages/card/src/bidi.ts";
 import { metaOf, raiseHand, unescape, USD, type RaiseChain } from "../../../apps/view/tests/hands.ts";
-import { buildApp, copyFunction, FUNCTION_ENTRY, functionFileList, PUBLIC_CONFIG, stageFunction } from "../../../apps/web/deploy.ts";
+import { buildApp, copyFunction, FUNCTION_ENTRY, functionFileList, PUBLIC_NETWORKS, stageFunction, WEB_DIR } from "../../../apps/web/deploy.ts";
 import { buildRecord } from "../../../tools/manifest.ts";
 import { parseConfig } from "../../../apps/web/src/config/load.ts";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const FOUNDRY = process.env.FOUNDRY_BIN ?? join(homedir(), ".foundry/bin");
-const FORK_URL = process.env.FORK_URL ?? "https://sepolia.base.org";
+const NETWORK = (process.env.FORK_NETWORK ?? "base-sepolia") as keyof typeof PUBLIC_NETWORKS;
+if (!(NETWORK in PUBLIC_NETWORKS)) throw new Error(`FORK_NETWORK must be one of ${Object.keys(PUBLIC_NETWORKS).join(", ")}`);
+const FORK_URL = process.env.FORK_URL ?? (NETWORK === "base" ? "https://base-rpc.publicnode.com" : "https://sepolia.base.org");
 const FORK_PORT = Number(process.env.FORK_PORT ?? 32200);
 const SITE_PORT = Number(process.env.FORK_SITE_PORT ?? 32202);
 const HOST = "127.0.0.1";
@@ -55,7 +61,7 @@ const SITE = `http://${HOST}:${SITE_PORT}`;
 /** The Node that runs the function (Vercel runs it on Node.js 24, apps/web/api/package.json). */
 const NODE = process.env.FORK_NODE ?? "node";
 const WORK = join(REPO, "tests/e2e/test-results/fork");
-const CHAIN_ID = 84532;
+const CHAIN_ID = NETWORK === "base" ? 8453 : 84532;
 const DEPLOYER: Address = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"; // anvil's public test account 0
 const FUNDED: Address[] = [
   "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
@@ -64,14 +70,14 @@ const FUNDED: Address[] = [
   "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
   "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
 ];
-const DEPLOY_OUT = "deployments/84532-fork.json";
+const DEPLOY_OUT = `deployments/${CHAIN_ID}-fork.json`;
 
-const config = JSON.parse(readFileSync(PUBLIC_CONFIG, "utf8"));
+const config = JSON.parse(readFileSync(join(WEB_DIR, "src/config", PUBLIC_NETWORKS[NETWORK].config), "utf8"));
 const CORE: Address = config.cores.canonical;
 const USDC: Address = config.tokens[0].address;
 
 const children: ChildProcess[] = [];
-const summary: Record<string, unknown> = { fork: { url: FORK_URL, port: FORK_PORT }, site: SITE, core: CORE };
+const summary: Record<string, unknown> = { network: NETWORK, chainId: CHAIN_ID, fork: { url: FORK_URL, port: FORK_PORT }, site: SITE, core: CORE, tip: config.tip ?? null };
 const say = (line: string) => console.log(`fork: ${line}`);
 
 let id = 0;
@@ -125,6 +131,7 @@ function playwright(phase: string): void {
     FORK_CORE: CORE,
     FORK_USDC: USDC,
     FORK_PHASE: phase,
+    FORK_CHAIN: String(CHAIN_ID),
   });
   const line = out.split("\n").filter((l) => /passed|failed|skipped/.test(l)).pop() ?? "";
   summary[`browser-${phase}`] = line.trim();
@@ -199,10 +206,11 @@ async function main(): Promise<void> {
   // 4. Core, from anvil's account 0 (unlocked), through the repository's own script.
   const balanceBefore = BigInt(await call<Hex>("eth_getBalance", [DEPLOYER, "latest"]));
   rmSync(join(REPO, "contracts", DEPLOY_OUT), { force: true });
-  run("deploy", "bash", ["script/deploy.sh", RPC, "--unlocked", "--sender", DEPLOYER], { DEPLOY_OUT, FOUNDRY_BIN: FOUNDRY }, join(REPO, "contracts"));
+  run("deploy", "bash", ["script/deploy.sh", RPC, "--unlocked", "--sender", DEPLOYER], { DEPLOY_OUT, DEPLOY_TIP: "true", FOUNDRY_BIN: FOUNDRY }, join(REPO, "contracts"));
   const deployment = JSON.parse(readFileSync(join(REPO, "contracts", DEPLOY_OUT), "utf8"));
   copyFileSync(join(REPO, "contracts", DEPLOY_OUT), join(WORK, "deployment.json"));
   if (deployment.core.toLowerCase() !== CORE.toLowerCase()) throw new Error(`Core landed at ${deployment.core}, not ${CORE}`);
+  if (config.tip && deployment.tip?.toLowerCase() !== config.tip.toLowerCase()) throw new Error(`Tip landed at ${deployment.tip}, not ${config.tip}`);
   const check = run("check-deployment", "bash", ["script/check-deployment.sh", DEPLOY_OUT, RPC], { FOUNDRY_BIN: FOUNDRY }, join(REPO, "contracts"));
   const broadcast = JSON.parse(readFileSync(join(REPO, "contracts/broadcast/Deploy.s.sol", String(CHAIN_ID), "run-latest.json"), "utf8"));
   const receipt = broadcast.receipts[0] as { gasUsed: Hex; effectiveGasPrice: Hex; transactionHash: Hex };
@@ -218,6 +226,8 @@ async function main(): Promise<void> {
     calldataBytes: ((tx.transaction.input ?? tx.transaction.data ?? "0x").length - 2) / 2,
     ethSpentOnFork: (Number(balanceBefore - balanceAfter) / 1e18).toFixed(9),
     checkDeployment: check.trim().split("\n").pop(),
+    tip: deployment.tip ?? null,
+    transactions: (broadcast.receipts as { gasUsed: Hex; transactionHash: Hex; contractAddress?: string | null }[]).map((r) => ({ txHash: r.transactionHash, gasUsed: Number(BigInt(r.gasUsed)) })),
   };
   say(`Core at ${deployment.core}, gas ${BigInt(receipt.gasUsed)}; ${check.trim().split("\n").pop()}`);
 
@@ -278,7 +288,7 @@ async function previews(configFile: string, dist: string): Promise<void> {
     hidden: `/${hidden.handId}`,
     unknown: "/999999999",
     changed: `${path}?d=${toText(changed)}`,
-    otherChain: `/8453/${unlisted.handId}`,
+    otherChain: `/${CHAIN_ID === 8453 ? 84532 : 8453}/${unlisted.handId}`,
     huge: `${path}?d=${"A".repeat(16_000)}`,
     card,
     cardDark: `${card}&th=d`,

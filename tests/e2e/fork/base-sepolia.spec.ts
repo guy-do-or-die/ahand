@@ -17,6 +17,10 @@
  *
  * Every person's requests to any host but 127.0.0.1 are aborted and listed; only the configured
  * relays may appear in that list.
+ *
+ * FORK_CHAIN=8453 (run.ts with FORK_NETWORK=base): the same on a fork of Base mainnet with
+ * apps/web/src/config/base.json, where the network is named "Base", no ribbon says test dollars,
+ * and the explorer is basescan.org.
  */
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 import { expect, test, type Page } from "@playwright/test";
@@ -33,9 +37,14 @@ import { HOLD_PRESS_MS, linkIn } from "../lib/ways";
 
 const PHASE = process.env.FORK_PHASE ?? "";
 const RPC = process.env.FORK_RPC ?? "";
+const CHAIN = Number(process.env.FORK_CHAIN ?? 84532);
+const MAINNET = CHAIN === 8453;
 const CORE = (process.env.FORK_CORE ?? "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7") as Address;
-const USDC = (process.env.FORK_USDC ?? "0x036CbD53842c5426634e7929541eC2318f3dCF7e") as Address;
-const CHAIN = 84532;
+const USDC = (process.env.FORK_USDC ?? (MAINNET ? "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" : "0x036CbD53842c5426634e7929541eC2318f3dCF7e")) as Address;
+/** The network's name as the screens write it, and its explorer. */
+const NET = MAINNET ? "Base" : "Base Sepolia (test network)";
+const NET_RU = MAINNET ? "Base" : "Base Sepolia (тестовая сеть)";
+const EXPLORER = MAINNET ? "https://basescan.org" : "https://sepolia.basescan.org";
 const SITE = process.env.STAND_BASE_URL ?? "";
 // The public configuration's relays (apps/web/src/config/base-sepolia.json, the recommended list of @ahand/deliver).
 const RELAYS = RECOMMENDED_RELAYS.map((relay) => relay.url);
@@ -62,7 +71,7 @@ const GATED = ["/raise", "/1", "/1/proof", "/check", "/waiting", "/thank", "/my/
 test.describe("before Core is on the fork", () => {
   test.skip(PHASE !== "absent");
 
-  test("every screen that reads Core says the contract is not on Base Sepolia yet, in both languages; never that the network is unreachable", async ({ browser }) => {
+  test("every screen that reads Core says the contract is not on this network yet, in both languages; never that the network is unreachable", async ({ browser }) => {
     const reader = await person(browser, "reader", stand);
     people.push(reader);
     const { page } = reader;
@@ -78,32 +87,34 @@ test.describe("before Core is on the fork", () => {
       const band = page.getByTestId("shell-no-core");
       await expect(band, path).toBeVisible({ timeout: 20_000 });
       await expect(band).toHaveAttribute("data-value", CORE);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("This contract is not on Base Sepolia (test network) yet");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`This contract is not on ${NET} yet`);
       await expect(page.locator("main")).not.toContainText("Can't reach the network");
     }
 
     // The header says these are test dollars on a test network (it said nothing off a local stand).
-    await expect(page.getByTestId("shell-ribbon")).toHaveText("Base Sepolia (test network) · Test dollars");
+    if (MAINNET) await expect(page.getByTestId("shell-ribbon")).toHaveCount(0);
+    else await expect(page.getByTestId("shell-ribbon")).toHaveText(`${NET} · Test dollars`);
 
     await page.goto("/core");
-    await expect(page.getByTestId("core-absent")).toContainText("This contract is not on Base Sepolia (test network) yet", { timeout: 20_000 });
+    await expect(page.getByTestId("core-absent")).toContainText(`This contract is not on ${NET} yet`, { timeout: 20_000 });
     // The public site writes link previews for a Hand's address (the view server's Vercel Function); the contract opens on the chain's explorer.
     await expect(page.locator("main")).toContainText("A Hand's address and its card carry the preview tags and image this server adds. /index.html is the file as built.");
     await expect(page.locator("main")).not.toContainText("This site adds nothing to its pages");
-    await expect(page.getByTestId("shell-explorer").first()).toHaveAttribute("href", `https://sepolia.basescan.org/address/${CORE}`);
+    await expect(page.getByTestId("shell-explorer").first()).toHaveAttribute("href", `${EXPLORER}/address/${CORE}`);
     await expect(page.getByTestId("core-absent")).toContainText("No code was found at this address on this network just now.");
     await expect(page.getByTestId("core-derivation")).toHaveAttribute("data-match", "true");
-    await expect(page.locator("main")).toContainText("Base Sepolia (test network) · Chain ID 84532");
+    await expect(page.locator("main")).toContainText(`${NET} · Chain ID ${CHAIN}`);
     await expect(page.locator("main")).not.toContainText("Can't reach the network");
     await expect(page.getByTestId("core-build-hash")).toBeVisible();
 
     await page.getByTestId("shell-lang").click();
     await page.getByTestId("shell-lang-ru").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-    await expect(page.getByTestId("core-absent")).toContainText("Этого контракта ещё нет в сети Base Sepolia (тестовая сеть)");
-    await expect(page.getByTestId("shell-ribbon")).toHaveText("Base Sepolia (тестовая сеть) · Тестовые доллары");
+    await expect(page.getByTestId("core-absent")).toContainText(`Этого контракта ещё нет в сети ${NET_RU}`);
+    if (MAINNET) await expect(page.getByTestId("shell-ribbon")).toHaveCount(0);
+    else await expect(page.getByTestId("shell-ribbon")).toHaveText(`${NET_RU} · Тестовые доллары`);
     await page.goto("/raise");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Этого контракта ещё нет в сети Base Sepolia (тестовая сеть)", { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Этого контракта ещё нет в сети ${NET_RU}`, { timeout: 20_000 });
     await expect(page.locator("main")).not.toContainText("Сеть сейчас недоступна");
     await page.getByTestId("shell-lang").click();
     await page.getByTestId("shell-lang-en").click();
@@ -179,7 +190,9 @@ test.describe("the life on the fork", () => {
       // every person of the life keeps the lens on (lib/e2e-life/people.ts): so here it stands,
       // and on this network it says the money is test money.
       await expect(page.getByTestId("raise-reward-later")).toHaveText("You can add to it later.");
-      await expect(page.getByTestId("raise-issuer-line")).toContainText("Base Sepolia (test network)");
+      // On Base the money is real USDC, and the line says what its issuer can do.
+      if (MAINNET) await expect(page.getByTestId("raise-issuer-line")).toHaveText("Held in USDC. Its issuer can freeze addresses. Then that money waits.");
+      else await expect(page.getByTestId("raise-issuer-line")).toContainText(NET);
       await compose(page, { title, reward: "5", days: 7, mode: "unlisted" });
       // The preview of a link leaves the site's own chain out, as its address does, and shows what the view server's function writes for it.
       const unfurl = page.getByTestId("raise-unfurl");
@@ -259,7 +272,7 @@ test.describe("the life on the fork", () => {
       const hash = (await done.getAttribute("data-hash")) as Hex;
       const receipt = await rpc(RPC).client.getTransactionReceipt({ hash });
       expect(receipt.status).toBe("success");
-      await expect(done.getByTestId("shell-explorer")).toHaveAttribute("href", `https://sepolia.basescan.org/tx/${hash}`);
+      await expect(done.getByTestId("shell-explorer")).toHaveAttribute("href", `${EXPLORER}/tx/${hash}`);
       expect(await balanceOf(giverPayee)).toBe(5n * USD);
       expect((await hands(rpc(RPC), CORE, handId)).closedAt).toBeGreaterThan(0);
     });
@@ -268,7 +281,7 @@ test.describe("the life on the fork", () => {
       const { page } = bob;
       await page.goto("/core");
       await expect(page.getByTestId("core-address")).toHaveText(CORE);
-      await expect(page.getByTestId("core-domain")).toContainText("84532", { timeout: 30_000 });
+      await expect(page.getByTestId("core-domain")).toContainText(String(CHAIN), { timeout: 30_000 });
       await expect(page.getByTestId("core-cap")).toHaveAttribute("data-value", String(180 * 86_400));
       await expect(page.getByTestId("core-derivation")).toHaveAttribute("data-match", "true");
       await expect(page.getByTestId("core-absent")).toHaveCount(0);
