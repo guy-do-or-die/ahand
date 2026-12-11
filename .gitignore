@@ -55,3 +55,6 @@ tests/demo/.gallery/
 tests/demo/.atlas/
 __pycache__/
 *.pyc
+
+# The notify server bundled for its Vercel Function, made by the same build
+apps/web/notify/

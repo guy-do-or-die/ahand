@@ -29,9 +29,14 @@ import {
   functionFileList,
   functionFiles,
   MIN_BUN,
+  NOTIFY_DIR,
+  NOTIFY_ENTRY,
+  NOTIFY_PATHS,
+  NOTIFY_URL,
   PUBLIC_CONFIG,
   publicConfig,
   stageFunction,
+  stageNotify,
   VERCEL_JSON,
   VERCEL_ROOT,
   vercelJson,
@@ -75,7 +80,7 @@ type Route = { src?: string; dest?: string; headers?: Record<string, string>; co
  * rewrites. A rewrite to the function's URL ends there (`fn`): Vercel then calls the function with
  * the request as it came (path and query unchanged; the rewrite names no parameter to add).
  */
-function serve(path: string): { status: number; file?: string; fn?: true; upstream?: string; headers: Record<string, string> } {
+function serve(path: string): { status: number; file?: string; fn?: true; notify?: true; upstream?: string; headers: Record<string, string> } {
   const { routes, error } = getTransformedRoutes(vercel) as { routes: Route[] | null; error: unknown };
   if (error || !routes) throw new Error(`Vercel refuses the routes: ${JSON.stringify(error)}`);
   const isFile = (p: string) => {
@@ -96,6 +101,7 @@ function serve(path: string): { status: number; file?: string; fn?: true; upstre
     if (route.headers && route.continue) Object.assign(headers, route.headers);
     if (afterFs && route.dest) {
       if (route.dest === FUNCTION_URL) return { status: 200, fn: true, headers };
+      if (route.dest === NOTIFY_URL) return { status: 200, notify: true, headers };
       // A rewrite to another site: Vercel answers with what that site sends, under this site's origin.
       if (/^https?:\/\//.test(route.dest)) return { status: 200, upstream: path.replace(new RegExp(route.src), route.dest), headers };
       const file = isFile(route.dest.split("?")[0]!);
@@ -349,7 +355,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
     expect(readFileSync(join(VERCEL_ROOT, FUNCTION_ENTRY), "utf8")).toContain(`export { default } from "../${FUNCTION_DIR}/handler.mjs";`);
     expect(JSON.parse(readFileSync(join(VERCEL_ROOT, "api/package.json"), "utf8"))).toEqual({ private: true, type: "module", engines: { node: "24.x" } });
     expect(config.previews).toBe(true);
-    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 } });
+    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 15 } });
   });
 
   test("Vercel's route compiler sends Hands' addresses and cards to the function, with the app's headers; everything else stays as before", () => {
@@ -370,16 +376,16 @@ describe("link previews: a Hand's address and its card reach the view server's V
 
   test("a static-only host (previews false) has no function and no rewrite to it", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const off = vercelJson({ ...config, previews: false, handy: null }, exit);
+    const off = vercelJson({ ...config, previews: false, handy: null, notify: false }, exit);
     expect(off.rewrites).toEqual([{ source: APP_PATHS, destination: "/index.html" }]);
     expect("functions" in off).toBe(false);
-    const on = vercelJson({ ...config, previews: undefined, handy: null }, exit);
+    const on = vercelJson({ ...config, previews: undefined, handy: null, notify: undefined }, exit);
     expect(on.rewrites.map((rule) => rule.destination)).toEqual([FUNCTION_URL, FUNCTION_URL, "/index.html"]);
   });
 
   test("with Handy, the site passes on only the calls the app makes, /api/handy/ask and /api/handy/rate, to Handy's /api/ask and /api/rate, before the app's own paths", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const rules = vercelJson({ ...config, previews: false, handy: { origin: "https://handy.example/any" } }, exit).rewrites;
+    const rules = vercelJson({ ...config, previews: false, notify: false, handy: { origin: "https://handy.example/any" } }, exit).rewrites;
     expect(rules).toEqual([
       { source: "/api/handy/ask", destination: "https://handy.example/api/ask" },
       { source: "/api/handy/rate", destination: "https://handy.example/api/rate" },
@@ -586,6 +592,47 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
       expect(page.header("content-security-policy")).toBe(appOf()["Content-Security-Policy"]);
     }
   });
+});
+
+describe("the notify server's Vercel Function: its addresses, and the function alone under node", () => {
+  test("every /api/notify/… address reaches it, with the app's headers, before the app's own paths; nothing else does", () => {
+    expect(config.notify).toBe(true);
+    expect(vercel.rewrites[0]).toEqual({ source: NOTIFY_PATHS, destination: NOTIFY_URL });
+    for (const path of ["/api/notify/watch", "/api/notify/sent", "/api/notify/thanked", "/api/notify/farcaster", "/api/notify/other"]) {
+      expect({ path, ...serve(path) }).toEqual({ path, status: 200, notify: true, headers: appOf() });
+    }
+    for (const path of ["/api/notifyx", "/api/notified/sent", "/raise"]) expect({ path, notify: serve(path).notify }).toEqual({ path, notify: undefined });
+    const exit = readFileSync(join(dist, "exit.html"), "utf8");
+    const off = vercelJson({ ...config, notify: false }, exit);
+    expect(off.rewrites.some((rule) => rule.destination === NOTIFY_URL)).toBe(false);
+    expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY]);
+  });
+
+  test("@vercel/nft and includeFiles carry the bundle and notify.json; node answers the webhook, and says it has no store when none is set", async () => {
+    const repo = join(scratch, "repo-notify");
+    const web = join(repo, "apps/web");
+    await stageNotify(configFile, web);
+    const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
+    expect(JSON.parse(readFileSync(join(web, NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: 84532, rpc: "https://sepolia.base.org", cores: trusted });
+    const { traced, files } = await functionFileList(repo, web, NOTIFY_ENTRY, NOTIFY_DIR);
+    expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
+    expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
+    const lambda = copyFunction(repo, files, join(scratch, "lambda-notify"));
+    const script = join(scratch, "call-notify.mjs");
+    writeFileSync(script, `
+      const { default: handler } = await import(process.argv[2]);
+      const post = (path, body) => handler.fetch(new Request("https://ahand.in/api/notify/" + path, { method: "POST", body: JSON.stringify(body) }));
+      const event = { header: "h", payload: Buffer.from(JSON.stringify({ event: "miniapp_added" })).toString("base64url"), signature: "s" };
+      const hook = await post("farcaster", event);
+      const watch = await post("watch", {});
+      const other = await post("other", {});
+      console.log(JSON.stringify({ hook: hook.status, watch: [watch.status, await watch.json()], other: other.status }));
+    `);
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(UPSTASH_REDIS_REST|KV_REST_API)_/.test(name)));
+    const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", NOTIFY_ENTRY)], { encoding: "utf8", cwd: lambda, timeout: 60_000, env });
+    expect(run.stderr).toBe("");
+    expect(JSON.parse(run.stdout.trim().split("\n").pop()!)).toEqual({ hook: 200, watch: [503, { ok: false, why: "this server has no store" }], other: 404 });
+  }, 120_000);
 });
 
 describe("the function as Vercel puts it together: the build's folder, traced, alone, under node", () => {

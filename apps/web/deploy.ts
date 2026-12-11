@@ -79,6 +79,22 @@ export const FUNCTION_DIR = "view";
 export const FUNCTION_MAX_SECONDS = 10;
 export const VIEW_DIR = join(REPO_ROOT, "apps/view");
 
+/**
+ * The notify server's Vercel Function (the configuration's `notify`): apps/web/api/notify.mjs
+ * re-exports apps/web/notify/handler.mjs, which the build bundles from apps/notify
+ * (src/function-entry.ts) beside notify.json, its settings from the public configuration. Its
+ * four addresses (/api/notify/watch, sent, thanked, farcaster) are rewritten to it before the
+ * app's own paths; any other /api/notify/… reaches it too and is its own 404. The store's URL
+ * and token are secrets in the project's environment, never in a file here.
+ */
+export const NOTIFY_ENTRY = "api/notify.mjs";
+export const NOTIFY_URL = "/api/notify";
+export const NOTIFY_PATHS = "/api/notify/(.*)";
+export const NOTIFY_DIR = "notify";
+/** One call reads a relay (up to 4 s), a receipt (4 s) and posts to a client (5 s). */
+export const NOTIFY_MAX_SECONDS = 15;
+export const NOTIFY_SRC = join(REPO_ROOT, "apps/notify");
+
 interface PublicConfig {
   chain: { id: number; local?: boolean; rpcUrls: string[] };
   cores: { trusted: { chainId: number; core: string }[]; canonical?: string };
@@ -97,11 +113,18 @@ interface PublicConfig {
   gas?: { bundler: string } | null;
   /** The index asked for names: the app's pages name it in their CSP. */
   names?: { resolver: string } | null;
+  /** The notify server as a Vercel Function: a person in a Farcaster client is told of an answer, a reply or a thanks. */
+  notify?: boolean;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */
 export function previewsOn(config: Pick<PublicConfig, "previews">): boolean {
   return config.previews !== false;
+}
+
+/** Whether this build runs the notify server (absent means no). */
+export function notifyOn(config: Pick<PublicConfig, "notify">): boolean {
+  return config.notify === true;
 }
 
 /** Whether this build logs in through Privy. */
@@ -159,8 +182,16 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
     installCommand: `cd ../.. && npx -y bun@${BUN} install --frozen-lockfile`,
     buildCommand: `cd ../.. && npx -y bun@${BUN} apps/web/deploy.ts build`,
     outputDirectory: VERCEL_OUT,
-    ...(previewsOn(config) ? { functions: { [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: FUNCTION_MAX_SECONDS } } } : {}),
+    ...(previewsOn(config) || notifyOn(config)
+      ? {
+          functions: {
+            ...(previewsOn(config) ? { [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: FUNCTION_MAX_SECONDS } } : {}),
+            ...(notifyOn(config) ? { [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: NOTIFY_MAX_SECONDS } } : {}),
+          },
+        }
+      : {}),
     rewrites: [
+      ...(notifyOn(config) ? [{ source: NOTIFY_PATHS, destination: NOTIFY_URL }] : []),
       ...(previewsOn(config)
         ? [
             { source: HAND_PATHS, destination: FUNCTION_URL },
@@ -317,9 +348,16 @@ export { default } from "../${FUNCTION_DIR}/handler.mjs";
  */
 export const FUNCTION_PACKAGE = formatJson({ private: true, type: "module", engines: { node: "24.x" } });
 
+/** apps/web/api/notify.mjs: the notify server's function, a thin re-export of the bundle the build makes. */
+export const NOTIFY_SOURCE = `// The Vercel Function of the public test deployment: the notify server, which tells a person in a Farcaster
+// client of an answer, a reply or a thanks (docs/notify.md). Written by \`bun apps/web/deploy.ts write\`;
+// ../notify/ is made by the build command (apps/web/deploy.ts buildNotify) before Vercel traces this file.
+export { default } from "../${NOTIFY_DIR}/handler.mjs";
+`;
+
 /** The files under the Root Directory that `write` makes besides vercel.json, and what they hold. */
 export function functionFiles(): Record<string, string> {
-  return { [FUNCTION_ENTRY]: FUNCTION_SOURCE, [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE };
+  return { [FUNCTION_ENTRY]: FUNCTION_SOURCE, [NOTIFY_ENTRY]: NOTIFY_SOURCE, [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE };
 }
 
 /**
@@ -375,6 +413,49 @@ export async function buildFunction(configFile: string, distDir: string, outDir:
   copyResvg(outDir);
 }
 
+/** The notify server's settings (apps/notify/src/config.ts) from the public configuration: its relays, chain, one RPC and trusted Cores. */
+export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[] } {
+  const cores = config.cores.trusted.filter((entry) => entry.chainId === config.chain.id).map((entry) => entry.core);
+  if (cores.length === 0) throw new Error(`the public configuration trusts no Core on chain ${config.chain.id}`);
+  if (config.relays.length === 0) throw new Error("the notify server reads wraps from relays: the public configuration names none");
+  return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores };
+}
+
+/** The notify server's folder (apps/web/notify on Vercel): apps/notify bundled for Node.js by Bun, and notify.json. */
+export async function buildNotify(configFile: string, outDir: string): Promise<void> {
+  const config = JSON.parse(readFileSync(configFile, "utf8")) as PublicConfig;
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  const built = await Bun.build({
+    entrypoints: [join(NOTIFY_SRC, "src/function-entry.ts")],
+    target: "node",
+    format: "esm",
+    outdir: outDir,
+    naming: { entry: "handler.mjs", chunk: "[name]-[hash].mjs" },
+    conditions: ["source"],
+    plugins: [
+      {
+        name: "nostr-tools as built",
+        setup(build) {
+          build.onResolve({ filter: /^nostr-tools(\/|$)/ }, (args) => ({ path: Bun.resolveSync(args.path, dirname(args.importer)) }));
+        },
+      },
+    ],
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  });
+  if (!built.success) throw new Error(`the notify server's function did not bundle: ${built.logs.map(String).join("\n")}`);
+  writeFileSync(join(outDir, "notify.json"), formatJson(notifySettingsOf(config)));
+}
+
+/** The notify function's part of the Root Directory, put together in `webDir`, as `stageFunction` does for the view server's. */
+export async function stageNotify(configFile: string, webDir: string): Promise<void> {
+  await buildNotify(configFile, join(webDir, NOTIFY_DIR));
+  for (const [path, text] of Object.entries(functionFiles())) {
+    mkdirSync(dirname(join(webDir, path)), { recursive: true });
+    writeFileSync(join(webDir, path), text);
+  }
+}
+
 /**
  * The Root Directory's part of the function, put together in `webDir` (a stand-in for apps/web):
  * the generated api files and the build's folder for them. What a Vercel build has before it traces.
@@ -403,11 +484,11 @@ function filesUnder(dir: string, base: string): string[] {
  * Directory as the process's folder), and `includeFiles` (the build's folder) is added whole.
  * Paths are relative to `repoDir`; `traced` is what the tracer found on its own.
  */
-export async function functionFileList(repoDir: string, webDir: string): Promise<{ traced: string[]; files: string[] }> {
+export async function functionFileList(repoDir: string, webDir: string, entry = FUNCTION_ENTRY, dir = FUNCTION_DIR): Promise<{ traced: string[]; files: string[] }> {
   const { nodeFileTrace } = await import("@vercel/nft");
-  const { fileList } = await nodeFileTrace([join(webDir, FUNCTION_ENTRY)], { base: repoDir, processCwd: webDir, ts: true, mixedModules: true });
+  const { fileList } = await nodeFileTrace([join(webDir, entry)], { base: repoDir, processCwd: webDir, ts: true, mixedModules: true });
   const traced = [...fileList].sort();
-  const files = [...new Set([...traced, ...filesUnder(join(webDir, FUNCTION_DIR), repoDir)])].sort();
+  const files = [...new Set([...traced, ...filesUnder(join(webDir, dir), repoDir)])].sort();
   return { traced, files };
 }
 
@@ -450,6 +531,11 @@ async function main(argv: string[]): Promise<number> {
     const functionDir = join(VERCEL_ROOT, FUNCTION_DIR);
     await buildFunction(configFile, out, functionDir);
     console.log(`vercel: the view server's function bundled into ${functionDir} for ${FUNCTION_ENTRY}`);
+    if (notifyOn(JSON.parse(readFileSync(configFile, "utf8")))) {
+      const notifyDir = join(VERCEL_ROOT, NOTIFY_DIR);
+      await buildNotify(configFile, notifyDir);
+      console.log(`vercel: the notify server's function bundled into ${notifyDir} for ${NOTIFY_ENTRY}`);
+    }
     const want = formatJson(expectedVercelJson(out, configFile));
     rmSync(scratch, { recursive: true, force: true });
     const have = existsSync(VERCEL_JSON) ? readFileSync(VERCEL_JSON, "utf8") : "";

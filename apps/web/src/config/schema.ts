@@ -184,6 +184,12 @@ export interface AppConfig {
    * names are read and everyone stays "someone".
    */
   names?: NamesConfig;
+  /**
+   * The site runs the notify server at /api/notify (apps/notify): inside a Farcaster client a
+   * raiser and a giver can be told of an answer, a reply or a thanks, and every page that sends
+   * a wrap or a thanks says so there. Absent means no: a stand or a static host has no such server.
+   */
+  notify?: boolean;
   /** Handy, the reference agent: a small figure on every screen that opens a chat with it in a corner. Absent means none. */
   handy?: HandyConfig;
   /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
