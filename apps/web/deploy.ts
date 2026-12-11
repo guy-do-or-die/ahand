@@ -10,9 +10,11 @@
  *                                   what this build needs (a stale exit.html hash would block its script)
  *   bun apps/web/deploy.ts write   builds into a scratch folder and writes apps/web/vercel.json
  *
- * The configuration is apps/web/src/config/base-sepolia.json; once contracts/deployments/84532.json
- * (Core's real deployment) exists, its block, commit and dirty flag are taken in (`publicConfig`),
- * so after deploying Core run `write` again: exit.html carries the configuration, and its hash moves.
+ * The configuration is `PUBLIC_NETWORK`'s: apps/web/src/config/base-sepolia.json with
+ * contracts/deployments/84532.json, or base.json with 8453.json. Core's real deployment record's
+ * block, commit and dirty flag are taken in (`publicConfig`), so after deploying Core run `write`
+ * again: exit.html carries the configuration, and its hash moves. A record that is still a
+ * placeholder stops the build: the site never names a Core that is not there.
  *
  * Vercel reads vercel.json before it builds, so its headers are literal. They are the headers
  * infra/stand/static.ts and the view server send for the same configuration (csp.ts `appHeaders`, and for
@@ -49,10 +51,20 @@ import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
 
 export const WEB_DIR = import.meta.dirname;
 export const REPO_ROOT = resolve(WEB_DIR, "../..");
+/** The networks the public build can be made for: the app's configuration and Core's deployment record. */
+export const PUBLIC_NETWORKS = {
+  "base-sepolia": { config: "base-sepolia.json", deployment: "84532.json" },
+  base: { config: "base.json", deployment: "8453.json" },
+} as const;
+/**
+ * The network the site is built for. Moving the site to Base mainnet is this one word, then
+ * `bun apps/web/deploy.ts write` for vercel.json, in one commit, once 8453.json records Core.
+ */
+export const PUBLIC_NETWORK: keyof typeof PUBLIC_NETWORKS = "base-sepolia";
 /** The configuration the public build is made with. */
-export const PUBLIC_CONFIG = join(WEB_DIR, "src/config/base-sepolia.json");
-/** The real deployment of Core on Base Sepolia, once it is made (contracts/script/deploy.sh). */
-export const PUBLIC_DEPLOYMENT = join(REPO_ROOT, "contracts/deployments/84532.json");
+export const PUBLIC_CONFIG = join(WEB_DIR, "src/config", PUBLIC_NETWORKS[PUBLIC_NETWORK].config);
+/** The real deployment of Core on that network, once it is made (contracts/script/deploy.sh). */
+export const PUBLIC_DEPLOYMENT = join(REPO_ROOT, "contracts/deployments", PUBLIC_NETWORKS[PUBLIC_NETWORK].deployment);
 /** Vercel's Root Directory for this project (this app's own folder), and the file and folder inside it. */
 export const VERCEL_ROOT = WEB_DIR;
 export const VERCEL_JSON = join(VERCEL_ROOT, "vercel.json");
@@ -220,7 +232,7 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
 }
 
 /**
- * The configuration the public build is made with: base-sepolia.json, and once Core's real
+ * The configuration the public build is made with (`PUBLIC_CONFIG`), and once Core's real
  * deployment file exists, its block, commit and dirty flag in `deployment` (so /core names the
  * commit Core was built from). The file must describe the very Core the configuration names, or
  * the build stops.
@@ -306,8 +318,8 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
 
 /**
  * The view server's settings for the function, as the VIEW_* names of apps/view/src/config.ts: the
- * configuration's one RPC (the view server's CSP names only that one, so the page's header stays the static
- * one), the chain, the Cores it trusts on that chain, the canonical Core, the relays, the listed
+ * configuration's RPCs in its order (the view server reads the first that answers, and its CSP names
+ * all of them, as the page's static header does), the chain, the Cores it trusts on that chain, the canonical Core, the relays, the listed
  * tokens (the view server writes an amount only in one of them, and "$" only in a dollar one), and
  * VIEW_PRIVY when the app signs in by email through Privy (the view server's CSP then names Privy, as the page's meta tag does),
  * and VIEW_KEEP when the site keeps itself in the browser (the view server's CSP then lets the page register /sw.js, as the meta tag does),
@@ -315,11 +327,11 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
  * and VIEW_NAMES when it asks an index for names.
  */
 export function viewEnvOf(config: PublicConfig): Record<string, string> {
-  if (config.chain.rpcUrls.length !== 1) throw new Error("the view server reads one RPC, and its CSP would name only that one: the public configuration must have exactly one");
+  if (config.chain.rpcUrls.length === 0) throw new Error("the public configuration names no RPC");
   const cores = config.cores.trusted.filter((entry) => entry.chainId === config.chain.id).map((entry) => entry.core);
   if (cores.length === 0) throw new Error(`the public configuration trusts no Core on chain ${config.chain.id}`);
   return {
-    VIEW_RPC: config.chain.rpcUrls[0]!,
+    VIEW_RPC: config.chain.rpcUrls.join(","),
     VIEW_CHAIN: String(config.chain.id),
     VIEW_CORES: cores.join(","),
     VIEW_CANONICAL: config.cores.canonical ?? "",
