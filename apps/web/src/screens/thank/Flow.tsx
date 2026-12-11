@@ -13,6 +13,7 @@ import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { ThankReceipt, WithoutUs } from "./Receipt";
+import { Go, Section, Sectioned } from "../../ui/Sectioned";
 import { isListed, useDecimals } from "../hand/useHeld";
 
 /** What the screen shows after the swipe. */
@@ -253,203 +254,76 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const allTicked = ticked.every(Boolean);
   const done = outcome?.kind === "done";
 
-  return (
-    <div className="flex flex-col gap-6">
-      {view && decimals !== undefined ? (
-        <HandCard
-          state={state === "missing" ? undefined : state}
-          description={handDescriptionOf(description)}
-          reward={view.reward}
-          decimals={decimals}
-          listed={isListed(view.token)}
-          expiry={view.expiry}
-          {...(view.closedAt ? { closedAt: view.closedAt } : {})}
-          claimBps={view.minClaimBps}
-          viewer="raiser"
-          // The terms decided what came; at the moment of thanking they decide nothing more.
-          short
-          raiser={view.raiser}
-          handId={hand.handId}
-          {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
-        />
-      ) : (
-        <p className="ah-label m-0">{t("common.loading")}</p>
-      )}
-
-      {/* What the thanks is for: the giver's own words, when this device holds them (an answer
-          that came through the relays; one pasted as a link carries none). */}
-      {checked.record.words ? (
-        <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="giver" testId={TID.thank.answer} />
-      ) : null}
-
-      {/* Step 2 passed: Core's own answer, with its source. */}
-      <div className="flex flex-col gap-2">
-        <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[length:var(--fs-body-md)] font-semibold">
-          <span>
-            {t("thank.checked")}
-            {/* How it was checked is the lens's, added after the same sentence. */}
-            <Proof> {t("thank.checked.how")}</Proof>
-          </span>
-          <Mark
-            kind="chain"
-            source={
-              <span className="flex flex-col gap-1">
-                <span className="ah-meta ah-meta--exact">{t(setup ? "thank.lens.checkedSetup" : "thank.lens.checked", { block: checked.checkedAt.toString() })}</span>
-                <span className="ah-meta ah-meta--exact">{t("thank.lens.giveHash", { hash: checked.giveHash })}</span>
-                <span className="ah-meta">{t("thank.lens.firstSeen", { time: minute(Math.floor(checked.firstSeen / 1000), lang) })}</span>
-              </span>
-            }
-          />
-        </p>
-        {/* Who stood on the route is said once: the raiser's address beside the card's first line, each other hand's in its row of the split below. */}
-      </div>
-
-      {resigned ? (
-        <div className="ah-card flex flex-col gap-3 p-4" data-testid={TID.thank.resigned}>
-          <p className="m-0 font-semibold leading-snug">
-            {addrsIn(
-              t("thank.resigned", { shakers: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
-              checked.dropped.map((d) => d.payee ?? d.key),
-            )}
-          </p>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {checked.dropped.map((shaker, index) => (
-              <li key={shaker.key} className="flex flex-col gap-1" data-testid={TID.thank.dropped} data-index={index} data-payee={shaker.payee ?? ""} data-bps={shaker.bps}>
-                <s className="ah-meta ah-meta--exact break-all">
-                  {shaker.payee ?? shaker.key} · {shaker.bps > 0 ? t("thank.resigned.margin", { share: percent(shaker.bps, lang) }) : t("thank.resigned.noMargin")}
-                </s>
-                <label className="flex min-h-[44px] items-center gap-3">
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 accent-[var(--ink)]"
-                    data-testid={TID.thank.droppedTick}
-                    data-index={index}
-                    checked={ticked[index] ?? false}
-                    disabled={anyway || done}
-                    onChange={(event) => setTicked((before) => before.map((value, i) => (i === index ? event.target.checked : value)))}
-                  />
-                  <span>{t("thank.resigned.tick")}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {checked.earlierSeen !== undefined ? (
-            <p className="ah-meta m-0" data-testid={TID.thank.firstSeen}>
-              {t("thank.lens.firstSeen", { time: minute(Math.floor(checked.earlierSeen / 1000), lang) })}
-            </p>
-          ) : null}
-          {anyway ? (
-            <p className="ah-label m-0">{t("thank.resigned.overridden")}</p>
+  // What stands beside the sections from 1100 px and follows them on a narrower screen, as on
+  // /give and /shake: the Hand being thanked for, the thanks on its way, and the one action.
+  const side = (
+    <>
+      <Section id="thank-hand" label={t("thank.hand.label")} beside>
+          {view && decimals !== undefined ? (
+            <HandCard
+              state={state === "missing" ? undefined : state}
+              description={handDescriptionOf(description)}
+              reward={view.reward}
+              decimals={decimals}
+              listed={isListed(view.token)}
+              expiry={view.expiry}
+              {...(view.closedAt ? { closedAt: view.closedAt } : {})}
+              claimBps={view.minClaimBps}
+              viewer="raiser"
+              // The terms decided what came; at the moment of thanking they decide nothing more.
+              short
+              raiser={view.raiser}
+              handId={hand.handId}
+              {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+            />
           ) : (
-            <QuietButton className="self-start" data-testid={TID.thank.anyway} disabled={!allTicked} onClick={() => setAnyway(true)}>
-              {t("thank.resigned.anyway")}
-            </QuietButton>
+            <p className="ah-label m-0">{t("common.loading")}</p>
           )}
-        </div>
-      ) : null}
-      {checked.verdict === "branch" ? <p className="ah-note m-0">{t("thank.branch")}</p> : null}
 
-      {findings.map((finding) => (
-        <p
-          key={`${finding.row}-${finding.problem}`}
-          className={payeeRefused(finding.problem) ? "ah-alert m-0" : "ah-note m-0"}
-          data-testid={payeeRefused(finding.problem) ? TID.thank.payeeRefused : TID.thank.payeeFlag}
-          data-value={finding.payee}
-        >
-          {t(`thank.payee.${finding.problem}`)} <span className="ah-exact break-all">{finding.payee}</span>
-        </p>
-      ))}
-      {keyShakes.map((shake) => (
-        <p key={`key-${shake.position}`} className="ah-note m-0" data-testid={TID.thank.keyFlag} data-value={shake.position}>
-          {t("thank.key.raiser", { n: shake.position + 1 })}
-        </p>
-      ))}
+      </Section>
+      <section className="flex flex-col gap-4 empty:hidden">
+        {/* The thanks on its way: over the page while it is carried out, in the page once it has ended
+            (or while a lost answer is looked for, which is said in words and may take long). */}
+        {send.state.phase !== "idle" ? (
+          <Carried busy={sending && !unknown} label={t("thank.working")} testId={TID.thank.busy}>
+            <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
+              {send.state.of > 1 && !send.state.atomic ? (
+                <StepList
+                  items={[
+                    { key: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") },
+                    { key: "thanks", label: t("thank.step.thanks"), why: t("thank.why.thanks") },
+                  ]}
+                  at={send.state.phase === "done" ? 2 : send.state.step}
+                  asking={windowOpen}
+                />
+              ) : windowOpen ? (
+                <WindowWhy>{t("thank.why.thanks")}</WindowWhy>
+              ) : null}
+              <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
+              {unknown ? (
+                <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
+                  {t("common.send.unknown")}
+                </p>
+              ) : null}
+            </div>
+          </Carried>
+        ) : null}
 
-      {!checked.gas.fits ? (
-        <p className="ah-alert m-0" data-testid={TID.thank.tooLong}>
-          {t("thank.tooLong")}
-        </p>
-      ) : null}
-
-      {setupDone && !outcome ? (
-        <p className="ah-note m-0" role="status" data-testid={TID.thank.setupDone}>
-          {t("thank.setupDone")}
-        </p>
-      ) : null}
-
-      {setup && needsSetup ? (
-        <div className="ah-note flex flex-col gap-2" data-testid={TID.thank.setupBand}>
-          <p className="m-0">{t("thank.setup")}</p>
-          {/* Always two: the thanks carries its own gas, which a batch cannot say (wallet/send.ts). */}
-          <p className="m-0 font-normal" data-testid={TID.thank.twoSteps}>
-            {t("thank.twoSteps")}
-          </p>
-          <Proof>
-            <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.factory", { factory: setup.factory })}</span>
-            <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.setupRuns", { forwarder: setup.forwarder })}</span>
-          </Proof>
-        </div>
-      ) : null}
-
-      {payouts && decimals !== undefined && !done ? <Predicted payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={noReward} gas={checked.gas} /> : null}
-
-      {/* The thanks on its way: over the page while it is carried out, in the page once it has ended
-          (or while a lost answer is looked for, which is said in words and may take long). */}
-      {send.state.phase !== "idle" ? (
-        <Carried busy={sending && !unknown} label={t("thank.working")} testId={TID.thank.busy}>
-          <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
-            {send.state.of > 1 && !send.state.atomic ? (
-              <StepList
-                items={[
-                  { key: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") },
-                  { key: "thanks", label: t("thank.step.thanks"), why: t("thank.why.thanks") },
-                ]}
-                at={send.state.phase === "done" ? 2 : send.state.step}
-                asking={windowOpen}
-              />
-            ) : windowOpen ? (
-              <WindowWhy>{t("thank.why.thanks")}</WindowWhy>
-            ) : null}
-            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
-            {unknown ? (
-              <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
-                {t("common.send.unknown")}
-              </p>
-            ) : null}
+        {stoppedBy === "closed" && !done && closedTo(state, thankedWith, checked.giveHash) ? (
+          <div data-testid={TID.thank.error} data-value="closed">
+            <ErrorBand what={t(closedTo(state, thankedWith, checked.giveHash) === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />
           </div>
-        </Carried>
-      ) : null}
+        ) : null}
+        {stoppedBy === "expired" ? (
+          <div data-testid={TID.thank.error} data-value="Expired">
+            <ErrorBand what={t("core.Expired")} code="Expired" />
+          </div>
+        ) : null}
 
-      {outcome?.kind === "done" && decimals !== undefined ? (
-        <ThankReceipt
-          receipt={outcome.receipt}
-          landed={landed}
-          decimals={decimals}
-          listed={isListed(view?.token)}
-          hash={outcome.hash}
-          sent={outcome.sent}
-          {...(outcome.inHand ? { inHand: outcome.inHand } : {})}
-          before={outcome.before === true}
-          chainId={chainId}
-          handId={hand.handId}
-        />
-      ) : null}
-
-      {outcome?.kind === "unconfirmed" ? (
-        <div data-testid={TID.thank.error} data-value="unconfirmed">
-          <ErrorBand what={t("thank.notConfirmed")} code={outcome.why} />
-        </div>
-      ) : null}
-
-      {outcome?.kind === "failed" ? (
-        <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
-          <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
-        </div>
-      ) : null}
-
+      </section>
       {/* The action: its cost and the swipe. Who gets what stands in the table above. */}
       {!done && stoppedBy !== "closed" && stoppedBy !== "expired" ? (
-        <div className="flex flex-col gap-4">
+        <Go>
           {wallet.status === "connected" && !isRaiser ? (
             <div data-testid={TID.thank.error} data-value="NotRaiser">
               <ErrorBand what={t("core.NotRaiser")} kept={t("common.error.nothingSent")} code="NotRaiser" />
@@ -480,18 +354,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             {noReward ? t("thank.swipe.noReward") : view && decimals !== undefined ? t("thank.swipe.amount", { amount: money(view.reward, decimals, lang, { listed: isListed(view.token) }) }) : t("thank.swipe")}
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
-        </div>
-      ) : null}
-
-      {stoppedBy === "closed" && !done && closedTo(state, thankedWith, checked.giveHash) ? (
-        <div data-testid={TID.thank.error} data-value="closed">
-          <ErrorBand what={t(closedTo(state, thankedWith, checked.giveHash) === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />
-        </div>
-      ) : null}
-      {stoppedBy === "expired" ? (
-        <div data-testid={TID.thank.error} data-value="Expired">
-          <ErrorBand what={t("core.Expired")} code="Expired" />
-        </div>
+        </Go>
       ) : null}
 
       <WithoutUs calls={calls} />
@@ -502,7 +365,175 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           {t("thank.again")}
         </QuietButton>
       ) : null}
-    </div>
+    </>
+  );
+
+  return (
+    // The screen in sections (ui/Sectioned.tsx), as /raise, /give and /shake are: the answer and
+    // who gets what; the Hand and the one action stand beside them from 1100 px.
+    <Sectioned
+      label={t("thank.nav.label")}
+      testId={TID.thank.nav}
+      sections={[
+        { id: "thank-answer", label: t("thank.nav.answer") },
+        { id: "thank-split", label: t("thank.nav.split"), ...(view && decimals !== undefined && !noReward ? { value: money(view.reward, decimals, lang, { listed: isListed(view.token) }) } : {}) },
+        { id: "thank-hand", label: t("thank.nav.hand"), beside: true },
+      ]}
+      side={side}
+      locked={sending}
+    >
+      {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
+      <Section id="thank-answer" heading="h1" label={t("thank.answer")}>
+        {/* What the thanks is for: the giver's own words, when this device holds them (an answer
+            that came through the relays; one pasted as a link carries none). */}
+        {checked.record.words ? (
+          <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="giver" testId={TID.thank.answer} />
+        ) : null}
+
+        {/* Step 2 passed: Core's own answer, with its source. */}
+        <div className="flex flex-col gap-2">
+          <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[length:var(--fs-body-md)] font-semibold">
+            <span>
+              {t("thank.checked")}
+              {/* How it was checked is the lens's, added after the same sentence. */}
+              <Proof> {t("thank.checked.how")}</Proof>
+            </span>
+            <Mark
+              kind="chain"
+              source={
+                <span className="flex flex-col gap-1">
+                  <span className="ah-meta ah-meta--exact">{t(setup ? "thank.lens.checkedSetup" : "thank.lens.checked", { block: checked.checkedAt.toString() })}</span>
+                  <span className="ah-meta ah-meta--exact">{t("thank.lens.giveHash", { hash: checked.giveHash })}</span>
+                  <span className="ah-meta">{t("thank.lens.firstSeen", { time: minute(Math.floor(checked.firstSeen / 1000), lang) })}</span>
+                </span>
+              }
+            />
+          </p>
+          {/* Who stood on the route is said once: the raiser's address beside the card's first line, each other hand's in its row of the split below. */}
+        </div>
+
+        {resigned ? (
+          <div className="ah-card flex flex-col gap-3 p-4" data-testid={TID.thank.resigned}>
+            <p className="m-0 font-semibold leading-snug">
+              {addrsIn(
+                t("thank.resigned", { shakers: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
+                checked.dropped.map((d) => d.payee ?? d.key),
+              )}
+            </p>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {checked.dropped.map((shaker, index) => (
+                <li key={shaker.key} className="flex flex-col gap-1" data-testid={TID.thank.dropped} data-index={index} data-payee={shaker.payee ?? ""} data-bps={shaker.bps}>
+                  <s className="ah-meta ah-meta--exact break-all">
+                    {shaker.payee ?? shaker.key} · {shaker.bps > 0 ? t("thank.resigned.margin", { share: percent(shaker.bps, lang) }) : t("thank.resigned.noMargin")}
+                  </s>
+                  <label className="flex min-h-[44px] items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-[var(--ink)]"
+                      data-testid={TID.thank.droppedTick}
+                      data-index={index}
+                      checked={ticked[index] ?? false}
+                      disabled={anyway || done}
+                      onChange={(event) => setTicked((before) => before.map((value, i) => (i === index ? event.target.checked : value)))}
+                    />
+                    <span>{t("thank.resigned.tick")}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {checked.earlierSeen !== undefined ? (
+              <p className="ah-meta m-0" data-testid={TID.thank.firstSeen}>
+                {t("thank.lens.firstSeen", { time: minute(Math.floor(checked.earlierSeen / 1000), lang) })}
+              </p>
+            ) : null}
+            {anyway ? (
+              <p className="ah-label m-0">{t("thank.resigned.overridden")}</p>
+            ) : (
+              <QuietButton className="self-start" data-testid={TID.thank.anyway} disabled={!allTicked} onClick={() => setAnyway(true)}>
+                {t("thank.resigned.anyway")}
+              </QuietButton>
+            )}
+          </div>
+        ) : null}
+        {checked.verdict === "branch" ? <p className="ah-note m-0">{t("thank.branch")}</p> : null}
+
+        {findings.map((finding) => (
+          <p
+            key={`${finding.row}-${finding.problem}`}
+            className={payeeRefused(finding.problem) ? "ah-alert m-0" : "ah-note m-0"}
+            data-testid={payeeRefused(finding.problem) ? TID.thank.payeeRefused : TID.thank.payeeFlag}
+            data-value={finding.payee}
+          >
+            {t(`thank.payee.${finding.problem}`)} <span className="ah-exact break-all">{finding.payee}</span>
+          </p>
+        ))}
+        {keyShakes.map((shake) => (
+          <p key={`key-${shake.position}`} className="ah-note m-0" data-testid={TID.thank.keyFlag} data-value={shake.position}>
+            {t("thank.key.raiser", { n: shake.position + 1 })}
+          </p>
+        ))}
+
+        {!checked.gas.fits ? (
+          <p className="ah-alert m-0" data-testid={TID.thank.tooLong}>
+            {t("thank.tooLong")}
+          </p>
+        ) : null}
+
+        {setupDone && !outcome ? (
+          <p className="ah-note m-0" role="status" data-testid={TID.thank.setupDone}>
+            {t("thank.setupDone")}
+          </p>
+        ) : null}
+
+        {setup && needsSetup ? (
+          <div className="ah-note flex flex-col gap-2" data-testid={TID.thank.setupBand}>
+            <p className="m-0">{t("thank.setup")}</p>
+            {/* Always two: the thanks carries its own gas, which a batch cannot say (wallet/send.ts). */}
+            <p className="m-0 font-normal" data-testid={TID.thank.twoSteps}>
+              {t("thank.twoSteps")}
+            </p>
+            <Proof>
+              <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.factory", { factory: setup.factory })}</span>
+              <span className="ah-meta ah-meta--exact break-all">{t("thank.lens.setupRuns", { forwarder: setup.forwarder })}</span>
+            </Proof>
+          </div>
+        ) : null}
+
+      </Section>
+
+      {/* 2. Who gets what, then what the chain says once it is done. */}
+      <Section id="thank-split" label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.predicted.note")}</span>} /></span>}>
+        {payouts && decimals !== undefined && !done ? <Predicted heading={false} payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={noReward} gas={checked.gas} /> : null}
+
+        {outcome?.kind === "done" && decimals !== undefined ? (
+          <ThankReceipt
+            receipt={outcome.receipt}
+            landed={landed}
+            decimals={decimals}
+            listed={isListed(view?.token)}
+            hash={outcome.hash}
+            sent={outcome.sent}
+            {...(outcome.inHand ? { inHand: outcome.inHand } : {})}
+            before={outcome.before === true}
+            chainId={chainId}
+            handId={hand.handId}
+          />
+        ) : null}
+
+        {outcome?.kind === "unconfirmed" ? (
+          <div data-testid={TID.thank.error} data-value="unconfirmed">
+            <ErrorBand what={t("thank.notConfirmed")} code={outcome.why} />
+          </div>
+        ) : null}
+
+        {outcome?.kind === "failed" ? (
+          <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
+            <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
+          </div>
+        ) : null}
+
+      </Section>
+    </Sectioned>
   );
 }
 

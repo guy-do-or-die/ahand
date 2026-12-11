@@ -6,7 +6,7 @@ import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from
 import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading, ActButton } from "../../ui";
+import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading, ActButton } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
@@ -15,6 +15,7 @@ import { failureOf } from "./Flow";
 import { payeeFindings, predictPayouts, predictTip, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
+import { Go, Section, Sectioned } from "../../ui/Sectioned";
 
 type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; kept: string; code?: string };
 
@@ -109,89 +110,50 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const done = outcome?.kind === "done";
   const sum = (value: bigint) => (decimals !== undefined ? exactMoney(value, decimals, lang) : "");
 
-  return (
-    <div className="flex flex-col gap-6">
-      {view && decimals !== undefined ? (
-        <HandCard
-          state={state === "missing" ? undefined : state}
-          description={handDescriptionOf(readDescription(opened))}
-          reward={view.reward}
-          decimals={decimals}
-          expiry={view.expiry}
-          {...(view.closedAt ? { closedAt: view.closedAt } : {})}
-          // Anyone may tip: the card speaks to the raiser as theirs, to anyone else as a Hand someone
-          // raised. A tipper is not offered the helper's share, so the card names no claim for them.
-          {...(isRaiser ? { claimBps: view.minClaimBps } : {})}
-          viewer={isRaiser ? "raiser" : "shaker"}
-          short
-          raiser={view.raiser}
-          handId={hand.handId}
-          {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
-        />
-      ) : (
-        <p className="ah-label m-0">{t("common.loading")}</p>
-      )}
+  // What stands beside the sections from 1100 px and follows them on a narrower screen, as on
+  // /give, /shake and /thank: the Hand being tipped for, the tip on its way, and the one action.
+  const side = (
+    <>
+      <Section id="tip-hand" label={t("thank.tip.hand.label")} beside>
+          {view && decimals !== undefined ? (
+            <HandCard
+              state={state === "missing" ? undefined : state}
+              description={handDescriptionOf(readDescription(opened))}
+              reward={view.reward}
+              decimals={decimals}
+              expiry={view.expiry}
+              {...(view.closedAt ? { closedAt: view.closedAt } : {})}
+              // Anyone may tip: the card speaks to the raiser as theirs, to anyone else as a Hand someone
+              // raised. A tipper is not offered the helper's share, so the card names no claim for them.
+              {...(isRaiser ? { claimBps: view.minClaimBps } : {})}
+              viewer={isRaiser ? "raiser" : "shaker"}
+              short
+              raiser={view.raiser}
+              handId={hand.handId}
+              {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
+            />
+          ) : (
+            <p className="ah-label m-0">{t("common.loading")}</p>
+          )}
 
-      {checked.record.words ? (
-        <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="giver" testId={TID.thank.answer} />
-      ) : null}
+      </Section>
+      <section className="flex flex-col gap-4 empty:hidden">
+        {send.state.phase !== "idle" ? (
+          <Carried busy={sending} label={t("thank.tip.working")} testId={TID.thank.busy}>
+            <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
+              {send.state.of > 1 && !send.state.atomic ? (
+                <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />
+              ) : windowOpen ? (
+                <WindowWhy>{steps.at(-1)!.why}</WindowWhy>
+              ) : null}
+              <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
+            </div>
+          </Carried>
+        ) : null}
 
-      {decimals !== undefined && !done ? (
-        <div data-testid={TID.thank.tipAmount}>
-          <MoneyInput
-            label={t("thank.tip.amount")}
-            decimals={decimals}
-            onReading={setReading}
-            disabled={sending}
-            {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
-          />
-        </div>
-      ) : null}
-
-      {amount !== undefined && decimals !== undefined ? <Predicted payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={false} gas={checked.gas} tip /> : null}
-
-      {!checked.gas.fits ? (
-        <p className="ah-alert m-0" data-testid={TID.thank.tooLong}>
-          {t("thank.tooLong")}
-        </p>
-      ) : null}
-      {toSignals.map((finding) => (
-        <p key={finding.row} className="ah-alert m-0" data-testid={TID.thank.payeeRefused} data-value={finding.payee}>
-          {t("thank.payee.signals")} <span className="ah-exact break-all">{finding.payee}</span>
-        </p>
-      ))}
-
-      {send.state.phase !== "idle" ? (
-        <Carried busy={sending} label={t("thank.tip.working")} testId={TID.thank.busy}>
-          <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
-            {send.state.of > 1 && !send.state.atomic ? (
-              <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />
-            ) : windowOpen ? (
-              <WindowWhy>{steps.at(-1)!.why}</WindowWhy>
-            ) : null}
-            <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
-          </div>
-        </Carried>
-      ) : null}
-
-      {done ? (
-        <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.thank.tipDone}>
-          {t("thank.tip.done", { amount: sum(paid) })}
-        </p>
-      ) : null}
-      {outcome?.kind === "unconfirmed" ? (
-        <div data-testid={TID.thank.error} data-value="unconfirmed">
-          <ErrorBand what={t("thank.tip.notConfirmed")} code={outcome.why} />
-        </div>
-      ) : null}
-      {outcome?.kind === "failed" ? (
-        <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
-          <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
-        </div>
-      ) : null}
-
+      </section>
       {!done ? (
-        <div className="flex flex-col gap-4">
+        <Go>
           {short ? <p className="ah-note m-0">{t("thank.tip.short")}</p> : null}
           {ready && !outcome ? (
             <div data-testid={TID.thank.cost}>
@@ -219,7 +181,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             {amount !== undefined && decimals !== undefined ? t("thank.tip.swipe", { amount: sum(amount) }) : t("thank.tip.swipeEmpty")}
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
-        </div>
+        </Go>
       ) : null}
 
       {calls ? <WithoutUs calls={calls} /> : null}
@@ -230,7 +192,78 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           {t("thank.again")}
         </QuietButton>
       ) : null}
-    </div>
+    </>
+  );
+
+  return (
+    // The thank screen's frame (Flow.tsx): the answer, the tip, who gets what; the Hand and the
+    // one action stand beside them from 1100 px.
+    <Sectioned
+      label={t("thank.nav.label")}
+      testId={TID.thank.nav}
+      sections={[
+        { id: "tip-answer", label: t("thank.nav.answer") },
+        { id: "tip-amount", label: t("thank.tip.nav.amount"), ...(amount !== undefined && decimals !== undefined ? { value: sum(amount) } : {}) },
+        { id: "tip-split", label: t("thank.nav.split") },
+        { id: "tip-hand", label: t("thank.nav.hand"), beside: true },
+      ]}
+      side={side}
+      locked={sending}
+    >
+      <Section id="tip-answer" heading="h1" label={t("thank.answer")}>
+        {checked.record.words ? (
+          <Chat lines={[{ id: checked.record.id, mine: false, text: checked.record.words }]} label={t("thank.answer")} their={t("thank.answer.them")} peer="giver" testId={TID.thank.answer} />
+        ) : (
+          <p className="ah-label m-0">{t("thank.checked")}</p>
+        )}
+
+      </Section>
+      <Section id="tip-amount" label={t("thank.tip.nav.amount")}>
+        {decimals !== undefined && !done ? (
+          <div data-testid={TID.thank.tipAmount}>
+            <MoneyInput
+              label={t("thank.tip.amount")}
+              decimals={decimals}
+              onReading={setReading}
+              disabled={sending}
+              {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
+            />
+          </div>
+        ) : null}
+
+      </Section>
+      <Section id="tip-split" label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.tip.note")}</span>} /></span>}>
+        {amount !== undefined && decimals !== undefined ? <Predicted heading={false} payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={false} gas={checked.gas} tip /> : null}
+
+        {!checked.gas.fits ? (
+          <p className="ah-alert m-0" data-testid={TID.thank.tooLong}>
+            {t("thank.tooLong")}
+          </p>
+        ) : null}
+        {toSignals.map((finding) => (
+          <p key={finding.row} className="ah-alert m-0" data-testid={TID.thank.payeeRefused} data-value={finding.payee}>
+            {t("thank.payee.signals")} <span className="ah-exact break-all">{finding.payee}</span>
+          </p>
+        ))}
+
+        {done ? (
+          <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.thank.tipDone}>
+            {t("thank.tip.done", { amount: sum(paid) })}
+          </p>
+        ) : null}
+        {outcome?.kind === "unconfirmed" ? (
+          <div data-testid={TID.thank.error} data-value="unconfirmed">
+            <ErrorBand what={t("thank.tip.notConfirmed")} code={outcome.why} />
+          </div>
+        ) : null}
+        {outcome?.kind === "failed" ? (
+          <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
+            <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
+          </div>
+        ) : null}
+
+      </Section>
+    </Sectioned>
   );
 }
 

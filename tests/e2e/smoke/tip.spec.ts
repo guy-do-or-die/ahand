@@ -84,7 +84,7 @@ test("in Russian: the screen speaks of a tip in plain words, and with TIP_SHOTS_
   await page.goto("/tip");
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Дать чаевые");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Что вам прислали");
   await page.getByTestId("thank-input").fill(made.given.address);
   await page.getByTestId("thank-open").click();
   await pickDevAccount(page, 3);

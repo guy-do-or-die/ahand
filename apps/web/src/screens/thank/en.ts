@@ -1,6 +1,14 @@
 // The thank screen's words in English. Keys are dotted ids; ru.ts has the same keys.
 // Keys with a `lens` segment are the specialist layer: Core's own names in mono are allowed there.
 const en = {
+  "thank.nav.label": "Sections of this screen",
+  "thank.nav.link": "Link",
+  "thank.nav.answer": "Answer",
+  "thank.nav.split": "Who gets what",
+  "thank.nav.hand": "The hand",
+  "thank.hand.label": "The hand you are thanking for",
+  "thank.tip.hand.label": "The hand you are tipping for",
+  "thank.tip.nav.amount": "Tip",
   "thank.title": "Thank",
   "thank.lead": "A helper sent you a link? Paste it here.",
   "thank.answer": "The answer",
@@ -128,7 +136,6 @@ const en = {
   "thank.onWay.open": "See what was sent to whom",
 
   // A tip (/tip): the same screen, the tipper's own money (AHandTip)
-  "thank.tip.title": "Tip",
   "thank.tip.lead": "Your own money, on top of the hand's reward. Paste the answer's link.",
   "thank.tip.amount": "How much",
   "thank.tip.balance": "You have {amount}",

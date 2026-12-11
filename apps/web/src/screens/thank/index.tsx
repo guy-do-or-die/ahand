@@ -8,7 +8,8 @@ import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
 import { TID } from "../../testids";
-import { ErrorBand, GestureWord, QuietButton, TxRail, Title } from "../../ui";
+import { ErrorBand, QuietButton, TxRail } from "../../ui";
+import { Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { thankedProbe, useSend, type SendResult } from "../../wallet";
 import { checkThank, isGiveFragment, keepIntent, type CheckResult, type ThankRecord } from "./check";
 import { ThankFlow } from "./Flow";
@@ -69,75 +70,75 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
   const showInput = !result?.ok && !checking;
 
   return (
-    <section className="ah-worded relative isolate mx-auto flex w-full max-w-[680px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="thank">
-      {/* The place a screen in sections gives its strip, kept for the gesture's word (design/components.css, `.ah-wordband`). */}
-      <div aria-hidden="true" className="ah-wordband" />
-      <GestureWord kind={tip ? "tip" : "thank"} className="ah-gesture-word--page" />
-      <header className="flex flex-col gap-3">
-        <Title>{t(tip ? "thank.tip.title" : "thank.title")}</Title>
-        {showInput ? <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t(tip ? "thank.tip.lead" : "thank.lead")}</p> : null}
-      </header>
-
-      {showInput && !tip ? <OnTheirWay onOpen={(link) => {
-        setText(link);
-        void check(link);
-      }} /> : null}
-
-      {showInput ? (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void check(text);
-          }}
-        >
-          <label className="ah-field">
-            <span className="ah-field__label">{t("thank.input.label")}</span>
-            <textarea
-              className="ah-input ah-input--exact min-h-[96px] resize-y break-all"
-              data-testid={TID.thank.input}
-              value={text}
-              rows={3}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoComplete="off"
-              placeholder={t("thank.input.placeholder")}
-              onChange={(event) => setText(event.target.value)}
-            />
-            <span className="ah-label">{t("thank.input.hint")}</span>
-          </label>
-          <QuietButton type="submit" className="self-start" data-testid={TID.thank.open} disabled={!text.trim()}>
-            {t("thank.open")}
-          </QuietButton>
-        </form>
-      ) : null}
-
-      {checking ? (
-        <p className="ah-label m-0" role="status" data-testid={TID.thank.checking}>
-          {t("thank.checking")}
-        </p>
-      ) : null}
-
-      {result && !result.ok ? (
-        <div data-testid={TID.thank.error} data-value={result.failure.code ?? result.failure.messageId}>
-        <ErrorBand
-          className="w-full"
-          what={t(result.failure.messageId)}
-          kept={/nothing (was sent|left)|ничего не (отправлено|ушло)/i.test(t(result.failure.messageId)) ? undefined : t("common.error.nothingSent")}
-          {...(result.failure.code ? { code: result.failure.code } : {})}
-          action={
-            <QuietButton compact onClick={reset}>
-              {t("thank.again")}
-            </QuietButton>
-          }
-        />
-        </div>
-      ) : null}
-
+    // The screen in sections (ui/Sectioned.tsx), as /raise, /give and /shake are. Before an answer is
+    // checked it has one section, the link to paste; once it is checked the flow draws its own.
+    <SectionedScreen name="thank" gesture={tip ? "tip" : "thank"}>
       {result?.ok ? (
         tip ? <TipFlow key={result.checked.giveHash} checked={result.checked} onAnother={reset} /> : <ThankFlow key={result.checked.giveHash} checked={result.checked} onAnother={reset} />
-      ) : null}
-    </section>
+      ) : (
+        <Sectioned label={t("thank.nav.label")} testId={TID.thank.nav} sections={[{ id: "thank-link", label: t("thank.nav.link") }]}>
+          {/* Its heading is the screen's: a screen in sections has no title above them. */}
+          <Section id="thank-link" heading="h1" label={t("thank.input.label")} lead={t(tip ? "thank.tip.lead" : "thank.lead")}>
+            {showInput && !tip ? <OnTheirWay onOpen={(link) => {
+              setText(link);
+              void check(link);
+            }} /> : null}
+
+            {showInput ? (
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void check(text);
+                }}
+              >
+                <label className="ah-field">
+                  <span className="sr-only">{t("thank.input.label")}</span>
+                  <textarea
+                    className="ah-input ah-input--exact min-h-[96px] resize-y break-all"
+                    data-testid={TID.thank.input}
+                    value={text}
+                    rows={3}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoComplete="off"
+                    placeholder={t("thank.input.placeholder")}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                  <span className="ah-label">{t("thank.input.hint")}</span>
+                </label>
+                <QuietButton type="submit" className="self-start" data-testid={TID.thank.open} disabled={!text.trim()}>
+                  {t("thank.open")}
+                </QuietButton>
+              </form>
+            ) : null}
+
+            {checking ? (
+              <p className="ah-label m-0" role="status" data-testid={TID.thank.checking}>
+                {t("thank.checking")}
+              </p>
+            ) : null}
+
+            {result && !result.ok ? (
+              <div data-testid={TID.thank.error} data-value={result.failure.code ?? result.failure.messageId}>
+              <ErrorBand
+                className="w-full"
+                what={t(result.failure.messageId)}
+                kept={/nothing (was sent|left)|ничего не (отправлено|ушло)/i.test(t(result.failure.messageId)) ? undefined : t("common.error.nothingSent")}
+                {...(result.failure.code ? { code: result.failure.code } : {})}
+                action={
+                  <QuietButton compact onClick={reset}>
+                    {t("thank.again")}
+                  </QuietButton>
+                }
+              />
+              </div>
+            ) : null}
+
+          </Section>
+        </Sectioned>
+      )}
+    </SectionedScreen>
   );
 }
 

@@ -14,7 +14,7 @@ import { namesNoOne, type Payout } from "./model";
  * Written as the receipt writes them: a share of nothing is "kept nothing", never "$0.00",
  * and when rows cut to cents would not add up to the total, every amount has every digit.
  */
-export function Predicted({ payouts, decimals, listed = true, noReward, gas, tip = false }: { payouts: Payout[]; decimals: number; listed?: boolean; noReward: boolean; gas: ThankGas; tip?: boolean }) {
+export function Predicted({ payouts, decimals, listed = true, noReward, gas, tip = false, heading = true }: { payouts: Payout[]; decimals: number; listed?: boolean; noReward: boolean; gas: ThankGas; tip?: boolean; /** false where the screen's section already names it (a screen in sections). */ heading?: boolean }) {
   const lang = useLang();
   const total = payouts.reduce((sum, payout) => sum + payout.amount, 0n);
   const kept = useWords().receipt.keptNothing;
@@ -29,10 +29,12 @@ export function Predicted({ payouts, decimals, listed = true, noReward, gas, tip
 
   return (
     <section className="flex flex-col gap-3" data-testid={TID.thank.predicted} data-total={total.toString()}>
-      <h2 className="m-0 flex flex-wrap items-center gap-2 text-[length:var(--fs-card-title)] font-extrabold tracking-[-0.02em]">
-        {t("thank.predicted.title")}
-        <Mark kind="checked" source={<span className="ah-meta">{t(tip ? "thank.tip.note" : "thank.predicted.note")}</span>} />
-      </h2>
+      {heading ? (
+        <h2 className="m-0 flex flex-wrap items-center gap-2 text-[length:var(--fs-card-title)] font-extrabold tracking-[-0.02em]">
+          {t("thank.predicted.title")}
+          <Mark kind="checked" source={<span className="ah-meta">{t(tip ? "thank.tip.note" : "thank.predicted.note")}</span>} />
+        </h2>
+      ) : null}
 
       {noReward ? (
         <p className="ah-note m-0" data-testid={TID.thank.noReward}>

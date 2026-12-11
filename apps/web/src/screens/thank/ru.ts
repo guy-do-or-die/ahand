@@ -2,6 +2,14 @@ import type en from "./en";
 
 // The thank screen's words in Russian: the same keys as en.ts, checked by the type. Speaks as «вы».
 const ru: Record<keyof typeof en, string> = {
+  "thank.nav.label": "Разделы этого экрана",
+  "thank.nav.link": "Ссылка",
+  "thank.nav.answer": "Ответ",
+  "thank.nav.split": "Кто сколько",
+  "thank.nav.hand": "Рука",
+  "thank.hand.label": "Рука, за которую благодарите",
+  "thank.tip.hand.label": "Рука, за которую даёте чаевые",
+  "thank.tip.nav.amount": "Чаевые",
   "thank.title": "Поблагодарить",
   "thank.lead": "Помощник прислал ссылку? Вставьте её сюда.",
   "thank.answer": "Ответ",
@@ -115,7 +123,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.onWay.open": "Посмотреть, кому сколько отправлено",
 
   // Чаевые (/tip): тот же экран, свои деньги платящего (AHandTip)
-  "thank.tip.title": "Дать чаевые",
   "thank.tip.lead": "Ваши деньги, сверх награды руки. Вставьте ссылку ответа.",
   "thank.tip.amount": "Сколько",
   "thank.tip.balance": "У вас {amount}",
