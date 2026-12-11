@@ -7,6 +7,7 @@ import {
   blobFilter,
   fetchBlob,
   fetchBlobEvent,
+  fetchWrap,
   newBlobAuthor,
   openBlob,
   sealBlob,
@@ -14,8 +15,9 @@ import {
   tendBlobs,
   type BlobReadKeys,
   type BlobWriteKeys,
+  wrapEnvelope,
 } from "../src/index.ts";
-import { fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
+import { HAND, fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
 const pairOf = (): { write: BlobWriteKeys; read: BlobReadKeys } => {
   const { sign, author } = newBlobAuthor();
@@ -216,6 +218,53 @@ describe("on relays", () => {
       expect(Date.now() - started).toBeLessThan(1500);
     } finally {
       await silent.stop();
+    }
+  });
+});
+
+describe("one wrap by its id", () => {
+  let one: RelayProcess;
+  beforeAll(async () => {
+    one = await spawnRelay(freePort());
+  });
+  afterAll(async () => {
+    await one?.stop();
+  });
+
+  const wrapTo = (rcpt: Uint8Array) => {
+    const sender = generateSecretKey();
+    return wrapEnvelope(`0x${getPublicKey(rcpt)}`, { v: 1, kind: "note", hand: HAND, text: "a reply", replyTo: `0x${getPublicKey(sender)}` }, `0x${bytesToHex(sender)}`);
+  };
+
+  it("is found by id on a relay that keeps it, and only for the key it names", async () => {
+    const rcpt = generateSecretKey();
+    const { wrap } = wrapTo(rcpt);
+    expect((await storeBlobs([one.url], [wrap], { need: 1 })).ok).toBe(true);
+    const found = await fetchWrap([one.url], wrap.id, getPublicKey(rcpt));
+    expect(found?.id).toBe(wrap.id);
+    expect(await fetchWrap([one.url], wrap.id, `0x${getPublicKey(generateSecretKey())}`)).toBeUndefined();
+    expect(await fetchWrap([one.url], "00".repeat(32), getPublicKey(rcpt))).toBeUndefined();
+  });
+
+  it("takes no copy a relay forged under the id, and reads past a silent relay", async () => {
+    const rcpt = generateSecretKey();
+    const { wrap } = wrapTo(rcpt);
+    await storeBlobs([one.url], [wrap], { need: 1 });
+    const forger = fixtureRelay({
+      onMessage(ws, message) {
+        if (message[0] !== "REQ") return;
+        ws.send(["EVENT", message[1], { ...wrap, content: `${wrap.content.slice(0, -4)}AAAA` }]);
+        ws.send(["EOSE", message[1]]);
+      },
+    });
+    const silent = fixtureRelay({});
+    try {
+      const started = Date.now();
+      expect((await fetchWrap([forger.url], wrap.id, getPublicKey(rcpt)))?.id).toBeUndefined();
+      expect((await fetchWrap([silent.url, forger.url, one.url], wrap.id, getPublicKey(rcpt), { timeoutMs: 5000 }))?.id).toBe(wrap.id);
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      await Promise.all([forger.stop(), silent.stop()]);
     }
   });
 });

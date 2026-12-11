@@ -26,7 +26,7 @@ import { bytesToHex, hexToBytes } from "nostr-tools/utils";
 import { bare, secretBytes, type Hex } from "./envelope.ts";
 import { DELIVERED_ACKS, acksNeeded } from "./relays.ts";
 import type { RelayAnswer } from "./transport.ts";
-import { GIFT_WRAP_KIND, WRAP_BACKDATE } from "./wrap.ts";
+import { GIFT_WRAP_KIND, WRAP_BACKDATE, verifiedWrap } from "./wrap.ts";
 
 /** The secrets used once at creation to sign and encrypt a stored blob; `sign` is never kept in the link. */
 export interface BlobWriteKeys {
@@ -252,6 +252,52 @@ export function fetchBlobEvent(relays: readonly string[], keys: BlobReadKeys, op
 /** The event's own seven fields and nothing a relay put beside them. */
 function bareEvent({ id, pubkey, created_at, kind, tags, content, sig }: NostrEvent): NostrEvent {
   return { id, pubkey, created_at, kind, tags, content, sig };
+}
+
+/**
+ * Reads one gift wrap by its id (a server that tells its recipient something arrived, apps/notify):
+ * asks every relay at once and settles with the first copy whose id and signature verify
+ * (`verifiedWrap`) and whose `p` tag names `to`, or with undefined once every relay has answered
+ * without one or `timeoutMs` (default 4 000) has passed. A relay's copy is all that counts: the
+ * caller's word that a wrap was sent is not.
+ */
+export function fetchWrap(relays: readonly string[], id: string, to: string, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<NostrEvent | undefined> {
+  const WS = options.WebSocket ?? globalThis.WebSocket;
+  const timeoutMs = options.timeoutMs ?? 4000;
+  const recipient = bare(to, "recipient").toLowerCase();
+  const filter = { ids: [id.toLowerCase()], kinds: [GIFT_WRAP_KIND], limit: 1 };
+  const signal = { stopped: false, stops: [] as (() => void)[] };
+  return new Promise((resolve) => {
+    let left = new Set(relays).size;
+    let settled = false;
+    const settle = (wrap: NostrEvent | undefined) => {
+      if (settled) return;
+      settled = true;
+      signal.stopped = true;
+      for (const stop of signal.stops.splice(0)) stop();
+      resolve(wrap);
+    };
+    if (left === 0) return settle(undefined);
+    for (const url of new Set(relays)) {
+      void readFrom(
+        WS,
+        url,
+        filter,
+        timeoutMs,
+        (raw) => {
+          const wrap = verifiedWrap(raw);
+          if (!wrap || wrap.id !== id.toLowerCase()) return false;
+          if (!wrap.tags.some((tag) => tag[0] === "p" && tag[1]?.toLowerCase() === recipient)) return false;
+          settle(wrap);
+          return true;
+        },
+        signal,
+      ).then(() => {
+        left -= 1;
+        if (left === 0) settle(undefined);
+      });
+    }
+  });
 }
 
 /** Publishes one event to one relay and reports its OK, within `timeoutMs`. */
