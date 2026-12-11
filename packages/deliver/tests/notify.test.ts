@@ -6,7 +6,7 @@ import { HTTP_AUTH_KIND, checkWatch, signedWatch, thanksMaterial, type Hex } fro
 
 const URL_ = "https://ahand.test/api/notify/watch";
 const NOW = 1_800_000_000;
-const TO = { url: "https://api.farcaster.xyz/v1/frame-notifications", token: "t" };
+const TO = { via: "farcaster" as const, url: "https://api.farcaster.xyz/v1/frame-notifications", token: "t" };
 const THANKS = { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "12", signer: "0x1111111111111111111111111111111111111111", dataHash: `0x${"AB".repeat(32)}` };
 
 describe("a watch", () => {
@@ -27,6 +27,12 @@ describe("a watch", () => {
     expect(await checkWatch(raiser, URL_, NOW)).toEqual({ ok: false, why: "only a giver waits for a thanks" });
     const partial = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "giver", thanks: { ...THANKS, dataHash: "0x12" } }, NOW);
     expect(await checkWatch(partial, URL_, NOW)).toEqual({ ok: false, why: "the thanks names no dataHash" });
+  });
+
+  it("names the way it travels, and only a known one", async () => {
+    const secret = `0x${bytesToHex(generateSecretKey())}` as Hex;
+    const other = await signedWatch(URL_, secret, { to: { ...TO, via: "pigeon" } as never, lang: "en", role: "raiser" }, NOW);
+    expect(await checkWatch(other, URL_, NOW)).toEqual({ ok: false, why: "an unknown way to be told" });
   });
 
   it("files a thanks under one spelling of the Give", () => {

@@ -28,7 +28,7 @@ const keyPair = () => {
 const post = (path: string, body: unknown) => new Request(`${SITE}${API}/${path}`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
 
 async function watchBody(secret: Hex, token: string, extra: Partial<Parameters<typeof signedWatch>[2]> = {}, url = `${SITE}${API}/watch`, now = NOW) {
-  return signedWatch(url, secret, { to: { url: CLIENT, token }, lang: "en", role: "raiser", ...extra }, now);
+  return signedWatch(url, secret, { to: { via: "farcaster", url: CLIENT, token }, lang: "en", role: "raiser", ...extra }, now);
 }
 
 describe("store", () => {
@@ -250,7 +250,7 @@ describe("the server", () => {
     expect((await handle(post("watch", await watchBody(inbox.secret, "tok", {}, undefined, NOW - 600)))).status).toBe(401);
     const tampered = { ...good, watch: good.watch.replace('"tok"', '"tok2"') };
     expect(await (await handle(post("watch", tampered))).json()).toMatchObject({ why: "signed for another watch" });
-    const foreign = await signedWatch(`${SITE}${API}/watch`, inbox.secret, { to: { url: "https://evil.example/n", token: "t" }, lang: "en", role: "raiser" }, NOW);
+    const foreign = await signedWatch(`${SITE}${API}/watch`, inbox.secret, { to: { via: "farcaster", url: "https://evil.example/n", token: "t" }, lang: "en", role: "raiser" }, NOW);
     expect((await handle(post("watch", foreign))).status).toBe(400);
     expect((await handle(post("watch", good))).status).toBe(200);
   });

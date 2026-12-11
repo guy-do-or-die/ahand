@@ -55,7 +55,7 @@ export function notifier(ports: NotifyPorts) {
     if (!to || sent.has(`${key}:${to.token}`)) return;
     sent.add(`${key}:${to.token}`);
     try {
-      const body = await signedWatch(`${ports.origin()}/api/notify/watch`, want.secret, { to, lang: ports.lang() || "en", role: want.role, ...(want.thanks ? { thanks: want.thanks } : {}) }, Math.floor(ports.now() / 1000));
+      const body = await signedWatch(`${ports.origin()}/api/notify/watch`, want.secret, { to: { via: "farcaster", url: to.url, token: to.token }, lang: ports.lang() || "en", role: want.role, ...(want.thanks ? { thanks: want.thanks } : {}) }, Math.floor(ports.now() / 1000));
       if (!(await ports.post("/api/notify/watch", body))) sent.delete(`${key}:${to.token}`);
     } catch {
       sent.delete(`${key}:${to.token}`);

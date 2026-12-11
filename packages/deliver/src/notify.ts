@@ -2,8 +2,8 @@
  * Asking a notify server (apps/notify) to tell someone when a gift wrap reaches a key: the request
  * both sides build and check, so the page and the server cannot drift apart.
  *
- * A watch names the key it is for, where the notification goes (a Farcaster client's URL and
- * token, which the client gives the page), the language, and whether the key is a Hand's inbox
+ * A watch names the key it is for, where the notification goes (`to`, by the way it travels: a
+ * Farcaster client's URL and token, which the client gives the page), the language, and whether the key is a Hand's inbox
  * (its raiser) or a Give's chat key (its giver). A giver's watch may also name the Give itself,
  * so a thanks for it can be told too. It is signed by that very key, as a NIP-98 HTTP auth event
  * (kind 27235: the URL, the method and the SHA-256 of the watch as sent), so only whoever reads
@@ -29,11 +29,18 @@ export interface ThanksWatch {
   dataHash: string;
 }
 
+/**
+ * Where a notification goes, by the way it travels. Today one way: a Farcaster client's URL and
+ * token for one person. The field `via` names it, so another way (a browser's Web Push
+ * subscription, a UnifiedPush endpoint) is one more kind here, not another request.
+ */
+export type NotifyTo = { via: "farcaster"; url: string; token: string };
+
 export interface Watch {
   v: 1;
   /** The watched key's public half, 64 hex characters. */
   key: string;
-  to: { url: string; token: string };
+  to: NotifyTo;
   lang: string;
   role: NotifyRole;
   thanks?: ThanksWatch;
@@ -100,7 +107,9 @@ export async function checkWatch(body: unknown, url: string, now = Math.floor(Da
 function watchProblem(watch: Watch): string | undefined {
   if (!watch || typeof watch !== "object" || watch.v !== 1) return "an unknown watch version";
   if (typeof watch.key !== "string" || !HEX64.test(watch.key)) return "the key is not 32 bytes of hex";
-  if (!watch.to || typeof watch.to !== "object" || typeof watch.to.url !== "string" || typeof watch.to.token !== "string") return "no notification details";
+  if (!watch.to || typeof watch.to !== "object") return "no notification details";
+  if (watch.to.via !== "farcaster") return "an unknown way to be told";
+  if (typeof watch.to.url !== "string" || typeof watch.to.token !== "string") return "no notification details";
   if (typeof watch.lang !== "string" || watch.lang.length > 16) return "no language";
   if (watch.role !== "raiser" && watch.role !== "giver") return "an unknown role";
   if (watch.thanks !== undefined) {

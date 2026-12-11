@@ -128,7 +128,7 @@ describe("asking to be told, inside a Farcaster client", () => {
     await notify.watchKey("raiser", inbox);
     await notify.watchKey("raiser", inbox);
     expect(posted.map((p) => p.path)).toEqual(["/api/notify/watch"]);
-    expect(await checkWatch(posted[0]!.body, `${SITE}/api/notify/watch`)).toMatchObject({ ok: true, watch: { key: publicKeyOf(inbox).slice(2).toLowerCase(), to: DETAILS, role: "raiser", lang: "ru" } });
+    expect(await checkWatch(posted[0]!.body, `${SITE}/api/notify/watch`)).toMatchObject({ ok: true, watch: { key: publicKeyOf(inbox).slice(2).toLowerCase(), to: { via: "farcaster", ...DETAILS }, role: "raiser", lang: "ru" } });
   });
 
   test("without details nothing goes; once the client turns notifications on, what was asked for goes", async () => {

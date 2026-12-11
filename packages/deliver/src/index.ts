@@ -26,5 +26,5 @@ export { openOutbox } from "./outbox.ts";
 export type { NostrEvent } from "nostr-tools/pure";
 export type { BlobReadKeys, BlobWriteKeys, ShortRelayOptions, Stored, Tended } from "./short.ts";
 export { BLOB_LIFETIME, MAX_BLOB_TEXT, blobFilter, blobUntil, fetchBlob, fetchBlobEvent, fetchWrap, newBlobAuthor, openBlob, sealBlob, storeBlobs, tendBlobs } from "./short.ts";
-export type { NotifyRole, ThanksWatch, Watch, WatchRequest } from "./notify.ts";
+export type { NotifyRole, ThanksWatch, Watch, WatchRequest, NotifyTo } from "./notify.ts";
 export { HTTP_AUTH_KIND, HTTP_AUTH_WINDOW, checkWatch, signedWatch, thanksMaterial, watchKeyOf } from "./notify.ts";
