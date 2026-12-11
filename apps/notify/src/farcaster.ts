@@ -1,0 +1,116 @@
+/**
+ * Farcaster's side of a notification (miniapps.farcaster.xyz/docs/specification, "Notifications"):
+ * a client that has the mini app added gives it `notificationDetails`, a URL and a token for one
+ * person in that client; a POST of `{notificationId, title, body, targetUrl, tokens}` to that URL
+ * shows the notification, and opening it opens `targetUrl` in the app. The client answers which
+ * tokens it took, which are gone for good and which were over the limit (one per 30 s and 100 a day
+ * per token). It drops a second notification with the same id for the same person within a day.
+ *
+ * The server takes the details from the page itself (the client puts them into the mini app's
+ * context), never from the webhook, so it never learns a person's fid. The URL is the client's and
+ * is posted to from here, so only hosts the configuration names are taken (`NOTIFY_HOSTS`).
+ */
+
+/** Hosts whose notification URL the server posts to. Farcaster's own client; others when known. */
+export const NOTIFY_HOSTS = ["api.farcaster.xyz"] as const;
+
+export const LIMITS = { notificationId: 128, title: 32, body: 128, targetUrl: 1024, tokens: 100, token: 256, url: 1024 } as const;
+
+export interface Details {
+  url: string;
+  token: string;
+}
+
+export interface Note {
+  /** With the person's fid, the client's key for dropping a repeat within a day. */
+  id: string;
+  title: string;
+  body: string;
+  /** On the mini app's own domain, exactly: another host invalidates the token. */
+  targetUrl: string;
+}
+
+export interface Sent {
+  successful: string[];
+  /** Never to be used again. */
+  invalid: string[];
+  rateLimited: string[];
+  /** The request itself failed (network, an answer that is not the protocol's): the tokens stay. */
+  failed?: string;
+}
+
+/** The details as the page sent them, when they are well-formed and the URL's host is one of `hosts`. */
+export function checkDetails(value: unknown, hosts: readonly string[] = NOTIFY_HOSTS): Details | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { url, token } = value as Record<string, unknown>;
+  if (typeof url !== "string" || typeof token !== "string") return undefined;
+  if (url.length > LIMITS.url || token.length === 0 || token.length > LIMITS.token || !/^[\x21-\x7e]+$/.test(token)) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || !hosts.includes(parsed.hostname)) return undefined;
+  return { url: parsed.href, token };
+}
+
+const cut = (value: string, max: number) => (value.length <= max ? value : `${value.slice(0, max - 1)}…`);
+
+/** Posts one notification to one client URL for up to 100 tokens. */
+export async function sendNote(details: { url: string; tokens: string[] }, note: Note, fetchFn: typeof fetch = fetch, timeoutMs = 5000): Promise<Sent> {
+  const tokens = details.tokens.slice(0, LIMITS.tokens);
+  const body = {
+    notificationId: note.id.slice(0, LIMITS.notificationId),
+    title: cut(note.title, LIMITS.title),
+    body: cut(note.body, LIMITS.body),
+    targetUrl: note.targetUrl,
+    tokens,
+  };
+  if (body.targetUrl.length > LIMITS.targetUrl) throw new Error("notify: targetUrl is too long");
+  try {
+    const answer = await fetchFn(details.url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const parsed = (await answer.json().catch(() => undefined)) as { result?: Record<string, unknown> } | Record<string, unknown> | undefined;
+    // The spec writes the three lists at the top; Farcaster's own schema wraps them in `result`.
+    const result = (parsed && typeof parsed === "object" && "result" in parsed && parsed.result && typeof parsed.result === "object" ? parsed.result : parsed) as Record<string, unknown> | undefined;
+    const list = (key: string) => (Array.isArray(result?.[key]) ? (result[key] as unknown[]).filter((x): x is string => typeof x === "string" && tokens.includes(x)) : undefined);
+    const successful = list("successfulTokens");
+    const invalid = list("invalidTokens");
+    const rateLimited = list("rateLimitedTokens");
+    if (!answer.ok || !successful || !invalid || !rateLimited) return { successful: [], invalid: [], rateLimited: [], failed: `answer ${answer.status}` };
+    // A token the client turned down for its domain or target is gone for good as well.
+    const failedTokens = Array.isArray(result?.failedTokens) ? (result.failedTokens as { token?: unknown; reason?: unknown }[]) : [];
+    for (const failed of failedTokens) {
+      if (typeof failed?.token === "string" && tokens.includes(failed.token) && failed.reason !== "unknown" && !invalid.includes(failed.token)) invalid.push(failed.token);
+    }
+    return { successful, invalid, rateLimited };
+  } catch (error) {
+    return { successful: [], invalid: [], rateLimited: [], failed: error instanceof Error ? error.name : "error" };
+  }
+}
+
+/** The events a client posts to the manifest's `webhookUrl`, by name. */
+export const WEBHOOK_EVENTS = ["miniapp_added", "miniapp_removed", "notifications_enabled", "notifications_disabled"] as const;
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+
+/**
+ * The name of a webhook event (a JSON Farcaster Signature: `{header, payload, signature}`, each
+ * base64url, the payload the event's JSON), or undefined for anything else. Nothing of it is kept,
+ * so its signature is not checked: whoever sends a forged one changes nothing.
+ */
+export function webhookEventOf(value: unknown): WebhookEvent | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { header, payload, signature } = value as Record<string, unknown>;
+  if (typeof header !== "string" || typeof payload !== "string" || typeof signature !== "string") return undefined;
+  try {
+    const event = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { event?: unknown };
+    return WEBHOOK_EVENTS.find((name) => name === event.event);
+  } catch {
+    return undefined;
+  }
+}

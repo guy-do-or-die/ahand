@@ -13,6 +13,7 @@
     "infra/relay",
     "infra/stand",
     "apps/view",
+    "apps/notify",
     "apps/web",
     "tools"
   ],
@@ -30,6 +31,7 @@
     "test:card": "bun run --cwd packages/card test",
     "test:relay": "bun run --cwd infra/relay test",
     "test:view": "bun run --cwd apps/view test",
+    "test:notify": "bun run --cwd apps/notify test",
     "test:web": "bun run --cwd apps/web test",
     "test:stand": "bun run --cwd infra/stand test",
     "test:tools": "bun run --cwd tools test",

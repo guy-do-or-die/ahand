@@ -89,6 +89,7 @@ The tests that start their own chains, relays or servers read these variables fo
 | `SDK_TEST_PORT_BASE` | `packages/sdk` (B to B + 3) | 15051, 15052, 16201, 16202 |
 | `DELIVER_TEST_PORTS` | `packages/deliver` | 15120-15149 |
 | `RELAY_TEST_PORTS` | `infra/relay` | 15100-15119 |
+| `NOTIFY_TEST_PORTS` | `apps/notify` (a relay and a stand-in for a Farcaster client) | 15150-15159 |
 | `HAND_TEST_PORT_BASE` | `apps/web` chain, wallet and outbox tests (B to B + 4) | 16110, 16111, 16112, 25051, 19060 |
 | `RAISE_TEST_PORT` | `apps/web` raise flow | a free port |
 | `VERCEL_TEST_PORT` | `apps/web/tests/vercel.test.ts` | a free port |

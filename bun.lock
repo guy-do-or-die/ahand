@@ -18,6 +18,20 @@
         "xstate": "5.33.4",
       },
     },
+    "apps/notify": {
+      "name": "@ahand/notify",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ahand/abi": "workspace:*",
+        "@ahand/deliver": "workspace:*",
+        "nostr-tools": "2.26.1",
+        "viem": "2.58.4",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "5.9.3",
+      },
+    },
     "apps/view": {
       "name": "@ahand/view",
       "version": "0.1.0",
@@ -181,6 +195,8 @@
     "@ahand/card": ["@ahand/card@workspace:packages/card"],
 
     "@ahand/deliver": ["@ahand/deliver@workspace:packages/deliver"],
+
+    "@ahand/notify": ["@ahand/notify@workspace:apps/notify"],
 
     "@ahand/relay": ["@ahand/relay@workspace:infra/relay"],
 
