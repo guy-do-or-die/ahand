@@ -12,6 +12,11 @@ describe("the build record a set is made from", () => {
     expect(record).toEqual({ hash: B, files: [file("index.html"), file("assets/app-1.js")] });
   });
 
+  test("a file under .well-known is kept with the rest: the site's Farcaster manifest is one", () => {
+    const record = readRecord({ hash: B, files: [file(".well-known/farcaster.json"), file("index.html")] });
+    expect(record).toEqual({ hash: B, files: [file(".well-known/farcaster.json"), file("index.html")] });
+  });
+
   test("nothing to keep without a page, a hash or a list", () => {
     expect(readRecord({ hash: B, files: [file("assets/app-1.js")] })).toBeUndefined();
     expect(readRecord({ hash: "b", files: [file("index.html")] })).toBeUndefined();
@@ -21,7 +26,7 @@ describe("the build record a set is made from", () => {
   });
 
   test("a path that could leave the build's folder, or a hash that is not one, refuses the whole record", () => {
-    for (const path of ["../index.html", "/index.html", "assets//a.js", "assets/../a.js", "a b.js", "assets/.hidden", "", "https://other.example/a.js", "a.js?x=1"]) {
+    for (const path of ["../index.html", "/index.html", "assets//a.js", "assets/../a.js", "a b.js", "assets/.hidden", ".hidden/a.js", ".well-known", "a/.well-known/x.json", ".well-known/../index.html", ".well-known/.x", "", "https://other.example/a.js", "a.js?x=1"]) {
       expect(readRecord({ hash: B, files: [file("index.html"), file(path)] })).toBeUndefined();
     }
     expect(readRecord({ hash: B, files: [file("index.html"), file("a.js", "A".repeat(64))] })).toBeUndefined();

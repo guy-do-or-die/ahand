@@ -36,8 +36,12 @@ export interface KeptMark {
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
-/** A file of a build: no leading slash, no empty, `.` or `..` part, nothing a URL would rewrite. */
-const FILE_PATH = /^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/;
+/**
+ * A file of a build: no leading slash, no empty, `.` or `..` part, nothing a URL would rewrite. The
+ * one part that may start with a dot is a first `.well-known` (RFC 8615): the site serves its
+ * Farcaster manifest there, and a record that names it is still the build to keep.
+ */
+const FILE_PATH = /^(\.well-known\/)?[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/;
 
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
