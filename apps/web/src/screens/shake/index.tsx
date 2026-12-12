@@ -18,6 +18,7 @@ import { failureOf, marginMax, makeShake, shareOf, KEEP_STEP, type Failure, type
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
+import { seenAs } from "./seen";
 import { handKey, put, type Mode } from "../../store/db";
 
 /**
@@ -365,15 +366,6 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
  * The new link: the copy row, Share, a QR on request, and what the written link says, read back
  * from its own bytes and marked "checked here".
  */
-/**
- * What a chat can read of a link, as the raise screen names it: a bare link shows nothing of the
- * Hand, a described one its title, and its details too when they travel in the open with it.
- */
-function seenAs(opened: OpenedAddress): Mode {
-  if (opened.seen.shape !== "described") return "hidden";
-  return opened.publicPart.texts.length > 1 ? "public" : "unlisted";
-}
-
 function MadeView({ made, decimals, reward, publicShare = true, message }: { made: Made; decimals: number; reward: bigint; publicShare?: boolean; message?: ReactNode }) {
   const lang = useLang();
   const { readBack } = made;
