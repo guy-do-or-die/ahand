@@ -167,8 +167,10 @@ function FailureBand({ failure, said }: { failure: Failure; said?: string }) {
   } else if (failure.kind === "unknown") {
     what = t("common.send.unknown");
     kept = "";
-  } else if (failure.kind === "offline") what = t("waiting.offline");
-  else if (failure.kind === "short-gas") {
+  } else if (failure.kind === "offline") {
+    what = t("waiting.offline");
+    kept = "";
+  } else if (failure.kind === "short-gas") {
     what = t("common.error.shortGas", { extra: costMoney(failure.gas, 6, currentLang()) });
     kept = "";
   } else if (failure.kind === "short-eth") {

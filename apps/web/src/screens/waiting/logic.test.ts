@@ -107,6 +107,7 @@ describe("what a failed withdraw means", () => {
     expect(failureOf({ reason: "offline" })).toEqual({ kind: "offline" });
     expect(failureOf({ reason: "needs-wallet" })).toEqual({ kind: "needs-wallet" });
     expect(failureOf({ reason: "stopped" })).toEqual({ kind: "unknown" });
+    expect(failureOf({ reason: "error", message: "the account gave no signature" })).toEqual({ kind: "failed" });
   });
 });
 

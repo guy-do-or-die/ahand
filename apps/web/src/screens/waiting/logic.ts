@@ -99,12 +99,13 @@ export function knownHands(stores: readonly (readonly StoredHand[])[], chainId: 
  *    freeze): the money stays waiting, nothing was lost.
  *  - "core": Core said no, with its own reason (`id` is the sentence's key in i18n/common).
  *  - "rejected", "offline", "needs-wallet", "cannot-send": the usual ways a send does not start.
+ *  - "failed": it did not go through, and that is known.
  *  - "unknown": anything else; nothing was sent or, if it was, it reverted and nothing moved.
  */
 export type Failure =
   | { kind: "token" }
   | { kind: "core"; id: string; refusal: CoreRefusal }
-  | { kind: "rejected" | "offline" | "needs-wallet" | "cannot-send" | "unknown" | "dropped" | "wrong-network" }
+  | { kind: "rejected" | "offline" | "needs-wallet" | "cannot-send" | "failed" | "unknown" | "dropped" | "wrong-network" }
   /** Gas paid in USDC, and too little of it beside the cost: `gas` more is needed (USDC units). */
   | { kind: "short-gas"; gas: bigint }
   /** Gas paid in ETH, and `eth` (wei) more is needed for the cost. */
@@ -145,6 +146,9 @@ export function failureOf(result: FailedSend): Failure {
     case "wrong-network":
     case "unknown":
       return { kind: result.reason };
+    case "error":
+      // It has ended and nothing is being looked for, so the screen never says that it is.
+      return { kind: "failed" };
     default:
       return { kind: "unknown" };
   }
