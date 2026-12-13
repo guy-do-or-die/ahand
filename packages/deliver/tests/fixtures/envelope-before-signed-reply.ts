@@ -1,5 +1,5 @@
 /**
- * The envelope reader as it stood before the receipt was added, kept unchanged so the tests can
+ * The envelope reader as it stood before the signed reply was added, kept unchanged so the tests can
  * show what a reader built then does with a note that carries one.
  */
 /**
