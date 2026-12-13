@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { EIP1193Provider } from "viem";
 
-import { placeNow, watchPlace } from "./router";
+import { placeNow } from "./router";
 
 /**
  * aHand as a Farcaster mini app (miniapps.farcaster.xyz). A Farcaster client opens the app's page
@@ -15,7 +15,7 @@ import { placeNow, watchPlace } from "./router";
  *     pays gas in ETH: the client's account has no paymaster, and its batches run one call after another;
  *   - the link the page was opened for, when a cast's card opened it (`launchedLink`);
  *   - casting a link from the client's own composer (`castLink`), which "Share" does inside a client;
- *   - the client's own back button (`miniAppBack`), which a client's frame has in place of a browser's.
+ *   - a phone's own Back (`miniAppBack`), which a phone app hands over when asked.
  *
  * Nothing of the SDK loads on a page that is neither framed nor in a phone app's webview: `framed`
  * says no at once, and the SDK, which adds its own listeners to the window, is imported only behind it.
@@ -124,37 +124,69 @@ export async function miniAppReady(): Promise<void> {
   await sdk.actions.ready().catch(() => undefined);
 }
 
+/** How long a page that asked for Back has to live to show that the client does not load it again for that. */
+const BACK_SETTLED_MS = 6_000;
+/** How many loads in a row may ask without living that long: a client's one reload, not its loop. */
+const BACK_LOADS = 2;
+/** How many openings of the app a client that loops is left alone for. */
+const BACK_REST = 20;
+
 /**
- * Inside a client there is no browser's Back: the client draws its own button over the frame when
- * the app asks for it. It stands while there is a step to go back to in this app and takes the tab
- * one entry back, as a browser's Back does; every screen's history is the app's own (router.ts,
- * tab-kept.ts), so Back from a form finds the Hand, and from what a form made finds that again.
- * Whether there is a step back: the Navigation API's own answer where the webview has it, else
- * whether the tab has left the address it stood on once the cast's link was taken in.
+ * Whether the client may be asked for its Back on this load. "ahand-client-back" counts the loads in
+ * a row that asked and did not live long; below zero it counts the openings left alone after a loop.
+ * No storage to count in: no.
+ */
+function mayAskBack(): boolean {
+  try {
+    const loads = Number(localStorage.getItem("ahand-client-back") ?? 0);
+    const may = loads >= 0 && loads < BACK_LOADS;
+    localStorage.setItem("ahand-client-back", String(loads >= BACK_LOADS ? -BACK_REST : loads + 1));
+    if (may) setTimeout(() => localStorage.removeItem("ahand-client-back"), BACK_SETTLED_MS);
+    return may;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One step back, as a phone's Back goes: the sheet on top closes, else the tab goes one entry back
+ * (every screen's history is the app's own: router.ts, tab-kept.ts), else there is nothing behind
+ * the screen and `leave` runs.
+ */
+export function stepBack(canGoBack: boolean, leave: () => void): void {
+  const sheet = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
+  // The sheet hears what Escape says to it (ui/Sheet.tsx).
+  if (sheet) sheet.dispatchEvent(new Event("cancel", { cancelable: true }));
+  else if (canGoBack) window.history.back();
+  else leave();
+}
+
+/**
+ * A phone's own Back, its button or its swipe, inside a Farcaster phone app: without this it closes
+ * the whole mini app from any screen. The client hands it over only while the app has asked for it
+ * (`sdk.back.show`). Farcaster's Android app was seen to load the mini app anew, splash and all, the
+ * first time that was asked in the middle of use (2026-12-09), so it is asked once, before the splash
+ * lifts, and never taken back: from the first screen Android's Back closes the app, as it does
+ * without us. A client that loads the app over and over for it is left alone for its next openings. In the web
+ * client's frame the browser's own Back walks the app's history, and nothing is asked.
  */
 export async function miniAppBack(): Promise<void> {
-  const sdk = await miniApp();
-  if (!sdk) return;
+  const sdk = await miniAppAtLast();
+  if (!sdk || inFrame()) return;
   try {
-    const can = await sdk.getCapabilities();
-    if (!can.includes("back")) return;
+    if (!(await sdk.getCapabilities()).includes("back") || !mayAskBack()) return;
+    const at = (p = placeNow()) => p.path + p.search;
+    const start = at();
+    const navigation = (window as { navigation?: { canGoBack?: unknown } }).navigation;
+    // Whether there is a step back: the Navigation API's answer where the webview has it, else
+    // whether the tab has left the address it opened at.
+    const canGoBack = () => (typeof navigation?.canGoBack === "boolean" ? navigation.canGoBack : at() !== start);
+    const android = /Android/i.test(navigator.userAgent);
+    sdk.back.onback = () => stepBack(canGoBack(), () => void (android ? sdk.actions.close().catch(() => undefined) : undefined));
+    await sdk.back.show();
   } catch {
-    return;
+    // The client has no Back to give: its own closes the app, as before.
   }
-  const at = (p = placeNow()) => p.path + p.search;
-  const start = at();
-  const navigation = (window as { navigation?: { canGoBack?: unknown } }).navigation;
-  const canGoBack = () => (typeof navigation?.canGoBack === "boolean" ? navigation.canGoBack : at() !== start);
-  sdk.back.onback = () => window.history.back();
-  let shown: boolean | undefined;
-  const sync = () => {
-    const show = canGoBack();
-    if (show === shown) return;
-    shown = show;
-    void (show ? sdk.back.show() : sdk.back.hide()).catch(() => undefined);
-  };
-  watchPlace(sync);
-  sync();
 }
 
 /** The client's own account as an EIP-1193 provider, or undefined outside a client or where it offers none. */

@@ -8,7 +8,7 @@ import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
 import { intakeLink, startIntake } from "./link-intake";
-import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppReady } from "./miniapp";
+import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppBack, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
@@ -66,6 +66,8 @@ async function boot(): Promise<void> {
 const MINIAPP_WAIT_MS = 4_000;
 /** The same in Farcaster's web client for Privy to let back in who logged in by email: its code loads first. */
 const PRIVY_WAIT_MS = 10_000;
+/** How long the splash waits for a phone app to hand its Back over. */
+const BACK_WAIT_MS = 700;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -79,11 +81,10 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  */
 async function joinMiniApp(): Promise<void> {
   if (!(await miniAppAtLast())) return;
-  void miniAppReady();
+  // Back is asked for under the splash, which a client that loads the app again for it then hides.
+  void Promise.race([miniAppBack(), pause(BACK_WAIT_MS)]).then(miniAppReady);
   const link = await launchedLink();
   if (link) intakeLink(link);
-  // The client's own Back (miniapp.ts `miniAppBack`) is not asked for: Farcaster's Android app
-  // reloaded the whole mini app, splash and all, the first time the app showed it (2026-12-09).
   if (!clientMayEnter()) return;
   // Until this ends the frame draws no "Log in": the person is being let in. A client may first ask
   // the person which account its mini apps use (Farcaster's web client does, once) and never answer

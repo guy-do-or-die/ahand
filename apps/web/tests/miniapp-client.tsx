@@ -1,7 +1,7 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { ACCOUNT, behave, client, configured, open, pageMade, place, wait } from "./farcaster-client";
+import { ACCOUNT, behave, client, configured, open, pageMade, place, pressBack, wait } from "./farcaster-client";
 
 /**
  * aHand with a Farcaster client around it (src/miniapp.ts, src/wallet): the mini app SDK itself,
@@ -74,6 +74,85 @@ describe("a client that does not answer at once", () => {
     expect(await app.miniApp()).toBeDefined();
     expect(await rejoinMiniApp()).toBe(ACCOUNT);
   }, 20_000);
+});
+
+describe("a phone's own Back", () => {
+  const can = ["wallet.getEthereumProvider", "back"];
+  const phone = (agent: string) => Object.defineProperty(navigator, "userAgent", { value: agent, configurable: true });
+  const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel) Chrome/140 Mobile";
+  let back = 0;
+  const went = () => ((back = 0), (window.history.back = () => void back++));
+  const history = { canGoBack: false };
+
+  test("is asked for once, closes the sheet on top, then goes a step back, and from the first screen closes the app on Android alone", async () => {
+    for (const [agent, closes] of [[ANDROID, ["close"]], ["Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)", []]] as const) {
+      localStorage.clear();
+      phone(agent);
+      behave({ can });
+      place("webview");
+      went();
+      Object.defineProperty(window, "navigation", { value: history, configurable: true });
+      const app = await opened();
+      await app.miniAppBack();
+      expect(client.told).toEqual(["back true"]);
+
+      history.canGoBack = true;
+      const sheet = document.body.appendChild(document.createElement("dialog"));
+      sheet.setAttribute("open", "");
+      let closed = 0;
+      sheet.addEventListener("cancel", () => (closed++, sheet.remove()));
+      pressBack();
+      expect([closed, back]).toEqual([1, 0]);
+      pressBack();
+      expect([closed, back]).toEqual([1, 1]);
+
+      history.canGoBack = false;
+      pressBack();
+      await wait(10);
+      expect(back).toBe(1);
+      expect(client.told).toEqual(["back true", ...closes]);
+      // This copy of the module stays in the process: its Back goes with it.
+      (await import("@farcaster/miniapp-sdk")).sdk.back.onback = null;
+    }
+  });
+
+  test("a client that loads the app again and again for it is asked twice and then left alone, and its splash lifts all the same; one that let the page live is asked every time", async () => {
+    phone(ANDROID);
+    place("webview");
+    const real = globalThis.setTimeout;
+    let settle: (() => void) | undefined;
+    globalThis.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === 6_000 ? ((settle = run), 0) : real(run, ms, ...(rest as [])))) as typeof setTimeout;
+    const load = async (lives: boolean) => {
+      behave({ can });
+      const app = await opened();
+      await app.miniAppBack();
+      await app.miniAppReady();
+      if (lives) settle?.();
+      settle = undefined;
+      return client.told.length;
+    };
+    try {
+      localStorage.clear();
+      // The client's one reload, and then a page that lives: asked again at each opening.
+      for (const lives of [false, true, false, true, true]) expect(await load(lives)).toBe(2);
+      localStorage.clear();
+      const asked: number[] = [];
+      for (let n = 0; n < 24; n++) asked.push(await load(false));
+      expect(asked).toEqual([2, 2, ...Array(21).fill(1), 2]);
+    } finally {
+      globalThis.setTimeout = real;
+    }
+  });
+
+  test("is not asked of the web client, nor of a phone app that has none", async () => {
+    for (const [where, says] of [["frame", can], ["webview", ["wallet.getEthereumProvider"]]] as const) {
+      localStorage.clear();
+      behave({ can: [...says] });
+      place(where);
+      await (await opened()).miniAppBack();
+      expect(client.told).toEqual([]);
+    }
+  });
 });
 
 describe("logging in with the client's account", () => {

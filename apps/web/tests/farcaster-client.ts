@@ -37,11 +37,13 @@ interface Behaviour {
   answersIn: number;
   /** The wallet: an answer to each request, or a promise of one that may never come. */
   wallet: (method: string) => unknown;
+  /** What it says it can do. */
+  can: string[];
 }
 
 /** The client: how it behaves now, and what it was asked. */
-export const client = { hears: () => true, answersIn: 0, wallet: () => null, contexts: 0, ready: 0 } as Behaviour & { contexts: number; ready: number };
-export const behave = (now: Partial<Behaviour>) => Object.assign(client, { hears: () => true, answersIn: 0, wallet: () => null, contexts: 0, ready: 0 }, now);
+export const client = { hears: () => true, answersIn: 0, wallet: () => null, can: ["wallet.getEthereumProvider"], contexts: 0, ready: 0, told: [] } as Behaviour & { contexts: number; ready: number; /** What it was told, in order. */ told: string[] };
+export const behave = (now: Partial<Behaviour>) => Object.assign(client, { hears: () => true, answersIn: 0, wallet: () => null, can: ["wallet.getEthereumProvider"], contexts: 0, ready: 0, told: [] }, now);
 
 async function take(message: Message): Promise<void> {
   const asked = message.path.join(".");
@@ -51,8 +53,12 @@ async function take(message: Message): Promise<void> {
   if (asked === "context") {
     await wait(client.answersIn);
     value = { client: { clientFid: 9152, added: false }, user: { fid: 1 } };
-  } else if (asked === "ready") client.ready++;
-  else if (asked === "getCapabilities") value = ["wallet.getEthereumProvider"];
+  } else if (asked === "ready") {
+    client.ready++;
+    client.told.push("ready");
+  } else if (asked === "updateBackState") client.told.push(`back ${(message.argumentList![0]!.value as { visible: boolean }).visible}`);
+  else if (asked === "close") client.told.push("close");
+  else if (asked === "getCapabilities") value = client.can;
   else if (asked === "ethProviderRequestV2") {
     const request = message.argumentList![0]!.value as { id: number; method: string };
     const answer = await Promise.resolve(client.wallet(request.method)).then(
@@ -84,6 +90,11 @@ export function place(where: "frame" | "webview" | "none"): void {
 /** What the client's wallet says by itself (its provider's events), as the web client sends it on. */
 export function announce(event: string, params: unknown[]): void {
   window.dispatchEvent(new MessageEvent("message", { data: { type: "frameEthProviderEvent", event, params } }));
+}
+
+/** The phone's own Back, pressed while the client hands it over. */
+export function pressBack(): void {
+  document.dispatchEvent(new MessageEvent("FarcasterFrameEvent", { data: { event: "back_navigation_triggered" } }));
 }
 
 /** A request the client leaves open until the test answers it. */
