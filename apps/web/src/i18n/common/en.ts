@@ -198,6 +198,8 @@ const en = {
   // ── A send whose fate is not known yet (wallet/send.ts: "unknown", "dropped") ──
   "common.send.unknown": "It isn't known yet whether this went out. Don't press again: this screen is checking and will say when it knows.",
   "common.send.dropped": "It didn't go through: nothing left your account. You can try again.",
+  "common.send.firstStep": "The first step went through, the second did not. Next time only the second is asked.",
+  "common.send.reverted": "The network refused it. Only the cost of trying was spent.",
   "common.send.inFlight": "Already sent from this device and on its way. Nothing is sent a second time.",
   "common.send.stopWaiting": "Stop waiting",
   "common.send.stopWaitingNote": "This only stops the screen from waiting. It sends nothing and cancels nothing: it may still go through, and the next visit checks again.",

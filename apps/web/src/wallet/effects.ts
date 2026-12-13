@@ -18,6 +18,7 @@ import type { Intent, SendEffect } from "./send";
  */
 
 const coreEvent = (name: "Raised" | "Funded" | "Extended" | "Thanked" | "Refunded" | "Withdrawn") => getAbiItem({ abi: CORE_ABI, name }) as AbiEvent;
+const TRANSFER = getAbiItem({ abi: erc20Abi, name: "Transfer" }) as AbiEvent;
 const APPROVAL = getAbiItem({ abi: erc20Abi, name: "Approval" }) as AbiEvent;
 
 type Found = Log<bigint, number, false, AbiEvent, true>;
@@ -42,7 +43,7 @@ type Matches = (log: Found, logs: readonly Found[], client: PublicClient) => boo
  * the send it was last asked about (its block and sender), the block it has read up to with
  * nothing found, less `PROBE_REREAD`, and the next call for the same send starts there. A window that fails leaves the memory at the last window read.
  */
-function probeOf(address: Address, event: AbiEvent, argsFor: (from: Address) => Record<string, unknown> | undefined, matches: Matches = () => true): Probe {
+export function probeOf(address: Address, event: AbiEvent, argsFor: (from: Address) => Record<string, unknown> | undefined, matches: Matches = () => true): Probe {
   let sent: string | undefined;
   let next = 0n;
   return async (client: PublicClient, { fromBlock, from }) => {
@@ -160,6 +161,11 @@ export function thankedProbe(core: Address, handId: bigint): Probe {
 /** A `Tipped` by this account for this Hand on AHandTip: anyone may tip, so the sender is part of the match. */
 export function tippedProbe(tip: Address, handId: bigint): Probe {
   return probeOf(tip, getAbiItem({ abi: TIP_ABI, name: "Tipped" }) as AbiEvent, (from) => ({ handId, tipper: from }));
+}
+
+/** A token's `Transfer` of this amount from this account to this address: money taken out of it. */
+export function transferredProbe(token: Address, to: Address, amount: bigint): Probe {
+  return probeOf(token, TRANSFER, (from) => ({ from, to }), (log) => argsOf(log).value === amount);
 }
 
 /** An `Approval` by this account for this spender: the permission step of a raise or a fund. */

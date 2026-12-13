@@ -5,13 +5,15 @@ import type { Address } from "viem";
 
 import { useChainStatus, useCost } from "../../chain";
 import { config } from "../../config";
-import { currentLang, t } from "../../i18n";
-import { chainName } from "../../i18n/common/chain";
+import { t } from "../../i18n";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Carried, CostLine, costMoney, ethText, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
+import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
 import { ConnectSheet, ownWindow, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { sendFailure } from "../../shell/send-failure";
+import { SendNote } from "../../shell/SendNote";
+import { Go } from "../../ui/Sectioned";
 import { pathFor } from "../waiting/logic";
 import { refundOutcome } from "./refunded";
 
@@ -51,6 +53,20 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
     if (sent.ok || sent.reason !== "stopped") setResult(sent);
   }
 
+  // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
+  const failure = result ? sendFailure(result, { "cannot-send": t("hand.refund.cannot") }) : undefined;
+  const why = failure ? (
+    <ErrorBand what={failure.what} {...(failure.code ? { code: failure.code } : {})} />
+  ) : kept.unknown ? (
+    <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.hand.refundInFlight} value="unknown" />
+  ) : kept.resumed && busy ? (
+    <SendNote lost={false} testId={TID.hand.refundInFlight} value="resumed" />
+  ) : ready && cost.status === "refused" ? (
+    <ErrorBand what={t(messageIdOf(cost.refusal))} code={cost.refusal.name} />
+  ) : ready && cost.status === "offline" ? (
+    <ErrorBand what={t("common.error.offline")} />
+  ) : undefined;
+
   return (
     <div className="flex flex-col gap-4" data-testid={TID.hand.expired}>
       {result?.ok ? (
@@ -73,31 +89,22 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
         </p>
       ) : (
         <>
-          {kept.unknown ? (
-            <p className="ah-note m-0" role="status" data-testid={TID.hand.refundInFlight} data-value="unknown">
-              {t("common.send.unknown")}
-            </p>
-          ) : kept.resumed && busy ? (
-            <p className="ah-note m-0" role="status" data-testid={TID.hand.refundInFlight} data-value="resumed">
-              {t("common.send.inFlight")}
-            </p>
-          ) : null}
           {wallet.status === "connected" && !wallet.canSend ? <p className="ah-label m-0">{t("hand.refund.cannot")}</p> : null}
           {/* One button, named by what it does. With nobody in, its press opens the way in and
               sends nothing; the card above already says that anyone may do this and where the
               reward goes. */}
-          <ActButton hold={wallet.status === "connected"} data-testid={TID.hand.refund} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
-            {t(funded ? "hand.refund.title" : "hand.refund.title.noReward")}
-          </ActButton>
+          <Go pinned={false} said={why}>
+            <ActButton hold={wallet.status === "connected"} data-testid={TID.hand.refund} disabled={busy || (wallet.status === "connected" && !ready)} onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}>
+              {t(funded ? "hand.refund.title" : "hand.refund.title.noReward")}
+            </ActButton>
+          </Go>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
           {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.refund.checking")}</p> : null}
           {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : null}
-          {ready && cost.status === "refused" ? <ErrorBand what={t(messageIdOf(cost.refusal))} code={`CORE · ${cost.refusal.name}`} /> : null}
-          {ready && cost.status === "offline" ? <ErrorBand what={t("common.error.offline")} /> : null}
         </>
       )}
       {/* Over the page while a send pressed here is carried out, in the page once it has ended. */}
-      {tx.state.reached || pressedNow(kept) ? (
+      {(tx.state.reached && tx.state.phase !== "failed") || pressedNow(kept) ? (
         <Carried busy={pressedNow(kept)} label={t(funded ? "hand.refund.working" : "hand.refund.working.noReward")} testId={TID.hand.refundBusy}>
           {ownWindow(wallet) && tx.state.phase === "asking" ? <WindowWhy>{t(funded ? "hand.refund.why" : "hand.refund.why.noReward")}</WindowWhy> : null}
           {tx.state.reached ? (
@@ -109,39 +116,10 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
           ) : null}
         </Carried>
       ) : null}
-      {result && !result.ok ? <ErrorBand what={failureSentence(result)} {...(result.reason === "refused" ? { code: `CORE · ${result.refusal.name}` } : {})} /> : null}
       <Disclose label={t("common.footer.withoutUs")}>
         <span className="ah-meta ah-meta--exact break-all">{castLine(call, { rpc: "$RPC" })}</span>
         <span className="ah-meta ah-meta--exact break-all">{`refund(${handId}) · to ${core} · data ${call.data}`}</span>
       </Disclose>
     </div>
   );
-}
-
-/** What a failed send says: Core's own sentence for a refusal, then what was not lost. */
-function failureSentence(result: Exclude<SendResult, { ok: true }>): string {
-  switch (result.reason) {
-    case "refused":
-      return t(messageIdOf(result.refusal));
-    case "reverted":
-      return result.refusal ? t(messageIdOf(result.refusal)) : t("common.error.unknown");
-    case "rejected":
-      return t("common.error.refused");
-    case "short-gas":
-      return t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) });
-    case "short-eth":
-      return t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) });
-    case "offline":
-      return t("common.error.offline");
-    case "cannot-send":
-      return t("hand.refund.cannot");
-    case "dropped":
-      return t("common.send.dropped");
-    case "unknown":
-      return t("common.send.unknown");
-    case "wrong-network":
-      return t("common.error.wrongNetwork", { network: chainName(config.chain) });
-    default:
-      return t("common.error.unknown");
-  }
 }

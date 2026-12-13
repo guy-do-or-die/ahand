@@ -20,7 +20,7 @@ export {
   type SignedInWallet,
   type StepInfo,
 } from "./send";
-export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, tippedProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
+export { approvalProbe, extendedProbe, fundedProbe, raisedProbe, refundedProbe, thankedProbe, tippedProbe, transferredProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
 export { pressedNow, useKeptSend, type KeptProbe, type KeptSend } from "./useKeptSend";
 export {
   addMoneyByCard,

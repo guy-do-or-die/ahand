@@ -5,13 +5,12 @@ import { isListed, useDecimals } from "../hand/useHeld";
 
 import { CLIENTS, clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow, type CostRead, type Now } from "../../chain";
 import { config } from "../../config";
-import { currentLang, t, useLang } from "../../i18n";
-import { chainName } from "../../i18n/common/chain";
+import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, costMoney, ethText, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { exactMoney } from "../raise/exact";
@@ -20,7 +19,9 @@ import { reminderIcs, reminderName, alarmLead } from "./calendar";
 import { DAY, capDays, extendBy, extendChoices, inLastMinutes, type ChipKey } from "./extend";
 import { daysBetween, fieldDate } from "../raise/link";
 import { useCareWords, type CareWords } from "./words";
-import { Section } from "../../ui/Sectioned";
+import { Go, Section } from "../../ui/Sectioned";
+import { sendFailure } from "../../shell/send-failure";
+import { SendNote } from "../../shell/SendNote";
 
 /**
  * /care/<chain>/<hand>: what the raiser needs after the raise. Add to the reward,
@@ -52,36 +53,8 @@ function useCap(): number | undefined {
 }
 
 
-/** A send's outcome as one sentence and Core's name for the lens; undefined when there is nothing to say. */
-function sentenceOf(result: SendResult): { what: string; code?: string } | undefined {
-  if (result.ok) return undefined;
-  switch (result.reason) {
-    case "stopped":
-      return undefined;
-    case "dropped":
-      return { what: t("common.send.dropped"), code: "DROPPED" };
-    case "unknown":
-      return { what: t("common.send.unknown"), code: "UNKNOWN" };
-    case "wrong-network":
-      return { what: t("common.error.wrongNetwork", { network: chainName(config.chain) }) };
-    case "refused":
-      return { what: t(`core.${result.refusal.name}`), code: result.refusal.name };
-    case "reverted":
-      return { what: result.refusal ? t(`core.${result.refusal.name}`) : t("common.error.unknown"), code: result.refusal?.name ?? "REVERTED" };
-    case "rejected":
-      return { what: t("common.error.refused") };
-    case "short-gas":
-      return { what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }) };
-    case "short-eth":
-      return { what: t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) }) };
-    case "offline":
-      return { what: t("common.error.offline") };
-    case "needs-wallet":
-      return { what: t("care.who") };
-    default:
-      return { what: t("common.error.unknown"), code: result.reason.toUpperCase() };
-  }
-}
+/** A send's outcome as one sentence and its exact name for the lens; undefined when there is nothing to say. */
+const sentenceOf = (result: SendResult) => sendFailure(result, { "needs-wallet": t("care.who") });
 
 export default function CareScreen({ params }: ScreenProps) {
   const chainId = Number(params.chain);
@@ -291,19 +264,19 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
       {raiser || kept.holding || kept.resumed ? (
         <>
           {raiser ? <Priced cost={cost} /> : null}
-          <InFlight kept={kept} action="fund" />
-          {problem ? <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} /> : null}
-          {raiser ? (
-            <ActButton
-              hold
-              variant="amber"
-              data-testid={TID.care.fundSwipe}
-              disabled={!calls || busy || cost.status === "refused" || done !== undefined}
-              onClick={() => void send()}
-            >
-              {amount !== undefined ? t("care.fund.swipe", { amount: exactMoney(amount, decimals, lang) }) : t("care.fund.swipeEmpty")}
-            </ActButton>
-          ) : null}
+          <Go pinned={false} said={whyNot({ problem, kept, cost: raiser ? cost : undefined, action: "fund" })}>
+            {raiser ? (
+              <ActButton
+                hold
+                variant="amber"
+                data-testid={TID.care.fundSwipe}
+                disabled={!calls || busy || cost.status === "refused" || done !== undefined}
+                onClick={() => void send()}
+              >
+                {amount !== undefined ? t("care.fund.swipe", { amount: exactMoney(amount, decimals, lang) }) : t("care.fund.swipeEmpty")}
+              </ActButton>
+            ) : null}
+          </Go>
           <p className="ah-label m-0">{t("care.steps.why")}</p>
           <Sent
             kept={kept}
@@ -443,13 +416,13 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
       {raiser || kept.holding || kept.resumed ? (
         <>
           {raiser ? <Priced cost={cost} /> : null}
-          <InFlight kept={kept} action="extend" />
-          {problem ? <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} /> : null}
-          {raiser ? (
-            <ActButton data-testid={TID.care.extendSwipe} disabled={!usable || busy || cost.status === "refused"} onClick={() => void send()}>
-              {usable ? t("care.extend.swipe", { date: day(usable.target, lang) }) : t("care.extend.swipeEmpty")}
-            </ActButton>
-          ) : null}
+          <Go pinned={false} said={whyNot({ problem, kept, cost: raiser ? cost : undefined, action: "extend" })}>
+            {raiser ? (
+              <ActButton data-testid={TID.care.extendSwipe} disabled={!usable || busy || cost.status === "refused"} onClick={() => void send()}>
+                {usable ? t("care.extend.swipe", { date: day(usable.target, lang) }) : t("care.extend.swipeEmpty")}
+              </ActButton>
+            ) : null}
+          </Go>
           <Sent kept={kept} action="extend" label={t("care.extend.working")} why={t("care.why.extend")} />
           {landed !== undefined ? (
             <p className="m-0 font-semibold" role="status" data-testid={`${TID.care.txRail}-extend-done`} data-expiry={landed}>
@@ -501,6 +474,19 @@ function Reminder({ view, now, chainId, handId, lang }: { view: CoreHand; now: N
 
 /* ──────────────────────────────────────────────────── shared pieces */
 
+/**
+ * Why an action did not go, or cannot, one reason at a time, for the place over its button
+ * (ui/Sectioned.tsx `Go`): the last press's answer, a send being followed, what Core would refuse.
+ */
+function whyNot({ problem, kept, cost, action }: { problem: { what: string; code?: string } | undefined; kept: KeptSend; cost: CostRead | undefined; action: "fund" | "extend" }): ReactNode {
+  if (problem) return <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} />;
+  if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.care.unknown} value={action} />;
+  const phase = kept.tx.state.phase;
+  if (kept.resumed && (kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return <SendNote lost={false} testId={TID.care.inFlight} value={action} />;
+  if (cost?.status === "refused") return <Band what={t(`core.${cost.refusal.name}`)} code={cost.refusal.name} />;
+  return undefined;
+}
+
 function Priced({ cost }: { cost: CostRead }) {
   if (cost.status === "ok") {
     return (
@@ -508,9 +494,6 @@ function Priced({ cost }: { cost: CostRead }) {
         <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
       </div>
     );
-  }
-  if (cost.status === "refused") {
-    return <Band what={t(`core.${cost.refusal.name}`)} code={cost.refusal.name} />;
   }
   if (cost.status === "offline") return <p className="ah-note m-0">{t("common.time.offline")}</p>;
   return null;
@@ -525,7 +508,8 @@ function Sent({ kept, action, label, steps, why }: { kept: KeptSend; action: "fu
   const wallet = useWallet();
   const tx = kept.tx.state;
   const asking = ownWindow(wallet) && tx.phase === "asking";
-  if (tx.phase === "idle") return null;
+  // One that failed has no progress to show: the reason over the button says how it ended.
+  if (tx.phase === "idle" || tx.phase === "failed") return null;
   const reached = (tx.reached ?? "sent") as TxReached;
   // A send that asks twice says both things it does, by name, and which one it is at.
   const listed = steps && tx.of > 1 && !tx.atomic ? steps : undefined;
@@ -539,28 +523,10 @@ function Sent({ kept, action, label, steps, why }: { kept: KeptSend; action: "fu
       ) : null}
       {tx.phase === "checking" ? null : (
         <div data-testid={TID.care.txRail} data-action={action} data-value={reached} data-phase={tx.phase}>
-          <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done" && tx.phase !== "failed"} unseen={tx.unseen === true && tx.phase === "watching"} />
+          <TxRail reached={reached} local={!config.chain.hasL1} offline={(offline || stale) && tx.phase !== "done"} unseen={tx.unseen === true && tx.phase === "watching"} />
         </div>
       )}
     </Carried>
-  );
-}
-
-/** A send from before a reload, or one whose answer is not known, being followed: said in words, button held. */
-function InFlight({ kept, action }: { kept: KeptSend; action: "fund" | "extend" }) {
-  if (kept.unknown) {
-    return (
-      <p className="ah-note m-0" role="status" data-testid={TID.care.unknown} data-value={action}>
-        {t("common.send.unknown")}
-      </p>
-    );
-  }
-  const following = kept.resumed && (kept.holding || (kept.tx.state.phase !== "done" && kept.tx.state.phase !== "failed" && kept.tx.state.phase !== "idle"));
-  if (!following) return null;
-  return (
-    <p className="ah-note m-0" role="status" data-testid={TID.care.inFlight} data-value={action}>
-      {t("common.send.inFlight")}
-    </p>
   );
 }
 

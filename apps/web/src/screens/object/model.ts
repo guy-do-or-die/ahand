@@ -1,6 +1,9 @@
 import { aHandSignalsAbi } from "@ahand/abi";
 import { dataHashOf, nameOf, type MatchedData, type Statement } from "@ahand/sdk";
-import { encodeFunctionData, keccak256, stringToBytes, type Address, type Hex, type PublicClient } from "viem";
+import { encodeFunctionData, getAbiItem, keccak256, stringToBytes, type Address, type Hex, type AbiEvent, type PublicClient } from "viem";
+
+import type { Probe } from "../../chain/finality";
+import { probeOf } from "../../wallet/effects";
 
 /**
  * The objection's arithmetic and calls (AHandSignals `downAsker`, `downGiver`), without React.
@@ -69,6 +72,11 @@ export function downAskerCall(signals: Address, handId: bigint, receipt: { rewar
 
 export function downGiverCall(signals: Address, handId: bigint, give: { signer: Address; payee: Address; claimBps: number; routeHash: Hex; dataHash: Hex }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
   return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downGiver", args: [handId, give, byCounted, doneeId, textHash] }) };
+}
+
+/** A `Down` by this account for this Hand: the objection itself, looked for when the wallet's answer was lost. */
+export function objectedProbe(signals: Address, handId: bigint): Probe {
+  return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "Down" }) as AbiEvent, (from) => ({ handId, from }));
 }
 
 export interface ObjectionReads {

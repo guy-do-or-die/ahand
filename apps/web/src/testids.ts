@@ -70,6 +70,7 @@ export const TID = {
     personOutSend: "shell-person-out-send",
     personOutNoEth: "shell-person-out-no-eth", // the account has no ETH for the cost
     personOutNone: "shell-person-out-none", // nothing at the address to take out
+    personOutUnknown: "shell-person-out-unknown", // the wallet's answer was lost: the transfer is being looked for
     personOutError: "shell-person-out-error", // data-value: the sentence's key
     personOutSent: "shell-person-out-sent",
   },
@@ -251,6 +252,7 @@ export const TID = {
     price: "object-price", // data-value: what it takes, in the token's smallest units
     cost: "object-cost",
     swipe: "object-swipe",
+    unknown: "object-unknown", // the wallet's answer was lost: the objection is being looked for
     done: "object-done", // data-value: the 👎 the other side holds after it
   },
   thank: {

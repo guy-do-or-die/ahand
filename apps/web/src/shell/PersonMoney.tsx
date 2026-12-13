@@ -7,10 +7,12 @@ import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { ActButton, AddressInput, CostLine, ErrorBand, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
-import { addMoneyByCard, useSend, useWallet } from "../wallet";
+import { addMoneyByCard, transferredProbe, useKeptSend, useWallet } from "../wallet";
+import { Go } from "../ui/Sectioned";
 import { cardLineOf, outFailureOf, transferCall, type OutFailure } from "./money";
 import { Faucets } from "./OnExplorer";
 import { asideWhile, personShown } from "./person";
+import { SendNote } from "./SendNote";
 
 /**
  * "Add money" and "Take out", under the balance in the viewer's sheet (shell/PersonSheet.tsx
@@ -24,7 +26,7 @@ import { asideWhile, personShown } from "./person";
  * token's exact address.
  *
  * Take out: the address entry of "Somewhere else" (ui/AddressInput, the same field /pass, /give and
- * /waiting use), an amount, its cost, and a plain transfer of the token through `useSend`. The
+ * /waiting use), an amount, its cost, and a plain transfer of the token through `useKeptSend`. The
  * cost is paid in ETH: an account with none is told so before anything is pressed.
  */
 export function MoneyWays({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
@@ -135,16 +137,17 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
   const lang = useLang();
   const [reading, setReading] = useState<AddressReading>({ status: "empty" });
   const [amount, setAmount] = useState<MoneyReading>(held !== undefined && held > 0n ? { status: "ok", amount: held } : { status: "empty" });
-  const [failure, setFailure] = useState<OutFailure | undefined>();
+  const [failure, setFailure] = useState<{ what: OutFailure; said?: string } | undefined>();
   const [sent, setSent] = useState<{ amount: bigint; to: Address } | undefined>();
-  const tx = useSend();
-  const busy = tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed";
   // What the account can pay the cost with, read on every block.
   const eth = useBlockRead(`person-eth:${config.chain.id}:${address}`, () => clientOf(config.chain.id).getBalance({ address }));
 
   const to = payeeOf(reading);
   const value = amount.status === "ok" && amount.amount > 0n ? amount.amount : undefined;
   const call = useMemo(() => (to && value !== undefined ? transferCall(token.address, to, value) : undefined), [to, value, token.address]);
+  const kept = useKeptSend(undefined, to && value !== undefined ? { transfer: transferredProbe(token.address, to, value) } : {});
+  const tx = kept.tx;
+  const busy = tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed";
   const broke = eth.data === 0n;
   const cost = useCost(call && !broke && !busy && !sent ? [call] : undefined, address);
   const network = chainName(config.chain);
@@ -161,9 +164,10 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
   async function go() {
     if (!call || !to || value === undefined || busy) return;
     setFailure(undefined);
-    const result = await tx.send([call]);
-    if (result.ok) setSent({ amount: value, to });
-    else setFailure(outFailureOf(result));
+    const result = await kept.send([call], { steps: [{ action: "transfer" }] });
+    if (result.ok) return setSent({ amount: value, to });
+    const what = outFailureOf(result);
+    setFailure(what && { what, ...(result.said ? { said: result.said } : {}) });
   }
 
   if (sent) {
@@ -176,6 +180,16 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
       </div>
     );
   }
+
+  // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
+  const no = failure ?? (!busy && !broke && (cost.status === "refused" || cost.status === "failed") ? { what: "common.person.money.out.refused" as const } : undefined);
+  const why = no ? (
+    <div data-testid={TID.shell.personOutError} data-value={no.what}>
+      <ErrorBand what={t(no.what, { network })} {...("said" in no && no.said ? { code: no.said } : {})} />
+    </div>
+  ) : kept.unknown ? (
+    <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.shell.personOutUnknown} />
+  ) : undefined;
 
   return (
     <div className="flex flex-col gap-3" data-testid={TID.shell.personOutForm}>
@@ -197,10 +211,6 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
         <div data-testid={TID.kit.costLine}>
           <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} />
         </div>
-      ) : cost.status === "refused" || cost.status === "failed" ? (
-        <div data-testid={TID.shell.personOutError} data-value="common.person.money.out.refused">
-          <ErrorBand what={t("common.person.money.out.refused")} />
-        </div>
       ) : cost.status === "offline" ? (
         <p className="ah-label m-0">{t("common.time.offline")}</p>
       ) : call ? (
@@ -217,22 +227,19 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
           {t("common.person.money.out.needAmount")}
         </p>
       ) : null}
-      <ActButton
-        hold
-        variant="amber"
-        data-testid={TID.shell.personOutSend}
-        disabled={busy || broke || !call || cost.status !== "ok"}
-        data-held={busy ? "true" : "false"}
-        onClick={() => void go()}
-      >
-        {t("common.person.money.out")}
-      </ActButton>
+      <Go pinned={false} said={why}>
+        <ActButton
+          hold
+          variant="amber"
+          data-testid={TID.shell.personOutSend}
+          disabled={busy || broke || !call || cost.status !== "ok"}
+          data-held={busy ? "true" : "false"}
+          onClick={() => void go()}
+        >
+          {t("common.person.money.out")}
+        </ActButton>
+      </Go>
       {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
-      {failure ? (
-        <div data-testid={TID.shell.personOutError} data-value={failure}>
-          <ErrorBand what={t(failure, { network })} />
-        </div>
-      ) : null}
     </div>
   );
 }

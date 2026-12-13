@@ -7,17 +7,18 @@ import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading, ActButton } from "../../ui";
-import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useSend, useWallet, type SendResult } from "../../wallet";
+import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { failureOf } from "./Flow";
 import { payeeFindings, predictPayouts, predictTip, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
+import { sendFailure } from "../../shell/send-failure";
+import { SendNote } from "../../shell/SendNote";
 
-type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; kept: string; code?: string };
+type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; code?: string; held?: true };
 
 /**
  * /tip: the thank screen's own flow for a tip (AHandTip). The answer is opened and checked as for
@@ -42,7 +43,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const isRaiser = account !== undefined && view !== undefined && isAddressEqual(account, view.raiser);
-  const send = useSend();
+  const kept = useKeptSend(undefined, { ...(view ? { approve: approvalProbe(view.token, tip) } : {}), tip: tippedProbe(tip, hand.handId) });
+  const send = kept.tx;
   const busy = useRef(false);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
   const amount = reading.status === "ok" && reading.amount > 0n ? reading.amount : undefined;
@@ -90,11 +92,9 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
 
   const settle = (result: SendResult) => {
-    if (!result.ok) {
-      setOutcome(failureOf(result, calls?.length ?? 1));
-      return;
-    }
-    if (result.step < result.of - 1) return; // only an earlier step landed (resumed after a reload)
+    const failure = sendFailure(result);
+    if (failure) return setOutcome({ kind: "failed", ...failure, ...(!result.ok && result.reason === "unknown" ? { held: true } : {}) });
+    if (!result.ok) return;
     setOutcome(tippedAsPredicted(result.receipt, payouts) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
   };
 
@@ -103,12 +103,26 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     busy.current = true;
     setOutcome(undefined);
     const probes = { setup: undefined, approve: approvalProbe(view!.token, tip), tip: tippedProbe(tip, hand.handId) };
-    settle(await send.send(calls, { steps: steps.map((step) => ({ action: step.action, ...(probes[step.action] ? { probe: probes[step.action]! } : {}) })) }));
+    settle(await kept.send(calls, { steps: steps.map((step) => ({ action: step.action, ...(probes[step.action] ? { probe: probes[step.action]! } : {}) })) }));
     busy.current = false;
   };
 
   const done = outcome?.kind === "done";
   const sum = (value: bigint) => (decimals !== undefined ? exactMoney(value, decimals, lang) : "");
+
+  // Why the tip did not go, over the action (ui/Sectioned.tsx `Go`).
+  const why =
+    outcome?.kind === "failed" ? (
+      <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
+        <ErrorBand what={outcome.what} {...(outcome.code ? { code: outcome.code } : {})} />
+      </div>
+    ) : outcome?.kind === "unconfirmed" ? (
+      <div data-testid={TID.thank.error} data-value="unconfirmed">
+        <ErrorBand what={t("thank.tip.notConfirmed")} code={outcome.why} />
+      </div>
+    ) : kept.unknown ? (
+      <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.thank.unknown} />
+    ) : undefined;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen, as on
   // /give, /shake and /thank: the Hand being tipped for, the tip on its way, and the one action.
@@ -138,8 +152,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
 
       </Section>
       <section className="flex flex-col gap-4 empty:hidden">
-        {send.state.phase !== "idle" ? (
-          <Carried busy={sending} label={t("thank.tip.working")} testId={TID.thank.busy}>
+        {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
+          <Carried busy={sending && !kept.unknown} label={t("thank.tip.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
               {send.state.of > 1 && !send.state.atomic ? (
                 <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />
@@ -153,7 +167,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
 
       </section>
       {!done ? (
-        <Go>
+        <Go said={why}>
           {short ? <p className="ah-note m-0">{t("thank.tip.short")}</p> : null}
           {ready && !outcome ? (
             <div data-testid={TID.thank.cost}>
@@ -175,7 +189,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             variant="amber"
             data-testid={TID.thank.tipSwipe}
             // With nobody in, the press opens the way in and sends nothing.
-            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "failed" : false}
+            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "unconfirmed" || (outcome?.kind === "failed" && outcome.held === true) : false}
             onClick={() => (wallet.status === "connected" ? void sendTip() : setAsking(true))}
           >
             {amount !== undefined && decimals !== undefined ? t("thank.tip.swipe", { amount: sum(amount) }) : t("thank.tip.swipeEmpty")}
@@ -251,17 +265,6 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             {t("thank.tip.done", { amount: sum(paid) })}
           </p>
         ) : null}
-        {outcome?.kind === "unconfirmed" ? (
-          <div data-testid={TID.thank.error} data-value="unconfirmed">
-            <ErrorBand what={t("thank.tip.notConfirmed")} code={outcome.why} />
-          </div>
-        ) : null}
-        {outcome?.kind === "failed" ? (
-          <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
-            <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
-          </div>
-        ) : null}
-
       </Section>
     </Sectioned>
   );

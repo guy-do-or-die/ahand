@@ -11,12 +11,15 @@ import { forHand, handKey } from "../../store/db";
 import { TID } from "../../testids";
 import { Addr, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, money, Proof, StepList, SwipeButton, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
-import { ConnectSheet, ownWindow, useSend, useWallet } from "../../wallet";
+import { sendFailure } from "../../shell/send-failure";
+import { SendNote } from "../../shell/SendNote";
+import { Go } from "../../ui/Sectioned";
+import { approvalProbe, ConnectSheet, ownWindow, useKeptSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
 import { useHeld, useReceiptState } from "../give/receipt";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { askerTakes, downAskerCall, downGiverCall, helperTakes, readObjection, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
+import { askerTakes, downAskerCall, downGiverCall, helperTakes, objectedProbe, readObjection, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Side } from "./model";
 import { objectionWindow } from "./window";
 
 /**
@@ -149,16 +152,17 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
   const lang = useLang();
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
-  const send = useSend();
-  const busy = useRef(false);
   const signals = config.signals;
+  const kept = useKeptSend(undefined, prepared && signals ? { down: objectedProbe(signals.address, prepared.handId), ...(coreHand ? { approve: approvalProbe(coreHand.token, signals.address) } : {}) } : {});
+  const send = kept.tx;
+  const busy = useRef(false);
   const now = useNow(prepared?.chainId);
   const status = useChainStatus(prepared?.chainId);
   const [text, setText] = useState("");
   const [pay, setPay] = useState<"money" | "counted">("money");
   const [donee, setDonee] = useState<bigint>();
   const [asking, setAsking] = useState(false);
-  const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint } | { kind: "failed"; what: string; code?: string }>();
+  const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
 
   const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}` : undefined, () => readObjection(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account), prepared?.chainId);
   const decimals = useDecimals(coreHand?.token, prepared?.chainId) ?? 6;
@@ -184,7 +188,7 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
     const call = prepared.callFor(payNow === "counted", doneeId, textHashOf(text));
     return needsApprove ? [approveCall(coreHand.token, signals.address, takes), call] : [call];
   }, [prepared, signals, coreHand?.token, takes, payNow, doneeId, text, needsApprove]);
-  const ready = calls !== undefined && window !== undefined && !said && isSpeaker && !outcome;
+  const ready = calls !== undefined && window !== undefined && !said && isSpeaker && !(outcome?.kind === "failed" ? outcome.held : outcome);
   const cost = useCost(ready ? calls : undefined, ready ? account : undefined, prepared?.chainId);
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
@@ -194,16 +198,28 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
     if (busy.current || !ready || !calls) return;
     busy.current = true;
     setOutcome(undefined);
-    const result = await send.send(calls, { steps: calls.map((_, index) => ({ action: index === calls.length - 1 ? ("down" as never) : "approve" })) });
+    const result = await kept.send(calls, { steps: calls.map((_, index) => ({ action: index === calls.length - 1 ? "down" : "approve" })) });
     busy.current = false;
-    if (!result.ok) {
-      setOutcome({ kind: "failed", what: result.reason === "refused" || result.reason === "reverted" ? t("object.failed.refused", { code: result.refusal?.name ?? "" }) : t("common.error.nothingSent"), ...(result.reason === "refused" && result.refusal ? { code: result.refusal.name } : {}) });
-      return;
-    }
+    const no = !result.ok && (result.reason === "refused" || result.reason === "reverted") ? { [result.reason]: t("object.failed.refused", { code: result.refusal?.name ?? "REVERTED" }) } : {};
+    const failure = sendFailure(result, no);
+    if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
+    if (!result.ok) return;
     const downs = parseEventLogs({ abi: SIGNALS_ABI, logs: result.receipt.logs, eventName: "Down" });
     const down = await clientOf(prepared!.chainId).readContract({ address: signals!.address, abi: SIGNALS_ABI, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] });
-    setOutcome(downs.length > 0 ? { kind: "done", down: down as bigint } : { kind: "failed", what: t("object.failed.unconfirmed") });
+    setOutcome(downs.length > 0 ? { kind: "done", down: down as bigint } : { kind: "failed", what: t("object.failed.unconfirmed"), held: true });
   };
+
+  // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
+  const why =
+    outcome?.kind === "failed" ? (
+      <ErrorBand what={outcome.what} {...(outcome.code ? { code: outcome.code } : {})} />
+    ) : kept.unknown ? (
+      <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.object.unknown} />
+    ) : account && !isSpeaker ? (
+      <ErrorBand what={t("object.notSpeaker")} />
+    ) : ready && cost.status === "refused" ? (
+      <ErrorBand what={t("object.failed.refused", { code: cost.refusal.name })} code={cost.refusal.name} />
+    ) : undefined;
 
   if (!signals) return <Frame><p className="ah-label m-0">{t("give.objection.network")}</p></Frame>;
   if (!prepared || !coreHand) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
@@ -268,27 +284,28 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
             </p>
           ) : null}
 
-          {account && !isSpeaker ? <ErrorBand what={t("object.notSpeaker")} /> : null}
-          {ready ? (
-            <div data-testid={TID.object.cost}>{cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : cost.status === "refused" ? <ErrorBand what={t("object.failed.refused", { code: cost.refusal.name })} code={cost.refusal.name} /> : null}</div>
+          {ready && cost.status === "ok" ? (
+            <div data-testid={TID.object.cost}>
+              <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
+            </div>
           ) : null}
 
-          {send.state.phase !== "idle" ? (
-            <Carried busy={sending} label={t("object.working")}>
+          {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
+            <Carried busy={sending && !kept.unknown} label={t("object.working")}>
               {send.state.of > 1 && !send.state.atomic ? <StepList items={steps} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} /> : windowOpen ? <WindowWhy>{steps.at(-1)!.why}</WindowWhy> : null}
               <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
             </Carried>
           ) : null}
-          {outcome?.kind === "failed" ? <ErrorBand what={outcome.what} {...(outcome.code ? { code: outcome.code } : {})} /> : null}
-
-          <ActButton
-            hold={wallet.status === "connected"}
-            data-testid={TID.object.swipe}
-            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" : false}
-            onClick={() => (wallet.status === "connected" ? void object() : setAsking(true))}
-          >
-            {takes > 0n ? t("object.swipe", { amount: sum(takes) }) : t("object.swipeEmpty")}
-          </ActButton>
+          <Go pinned={false} said={why}>
+            <ActButton
+              hold={wallet.status === "connected"}
+              data-testid={TID.object.swipe}
+              disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" : false}
+              onClick={() => (wallet.status === "connected" ? void object() : setAsking(true))}
+            >
+              {takes > 0n ? t("object.swipe", { amount: sum(takes) }) : t("object.swipeEmpty")}
+            </ActButton>
+          </Go>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </>
       )}

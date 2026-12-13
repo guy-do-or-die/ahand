@@ -53,6 +53,8 @@ import {
   type WithdrawnEvent,
 } from "./logic";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { SendNote } from "../../shell/SendNote";
+import { Go } from "../../ui/Sectioned";
 
 /**
  * /waiting: what waits in Core for one address, per token (`pending(token, payee)`),
@@ -133,6 +135,12 @@ function Look() {
 
 /* ──────────────────────────────────────────────────────────── one token ── */
 
+/** A send that did not go, with what the token or the wallet answered. */
+function sayOf(result: Exclude<SendResult, { ok: true }>): { failure: Failure; said?: string } {
+  const said = result.reason === "failed-check" ? result.message : result.said;
+  return { failure: failureOf(result), ...(said ? { said } : {}) };
+}
+
 interface Done {
   token: Address;
   events: WithdrawnEvent[];
@@ -169,9 +177,10 @@ function FailureBand({ failure, said }: { failure: Failure; said?: string }) {
   }
   else what = t("waiting.failed");
   const exact = failure.kind === "token" ? tokenSaid(said) : undefined;
+  const code = failure.kind === "core" ? failure.refusal.name : failure.kind === "token" ? undefined : said;
   return (
     <div className="flex flex-col gap-2" data-testid={TID.waiting.error} data-value={failure.kind === "core" ? failure.refusal.name : failure.kind}>
-      <ErrorBand what={what} {...(kept ? { kept } : {})} {...(failure.kind === "core" ? { code: failure.refusal.name } : {})} />
+      <ErrorBand what={what} {...(kept ? { kept } : {})} {...(code ? { code } : {})} />
       {exact ? (
         <Disclose label={t("waiting.stuck.said")}>
           <code className="ah-meta ah-meta--exact">{exact}</code>
@@ -219,10 +228,9 @@ function WithoutUs({ call }: { call: ReturnType<typeof withdrawCall> }) {
   );
 }
 
-function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: TokenConfig; amount: bigint; payee: Address; offer: Offer; from: Address | undefined; kept: KeptSend; onDone: (done: Done) => void }) {
+function Actions({ token, amount, payee, offer, from, kept, why, onFailure, onDone }: { token: TokenConfig; amount: bigint; payee: Address; offer: Offer; from: Address | undefined; kept: KeptSend; why: ReactNode; onFailure: (failure: { failure: Failure; said?: string } | undefined) => void; onDone: (done: Done) => void }) {
   const [where, setWhere] = useState<"here" | "elsewhere">("here");
   const [reading, setReading] = useState<AddressReading>({ status: "empty" });
-  const [failure, setFailure] = useState<{ failure: Failure; said?: string } | undefined>();
   // A visitor pressed Deliver: "Connect a wallet" is open over the row.
   const [asking, setAsking] = useState(false);
   const visitor = offer.connectFirst;
@@ -251,10 +259,10 @@ function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: T
 
   async function go() {
     if (!call || !to || busy) return;
-    setFailure(undefined);
+    onFailure(undefined);
     const result = await kept.send([call], { steps: [{ action: "withdraw", effect: withdrawnEffect(to, amount), probe: withdrawnProbe(CORE, token.address, payee, { to, amount }) }] });
     if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE, { token: token.address, payee }) });
-    else if (result.reason !== "stopped") setFailure({ failure: failureOf(result), ...("message" in result && result.reason === "failed-check" ? { said: result.message } : {}) });
+    else if (result.reason !== "stopped") onFailure(sayOf(result));
   }
 
   if (!offer.withdraw && !offer.withdrawToPayee) return null;
@@ -286,33 +294,32 @@ function Actions({ token, amount, payee, offer, from, kept, onDone }: { token: T
           <p className="ah-label m-0">{t(visitor ? "waiting.withdrawToPayee.visitor" : "waiting.withdrawToPayee.note")}</p>
         </Proof>
       )}
-      {visitor ? null : ahead && !busy ? (
-        <FailureBand failure={ahead} {...(cost.status === "failed" ? { said: cost.message } : {})} />
-      ) : cost.status === "ok" ? (
+      {visitor || (ahead && !busy) ? null : cost.status === "ok" ? (
         <div data-testid={TID.kit.costLine}>
           <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
         </div>
       ) : call && !busy ? (
         <p className="ah-label ah-label--dim m-0">{t("waiting.cost.checking")}</p>
       ) : null}
-      <ActButton
-        // Money moved is held to confirm (docs/phone.md); with nobody in, a press opens the way in.
-        hold={!visitor}
-        variant={withdraw ? "amber" : "ink"}
-        data-testid={withdraw ? TID.waiting.withdraw : TID.waiting.withdrawToPayee}
-        data-token={token.address}
-        // A send kept from before a reload holds the button for a visitor too, until it lands or is dropped.
-        disabled={busy || (!visitor && (!call || cost.status !== "ok"))}
-        data-held={busy ? "true" : "false"}
-        onClick={(event) => {
-          if (!visitor) return void go();
-          pressed.current = event.currentTarget;
-          setAsking(true);
-        }}
-      >
-        {action}
-      </ActButton>
-      {failure ? <FailureBand failure={failure.failure} {...(failure.said ? { said: failure.said } : {})} /> : null}
+      <Go pinned={false} said={why ?? (ahead && !visitor && !busy ? <FailureBand failure={ahead} {...(cost.status === "failed" ? { said: cost.message } : {})} /> : undefined)}>
+        <ActButton
+          // Money moved is held to confirm (docs/phone.md); with nobody in, a press opens the way in.
+          hold={!visitor}
+          variant={withdraw ? "amber" : "ink"}
+          data-testid={withdraw ? TID.waiting.withdraw : TID.waiting.withdrawToPayee}
+          data-token={token.address}
+          // A send kept from before a reload holds the button for a visitor too, until it lands or is dropped.
+          disabled={busy || (!visitor && (!call || cost.status !== "ok"))}
+          data-held={busy ? "true" : "false"}
+          onClick={(event) => {
+            if (!visitor) return void go();
+            pressed.current = event.currentTarget;
+            setAsking(true);
+          }}
+        >
+          {action}
+        </ActButton>
+      </Go>
       {call ? <WithoutUs call={call} /> : null}
       {/* Once an account is connected the row prices the same call for it; the press itself sent nothing. */}
       {asking ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
@@ -357,21 +364,11 @@ function Row({ token, amount, payee, atBlock, alone = false, children }: { token
 }
 
 /** A send of this token's withdraw from before a reload, or one whose answer is unknown: said in words. */
-function InFlight({ kept }: { kept: KeptSend }) {
-  if (kept.unknown) {
-    return (
-      <p className="ah-note m-0" role="status" data-testid={TID.waiting.unknown}>
-        {t("common.send.unknown")}
-      </p>
-    );
-  }
+function inFlight(kept: KeptSend): ReactNode {
+  if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.waiting.unknown} />;
   const phase = kept.tx.state.phase;
-  if (!kept.resumed || !(kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return null;
-  return (
-    <p className="ah-note m-0" role="status" data-testid={TID.waiting.inFlight}>
-      {t("common.send.inFlight")}
-    </p>
-  );
+  if (!kept.resumed || !(kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return undefined;
+  return <SendNote lost={false} testId={TID.waiting.inFlight} />;
 }
 
 /** One token's row: what waits, the way out, and its send kept across a reload. */
@@ -395,23 +392,25 @@ function TokenRow({
   connected: Address | undefined;
   onDone: (done: Done) => void;
 }) {
-  const [resumedFailure, setResumedFailure] = useState<Failure | undefined>();
+  const [failure, setFailure] = useState<{ failure: Failure; said?: string } | undefined>();
   const kept = useKeptSend(`withdraw:${config.chain.id}:${payee.toLowerCase()}:${token.address.toLowerCase()}`, { withdraw: { ofIntent: withdrawnProbeOfIntent(CORE, token.address, payee) } }, (result: SendResult) => {
     if (result.ok) onDone({ token: token.address, events: withdrawnIn(result.receipt, CORE, { token: token.address, payee }) });
-    else if (result.reason !== "stopped") setResumedFailure(failureOf(result));
+    else if (result.reason !== "stopped") setFailure(sayOf(result));
   });
   const reached = kept.tx.state.reached;
   const { offline, stale } = useChainStatus();
   const wallet = useWallet();
   const phase = kept.tx.state.phase;
-  const inFlight = kept.holding || kept.unknown || phase === "asking" || phase === "watching" || phase === "between" || phase === "checking";
+  const going = kept.holding || kept.unknown || phase === "asking" || phase === "watching" || phase === "between" || phase === "checking";
   // Nothing waits and nothing of ours is on its way: no row (the screen says "nothing").
-  if (amount === 0n && !inFlight) return null;
+  if (amount === 0n && !going) return null;
+  // Why it did not go, or that it is being followed: over the button, or in the row when it has none.
+  const why = failure ? <FailureBand failure={failure.failure} {...(failure.said ? { said: failure.said } : {})} /> : inFlight(kept);
   return (
     <Row token={token} amount={amount} payee={payee} alone={alone} {...(atBlock !== undefined ? { atBlock } : {})}>
-      <InFlight kept={kept} />
+      {offer ? null : why}
       {/* Over the page while a send pressed here is carried out, in the row once it has ended. */}
-      {reached || pressedNow(kept) ? (
+      {(reached && phase !== "failed") || pressedNow(kept) ? (
         <Carried busy={pressedNow(kept)} label={t("waiting.working")} testId={TID.waiting.busy}>
           {ownWindow(wallet) && phase === "asking" ? <WindowWhy>{t("waiting.why")}</WindowWhy> : null}
           {reached ? (
@@ -421,9 +420,8 @@ function TokenRow({
           ) : null}
         </Carried>
       ) : null}
-      {resumedFailure ? <FailureBand failure={resumedFailure} /> : null}
       {/* A visitor's Deliver is on the row too: its press opens "Connect a wallet" first. */}
-      {offer ? <Actions token={token} amount={amount} payee={payee} offer={offer} from={connected} kept={kept} onDone={onDone} /> : null}
+      {offer ? <Actions token={token} amount={amount} payee={payee} offer={offer} from={connected} kept={kept} why={why} onFailure={setFailure} onDone={onDone} /> : null}
       {offer?.withdrawToPayee && !offer.connectFirst ? (
         <Proof>
           <p className="ah-label ah-label--dim m-0">{t("waiting.withdraw.only")}</p>

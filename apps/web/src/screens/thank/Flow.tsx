@@ -14,6 +14,7 @@ import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predi
 import { Predicted } from "./Predicted";
 import { ThankReceipt, WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
+import { SendNote } from "../../shell/SendNote";
 import { isListed, useDecimals } from "../hand/useHeld";
 
 /** What the screen shows after the swipe. */
@@ -30,12 +31,15 @@ type Outcome =
       before?: boolean;
     }
   | { kind: "unconfirmed"; hash: Hex; why: string }
-  | { kind: "failed"; what: string; kept: string; code?: string };
+  /** `held`: it is not known whether it went out, so it is not offered again. */
+  | { kind: "failed"; what: string; kept: string; code?: string; held?: true };
 
 /** The sentence for a send that did not end in a thank, and what it did not cost. */
 export function failureOf(result: Exclude<SendResult, { ok: true }>, of: number): Extract<Outcome, { kind: "failed" }> {
   const firstLanded = of > 1 && result.sent.length > 0 && result.step > 0;
   const kept = firstLanded ? t("thank.firstStepOnly") : t("common.error.nothingLeft");
+  // What the wallet answered, when the failure is its own, for the lens.
+  const said = result.said ? { code: result.said } : {};
   switch (result.reason) {
     case "refused":
       return { kind: "failed", what: t(`core.${result.refusal.name}`), kept, code: result.refusal.name };
@@ -47,7 +51,7 @@ export function failureOf(result: Exclude<SendResult, { ok: true }>, of: number)
         : { kind: "failed", what: t("thank.reverted"), kept: spent };
     }
     case "rejected":
-      return { kind: "failed", what: t("common.error.refused"), kept: firstLanded ? kept : "" };
+      return { kind: "failed", what: t("common.error.refused"), kept: firstLanded ? kept : "", ...said };
     case "short-gas":
       return { kind: "failed", what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }), kept: "" };
     case "short-eth":
@@ -61,11 +65,11 @@ export function failureOf(result: Exclude<SendResult, { ok: true }>, of: number)
     case "dropped":
       return { kind: "failed", what: t("common.send.dropped"), kept: firstLanded ? t("thank.firstStepOnly") : "", code: "DROPPED" };
     case "unknown":
-      return { kind: "failed", what: t("common.send.unknown"), kept: "", code: "UNKNOWN" };
+      return { kind: "failed", what: t("common.send.unknown"), kept: "", code: "UNKNOWN", held: true, ...said };
     case "wrong-network":
       return { kind: "failed", what: t("common.error.wrongNetwork", { network: chainName(config.chain) }), kept: "" };
     default:
-      return { kind: "failed", what: t("thank.reverted"), kept, code: "message" in result ? result.message : result.reason };
+      return { kind: "failed", what: t("thank.reverted"), kept, code: result.said ?? ("message" in result ? result.message : result.reason) };
   }
 }
 
@@ -91,8 +95,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [thankedWith, setThankedWith] = useState<Hex | undefined>(undefined);
   const [ticked, setTicked] = useState<boolean[]>(() => checked.dropped.map(() => false));
   const [anyway, setAnyway] = useState(false);
-  /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. */
-  const [unknown, setUnknown] = useState(false);
+  /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. Its words, for the lens, are kept beside. */
+  const [unknown, setUnknown] = useState<{ said?: string }>();
   /**
    * The setup step landed and the thanks did not (a failure after it, or a reload that found only
    * the setup): the account exists, so the next swipe sends the thanks alone.
@@ -240,9 +244,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     });
     if (!result.ok && result.reason === "unknown") {
       // Never "nothing was sent" and never a second thanks: look for this one first.
-      setUnknown(true);
+      setUnknown(result.said ? { said: result.said } : {});
       result = await send.resume(result.intent, { probe, onIntent: keep });
-      setUnknown(false);
+      setUnknown(undefined);
     }
     await settle(result);
     busy.current = false;
@@ -253,6 +257,33 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const noReward = view !== undefined && view.reward === 0n;
   const allTicked = ticked.every(Boolean);
   const done = outcome?.kind === "done";
+
+  // Why the thanks did not go, or cannot: one reason at a time, over the action (ui/Sectioned.tsx `Go`).
+  const closed = stoppedBy === "closed" ? closedTo(state, thankedWith, checked.giveHash) : undefined;
+  const why =
+    outcome?.kind === "failed" ? (
+      <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
+        <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
+      </div>
+    ) : outcome?.kind === "unconfirmed" ? (
+      <div data-testid={TID.thank.error} data-value="unconfirmed">
+        <ErrorBand what={t("thank.notConfirmed")} code={outcome.why} />
+      </div>
+    ) : unknown ? (
+      <SendNote lost testId={TID.thank.unknown} {...unknown} />
+    ) : closed ? (
+      <div data-testid={TID.thank.error} data-value="closed">
+        <ErrorBand what={t(closed === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />
+      </div>
+    ) : stoppedBy === "expired" ? (
+      <div data-testid={TID.thank.error} data-value="Expired">
+        <ErrorBand what={t("core.Expired")} code="Expired" />
+      </div>
+    ) : wallet.status === "connected" && !isRaiser && stoppedBy !== "closed" ? (
+      <div data-testid={TID.thank.error} data-value="NotRaiser">
+        <ErrorBand what={t("core.NotRaiser")} kept={t("common.error.nothingSent")} code="NotRaiser" />
+      </div>
+    ) : undefined;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen, as on
   // /give and /shake: the Hand being thanked for, the thanks on its way, and the one action.
@@ -283,8 +314,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       </Section>
       <section className="flex flex-col gap-4 empty:hidden">
         {/* The thanks on its way: over the page while it is carried out, in the page once it has ended
-            (or while a lost answer is looked for, which is said in words and may take long). */}
-        {send.state.phase !== "idle" ? (
+            (or while a lost answer is looked for, which is said in words and may take long). One that
+            failed has no progress to show: the reason over the action says how it ended. */}
+        {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
           <Carried busy={sending && !unknown} label={t("thank.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
               {send.state.of > 1 && !send.state.atomic ? (
@@ -300,35 +332,16 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
                 <WindowWhy>{t("thank.why.thanks")}</WindowWhy>
               ) : null}
               <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={offline && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
-              {unknown ? (
-                <p className="ah-note m-0" role="status" data-testid={TID.thank.unknown}>
-                  {t("common.send.unknown")}
-                </p>
-              ) : null}
             </div>
           </Carried>
         ) : null}
-
-        {stoppedBy === "closed" && !done && closedTo(state, thankedWith, checked.giveHash) ? (
-          <div data-testid={TID.thank.error} data-value="closed">
-            <ErrorBand what={t(closedTo(state, thankedWith, checked.giveHash) === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />
-          </div>
-        ) : null}
-        {stoppedBy === "expired" ? (
-          <div data-testid={TID.thank.error} data-value="Expired">
-            <ErrorBand what={t("core.Expired")} code="Expired" />
-          </div>
-        ) : null}
-
       </section>
       {/* The action: its cost and the swipe. Who gets what stands in the table above. */}
-      {!done && stoppedBy !== "closed" && stoppedBy !== "expired" ? (
-        <Go>
-          {wallet.status === "connected" && !isRaiser ? (
-            <div data-testid={TID.thank.error} data-value="NotRaiser">
-              <ErrorBand what={t("core.NotRaiser")} kept={t("common.error.nothingSent")} code="NotRaiser" />
-            </div>
-          ) : null}
+      {!done && (stoppedBy === "closed" || stoppedBy === "expired") ? (
+        // Nothing to press any more: the reason stands where the action stood.
+        why ? <Go said={why} /> : null
+      ) : !done ? (
+        <Go said={why}>
           {ready && !outcome ? (
             <div data-testid={TID.thank.cost}>
               {cost.status === "ok" ? (
@@ -348,7 +361,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             hold={wallet.status === "connected"}
             variant="amber"
             data-testid={TID.thank.swipe}
-            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "failed" : false}
+            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "unconfirmed" || (outcome?.kind === "failed" && outcome.held === true) : false}
             onClick={() => (wallet.status === "connected" ? void sayThanks() : setAsking(true))}
           >
             {noReward ? t("thank.swipe.noReward") : view && decimals !== undefined ? t("thank.swipe.amount", { amount: money(view.reward, decimals, lang, { listed: isListed(view.token) }) }) : t("thank.swipe")}
@@ -518,18 +531,6 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             chainId={chainId}
             handId={hand.handId}
           />
-        ) : null}
-
-        {outcome?.kind === "unconfirmed" ? (
-          <div data-testid={TID.thank.error} data-value="unconfirmed">
-            <ErrorBand what={t("thank.notConfirmed")} code={outcome.why} />
-          </div>
-        ) : null}
-
-        {outcome?.kind === "failed" ? (
-          <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
-            <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
-          </div>
         ) : null}
 
       </Section>

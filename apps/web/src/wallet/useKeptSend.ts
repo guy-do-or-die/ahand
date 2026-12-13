@@ -14,6 +14,9 @@ import { useSend, type UseSend } from "./useSend";
  * dropped. A send whose wallet answer was "unknown" is settled the same way, by the account's
  * nonce and the action's own effect (`probes`), and never sent a second time. /raise keeps its own
  * record (HandRecord), and /thank its inbox record's `thank` field.
+ *
+ * With no `id` nothing is kept (a tip, an objection, taking money out): a reload forgets the send,
+ * and a lost answer is settled the same way for as long as the screen is open.
  */
 
 export interface KeptSend {
@@ -22,6 +25,8 @@ export interface KeptSend {
   holding: boolean;
   /** The last answer was "unknown" and is being checked now. */
   unknown: boolean;
+  /** What the wallet answered then, for the lens (wallet/said.ts). */
+  said?: string;
   /** A send found on the device when the screen opened (not one pressed here). */
   resumed: boolean;
   send(calls: readonly Call[], options?: Pick<SendOptions, "steps" | "between">): Promise<SendResult>;
@@ -49,7 +54,7 @@ export type KeptProbe = Probe | { ofIntent: (intent: Intent) => Probe | undefine
 export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult) => void): KeptSend {
   const tx = useSend();
   const [holding, setHolding] = useState(id !== undefined);
-  const [unknown, setUnknown] = useState(false);
+  const [unknown, setUnknown] = useState<{ said?: string }>();
   const [resumed, setResumed] = useState(false);
   const latest = useRef({ probes, onResumed });
   latest.current = { probes, onResumed };
@@ -107,9 +112,9 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       setResumed(false);
       const first = await tx.send(calls, { ...options, onIntent: keep });
       if (!first.ok && first.reason === "unknown") {
-        setUnknown(true);
+        setUnknown(first.said ? { said: first.said } : {});
         const settled = await settle(first.intent);
-        setUnknown(false);
+        setUnknown(undefined);
         return settled;
       }
       if (ends(first) && id) await remove("sends", id).catch(() => undefined);
@@ -118,5 +123,5 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     [id, keep, settle, tx],
   );
 
-  return { tx, holding, unknown, resumed, send };
+  return { tx, holding, unknown: unknown !== undefined, ...(unknown?.said ? { said: unknown.said } : {}), resumed, send };
 }
