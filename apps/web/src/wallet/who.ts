@@ -42,6 +42,18 @@ export function whoNow(): Address | undefined {
   return who;
 }
 
+let byClient = false;
+
+/** Whether the account that is in is a Farcaster client's own (state.ts), set before `setWho`. */
+export function setByClient(yes: boolean): void {
+  byClient = yes;
+}
+
+/** Whether the account that is in is a Farcaster client's own: inside one it may also be a person's who logged in by email. */
+export function whoByClient(): boolean {
+  return byClient;
+}
+
 let usdcPayer: Address | undefined;
 const payerListeners = new Set<() => void>();
 

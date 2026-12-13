@@ -2,9 +2,8 @@ import { keyFileLine, keysMarkOf, keysTypedData, masterOf, masterOfOwnSecret, ne
 import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
-import { inMiniApp } from "../miniapp";
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { onWhoChange, whoNow } from "../wallet/who";
+import { onWhoChange, whoByClient, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
 import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keepOwnKey, keepOwnSecret, keptMark, openOwnSecret, ownerKey, ownKeyOf, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey, type OwnKey } from "./db";
 import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passkey";
@@ -191,7 +190,7 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
 
 /**
  * Asks the account for the keys confirmation, twice until this device holds something to compare
- * the answer with (once inside a Farcaster client, whose own account repeats), and keeps the result for this tab.
+ * the answer with (once when it is a Farcaster client's own, which repeats), and keeps the result for this tab.
  */
 export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>, passkeys: PasskeyPort = browserPasskeys): Promise<UnlockOutcome> {
   const key = sessionKey(chainId, core, raiser);
@@ -213,17 +212,17 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
   const first = await sign(typed);
   if (!first.ok) return first;
   let verdict = await repeatsOnDevice(raiser);
-  // Inside a Farcaster client the account is the client's own, which answers the same each time
-  // (checked live on Farcaster's web client): it is not asked twice. Were it ever to answer
-  // differently, the mark kept below tells, as for any account whose answers changed.
-  if (verdict === undefined && inMiniApp()) {
+  // A Farcaster client's own account answers the same each time (checked live on Farcaster's web
+  // client): it is not asked twice. Were it ever to answer differently, the mark kept below tells,
+  // as for any account whose answers changed.
+  if (verdict === undefined && whoByClient()) {
     verdict = true;
     await setRepeats(raiser, true).catch(() => undefined);
   }
   const kept = verdict ? await keptMark(raiser, by).catch(() => undefined) : undefined;
   // Asked again when there is nothing to compare the answer with: no verdict yet, or a verdict and no mark.
   let same = verdict === true;
-  if (verdict === undefined || (verdict && kept === undefined && !inMiniApp())) {
+  if (verdict === undefined || (verdict && kept === undefined && !whoByClient())) {
     const second = await sign(typed);
     if (!second.ok) return second;
     same = first.signature.toLowerCase() === second.signature.toLowerCase();

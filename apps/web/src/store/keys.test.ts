@@ -7,7 +7,7 @@ import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { bookOf, closeDb, configureDb, get, handKey, ownerKey, put, setRepeats, storeKeyOwners } from "./db";
-import { setWho } from "../wallet/who";
+import { setByClient, setWho } from "../wallet/who";
 import { forgetAccount, keyFileLineFor, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 import type { PasskeyPort } from "./passkey";
 
@@ -30,6 +30,22 @@ describe("the keys confirmation's verdict", () => {
     expect(outcome.ok && outcome.unlocked.master).toMatch(/^0x[0-9a-f]{64}$/);
     expect(outcome.ok && outcome.unlocked.repeats).toBe(true);
     expect(outcome.ok && outcome.unlocked.notKey).toBeUndefined();
+  });
+
+  test("a Farcaster client's own account is asked once; one logged in by email there is asked twice, as on the site", async () => {
+    const chain = 31342;
+    let asked = 0;
+    const signIn = () => unlock(chain, core, raiser.address, async (typed: KeysTyped) => (asked++, { ...answer(await raiser.signTypedData(typed)), kind: "key" }));
+    fresh();
+    setByClient(true);
+    expect((await signIn()).ok).toBe(true);
+    expect(asked).toBe(1);
+
+    fresh();
+    setByClient(false);
+    asked = 0;
+    expect((await signIn()).ok).toBe(true);
+    expect(asked).toBe(2);
   });
 
   test("a signature that repeats but is not a key's: still 'repeats', no master, and notKey says why", async () => {
