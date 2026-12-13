@@ -5,7 +5,9 @@
  *                                        # FORK_KEEP=1 keeps the fork and the site up afterwards
  *
  * FORK_NETWORK=base does the same for Base mainnet (chain 8453, apps/web/src/config/base.json, a
- * fork of https://base-rpc.publicnode.com by default): the dry run of the mainnet deployment.
+ * fork of https://mainnet.base.org by default): the dry run of the mainnet deployment. Not of
+ * PublicNode, which answers 403, not null, for a transaction it does not hold: anvil then fails
+ * on the receipt of every transaction sent to the fork.
  * Core and Tip both go out (DEPLOY_TIP=true), as they will on the real network.
  *
  *  1. anvil forks Base Sepolia at a block near its head (once Core is on Base Sepolia, the last block
@@ -52,7 +54,7 @@ const REPO = resolve(import.meta.dirname, "../../..");
 const FOUNDRY = process.env.FOUNDRY_BIN ?? join(homedir(), ".foundry/bin");
 const NETWORK = (process.env.FORK_NETWORK ?? "base-sepolia") as keyof typeof PUBLIC_NETWORKS;
 if (!(NETWORK in PUBLIC_NETWORKS)) throw new Error(`FORK_NETWORK must be one of ${Object.keys(PUBLIC_NETWORKS).join(", ")}`);
-const FORK_URL = process.env.FORK_URL ?? (NETWORK === "base" ? "https://base-rpc.publicnode.com" : "https://sepolia.base.org");
+const FORK_URL = process.env.FORK_URL ?? (NETWORK === "base" ? "https://mainnet.base.org" : "https://sepolia.base.org");
 const FORK_PORT = Number(process.env.FORK_PORT ?? 32200);
 const SITE_PORT = Number(process.env.FORK_SITE_PORT ?? 32202);
 const HOST = "127.0.0.1";
