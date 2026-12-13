@@ -68,8 +68,11 @@ export function failureOf(result: Exclude<SendResult, { ok: true }>, of: number)
       return { kind: "failed", what: t("common.send.unknown"), kept: "", code: "UNKNOWN", held: true, ...said };
     case "wrong-network":
       return { kind: "failed", what: t("common.error.wrongNetwork", { network: chainName(config.chain) }), kept: "" };
+    case "failed-check":
+      return { kind: "failed", what: t("thank.reverted"), kept, code: result.message };
     default:
-      return { kind: "failed", what: t("thank.reverted"), kept, code: result.said ?? ("message" in result ? result.message : result.reason) };
+      // The account or the wallet failed before anything was sent: the network was never asked.
+      return { kind: "failed", what: t(firstLanded ? "common.send.firstStep" : "common.error.unknown"), kept: "", code: result.said ?? ("message" in result ? result.message : result.reason) };
   }
 }
 
