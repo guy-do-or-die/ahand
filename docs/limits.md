@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and five of this site.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and six of this site.
 
 ## Core
 
@@ -88,3 +88,9 @@ An answer goes sealed to five public Nostr relays of different operators. They c
 ### 19. The preview server sees what stands before `#`
 
 For a link preview the view server reads the address before `#`: the chain, the Hand's number and `d`, which for an unlisted Hand is its title and for a public Hand its title and details. Its host sees that too, with the robot's or visitor's IP address ([view server](view.md#what-it-keeps-and-logs)). A hidden Hand's address carries nothing before `#`.
+
+### 20. Inside Farcaster the page around the app is trusted too
+
+Farcaster's web client shows the app in a frame on farcaster.xyz. Code running on that page (its operator's, or a script planted there) can cover the frame, make it transparent or move it under a press meant for something else. An account logged in by email confirms on the app's own screen with no window of its own while the lens is off, so such a press could send from it. A browser extension's or a phone app's own window can't be covered that way. No other site can do this: only farcaster.xyz may frame the app.
+
+The address bar there names farcaster.xyz and not aHand, so it doesn't tell a look-alike mini app from this one ([15](#15-this-sites-code-reads-your-link)). A look-alike can ask for an email, have the real code sent to it and ask for that too. For more than small sums open the site itself.

@@ -12,7 +12,9 @@ import { markedOut, markOut, privyMarked } from "./privy-mark";
  *   - logged out, or the email's session found gone: nobody comes in until someone logs in;
  *   - within a visit a way pressed later makes the answers still awaited from the other one void.
  *
- * Between visits the choice is the one word in localStorage (privy-mark.ts). Everywhere else there is
+ * Between visits the choice is the one word in localStorage (privy-mark.ts). A browser that drops a
+ * frame's storage once the site's last tab closes (Brave) forgets it there, a log out too, and the next
+ * visit is as the first. Everywhere else there is
  * one way that comes by itself, and nothing here holds it back.
  */
 export type Way = "client" | "privy";
