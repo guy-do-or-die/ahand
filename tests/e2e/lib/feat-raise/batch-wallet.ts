@@ -10,7 +10,8 @@
  * `wallet_getCallsStatus` answers as the test tells it to: still pending, landed (the receipts
  * read from the chain), or failed. Its memory lives in the test process, so it survives the page's
  * reloads the way a real wallet's does. `differs` makes its typed-data confirmations differ each
- * time, as a smart account's do.
+ * time, as a smart account's do; `oneByOne` makes it a plain wallet that takes no batches. `refuse`
+ * answers the next request of a method with an error, as a person who says no or a wallet that fails does.
  */
 import type { BrowserContext } from "@playwright/test";
 import { createPublicClient, createWalletClient, http, numberToHex, type Address, type Hex, type TypedDataDefinition } from "viem";
@@ -34,6 +35,8 @@ export interface BatchWallet {
    * window a person has not answered yet, so the test can read the page while it is open.
    */
   hold(method: string): () => void;
+  /** Answers the next request of `method` with this error; nothing is signed and nothing is sent. */
+  refuse(method: string, error: { code: number; message: string }): void;
 }
 
 interface Answer {
@@ -42,7 +45,7 @@ interface Answer {
 }
 
 /** Injects the wallet into every page of `context`. Call before the first `page.goto`. */
-export async function injectBatchWallet(context: BrowserContext, rpcUrl: string, key: Hex, opts: { differs?: boolean } = {}): Promise<BatchWallet> {
+export async function injectBatchWallet(context: BrowserContext, rpcUrl: string, key: Hex, opts: { differs?: boolean; oneByOne?: boolean } = {}): Promise<BatchWallet> {
   const account = privateKeyToAccount(key);
   const signer = createWalletClient({ account, chain: foundry, transport: http(rpcUrl) });
   const reader = createPublicClient({ chain: foundry, transport: http(rpcUrl) });
@@ -51,6 +54,7 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
   const asked = new Map<string, number>();
   let reporting: BatchReport = "pending";
   const held = new Map<string, Promise<void>[]>();
+  const refused = new Map<string, { code: number; message: string }[]>();
 
   const forward = (method: string, params: unknown[]) =>
     (reader.request as (args: { method: string; params: unknown[] }) => Promise<unknown>)({ method, params });
@@ -59,6 +63,8 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
     asked.set(method, (asked.get(method) ?? 0) + 1);
     const gate = held.get(method)?.shift();
     if (gate) await gate;
+    const no = refused.get(method)?.shift();
+    if (no) throw Object.assign(new Error(no.message), { code: no.code });
     switch (method) {
       case "eth_requestAccounts":
       case "eth_accounts":
@@ -68,7 +74,7 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
       case "wallet_switchEthereumChain":
         return null;
       case "wallet_getCapabilities":
-        return { [chainHex]: { atomic: { status: "supported" } } };
+        return { [chainHex]: { atomic: { status: opts.oneByOne ? "unsupported" : "supported" } } };
       case "eth_signTypedData_v4": {
         const typed = JSON.parse(params[1] as string) as TypedDataDefinition;
         if (!opts.differs) return account.signTypedData(typed);
@@ -163,5 +169,6 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
       held.set(method, [...(held.get(method) ?? []), new Promise<void>((done) => (release = done))]);
       return () => release();
     },
+    refuse: (method, error) => void refused.set(method, [...(refused.get(method) ?? []), error]),
   };
 }
