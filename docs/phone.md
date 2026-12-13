@@ -9,7 +9,7 @@ Most people meet aHand on a phone: a link in a chat, or the Farcaster client's f
 1. **The heading says what is happening now**, in the reader's words: "Your hand is up", "How can you help?", "Someone raised a hand:". The gesture's own name stands behind it as a quiet word, to teach it.
 2. **The subject**: the one thing the screen is about. The Hand card, the answer as a message, the split of the reward, the form.
 3. **At most one line under it**, and one short line under a control.
-4. **Status in one line**: where the action has got to (the transaction's line), or what it still waits for, said over the action.
+4. **Status in one line**: where the action has got to (the transaction's line), or what it still waits for, said over the action. Why it did not go is said there too.
 5. **The action at the foot**, within the thumb's reach: one gesture button, or one ink button where the action is no gesture. The Hand's own screen has two, because that screen is the choice between them.
 6. **What is wanted now and then stands where and when it is needed**: the other ways on as one row under the action that opens them, a line at the moment it matters. The lens ("Show details") is proof alone: the chain's machinery, its names and exact values.
 
@@ -58,7 +58,7 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 | A conversation | `ui/Chat.tsx` and its field `ChatBox`, the same on the asker's page, the helper's page, /thank and Handy's chat (`shell/HandyChat.tsx`) |
 | One line | a paragraph in `.ah-label` |
 | Status | `ui/TxRail.tsx`, `ui/StepList.tsx` while working (a step done is `ui/Tick.tsx`, the tick a message's mark draws), `ui/ErrorBand.tsx` for what went wrong, `.ah-note` for "check this" |
-| The action | `ui/SwipeButton.tsx` for a gesture, `ui/ActButton.tsx` or the copy row's ink button otherwise, inside `Go` on a screen in sections |
+| The action | `ui/SwipeButton.tsx` for a gesture, `ui/ActButton.tsx` or the copy row's ink button otherwise, inside `Go`, which holds why it did not go (`said`) over it |
 | Lesser ways on | `ui/Rows.tsx`, under the action |
 | The lens | `ui/Proof.tsx`, `ui/Disclose.tsx`, `ui/Source.tsx`, `ui/Mark.tsx` |
 
