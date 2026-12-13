@@ -158,7 +158,7 @@ export async function inboxSecretOf(master: Hex, book: Hex, n: number): Promise<
 
 /**
  * The reply secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It signs
- * the receipts the raiser's replies carry (reply.ts) and nothing else; its address stands in the
+ * the raiser's replies (reply.ts) and nothing else; its address stands in the
  * Hand's description as `reply.a1`. Kept apart from the inbox secret, which reads and signs the
  * conversation, so a leak of one is not a leak of the other.
  */
