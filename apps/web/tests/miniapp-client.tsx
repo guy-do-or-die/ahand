@@ -1,81 +1,16 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { plugin } from "bun";
+import { ACCOUNT, behave, client, configured, open, pageMade, place, wait } from "./farcaster-client";
 
 /**
  * aHand with a Farcaster client around it (src/miniapp.ts, src/wallet): the mini app SDK itself,
- * talking to a stand-in for the client that speaks its wire (comlink messages) and can be deaf, slow
- * or silent, as the real ones were seen to be. A page that met a client stays inside it, and the SDK
- * picks its channel once, as it loads: so this file runs in a process of its own, which
- * miniapp.test.ts starts. By hand: `bun test ./tests/miniapp-client.tsx` in apps/web.
+ * talking to a stand-in for the client (farcaster-client.ts). A page that met a client stays inside
+ * it, and the SDK picks its channel once, as it loads: so this file runs in a process of its own,
+ * which miniapp.test.ts starts. By hand: `bun test ./tests/miniapp-client.tsx` in apps/web.
  */
 
-const example = readFileSync(join(import.meta.dir, "../src/config/config.example.json"), "utf8");
-plugin({
-  name: "ahand-config",
-  setup(build) {
-    build.module("virtual:ahand-config", () => ({ contents: `export default ${example};`, loader: "js" }));
-  },
-});
-
-const ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-interface Message {
-  id: string;
-  type: "GET" | "APPLY";
-  path: string[];
-  argumentList?: { value: unknown }[];
-}
-
-interface Behaviour {
-  /** Takes a message: false loses it. `nth` counts the requests for the context since `behave`. */
-  hears: (nth: number) => boolean;
-  /** How long the answer to a request for the context takes. */
-  answersIn: number;
-  /** The wallet: an answer to each request, or a promise of one that may never come. */
-  wallet: (method: string) => unknown;
-}
-
-/** The client: how it behaves now, and what it was asked. */
-const client = { hears: () => true, answersIn: 0, wallet: () => null, contexts: 0, ready: 0 } as Behaviour & { contexts: number; ready: number };
-const behave = (now: Partial<Behaviour>) => Object.assign(client, { hears: () => true, answersIn: 0, wallet: () => null, contexts: 0, ready: 0 }, now);
-
-async function take(message: Message): Promise<void> {
-  const asked = message.path.join(".");
-  const nth = asked === "context" ? ++client.contexts : client.contexts;
-  if (!client.hears(nth)) return;
-  let value: unknown;
-  if (asked === "context") {
-    await wait(client.answersIn);
-    value = { client: { clientFid: 9152, added: false }, user: { fid: 1 } };
-  } else if (asked === "ready") client.ready++;
-  else if (asked === "getCapabilities") value = ["wallet.getEthereumProvider"];
-  else if (asked === "ethProviderRequestV2") {
-    const request = message.argumentList![0]!.value as { id: number; method: string };
-    const answer = await Promise.resolve(client.wallet(request.method)).then(
-      (result) => ({ result }),
-      (error: { code: number }) => ({ error }),
-    );
-    value = { jsonrpc: "2.0", id: request.id, ...answer };
-  }
-  const data = { id: message.id, type: "RAW", value };
-  window.dispatchEvent(new MessageEvent("message", { data }));
-  document.dispatchEvent(new MessageEvent("FarcasterFrameCallback", { data }));
-}
-
-const page = globalThis as { parent?: unknown; ReactNativeWebView?: unknown };
-let own: unknown;
-
-/** Puts the page in the web client's frame, in a phone app's webview, or in neither. */
-function place(where: "frame" | "webview" | "none"): void {
-  page.parent = where === "frame" ? { postMessage: (message: Message) => void take(message) } : own;
-  if (where === "webview") page.ReactNativeWebView = { postMessage: (message: string) => void take(JSON.parse(message) as Message) };
-  else delete page.ReactNativeWebView;
-}
+configured("config.example.json");
 
 let copies = 0;
 /** The module as a page that just opened has it: nothing asked yet. */
@@ -84,7 +19,7 @@ const opened = async () => (await import(`../src/miniapp.ts?client-test=${++copi
 beforeAll(() => {
   GlobalRegistrator.register({ url: "http://127.0.0.1:18313/" });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  own = page.parent;
+  pageMade();
 });
 afterAll(async () => {
   place("none");
@@ -194,17 +129,6 @@ describe("logging in with the client's account", () => {
       outlast: () => does(() => clocks.splice(0).forEach((run) => run())),
       done: () => does(() => (root.unmount(), box.remove())),
     };
-  }
-
-  /** A request the client leaves open until the test answers it. */
-  function open() {
-    let give!: (accounts: string[]) => void;
-    let refuse!: () => void;
-    const answer = new Promise<string[]>((resolve, reject) => {
-      give = resolve;
-      refuse = () => reject({ code: 4001 });
-    });
-    return { ask: () => answer, give, refuse };
   }
 
   test("choosing a wallet for longer than the clock is not a failure: the sheet waits, and closes once they are in", async () => {
