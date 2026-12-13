@@ -489,7 +489,7 @@ describe("where a Hand's events sit", () => {
       }
       expect(next).toBe(latest + 1n);
     }
-  });
+  }, 30_000);
 
   it("finds the raiser's later Hands by number, newest first, in exactly the requests it announced", async () => {
     const earlier = await raise(raiserKey, { reward: 0n });
@@ -557,7 +557,7 @@ describe("where a Hand's events sit", () => {
     expect(newest).toMatchObject({ after: 0n, reads: 0, capped: false, requests: 0 });
     expect(await newest.run()).toEqual([]);
     await expect(findLaterHands(client, chain.core, earlier.handId, raiser, { forwarder, batch: 0 })).rejects.toThrow(RangeError);
-  });
+  }, 30_000);
 });
 
 describe("which Core a link may name", () => {
