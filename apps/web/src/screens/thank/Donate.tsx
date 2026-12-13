@@ -125,7 +125,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const sent = outcome?.kind === "done" ? { amount: outcome.amount, account: place.donees.find((one) => one.doneeId === outcome.doneeId)?.account, hash: outcome.hash } : place.donation ? { amount: (place.donation.reached * 10n ** BigInt(decimals)) / COUNT_UNIT, account: place.donation.account } : undefined;
   if (sent?.account) {
     return (
-      <div className="flex flex-col gap-1" role="status" data-testid={TID.thank.fundDone} data-value={sent.amount.toString()}>
+      <div className="flex flex-col gap-1" {...(outcome?.kind === "done" ? { role: "status" } : {})} data-testid={TID.thank.fundDone} data-value={sent.amount.toString()}>
         <p className={outcome?.kind === "done" ? "m-0 text-[length:var(--fs-body-lg)] font-semibold" : "ah-label m-0"}>{addrsIn(t("thank.fund.done", { amount: sum(sent.amount), fund: fundName(sent.account) }), [sent.account])}</p>
         {sent.hash ? (
           <Proof>
@@ -169,9 +169,9 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
         <ErrorBand what={t("thank.fund.who")} />
       </div>
     ) : little ? (
-      <div data-testid={TID.thank.fundError} data-value="least">
-        <ErrorBand what={t("thank.fund.least", { amount: sum(least) })} />
-      </div>
+      <p className="ah-note m-0" data-testid={TID.thank.fundError} data-value="least">
+        {t("thank.fund.least", { amount: sum(least) })}
+      </p>
     ) : ready && (refused || cost.status === "offline") ? (
       <div data-testid={TID.thank.fundError} data-value={cost.status}>
         {refused ? <ErrorBand what={t("thank.fund.refused")} code={cost.status === "refused" ? cost.refusal.name : cost.status === "failed" ? cost.message : ""} /> : <ErrorBand what={t("common.error.offline")} />}
@@ -201,7 +201,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
           </div>
           <FundPick funds={funds} chosen={fund} onChoose={setChosen} disabled={sending} testId={TID.thank.fundPick} />
           {/* What follows the press: the money is gone for good, and which marks appear on which card. */}
-          <p className="ah-label m-0" data-testid={TID.thank.fundMarks} data-value={plan.marks ? [mine, theirs].join(" | ") : ""}>
+          <p className="ah-label m-0" data-testid={TID.thank.fundMarks} data-value={plan.marks ? [mine, theirs].join(" | ").replaceAll("\u00a0", " ") : ""}>
             {t("thank.fund.gone")}
             {mine ? ` ${t("thank.fund.marks.you", { marks: mine })}` : ""}
             {theirs ? ` ${t("thank.fund.marks.helper", { marks: theirs })}` : ""}
@@ -230,10 +230,9 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
             ) : null}
             <ActButton
               hold={wallet.status === "connected"}
-              variant="amber"
               data-testid={TID.thank.fundSend}
               // With nobody in, the press opens the way in and sends nothing.
-              disabled={wallet.status === "connected" ? !ready || sending || refused : false}
+              disabled={kept.holding || (wallet.status === "connected" && (!ready || sending || refused))}
               onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}
             >
               {amount !== undefined ? t("thank.fund.send", { amount: sum(amount), fund: name }) : t("thank.fund.send.empty")}

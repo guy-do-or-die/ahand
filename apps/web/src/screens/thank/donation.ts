@@ -83,7 +83,7 @@ export function marksOf(input: { side: DonationSide; amount: bigint; decimals: n
   };
 }
 
-/** A card's marks as a sentence names them: "🙏 +1, 👍 +1". Empty when there are none. */
+/** A card's marks as a sentence names them: "🙏 +1, 👍 +1", each kept on one line with its number. Empty when there are none. */
 export function marksText({ thank, give, up }: Marks): string {
-  return [thank > 0 ? `🙏 +${thank}` : "", give > 0 ? `🙌 +${give}` : "", up > 0n ? `👍 +${up}` : ""].filter(Boolean).join(", ");
+  return [thank > 0 ? `🙏\u00a0+${thank}` : "", give > 0 ? `🙌\u00a0+${give}` : "", up > 0n ? `👍\u00a0+${up}` : ""].filter(Boolean).join(", ");
 }

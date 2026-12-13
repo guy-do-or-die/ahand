@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { RpcRequestError, type Address, type Hex, type PublicClient } from "viem";
+import { RpcRequestError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 
-import { PROBE_REREAD, refundedProbe } from "./effects";
+import { SIGNAL } from "@ahand/sdk";
+
+import { donatedProbe, mintedProbe, PROBE_REREAD, refundedProbe } from "./effects";
 
 /**
  * The send-fate probes on Base Sepolia's public RPC, which refuses `eth_getLogs` over more than
@@ -86,5 +88,47 @@ describe("send-fate probes on a node that limits log ranges", () => {
     windows.length = 0;
     await probe(client, { fromBlock: SENT_AT + 900n, from: FROM });
     expect(windows[0]![0]).toBe(SENT_AT + 900n);
+  });
+});
+
+describe("the probes of a donation's steps", () => {
+  const SIGNALS: Address = "0x5160000000000000000000000000000000000001";
+  const OTHER: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65";
+  const TX = (n: number): Hex => `0x${n.toString(16).padStart(64, "0")}`;
+  /** A node with these logs, whose Signals records somebody as having asked from `askedAt` on. */
+  const withLogs = (logs: { blockNumber: bigint; transactionHash: Hex; args: Record<string, unknown> }[], askedAt = 0n) => {
+    const asked: { args?: Record<string, unknown> }[] = [];
+    const client = {
+      getBlockNumber: async () => TIP,
+      getLogs: async (question: { args?: Record<string, unknown>; fromBlock: bigint; toBlock: bigint }) => {
+        asked.push(question);
+        return logs.filter((log) => log.blockNumber >= question.fromBlock && log.blockNumber <= question.toBlock);
+      },
+      readContract: async ({ functionName, args, blockNumber }: { functionName: string; args: unknown[]; blockNumber: bigint }) => {
+        expect([functionName, args]).toEqual(["minted", [7n]]);
+        return [blockNumber >= askedAt ? FROM : zeroAddress, true];
+      },
+    } as unknown as PublicClient;
+    return { client, asked };
+  };
+
+  test("a donation of the hand's other side is not taken for this account's own", async () => {
+    const theirs = { blockNumber: SENT_AT + 1n, transactionHash: TX(1), args: { handId: 7n, payer: OTHER } };
+    const own = { blockNumber: SENT_AT + 2n, transactionHash: TX(2), args: { handId: 7n, payer: FROM } };
+    expect(await donatedProbe(SIGNALS, 7n, FROM)(withLogs([theirs]).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
+    const both = withLogs([theirs, own]);
+    expect(await donatedProbe(SIGNALS, 7n, FROM)(both.client, { fromBlock: SENT_AT, from: FROM })).toBe(TX(2));
+    expect(both.asked[0]!.args).toEqual({ handId: 7n });
+  });
+
+  test("a mint by this account is this hand's only when Signals has somebody recorded at its block", async () => {
+    const give = { blockNumber: SENT_AT + 3n, transactionHash: TX(3), args: { id: SIGNAL.give } };
+    const thank = { blockNumber: SENT_AT + 3n, transactionHash: TX(3), args: { id: SIGNAL.thank } };
+    const found = withLogs([give, thank], SENT_AT + 3n);
+    expect(await mintedProbe(SIGNALS, 7n)(found.client, { fromBlock: SENT_AT, from: FROM })).toBe(TX(3));
+    expect(found.asked[0]!.args).toEqual({ operator: FROM, from: zeroAddress });
+    // Another hand's thank minted by the same account meanwhile: nobody is recorded on this one.
+    expect(await mintedProbe(SIGNALS, 7n)(withLogs([thank], SENT_AT + 9n).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
+    expect(await mintedProbe(SIGNALS, 7n)(withLogs([give]).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
   });
 });

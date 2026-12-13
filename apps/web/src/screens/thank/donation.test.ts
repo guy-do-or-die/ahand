@@ -53,7 +53,7 @@ describe("the marks that appear", () => {
   const none = { asking: 0n, giving: 0n };
   const marks = (over: Partial<Parameters<typeof marksOf>[0]>) => {
     const { asking, giving } = marksOf({ side: "asking", amount: 2_000_000n, decimals: 6, place, counted: none, ...over });
-    return [marksText(asking), marksText(giving)];
+    return [marksText(asking), marksText(giving)].map((text) => text.replaceAll("\u00a0", " "));
   };
 
   test("two dollars from the raiser leave 🙏 and 👍 on one card, 🙌 and 👍 on the other", () => {
