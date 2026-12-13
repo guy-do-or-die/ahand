@@ -325,6 +325,8 @@ test("the re-signed pair: the second shows the dropped shaker and its share, and
   const band = page.getByTestId("thank-resigned");
   await expect(band).toBeVisible({ timeout: 20_000 });
   await expect(band).toContainText("This answer came by a shorter route than one you already saw.");
+  // The sentence names who is left out, in the short form only it uses: the row below has the whole address.
+  await expect(band).toContainText(`It drops: ${dropped.payee!.slice(0, 6)}…${dropped.payee!.slice(-4)}.`);
   const row = page.getByTestId("thank-dropped");
   await expect(row).toHaveCount(1);
   await expect(row).toHaveAttribute("data-payee", dropped.payee!);

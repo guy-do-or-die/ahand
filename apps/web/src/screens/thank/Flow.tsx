@@ -416,7 +416,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           <div className="ah-card flex flex-col gap-3 p-4" data-testid={TID.thank.resigned}>
             <p className="m-0 font-semibold leading-snug">
               {addrsIn(
-                t("thank.resigned", { shakers: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
+                t("thank.resigned", { holders: checked.dropped.map((d) => (d.payee ? shortAddress(d.payee) : shortAddress(d.key))).join(", ") }),
                 checked.dropped.map((d) => d.payee ?? d.key),
               )}
             </p>

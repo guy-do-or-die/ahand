@@ -23,6 +23,7 @@ import { code, filesUnder, SRC } from "./files";
  *
  * It also reads the other way: an id written whole in a t() call is a key some catalogue has.
  * Lingui renders an unknown id as the id itself, and nothing else catches it: t() takes any string.
+ * Nor does anything else catch a value given under another name: the sentence renders with a hole.
  *
  * The localization structure itself (several word systems: the Lingui catalogues, ui/words.data.ts,
  * exit/words.ts and the view server's own words; and only English and Russian) will get its own review later.
@@ -81,7 +82,13 @@ const screens = readdirSync(join(SRC, "screens"))
   .sort();
 const catalogues = ["i18n/common", ...screens.map((name) => `screens/${name}`)].flatMap((dir) => [`${dir}/en.ts`, `${dir}/ru.ts`]);
 const keys = new Map<string, string>(); // key → the first catalogue that defines it
-for (const path of catalogues) for (const key of Object.keys(await load(path))) if (!keys.has(key)) keys.set(key, path);
+const messages = new Map<string, string[]>(); // key → its message in every language
+for (const path of catalogues) {
+  for (const [key, message] of Object.entries(await load(path))) {
+    if (!keys.has(key)) keys.set(key, path);
+    messages.set(key, [...(messages.get(key) ?? []), message]);
+  }
+}
 
 /** The code that reads the catalogues: src, exit/ and the SDK, comments blanked, less the catalogues and the tests. */
 const SDK = "../../../packages/sdk/src";
@@ -118,6 +125,38 @@ describe("catalogue keys: every key is read somewhere", () => {
       for (const id of ids) if (!keys.has(id)) missing.push(`${file}: ${id}`);
     }
     expect(missing).toEqual([]);
+  });
+
+  test("a t() call with its values written out gives every value the sentence names: a missing one renders as nothing", () => {
+    // The names at the top level of the object literal: `helper` and `passed` of { helper: sum(helps), passed }.
+    const named = (text: string, from: number): Set<string> | undefined => {
+      let depth = 0;
+      let top = "";
+      for (let at = from; at < text.length; at += 1) {
+        const c = text[at]!;
+        if ("{([".includes(c)) depth += 1;
+        else if ("})]".includes(c)) {
+          depth -= 1;
+          if (depth === 0) return top.includes("...") ? undefined : new Set(top.split(",").flatMap((part) => part.match(/^\s*(\w+)/)?.[1] ?? []));
+        } else if (depth === 1) top += c;
+      }
+      return undefined;
+    };
+    const wanting: string[] = [];
+    let read = 0;
+    for (const [file, text] of texts) {
+      for (const match of text.matchAll(/\bt\(\s*(["'`])([\w.-]+)\1\s*(,\s*(?=\{)|,?\s*\))/g)) {
+        const said = messages.get(match[2]!);
+        if (!said) continue;
+        const given = match[3]!.endsWith(")") ? new Set<string>() : named(text, match.index + match[0].length);
+        if (!given) continue;
+        read += 1;
+        const needed = new Set(said.flatMap((message) => [...message.matchAll(/\{\s*(\w+)\s*[,}]/g)].map(([, name]) => name!)));
+        for (const name of needed) if (!given.has(name)) wanting.push(`${file}: ${match[2]} is not given {${name}}`);
+      }
+    }
+    expect(read).toBeGreaterThan(1000);
+    expect(wanting).toEqual([]);
   });
 
   test("each dynamic family's template still stands in its file and matches at least one key", () => {
