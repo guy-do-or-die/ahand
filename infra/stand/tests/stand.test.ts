@@ -171,7 +171,7 @@ describe("static server: rule and headers", () => {
     expect(contentSecurityPolicy(["http://127.0.0.1:18635", "ws://127.0.0.1:18637"])).toBe(
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
         "connect-src 'self' http://127.0.0.1:18635 ws://127.0.0.1:18637; worker-src 'none'; object-src 'none'; base-uri 'none'; " +
-        "form-action 'none'; frame-ancestors https://farcaster.xyz https://*.farcaster.xyz",
+        "form-action 'none'; frame-ancestors https://farcaster.xyz",
     );
     expect(() => contentSecurityPolicy(["http://a.example; script-src *"])).toThrow();
     const headers = securityHeaders([]);

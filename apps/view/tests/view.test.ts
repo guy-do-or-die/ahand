@@ -320,7 +320,7 @@ describe("files, headers and the log", () => {
         expect(csp).toContain(directive);
       }
       // Only Farcaster's web client may frame the app; nobody may frame exit.html.
-      expect(csp).toContain(path === "/exit.html" ? "frame-ancestors 'none'" : "frame-ancestors https://farcaster.xyz https://*.farcaster.xyz");
+      expect(csp).toContain(path === "/exit.html" ? "frame-ancestors 'none'" : "frame-ancestors https://farcaster.xyz");
       expect(csp).toContain(`connect-src 'self' ${chain.rpc} ws://127.0.0.1:18547`);
       expect(response.headers.get("cross-origin-opener-policy")).toBe("same-origin");
       expect(response.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");
