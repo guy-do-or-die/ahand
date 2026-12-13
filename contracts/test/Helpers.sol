@@ -37,6 +37,19 @@ function handStructHash(AHandCore core, uint256 handId) view returns (bytes32) {
     );
 }
 
+/// What the author a Hand's data names signs, under Signals' domain, to consent to get its thank:
+/// the Hand itself, named as a Shake or a Give names it.
+function authorStructHash(AHandCore core, uint256 handId) view returns (bytes32) {
+    return keccak256(
+        abi.encode(
+            keccak256(
+                "Author(Hand hand)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
+            ),
+            handStructHash(core, handId)
+        )
+    );
+}
+
 function shakeStructHash(AHandCore core, uint256 handId, Shake memory shake) view returns (bytes32) {
     return keccak256(
         abi.encode(
