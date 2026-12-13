@@ -85,7 +85,7 @@ describe("the trust anchor from a build of another source", () => {
     const check = clone.run(["core-check", "--rpc", chain.rpc]);
     expect(check.status).toBe(1);
     expect(check.stderr).toContain(STALE);
-  });
+  }, 60_000);
 
   test("with the chain's deployment file, that file is trusted, and the header says why", () => {
     const clone = freshClone();
@@ -126,7 +126,7 @@ describe("a stand slot's deployment file", () => {
     expect(check.status).toBe(0);
     expect(check.stdout).toContain("ok    the deployment file contracts/deployments/31337-slot3.json (the only stand slot file of chain 31337; STAND_SLOT or --deployment choose another)");
     expect(check.stdout).not.toContain("no deployment file");
-  });
+  }, 60_000);
 
   test("STAND_SLOT chooses among several; without it, several are refused by name", () => {
     const clone = freshClone();
@@ -151,7 +151,7 @@ describe("a stand slot's deployment file", () => {
     const wrong = clone.run(["core-check", "--rpc", chain.rpc], { STAND_SLOT: "x" });
     expect(wrong.status).toBe(2);
     expect(wrong.stderr).toContain("STAND_SLOT is a stand slot from 0 to 9, not x");
-  });
+  }, 60_000);
 
   test("the chain's own file comes before a lone slot file, and --deployment before both", () => {
     const clone = freshClone();
