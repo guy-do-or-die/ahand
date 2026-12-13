@@ -293,7 +293,7 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
 
   return (
     <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
-      <EmailField busy={busy} onSend={(email) => void sendCode(email)} />
+      <EmailField busy={busy} sending={busy && step.at === "start"} onSend={(email) => void sendCode(email)} />
       {out && !busy && !asking ? (
         <ErrorBand
           what={out.what}
@@ -370,7 +370,8 @@ function sayProblem(problem: Exclude<LoginProblem, "passkeyClosed">, all: Wallet
   return all.ways[problem];
 }
 
-function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) => void }) {
+/** `sending`: it is the email that is busy, and not another way the person is in. */
+function EmailField({ busy, sending, onSend }: { busy: boolean; sending: boolean; onSend: (email: string) => void }) {
   const words = useWalletWords().ways;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -398,8 +399,8 @@ function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) =
         data-testid="login-email"
         disabled={busy}
       />
-      <ActButton type="submit" disabled={busy} aria-busy={busy || undefined} data-testid="login-get-code">
-        {busy ? words.sending : words.getCode}
+      <ActButton type="submit" disabled={busy} aria-busy={sending || undefined} data-testid="login-get-code">
+        {sending ? words.sending : words.getCode}
       </ActButton>
     </form>
   );

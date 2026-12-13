@@ -321,6 +321,26 @@ describe("the screen", () => {
     await page.done();
   });
 
+  test("on the site, a passkey being asked for is not a code being sent", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { Ambient } = await import("../src/ui/ambient");
+    const { LoginWays } = await import("../src/wallet/LoginWays");
+    const still = () => new Promise<void>(() => undefined);
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    await act(async () =>
+      root.render(
+        <Ambient lang="en" lens={false}>
+          <LoginWays actions={{ sendCode: still, submitCode: still, social: still, passkey: still, newPasskey: still, farcaster: still, app: still }} found={[]} google network="Base" onIn={() => undefined} />
+        </Ambient>,
+      ),
+    );
+    await act(async () => box.querySelector<HTMLButtonElement>('[data-testid="login-passkey"]')!.click());
+    expect(box.textContent).toContain("Get a code");
+    expect(box.textContent).not.toContain("Sending the code…");
+    await act(async () => (root.unmount(), box.remove()));
+  });
+
   test("a no in the client's window is said without saying whose, and the email goes on from there", async () => {
     clientGives(() => [], () => Promise.reject({ code: 4001 }));
     const page = await pressed();
