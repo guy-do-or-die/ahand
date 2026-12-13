@@ -304,6 +304,17 @@ test("the reason goes on the next press and the same press goes through, on /rai
   await thanking.context.close();
 });
 
+test("too little money for the reward is said over the button, and goes when the reward is changed", async ({ browser }) => {
+  const { context, page } = await phone(browser, 3, "/raise");
+  await logIn(page);
+  await typed(page, { custom: "9999999" });
+  await press(page, "raise-swipe");
+  await says(page, "raise-swipe", /^You need \$9,999,999 and a little ETH for the cost\. Nothing was sent\.$/, "raise-short");
+  await page.locator('[data-testid="raise-reward-chip"][data-value="5"]').click();
+  await expect(page.locator(REASON).filter({ visible: true })).toHaveCount(0);
+  await context.close();
+});
+
 test("a raise whose own answer is lost: what is not known and what the wallet said are in the window, and nothing is offered again", async ({ browser }) => {
   const { context, page, wallet } = await phone(browser, 3, "/raise");
   await lensOn(page);

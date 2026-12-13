@@ -336,6 +336,9 @@ export default function RaiseScreen() {
     // `settle` is a new closure every render; it runs once per account connected while pending.
   }, [wallet.address, phase, problem]);
 
+  // Too little money for one reward says nothing about another: the reason goes with the amount it named.
+  useEffect(() => setProblem((before) => (before?.id === "raise.error.short" || before?.id === "raise.error.shortUsdc" ? undefined : before)), [reward]);
+
   /** "Stop waiting": the screen stops following; nothing is sent or cancelled, and the form comes back. */
   const giveUpWaiting = (record: RaiseRecord) => {
     stopWaiting(record);
