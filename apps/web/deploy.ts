@@ -83,7 +83,7 @@ export const VIEW_DIR = join(REPO_ROOT, "apps/view");
  * The notify server's Vercel Function (the configuration's `notify`): apps/web/api/notify.mjs
  * re-exports apps/web/notify/handler.mjs, which the build bundles from apps/notify
  * (src/function-entry.ts) beside notify.json, its settings from the public configuration. Its
- * four addresses (/api/notify/watch, sent, thanked, farcaster) are rewritten to it before the
+ * five addresses (/api/notify/ready, watch, sent, thanked, farcaster) are rewritten to it before the
  * app's own paths; any other /api/notify/… reaches it too and is its own 404. The store's URL
  * and token are secrets in the project's environment, never in a file here.
  */

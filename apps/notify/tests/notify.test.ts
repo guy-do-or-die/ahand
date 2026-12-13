@@ -296,8 +296,17 @@ describe("the server", () => {
     expect((kept.store as unknown as { size(): number }).size()).toBe(0);
   });
 
-  it("speaks POST and JSON only, at its four addresses", async () => {
+  it("says whether it can keep a watch: with a store that answers, and not without one or with one that fails", async () => {
+    const ask = (over: Partial<NotifyConfig> = {}) => serverWith(over).handle(new Request(`${SITE}${API}/ready`)).then((answer) => answer.status);
+    expect(await ask()).toBe(200);
+    expect(await ask({ store: undefined })).toBe(503);
+    const refused = { ...memoryStore(), get: () => Promise.reject(new Error("upstash: GET failed (401)")) };
+    expect(await ask({ store: refused })).toBe(502);
+  });
+
+  it("speaks POST and JSON only, at its four addresses, and GET at the fifth", async () => {
     const { handle } = serverWith();
+    expect((await handle(post("ready", {}))).status).toBe(405);
     expect((await handle(new Request(`${SITE}${API}/watch`))).status).toBe(405);
     expect((await handle(post("other", {}))).status).toBe(404);
     expect((await handle(new Request(`${SITE}${API}/sent`, { method: "POST", body: "{" }))).status).toBe(400);

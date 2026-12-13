@@ -11,8 +11,10 @@ import { LANGS, PATHS, WORDS, type Happened, type Lang } from "./words.ts";
 /**
  * The notify server as one web-standard handler, `(Request) => Promise<Response>`: tells a person
  * in a Farcaster client that something came to their Hand, so they need not open the app to look
- * (docs/notify.md). Four POST addresses under /api/notify/:
+ * (docs/notify.md). Five addresses under /api/notify/, the first asked with GET, the rest with POST:
  *
+ *   ready      whether this server can keep a watch now: its store is named and answers. A page asks
+ *              it before it asks the person for anything.
  *   watch      the page asks to be told about one key: a Hand's inbox key (its raiser) or a Give's
  *              chat key (its giver), signed by that key (@ahand/deliver `signedWatch`), with the
  *              Farcaster client's URL and token for this person. A giver's watch may name its
@@ -138,6 +140,16 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     return told;
   }
 
+  async function ready(store: Store | undefined): Promise<Response> {
+    if (!store) return json(503, { ok: false, why: "this server has no store" });
+    try {
+      await store.get("ready");
+      return json(200, { ok: true });
+    } catch {
+      return json(502, { ok: false, why: "the store did not answer" });
+    }
+  }
+
   async function watch(request: Request, store: Store, body: unknown): Promise<Response> {
     const url = new URL(request.url);
     const checked = await checkWatch(body, `${url.origin}${url.pathname}`, now());
@@ -190,8 +202,10 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const url = new URL(request.url);
     if (!url.pathname.startsWith(`${API}/`)) return json(404, { ok: false, why: "not here" });
     const what = url.pathname.slice(API.length + 1);
-    if (!["watch", "sent", "thanked", "farcaster"].includes(what)) return json(404, { ok: false, why: "not here" });
-    if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+    if (!["ready", "watch", "sent", "thanked", "farcaster"].includes(what)) return json(404, { ok: false, why: "not here" });
+    const method = what === "ready" ? "GET" : "POST";
+    if (request.method !== method) return new Response(null, { status: 405, headers: { allow: method } });
+    if (what === "ready") return ready(config.store);
     const text = await request.text();
     if (text.length > MAX_BODY) return json(413, { ok: false, why: "too large" });
     let body: unknown;

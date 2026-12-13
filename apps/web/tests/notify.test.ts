@@ -26,10 +26,10 @@ const DETAILS = { url: "https://api.farcaster.xyz/v1/frame-notifications", token
 type Details = typeof DETAILS;
 type Handler = (payload: { notificationDetails?: Details }) => void;
 
-function stand(options: { inside?: boolean; details?: Details; on?: boolean } = {}) {
+function stand(options: { inside?: boolean; details?: Details; on?: boolean; ready?: boolean } = {}) {
   const handlers = new Map<string, Handler[]>();
   const posted: { path: string; body: Record<string, unknown> }[] = [];
-  const state = { adds: 0, addAnswer: {} as { notificationDetails?: Details } | Error, asked: false, nowMs: Date.now(), context: { client: options.details ? { notificationDetails: options.details } : {} } };
+  const state = { adds: 0, ready: options.ready ?? true, addAnswer: {} as { notificationDetails?: Details } | Error, asked: false, nowMs: Date.now(), context: { client: options.details ? { notificationDetails: options.details } : {} } };
   const client = {
     get context() {
       return Promise.resolve(state.context);
@@ -48,6 +48,7 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean } = 
   const notify = notifier({
     on: options.on ?? true,
     client: async () => ((options.inside ?? true) ? (client as never) : undefined),
+    ready: async () => state.ready,
     post: async (path, body) => {
       posted.push({ path, body: body as Record<string, unknown> });
       return true;
@@ -163,6 +164,16 @@ describe("asking to be told, inside a Farcaster client", () => {
     await notify.watchKey("raiser", secret(), { ask: true });
     expect(state.adds).toBe(1);
     expect(posted.length).toBe(before);
+  });
+
+  test("a server that can keep no watch: the person is asked for nothing, and is asked once it can", async () => {
+    const { notify, state } = stand({ ready: false });
+    await notify.watchKey("raiser", secret(), { ask: true });
+    expect(state.adds).toBe(0);
+    expect(state.asked).toBe(false);
+    state.ready = true;
+    await notify.watchKey("raiser", secret(), { ask: true });
+    expect(state.adds).toBe(1);
   });
 
   test("a client that refuses to add the app changes nothing and is not asked again", async () => {

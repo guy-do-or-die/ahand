@@ -16,7 +16,8 @@ import { deviceClock, loadPrefs, setPref } from "./store/db";
  *     notifications on), asks the server to watch a key: a Hand's inbox key for its raiser, a
  *     Give's chat key for its giver, the Give itself for its thanks. Signed by that key, so only
  *     whoever reads a key can have its messages told. With `ask`, right after the person raised
- *     or answered, the client is asked once on this device to add the app (its own sheet).
+ *     or answered, the client is asked once on this device to add the app (its own sheet), and only
+ *     once the server says it can keep a watch: that one asking is not spent on nothing.
  *   - `toldSent`: any page, in a client or not, says a wrap it sent was taken by a relay. The
  *     server reads that wrap from a relay before it tells anyone.
  *   - `toldThanked`: the raiser's page says which transaction thanked a Hand.
@@ -31,6 +32,8 @@ type Client = Pick<typeof Sdk, "on" | "actions"> & { context: Promise<{ client: 
 export interface NotifyPorts {
   on: boolean;
   client: () => Promise<Client | undefined>;
+  /** Whether the server can keep a watch now. */
+  ready: () => Promise<boolean>;
   post: (path: "/api/notify/watch" | "/api/notify/sent" | "/api/notify/thanked", body: unknown) => Promise<boolean>;
   origin: () => string;
   lang: () => string;
@@ -98,7 +101,7 @@ export function notifier(ports: NotifyPorts) {
       const key = `${role}:${secret.toLowerCase()}`;
       const want = { role, secret, ...(options.thanks ? { thanks: options.thanks } : {}) };
       wanted.set(key, want);
-      if (!details && options.ask && !(await ports.asked())) {
+      if (!details && options.ask && !(await ports.asked()) && (await ports.ready())) {
         await ports.markAsked();
         try {
           const added = await client.actions.addMiniApp();
@@ -146,6 +149,7 @@ async function postNotify(path: "/api/notify/watch" | "/api/notify/sent" | "/api
 const here = notifier({
   on: config.notify === true && typeof window !== "undefined",
   client: () => miniApp() as Promise<Client | undefined>,
+  ready: () => fetch("/api/notify/ready").then((answer) => answer.ok, () => false),
   post: postNotify,
   origin: () => window.location.origin,
   lang: () => currentLang(),

@@ -598,7 +598,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
   test("every /api/notify/… address reaches it, with the app's headers, before the app's own paths; nothing else does", () => {
     expect(config.notify).toBe(true);
     expect(vercel.rewrites[0]).toEqual({ source: NOTIFY_PATHS, destination: NOTIFY_URL });
-    for (const path of ["/api/notify/watch", "/api/notify/sent", "/api/notify/thanked", "/api/notify/farcaster", "/api/notify/other"]) {
+    for (const path of ["/api/notify/ready", "/api/notify/watch", "/api/notify/sent", "/api/notify/thanked", "/api/notify/farcaster", "/api/notify/other"]) {
       expect({ path, ...serve(path) }).toEqual({ path, status: 200, notify: true, headers: appOf() });
     }
     for (const path of ["/api/notifyx", "/api/notified/sent", "/raise"]) expect({ path, notify: serve(path).notify }).toEqual({ path, notify: undefined });
