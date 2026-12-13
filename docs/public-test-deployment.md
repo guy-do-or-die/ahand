@@ -21,6 +21,8 @@ Two optional fields describe a public test site (a stand's configuration has nei
 | `previews` | `true` | the view server's Vercel Function writes a Hand's address's link-preview tags and its card (below): /raise's "In a chat it looks like this" shows the title, details and reward as a chat will, and `/core` says a Hand's address and its card carry what this server adds. `false` is for a static-only host: no rewrite reaches the function, the preview is the site's name only and /raise says so |
 | `keep` | `true` | the site keeps itself in the browser: `/sw.js` stores the build's files, each checked against `build.json`, and answers from them only when the server does not; `/core` says what the device keeps. A build without it ships the remover and takes the store away (see [app.md](app.md#the-site-keeps-itself-in-the-browser)) |
 
+The field `funds` names the funds Signals' owner may list, by address: here Protocol Guild's one-year contract. A name lists nothing and shows nothing by itself: the screens read the list from Signals, and this file has no `signals`, so no fund is shown on this site yet.
+
 The app tags what it sends with aHand's Builder Code (ERC-8021, `AHAND_BUILDER_CODE` of the SDK, see [sdk.md](sdk.md)) unless the file says `"attribution": false`; this file says nothing, so the site tags. The tag is the same in every visibility mode, so it never tells them apart; the exit page sends untagged.
 
 Two chain fields set how the site meets the network (a stand sets neither):
