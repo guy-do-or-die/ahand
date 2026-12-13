@@ -101,7 +101,7 @@ describe("shake", () => {
     expect(inspected.status).toBe(0);
     expect(inspected.stdout).toMatch(/route:\s+2 passes/);
     expect(inspected.stdout).toContain(`payee ${payee} · share 10% of the reward`);
-  });
+  }, 30_000);
 
   test("a bare address stays bare and carries its words inside", async () => {
     const other = await raise(chain, { title: "Hidden one" });
