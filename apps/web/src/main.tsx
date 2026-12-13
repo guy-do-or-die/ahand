@@ -56,6 +56,7 @@ async function boot(): Promise<void> {
   void joinMiniApp();
   void resumeOutbox();
   void sweepCopies();
+  void tendLinks();
   void restoreLogin();
   startKeeping();
 }
@@ -135,6 +136,20 @@ async function sweepCopies(): Promise<void> {
       const { coreHand } = await readHand(client, record.core as `0x${string}`, BigInt(record.handId));
       return { raiser: coreHand.raiser, rootKey: coreHand.rootKey, expiry: coreHand.expiry, closedAt: coreHand.closedAt };
     });
+  } catch {
+    // Storage refused, the network away, or the code failed to load: the next start tries again.
+  }
+}
+
+/** How long after the start the links made here are seen to: the page a person came for goes first. */
+const TEND_LINKS_AFTER_MS = 10_000;
+
+/** The short links made on this device are looked after once a day (short-keep.ts); one with none due loads and asks nothing. */
+async function tendLinks(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, TEND_LINKS_AFTER_MS));
+  try {
+    const [{ tendKept }, { config }] = await Promise.all([import("./short-keep"), import("./config")]);
+    await tendKept(config.relays);
   } catch {
     // Storage refused, the network away, or the code failed to load: the next start tries again.
   }

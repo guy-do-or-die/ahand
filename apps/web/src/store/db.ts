@@ -23,6 +23,7 @@ import type { Intent } from "../wallet/send";
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
  * | held    | a helper's gist, kept here until it is sent, and who signed the Give  | chat key       |
+ * | links   | the relays' copies of short links made here, under the `vault` key     | random id      |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -38,8 +39,8 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 6;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held"] as const;
+export const DB_VERSION = 7;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "hidden";
@@ -244,6 +245,30 @@ export interface HeldRecord {
   at: number;
 }
 
+/**
+ * What the relays keep of a short link made on this device (short-keep.ts): the signed, encrypted
+ * events themselves, so the device can give them back to a relay that lost them. They hold no key of
+ * the link and cannot be changed, but one of the two opens with the link's public half and shows
+ * what a chat's card shows, so both are ciphertext here, under the device's `vault` key, and the id
+ * says nothing of the link.
+ */
+interface LinkRecord {
+  id: string;
+  iv: Uint8Array;
+  ct: Uint8Array;
+  /** When the relays may drop them (seconds). */
+  until: number;
+  /** When this device last looked after them (ms, `deviceClock`). */
+  tended: number;
+}
+
+/** A kept link without its contents: enough to say whether it is due. */
+export interface LinkStamp {
+  id: string;
+  until: number;
+  tended: number;
+}
+
 export interface ShakenRecord {
   id: string;
   hand: string;
@@ -357,6 +382,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("heard")) db.createObjectStore("heard", { keyPath: "id" }).createIndex("thread", "thread");
   if (!has("given")) db.createObjectStore("given", { keyPath: "id" });
   if (!has("held")) db.createObjectStore("held", { keyPath: "id" });
+  if (!has("links")) db.createObjectStore("links", { keyPath: "id" });
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -1107,4 +1133,51 @@ export async function dropSeed(intent: string): Promise<void> {
 /** The intents that still have a locked copy, so a reloaded tab can find its pending raise. */
 export function lockedIntents(): Promise<string[]> {
   return single("escrow", "readonly", (s) => s.getAllKeys()).then((keys) => keys.map(String));
+}
+
+/* ─────────────────────────────────────────────── the copies of short links ── */
+
+/** A kept link is bound to its own record: moved to another id it does not open. */
+function linkBound(id: string): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(`aHand.links/1:${id}`);
+}
+
+/** Keeps `events` (JSON) of a short link made here, locked with the device key; gives the record's id. */
+export async function keepLink(events: string, until: number, tended: number = deviceClock()): Promise<string> {
+  const id = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: linkBound(id) }, await vaultKey(), new TextEncoder().encode(events)));
+  const record: LinkRecord = { id, iv, ct, until, tended };
+  await single("links", "readwrite", (s) => s.put(record));
+  return id;
+}
+
+/** Every kept link, without its contents. */
+export async function linkStamps(): Promise<LinkStamp[]> {
+  const records = await single("links", "readonly", (s) => s.getAll() as IDBRequest<LinkRecord[]>);
+  return records.map(({ id, until, tended }) => ({ id, until, tended }));
+}
+
+/** The events of a kept link, with `tended` written on it; undefined when it is gone or no longer opens. */
+export async function takeLink(id: string, tended: number = deviceClock()): Promise<string | undefined> {
+  const tx = (await openDb()).transaction("links", "readwrite");
+  const store = tx.objectStore("links");
+  let record: LinkRecord | undefined;
+  const read = store.get(id) as IDBRequest<LinkRecord | undefined>;
+  read.onsuccess = () => {
+    record = read.result;
+    if (record) store.put({ ...record, tended });
+  };
+  await settled(tx);
+  if (!record) return undefined;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(record.iv), additionalData: linkBound(id) }, await vaultKey(), new Uint8Array(record.ct));
+    return new TextDecoder().decode(plain);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function dropLink(id: string): Promise<void> {
+  await single("links", "readwrite", (s) => s.delete(id));
 }

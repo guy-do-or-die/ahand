@@ -88,7 +88,7 @@ function holdsSeed(value: unknown, seed: Hex, seen = new Set<unknown>()): boolea
 }
 
 describe("store: the app's stores", () => {
-  test("the database has exactly the eleven stores", async () => {
+  test("the database has exactly the stores it names", async () => {
     const name = fresh();
     await loadPrefs();
     const db: IDBDatabase = await new Promise((resolve) => {

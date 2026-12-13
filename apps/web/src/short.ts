@@ -1,4 +1,7 @@
 import { LinkError, addressFromRest, fullBlobReader, newShortKey, openBlobReader, openPartOf, restOf, seenShort, toShortAddress, type SeenShort } from "@ahand/sdk";
+import type { NostrEvent } from "@ahand/deliver";
+
+import { keepMade, tendRead } from "./short-keep";
 
 /**
  * The short link in this app (`@ahand/sdk` short.ts for the format, `@ahand/deliver` short.ts for
@@ -27,11 +30,12 @@ export const FETCH_MS = 8_000;
 /**
  * Stores `address` (a long address on `site`) and returns its short form. An ephemeral signing key
  * is generated once, seals both blobs, and is discarded immediately when this function returns so
- * neither link holders nor preview readers can overwrite or evict the blobs.
+ * neither link holders nor preview readers can overwrite or evict the blobs. The sealed blobs are
+ * kept on this device and looked after (short-keep.ts); `tend` is its pauses, for tests.
  */
-export async function makeShort(address: string, site: string, relays: readonly string[]): Promise<Short | undefined> {
+export async function makeShort(address: string, site: string, relays: readonly string[], tend?: readonly number[]): Promise<Short | undefined> {
   if (relays.length === 0) return undefined;
-  const { newBlobAuthor, sealBlob, storeBlobs } = await import("@ahand/deliver");
+  const { blobUntil, newBlobAuthor, sealBlob, storeBlobs } = await import("@ahand/deliver");
   const { sign, author } = newBlobAuthor();
   const key = newShortKey();
   const rest = restOf(address, site);
@@ -42,6 +46,8 @@ export async function makeShort(address: string, site: string, relays: readonly 
   const events = [sealBlob({ sign, rcpt: fullRead.rcpt }, rest), ...(card ? [sealBlob({ sign, rcpt: openBlobReader(author).rcpt }, open)] : [])];
   const stored = await storeBlobs(relays, events, { timeoutMs: STORE_MS });
   if (!stored.ok) return undefined;
+  // Not waited for: the link is ready, and its copies are seen to from here on (short-keep.ts).
+  void keepMade(relays, events, blobUntil(events[0]!)!, tend);
   return { link: toShortAddress({ site, author, key, card }), qr: toShortAddress({ site, author, key, form: "digits" }) };
 }
 
@@ -62,13 +68,26 @@ export class ShortNotFound extends Error {
  * The long address a short link points at, put back on the site the short link arrived on (or
  * `site` when it was pasted alone), split at `#` as the link store keeps it.
  */
-export async function openShort(seen: SeenShort, before: string, site: string, relays: readonly string[]): Promise<{ before: string; fragment: string }> {
-  const { fetchBlob } = await import("@ahand/deliver");
-  const rest = await fetchBlob(relays, fullBlobReader(seen.author, seen.key), { timeoutMs: FETCH_MS });
-  if (rest === undefined) throw new ShortNotFound();
+export async function openShort(seen: SeenShort, before: string, site: string, relays: readonly string[], tend?: readonly number[]): Promise<{ before: string; fragment: string }> {
+  const { fetchBlobEvent } = await import("@ahand/deliver");
+  const found = await fetchBlobEvent(relays, fullBlobReader(seen.author, seen.key), { timeoutMs: FETCH_MS });
+  if (found === undefined) throw new ShortNotFound();
+  const rest = found.text;
   if (seen.card && openPartOf(rest) === "/h/") throw new LinkError("malformed", "a card short link cannot point to /h/");
+  void tendOpened(relays, seen, found.event, tend);
   const origin = before === "" ? site : new URL(before).origin;
   const address = addressFromRest(origin, rest);
   const mark = address.indexOf("#");
   return { before: address.slice(0, mark), fragment: address.slice(mark + 1) };
+}
+
+/** The reader's part in keeping the link: its record, and the card's where it has one, go back to the relays that lost them (short-keep.ts). */
+async function tendOpened(relays: readonly string[], seen: SeenShort, event: NostrEvent, tend?: readonly number[]): Promise<void> {
+  try {
+    const { fetchBlobEvent } = await import("@ahand/deliver");
+    const card = seen.card ? await fetchBlobEvent(relays, openBlobReader(seen.author), { timeoutMs: FETCH_MS }) : undefined;
+    await tendRead(relays, card ? [event, card.event] : [event], tend);
+  } catch {
+    // The link is open all the same.
+  }
 }
