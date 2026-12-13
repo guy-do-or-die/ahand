@@ -2,7 +2,7 @@
 title: "aHand: help that travels hand to hand"
 subtitle: "Studies, decisions and game theory behind a protocol of thanks along a chain of people"
 version: "0.1"
-date: "2026-12-03"
+date: "2026-12-14"
 status: "Draft"
 authors: "The aHand project"
 license: "CC BY 4.0"
@@ -201,13 +201,13 @@ Three results that aHand's game theory relies on. How deeply each source was rea
 
 ## 3. How aHand works
 
-**What runs today.** On 3 December 2026 Core, Signals (3.3) and Tip (3.4) run on Base Sepolia, a test network, and aHand's app (ahand.in) works over them. They are not on Base itself yet. This Core keeps who gave (3.2); the one it replaced on Base Sepolia did not. Signals' list of donees is still empty, so no donation can be made there yet, and no 👎 paid to a donee can be put. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
+**What runs today.** On 14 December 2026 Core and Tip (3.4) run on Base Sepolia, a test network, and aHand's app (ahand.in) works over them. They are not on Base itself yet. This Core keeps who gave (3.2). Signals (3.3) is written and tested but not deployed over this Core yet, so no Signal can be minted there, no donation made and no 👎 put. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
 
 | Contract | Address on Base Sepolia |
 |---|---|
-| Core | `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` |
-| Signals | `0xA1393468a5addD266e886045D1E45DeF01bC5441` |
-| Tip | `0x572fe84Bcddf0aC2c06d90899eA48f0298b050B5` |
+| Core | `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` |
+| Signals | not deployed over this Core yet |
+| Tip | `0xe12Cc0ced85226da8b88d1045d6b21474ab688d6` |
 
 ### 3.1 The base: Core pays for the introduction
 
@@ -704,7 +704,7 @@ The label after each work: **checked** means the primary source was read. **abst
 
 ## Appendix A. What each action costs
 
-Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`contracts/snapshots`), in which Core keeps who gave in `thanks`, as the Core on Base Sepolia does (section 5.1). Other rows come from our measurements of 29 November (the attacks on Signals, the models of the next step, gas paid in USDC). Rows count the whole transaction. One act differs between rows by what is written for the first time (Core's first thank, a giver who never held the token) and by the reward (a Hand without a reward moves no token). Money is priced at 3 December 2026: ETH \$1,563, Base 0.006 gwei, Ethereum 0.2 gwei (the median of that day's blocks, with a spike to about 5 gwei in the afternoon) and 30 gwei on a busy day. The Base fee for L1 data is not included. Giving 👍 to another account is a model of the next step, not code yet.
+Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`contracts/snapshots`), in which Core keeps who gave in `thanks`, as the Core on Base Sepolia does (section 5.1). The contracts have changed a little since: today's snapshots differ from these rows by at most 2.4%. Other rows come from our measurements of 29 November (the attacks on Signals, the models of the next step, gas paid in USDC). Rows count the whole transaction. One act differs between rows by what is written for the first time (Core's first thank, a giver who never held the token) and by the reward (a Hand without a reward moves no token). Money is priced at 3 December 2026: ETH \$1,563, Base 0.006 gwei, Ethereum 0.2 gwei (the median of that day's blocks, with a spike to about 5 gwei in the afternoon) and 30 gwei on a busy day. The Base fee for L1 data is not included. Giving 👍 to another account is a model of the next step, not code yet.
 
 | Action | Gas | Base | Ethereum today | Ethereum at 30 gwei |
 |---|---|---|---|---|
@@ -746,6 +746,7 @@ The circle of a thank to one's own wallet is priced on the Core that keeps who g
 |---|---|---|
 | 0.1 | 29.11.2026 | First draft: research, models, decisions up to 29 November, the experiment plan |
 | 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid 👎 and the raiser's signed replies, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
+| 0.1 | 14.12.2026 | What runs today: the Core and the Tip on Base Sepolia now, Signals not deployed over this Core yet |
 
 ## Legal notice
 
@@ -755,4 +756,4 @@ This paper, its text and its figures, is licensed under the Creative Commons Att
 
 ## How to cite
 
-The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1, draft of 3 December 2026. ahand.in/paper
+The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1, draft of 14 December 2026. ahand.in/paper
