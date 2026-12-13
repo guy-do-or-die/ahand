@@ -6,10 +6,12 @@ import {
   BLOB_LIFETIME,
   blobFilter,
   fetchBlob,
+  fetchBlobEvent,
   newBlobAuthor,
   openBlob,
   sealBlob,
   storeBlobs,
+  tendBlobs,
   type BlobReadKeys,
   type BlobWriteKeys,
 } from "../src/index.ts";
@@ -150,6 +152,60 @@ describe("on relays", () => {
     const started = Date.now();
     expect(await fetchBlob([one.url, two.url], pairOf().read, { timeoutMs: 5000 })).toBeUndefined();
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("puts a blob back on a relay that lost it, from what a reader was given, and sends nothing to one that has it", async () => {
+    const pair = pairOf();
+    const open = pairOf();
+    const events = [sealBlob(pair.write, TEXT), sealBlob(open.write, "/8453/12?d=AAAA")];
+    await storeBlobs([one.url], events, { need: 1 });
+    expect(await fetchBlob([two.url], pair.read)).toBeUndefined();
+    const read = await fetchBlobEvent([one.url], pair.read);
+    expect(read).toEqual({ text: TEXT, event: events[0]! });
+    expect(await tendBlobs([one.url, two.url], [read!.event])).toEqual({ held: [one.url], restored: [two.url] });
+    expect(await fetchBlob([two.url], pair.read)).toBe(TEXT);
+    // Of two blobs a relay that has one is given the other only.
+    const sent: string[] = [];
+    const half = fixtureRelay({
+      onMessage(ws, message) {
+        if (message[0] === "EVENT") {
+          sent.push((message[1] as { id: string }).id);
+          ws.send(["OK", sent.at(-1), true, ""]);
+        }
+        if (message[0] !== "REQ") return;
+        for (const event of events) if (event === events[0] || sent.includes(event.id)) ws.send(["EVENT", message[1], event]);
+        ws.send(["EOSE", message[1]]);
+      },
+    });
+    try {
+      expect(await tendBlobs([half.url], events)).toEqual({ held: [], restored: [half.url] });
+      expect(sent).toEqual([events[1]!.id]);
+      expect(await tendBlobs([half.url], events)).toEqual({ held: [half.url], restored: [] });
+      expect(sent).toHaveLength(1);
+    } finally {
+      await half.stop();
+    }
+  });
+
+  it("does not count a relay that says yes and keeps nothing, nor one that cannot be reached, and sends nothing past its end", async () => {
+    let asked = 0;
+    const liar = fixtureRelay({
+      onMessage(ws, message) {
+        asked += 1;
+        if (message[0] === "EVENT") ws.send(["OK", (message[1] as { id: string }).id, true, ""]);
+        if (message[0] === "REQ") ws.send(["EOSE", message[1]]);
+      },
+    });
+    try {
+      const event = sealBlob(pairOf().write, TEXT);
+      expect(await tendBlobs([liar.url, `ws://127.0.0.1:${freePort()}`], [event], { timeoutMs: 1000 })).toEqual({ held: [], restored: [] });
+      expect(asked).toBe(3);
+      const ended = sealBlob(pairOf().write, TEXT, { now: 1_700_000_000 });
+      expect(await tendBlobs([liar.url, one.url], [ended])).toEqual({ held: [], restored: [] });
+      expect(asked).toBe(3);
+    } finally {
+      await liar.stop();
+    }
   });
 
   it("gives up at its time limit when relays stay silent", async () => {

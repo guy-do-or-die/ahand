@@ -13,6 +13,11 @@
  * keeping nothing (2026-11-27). `storeBlobs` counts a relay only when it serves the blobs back, by
  * id, on a new connection. `fetchBlob` asks every relay at once and takes the first copy that
  * verifies and opens.
+ *
+ * Relays promise nothing about how long they keep a blob, and some were measured to lose it long
+ * before its `expiration`. The signing key is gone once the link is made, but a blob is whole: whoever
+ * holds the signed event, its writer or a reader, can give the very same event to a relay that has
+ * lost it (`tendBlobs`). Nobody can change it or make it live past its `expiration` that way.
  */
 import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
@@ -203,6 +208,11 @@ function readFrom(
  * Relays that are slow or dead do not hold the answer back while another one has it.
  */
 export function fetchBlob(relays: readonly string[], keys: BlobReadKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<string | undefined> {
+  return fetchBlobEvent(relays, keys, options).then((found) => found?.text);
+}
+
+/** `fetchBlob` with the signed event the text came in, for a reader that tends it afterwards (`tendBlobs`). */
+export function fetchBlobEvent(relays: readonly string[], keys: BlobReadKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<{ text: string; event: NostrEvent } | undefined> {
   const WS = options.WebSocket ?? globalThis.WebSocket;
   const timeoutMs = options.timeoutMs ?? 8000;
   const filter = { ...blobFilter(keys), limit: 2 };
@@ -210,12 +220,12 @@ export function fetchBlob(relays: readonly string[], keys: BlobReadKeys, options
   return new Promise((resolve) => {
     let left = relays.length;
     let settled = false;
-    const settle = (text: string | undefined) => {
+    const settle = (found: { text: string; event: NostrEvent } | undefined) => {
       if (settled) return;
       settled = true;
       signal.stopped = true;
       for (const stop of signal.stops.splice(0)) stop();
-      resolve(text);
+      resolve(found);
     };
     if (left === 0) return settle(undefined);
     for (const url of new Set(relays)) {
@@ -227,7 +237,7 @@ export function fetchBlob(relays: readonly string[], keys: BlobReadKeys, options
         (raw) => {
           const text = openBlob(keys, raw);
           if (text === undefined) return false;
-          settle(text);
+          settle({ text, event: bareEvent(raw as NostrEvent) });
           return true;
         },
         signal,
@@ -237,6 +247,11 @@ export function fetchBlob(relays: readonly string[], keys: BlobReadKeys, options
       });
     }
   });
+}
+
+/** The event's own seven fields and nothing a relay put beside them. */
+function bareEvent({ id, pubkey, created_at, kind, tags, content, sig }: NostrEvent): NostrEvent {
+  return { id, pubkey, created_at, kind, tags, content, sig };
 }
 
 /** Publishes one event to one relay and reports its OK, within `timeoutMs`. */
@@ -269,6 +284,23 @@ function publishTo(WS: typeof WebSocket, url: string, event: NostrEvent, timeout
     };
     ws.onclose = () => finish(false, "closed: the connection closed before an answer");
   });
+}
+
+/** Asks one relay, on a connection of its own, for `events` by id, and adds to `seen` each it serves whole. */
+function seeOn(WS: typeof WebSocket, url: string, events: readonly NostrEvent[], seen: Set<string>, timeoutMs: number, signal?: { stopped: boolean; stops: (() => void)[] }): Promise<"eose" | "found" | "failed"> {
+  return readFrom(
+    WS,
+    url,
+    { ids: events.map((event) => event.id) },
+    timeoutMs,
+    (raw) => {
+      const id = (raw as { id?: unknown } | null)?.id;
+      const event = events.find((each) => each.id === id);
+      if (event && verifyEvent({ ...(raw as NostrEvent) }) && (raw as NostrEvent).content === event.content) seen.add(event.id);
+      return seen.size === events.length;
+    },
+    signal,
+  );
 }
 
 export interface Stored {
@@ -312,19 +344,7 @@ export async function storeBlobs(relays: readonly string[], events: readonly Nos
         said.forEach((answer, index) => answers[index]!.push(answer));
         if (said.every((answer) => answer.ok) && !signal.stopped) {
           const seen = new Set<string>();
-          await readFrom(
-            WS,
-            url,
-            { ids },
-            timeoutMs,
-            (raw) => {
-              const id = (raw as { id?: unknown } | null)?.id;
-              const event = events.find((each) => each.id === id);
-              if (event && verifyEvent({ ...(raw as NostrEvent) }) && (raw as NostrEvent).content === event.content) seen.add(event.id);
-              return seen.size === ids.length;
-            },
-            signal,
-          );
+          await seeOn(WS, url, events, seen, timeoutMs, signal);
           if (seen.size === ids.length) kept.push(url);
         }
         one();
@@ -332,4 +352,49 @@ export async function storeBlobs(relays: readonly string[], events: readonly Nos
     }
   });
   return { kept, answers, ok: kept.length >= need };
+}
+
+export interface Tended {
+  /** Relays that already served every event. */
+  held: string[];
+  /** Relays that had lost some, took them again and then served every one back. */
+  restored: string[];
+}
+
+/** When a blob stops being kept (its `expiration`, seconds), or undefined for an event that names none. */
+export function blobUntil(event: Pick<NostrEvent, "tags">): number | undefined {
+  const at = Number(event.tags.find((tag) => tag[0] === "expiration")?.[1]);
+  return Number.isSafeInteger(at) && at > 0 ? at : undefined;
+}
+
+/**
+ * Looks after blobs already stored: asks each relay for `events` by id and gives back to it only
+ * those it no longer serves, then reads them again on a new connection, since an OK is not storage.
+ * A relay that could not be asked is left alone. Events past their `expiration` are neither asked
+ * for nor sent. Never throws.
+ */
+export async function tendBlobs(relays: readonly string[], events: readonly NostrEvent[], options: ShortRelayOptions & { timeoutMs?: number; now?: number } = {}): Promise<Tended> {
+  const WS = options.WebSocket ?? globalThis.WebSocket;
+  const timeoutMs = options.timeoutMs ?? 8000;
+  const now = options.now ?? Math.floor(Date.now() / 1000);
+  const alive = events.filter((event) => (blobUntil(event) ?? Infinity) > now);
+  const tended: Tended = { held: [], restored: [] };
+  if (alive.length === 0) return tended;
+  await Promise.all(
+    [...new Set(relays)].map(async (url) => {
+      const seen = new Set<string>();
+      if ((await seeOn(WS, url, alive, seen, timeoutMs)) === "failed") return;
+      const lost = alive.filter((event) => !seen.has(event.id));
+      if (lost.length === 0) {
+        tended.held.push(url);
+        return;
+      }
+      const said = await Promise.all(lost.map((event) => publishTo(WS, url, event, timeoutMs)));
+      if (!said.every((answer) => answer.ok)) return;
+      const back = new Set<string>();
+      await seeOn(WS, url, lost, back, timeoutMs);
+      if (back.size === lost.length) tended.restored.push(url);
+    }),
+  );
+  return tended;
 }

@@ -23,5 +23,6 @@ export type { RelayNote } from "./relays.ts";
 export { DELIVERED_ACKS, RECOMMENDED_RELAYS, UNSUITABLE_RELAYS, acksNeeded } from "./relays.ts";
 export type { Outbox, OutboxEntry, OutboxOptions, OutboxStore, RelayMark } from "./outbox.ts";
 export { openOutbox } from "./outbox.ts";
-export type { BlobReadKeys, BlobWriteKeys, ShortRelayOptions, Stored } from "./short.ts";
-export { BLOB_LIFETIME, MAX_BLOB_TEXT, blobFilter, fetchBlob, newBlobAuthor, openBlob, sealBlob, storeBlobs } from "./short.ts";
+export type { NostrEvent } from "nostr-tools/pure";
+export type { BlobReadKeys, BlobWriteKeys, ShortRelayOptions, Stored, Tended } from "./short.ts";
+export { BLOB_LIFETIME, MAX_BLOB_TEXT, blobFilter, blobUntil, fetchBlob, fetchBlobEvent, newBlobAuthor, openBlob, sealBlob, storeBlobs, tendBlobs } from "./short.ts";

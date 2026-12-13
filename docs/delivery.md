@@ -89,6 +89,8 @@ Each accepted the gift wrap from anyone, asked for no authentication, and gave i
 
 **Changing the list keeps what is stored readable.** A short link is given out only when two relays served its blob back, and an answer counts as delivered at two relays, so at least one copy is on a relay that a list changed in one place still names. Change one relay at a time, and the next one only after the copies on the first have run out.
 
+**A lost short link is given back.** `tendBlobs(relays, events)` asks each relay for a link's signed events by id, gives back only those it no longer serves, and reads them again on a new connection before it counts the relay. Measured on 2026-12-13 with test events 17 and 18 days old: all five relays asked took them again and served them back. How long a relay keeps what it was given back is not measured. The app does this as [app](app.md#what-the-device-stores) says.
+
 Spares: `wss://relay.nostr.wirednet.jp` (one person, in Japan; keeps 300 days or more, about a second to connect), then `wss://relay.angor.io` (had lost what was older than 103 days). `wss://nostr.azzamo.net` passed on 2026-11-22 and did not answer on 2026-12-13. `wss://nostr.mom` passed too, but it has the same operator key and address as nos.lol, so it adds no second operator.
 
 Not suitable:
