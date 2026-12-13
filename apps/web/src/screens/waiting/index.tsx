@@ -1,6 +1,6 @@
 import { castLine, handLogsAt, readHand, readPending, withdrawCall, type HandLog } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
+import { erc20Abi, isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost } from "../../chain";
 import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../../config";
@@ -37,7 +37,7 @@ import { addrsIn,
   type Lang,
   Title,
 } from "../../ui";
-import { LogInButton, ConnectSheet, ownWindow, pressedNow, useKeptSend, useWallet, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent, type KeptSend, type SendResult } from "../../wallet";
+import { LogInButton, ConnectSheet, ownWindow, pressedNow, useKeptSend, useUsdcPayer, useWallet, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent, type KeptSend, type SendResult } from "../../wallet";
 import {
   addressFromSearch,
   failureOf,
@@ -549,9 +549,18 @@ export default function WaitingScreen() {
     const client = clientOf(config.chain.id);
     return Promise.all(config.tokens.map(async (token) => ({ token, amount: await readPending(client, CORE, token.address, payee!) })));
   });
-  // Whether the connected account has anything to pay the cost with.
-  const balance = useBlockRead(connected, () => clientOf(config.chain.id).getBalance({ address: connected! }));
-  const offer = payee ? offerOf(payee, { ...(connected ? { address: connected } : {}), canSend: wallet.canSend, ...(balance.data !== undefined ? { balance: balance.data } : {}) }) : undefined;
+  // Whether the connected account has anything to pay the cost with: ETH, or USDC when its gas is paid in USDC.
+  const payer = useUsdcPayer();
+  const usdcToken = connected && payer && isAddressEqual(payer, connected) ? config.tokens.find((token) => token.kind === "usdc") : undefined;
+  const balance = useBlockRead(connected ? `${connected}:${usdcToken?.address ?? ""}` : undefined, async () => {
+    const client = clientOf(config.chain.id);
+    const [eth, usdc] = await Promise.all([
+      client.getBalance({ address: connected! }),
+      usdcToken ? client.readContract({ address: usdcToken.address, abi: erc20Abi, functionName: "balanceOf", args: [connected!] }) : undefined,
+    ]);
+    return { balance: eth, ...(usdc !== undefined ? { usdc } : {}) };
+  });
+  const offer = payee ? offerOf(payee, { ...(connected ? { address: connected } : {}), canSend: wallet.canSend, ...(balance.data ?? {}) }) : undefined;
 
   const rows = waiting.data?.filter((row) => row.amount > 0n) ?? [];
   // Whose money the page shows: the person's own, or someone else's.

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { decodeFunctionData, erc20Abi, getAddress, type Address, type Hex } from "viem";
 
 import type { Intent } from "../wallet";
-import { cardLineOf, outFailureOf, transferCall } from "./money";
+import { cardLineOf, mostToSend, outFailureOf, transferCall } from "./money";
 
 const TOKEN: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const EXCHANGE: Address = getAddress("0x00000000000000000000000000000000000000aa");
@@ -16,6 +16,13 @@ describe("Take out from the viewer's sheet", () => {
     const decoded = decodeFunctionData({ abi: erc20Abi, data: call.data });
     expect(decoded.functionName).toBe("transfer");
     expect(decoded.args).toEqual([EXCHANGE, 12_500_000n]);
+  });
+
+  test("offers all that is held, less what the paymaster takes first when the gas is paid in USDC", () => {
+    expect(mostToSend(25_000_000n, undefined)).toBe(25_000_000n);
+    expect(mostToSend(25_000_000n, 3_000n)).toBe(24_991_000n);
+    expect(mostToSend(9_000n, 3_000n)).toBe(9_000n);
+    expect(mostToSend(0n, 3_000n)).toBe(0n);
   });
 
   test("a failed send ends with the app's common line, the token's refusal, or nothing when the sheet stopped following", () => {

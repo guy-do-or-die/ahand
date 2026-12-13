@@ -17,6 +17,18 @@ export function transferCall(token: Address, to: Address, amount: bigint): Call 
   return { to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] }) };
 }
 
+/**
+ * The most "Take out" offers, and what its field starts with. With the gas paid in ETH that is all
+ * that is held. With the gas in USDC the paymaster takes its part before the transfer runs, and
+ * asks for the operation's limits, not for what it will use (`circlePrefund`), so three times the
+ * usual cost (`gasUsdc`) stays back; what it does not use comes back to the account. A balance no
+ * larger than that is offered whole, and the send says what is missing.
+ */
+export function mostToSend(held: bigint, gasUsdc: bigint | undefined): bigint {
+  const back = (gasUsdc ?? 0n) * 3n;
+  return held > back ? held - back : held;
+}
+
 /** The sentence a failed "Take out" ends with: one of the app's common lines, or the sheet's own. */
 export type OutFailure =
   | "common.error.refused"

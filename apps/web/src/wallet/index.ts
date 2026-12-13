@@ -45,4 +45,5 @@ export type { PasskeyOutcome } from "./passkeys";
 export { useSend, type SendState, type UseSend } from "./useSend";
 export { signTypedWith, type TypedAnswer } from "./typed";
 export { useTypedSigner, type TypedOutcome, type UseTypedSigner } from "./useTypedSigner";
+export { useUsdcPayer } from "./who";
 export { useWalletWords, WALLET_WORDS, type WalletWords } from "./words";

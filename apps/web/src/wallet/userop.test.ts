@@ -4,7 +4,8 @@ import { createPublicClient, custom, encodeAbiParameters, encodeErrorResult, enc
 import { entryPoint08Abi } from "viem/account-abstraction";
 
 import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
-import { callGasFloor, delegatedTo, usdcRouteOf, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
+import { mostToSend, transferCall } from "../shell/money";
+import { callGasFloor, delegatedTo, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -373,11 +374,36 @@ describe("asking the bundler seldom", () => {
   });
 });
 
+describe("Take out of all that is held, with the gas in USDC", () => {
+  const held = 25_000_000n;
+  const gas = 45_000n;
+  /** A transfer's own limits, as the bundler fills them: the paymaster asks for all of them before the transfer runs. */
+  const filled = async (): Promise<PreparedOp> => ({ ...op(), callGasLimit: 70_000n, maxFeePerGas: 9_240_000n });
+
+  test("the whole balance is short: the paymaster takes its part first, and it is said before any window", async () => {
+    const f = ports(before({ usdc: held }), { prepare: filled });
+    expect(await prepareUserOp(f.p, route, [transferCall(USDC, CORE, held)], gas, () => undefined)).toMatchObject({ ok: false, failure: { kind: "short" } });
+    expect(f.signed).toEqual([]);
+  });
+
+  test("the most the sheet offers goes through, from a fresh address and from one that has delegated", async () => {
+    for (const code of [undefined, `0xef0100${route.gas.account.slice(2).toLowerCase()}` as Hex]) {
+      const read = before({ usdc: held, code });
+      const most = mostToSend(held, gasInUsdc(gas, read, route));
+      expect(held - most).toBeLessThan(50_000n);
+      const f = ports(read, { prepare: filled });
+      expect((await prepareUserOp(f.p, route, [transferCall(USDC, CORE, most)], gas, () => undefined)).ok).toBe(true);
+    }
+  });
+});
+
 describe("small readings", () => {
-  test("the USDC an action moves out: its approves of the USDC, never the paymaster's", () => {
+  test("the USDC an action moves out: its approves of the USDC, never the paymaster's, and its transfers", () => {
     expect(usdcSpent(raise, USDC, route.gas.paymaster)).toBe(100_000n);
     expect(usdcSpent([approveCall(USDC, route.gas.paymaster, 5n), raise[1]!], USDC, route.gas.paymaster)).toBe(0n);
     expect(usdcSpent([approveCall(CORE, CORE, 5n)], USDC, route.gas.paymaster)).toBe(0n);
+    expect(usdcSpent([transferCall(USDC, CORE, 7n)], USDC, route.gas.paymaster)).toBe(7n);
+    expect(usdcSpent([transferCall(CORE, CORE, 7n)], USDC, route.gas.paymaster)).toBe(0n);
   });
 
   test("a delegation is to this implementation exactly", () => {

@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { zeroAddress, type Address } from "viem";
+import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useCost } from "../chain";
 import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../config";
@@ -7,9 +7,9 @@ import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
-import { addMoneyByCard, transferredProbe, useKeptSend, useWallet } from "../wallet";
+import { addMoneyByCard, transferredProbe, useKeptSend, useUsdcPayer, useWallet } from "../wallet";
 import { Go } from "../ui/Sectioned";
-import { cardLineOf, outFailureOf, transferCall, type OutFailure } from "./money";
+import { cardLineOf, mostToSend, outFailureOf, transferCall, type OutFailure } from "./money";
 import { Faucets } from "./OnExplorer";
 import { asideWhile, personShown } from "./person";
 import { SendNote } from "./SendNote";
@@ -27,7 +27,9 @@ import { SendNote } from "./SendNote";
  *
  * Take out: the address entry of "Somewhere else" (ui/AddressInput, the same field /pass, /give and
  * /waiting use), an amount, its cost, and a plain transfer of the token through `useKeptSend`. The
- * cost is paid in ETH: an account with none is told so before anything is pressed.
+ * cost is paid in ETH, and an account with none is told so before anything is pressed. An account
+ * that pays its gas in USDC (wallet/userop.ts) needs no ETH, and the amount leaves room for that
+ * cost (money.ts `mostToSend`).
  */
 export function MoneyWays({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
   // Back from the card window: the sheet opens again with Add money open, then says how it went.
@@ -134,9 +136,20 @@ function AddMoney({ address, token }: { address: Address; token: TokenConfig }) 
 }
 
 function TakeOut({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
+  const payer = useUsdcPayer();
+  const inUsdc = payer !== undefined && isAddressEqual(payer, address);
+  // What a transfer costs this account in USDC, read once, before there is an address to send to: a transfer of the least to itself.
+  const usual = useCost(inUsdc && held ? [transferCall(token.address, address, 1n)] : undefined, address);
+  if (held === undefined) return null;
+  if (usual.status === "checking") return <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>;
+  return <TakeOutForm address={address} token={token} held={held} inUsdc={inUsdc} most={mostToSend(held, usual.status === "ok" ? usual.usdc?.amount : undefined)} />;
+}
+
+/** `most`: the most that can be sent, with the cost paid beside it. `inUsdc`: the cost is paid in USDC, so no ETH is asked for. */
+function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address; token: TokenConfig; held: bigint; inUsdc: boolean; most: bigint }) {
   const lang = useLang();
   const [reading, setReading] = useState<AddressReading>({ status: "empty" });
-  const [amount, setAmount] = useState<MoneyReading>(held !== undefined && held > 0n ? { status: "ok", amount: held } : { status: "empty" });
+  const [amount, setAmount] = useState<MoneyReading>(held > 0n ? { status: "ok", amount: most } : { status: "empty" });
   const [failure, setFailure] = useState<{ what: OutFailure; extra?: string; said?: string } | undefined>();
   const [sent, setSent] = useState<{ amount: bigint; to: Address } | undefined>();
   // What the account can pay the cost with, read on every block.
@@ -148,11 +161,10 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
   const kept = useKeptSend(undefined, to && value !== undefined ? { transfer: transferredProbe(token.address, to, value) } : {});
   const tx = kept.tx;
   const busy = tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed";
-  const broke = eth.data === 0n;
+  const broke = eth.data === 0n && !inUsdc;
   const cost = useCost(call && !broke && !busy && !sent ? [call] : undefined, address);
   const network = chainName(config.chain);
 
-  if (held === undefined) return null;
   if (held === 0n && !busy && !sent) {
     return (
       <p className="ah-label m-0" data-testid={TID.shell.personOutNone}>
@@ -202,7 +214,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
           onReading={setReading}
         />
       </div>
-      <MoneyInput label={t("common.person.money.out.amount")} decimals={token.decimals} max={held} {...(held > 0n ? { initial: held } : {})} onReading={setAmount} disabled={busy} />
+      <MoneyInput label={t("common.person.money.out.amount")} decimals={token.decimals} max={most} {...(held > 0n ? { initial: most } : {})} onReading={setAmount} disabled={busy} />
       {broke ? (
         <div className="flex flex-col gap-1.5" data-testid={TID.shell.personOutNoEth}>
           <p className="ah-label m-0">{t("common.person.money.out.noEth")}</p>
@@ -210,7 +222,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
         </div>
       ) : busy ? null : cost.status === "ok" ? (
         <div data-testid={TID.kit.costLine}>
-          <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} />
+          <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
         </div>
       ) : cost.status === "offline" ? (
         <p className="ah-label m-0">{t("common.time.offline")}</p>

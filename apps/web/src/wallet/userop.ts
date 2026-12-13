@@ -221,7 +221,7 @@ function notReached(error: unknown): boolean {
   return name === "HttpRequestError" || name === "TimeoutError" || /failed to fetch|fetch failed|networkerror|network request failed|429|too many requests|rate limit/.test(said(error));
 }
 
-/** The USDC an action's calls move out of the account: the approves of the USDC (Core's reward, a fund). */
+/** The USDC an action's calls move out of the account: the approves of the USDC (Core's reward, a fund) and its plain transfers (Take out). */
 export function usdcSpent(calls: readonly Call[], usdc: Address, paymaster: Address): bigint {
   let spent = 0n;
   for (const call of calls) {
@@ -229,6 +229,7 @@ export function usdcSpent(calls: readonly Call[], usdc: Address, paymaster: Addr
     try {
       const decoded = decodeFunctionData({ abi: erc20Abi, data: call.data });
       if (decoded.functionName === "approve" && !isAddressEqual(decoded.args[0], paymaster)) spent += decoded.args[1];
+      else if (decoded.functionName === "transfer") spent += decoded.args[1];
     } catch {
       // not an ERC-20 call: nothing of it is counted
     }

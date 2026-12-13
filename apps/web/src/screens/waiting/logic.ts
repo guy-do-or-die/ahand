@@ -51,11 +51,15 @@ export interface Offer {
   cannotPay: boolean;
 }
 
-export function offerOf(payee: Address, account: { address?: Address; canSend: boolean; balance?: bigint }): Offer {
+/**
+ * `balance`: the account's ETH. `usdc`: what it holds in USDC, given only when it pays its gas in
+ * USDC (wallet/userop.ts): then it can pay with either.
+ */
+export function offerOf(payee: Address, account: { address?: Address; canSend: boolean; balance?: bigint; usdc?: bigint }): Offer {
   const connected = account.address !== undefined && account.canSend;
   const isPayee = connected && isAddressEqual(account.address!, payee);
   // A balance not read yet is not "nothing to pay with".
-  const broke = connected && account.balance === 0n;
+  const broke = connected && account.balance === 0n && !account.usdc;
   return { withdraw: isPayee && !broke, withdrawToPayee: !isPayee && !broke, connectFirst: !connected, cannotPay: !connected || broke };
 }
 

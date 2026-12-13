@@ -49,6 +49,9 @@ describe("who may do what (Core's withdraw rules)", () => {
   test("connected with nothing to pay with: the money stays where it is, and no press is offered", () => {
     expect(offerOf(PAYEE, { address: OTHER, canSend: true, balance: 0n })).toEqual({ withdraw: false, withdrawToPayee: false, connectFirst: false, cannotPay: true });
     expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 0n })).toEqual({ withdraw: false, withdrawToPayee: false, connectFirst: false, cannotPay: true });
+    // Gas paid in USDC: USDC at the address pays for it, and with none of either it is as above.
+    expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 0n, usdc: 1n })).toEqual({ withdraw: true, withdrawToPayee: false, connectFirst: false, cannotPay: false });
+    expect(offerOf(PAYEE, { address: PAYEE, canSend: true, balance: 0n, usdc: 0n })).toEqual({ withdraw: false, withdrawToPayee: false, connectFirst: false, cannotPay: true });
     // An unknown balance (not read yet) is not called "nothing to pay with".
     expect(offerOf(PAYEE, { address: OTHER, canSend: true })).toEqual({ withdraw: false, withdrawToPayee: true, connectFirst: false, cannotPay: false });
   });
