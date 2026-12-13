@@ -11,10 +11,12 @@ import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDes
 import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
+import { Donate } from "./Donate";
 import { Predicted } from "./Predicted";
 import { ThankReceipt, WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
 import { SendNote } from "../../shell/SendNote";
+import { rootListOf } from "../down/model";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { toldThanked } from "../../notify";
 
@@ -108,6 +110,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [setupDone, setSetupDone] = useState(false);
   const needsSetup = setup !== undefined && !setupDone;
   const busy = useRef(false);
+  // The Hand's whole root list, which Signals is shown before a donation on a Hand with data.
+  const list = useMemo(() => (view ? rootListOf(view.dataHash, opened.ofHand) : undefined), [view?.dataHash, opened]);
   const probe = useMemo(() => thankedProbe(core, hand.handId), [core, hand.handId]);
   const keep = useCallback((intent: Intent) => keepIntent(checked.record, intent), [checked.record]);
 
@@ -540,6 +544,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             handId={hand.handId}
           />
         ) : null}
+        {/* Under the receipt, shut until it is pressed: the thanks is done without it. */}
+        {outcome?.kind === "done" && view ? <Donate side="asking" chainId={chainId} core={core} handId={hand.handId} hand={view} give={signedGive.give} list={list} /> : null}
 
       </Section>
     </Sectioned>

@@ -1,5 +1,5 @@
-import { CORE_ABI, TIP_ABI, readLogWindows } from "@ahand/sdk";
-import { erc20Abi, getAbiItem, isAddress, isAddressEqual, type AbiEvent, type Address, type Hex, type Log, type PublicClient } from "viem";
+import { CORE_ABI, readAsker, SIGNAL, SIGNALS_ABI, TIP_ABI, readLogWindows } from "@ahand/sdk";
+import { erc20Abi, getAbiItem, isAddress, isAddressEqual, zeroAddress, type AbiEvent, type Address, type Hex, type Log, type PublicClient } from "viem";
 
 import type { Probe } from "../chain/finality";
 import type { Intent, SendEffect } from "./send";
@@ -161,6 +161,23 @@ export function thankedProbe(core: Address, handId: bigint): Probe {
 /** A `Tipped` by this account for this Hand on AHandTip: anyone may tip, so the sender is part of the match. */
 export function tippedProbe(tip: Address, handId: bigint): Probe {
   return probeOf(tip, getAbiItem({ abi: TIP_ABI, name: "Tipped" }) as AbiEvent, (from) => ({ handId, tipper: from }));
+}
+
+/**
+ * The mint of this Hand's thank in Signals that this account sent (`mintThank`): its 🙏 made from
+ * nothing with the account as operator. The log does not name the Hand, so a match is one at whose
+ * block Signals has somebody recorded as having asked through it. A read that fails fails the probe.
+ */
+export function mintedProbe(signals: Address, handId: bigint): Probe {
+  return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "TransferSingle" }) as AbiEvent, (from) => ({ operator: from, from: zeroAddress }), async (log, _logs, client) => {
+    if (argsOf(log).id !== SIGNAL.thank) return false;
+    return (await readAsker(client, signals, handId, log.blockNumber)) !== undefined;
+  });
+}
+
+/** A `Donated` for this Hand paid by `payer`: the Hand's other side may donate too. The payer is not indexed, so it is compared here. */
+export function donatedProbe(signals: Address, handId: bigint, payer: Address): Probe {
+  return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "Donated" }) as AbiEvent, () => ({ handId }), (log) => isAddressEqual(argsOf(log).payer as Address, payer));
 }
 
 /** A token's `Transfer` of this amount from this account to this address: money taken out of it. */

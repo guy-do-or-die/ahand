@@ -14,6 +14,7 @@ import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { GiverDownLine, GiverDownNote } from "../down/entry";
+import { HelperDonate } from "../thank/Donate";
 import { AnswerThread } from "./Thread";
 import { watchAnswers } from "./watch";
 import { TipsLine } from "../my/tips";
@@ -137,6 +138,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
         <LinkOut address={record.giveLink} casting="never" line={<Proof>{t("give.answer.label")}</Proof>} />
       </div>
       <Rows label={t("my.mine.one")}>
+        <HelperDonate hand={hand} giveLink={record.giveLink} />
         <Row href={handPath(hand)} label={t("my.openHand")} />
       </Rows>
     </div>
@@ -218,6 +220,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
       <GiverDownLine chatKey={entry.chatKey} inbox={entry.to} hand={hand} entryKey={entry.key} />
 
       <Rows label={t("my.mine.one")}>
+        <HelperDonate hand={hand} giveLink={envelope.giveLink} />
         <Row href={handPath(hand)} label={t("my.openHand")} />
       </Rows>
     </div>

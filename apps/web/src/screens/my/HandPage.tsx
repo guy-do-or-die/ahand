@@ -15,6 +15,7 @@ import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark,
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerDownRow } from "../down/entry";
+import { RaiserDonate } from "../thank/Donate";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -210,6 +211,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
+        {view && core ? <RaiserDonate chainId={chainId} core={core} handId={handId} hand={view} state={state} /> : null}
         {view ? <AskerDownRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}
         <Row
           href={`/care${handPath({ chainId, handId })}`}
