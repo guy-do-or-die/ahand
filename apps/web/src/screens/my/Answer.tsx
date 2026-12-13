@@ -130,7 +130,7 @@ export function AnswerCard(props: {
             {t("my.answer.thank")}
           </SwipeButton>
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
-          <p className="ah-label ah-label--dim m-0">{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { giver: sum(helps), passed: sum(passed) })}</p>
+          <p className="ah-label ah-label--dim m-0">{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) })}</p>
           {judged.needsSetup ? <p className="ah-label ah-label--dim m-0">{t("my.answer.setup")}</p> : null}
           {/* Paying an answer that helped in part, and waiting on: quiet, under the one action the card has. */}
           {tippable ? (
