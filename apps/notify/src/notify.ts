@@ -22,7 +22,8 @@ import { LANGS, PATHS, WORDS, type Happened, type Lang } from "./words.ts";
  *   sent       the sender's page says it sent gift wrap `id` to key `to`. The server tells the
  *              key's watchers only once it has read that very wrap, verified, from a relay.
  *   thanked    the raiser's page says transaction `tx` thanked a Hand. The server reads the
- *              receipt and tells the giver whose Give `Given` names.
+ *              receipt, tells the giver whose Give `Given` names, and drops that watch: from then
+ *              on the chain says what it was sealed by.
  *   farcaster  the manifest's webhookUrl: the client's events (added, removed, notifications on
  *              and off). Answered and dropped: the token comes from the page, so nothing of
  *              these is needed, and the fid in them is never kept.
@@ -108,12 +109,17 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     await store.set(index, JSON.stringify(await Promise.all(next.map((k) => seal(material, JSON.stringify(k))))), WATCH_SECONDS);
   }
 
-  /** Tells every watch under `material` that `happened`, as `id`; drops the tokens the client says are gone. */
-  async function tell(store: Store, scope: "key" | "thanks", material: string, id: string, happenedFor: (role: Kept["role"]) => Happened | undefined): Promise<number> {
+  /**
+   * Tells every watch under `material` that `happened`, as `id`; drops the tokens the client says are
+   * gone, and with `once` every watch there when the client has answered for all. `failed`: a client did not
+   * answer, so the same may be told again; whoever was told already is not, by the notification's id.
+   */
+  async function tell(store: Store, scope: "key" | "thanks", material: string, id: string, happenedFor: (role: Kept["role"]) => Happened | undefined, once = false): Promise<{ told: number; failed: boolean }> {
     const index = await indexOf(scope, material);
     const { kept } = await keptUnder(store, index, material);
-    if (kept.length === 0) return 0;
+    if (kept.length === 0) return { told: 0, failed: false };
     let told = 0;
+    let failed = false;
     const gone = new Set<string>();
     // One request per client URL, words and site: tokens of one person in two languages are two notes.
     const groups = new Map<string, { url: string; happened: Happened; lang: Lang; site: string; tokens: string[] }>();
@@ -130,14 +136,25 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
       const sent = await sendNote({ url: group.url, tokens: group.tokens }, { id, title: words.title, body: words.body, targetUrl: `${group.site}${PATHS[group.happened]}` }, fetchFn);
       told += sent.successful.length;
       for (const token of sent.invalid) gone.add(token);
-      if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
+      if (sent.failed) {
+        failed = true;
+        log(`notify: a client's URL failed (${sent.failed})`);
+      }
     }
-    if (gone.size > 0) {
+    if (once && !failed) await store.del(index);
+    else if (gone.size > 0) {
       const left = kept.filter((k) => !gone.has(k.to.token));
       if (left.length === 0) await store.del(index);
       else await store.set(index, JSON.stringify(await Promise.all(left.map((k) => seal(material, JSON.stringify(k))))), WATCH_SECONDS);
     }
-    return told;
+    return { told, failed };
+  }
+
+  /** The answer to a page once someone was told; after a failure what was claimed is let go, so the page's next call tells it. */
+  async function answered(store: Store, claim: string, { told, failed }: { told: number; failed: boolean }): Promise<Response> {
+    if (!failed) return json(200, { ok: true, told });
+    await store.del(claim);
+    return json(502, { ok: false, told, why: "the client did not answer" });
   }
 
   async function ready(store: Store | undefined): Promise<Response> {
@@ -175,10 +192,11 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const wrap = await readWrap(config.relays, id, key);
     if (!wrap) return json(404, { ok: false, why: "no relay has this wrap for this key" });
     if (wrap.created_at < now() - FRESH_SECONDS) return json(200, { ok: true, told: 0, why: "too old" });
-    if (!(await store.claim(`told:${id}`, TOLD_SECONDS))) return json(200, { ok: true, told: 0, why: "already told" });
-    const told = await tell(store, "key", key, `ahand-${id}`, (role) => (role === "raiser" ? (kind === "give" ? "answer" : "message") : "reply"));
-    log(`notify: a wrap told to ${told}`);
-    return json(200, { ok: true, told });
+    const claim = `told:${id}`;
+    if (!(await store.claim(claim, TOLD_SECONDS))) return json(200, { ok: true, told: 0, why: "already told" });
+    const outcome = await tell(store, "key", key, `ahand-${id}`, (role) => (role === "raiser" ? (kind === "give" ? "answer" : "message") : "reply"));
+    log(`notify: a wrap told to ${outcome.told}`);
+    return answered(store, claim, outcome);
   }
 
   async function thanked(store: Store, body: unknown): Promise<Response> {
@@ -187,15 +205,18 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const found = await config.readThanks(tx.toLowerCase() as Hex);
     if (!found) return json(404, { ok: false, why: "no such successful transaction" });
     if (found.length === 0) return json(200, { ok: true, told: 0, why: "no thanks in it" });
-    if (!(await store.claim(`told:${tx.toLowerCase()}`, TOLD_SECONDS))) return json(200, { ok: true, told: 0, why: "already told" });
-    let told = 0;
+    const claim = `told:${tx.toLowerCase()}`;
+    if (!(await store.claim(claim, TOLD_SECONDS))) return json(200, { ok: true, told: 0, why: "already told" });
+    const outcome = { told: 0, failed: false };
     for (const thanks of found) {
       if (!config.cores.some((core) => core.toLowerCase() === thanks.core.toLowerCase())) continue;
       const material = thanksMaterial({ chainId: thanks.chainId, core: thanks.core, handId: thanks.handId.toString(), signer: thanks.signer, dataHash: thanks.dataHash });
-      told += await tell(store, "thanks", material, `ahand-thanks-${tx.toLowerCase()}`, (role) => (role === "giver" ? "thanks" : undefined));
+      const one = await tell(store, "thanks", material, `ahand-thanks-${tx.toLowerCase()}`, (role) => (role === "giver" ? "thanks" : undefined), true);
+      outcome.told += one.told;
+      outcome.failed ||= one.failed;
     }
-    log(`notify: a thanks told to ${told}`);
-    return json(200, { ok: true, told });
+    log(`notify: a thanks told to ${outcome.told}`);
+    return answered(store, claim, outcome);
   }
 
   return async (request) => {
@@ -228,7 +249,7 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
       return await thanked(store, body);
     } catch (error) {
       log(`notify: ${what} failed (${error instanceof Error ? error.message.slice(0, 120) : "error"})`);
-      return json(502, { ok: false, why: "the store or a relay did not answer" });
+      return json(502, { ok: false, why: "the store, the chain or a relay did not answer" });
     }
   };
 }

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { aHandCoreAbi } from "@ahand/abi";
-import { signedWatch, storeBlobs, wrapEnvelope, type Hex } from "@ahand/deliver";
+import { signedWatch, storeBlobs, thanksMaterial, wrapEnvelope, type Hex } from "@ahand/deliver";
 import { generateSecretKey, getPublicKey } from "nostr-tools/pure";
 import { bytesToHex } from "nostr-tools/utils";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from "viem";
 
-import { thanksIn, type Thanks } from "../src/chain.ts";
+import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
 import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
 import { API, notifyFunction, type NotifyConfig } from "../src/notify.ts";
 import { indexOf, seal, unseal } from "../src/seal.ts";
@@ -93,12 +93,15 @@ describe("farcaster", () => {
     expect(checkDetails({ url: "https://other.client/n", token: "abc" }, ["other.client"])).toEqual({ url: "https://other.client/n", token: "abc" });
   });
 
-  it("reads the client's answer at the top or under result, and a token refused for its target as gone", async () => {
+  it("reads the client's answer at the top or under result, and as gone only a token refused for itself or its domain", async () => {
     const note = { id: "n1", title: "A title much longer than thirty-two characters", body: "b", targetUrl: `${SITE}/my/raised` };
     const flat = (async () => new Response(JSON.stringify({ successfulTokens: ["a"], invalidTokens: ["b"], rateLimitedTokens: ["c"] }))) as unknown as typeof fetch;
     expect(await sendNote({ url: CLIENT, tokens: ["a", "b", "c"] }, note, flat)).toEqual({ successful: ["a"], invalid: ["b"], rateLimited: ["c"] });
-    const { fetch: wrapped, posted } = fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: [], rateLimitedTokens: [], failedTokens: tokens.map((token) => ({ token, reason: "target_url_mismatch" })) }));
-    expect(await sendNote({ url: CLIENT, tokens: ["a"] }, note, wrapped)).toEqual({ successful: [], invalid: ["a"], rateLimited: [] });
+    const { fetch: wrapped, posted } = fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: [], rateLimitedTokens: [], failedTokens: tokens.map((token) => ({ token, reason: token })) }));
+    expect(await sendNote({ url: CLIENT, tokens: ["invalid_token", "domain_mismatch"] }, note, wrapped)).toEqual({ successful: [], invalid: ["invalid_token", "domain_mismatch"], rateLimited: [] });
+    // A client that still holds a manifest with no webhook URL, or the like: the token may work in a moment.
+    for (const reason of ["no_webhook_url", "target_url_mismatch", "unknown"]) expect(await sendNote({ url: CLIENT, tokens: [reason] }, note, wrapped)).toEqual({ successful: [], invalid: [], rateLimited: [], failed: reason });
+    expect((await sendNote({ url: CLIENT, tokens: ["words of its own"] }, note, wrapped)).failed).toBe("unknown");
     expect(posted[0]!.body.title.length).toBeLessThanOrEqual(32);
     const down = (async () => {
       throw new TypeError("fetch failed");
@@ -135,6 +138,32 @@ describe("thanks in a receipt", () => {
     const other = "0x2222222222222222222222222222222222222222" as Address;
     expect(thanksIn([log(other, "Thanked", thanked), log(other, "Given", given)], 84532, [CORE])).toEqual([]);
     expect(thanksIn([log(CORE, "Thanked", thanked), log(CORE, "Given", { ...given, handId: 13n })], 84532, [CORE])).toEqual([]);
+  });
+
+  it("a node a moment behind or busy is asked again; one that never says is a failure, not a missing transaction", async () => {
+    const tx = `0x${"ef".repeat(32)}` as Hex;
+    const receipt = { transactionHash: tx, status: "0x1", logs: [], blockNumber: "0x1", gasUsed: "0x1", cumulativeGasUsed: "0x1", effectiveGasPrice: "0x1", transactionIndex: "0x0", type: "0x2" };
+    let answers: unknown[] = [];
+    const node = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(request) {
+        const { id } = (await request.json()) as { id: number };
+        const next = answers.length > 1 ? answers.shift() : answers[0];
+        return next === 429 ? new Response("busy", { status: 429 }) : Response.json({ jsonrpc: "2.0", id, result: next });
+      },
+    });
+    const read = chainThanks(`http://127.0.0.1:${node.port}`, 84532, [CORE], 1);
+    try {
+      answers = [null, 429, receipt];
+      expect(await read(tx)).toEqual([]);
+      answers = [null];
+      expect(await read(tx)).toBeUndefined();
+      answers = [429];
+      await expect(read(tx)).rejects.toThrow();
+    } finally {
+      await node.stop(true);
+    }
   });
 });
 
@@ -267,8 +296,21 @@ describe("the server", () => {
     expect(await store.get(index)).toBeUndefined();
   });
 
+  it("what a client did not answer to is not counted as told: the next call tells it", async () => {
+    let up = false;
+    const client = fakeClient();
+    const { handle } = serverWith({ fetch: ((...args: Parameters<typeof fetch>) => (up ? client.fetch(...args) : Promise.resolve(new Response("", { status: 503 })))) as typeof fetch });
+    const inbox = keyPair();
+    await handle(post("watch", await watchBody(inbox.secret, "tok")));
+    const wrap = await sendGive(inbox.pub);
+    expect((await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }))).status).toBe(502);
+    up = true;
+    expect(await (await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }))).json()).toEqual({ ok: true, told: 1 });
+    expect(client.posted.length).toBe(1);
+  });
+
   it("tells a giver of the thanks for their Give, read from the transaction, once", async () => {
-    const { handle, client, thanks } = serverWith();
+    const { handle, client, thanks, store } = serverWith();
     const chat = keyPair();
     const signer = "0x1111111111111111111111111111111111111111" as Address;
     const dataHash = `0x${"cd".repeat(32)}` as Hex;
@@ -276,7 +318,11 @@ describe("the server", () => {
     await handle(post("watch", await watchBody(chat.secret, "tok-g", { role: "giver", lang: "ru", thanks: { chainId: 84532, core: CORE.toLowerCase(), handId: "12", signer, dataHash } })));
     expect(await (await handle(post("thanked", { tx }))).json()).toEqual({ ok: true, told: 0, why: "no thanks in it" });
     thanks.push({ chainId: 84532, core: CORE, handId: 12n, signer: "0x1111111111111111111111111111111111111111", dataHash: dataHash.toUpperCase().replace("0X", "0x") as Hex });
+    const index = await indexOf("thanks", thanksMaterial({ chainId: 84532, core: CORE, handId: "12", signer, dataHash }));
+    expect(await store.get(index)).toBeDefined();
     expect(await (await handle(post("thanked", { tx }))).json()).toEqual({ ok: true, told: 1 });
+    // The chain says from now on what that watch was sealed by: nothing is left for it to open.
+    expect(await store.get(index)).toBeUndefined();
     expect(client.posted.map((p) => [p.body.notificationId, p.body.title, p.body.targetUrl])).toEqual([[`ahand-thanks-${tx}`, WORDS.ru.thanks.title, `${SITE}/my/given`]]);
     expect(await (await handle(post("thanked", { tx }))).json()).toMatchObject({ told: 0, why: "already told" });
     const unknown = serverWith({ readThanks: async () => undefined });

@@ -25,6 +25,9 @@ import { deviceClock, loadPrefs, setPref } from "./store/db";
  * Nothing here is waited for or shown: a failure leaves the app as it was.
  */
 
+/** The pauses before each time the server is told the same again: a relay or a node it reads may be a moment behind, or a client not answer. */
+export const AGAIN_MS = [0, 5_000, 30_000] as const;
+
 type Details = { url: string; token: string };
 type Client = Pick<typeof Sdk, "on" | "actions"> & { context: Promise<{ client: { notificationDetails?: Details } }> };
 
@@ -39,6 +42,7 @@ export interface NotifyPorts {
   lang: () => string;
   /** Milliseconds. */
   now: () => number;
+  pause: (ms: number) => Promise<void>;
   asked: () => Promise<boolean>;
   markAsked: () => Promise<void>;
 }
@@ -87,6 +91,16 @@ export function notifier(ports: NotifyPorts) {
     await listening;
   }
 
+  /** Says one thing once, and again after a pause while the server has no answer to it. */
+  async function say(id: string, path: "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<void> {
+    told.add(id);
+    for (const ms of AGAIN_MS) {
+      if (ms > 0) await ports.pause(ms);
+      if (await ports.post(path, body)) return;
+    }
+    told.delete(id);
+  }
+
   return {
     /**
      * Asks the notify server to watch `secret`'s key for this person, inside a Farcaster client only.
@@ -120,27 +134,28 @@ export function notifier(ports: NotifyPorts) {
     toldSent(entry: OutboxEntry): void {
       if (!ports.on || !entry.wrap || entry.acks < 1 || told.has(entry.wrap.id)) return;
       if (entry.lastTry === undefined || ports.now() / 1000 - entry.lastTry > 600) return;
-      const id = entry.wrap.id;
-      told.add(id);
-      void ports.post("/api/notify/sent", { id, to: entry.to, kind: entry.envelope.kind }).then((ok) => ok || told.delete(id));
+      void say(entry.wrap.id, "/api/notify/sent", { id: entry.wrap.id, to: entry.to, kind: entry.envelope.kind });
     },
 
     /** Says that transaction `tx` thanked a Hand: the server reads it and tells the giver. */
     toldThanked(tx: Hex): void {
       const id = tx.toLowerCase();
       if (!ports.on || told.has(id)) return;
-      told.add(id);
-      void ports.post("/api/notify/thanked", { tx: id }).then((ok) => ok || told.delete(id));
+      void say(id, "/api/notify/thanked", { tx: id });
     },
   };
 }
 
-/** Each address of the notify server, a literal path on this site. A 404 (no relay has the wrap) is an answer too. */
+/**
+ * Each address of the notify server, a literal path on this site. True once it answered for good, a
+ * server with no store (503) too; not while no relay or node it reads has what the page speaks of (404),
+ * it is asked too often (429) or what it needs did not answer.
+ */
 async function postNotify(path: "/api/notify/watch" | "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<boolean> {
   const init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true };
   try {
     const answer = await (path === "/api/notify/watch" ? fetch("/api/notify/watch", init) : path === "/api/notify/sent" ? fetch("/api/notify/sent", init) : fetch("/api/notify/thanked", init));
-    return answer.status < 500;
+    return answer.status === 503 || (answer.status < 500 && answer.status !== 404 && answer.status !== 429);
   } catch {
     return false;
   }
@@ -154,6 +169,7 @@ const here = notifier({
   origin: () => window.location.origin,
   lang: () => currentLang(),
   now: () => deviceClock(),
+  pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   asked: () => loadPrefs().then((prefs) => prefs.notifyAsked === true, () => true),
   markAsked: () => setPref("notifyAsked", true).catch(() => undefined),
 });

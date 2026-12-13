@@ -35,9 +35,17 @@ export interface Sent {
   /** Never to be used again. */
   invalid: string[];
   rateLimited: string[];
-  /** The request itself failed (network, an answer that is not the protocol's): the tokens stay. */
+  /** The request itself failed (network, an answer that is not the protocol's), or the client did not take a token for a reason that may pass: the tokens stay. */
   failed?: string;
 }
+
+/**
+ * Why a client did not take a token, by its own names. Two mean the token is no use here any more;
+ * the others are about the manifest or the address, which a client may still be reading anew (an
+ * old manifest with no webhook URL, right after a release), so the token stays.
+ */
+const GONE = ["invalid_token", "domain_mismatch"] as const;
+const REASONS = [...GONE, "no_webhook_url", "target_url_mismatch", "unknown"] as const;
 
 /** The details as the page sent them, when they are well-formed and the URL's host is one of `hosts`. */
 export function checkDetails(value: unknown, hosts: readonly string[] = NOTIFY_HOSTS): Details | undefined {
@@ -83,12 +91,14 @@ export async function sendNote(details: { url: string; tokens: string[] }, note:
     const invalid = list("invalidTokens");
     const rateLimited = list("rateLimitedTokens");
     if (!answer.ok || !successful || !invalid || !rateLimited) return { successful: [], invalid: [], rateLimited: [], failed: `answer ${answer.status}` };
-    // A token the client turned down for its domain or target is gone for good as well.
     const failedTokens = Array.isArray(result?.failedTokens) ? (result.failedTokens as { token?: unknown; reason?: unknown }[]) : [];
-    for (const failed of failedTokens) {
-      if (typeof failed?.token === "string" && tokens.includes(failed.token) && failed.reason !== "unknown" && !invalid.includes(failed.token)) invalid.push(failed.token);
+    let failed: string | undefined;
+    for (const { token, reason } of failedTokens) {
+      if (typeof token !== "string" || !tokens.includes(token) || successful.includes(token) || invalid.includes(token)) continue;
+      if (GONE.some((gone) => gone === reason)) invalid.push(token);
+      else failed = REASONS.find((known) => known === reason) ?? "unknown";
     }
-    return { successful, invalid, rateLimited };
+    return { successful, invalid, rateLimited, ...(failed ? { failed } : {}) };
   } catch (error) {
     return { successful: [], invalid: [], rateLimited: [], failed: error instanceof Error ? error.name : "error" };
   }

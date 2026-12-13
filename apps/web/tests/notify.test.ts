@@ -29,7 +29,7 @@ type Handler = (payload: { notificationDetails?: Details }) => void;
 function stand(options: { inside?: boolean; details?: Details; on?: boolean; ready?: boolean } = {}) {
   const handlers = new Map<string, Handler[]>();
   const posted: { path: string; body: Record<string, unknown> }[] = [];
-  const state = { adds: 0, ready: options.ready ?? true, addAnswer: {} as { notificationDetails?: Details } | Error, asked: false, nowMs: Date.now(), context: { client: options.details ? { notificationDetails: options.details } : {} } };
+  const state = { adds: 0, answers: [] as boolean[], pauses: [] as number[], ready: options.ready ?? true, addAnswer: {} as { notificationDetails?: Details } | Error, asked: false, nowMs: Date.now(), context: { client: options.details ? { notificationDetails: options.details } : {} } };
   const client = {
     get context() {
       return Promise.resolve(state.context);
@@ -51,11 +51,12 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean; rea
     ready: async () => state.ready,
     post: async (path, body) => {
       posted.push({ path, body: body as Record<string, unknown> });
-      return true;
+      return state.answers.shift() ?? true;
     },
     origin: () => SITE,
     lang: () => "ru",
     now: () => state.nowMs,
+    pause: async (ms) => void state.pauses.push(ms),
     asked: async () => state.asked,
     markAsked: async () => {
       state.asked = true;
@@ -102,6 +103,22 @@ describe("what a page says it sent", () => {
     notify.toldThanked(`0x${"ab".repeat(32)}`);
     await settle();
     expect(posted).toEqual([{ path: "/api/notify/thanked", body: { tx: `0x${"ab".repeat(32)}` } }]);
+  });
+
+  test("what the server had no answer to is said again after a pause, three times at most", async () => {
+    const { notify, posted, state } = stand({ inside: false });
+    state.answers = [false, false];
+    notify.toldThanked(`0x${"ab".repeat(32)}`);
+    await settle();
+    notify.toldThanked(`0x${"ab".repeat(32)}`);
+    await settle();
+    expect(posted.length).toBe(3);
+    expect(state.pauses).toEqual([5_000, 30_000]);
+
+    state.answers = [false, false, false];
+    notify.toldSent(entry());
+    await settle();
+    expect(posted.length).toBe(6);
   });
 
   test("a site with no notify server says nothing", async () => {
