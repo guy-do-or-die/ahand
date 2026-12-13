@@ -394,10 +394,12 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
         }
       },
       async disconnect() {
-        const had = session !== undefined;
         end();
         markPrivy(false);
-        if (had && host) await (await host).signOut().catch(() => undefined);
+        // A session that never became the app's account (another way was chosen while it came back) ends too.
+        // While Privy still loads it ends once loaded, and holds nobody up.
+        const out = host?.then((h) => h.signOut()).catch(() => undefined);
+        if (loaded) await out;
       },
       async getAccounts() {
         return session ? [session.address] : [];

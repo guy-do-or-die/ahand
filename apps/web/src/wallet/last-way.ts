@@ -43,6 +43,11 @@ export function wayStands(way: Way): () => boolean {
   return () => outs === at && (last ?? way) === way;
 }
 
+/** Whether no way in was pressed here: a session coming back by itself gives way to whatever the person presses, another email's code too. */
+export function nothingChosen(): boolean {
+  return last === undefined;
+}
+
 /** Whether an account the client gives by itself, unasked, may come in. */
 export function clientMayEnter(): boolean {
   if (last) return last === "client";

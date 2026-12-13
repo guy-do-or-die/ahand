@@ -19,12 +19,13 @@ const KEPT = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc";
 const CHAIN = "0x14a34";
 
 /** Privy as the app sees it: whether its code loads, and whether this device holds a session. */
-const privy = { loads: (): Promise<void> => Promise.resolve(), session: false, sent: [] as string[], restores: (): Promise<void> => Promise.resolve() };
+const privy = { loads: (): Promise<void> => Promise.resolve(), session: false, sent: [] as string[], restores: (): Promise<void> => Promise.resolve(), checks: (): Promise<void> => Promise.resolve() };
 const provider = { request: async ({ method }: { method: string }) => (method === "eth_chainId" ? CHAIN : null), on: () => undefined, removeListener: () => undefined } as unknown as EIP1193Provider;
 const host: PrivyHost = {
   ways: () => ({
     sendCode: async (email) => void privy.sent.push(email),
     submitCode: async (code) => {
+      await privy.checks();
       if (code !== "123456") throw new Error("Invalid code");
       privy.session = true;
     },
@@ -77,7 +78,7 @@ afterAll(async () => {
 
 /** Nobody in, nothing kept, and Privy not loaded yet: what the next test says of `privy.loads` is asked anew. */
 async function nobody(): Promise<void> {
-  Object.assign(privy, { loads: () => Promise.resolve(), session: false, sent: [], restores: () => Promise.resolve() });
+  Object.assign(privy, { loads: () => Promise.resolve(), session: false, sent: [], restores: () => Promise.resolve(), checks: () => Promise.resolve() });
   behave({});
   await act(() => state.disconnectWallet());
   localStorage.removeItem("ahand-privy");
@@ -132,7 +133,34 @@ async function pressed(lang: "en" | "ru" = "en") {
 }
 
 describe("as the page opens", () => {
+  test("a session of the email comes back without a press, and the client's account does not take its place", async () => {
+    // First of all here: this page has seen no log out, as a tab that just opened.
+    localStorage.setItem("ahand-privy", "1");
+    privy.session = true;
+    clientGives(() => [ACCOUNT]);
+    await act(() => state.restoreSession());
+    expect(who.whoNow()).toBe(KEPT);
+    expect(who.whoByClient()).toBe(false);
+    await act(async () => {
+      announce("connect", [{ chainId: CHAIN }]);
+      announce("accountsChanged", [[ACCOUNT]]);
+      await wait(100);
+    });
+    expect(who.whoNow()).toBe(KEPT);
+    // Another tab logged out and went in by the wallet: what it wrote is its own.
+    localStorage.removeItem("ahand-privy");
+    await act(async () => {
+      announce("connect", [{ chainId: CHAIN }]);
+      announce("accountsChanged", [[ACCOUNT]]);
+      await wait(100);
+    });
+    expect(who.whoNow()).toBe(KEPT);
+  });
+
   test("an account the client gives a moment late is still taken, and one empty answer is not the last word", async () => {
+    await nobody();
+    const { chooseWay } = await import("../src/wallet/last-way");
+    chooseWay("client");
     const since = Date.now();
     clientGives(() => (Date.now() - since > 700 ? [ACCOUNT] : []));
     expect(await act(() => state.rejoinMiniApp(3_000))).toBe(ACCOUNT);
@@ -168,22 +196,6 @@ describe("as the page opens", () => {
 
     localStorage.setItem("ahand-privy", "1");
     expect((await visit()).clientMayEnter()).toBe(false);
-  });
-
-  test("a session of the email comes back without a press, and the client's account does not take its place", async () => {
-    await nobody();
-    localStorage.setItem("ahand-privy", "1");
-    privy.session = true;
-    clientGives(() => [ACCOUNT]);
-    await act(() => state.restoreSession());
-    expect(who.whoNow()).toBe(KEPT);
-    expect(who.whoByClient()).toBe(false);
-    await act(async () => {
-      announce("connect", [{ chainId: CHAIN }]);
-      announce("accountsChanged", [[ACCOUNT]]);
-      await wait(100);
-    });
-    expect(who.whoNow()).toBe(KEPT);
   });
 
   test("the email's session found gone: nobody comes in instead of it, on this visit or the next", async () => {
@@ -293,6 +305,50 @@ describe("the screen", () => {
     });
     expect(who.whoNow()).toBe(ACCOUNT);
     expect(mark()).toBeNull();
+    await page.done();
+    await act(() => state.disconnectWallet());
+    expect(privy.session).toBe(false);
+  });
+
+  test("a log out while the email's session is still coming back ends that session too", async () => {
+    let came!: () => void;
+    Object.assign(privy, { session: true, restores: () => new Promise<void>((resolve) => (came = resolve)) });
+    localStorage.setItem("ahand-privy", "1");
+    const again = (await import("../src/wallet/state.ts?again=3" as string)) as typeof import("../src/wallet/state");
+    const restoring = again.restoreSession();
+    await act(() => wait(1_700));
+    await act(async () => {
+      await state.disconnectWallet();
+      came();
+      await restoring;
+    });
+    expect(who.whoNow()).toBeUndefined();
+    expect(privy.session).toBe(false);
+    expect(mark()).toBe("out");
+  });
+
+  test("a session that comes back while the code is being checked gives way to the code, and they are in", async () => {
+    let came!: () => void;
+    let checked!: () => void;
+    Object.assign(privy, { session: true, restores: () => new Promise<void>((resolve) => (came = resolve)), checks: () => new Promise<void>((resolve) => (checked = resolve)) });
+    localStorage.setItem("ahand-privy", "1");
+    const again = (await import("../src/wallet/state.ts?again=4" as string)) as typeof import("../src/wallet/state");
+    const restoring = again.restoreSession();
+    await act(() => wait(1_700));
+    const page = await pressed();
+    await page.email("name@example.com");
+    await page.code("123456");
+    await act(async () => {
+      came();
+      await restoring;
+    });
+    expect(who.whoNow()).toBeUndefined();
+    privy.restores = () => Promise.resolve();
+    await page.does(checked);
+    expect(page.told).toEqual([KEPT, "closed"]);
+    expect(who.whoNow()).toBe(KEPT);
+    expect(mark()).toBe("1");
+    expect(privy.session).toBe(true);
     await page.done();
   });
 

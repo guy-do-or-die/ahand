@@ -9,7 +9,7 @@ import { inWebClient } from "../miniapp";
 import { chainOf } from "../chain/clients";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
-import { chooseWay, clientMayEnter, enteredByClient, leaveWays, wayStands } from "./last-way";
+import { chooseWay, clientMayEnter, enteredByClient, leaveWays, nothingChosen, wayStands } from "./last-way";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
@@ -249,7 +249,11 @@ export async function connectMiniApp(): Promise<ConnectOutcome> {
   // Whoever is in is in, even where this request was refused and another one let them in.
   const address = inNow();
   if (!address) return { ok: false, reason: said(failure, 4001) ? "refused" : "failed" };
-  if (getConnection(config).connector?.id === FARCASTER_ID) enteredByClient();
+  if (getConnection(config).connector?.id === FARCASTER_ID) {
+    enteredByClient();
+    // The email's session, if one was coming back, will not be asked for again.
+    void endPrivySession(config);
+  }
   if (getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
   return { ok: true, address };
 }
@@ -317,7 +321,8 @@ function whenIdle(run: () => void): void {
  */
 export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
-    const stands = wayStands("privy");
+    const left = wayStands("privy");
+    const stands = () => left() && nothingChosen();
     const back = privyReturning();
     if (!back && !privyMarked()) return;
     if (!back) await new Promise<void>((resolve) => whenIdle(resolve));
@@ -325,10 +330,14 @@ export function restoreSession(): Promise<void> {
     const connector = getConnectors(config).find((c) => c.type === PRIVY_TYPE);
     if (!connector || getConnection(config).status === "connected") return;
     const ask: PrivyAsk = { restore: true, stands };
-    await connect(config, { connector, chainId: app.chain.id, privy: ask } as Parameters<typeof connect>[1]).catch(() => {
-      // The session is gone (Privy took its mark out): in Farcaster's web client the client's account must not stand in for it unasked.
-      if (inWebClient() && stands() && !privyMarked()) leaveWays();
-    });
+    await connect(config, { connector, chainId: app.chain.id, privy: ask } as Parameters<typeof connect>[1]).then(
+      // This page's own answer from here on, whatever another tab writes of its own.
+      () => stands() && chooseWay("privy"),
+      () => {
+        // The session is gone (Privy took its mark out): in Farcaster's web client the client's account must not stand in for it unasked.
+        if (inWebClient() && stands() && !privyMarked()) leaveWays();
+      },
+    );
   })();
   return restoring;
 }
@@ -346,6 +355,12 @@ export async function addPasskey(): Promise<PasskeyOutcome> {
   return outcome;
 }
 
+/** Ends a Privy session this page loaded and nobody is in by: left alone, it would stay on the device after a log out. */
+async function endPrivySession(config: Config): Promise<void> {
+  const connector = getConnectors(config).find((c) => c.type === PRIVY_TYPE);
+  if (connector && !getConnections(config).some((c) => c.connector.uid === connector.uid)) await connector.disconnect().catch(() => undefined);
+}
+
 export async function disconnectWallet(): Promise<void> {
   leaveWays();
   const config = await start();
@@ -353,6 +368,7 @@ export async function disconnectWallet(): Promise<void> {
   if (connector) await disconnect(config, { connector });
   // With two ways in, wagmi would go over to the account left behind the one that went.
   for (const other of getConnections(config)) await disconnect(config, { connector: other.connector });
+  await endPrivySession(config);
 }
 
 /** How Privy's funding window ended: paid ("submitted" or "confirmed"), closed by the person, or not opened. */
