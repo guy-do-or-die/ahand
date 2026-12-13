@@ -1,5 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 
 /**
  * aHand as a Farcaster mini app (src/miniapp.ts), the parts that run without a client: what a cast
@@ -51,6 +52,13 @@ describe("outside a client", () => {
     expect(await miniapp.launchedLink()).toBeUndefined();
     expect(await miniapp.castLink("words", "https://www.ahand.in/1#k")).toBe(false);
   });
+});
+
+describe("inside a client", () => {
+  test("the tests with a client around the page pass, in a process of their own (miniapp-client.tsx)", () => {
+    const run = Bun.spawnSync([process.execPath, "test", "./tests/miniapp-client.tsx"], { cwd: join(import.meta.dir, ".."), stdout: "pipe", stderr: "pipe" });
+    expect(run.exitCode, run.stderr.toString()).toBe(0);
+  }, 60_000);
 });
 
 describe("the link a cast carried", () => {

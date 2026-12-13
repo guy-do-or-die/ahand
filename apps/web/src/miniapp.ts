@@ -8,7 +8,7 @@ import { placeNow, watchPlace } from "./router";
  * in its frame (the web client, farcaster.xyz) or its webview (the phone apps) and speaks to it
  * through the mini app SDK. This module is all the app knows of that:
  *
- *   - whether this page runs inside a client (`miniApp`, `useInMiniApp`);
+ *   - whether this page runs inside a client (`miniApp`, `useInMiniApp`), asked until one answers (`miniAppAtLast`);
  *   - telling the client the page is drawn (`miniAppReady`): until then the client keeps its splash;
  *   - the client's own account as an EIP-1193 provider (`miniAppProvider`), which the wallet layer
  *     connects in place of Privy's window (wallet/config.ts). It pays gas in ETH: the client's
@@ -29,31 +29,71 @@ export function framed(w: { parent?: unknown; ReactNativeWebView?: unknown } = g
   return w.ReactNativeWebView !== undefined || (w.parent !== undefined && w.parent !== w);
 }
 
-let found: Promise<Sdk | undefined> | undefined;
-let inside = false;
+/** Whether the page is in another page's frame: Farcaster's web client's, since the site's headers let no other page frame it. */
+const inFrame = () => framed() && !(window as { ReactNativeWebView?: unknown }).ReactNativeWebView;
+
+/** How long after the first request the next one goes; each wait after it is twice the last. */
+const ASK_AGAIN_MS = 250;
+/** The longest wait between requests in a frame. In a webview they only thin out: most such apps are not a client. */
+const ASK_AGAIN_MAX_MS = 1_000;
+/** How long a webview has to answer before the page goes on as outside a client. */
+const WEBVIEW_ANSWER_MS = 1_000;
+
+let client: Sdk | undefined;
+let asking: Promise<Sdk> | undefined;
+let outside: Promise<undefined> | undefined;
 const listeners = new Set<() => void>();
 
-/** The SDK, once the client answered; undefined outside a client (at once when the page is not framed). */
+const load = async () => (await import("@farcaster/miniapp-sdk")).sdk;
+
+/**
+ * The SDK once a client answers, however late: the splash lifts only by `ready()`, so no silence is
+ * taken for a "no" here. A request sent before the client listens is lost, and a busy client answers
+ * late, so a new one goes until any of them is answered (the SDK's own `isInMiniApp` sends one and
+ * waits a second). Never settles in a frame or a webview where no client answers; undefined at once elsewhere.
+ */
+export function miniAppAtLast(): Promise<Sdk | undefined> {
+  if (!framed()) return Promise.resolve(undefined);
+  asking ??= new Promise<Sdk>((resolve) => {
+    const ask = async (wait: number): Promise<void> => {
+      if (client) return;
+      setTimeout(() => void ask(inFrame() ? Math.min(wait * 2, ASK_AGAIN_MAX_MS) : wait * 2), wait);
+      try {
+        const sdk = await load();
+        // Each read of `context` is a request of its own.
+        if (!(await sdk.context) || client) return;
+        client = sdk;
+        // No style of the page depends on the client: a screen inside it is the screen any phone shows (docs/phone.md).
+        for (const listener of [...listeners]) listener();
+        resolve(sdk);
+      } catch {
+        // The code did not load, or the client could not say: the next request may do better.
+      }
+    };
+    void ask(ASK_AGAIN_MS);
+  });
+  return asking;
+}
+
+/**
+ * The SDK, once the client answered; undefined outside a client (at once when the page is not framed).
+ * A frame is waited for as long as it takes. A webview may be a messenger's, where logging in and the
+ * rest wait for this: one silent for `WEBVIEW_ANSWER_MS` is outside, until a client answers after all.
+ */
 export function miniApp(): Promise<Sdk | undefined> {
-  found ??= (async () => {
-    if (!framed()) return undefined;
-    try {
-      const { sdk } = await import("@farcaster/miniapp-sdk");
-      if (!(await sdk.isInMiniApp())) return undefined;
-      inside = true;
-      // No style of the page depends on the client: a screen inside it is the screen any phone shows (docs/phone.md).
-      for (const listener of [...listeners]) listener();
-      return sdk;
-    } catch {
-      return undefined;
-    }
-  })();
-  return found;
+  if (client) return Promise.resolve(client);
+  const answer = miniAppAtLast();
+  if (!framed() || inFrame()) return answer;
+  outside ??= load().then(
+    () => new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), WEBVIEW_ANSWER_MS)),
+    () => undefined,
+  );
+  return Promise.race([answer, outside]);
 }
 
 /** Whether a client has answered: false until then, and always outside one. */
 export function inMiniApp(): boolean {
-  return inside;
+  return client !== undefined;
 }
 
 function subscribe(listener: () => void): () => void {
@@ -70,7 +110,7 @@ let readied = false;
 
 /** Tells the client the page is drawn, once: the client's splash lifts. Without it the splash never does. */
 export async function miniAppReady(): Promise<void> {
-  const sdk = await miniApp();
+  const sdk = await miniAppAtLast();
   if (!sdk || readied) return;
   readied = true;
   await sdk.actions.ready().catch(() => undefined);

@@ -8,7 +8,7 @@ import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
 import { intakeLink, startIntake } from "./link-intake";
-import { framed, launchedLink, miniApp, miniAppReady } from "./miniapp";
+import { framed, launchedLink, miniApp, miniAppAtLast, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
@@ -68,10 +68,11 @@ const MINIAPP_WAIT_MS = 4_000;
  * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
  * cast carried when the client opened its address without the part after `#`, and let the person in
  * with the client's own account where the client gives it without asking (no window of the client's
- * as a Hand opens: "Log in" or an action asks). Outside a client nothing of this loads.
+ * as a Hand opens: "Log in" or an action asks). All of it waits for the client's answer however
+ * late it comes. Outside a client nothing of this loads.
  */
 async function joinMiniApp(): Promise<void> {
-  if (!(await miniApp())) return;
+  if (!(await miniAppAtLast())) return;
   void miniAppReady();
   const link = await launchedLink();
   if (link) intakeLink(link);

@@ -1,5 +1,5 @@
 import type { EIP1193Provider } from "viem";
-import { createConfig, injected, type Config, type CreateConnectorFn } from "wagmi";
+import { createConfig, injected, type Config, type Connector, type CreateConnectorFn } from "wagmi";
 
 import { config as app } from "../config";
 import { pollMsOf, type ChainConfig } from "../config/schema";
@@ -52,6 +52,21 @@ export const FARCASTER_ID = "farcaster";
 /** A Farcaster client's own account as a connector: wagmi's `injected()` over the client's provider. */
 export function farcasterConnector(provider: EIP1193Provider): CreateConnectorFn {
   return injected({ target: { id: FARCASTER_ID, name: "Farcaster", provider: () => provider as never }, shimDisconnect: false });
+}
+
+/**
+ * The Farcaster client's account in this configuration, or undefined outside a client. The
+ * configuration is made once, and a phone's client may answer after that (miniapp.ts `miniApp`):
+ * its account then joins the ways in already there.
+ */
+export async function farcasterOf(config: Config): Promise<Connector | undefined> {
+  const there = () => config.connectors.find((c) => c.id === FARCASTER_ID);
+  if (there()) return there();
+  const provider = await miniAppProvider();
+  if (!provider || there()) return there();
+  const late = config._internal.connectors.setup(farcasterConnector(provider));
+  config._internal.connectors.setState((all) => [...all, late]);
+  return late;
 }
 
 /**

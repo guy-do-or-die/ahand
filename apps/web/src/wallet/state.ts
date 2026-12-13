@@ -6,7 +6,7 @@ import { connect, disconnect, getConnection, getConnectors, reconnect, switchCha
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
-import { FARCASTER_ID, walletConfig } from "./config";
+import { farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
@@ -225,7 +225,7 @@ export const MINIAPP_CONNECT_MS = 15_000;
  */
 export async function connectMiniApp(): Promise<Address | undefined> {
   const config = await start();
-  const connector = getConnectors(config).find((c) => c.id === FARCASTER_ID);
+  const connector = await farcasterOf(config);
   if (!connector) return undefined;
   const now = getConnection(config);
   if (now.status === "connected") return now.address;
@@ -246,7 +246,7 @@ export async function connectMiniApp(): Promise<Address | undefined> {
  */
 export async function rejoinMiniApp(): Promise<Address | undefined> {
   const config = await start();
-  const connector = getConnectors(config).find((c) => c.id === FARCASTER_ID);
+  const connector = await farcasterOf(config);
   if (!connector) return undefined;
   const now = getConnection(config);
   if (now.status === "connected") return now.address;
