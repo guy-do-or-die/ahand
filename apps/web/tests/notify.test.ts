@@ -69,6 +69,11 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean; rea
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Until `count` were posted, however slow the signing is on a busy machine, and a moment more for one too many. */
+const postedAll = async (posted: readonly unknown[], count: number) => {
+  for (let waited = 0; posted.length < count && waited < 4000; waited += 20) await settle();
+  await settle();
+};
 const secret = () => newChatKey().secret;
 
 const entry = (over: Partial<OutboxEntry> = {}): OutboxEntry => ({
@@ -154,7 +159,7 @@ describe("asking to be told, inside a Farcaster client", () => {
     await notify.watchKey("raiser", secret());
     expect(posted).toEqual([]);
     emit("notificationsEnabled", { notificationDetails: DETAILS });
-    await settle();
+    await postedAll(posted, 1);
     expect(posted.map((p) => p.path)).toEqual(["/api/notify/watch"]);
   });
 
@@ -172,12 +177,12 @@ describe("asking to be told, inside a Farcaster client", () => {
     await notify.watchKey("raiser", secret());
     expect(state.adds).toBe(0);
     await notify.watchKey("raiser", secret(), { ask: true });
-    await settle();
+    await postedAll(posted, 2);
     expect(state.adds).toBe(1);
     // Both keys asked for on this page go with the details the client gave.
     expect(posted.map((p) => JSON.parse(String(p.body.watch)).to.token)).toEqual(["tok-2", "tok-2"]);
     emit("miniAppRemoved");
-    await settle();
+    await postedAll(posted, 4);
     // What was watched for that token is taken back, each by its own key.
     const back = posted.slice(2);
     expect(back.map((p) => JSON.parse(String(p.body.watch))).map(({ stop, to }) => [stop, to.token])).toEqual([[true, "tok-2"], [true, "tok-2"]]);
