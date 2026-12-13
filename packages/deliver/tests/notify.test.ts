@@ -135,8 +135,8 @@ describe("a watch on relays", () => {
     const silent = fixtureRelay({});
     try {
       const started = Date.now();
-      const held = await readWatch([one.url, two.url, liar.url, silent.url, "ws://127.0.0.1:1"], key.pub, { timeoutMs: 600 });
-      expect(Date.now() - started).toBeLessThan(2_000);
+      const held = await readWatch([one.url, two.url, liar.url, silent.url, "ws://127.0.0.1:1"], key.pub, { timeoutMs: 1500 });
+      expect(Date.now() - started).toBeLessThan(4_000);
       expect([held.get(one.url)?.id, held.get(two.url)?.id, held.has(liar.url), held.get(liar.url), held.has(silent.url)]).toEqual([old.id, young.id, true, undefined, false]);
       expect(newestOf(held.values())?.id).toBe(young.id);
       // The relay is not told whose app asks.

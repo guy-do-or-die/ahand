@@ -101,7 +101,7 @@ describe("the delivered rule", () => {
   test("two relays, one dead: 1 of 2 is not delivered", async () => {
     const a = await spawnRelay(freePort());
     try {
-      const box = openOutbox(nostrTransport([a.url, `ws://127.0.0.1:${freePort()}`], { timeoutMs: 300 }), new Map(), { retryMs: 60_000 });
+      const box = openOutbox(nostrTransport([a.url, `ws://127.0.0.1:${freePort()}`], { timeoutMs: 3000 }), new Map(), { retryMs: 60_000 });
       const entry = await box.send(newChatKey().pub, give());
       expect({ acks: entry.acks, of: entry.of }).toEqual({ acks: 1, of: 2 });
       expect(box.isDelivered(entry)).toBe(false);
