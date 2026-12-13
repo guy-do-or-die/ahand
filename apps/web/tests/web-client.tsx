@@ -101,10 +101,10 @@ async function pressed(lang: "en" | "ru" = "en") {
         {on ? <ConnectSheet onConnected={(address) => void told.push(address)} onClose={() => (told.push("closed"), draw(false))} /> : null}
       </Ambient>,
     );
-  const does = (run: () => void) =>
+  const does = (run: () => void, ms = 60) =>
     act(async () => {
       run();
-      await wait(60);
+      await wait(ms);
     });
   const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`);
   await does(() => draw(true));
@@ -114,6 +114,8 @@ async function pressed(lang: "en" | "ru" = "en") {
     find,
     says: () => document.body.textContent ?? "",
     press: (id: string) => does(() => find(id)!.click()),
+    /** Past the moment a refusal counts: the client is first asked whether it gives an account after all. */
+    refused: () => does(() => undefined, 2_100),
     email: (address: string) =>
       does(() => {
         find<HTMLInputElement>("login-email")!.value = address;
@@ -252,6 +254,7 @@ describe("the screen", () => {
     clientGives(() => [], () => Promise.reject({ code: 4001 }));
     const page = await pressed();
     await page.press("login-wallet");
+    await page.refused();
     expect(page.says()).toContain("You said no. You're not logged in.");
     await page.email("name@example.com");
     expect(page.find("login-code")).not.toBeNull();

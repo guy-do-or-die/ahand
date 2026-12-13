@@ -231,7 +231,8 @@ export const MINIAPP_CONNECT_MS = 15_000;
  * network (a phone app's, seen 2026-12-08, never did), so the move to the build's chain is asked
  * after, without waiting, and each action asks again before it sends, as with any wallet.
  * It ends when the client answers and never by a clock: the person may be choosing a wallet in the
- * client's own window for as long as they like. A client that never answers leaves it open.
+ * client's own window for as long as they like. A client that never answers leaves it open. The web
+ * client's refusal counts only once it is seen to give no account (`GIVEN_AFTER_NO_MS`).
  */
 export async function connectMiniApp(): Promise<ConnectOutcome> {
   chooseWay("client");
@@ -244,6 +245,7 @@ export async function connectMiniApp(): Promise<ConnectOutcome> {
   };
   let failure: unknown;
   if (!inNow()) await connect(config, { connector }).catch((error: unknown) => (failure = error));
+  if (failure && inWebClient()) await rejoinMiniApp(GIVEN_AFTER_NO_MS);
   // Whoever is in is in, even where this request was refused and another one let them in.
   const address = inNow();
   if (!address) return { ok: false, reason: said(failure, 4001) ? "refused" : "failed" };
@@ -254,6 +256,12 @@ export async function connectMiniApp(): Promise<ConnectOutcome> {
 
 /** How often the client is asked again whether it gives an account by now (`rejoinMiniApp`). */
 const GIVEN_AGAIN_MS = 500;
+/**
+ * How long Farcaster's web client may still give an account after it refused one. It lets a request
+ * for an account lapse 30 s after it was made and then answers it with a refusal, even when the
+ * person has just chosen a wallet in its window (its code of 2026-12-13): the account is there, and nothing says so.
+ */
+const GIVEN_AFTER_NO_MS = 2_000;
 
 /**
  * Inside a Farcaster client, as the page opens: lets the person in only with an account the client

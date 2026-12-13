@@ -116,15 +116,17 @@ describe("logging in with the client's account", () => {
           {open ? <ConnectSheet onConnected={(address) => void told.push(address)} onClose={() => (told.push("closed"), draw(false))} /> : null}
         </Ambient>,
       );
-    const does = (run: () => void) =>
+    const does = (run: () => void, ms = 30) =>
       act(async () => {
         run();
-        await wait(30);
+        await wait(ms);
       });
     await does(() => draw(true));
     return {
       told,
       does,
+      /** Past the moment a refusal counts: the client is first asked whether it gives an account after all. */
+      refused: () => does(() => undefined, 2_100),
       says: () => document.body.textContent ?? "",
       outlast: () => does(() => clocks.splice(0).forEach((run) => run())),
       done: () => does(() => (root.unmount(), box.remove())),
@@ -144,8 +146,10 @@ describe("logging in with the client's account", () => {
     await page.done();
   });
 
-  test("a no is said at once, before the clock or after it", async () => {
+  test("a no is said once the client is seen to give no account, before the clock or after it", async () => {
     const quick = await pressed([() => Promise.reject({ code: 4001 })]);
+    expect(quick.says()).toBe("");
+    await quick.refused();
     expect(quick.says()).toContain(REFUSED);
     expect(quick.told).toEqual([]);
     await quick.done();
@@ -154,14 +158,32 @@ describe("logging in with the client's account", () => {
     const slow = await pressed([choosing.ask]);
     await slow.outlast();
     await slow.does(choosing.refuse);
+    await slow.refused();
     expect(slow.says()).toContain(REFUSED);
     expect(slow.says()).not.toContain(WAITING);
     await slow.done();
   });
 
+  test("a wallet chosen for longer than the client itself waits: it answers no and gives the account, and the person is in with no word of a refusal", async () => {
+    let chosen: string[] = [];
+    const choosing = open();
+    const page = await pressed([choosing.ask], () => chosen);
+    await page.outlast();
+    await page.does(() => {
+      choosing.refuse();
+      setTimeout(() => (chosen = [ACCOUNT]), 200);
+    });
+    expect(page.says()).toContain(WAITING);
+    await page.does(() => undefined, 1_000);
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    expect(page.says()).toBe("");
+    await page.done();
+  });
+
   test("whoever gets in by another request is in: the sheet that said no closes", async () => {
     let chosen: string[] = [];
     const page = await pressed([() => Promise.reject({ code: 4001 })], () => chosen);
+    await page.refused();
     expect(page.says()).not.toBe("");
     chosen = [ACCOUNT];
     await page.does(() => void state.rejoinMiniApp());
