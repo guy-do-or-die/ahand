@@ -302,7 +302,7 @@ function subscribe(
   stableMs: number,
   pingMs: number,
 ): { stop(): void; check(): void } {
-  const subId = `ahand-${Math.random().toString(36).slice(2, 10)}`;
+  const subId = Math.random().toString(36).slice(2, 10);
   const pingId = `${subId}-p`;
   let ws: WebSocket | undefined;
   let stopped = false;

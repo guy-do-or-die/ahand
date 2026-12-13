@@ -169,7 +169,7 @@ export function readFrom(
   signal?: { stopped: boolean; stops: (() => void)[] },
 ): Promise<"eose" | "found" | "failed"> {
   return new Promise((resolve) => {
-    const sub = `ahand-short-${Math.random().toString(36).slice(2, 10)}`;
+    const sub = Math.random().toString(36).slice(2, 10);
     let ws: WebSocket | undefined;
     let done = false;
     const finish = (how: "eose" | "found" | "failed") => {

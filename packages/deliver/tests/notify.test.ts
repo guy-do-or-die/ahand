@@ -95,6 +95,8 @@ describe("a watch on relays", () => {
       expect(Date.now() - started).toBeLessThan(2_000);
       expect([held.get(one.url)?.id, held.get(two.url)?.id, held.has(liar.url), held.get(liar.url), held.has(silent.url)]).toEqual([old.id, young.id, true, undefined, false]);
       expect(newestOf(held.values())?.id).toBe(young.id);
+      // The relay is not told whose app asks.
+      expect(JSON.stringify(silent.received)).not.toContain("ahand");
     } finally {
       await Promise.all([liar.stop(), silent.stop()]);
     }
