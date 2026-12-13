@@ -251,23 +251,77 @@ describe("the screen", () => {
     await page.done();
   });
 
-  test("Privy out of reach: the screen says so, and the client's account still lets them in", async () => {
+  test("Privy out of reach: said under the email, with what was typed there, and the wallet row still lets them in", async () => {
     privy.loads = () => Promise.reject(new PrivyUnavailableError("Privy's key frame did not answer", "slow"));
     clientGives(() => [], () => [ACCOUNT]);
     const page = await pressed();
     expect(page.says()).toContain("Logging in didn't answer in time.");
+    page.find<HTMLInputElement>("login-email")!.value = "name@example.com";
+    const again = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Try again");
+    await page.does(() => again()!.click());
+    expect(page.says()).toContain("Logging in didn't answer in time.");
+    expect(page.find<HTMLInputElement>("login-email")!.value).toBe("name@example.com");
+    // Asking for the code tries again by itself, and nothing more is said when that fails too.
+    await page.press("login-get-code");
+    expect(page.says()).not.toContain("Couldn't send the code");
+    privy.loads = () => Promise.resolve();
+    await page.press("login-get-code");
+    expect(privy.sent).toEqual(["name@example.com"]);
+    expect(page.says()).toContain("Sent to name@example.com");
+    expect(again()).toBeUndefined();
+    await page.done();
+
+    privy.loads = () => Promise.reject(new PrivyUnavailableError("Privy's key frame did not answer", "slow"));
+    const other = await pressed();
+    await other.press("login-wallet");
+    expect(other.told).toEqual([ACCOUNT, "closed"]);
+    await other.done();
+  });
+
+  test("choosing a wallet in the client's window is not called a failure when Privy turns out to be out of reach meanwhile", async () => {
+    let gone!: () => void;
+    privy.loads = () => new Promise((_, reject) => (gone = () => reject(new PrivyUnavailableError("Privy's key frame did not answer", "slow"))));
+    const choosing = open();
+    clientGives(() => [], choosing.ask);
+    const page = await pressed();
+    await page.press("login-wallet");
+    await page.does(gone);
+    expect(page.says()).toContain("Waiting for your answer in Farcaster…");
+    expect(page.says()).not.toContain("Logging in didn't answer in time.");
+    await page.does(choosing.refuse);
+    await page.refused();
+    // The refusal takes away neither the email nor the way to try it again.
+    expect(page.says()).toContain("No account came from Farcaster.");
+    expect(page.says()).toContain("Logging in didn't answer in time.");
     expect(page.says()).toContain("Try again");
-    await page.does(() => document.querySelector<HTMLButtonElement>('button[data-value="farcaster"]')!.click());
-    expect(page.told).toEqual([ACCOUNT, "closed"]);
     await page.done();
   });
 
-  test("a no in the client's window is said, and the email goes on from there", async () => {
+  test("the code is said to be sent once it is: until then the email stays, and the wallet row is not held", async () => {
+    let loaded!: () => void;
+    privy.loads = () => new Promise((resolve) => (loaded = resolve));
+    clientGives(() => [], () => Promise.reject({ code: 4001 }));
+    const page = await pressed();
+    await page.email("name@example.com");
+    expect(page.says()).toContain("Sending the code…");
+    expect(page.says()).not.toContain("Sent to");
+    expect(page.find<HTMLInputElement>("login-email")!.value).toBe("name@example.com");
+    expect(page.find<HTMLButtonElement>("login-wallet")!.disabled).toBe(false);
+    await page.press("login-wallet");
+    await page.does(loaded);
+    expect(page.says()).toContain("Sent to name@example.com");
+    await page.refused();
+    expect(page.says()).not.toContain("No account came");
+    await page.done();
+  });
+
+  test("a no in the client's window is said without saying whose, and the email goes on from there", async () => {
     clientGives(() => [], () => Promise.reject({ code: 4001 }));
     const page = await pressed();
     await page.press("login-wallet");
     await page.refused();
-    expect(page.says()).toContain("You said no. You're not logged in.");
+    expect(page.says()).toContain("No account came from Farcaster. Use your email, or close aHand and open it again.");
+    expect(page.says()).not.toContain("You said no");
     await page.email("name@example.com");
     expect(page.find("login-code")).not.toBeNull();
     await page.done();
@@ -282,7 +336,7 @@ describe("the screen", () => {
     await page.does(() => choosing.give([ACCOUNT]));
     expect(page.told).toEqual([]);
     expect(page.says()).toContain("Code from the email");
-    expect(page.says()).not.toContain("You said no");
+    expect(page.says()).not.toContain("No account came");
     await page.code("123456");
     expect(page.told).toEqual([KEPT, "closed"]);
     await page.done();

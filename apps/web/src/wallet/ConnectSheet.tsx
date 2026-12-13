@@ -192,7 +192,8 @@ export function inAppBrowser(userAgent: string): boolean {
  * sheet with the browser's wallets comes instead, saying why, and its "Try again" loads Privy
  * once more and brings this screen back. `client`: in the frame of that client the wallet row asks
  * its account, which needs nothing of Privy and may let the person in by itself at any moment:
- * however they get in, the sheet closes.
+ * however they get in, the sheet closes. There this screen stays when Privy is out of reach, and says
+ * so under the email, with what was typed in it: the person may be in the client's window just then.
  */
 function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string }) {
   const words = useWalletWords();
@@ -218,14 +219,20 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string })
   }, [attempt]);
   // Privy's own window over the page (the list of wallets, Farcaster): the sheet stands aside for it.
   const phase = useSyncExternalStore(watchPrivyPhase, privyPhase, privyPhase);
-  if (unavailable) {
-    const retry = () => {
-      setUnavailable(undefined);
+  const retry = () => {
+    loaded.current = attempt + 1;
+    loading.current = privyWays();
+    setUnavailable(undefined);
+    setAttempt(attempt + 1);
+  };
+  if (unavailable && !client) {
+    const again = () => {
       setAt("start");
-      setAttempt((n) => n + 1);
+      retry();
     };
-    return <WalletSheet onClose={() => end()} onConnected={end} problem="unavailable" unreachable={unavailable} onRetry={retry} />;
+    return <WalletSheet onClose={() => end()} onConnected={end} problem="unavailable" unreachable={unavailable} onRetry={again} />;
   }
+  const out = unavailable ? { what: words.privy.unavailable[unavailable.why], code: unavailable.detail, ...(unavailable.why === "site" ? {} : { onRetry: retry }) } : undefined;
   const ways = () => loading.current!;
   const found: FoundApp[] = foundOptions(options).map((option) => ({ id: option.id, name: option.fallback ? words.browser : option.name, ...(option.icon ? { icon: option.icon } : {}) }));
   const done = (outcome: ConnectOutcome) => {
@@ -241,6 +248,7 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string })
     sendCode: async (email) => {
       // The email is the way now: an answer still awaited from the client's account is not.
       chooseWay("privy");
+      if (unavailable) retry();
       return (await ways()).sendCode(email);
     },
     submitCode: async (code, onAccount) => {
@@ -273,7 +281,7 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string })
   return (
     <Sheet label={kit.logIn} labelShown={at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={() => end()}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client, out } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
       </div>
     </Sheet>
   );

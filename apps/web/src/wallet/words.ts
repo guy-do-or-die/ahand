@@ -51,6 +51,7 @@ const EN = {
     title: "Log in any way you like",
     email: "Email",
     getCode: "Get a code",
+    sending: "Sending the code…",
     or: "or",
     /** The one place the word stands on the human layer: the row that opens every crypto app (owner's call, 2026-12-01). */
     wallet: "Wallet",
@@ -58,6 +59,11 @@ const EN = {
     /** The top line once the wallet row is pressed. */
     walletsTitle: "Wallets in this browser, or any other",
     walletsWait: "Opening the list of wallets…",
+    /**
+     * In a client's frame, whoever it was that said no: "Continue in the app" in the client's window answers with the
+     * same refusal, and after one the client asks nothing more until the app is opened again.
+     */
+    noAccount: (name: string) => `No account came from ${name}. Use your email, or close aHand and open it again.`,
     noNetwork: (network: string) => `This app doesn't know ${network}. Try another one.`,
     socials: "Log in with a social account",
     checking: "Checking the code…",
@@ -127,11 +133,13 @@ const RU: WalletWords = {
     title: "Войдите любым удобным способом",
     email: "Почта",
     getCode: "Получить код",
+    sending: "Отправляем код…",
     or: "или",
     wallet: "Кошелёк",
     otherWallet: "Другой кошелёк",
     walletsTitle: "Кошельки в этом браузере или любой другой",
     walletsWait: "Открываем список кошельков…",
+    noAccount: (name) => `${name} не передал аккаунт. Войдите по почте или закройте aHand и откройте снова.`,
     noNetwork: (network) => `Это приложение не знает сеть «${network}». Попробуйте другое.`,
     socials: "Войти через соцсеть",
     checking: "Проверяем код…",

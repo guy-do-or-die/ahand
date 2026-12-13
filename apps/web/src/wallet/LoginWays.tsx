@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { BRAND_HEX } from "../design/tokens";
 import { clsx } from "../lib/clsx";
 import { ActButton, ErrorBand, QuietButton } from "../ui";
+import { privyUnavailable } from "./privy";
 import { useWalletWords, type WalletWords } from "./words";
 
 /**
@@ -75,9 +76,10 @@ export type LoginAct = "send" | "code" | "social" | "passkey" | "newPasskey" | "
 /**
  * What a failed action says: the refusals the screen knows by name, anything else "failed".
  * `entered`: the person was in by then (`onAccount`), so it was setting up the account that failed
- * and not the code or the passkey.
+ * and not the code or the passkey. Undefined when Privy is out of reach, which is said on its own (`LoginOut`).
  */
-export function problemOf(error: unknown, act: LoginAct, entered = false): LoginProblem {
+export function problemOf(error: unknown, act: LoginAct, entered = false): LoginProblem | undefined {
+  if (privyUnavailable(error)) return undefined;
   const text = error instanceof Error ? `${error.name} ${error.message} ${String((error as { privyErrorCode?: unknown }).privyErrorCode ?? "")}` : String(error);
   if (entered) return "failed";
   // The device's passkey prompt closed, whether it held no passkey for this site or the person
@@ -95,6 +97,14 @@ const SOCIAL_NAME: Record<SocialWay, string> = { google: "Google", twitter: "X",
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Privy is out of reach while this screen stays (a client's frame): why, in one sentence, and trying again where that can help. */
+export interface LoginOut {
+  what: string;
+  /** Privy's own message, under the lens. */
+  code?: string;
+  onRetry?: () => void;
+}
+
 export interface LoginWaysProps {
   actions: LoginActions;
   /** Crypto apps this browser announced. */
@@ -103,6 +113,8 @@ export interface LoginWaysProps {
   google: boolean;
   /** The name of the client whose frame this is (Farcaster's web one): only what works there is shown. */
   client?: string;
+  /** Said under the email, the one way here that needs Privy; never while the client's account is being waited for. */
+  out?: LoginOut | undefined;
   /** Called once the person is in. */
   onIn: () => void;
   /** Where to start: the gallery shows each step. */
@@ -118,7 +130,7 @@ export interface LoginWaysProps {
   onStep?: (at: LoginStep["at"]) => void;
 }
 
-export function LoginWays({ actions, found, google, client, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, client, out, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
@@ -153,8 +165,9 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
     return () => removeEventListener("pageshow", back);
   }, []);
 
-  async function run(kind: LoginAct, next: LoginStep, act: () => Promise<void>, back: LoginStep = step): Promise<boolean> {
-    presses.current++;
+  /** `next` shows while `act` lasts, `back` when it failed, `then` once it is done (`next` by default). */
+  async function run(kind: LoginAct, next: LoginStep, act: () => Promise<void>, back: LoginStep = step, then: LoginStep = next): Promise<boolean> {
+    const press = ++presses.current;
     entered.current = false;
     setBusy(true);
     setAsking(false);
@@ -164,12 +177,19 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
     setStep(next);
     try {
       await act();
+      if (then !== next) {
+        // What was asked of the client meanwhile may still let them in, but says nothing on the next screen.
+        presses.current++;
+        setAsking(false);
+        setProblem(undefined);
+        setStep(then);
+      }
       return true;
     } catch (error) {
       const said = problemOf(error, kind, entered.current);
       // A window or prompt closed with nothing done (Privy's, the device's passkey prompt) is a
       // way back, not a failure: nothing is said, except the passkey's quiet offer to make one.
-      if (said !== "refused") setProblem(said);
+      if (said !== "refused" && press === presses.current) setProblem(said);
       setStep(back);
       setAccount(false);
       return false;
@@ -183,7 +203,8 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
       setProblem("emailBad");
       return;
     }
-    await run("send", { at: "code", email }, () => actions.sendCode(email), step);
+    // "Sent" is said once it is: until then the email stays where it was typed.
+    await run("send", step, () => actions.sendCode(email), step, { at: "code", email });
   };
 
   const social = (way: SocialWay) => void run("social", { at: "away", to: way }, () => actions.social(way), { at: "start" });
@@ -196,7 +217,7 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
   /**
    * The client's account: the person answers in the client's own window, for as long as they like,
    * and it may never answer at all. So the screen only says it is waiting and holds nothing: the
-   * email can be typed and the row pressed again.
+   * email can be typed and the row pressed again. Nor does a code being sent hold the row.
    */
   const ask = async () => {
     const press = ++presses.current;
@@ -212,7 +233,7 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
     }
   };
 
-  const say = problem && problem !== "passkeyClosed" ? sayProblem(problem, all, network) : undefined;
+  const say = problem && problem !== "passkeyClosed" ? sayProblem(problem, all, network, client) : undefined;
 
   if (step.at === "code") {
     return (
@@ -272,6 +293,21 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
   return (
     <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
       <EmailField busy={busy} onSend={(email) => void sendCode(email)} />
+      {out && !busy && !asking ? (
+        <ErrorBand
+          what={out.what}
+          {...(out.code ? { code: out.code } : {})}
+          {...(out.onRetry
+            ? {
+                action: (
+                  <QuietButton compact onClick={out.onRetry}>
+                    {all.privy.retry}
+                  </QuietButton>
+                ),
+              }
+            : {})}
+        />
+      ) : null}
       {/* The email apart from the other ways, quietly: two hairlines and a small word between them. */}
       <div className="flex items-center gap-3 py-1" aria-hidden="true">
         <span className="h-0 flex-1 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)]" />
@@ -302,7 +338,7 @@ export function LoginWays({ actions, found, google, client, onIn, initial, initi
         <WayRow
           mark={<WalletMark />}
           title={words.wallet}
-          busy={busy}
+          busy={busy && !client}
           onPick={() => (client ? void ask() : found.length > 0 ? setStep({ at: "wallets" }) : app())}
           testId="login-wallet"
           trail={!client && found.length > 0 ? <AppStack apps={found} /> : undefined}
@@ -326,9 +362,9 @@ function Status({ waiting, say }: { waiting: string | undefined; say: string | u
   );
 }
 
-function sayProblem(problem: Exclude<LoginProblem, "passkeyClosed">, all: WalletWords, network: string): string {
+function sayProblem(problem: Exclude<LoginProblem, "passkeyClosed">, all: WalletWords, network: string, client?: string): string {
   if (problem === "noNetwork") return all.ways.noNetwork(network);
-  if (problem === "refused") return all.refused;
+  if (problem === "refused") return client ? all.ways.noAccount(client) : all.refused;
   if (problem === "failed") return all.failed;
   return all.ways[problem];
 }
@@ -361,8 +397,8 @@ function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) =
         data-testid="login-email"
         disabled={busy}
       />
-      <ActButton type="submit" disabled={busy} data-testid="login-get-code">
-        {words.getCode}
+      <ActButton type="submit" disabled={busy} aria-busy={busy || undefined} data-testid="login-get-code">
+        {busy ? words.sending : words.getCode}
       </ActButton>
     </form>
   );

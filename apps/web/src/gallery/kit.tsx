@@ -56,7 +56,8 @@ import {
   dollars,
 } from "./fixtures";
 import { TwistGallery } from "./twist";
-import { LoginWays, type FoundApp, type LoginActions, type LoginProblem, type LoginStep } from "../wallet/LoginWays";
+import { LoginWays, type FoundApp, type LoginActions, type LoginOut, type LoginProblem, type LoginStep } from "../wallet/LoginWays";
+import { WALLET_WORDS } from "../wallet/words";
 import metamaskFox from "./metamask-fox.svg?raw";
 
 /**
@@ -261,10 +262,10 @@ const STILL: LoginActions = {
   app: () => new Promise(() => undefined),
 };
 
-function LoginCase({ step, problem, google = true, client, found = FOUND, account = false }: { step?: LoginStep; problem?: LoginProblem; google?: boolean; client?: string; found?: FoundApp[]; account?: boolean }) {
+function LoginCase({ step, problem, google = true, client, out, found = FOUND, account = false }: { step?: LoginStep; problem?: LoginProblem; google?: boolean; client?: string; out?: LoginOut; found?: FoundApp[]; account?: boolean }) {
   return (
     <div className="g-login">
-      <LoginWays actions={STILL} found={found} google={google} network="Base Sepolia" onIn={() => undefined} initialAccount={account} {...(client ? { client } : {})} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
+      <LoginWays actions={STILL} found={found} google={google} network="Base Sepolia" onIn={() => undefined} initialAccount={account} {...(client ? { client, out } : {})} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
     </div>
   );
 }
@@ -524,6 +525,9 @@ export function Kit() {
         </Case>
         <Case name="inside Farcaster's web client: the email and the client's own account" id="login-web-client">
           <LoginCase client="Farcaster" />
+        </Case>
+        <Case name="inside Farcaster's web client, with Privy out of reach: said under the email alone" id="login-web-client-out">
+          <LoginCase client="Farcaster" out={{ what: WALLET_WORDS[lang].privy.unavailable.slow, onRetry: () => undefined }} />
         </Case>
       </Section>
 
