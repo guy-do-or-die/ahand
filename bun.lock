@@ -24,7 +24,6 @@
       "dependencies": {
         "@ahand/abi": "workspace:*",
         "@ahand/deliver": "workspace:*",
-        "nostr-tools": "2.26.1",
         "viem": "2.58.4",
       },
       "devDependencies": {

@@ -1,15 +1,14 @@
+import { publicKeyOf, type Hex } from "@ahand/deliver";
 import type { Address } from "viem";
 
 import { chainThanks } from "./chain.ts";
 import { NOTIFY_HOSTS } from "./farcaster.ts";
 import type { NotifyConfig } from "./notify.ts";
-import { storeFromEnv } from "./store.ts";
 
 /**
  * The notify server's settings, from a deployment's public configuration (notify.json beside the
- * bundle, written by apps/web/deploy.ts) and the environment (the store's REST URL and token,
- * secrets the host keeps: UPSTASH_REDIS_REST_URL / _TOKEN, or KV_REST_API_URL / _TOKEN as
- * Vercel's Upstash integration names them).
+ * bundle, written by apps/web/deploy.ts) and the environment: NOTIFY_KEY, the server's own secret
+ * key, 32 bytes of hex, the one secret it has.
  */
 export interface NotifySettings {
   relays: string[];
@@ -28,12 +27,24 @@ export function checkSettings(value: unknown): NotifySettings {
   return s;
 }
 
+/** The server's key, or undefined where none is set. One that is no key is said in the log, not thrown: the webhook still answers. */
+function keyOf(value: string | undefined, log?: (line: string) => void): Hex | undefined {
+  if (!value) return undefined;
+  const key = `0x${value.trim().replace(/^0x/, "").toLowerCase()}` as Hex;
+  try {
+    publicKeyOf(key);
+    return key;
+  } catch {
+    log?.("notify: NOTIFY_KEY is not 32 bytes of hex");
+    return undefined;
+  }
+}
+
 export function configOf(settings: NotifySettings, env: Record<string, string | undefined>, log?: (line: string) => void): NotifyConfig {
   return {
     relays: settings.relays,
-    cores: settings.cores,
     hosts: settings.hosts ?? [...NOTIFY_HOSTS],
-    store: storeFromEnv(env),
+    key: keyOf(env.NOTIFY_KEY, log),
     readThanks: chainThanks(settings.rpc, settings.chainId, settings.cores),
     ...(log ? { log } : {}),
   };

@@ -1,13 +1,14 @@
-import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Receipt } from "@ahand/deliver";
+import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Meta, type Receipt } from "@ahand/deliver";
 import { fromText, getHandFor, giveHash, LinkError, openAddress, openLink, UntrustedCore, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
+import { watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onWhoChange } from "../../wallet/who";
-import { deviceClock, forHand, get, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
+import { deviceClock, forHand, get, markAccepted, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
 import { sendToInbox } from "../give/deliver";
 import { hear, keepHeard } from "../give/heard";
 import { OPTIONS } from "./place";
@@ -38,8 +39,8 @@ import { readBook, type ReadBook } from "./reads";
 
 let transport: GiveTransport | undefined;
 let reads: ReadBook | undefined;
-/** `handKey` → the inbox key listened on, and how to stop. */
-const listening = new Map<string, { inbox: Hex; stop: () => void }>();
+/** `handKey` → the inbox key listened on, how to stop, and what to do once a genuine message is read there. */
+const listening = new Map<string, { inbox: Hex; stop: () => void; read: (wrap: string) => void }>();
 /** `handKey` → answers that arrived and are not in the store yet. */
 const storing = new Map<string, number>();
 /** Conversations with messages that live in this tab only: the device holds no answer from their key yet. */
@@ -214,7 +215,7 @@ export function handRefOf(hand: string): HandRef | undefined {
 }
 
 /** One delivered "give" envelope into the store: one record per copy of a Give, written once. */
-export async function intake(hand: string, envelope: Envelope, messageId: string, getHand: GetHand = defaultGetHand()): Promise<InboxRecord | undefined> {
+export async function intake(hand: string, envelope: Envelope, { id: messageId, wrap }: Pick<Meta, "id" | "wrap">, getHand: GetHand = defaultGetHand()): Promise<InboxRecord | undefined> {
   if (envelope.kind !== "give" || !envelope.giveLink) return undefined;
   const expected = handRefOf(hand);
   if (
@@ -232,6 +233,7 @@ export async function intake(hand: string, envelope: Envelope, messageId: string
     firstSeen: deviceClock(),
     ...(envelope.text ? { words: envelope.text } : {}),
     replyTo: envelope.replyTo,
+    wrap,
   };
   let opened: OpenedLink | undefined;
   try {
@@ -272,6 +274,8 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
   const inbox = publicKeyOf(secret);
   const wire = carrier();
   const ref = handRefOf(hand);
+  // What comes next may ring again (notify.ts).
+  const read = (wrap: string) => void watchKey("raiser", secret, { read: wrap });
   reads!.expect(inbox); // before the first socket opens, so its answer is counted
   const stop = wire.listen(
     secret,
@@ -280,7 +284,7 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
         storing.set(hand, (storing.get(hand) ?? 0) + 1);
         // One at a time in this tab, so two copies of one Give never race to be first.
         intakes = intakes
-          .then(() => intake(hand, envelope, meta.id, getHand))
+          .then(() => intake(hand, envelope, meta, getHand))
           .then(() => keepThreads(hand)) // the notes that came before their answer are the device's now
           .catch(() => undefined) // storage refused: the answer is lost on reload, like everything else in a private window
           .finally(() => {
@@ -291,13 +295,16 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
       } else if (envelope.kind === "note" && envelope.text) {
         const message = { id: meta.id, text: envelope.text, at: meta.at, live: meta.live };
         // In the same line as the answers: a note that follows its answer finds the answer stored.
-        intakes = intakes.then(() => hearNote(hand, from, message)).catch(() => undefined);
+        intakes = intakes
+          .then(() => hearNote(hand, from, message))
+          .then((genuine) => genuine && read(meta.wrap))
+          .catch(() => undefined);
       }
     },
     undefined,
     ref ? { hand: ref } : undefined,
   );
-  listening.set(hand, { inbox, stop });
+  listening.set(hand, { inbox, stop, read });
   emit();
 }
 
@@ -326,22 +333,32 @@ export function threadKey(hand: string, peer: string): string {
   return `${hand}|${peer.toLowerCase()}`;
 }
 
-/** Whether the device holds an answer whose giver writes from `peer`. */
-async function answeredBy(hand: string, peer: string): Promise<boolean> {
+/** The answers the device holds whose giver writes from `peer`. */
+async function answersBy(hand: string, peer: string): Promise<InboxRecord[]> {
   const key = peer.toLowerCase();
-  return (await forHand("inbox", hand).catch(() => [])).some((record) => record.replyTo?.toLowerCase() === key);
+  return (await forHand("inbox", hand).catch(() => [])).filter((record) => record.replyTo?.toLowerCase() === key);
+}
+
+/**
+ * Core said yes to an answer: kept with its record. The first time it does on this device the
+ * raiser has read something genuine, which anything else that reaches the inbox is not.
+ */
+export async function accept(record: InboxRecord): Promise<void> {
+  if ((await markAccepted(record.id)) && record.wrap) listening.get(record.hand)?.read(record.wrap);
 }
 
 /**
  * One giver's note. It is written to the device only when the device holds an answer from the
  * same chat key: anyone who knows a Hand's inbox key can write to it, and what no answer card
- * would ever show is not kept beyond this tab.
+ * would ever show is not kept beyond this tab. True for a note this device did not have, under an
+ * answer Core accepted: anyone can send an answer Core refuses and write under it.
  */
-async function hearNote(hand: string, from: Hex, message: { id: string; text: string; at: number; live: boolean }): Promise<void> {
+async function hearNote(hand: string, from: Hex, message: { id: string; text: string; at: number; live: boolean }): Promise<boolean> {
   const thread = threadKey(hand, from);
-  const keep = await answeredBy(hand, from);
+  const answers = await answersBy(hand, from);
+  const keep = answers.length > 0;
   if (!keep) unkept.set(hand, (unkept.get(hand) ?? new Set()).add(from.toLowerCase()));
-  await hear(thread, message, keep);
+  return (await hear(thread, message, keep)) && answers.some((record) => record.accepted);
 }
 
 /** Writes to the device the conversations of this Hand that waited in this tab for their answer. */
@@ -349,7 +366,7 @@ async function keepThreads(hand: string): Promise<void> {
   const waiting = unkept.get(hand);
   if (!waiting || waiting.size === 0) return;
   for (const peer of [...waiting]) {
-    if (!(await answeredBy(hand, peer))) continue;
+    if ((await answersBy(hand, peer)).length === 0) continue;
     waiting.delete(peer);
     await keepHeard(threadKey(hand, peer));
   }

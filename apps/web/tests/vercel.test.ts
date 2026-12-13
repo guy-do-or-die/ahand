@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { getTransformedRoutes } from "@vercel/routing-utils";
+import { newChatKey } from "@ahand/deliver";
 import { fromBase64Url, refundCall, toText } from "@ahand/sdk";
 import { ANVIL_KEYS, startChain, type Chain } from "@ahand/sdk/testing";
 
@@ -355,7 +356,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
     expect(readFileSync(join(VERCEL_ROOT, FUNCTION_ENTRY), "utf8")).toContain(`export { default } from "../${FUNCTION_DIR}/handler.mjs";`);
     expect(JSON.parse(readFileSync(join(VERCEL_ROOT, "api/package.json"), "utf8"))).toEqual({ private: true, type: "module", engines: { node: "24.x" } });
     expect(config.previews).toBe(true);
-    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 15 } });
+    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 10 } });
   });
 
   test("Vercel's route compiler sends Hands' addresses and cards to the function, with the app's headers; everything else stays as before", () => {
@@ -598,7 +599,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
   test("every /api/notify/… address reaches it, with the app's headers, before the app's own paths; nothing else does", () => {
     expect(config.notify).toBe(true);
     expect(vercel.rewrites[0]).toEqual({ source: NOTIFY_PATHS, destination: NOTIFY_URL });
-    for (const path of ["/api/notify/ready", "/api/notify/watch", "/api/notify/sent", "/api/notify/thanked", "/api/notify/farcaster", "/api/notify/other"]) {
+    for (const path of ["/api/notify/ready", "/api/notify/sent", "/api/notify/thanked", "/api/notify/farcaster", "/api/notify/other"]) {
       expect({ path, ...serve(path) }).toEqual({ path, status: 200, notify: true, headers: appOf() });
     }
     for (const path of ["/api/notifyx", "/api/notified/sent", "/raise"]) expect({ path, notify: serve(path).notify }).toEqual({ path, notify: undefined });
@@ -608,7 +609,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY]);
   });
 
-  test("@vercel/nft and includeFiles carry the bundle and notify.json; node answers the webhook, and says it has no store when none is set", async () => {
+  test("@vercel/nft and includeFiles carry the bundle and notify.json; node answers the webhook, says its public key, and says it has none when NOTIFY_KEY is not set", async () => {
     const repo = join(scratch, "repo-notify");
     const web = join(repo, "apps/web");
     await stageNotify(configFile, web);
@@ -624,14 +625,19 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       const post = (path, body) => handler.fetch(new Request("https://ahand.in/api/notify/" + path, { method: "POST", body: JSON.stringify(body) }));
       const event = { header: "h", payload: Buffer.from(JSON.stringify({ event: "miniapp_added" })).toString("base64url"), signature: "s" };
       const hook = await post("farcaster", event);
-      const watch = await post("watch", {});
+      const ready = await handler.fetch(new Request("https://ahand.in/api/notify/ready"));
       const other = await post("other", {});
-      console.log(JSON.stringify({ hook: hook.status, watch: [watch.status, await watch.json()], other: other.status }));
+      console.log(JSON.stringify({ hook: hook.status, ready: [ready.status, await ready.json()], other: other.status }));
     `);
-    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(UPSTASH_REDIS_REST|KV_REST_API)_/.test(name)));
-    const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", NOTIFY_ENTRY)], { encoding: "utf8", cwd: lambda, timeout: 60_000, env });
-    expect(run.stderr).toBe("");
-    expect(JSON.parse(run.stdout.trim().split("\n").pop()!)).toEqual({ hook: 200, watch: [503, { ok: false, why: "this server has no store" }], other: 404 });
+    const { NOTIFY_KEY: _own, ...env } = process.env;
+    const call = (more: Record<string, string>) => {
+      const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", NOTIFY_ENTRY)], { encoding: "utf8", cwd: lambda, timeout: 60_000, env: { ...env, ...more } });
+      expect(run.stderr).toBe("");
+      return JSON.parse(run.stdout.trim().split("\n").pop()!) as unknown;
+    };
+    expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404 });
+    const key = newChatKey();
+    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404 });
   }, 120_000);
 });
 

@@ -3,7 +3,7 @@ import { A, Abroken, B, CHAIN, CORE, SITE, client, deliver, getHand, hashOf, new
 import { newChatKey, nostrTransport, type ChatKey, type Envelope, type OutboxEntry } from "@ahand/deliver";
 import { UntrustedCore } from "@ahand/sdk";
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import type { InboxRecord } from "../../store/db";
 import type { Judged } from "./answers";
@@ -280,6 +280,52 @@ describe("my: the conversation under an answer is the device's", () => {
   });
 });
 
+describe("my: what lets the raiser's bell ring again", () => {
+  test("an answer Core accepted and a note under it, each once; never what does not open, what Core did not accept or a stranger's note", async () => {
+    db.configureDb({ name: `inbox-read-${process.pid}` });
+    const watched = spyOn(await import("../../notify"), "watchKey").mockResolvedValue(undefined);
+    const box = newInbox();
+    const [giver, liar, stranger] = [newChatKey(), newChatKey(), newChatKey()];
+    const wire = nostrTransport([relay.url]);
+    const write = async (from: ChatKey, envelope: Pick<Envelope, "kind" | "text" | "giveLink">) => {
+      const { wrap } = wire.wrap(box.pub, { v: 1, hand: { chainId: CHAIN, core: CORE, handId: "7" }, ...envelope }, from.secret);
+      await wire.publish(wrap);
+      return wrap.id;
+    };
+    try {
+      const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      inbox.listenOn(key, box.secret, getHand);
+      await write(stranger, { kind: "give", giveLink: "junk" });
+      await write(liar, { kind: "give", giveLink: Abroken });
+      const answer = await write(giver, { kind: "give", giveLink: A });
+      await until(async () => (await db.forHand("inbox", key)).length === 2, 5_000, "both records");
+      await write(stranger, { kind: "note", text: "noise" });
+      await write(liar, { kind: "note", text: "noise under an answer Core refuses" });
+      await until(async () => (await db.all("heard")).length === 1, 5_000, "the liar's note");
+      expect(watched.mock.calls).toEqual([]);
+
+      const record = (await db.forHand("inbox", key)).find((one) => one.giveLink === A)!;
+      expect(record.wrap).toBe(answer);
+      await inbox.accept(record);
+      await inbox.accept(record);
+      const note = await write(giver, { kind: "note", text: "The owner answers after six." });
+      await until(() => watched.mock.calls.length === 2, 5_000, "the read note");
+      // A later session hears all of it again, and reads nothing new.
+      const later = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      later.listenOn(key, box.secret, getHand);
+      await Bun.sleep(400);
+      later.stopListening();
+      inbox.stopListening();
+      expect(watched.mock.calls).toEqual([
+        ["raiser", box.secret, { read: answer }],
+        ["raiser", box.secret, { read: note }],
+      ]);
+    } finally {
+      watched.mockRestore();
+    }
+  });
+});
+
 describe("my: one card per Give", () => {
   const answer = (giveHash: `0x${string}`): Judged => ({ verdict: "answer", giveHash, opened: {} as never, needsSetup: false, block: 1n });
   const record = (id: string, firstSeen: number, extra: Partial<InboxRecord> = {}): InboxRecord => ({ id, hand: key, giveLink: A, firstSeen, ...extra });
@@ -302,6 +348,7 @@ describe("my: one card per Give", () => {
 });
 
 describe("my: inbox intake drops spam and bounds provisional records", () => {
+  const came = (id: string) => ({ id, wrap: "ab".repeat(32) });
   const envelope = (giveLink: string, hand = { chainId: CHAIN, core: CORE, handId: "7" }): Envelope => ({
     v: 1,
     kind: "give",
@@ -314,14 +361,14 @@ describe("my: inbox intake drops spam and bounds provisional records", () => {
     db.configureDb({ name: `inbox-drop-spam-${process.pid}` });
     const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
 
-    expect(await inbox.intake(key, envelope("not-a-valid-link"), "m-bad", getHand)).toBeUndefined();
+    expect(await inbox.intake(key, envelope("not-a-valid-link"), came("m-bad"), getHand)).toBeUndefined();
     expect(
-      await inbox.intake(key, envelope(A), "m-untrusted", async () => {
+      await inbox.intake(key, envelope(A), came("m-untrusted"), async () => {
         throw new UntrustedCore(CHAIN, CORE);
       }),
     ).toBeUndefined();
-    expect(await inbox.intake(db.handKey(CHAIN, CORE, 99n), envelope(A), "m-wrong-hand", getHand)).toBeUndefined();
-    expect(await inbox.intake(key, envelope(A, { chainId: CHAIN, core: CORE, handId: "99" }), "m-mismatch", getHand)).toBeUndefined();
+    expect(await inbox.intake(db.handKey(CHAIN, CORE, 99n), envelope(A), came("m-wrong-hand"), getHand)).toBeUndefined();
+    expect(await inbox.intake(key, envelope(A, { chainId: CHAIN, core: CORE, handId: "99" }), came("m-mismatch"), getHand)).toBeUndefined();
 
     expect(await db.all("inbox")).toEqual([]);
   });
@@ -331,10 +378,10 @@ describe("my: inbox intake drops spam and bounds provisional records", () => {
     const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
 
     for (let i = 0; i < inbox.MAX_PROVISIONAL_PER_HAND; i++) {
-      const kept = await inbox.intake(key, envelope(A), `msg-${i}`, offlineGetHand);
+      const kept = await inbox.intake(key, envelope(A), came(`msg-${i}`), offlineGetHand);
       expect(kept?.id).toBe(`${key}:msg-${i}`);
     }
-    const overCap = await inbox.intake(key, envelope(A), "msg-overflow", offlineGetHand);
+    const overCap = await inbox.intake(key, envelope(A), came("msg-overflow"), offlineGetHand);
     expect(overCap).toBeUndefined();
     expect((await db.forHand("inbox", key)).length).toBe(inbox.MAX_PROVISIONAL_PER_HAND);
   });

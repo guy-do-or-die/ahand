@@ -119,13 +119,14 @@ export function useHeardReady(thread: string | undefined): boolean {
   return thread === undefined || ready.has(thread);
 }
 
-async function write(thread: string, line: HeardLine): Promise<void> {
+/** True when this device did not have the message before. */
+async function write(thread: string, line: HeardLine): Promise<boolean> {
   const id = idOf(thread, line.id);
-  if (stored.has(id)) return;
+  if (stored.has(id)) return false;
   if (await putIfAbsent("heard", { id, thread, text: line.text, at: line.at, pos: line.pos, ...(line.receipt ? { receipt: line.receipt } : {}) })) {
     stored.add(id);
     tellTabs({ heard: thread });
-    return;
+    return true;
   }
   // Another tab wrote it first: its place stands, so every tab draws the same conversation.
   stored.add(id);
@@ -134,15 +135,17 @@ async function write(thread: string, line: HeardLine): Promise<void> {
     take(thread, lineOf(kept));
     emit();
   }
+  return false;
 }
 
 /**
  * One message of the other person as it reaches this tab, with the receipt it carried, if any.
  * Known by its id, it changes nothing: a receipt is the message's and is never added later.
  * New, it takes its place and, with `keep`, is written to the device. Without `keep` it lives in
- * this tab until `keepHeard` (a message whose conversation the device does not hold yet).
+ * this tab until `keepHeard` (a message whose conversation the device does not hold yet). True when
+ * it was written and this device did not have it before.
  */
-export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean; receipt?: HeardLine["receipt"] }, keep: boolean): Promise<void> {
+export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean; receipt?: HeardLine["receipt"] }, keep: boolean): Promise<boolean> {
   await loadHeard(thread);
   let line = lines.get(thread)?.find((have) => have.id === message.id);
   if (!line) {
@@ -150,7 +153,7 @@ export async function hear(thread: string, message: { id: string; text: string; 
     take(thread, line);
     emit();
   }
-  if (keep) await write(thread, line).catch(() => undefined); // storage refused: it lives in this tab
+  return keep && (await write(thread, line).catch(() => false)); // storage refused: it lives in this tab
 }
 
 /** Writes to the device what this tab holds of a conversation and has not written yet. */

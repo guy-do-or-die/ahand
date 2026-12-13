@@ -189,7 +189,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       }
       setOutcome({ kind: "done", receipt: verdict.receipt, payouts: verdict.payouts, hash: result.receipt.transactionHash, sent: result.hashes, inHand: result.receipt });
       // The site's notify server may tell the giver, from this transaction's own logs.
-      toldThanked(result.receipt.transactionHash);
+      toldThanked(result.receipt.transactionHash, checked.record.replyTo);
       void flagLanded(verdict.receipt, result.receipt.blockNumber);
     },
     [calls.length, checked.record, core, hand.handId, signedShakes, signedGive, flagLanded],

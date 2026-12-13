@@ -156,11 +156,11 @@ function parse(data: unknown): unknown[] | undefined {
 }
 
 /**
- * One relay, one connection: sends each request, collects what the relay sends under each
+ * One relay, one connection (shared with notify.ts): sends each request, collects what the relay sends under each
  * subscription until its EOSE (or CLOSED), and gives up at `timeoutMs`. `onEvent` may end the
  * read early by returning true.
  */
-function readFrom(
+export function readFrom(
   WS: typeof WebSocket,
   url: string,
   filter: Record<string, unknown>,

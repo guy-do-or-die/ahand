@@ -1,17 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { aHandCoreAbi } from "@ahand/abi";
-import { signedWatch, storeBlobs, thanksMaterial, wrapEnvelope, type Hex } from "@ahand/deliver";
-import { generateSecretKey, getPublicKey } from "nostr-tools/pure";
-import { bytesToHex } from "nostr-tools/utils";
+import { bellOf, newChatKey, openWatch, readMark, signWatch, storeBlobs, wrapEnvelope, type ChatKey, type Hex, type NotifyTo, type Watch } from "@ahand/deliver";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from "viem";
 
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
+import { configOf } from "../src/config.ts";
 import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
-import { API, notifyFunction, WATCH_SECONDS, type NotifyConfig } from "../src/notify.ts";
-import { indexOf, seal, unseal } from "../src/seal.ts";
-import { memoryStore, upstashStore } from "../src/store.ts";
+import { API, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
 import { WORDS } from "../src/words.ts";
-import { fakeClient, spawnRelay, type RelayProcess } from "./helpers.ts";
+import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
 const SITE = "https://ahand.test";
 const CLIENT = "https://api.farcaster.xyz/v1/frame-notifications";
@@ -20,66 +17,7 @@ const HAND = { chainId: 84532, core: CORE, handId: "12" };
 // The server's clock is this machine's: a gift wrap's own time is (back-dated up to two days from now).
 const NOW = Math.floor(Date.now() / 1000);
 
-const keyPair = () => {
-  const sk = generateSecretKey();
-  return { secret: `0x${bytesToHex(sk)}` as Hex, pub: getPublicKey(sk) };
-};
-
 const post = (path: string, body: unknown) => new Request(`${SITE}${API}/${path}`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
-
-async function watchBody(secret: Hex, token: string, extra: Partial<Parameters<typeof signedWatch>[2]> = {}, url = `${SITE}${API}/watch`, now = NOW) {
-  return signedWatch(url, secret, { to: { via: "farcaster", url: CLIENT, token }, lang: "en", role: "raiser", ...extra }, now);
-}
-
-describe("store", () => {
-  it("memory: a value lives its time, a claim is taken once", async () => {
-    let ms = 0;
-    const store = memoryStore(() => ms);
-    await store.set("a", "x", 10);
-    expect(await store.get("a")).toBe("x");
-    expect(await store.claim("c", 5)).toBe(true);
-    expect(await store.claim("c", 5)).toBe(false);
-    ms = 6_000;
-    expect(await store.claim("c", 5)).toBe(true);
-    ms = 11_000;
-    expect(await store.get("a")).toBeUndefined();
-  });
-
-  it("upstash: each operation is one POST of the command, with the token", async () => {
-    const calls: { url: string; auth: string | null; body: unknown }[] = [];
-    const answers: unknown[] = ["v", "OK", null, 1];
-    const store = upstashStore({
-      url: "https://db.upstash.io/",
-      token: "t0k",
-      fetch: (async (url: string, init: RequestInit) => {
-        calls.push({ url, auth: new Headers(init.headers).get("authorization"), body: JSON.parse(String(init.body)) });
-        return new Response(JSON.stringify({ result: answers.shift() }));
-      }) as typeof fetch,
-    });
-    expect(await store.get("k")).toBe("v");
-    expect(await store.claim("k", 9.5)).toBe(true);
-    expect(await store.claim("k", 9)).toBe(false);
-    await store.del("k");
-    expect(calls.map((c) => c.body)).toEqual([["GET", "k"], ["SET", "k", "1", "NX", "EX", 10], ["SET", "k", "1", "NX", "EX", 9], ["DEL", "k"]]);
-    expect(calls.every((c) => c.url === "https://db.upstash.io" && c.auth === "Bearer t0k")).toBe(true);
-    const failing = upstashStore({ url: "https://db.upstash.io", token: "t", fetch: (async () => new Response(JSON.stringify({ error: "WRONGPASS" }), { status: 401 })) as unknown as typeof fetch });
-    await expect(failing.get("k")).rejects.toThrow("upstash: GET failed (401: WRONGPASS)");
-    expect(() => upstashStore({ url: "http://db", token: "t" })).toThrow("https");
-  });
-});
-
-describe("seal", () => {
-  it("opens only with the material it was sealed by, and the index is not the material", async () => {
-    const sealed = await seal("key-a", "hello");
-    expect(await unseal("key-a", sealed)).toBe("hello");
-    expect(await unseal("key-b", sealed)).toBeUndefined();
-    expect(await unseal("key-a", `${sealed.slice(0, -2)}AA`)).toBeUndefined();
-    expect(await seal("key-a", "hello")).not.toBe(sealed);
-    const index = await indexOf("key", "key-a");
-    expect(index).toMatch(/^[0-9a-f]{64}$/);
-    expect(index).not.toBe(await indexOf("thanks", "key-a"));
-  });
-});
 
 describe("farcaster", () => {
   it("takes notification details only from a known client's https URL", () => {
@@ -111,6 +49,18 @@ describe("farcaster", () => {
     expect((await sendNote({ url: CLIENT, tokens: ["a"] }, note, junk)).failed).toBe("answer 500");
   });
 
+  it("follows no redirect: the post goes to the client's host or nowhere", async () => {
+    let elsewhere = 0;
+    const other = Bun.serve({ port: freePort(), hostname: "127.0.0.1", fetch: () => (elsewhere++, Response.json({ successfulTokens: ["a"], invalidTokens: [], rateLimitedTokens: [] })) });
+    const host = Bun.serve({ port: freePort(), hostname: "127.0.0.1", fetch: () => Response.redirect(`http://127.0.0.1:${other.port}/`, 307) });
+    try {
+      const sent = await sendNote({ url: `http://127.0.0.1:${host.port}/`, tokens: ["a"] }, { id: "n1", title: "t", body: "b", targetUrl: SITE });
+      expect([sent.successful, Boolean(sent.failed), elsewhere]).toEqual([[], true, 0]);
+    } finally {
+      await Promise.all([other.stop(true), host.stop(true)]);
+    }
+  });
+
   it("names a webhook event and nothing else", () => {
     const signed = (event: unknown) => ({ header: "h", payload: Buffer.from(JSON.stringify(event)).toString("base64url"), signature: "s" });
     expect(webhookEventOf(signed({ event: "notifications_enabled", notificationDetails: { url: CLIENT, token: "t" } }))).toBe("notifications_enabled");
@@ -140,23 +90,29 @@ describe("thanks in a receipt", () => {
     expect(thanksIn([log(CORE, "Thanked", thanked), log(CORE, "Given", { ...given, handId: 13n })], 84532, [CORE])).toEqual([]);
   });
 
-  it("a node a moment behind or busy is asked again; one that never says is a failure, not a missing transaction", async () => {
+  it("a node a moment behind or busy is asked again; one that never says is a failure, not a missing transaction; a thanks comes with its block's time", async () => {
     const tx = `0x${"ef".repeat(32)}` as Hex;
-    const receipt = { transactionHash: tx, status: "0x1", logs: [], blockNumber: "0x1", gasUsed: "0x1", cumulativeGasUsed: "0x1", effectiveGasPrice: "0x1", transactionIndex: "0x0", type: "0x2" };
+    const receipt = { transactionHash: tx, status: "0x1", logs: [] as unknown[], blockNumber: "0x1", gasUsed: "0x1", cumulativeGasUsed: "0x1", effectiveGasPrice: "0x1", transactionIndex: "0x0", type: "0x2" };
     let answers: unknown[] = [];
     const node = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
       async fetch(request) {
-        const { id } = (await request.json()) as { id: number };
+        const { id, method } = (await request.json()) as { id: number; method: string };
+        if (method === "eth_getBlockByNumber") return Response.json({ jsonrpc: "2.0", id, result: { number: "0x1", timestamp: "0x64", transactions: [] } });
         const next = answers.length > 1 ? answers.shift() : answers[0];
         return next === 429 ? new Response("busy", { status: 429 }) : Response.json({ jsonrpc: "2.0", id, result: next });
       },
     });
     const read = chainThanks(`http://127.0.0.1:${node.port}`, 84532, [CORE], 1);
     try {
-      answers = [null, 429, receipt];
-      expect(await read(tx)).toEqual([]);
+      answers = [null, receipt];
+      expect(await read(tx)).toEqual({ thanks: [], at: 0 });
+      answers = [429, receipt];
+      expect(await read(tx)).toEqual({ thanks: [], at: 0 });
+      const place = { blockNumber: "0x1", logIndex: "0x0", transactionIndex: "0x0", transactionHash: tx, removed: false };
+      answers = [{ ...receipt, logs: [{ ...log(CORE, "Thanked", thanked), ...place }, { ...log(CORE, "Given", given), ...place }] }];
+      expect(await read(tx)).toEqual({ thanks: [{ chainId: 84532, core: CORE, handId: 12n, signer, dataHash }], at: 100 });
       answers = [null];
       expect(await read(tx)).toBeUndefined();
       answers = [429];
@@ -168,6 +124,7 @@ describe("thanks in a receipt", () => {
 });
 
 describe("the server", () => {
+  const server = newChatKey();
   let relay: RelayProcess;
   beforeAll(async () => {
     relay = await spawnRelay();
@@ -176,219 +133,192 @@ describe("the server", () => {
     await relay?.stop();
   });
 
-  const serverWith = (over: Partial<NotifyConfig> = {}) => {
-    const store = memoryStore(() => NOW * 1000);
-    const client = fakeClient();
+  /** A server as each call meets it on the host: made anew, with nothing but its configuration. The client alone remembers. */
+  const serverWith = (over: Partial<NotifyConfig> = {}, client = fakeClient()) => {
     const lines: string[] = [];
-    const thanks: Thanks[] = [];
-    const handle = notifyFunction({
-      relays: [relay.url],
-      cores: [CORE],
-      store,
-      readThanks: async () => thanks,
-      fetch: client.fetch,
-      now: () => NOW,
-      log: (line) => lines.push(line),
-      ...over,
-    });
-    return { handle, store, client, lines, thanks };
+    const thanks: { thanks: Thanks[]; at: number } = { thanks: [], at: NOW };
+    const handle = (request: Request) =>
+      notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), ...over })(request);
+    return { handle, client, lines, thanks };
   };
 
-  const sendGive = async (to: string, kind: "give" | "note" = "give") => {
-    const sender = keyPair();
-    const envelope = kind === "give" ? { v: 1 as const, kind, hand: HAND, giveLink: "https://ahand.test/84532/12#give", replyTo: `0x${sender.pub}` as Hex } : { v: 1 as const, kind, hand: HAND, text: "more", replyTo: `0x${sender.pub}` as Hex };
-    const { wrap } = wrapEnvelope(`0x${to}`, envelope, sender.secret);
-    expect((await storeBlobs([relay.url], [wrap], { need: 1 })).ok).toBe(true);
+  const place = (token: string, over: Partial<NotifyTo> = {}): NotifyTo => ({ via: "farcaster", url: CLIENT, token, lang: "en", site: SITE, ...over });
+  /** The page's side: a watch for the server's key, on the relay. */
+  const ask = async (key: ChatKey, over: Partial<Watch> = {}, at = NOW, to = server.pub) => {
+    const watch: Watch = { v: 1, role: "raiser", to: [place("tok")], read: [], ...over };
+    expect((await storeBlobs([relay.url], [await signWatch(key.secret, to, watch, at)])).ok).toBe(true);
+    return watch;
+  };
+  const send = async (to: string, kind: "give" | "note" = "give") => {
+    const sender = newChatKey();
+    const { wrap } = wrapEnvelope(to, { v: 1, kind, hand: HAND, ...(kind === "give" ? { giveLink: "https://ahand.test/84532/12#give" } : { text: "more" }), replyTo: sender.pub }, sender.secret);
+    expect((await storeBlobs([relay.url], [wrap])).ok).toBe(true);
     return wrap;
   };
+  /** Says it, and what came of it: the answer's status, and how many places were told. A good answer is the same whatever came. */
+  const say = async ({ handle, client }: Pick<ReturnType<typeof serverWith>, "handle" | "client">, path: string, body: unknown) => {
+    const before = client.posted.length;
+    const answer = await handle(post(path, body));
+    const said = await answer.json();
+    if (answer.ok) expect(said).toEqual({ ok: true });
+    return [answer.status, client.posted.length - before];
+  };
 
-  it("tells a raiser of an answer once, after reading the wrap from a relay, and keeps nothing in the clear", async () => {
-    const { handle, client, lines } = serverWith();
-    const inbox = keyPair();
-    const watch = await handle(post("watch", await watchBody(inbox.secret, "tok-raiser")));
-    expect(watch.status).toBe(200);
-    const wrap = await sendGive(inbox.pub);
-    const first = await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }));
-    expect(await first.json()).toEqual({ ok: true, told: 1 });
-    expect(client.posted).toEqual([{ url: CLIENT, body: { notificationId: `ahand-${wrap.id}`, ...WORDS.en.answer, targetUrl: `${SITE}/my/raised`, tokens: ["tok-raiser"] } }]);
-    expect(await (await handle(post("sent", { id: wrap.id, to: `0x${inbox.pub}`, kind: "give" }))).json()).toMatchObject({ told: 0, why: "already told" });
-    expect(client.posted.length).toBe(1);
-    for (const line of lines) expect(line.includes(inbox.pub) || line.includes(wrap.id) || line.includes("tok-raiser")).toBe(false);
+  it("tells a raiser of an answer, from the wrap and the watch on the relays, and logs neither", async () => {
+    const on = serverWith();
+    const { client, lines } = on;
+    const inbox = newChatKey();
+    const watch = await ask(inbox);
+    const wrap = await send(inbox.pub);
+    expect(await say(on, "sent", { id: wrap.id, to: inbox.pub, kind: "give" })).toEqual([200, 1]);
+    expect(client.posted).toEqual([{ url: CLIENT, body: { notificationId: `ahand-${await bellOf(watch, server.secret, inbox.pub)}`, ...WORDS.en.answer, targetUrl: `${SITE}/my/raised`, tokens: ["tok"] } }]);
+    for (const line of lines) expect(line.includes(inbox.pub.slice(2)) || line.includes(wrap.id) || line.includes("tok")).toBe(false);
   });
 
-  it("keeps only sealed values: the token, key and URL are nowhere in the store", async () => {
-    const values: string[] = [];
-    const inner = memoryStore(() => NOW * 1000);
-    const spy = { ...inner, set: async (k: string, v: string, ttl: number) => (values.push(k, v), inner.set(k, v, ttl)) };
-    const { handle } = serverWith({ store: spy });
-    const inbox = keyPair();
-    expect((await handle(post("watch", await watchBody(inbox.secret, "tok-secret")))).status).toBe(200);
-    const all = values.join("\n");
-    expect(all).not.toContain("tok-secret");
-    expect(all).not.toContain(inbox.pub);
-    expect(all).not.toContain("farcaster");
+  it("whatever comes rings once, under one id, until the person has read something; then once more", async () => {
+    const on = serverWith();
+    const { client } = on;
+    const inbox = newChatKey();
+    await ask(inbox, {}, NOW - 10);
+    const first = await send(inbox.pub);
+    for (const wrap of [first, first, await send(inbox.pub), await send(inbox.pub, "note")]) await say(on, "sent", { id: wrap.id, to: inbox.pub, kind: "give" });
+    const ids = () => new Set(client.posted.map((p) => p.body.notificationId));
+    expect([client.posted.length, ids().size]).toEqual([4, 1]);
+    await ask(inbox, { read: [readMark(first.id)] });
+    // What the page has read itself is not told any more, however late it is said.
+    expect(await say(on, "sent", { id: first.id, to: inbox.pub, kind: "give" })).toEqual([200, 0]);
+    for (const wrap of [await send(inbox.pub), await send(inbox.pub)]) await say(on, "sent", { id: wrap.id, to: inbox.pub, kind: "give" });
+    expect([client.posted.length, ids().size]).toEqual([6, 2]);
   });
 
-  it("tells a raiser of a later message, a giver of a reply, in the watch's language", async () => {
-    const { handle, client } = serverWith();
-    const inbox = keyPair();
-    const chat = keyPair();
-    await handle(post("watch", await watchBody(inbox.secret, "tok-r", { lang: "ru" })));
-    await handle(post("watch", await watchBody(chat.secret, "tok-g", { role: "giver" })));
-    const note = await sendGive(inbox.pub, "note");
-    await handle(post("sent", { id: note.id, to: inbox.pub, kind: "note" }));
-    const reply = await sendGive(chat.pub, "note");
-    await handle(post("sent", { id: reply.id, to: chat.pub, kind: "note" }));
+  it("tells a raiser of a message and a giver of a reply, each place in its own language", async () => {
+    const on = serverWith();
+    const { client } = on;
+    const [inbox, chat] = [newChatKey(), newChatKey()];
+    await ask(inbox, { to: [place("tok-r", { lang: "ru" }), place("tok-e", { lang: "kk" })] });
+    await ask(chat, { role: "giver", to: [place("tok-g")] });
+    expect(await say(on, "sent", { id: (await send(inbox.pub, "note")).id, to: inbox.pub, kind: "note" })).toEqual([200, 2]);
+    await say(on, "sent", { id: (await send(chat.pub, "note")).id, to: chat.pub, kind: "note" });
     expect(client.posted.map((p) => [p.body.title, p.body.targetUrl, p.body.tokens])).toEqual([
       [WORDS.ru.message.title, `${SITE}/my/raised`, ["tok-r"]],
+      [WORDS.en.message.title, `${SITE}/my/raised`, ["tok-e"]],
       [WORDS.en.reply.title, `${SITE}/my/given`, ["tok-g"]],
     ]);
   });
 
-  it("reads no relay for a key nobody watches, and tells nothing for a wrap no relay has or one too old", async () => {
-    let reads = 0;
-    const { handle, client } = serverWith({
-      readWrap: async () => {
-        reads++;
-        return undefined;
-      },
-    });
-    const nobody = keyPair();
-    expect(await (await handle(post("sent", { id: "ab".repeat(32), to: nobody.pub, kind: "give" }))).json()).toEqual({ ok: true, told: 0 });
-    expect(reads).toBe(0);
-    const inbox = keyPair();
-    await handle(post("watch", await watchBody(inbox.secret, "tok")));
-    expect((await handle(post("sent", { id: "ab".repeat(32), to: inbox.pub, kind: "give" }))).status).toBe(404);
-    expect(reads).toBe(1);
-    const later = NOW + 4 * 24 * 3600;
-    const old = serverWith({ now: () => later });
-    await old.handle(post("watch", await watchBody(inbox.secret, "tok", {}, undefined, later)));
-    const stale = await sendGive(inbox.pub);
-    expect(await (await old.handle(post("sent", { id: stale.id, to: inbox.pub, kind: "give" }))).json()).toMatchObject({ told: 0, why: "too old" });
-    expect(client.posted.length + old.client.posted.length).toBe(0);
+  it("tells nothing for a key nobody watches, a wrap no relay has or one too old, or a watch for another server or taken back", async () => {
+    const on = serverWith();
+    const { client } = on;
+    const inbox = newChatKey();
+    const wrap = await send(inbox.pub);
+    const sent = { id: wrap.id, to: inbox.pub, kind: "give" };
+    expect(await say(on, "sent", sent)).toEqual([200, 0]);
+    await ask(inbox, {}, NOW - 2, newChatKey().pub);
+    expect(await say(on, "sent", sent)).toEqual([200, 0]);
+    await ask(inbox, {}, NOW - 1);
+    expect(await say(on, "sent", { ...sent, id: "ab".repeat(32) })).toEqual([404, 0]);
+    expect(await say(serverWith({ now: () => NOW + 4 * 24 * 3600 }, client), "sent", sent)).toEqual([200, 0]);
+    await storeBlobs([relay.url], [await signWatch(inbox.secret, server.pub, undefined, NOW)]);
+    expect(await say(on, "sent", sent)).toEqual([200, 0]);
+    expect(client.posted).toEqual([]);
   });
 
-  it("refuses a watch not signed by its key, signed for another address or long ago, or for an unknown client", async () => {
-    const { handle } = serverWith();
-    const inbox = keyPair();
-    const other = keyPair();
-    const good = await watchBody(inbox.secret, "tok");
-    const forged = { ...good, auth: (await watchBody(other.secret, "tok")).auth };
-    expect((await handle(post("watch", forged))).status).toBe(401);
-    expect((await handle(post("watch", await watchBody(inbox.secret, "tok", {}, "https://elsewhere.test/api/notify/watch")))).status).toBe(401);
-    expect((await handle(post("watch", await watchBody(inbox.secret, "tok", {}, undefined, NOW - 600)))).status).toBe(401);
-    const tampered = { ...good, watch: good.watch.replace('"tok"', '"tok2"') };
-    expect(await (await handle(post("watch", tampered))).json()).toMatchObject({ why: "signed for another watch" });
-    const foreign = await signedWatch(`${SITE}${API}/watch`, inbox.secret, { to: { via: "farcaster", url: "https://evil.example/n", token: "t" }, lang: "en", role: "raiser" }, NOW);
-    expect((await handle(post("watch", foreign))).status).toBe(400);
-    expect((await handle(post("watch", good))).status).toBe(200);
+  it("posts only to a known client's host and opens only a site's own origin, whatever a watch says", async () => {
+    const on = serverWith();
+    const { client } = on;
+    const inbox = newChatKey();
+    await ask(inbox, { to: [place("a", { url: "https://evil.example/n" }), place("b", { url: "https://api.farcaster.xyz.evil.example/n" }), place("c", { site: "https://ahand.test/elsewhere?" }), place("d", { site: "javascript:alert(1)" })] });
+    const wrap = await send(inbox.pub);
+    expect(await say(on, "sent", { id: wrap.id, to: inbox.pub, kind: "give" })).toEqual([200, 0]);
+    expect(client.posted).toEqual([]);
   });
 
-  it("drops a token the client says is gone, and the watch with its last token", async () => {
-    const client = fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: tokens, rateLimitedTokens: [] }));
-    const { handle, store } = serverWith({ fetch: client.fetch });
-    const inbox = keyPair();
-    await handle(post("watch", await watchBody(inbox.secret, "tok")));
-    const index = await indexOf("key", inbox.pub);
-    expect(await store.get(index)).toBeDefined();
-    const wrap = await sendGive(inbox.pub);
-    expect(await (await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }))).json()).toEqual({ ok: true, told: 0 });
-    expect(await store.get(index)).toBeUndefined();
+  it("asks the page to say it again when the client did not answer or had too many at once, and not for a token it calls gone", async () => {
+    const inbox = newChatKey();
+    await ask(inbox);
+    const wrap = await send(inbox.pub);
+    const status = async (client: { fetch: typeof fetch }) => (await say(serverWith({ fetch: client.fetch }), "sent", { id: wrap.id, to: inbox.pub, kind: "give" }))[0];
+    expect(await status({ fetch: (async () => new Response("", { status: 503 })) as unknown as typeof fetch })).toBe(502);
+    expect(await status(fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: [], rateLimitedTokens: tokens })))).toBe(502);
+    expect(await status(fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: tokens, rateLimitedTokens: [] })))).toBe(200);
+    expect(await status(fakeClient())).toBe(200);
   });
 
-  it("what a client did not answer to is not counted as told: the next call tells it", async () => {
-    let up = false;
-    const client = fakeClient();
-    const { handle } = serverWith({ fetch: ((...args: Parameters<typeof fetch>) => (up ? client.fetch(...args) : Promise.resolve(new Response("", { status: 503 })))) as typeof fetch });
-    const inbox = keyPair();
-    await handle(post("watch", await watchBody(inbox.secret, "tok")));
-    const wrap = await sendGive(inbox.pub);
-    expect((await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }))).status).toBe(502);
-    up = true;
-    expect(await (await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }))).json()).toEqual({ ok: true, told: 1 });
-    expect(client.posted.length).toBe(1);
-  });
+  it("with two dead relays beside a live one a call ends when their time is up; with none alive it is said again", async () => {
+    const silent = Bun.serve({ port: freePort(), hostname: "127.0.0.1", fetch: (request, srv) => (srv.upgrade(request) ? undefined : new Response("no")), websocket: { message() {} } });
+    const dead = [`ws://127.0.0.1:${silent.port}`, "ws://127.0.0.1:1"];
+    try {
+      const inbox = newChatKey();
+      await ask(inbox);
+      const sent = { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" };
+      const started = Date.now();
+      expect(await say(serverWith({ relays: [...dead, relay.url] }), "sent", sent)).toEqual([200, 1]);
+      expect(Date.now() - started).toBeLessThan(RELAYS_MS + 1_000);
+      expect(await say(serverWith({ relays: dead }), "sent", sent)).toEqual([502, 0]);
+    } finally {
+      await silent.stop(true);
+    }
+  }, 15_000);
 
-  it("drops a watch its own key takes back, for that token alone", async () => {
-    const { handle, client, store } = serverWith();
-    const inbox = keyPair();
-    await handle(post("watch", await watchBody(inbox.secret, "tok-a")));
-    await handle(post("watch", await watchBody(inbox.secret, "tok-b")));
-    const back = await watchBody(inbox.secret, "tok-a", { stop: true });
-    expect((await handle(post("watch", { ...back, auth: (await watchBody(keyPair().secret, "tok-a", { stop: true })).auth }))).status).toBe(401);
-    expect((await handle(post("watch", back))).status).toBe(200);
-    const wrap = await sendGive(inbox.pub);
-    await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }));
-    expect(client.posted.map((p) => p.body.tokens)).toEqual([["tok-b"]]);
-    await handle(post("watch", await watchBody(inbox.secret, "tok-b", { stop: true })));
-    expect(await store.get(await indexOf("key", inbox.pub))).toBeUndefined();
-  });
-
-  it("a watch lasts ninety days from when it was asked for, whatever is written beside it", async () => {
-    let at = NOW;
-    const store = memoryStore(() => at * 1000);
-    const lives: number[] = [];
-    const { handle, client } = serverWith({ store: { ...store, set: (k, v, ttl) => (lives.push(ttl), store.set(k, v, ttl)) }, now: () => at, readWrap: async (_relays, id) => ({ id, pubkey: "", created_at: at, kind: 1059, tags: [], content: "", sig: "" }) });
-    const inbox = keyPair();
-    await handle(post("watch", await watchBody(inbox.secret, "old")));
-    at += 60 * 24 * 3600;
-    await handle(post("watch", await watchBody(inbox.secret, "young", {}, undefined, at)));
-    at += 40 * 24 * 3600;
-    await handle(post("sent", { id: "ab".repeat(32), to: inbox.pub, kind: "give" }));
-    expect(client.posted.map((p) => p.body.tokens)).toEqual([["young"]]);
-    await handle(post("watch", await watchBody(inbox.secret, "new", {}, undefined, at)));
-    await handle(post("watch", await watchBody(inbox.secret, "new", { stop: true }, undefined, at)));
-    expect(lives).toEqual([WATCH_SECONDS, WATCH_SECONDS, WATCH_SECONDS, WATCH_SECONDS - 40 * 24 * 3600]);
-  });
-
-  it("tells a giver of the thanks for their Give, read from the transaction, once", async () => {
-    const { handle, client, thanks, store } = serverWith();
-    const chat = keyPair();
+  it("tells a giver of the thanks for their own Give alone, by the transaction and not by what was read, and only while it is fresh", async () => {
+    const on = serverWith();
+    const { client, thanks } = on;
+    const [chat, other] = [newChatKey(), newChatKey()];
     const signer = "0x1111111111111111111111111111111111111111" as Address;
     const dataHash = `0x${"cd".repeat(32)}` as Hex;
     const tx = `0x${"ef".repeat(32)}`;
-    await handle(post("watch", await watchBody(chat.secret, "tok-g", { role: "giver", lang: "ru", thanks: { chainId: 84532, core: CORE.toLowerCase(), handId: "12", signer, dataHash } })));
-    expect(await (await handle(post("thanked", { tx }))).json()).toEqual({ ok: true, told: 0, why: "no thanks in it" });
-    thanks.push({ chainId: 84532, core: CORE, handId: 12n, signer: "0x1111111111111111111111111111111111111111", dataHash: dataHash.toUpperCase().replace("0X", "0x") as Hex });
-    const index = await indexOf("thanks", thanksMaterial({ chainId: 84532, core: CORE, handId: "12", signer, dataHash }));
-    expect(await store.get(index)).toBeDefined();
-    expect(await (await handle(post("thanked", { tx }))).json()).toEqual({ ok: true, told: 1 });
-    // The chain says from now on what that watch was sealed by: nothing is left for it to open.
-    expect(await store.get(index)).toBeUndefined();
-    expect(client.posted.map((p) => [p.body.notificationId, p.body.title, p.body.targetUrl])).toEqual([[`ahand-thanks-${tx}`, WORDS.ru.thanks.title, `${SITE}/my/given`]]);
-    expect(await (await handle(post("thanked", { tx }))).json()).toMatchObject({ told: 0, why: "already told" });
-    const unknown = serverWith({ readThanks: async () => undefined });
-    expect((await unknown.handle(post("thanked", { tx }))).status).toBe(404);
+    const give = { chainId: 84532, core: CORE.toLowerCase(), handId: "12", signer, dataHash };
+    await ask(chat, { role: "giver", to: [place("tok-g", { lang: "ru" })], thanks: give }, NOW - 1);
+    await ask(other, { role: "giver", to: [place("tok-o")], thanks: { ...give, signer: "0x2222222222222222222222222222222222222222" } });
+    expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 0]);
+    thanks.thanks.push({ chainId: 84532, core: CORE, handId: 12n, signer, dataHash: `0x${"CD".repeat(32)}` });
+    expect(await say(on, "thanked", { tx, to: other.pub })).toEqual([200, 0]);
+    expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 1]);
+    await ask(chat, { role: "giver", to: [place("tok-g", { lang: "ru" })], thanks: give, read: ["ab".repeat(8)] });
+    await say(on, "thanked", { tx, to: chat.pub });
+    expect(client.posted.map((p) => [p.body.title, p.body.targetUrl, p.body.tokens])).toEqual(Array(2).fill([WORDS.ru.thanks.title, `${SITE}/my/given`, ["tok-g"]]));
+    expect(new Set(client.posted.map((p) => p.body.notificationId)).size).toBe(1);
+    expect(client.posted[0]!.body.notificationId).not.toContain(tx.slice(2));
+    // Past a client's memory of it, the same thanks must not ring again.
+    thanks.at = NOW - THANKS_SECONDS - 1;
+    expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 0]);
+    expect(await say(serverWith({ readThanks: async () => undefined }), "thanked", { tx, to: chat.pub })).toEqual([404, 0]);
   });
 
-  it("answers the client's webhook and keeps nothing of it; without a store, answers only that", async () => {
-    const { handle, store } = serverWith({ store: undefined });
+  it("says its public key, and without a key says so to all but the client's webhook", async () => {
+    const ready = new Request(`${SITE}${API}/ready`);
+    const answer = await serverWith().handle(ready);
+    const said = (await answer.json()) as { key: string };
+    expect([answer.status, said.key, answer.headers.get("cache-control")]).toEqual([200, server.pub, "no-store"]);
+    const inbox = newChatKey();
+    expect(openWatch(await signWatch(inbox.secret, said.key, { v: 1, role: "raiser", to: [place("t")], read: [] }, NOW), server.secret, inbox.pub)).toBeDefined();
+    const { handle } = serverWith({ key: undefined });
+    expect((await handle(ready)).status).toBe(503);
+    expect((await handle(post("sent", { id: "ab".repeat(32), to: inbox.pub, kind: "give" }))).status).toBe(503);
     const event = { header: "h", payload: Buffer.from(JSON.stringify({ event: "miniapp_added", notificationDetails: { url: CLIENT, token: "t" } })).toString("base64url"), signature: "s" };
     expect((await handle(post("farcaster", event))).status).toBe(200);
-    expect(store).toBeDefined();
     expect((await handle(post("farcaster", { nope: 1 }))).status).toBe(400);
-    const inbox = keyPair();
-    expect((await handle(post("watch", await watchBody(inbox.secret, "tok")))).status).toBe(503);
-    const kept = serverWith();
-    await kept.handle(post("farcaster", event));
-    expect((kept.store as unknown as { size(): number }).size()).toBe(0);
   });
 
-  it("says whether it can keep a watch: with a store that answers, and not without one or with one that fails", async () => {
-    const ask = (over: Partial<NotifyConfig> = {}) => serverWith(over).handle(new Request(`${SITE}${API}/ready`)).then((answer) => answer.status);
-    expect(await ask()).toBe(200);
-    expect(await ask({ store: undefined })).toBe(503);
-    const refused = { ...memoryStore(), get: () => Promise.reject(new Error("upstash: GET failed (401)")) };
-    expect(await ask({ store: refused })).toBe(502);
+  it("takes its key from NOTIFY_KEY, and one that is no key for none, saying so", () => {
+    const settings = { relays: [relay.url], chainId: 84532, rpc: "http://127.0.0.1:1", cores: [CORE] };
+    const lines: string[] = [];
+    const key = (value?: string) => configOf(settings, value === undefined ? {} : { NOTIFY_KEY: value }, (line) => lines.push(line)).key;
+    expect([key(server.secret.slice(2)), key(`${server.secret}\n`), key()]).toEqual([server.secret, server.secret, undefined]);
+    expect(lines).toEqual([]);
+    expect([key("a password"), key("00".repeat(32))]).toEqual([undefined, undefined]);
+    expect(lines).toEqual(Array(2).fill("notify: NOTIFY_KEY is not 32 bytes of hex"));
   });
 
-  it("speaks POST and JSON only, at its four addresses, and GET at the fifth", async () => {
+  it("speaks POST and JSON only, at its three addresses, and GET at the fourth", async () => {
     const { handle } = serverWith();
     expect((await handle(post("ready", {}))).status).toBe(405);
-    expect((await handle(new Request(`${SITE}${API}/watch`))).status).toBe(405);
-    expect((await handle(post("other", {}))).status).toBe(404);
+    expect((await handle(new Request(`${SITE}${API}/sent`))).status).toBe(405);
+    expect((await handle(post("watch", {}))).status).toBe(404);
     expect((await handle(new Request(`${SITE}${API}/sent`, { method: "POST", body: "{" }))).status).toBe(400);
     expect((await handle(new Request(`${SITE}${API}/sent`, { method: "POST", body: JSON.stringify({ pad: "x".repeat(9000) }) }))).status).toBe(413);
     expect((await handle(post("sent", { id: "zz", to: "x", kind: "give" }))).status).toBe(400);
+    expect((await handle(post("sent", null))).status).toBe(400);
+    expect((await handle(post("thanked", { tx: "ab".repeat(32) }))).status).toBe(400);
   });
 });

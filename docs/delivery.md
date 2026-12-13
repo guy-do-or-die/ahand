@@ -129,6 +129,6 @@ PORT=18547 bun infra/relay/relay.ts        # listens on 127.0.0.1
 
 ## Telling the recipient
 
-A relay does not tell anyone that a wrap arrived: a page that is not open hears nothing. The site's notify server ([notifications](notify.md)) can: a sender's page says which wrap it sent, and the server reads that very wrap by its id (`fetchWrap`, `src/short.ts`: every relay at once, the first copy whose id and signature verify and whose `p` tag names the recipient) before it tells anyone. A watch on a key is a request signed by that key (`signedWatch`, `checkWatch`, `src/notify.ts`).
+A relay does not tell anyone that a wrap arrived: a page that is not open hears nothing. The site's notify server ([notifications](notify.md)) can: a sender's page says which wrap it sent, and the server reads that very wrap by its id (`fetchWrap`, `src/short.ts`: every relay at once, the first copy whose id and signature verify and whose `p` tag names the recipient) before it tells anyone. Who wants to be told is on the same relays: a watch, an event the recipient's own key signed and only the server can open (`signWatch`, `readWatch`, `openWatch`, `src/notify.ts`).
 
 Licences: `@ahand/deliver` is MIT; `infra/relay` is AGPL-3.0-only (`infra/relay/LICENSE`).

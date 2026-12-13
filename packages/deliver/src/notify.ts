@@ -1,22 +1,40 @@
 /**
- * Asking a notify server (apps/notify) to tell someone when a gift wrap reaches a key: the request
- * both sides build and check, so the page and the server cannot drift apart.
+ * A watch: a person's wish to be told, without opening the app, when something comes to one of their
+ * keys. It lives on the relays the messages themselves use, so the notify server (apps/notify) keeps
+ * nothing: the page writes it, the server reads it at the moment something came. Both sides are
+ * here, so they cannot drift apart.
  *
- * A watch names the key it is for, where the notification goes (`to`, by the way it travels: a
- * Farcaster client's URL and token, which the client gives the page), the language, and whether the key is a Hand's inbox
- * (its raiser) or a Give's chat key (its giver). A giver's watch may also name the Give itself,
- * so a thanks for it can be told too. It is signed by that very key, as a NIP-98 HTTP auth event
- * (kind 27235: the URL, the method and the SHA-256 of the watch as sent), so only whoever reads
- * a key can have its messages told, and the signature is good for one URL for five minutes.
+ * On a relay it is one event of kind 30078 (NIP-78, an app's own data), signed by the watched key
+ * itself: a Hand's inbox key for its raiser, a Give's chat key for its giver. So only whoever holds a
+ * key can ask to be told of what comes to it, and the server, asking relays for that author, meets
+ * nobody else's. The kind is addressable: with one `d` tag a newer watch takes the older one's
+ * place. The content is encrypted (NIP-44 v2) to the server's key: where to send a notification is a
+ * secret that alone is enough to send one. Nothing in the clear says aHand: the `d` tag is a value
+ * only the key's holder can make, so no one can ask a relay to list watches.
+ *
+ * Which notification is a repeat is decided by what the person has read. The watch carries marks of
+ * the latest genuine messages their page read (`read`), and `bellOf` hashes them into the
+ * notification's id. A Farcaster client drops a second notification with the same id for a day, so
+ * whatever comes rings once until something genuine is read. Two devices that read the same messages
+ * arrive at the same id without speaking to each other.
  */
-import { finalizeEvent, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
+import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
+import { finalizeEvent, getPublicKey, type NostrEvent } from "nostr-tools/pure";
 import { bytesToHex } from "nostr-tools/utils";
 
 import { bare, secretBytes, type Hex } from "./envelope.ts";
+import { blobUntil, readFrom, type ShortRelayOptions } from "./short.ts";
+import { verifiedEvent } from "./wrap.ts";
 
-export const HTTP_AUTH_KIND = 27235;
-/** How far a request's signing time may be from the server's clock, seconds. */
-export const HTTP_AUTH_WINDOW = 300;
+export const WATCH_KIND = 30078;
+/** How long a watch lasts from when it was last written: ninety days. */
+export const WATCH_SECONDS = 90 * 24 * 3600;
+/** At most this many places to be told at: one person's tokens in different clients. */
+export const MAX_PLACES = 4;
+/** At most this many marks of what was read: enough for two devices to see they read the same. */
+export const MAX_READ = 16;
+/** The longest content of a watch that is opened. */
+const MAX_WATCH_CHARS = 16 * 1024;
 
 export type NotifyRole = "raiser" | "giver";
 
@@ -32,106 +50,136 @@ export interface ThanksWatch {
 /**
  * Where a notification goes, by the way it travels. Today one way: a Farcaster client's URL and
  * token for one person. The field `via` names it, so another way (a browser's Web Push
- * subscription, a UnifiedPush endpoint) is one more kind here, not another request.
+ * subscription, a UnifiedPush endpoint) is one more kind here.
  */
-export type NotifyTo = { via: "farcaster"; url: string; token: string };
+export interface NotifyTo {
+  via: "farcaster";
+  url: string;
+  token: string;
+  /** The language of the notification's words. */
+  lang: string;
+  /** The site's origin: a notification opens there (the token is for that mini app's domain). */
+  site: string;
+}
 
 export interface Watch {
   v: 1;
-  /** The watched key's public half, 64 hex characters. */
-  key: string;
-  to: NotifyTo;
-  lang: string;
   role: NotifyRole;
+  to: NotifyTo[];
+  /** `readMark`s of the latest genuine messages read, the newest first. */
+  read: string[];
   thanks?: ThanksWatch;
-  /** The person took this back: the server drops what it keeps for this key and token, and the Give's where `thanks` names one. */
-  stop?: true;
 }
 
-export interface WatchRequest {
-  /** The watch as JSON text: the signature covers these very bytes. */
-  watch: string;
-  auth: NostrEvent;
+async function sha256Hex(text: string): Promise<string> {
+  return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 }
 
-function sha256Hex(textValue: string): Promise<string> {
-  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(textValue)).then((digest) => bytesToHex(new Uint8Array(digest)));
+/** How a watch names a message that was read: the start of its gift wrap's id. */
+export function readMark(wrapId: string): string {
+  return wrapId.slice(0, 16).toLowerCase();
 }
 
-/** A watch signed by its key's secret, for the server's watch URL (`url`, the whole address it is posted to). */
-export async function signedWatch(url: string, secret: Hex, watch: Omit<Watch, "v" | "key">, now = Math.floor(Date.now() / 1000)): Promise<WatchRequest> {
+/**
+ * The event that asks the server whose public key is `server` to tell this key's holder. Without a
+ * `watch` it is empty: it takes an earlier one's place on every relay and asks for nothing.
+ */
+export async function signWatch(secret: Hex, server: string, watch: Watch | undefined, at: number): Promise<NostrEvent> {
   const sk = secretBytes(secret);
-  const text = JSON.stringify({ v: 1, key: getPublicKey(sk), ...watch });
-  const auth = finalizeEvent(
+  const own = bytesToHex(getConversationKey(sk, getPublicKey(sk)));
+  return finalizeEvent(
     {
-      kind: HTTP_AUTH_KIND,
-      created_at: now,
+      kind: WATCH_KIND,
+      created_at: at,
       tags: [
-        ["u", url],
-        ["method", "POST"],
-        ["payload", await sha256Hex(text)],
+        ["d", await sha256Hex(`ahand/watch/v1\n${own}`)],
+        ["expiration", String(at + WATCH_SECONDS)],
       ],
-      content: "",
+      content: watch ? encrypt(JSON.stringify(watch), getConversationKey(sk, bare(server, "server"))) : "",
     },
     sk,
   );
-  return { watch: text, auth };
 }
 
-const HEX64 = /^[0-9a-f]{64}$/;
-const tagOf = (event: NostrEvent, name: string) => event.tags.find((tag) => tag[0] === name)?.[1];
+/** A request to the relays to delete this key's events `ids` (NIP-09): a relay may heed it or not. */
+export function signDeletion(secret: Hex, ids: readonly string[], at: number): NostrEvent {
+  return finalizeEvent({ kind: 5, created_at: at, tags: [...ids.map((id) => ["e", id]), ["k", String(WATCH_KIND)]], content: "" }, secretBytes(secret));
+}
 
 /**
- * The watch in a request, once its signature is the watched key's for this URL, within the window
- * of `now`; otherwise why not, as a short reason.
+ * What a watch says, opened by either side: the server with its secret and the watched key as
+ * `other`, the page with the watched key's secret and the server's key. Undefined for an empty one,
+ * one written for another server key, or one that is not a watch.
  */
-export async function checkWatch(body: unknown, url: string, now = Math.floor(Date.now() / 1000)): Promise<{ ok: true; watch: Watch } | { ok: false; why: string }> {
-  if (!body || typeof body !== "object") return { ok: false, why: "not a watch request" };
-  const { watch: text, auth } = body as Record<string, unknown>;
-  if (typeof text !== "string" || text.length > 2048 || !auth || typeof auth !== "object") return { ok: false, why: "not a watch request" };
-  let watch: Watch;
+export function openWatch(event: NostrEvent, secret: Hex, other: string): Watch | undefined {
+  if (event.content === "" || event.content.length > MAX_WATCH_CHARS) return undefined;
   try {
-    watch = JSON.parse(text) as Watch;
+    const watch: unknown = JSON.parse(decrypt(event.content, getConversationKey(secretBytes(secret), bare(other, "other"))));
+    return isWatch(watch) ? watch : undefined;
   } catch {
-    return { ok: false, why: "the watch is not JSON" };
+    return undefined;
   }
-  const shape = watchProblem(watch);
-  if (shape) return { ok: false, why: shape };
-  const event = auth as NostrEvent;
-  if (event.kind !== HTTP_AUTH_KIND || typeof event.pubkey !== "string" || event.pubkey !== watch.key) return { ok: false, why: "not signed by the watched key" };
-  if (!Array.isArray(event.tags) || !Number.isSafeInteger(event.created_at) || Math.abs(event.created_at - now) > HTTP_AUTH_WINDOW) return { ok: false, why: "signed too long ago, or ahead of the server's clock" };
-  if (tagOf(event, "u") !== url || tagOf(event, "method") !== "POST") return { ok: false, why: "signed for another address" };
-  if (tagOf(event, "payload") !== (await sha256Hex(text))) return { ok: false, why: "signed for another watch" };
-  if (!verifyEvent(event)) return { ok: false, why: "the signature is invalid" };
-  return { ok: true, watch };
 }
 
-function watchProblem(watch: Watch): string | undefined {
-  if (!watch || typeof watch !== "object" || watch.v !== 1) return "an unknown watch version";
-  if (typeof watch.key !== "string" || !HEX64.test(watch.key)) return "the key is not 32 bytes of hex";
-  if (!watch.to || typeof watch.to !== "object") return "no notification details";
-  if (watch.to.via !== "farcaster") return "an unknown way to be told";
-  if (typeof watch.to.url !== "string" || typeof watch.to.token !== "string") return "no notification details";
-  if (typeof watch.lang !== "string" || watch.lang.length > 16) return "no language";
-  if (watch.role !== "raiser" && watch.role !== "giver") return "an unknown role";
-  if (watch.stop !== undefined && watch.stop !== true) return "neither a watch nor its end";
-  if (watch.thanks !== undefined) {
-    if (watch.role !== "giver") return "only a giver waits for a thanks";
-    const t = watch.thanks;
-    if (!t || !Number.isSafeInteger(t.chainId) || t.chainId <= 0) return "the thanks names no chain";
-    if (typeof t.core !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(t.core) || typeof t.signer !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(t.signer)) return "the thanks names no Core or signer";
-    if (typeof t.handId !== "string" || !/^[0-9]{1,78}$/.test(t.handId)) return "the thanks names no Hand";
-    if (typeof t.dataHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(t.dataHash)) return "the thanks names no dataHash";
+const isText = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
+
+function isWatch(value: unknown): value is Watch {
+  const w = value as Watch | null;
+  if (!w || typeof w !== "object" || w.v !== 1 || (w.role !== "raiser" && w.role !== "giver")) return false;
+  if (!Array.isArray(w.to) || w.to.length === 0 || w.to.length > MAX_PLACES) return false;
+  if (!w.to.every((to) => to?.via === "farcaster" && isText(to.url, 1024) && isText(to.token, 256) && isText(to.lang, 16) && isText(to.site, 256))) return false;
+  if (!Array.isArray(w.read) || w.read.length > MAX_READ || !w.read.every((mark) => typeof mark === "string" && /^[0-9a-f]{16}$/.test(mark))) return false;
+  if (w.thanks === undefined) return true;
+  const t = w.thanks;
+  return (
+    w.role === "giver" &&
+    !!t &&
+    Number.isSafeInteger(t.chainId) &&
+    [t.core, t.signer].every((address) => /^0x[0-9a-fA-F]{40}$/.test(String(address))) &&
+    /^[0-9]{1,78}$/.test(String(t.handId)) &&
+    /^0x[0-9a-fA-F]{64}$/.test(String(t.dataHash))
+  );
+}
+
+/**
+ * The id of a notification: about a message, the same until the person reads something genuine; about
+ * a thanks, its transaction's (`tx`) alone. Keyed by what only the two sides of the watch share, so
+ * the client that shows the notification cannot match it to a Hand, a message or a transaction.
+ */
+export function bellOf(watch: Watch, secret: Hex, other: string, tx?: string): Promise<string> {
+  const shared = bytesToHex(getConversationKey(secretBytes(secret), bare(other, "other")));
+  return sha256Hex(`ahand/bell/v1\n${shared}\n${tx ? `thanks ${tx}` : [...watch.read].sort().join(",")}`);
+}
+
+/** The event that stands among copies of a watch: the newest, and of two of one second the one with the lower id (NIP-01). */
+export function newestOf(events: Iterable<NostrEvent | undefined>): NostrEvent | undefined {
+  let newest: NostrEvent | undefined;
+  for (const event of events) {
+    if (event && (!newest || event.created_at > newest.created_at || (event.created_at === newest.created_at && event.id < newest.id))) newest = event;
   }
-  return undefined;
+  return newest;
 }
 
-/** The material a watch on a thanks is filed and sealed under: the Give as Core logs it, in one spelling. */
-export function thanksMaterial(t: ThanksWatch): string {
-  return [t.chainId, t.core.toLowerCase(), BigInt(t.handId).toString(), t.signer.toLowerCase(), t.dataHash.toLowerCase()].join(":");
-}
-
-/** The key's public half as a watch names it: 64 lowercase hex characters, without 0x. */
-export function watchKeyOf(key: string): string {
-  return bare(key, "key");
+/**
+ * Asks every relay at once for the watch `key` signed: for each relay that answered, the newest
+ * copy it has, or undefined where it has none. A copy counts only when its id and signature verify
+ * and its time has not run out. Every relay is waited for, up to `timeoutMs` (default 4 000): one
+ * that lost the latest still serves an older one.
+ */
+export async function readWatch(relays: readonly string[], key: string, options: ShortRelayOptions & { timeoutMs?: number; now?: number } = {}): Promise<Map<string, NostrEvent | undefined>> {
+  const author = bare(key, "key");
+  const now = options.now ?? Math.floor(Date.now() / 1000);
+  const held = new Map<string, NostrEvent | undefined>();
+  await Promise.all(
+    [...new Set(relays)].map(async (url) => {
+      const copies: NostrEvent[] = [];
+      const how = await readFrom(options.WebSocket ?? globalThis.WebSocket, url, { kinds: [WATCH_KIND], authors: [author], limit: 4 }, options.timeoutMs ?? 4000, (raw) => {
+        const event = verifiedEvent(raw, WATCH_KIND);
+        if (event && event.pubkey === author && (blobUntil(event) ?? 0) > now) copies.push(event);
+        return false;
+      });
+      if (how === "eose" || copies.length > 0) held.set(url, newestOf(copies));
+    }),
+  );
+  return held;
 }

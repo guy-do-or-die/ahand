@@ -14,7 +14,8 @@ export interface Thanks {
   dataHash: Hex;
 }
 
-export type ReadThanks = (tx: Hex) => Promise<Thanks[] | undefined>;
+/** The thanks of one transaction and its block's time (seconds). */
+export type ReadThanks = (tx: Hex) => Promise<{ thanks: Thanks[]; at: number } | undefined>;
 
 interface RawLog {
   address: Address;
@@ -36,22 +37,25 @@ export function thanksIn(logs: readonly RawLog[], chainId: number, cores: readon
   return out;
 }
 
-/** How often a receipt is asked for, and the pause between: the raiser's page has seen it already, and this node may be a moment behind or busy. */
-const TRIES = 3;
-const PAUSE_MS = 1_000;
+/** How often a receipt is asked for, and the pause between: the raiser's page has seen it already, and this node may be a moment behind or busy. The page asks again too. */
+const TRIES = 2;
+const PAUSE_MS = 500;
 
 /**
- * Reads a transaction's receipt over `rpc`: its thanks, [] when it holds none, undefined when there
- * is no such successful transaction. Throws when the node did not say (a refusal, a limit, no answer).
+ * Reads a transaction's receipt over `rpc`: its thanks (none when it holds none) and its time,
+ * undefined when there is no such successful transaction. Throws when the node did not say (a
+ * refusal, a limit, no answer).
  */
 export function chainThanks(rpc: string, chainId: number, cores: readonly Address[], pauseMs = PAUSE_MS): ReadThanks {
-  const client = createPublicClient({ transport: http(rpc, { timeout: 2000, retryCount: 0 }) });
+  const client = createPublicClient({ transport: http(rpc, { timeout: 1500, retryCount: 0 }) });
   return async (tx) => {
     for (let left = TRIES - 1; ; left--) {
       try {
         const receipt = await client.getTransactionReceipt({ hash: tx });
         if (receipt.status !== "success") return undefined;
-        return thanksIn(receipt.logs as RawLog[], chainId, cores);
+        const thanks = thanksIn(receipt.logs as RawLog[], chainId, cores);
+        const at = thanks.length > 0 ? Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp) : 0;
+        return { thanks, at };
       } catch (error) {
         if (left === 0) {
           if (error instanceof TransactionReceiptNotFoundError) return undefined;

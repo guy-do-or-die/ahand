@@ -48,10 +48,11 @@ export interface Wrapped {
 
 /**
  * What a listener learns besides the envelope: the rumor's id (one per message, retries included),
- * its time (seconds, the sender's machine), and whether this machine saw it arrive.
+ * the id of the gift wrap it came in (public: relays and the sender's page name it), its time (seconds, the sender's machine), and whether this machine saw it arrive.
  */
 export interface Meta {
   id: string;
+  wrap: string;
   at: number;
   /**
    * True when the relay pushed it over a connection that had already sent everything it kept
@@ -588,7 +589,7 @@ export function nostrTransport(relays: readonly string[], options: TransportOpti
         if (listenOptions.hand && !sameHand(got.envelope.hand, listenOptions.hand)) return;
         if (seenMessages.has(got.id)) return;
         seenMessages.add(got.id);
-        onEnvelope(got.envelope, got.from, { id: got.id, at: got.at, live });
+        onEnvelope(got.envelope, got.from, { id: got.id, wrap: id, at: got.at, live });
       };
       const onRead = listenOptions.onRelay ?? (() => {});
       const subs = urls.map((url) => subscribe(WS, url, filter, sk, onEvent, onRead, timeoutMs, maxBackoffMs, stableMs, pingMs));

@@ -1,50 +1,113 @@
-import { describe, expect, it } from "bun:test";
-import { generateSecretKey, getPublicKey } from "nostr-tools/pure";
-import { bytesToHex } from "nostr-tools/utils";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import type { NostrEvent } from "nostr-tools/pure";
 
-import { HTTP_AUTH_KIND, checkWatch, signedWatch, thanksMaterial, type Hex } from "../src/index.ts";
+import { MAX_READ, WATCH_KIND, WATCH_SECONDS, bellOf, newChatKey, newestOf, openWatch, readMark, readWatch, signDeletion, signWatch, storeBlobs, type Watch } from "../src/index.ts";
+import { fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
-const URL_ = "https://ahand.test/api/notify/watch";
-const NOW = 1_800_000_000;
-const TO = { via: "farcaster" as const, url: "https://api.farcaster.xyz/v1/frame-notifications", token: "t" };
+const NOW = Math.floor(Date.now() / 1000);
+const TO = { via: "farcaster" as const, url: "https://api.farcaster.xyz/v1/frame-notifications", token: "tok-secret", lang: "ru", site: "https://ahand.test" };
 const THANKS = { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "12", signer: "0x1111111111111111111111111111111111111111", dataHash: `0x${"AB".repeat(32)}` };
+const watch = (over: Partial<Watch> = {}): Watch => ({ v: 1, role: "raiser", to: [TO], read: [], ...over });
+const server = newChatKey();
+const dOf = (event: NostrEvent) => event.tags.find((tag) => tag[0] === "d")![1]!;
 
 describe("a watch", () => {
-  it("is signed by its key for one URL and one body, and checks back", async () => {
-    const sk = generateSecretKey();
-    const request = await signedWatch(URL_, `0x${bytesToHex(sk)}` as Hex, { to: TO, lang: "ru", role: "giver", thanks: THANKS }, NOW);
-    expect(request.auth.kind).toBe(HTTP_AUTH_KIND);
-    expect(request.auth.pubkey).toBe(getPublicKey(sk));
-    expect(JSON.parse(request.watch)).toEqual({ v: 1, key: getPublicKey(sk), to: TO, lang: "ru", role: "giver", thanks: THANKS });
-    expect(await checkWatch(request, URL_, NOW + 299)).toMatchObject({ ok: true });
-    expect(await checkWatch(request, URL_, NOW + 301)).toMatchObject({ ok: false });
-    expect(await checkWatch(request, `${URL_}x`, NOW)).toEqual({ ok: false, why: "signed for another address" });
+  it("is the watched key's own event, for ninety days, opened by its two sides alone and naming nothing in the clear", async () => {
+    const key = newChatKey();
+    const said = watch({ role: "giver", thanks: THANKS, read: [readMark("AB".repeat(32))] });
+    const event = await signWatch(key.secret, server.pub, said, NOW);
+    expect([event.kind, `0x${event.pubkey}`, event.created_at]).toEqual([WATCH_KIND, key.pub, NOW]);
+    expect(event.tags).toEqual([["d", expect.stringMatching(/^[0-9a-f]{64}$/)], ["expiration", String(NOW + WATCH_SECONDS)]]);
+    expect(openWatch(event, server.secret, key.pub)).toEqual(said);
+    expect(openWatch(event, key.secret, server.pub)).toEqual(said);
+    expect(openWatch(event, newChatKey().secret, key.pub)).toBeUndefined();
+    expect(JSON.stringify(event)).not.toMatch(/tok-secret|farcaster|ahand/);
   });
 
-  it("names a thanks only for a giver, and only in full", async () => {
-    const secret = `0x${bytesToHex(generateSecretKey())}` as Hex;
-    const raiser = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "raiser", thanks: THANKS }, NOW);
-    expect(await checkWatch(raiser, URL_, NOW)).toEqual({ ok: false, why: "only a giver waits for a thanks" });
-    const partial = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "giver", thanks: { ...THANKS, dataHash: "0x12" } }, NOW);
-    expect(await checkWatch(partial, URL_, NOW)).toEqual({ ok: false, why: "the thanks names no dataHash" });
+  it("stands in one place whatever it says and whichever server it is for, and in another for another key", async () => {
+    const key = newChatKey();
+    const first = await signWatch(key.secret, server.pub, watch(), NOW);
+    const empty = await signWatch(key.secret, newChatKey().pub, undefined, NOW + 1);
+    expect(dOf(empty)).toBe(dOf(first));
+    expect(empty.content).toBe("");
+    expect(openWatch(empty, server.secret, key.pub)).toBeUndefined();
+    expect(dOf(await signWatch(newChatKey().secret, server.pub, watch(), NOW))).not.toBe(dOf(first));
   });
 
-  it("names the way it travels, and only a known one", async () => {
-    const secret = `0x${bytesToHex(generateSecretKey())}` as Hex;
-    const other = await signedWatch(URL_, secret, { to: { ...TO, via: "pigeon" } as never, lang: "en", role: "raiser" }, NOW);
-    expect(await checkWatch(other, URL_, NOW)).toEqual({ ok: false, why: "an unknown way to be told" });
+  it("is refused when it names no place, an unknown way, a raiser's thanks or a thanks in part", async () => {
+    const key = newChatKey();
+    const bad: unknown[] = [
+      watch({ to: [] }),
+      watch({ to: [TO, TO, TO, TO, TO] }),
+      watch({ to: [{ ...TO, via: "pigeon" } as never] }),
+      watch({ to: [null as never] }),
+      watch({ role: "someone" as never }),
+      watch({ thanks: THANKS }),
+      watch({ role: "giver", thanks: { ...THANKS, dataHash: "0x12" } }),
+      watch({ read: ["words"] }),
+      watch({ read: Array.from({ length: MAX_READ + 1 }, () => "ab".repeat(8)) }),
+      { ...watch(), v: 2 },
+      "text",
+    ];
+    for (const one of bad) expect(openWatch(await signWatch(key.secret, server.pub, one as Watch, NOW), server.secret, key.pub)).toBeUndefined();
+  });
+});
+
+describe("the id of a notification", () => {
+  it("is one for both sides, changes with what was read and not with its order, and is a thanks' own by its transaction", async () => {
+    const key = newChatKey();
+    const [a, b] = ["aa".repeat(8), "bb".repeat(8)];
+    const bell = (read: string[], tx?: string) => bellOf(watch({ read }), server.secret, key.pub, tx);
+    expect(await bell([a!, b!])).toBe(await bellOf(watch({ read: [b!, a!] }), key.secret, server.pub));
+    expect(new Set([await bell([]), await bell([a!]), await bell([a!, b!]), await bell([], "cd".repeat(32))]).size).toBe(4);
+    expect(await bell([a!], "cd".repeat(32))).toBe(await bell([], "cd".repeat(32)));
+    expect(await bellOf(watch(), server.secret, newChatKey().pub)).not.toBe(await bell([]));
+  });
+});
+
+describe("a watch on relays", () => {
+  let one: RelayProcess;
+  let two: RelayProcess;
+  beforeAll(async () => {
+    [one, two] = [await spawnRelay(freePort()), await spawnRelay(freePort())];
+  });
+  afterAll(async () => {
+    await Promise.all([one?.stop(), two?.stop()]);
   });
 
-  it("is taken back by the same key, in the same form", async () => {
-    const secret = `0x${bytesToHex(generateSecretKey())}` as Hex;
-    const back = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "raiser", stop: true }, NOW);
-    expect(await checkWatch(back, URL_, NOW)).toMatchObject({ ok: true, watch: { stop: true } });
-    const odd = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "raiser", stop: "later" as never }, NOW);
-    expect(await checkWatch(odd, URL_, NOW)).toEqual({ ok: false, why: "neither a watch nor its end" });
+  it("is read from every relay, the newest standing over one a relay still has, and nothing a relay forged or that ran out", async () => {
+    const key = newChatKey();
+    const [old, young, gone] = [await signWatch(key.secret, server.pub, watch(), NOW - 10), await signWatch(key.secret, server.pub, watch({ read: ["ab".repeat(8)] }), NOW), await signWatch(key.secret, server.pub, watch(), NOW - WATCH_SECONDS)];
+    expect((await storeBlobs([one.url, two.url], [old])).ok).toBe(true);
+    expect((await storeBlobs([two.url], [young])).ok).toBe(true);
+    const stranger = await signWatch(newChatKey().secret, server.pub, watch(), NOW + 50);
+    const liar = fixtureRelay({
+      onMessage(ws, message) {
+        if (message[0] !== "REQ") return;
+        for (const event of [{ ...young, created_at: NOW + 60 }, stranger, gone]) ws.send(["EVENT", message[1], event]);
+        ws.send(["EOSE", message[1]]);
+      },
+    });
+    const silent = fixtureRelay({});
+    try {
+      const started = Date.now();
+      const held = await readWatch([one.url, two.url, liar.url, silent.url, "ws://127.0.0.1:1"], key.pub, { timeoutMs: 600 });
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect([held.get(one.url)?.id, held.get(two.url)?.id, held.has(liar.url), held.get(liar.url), held.has(silent.url)]).toEqual([old.id, young.id, true, undefined, false]);
+      expect(newestOf(held.values())?.id).toBe(young.id);
+    } finally {
+      await Promise.all([liar.stop(), silent.stop()]);
+    }
   });
 
-  it("files a thanks under one spelling of the Give", () => {
-    expect(thanksMaterial(THANKS)).toBe(thanksMaterial({ ...THANKS, core: THANKS.core.toLowerCase(), handId: "012", dataHash: THANKS.dataHash.toLowerCase() }));
-    expect(thanksMaterial(THANKS)).toBe(`84532:0xa04fbac5b6e3db6f4a2e077a79452c8c460eb9a7:12:0x1111111111111111111111111111111111111111:0x${"ab".repeat(32)}`);
+  it("is taken back by an empty one in its place, and a relay that heeds a request to delete has nothing left of it", async () => {
+    const key = newChatKey();
+    const asked = await signWatch(key.secret, server.pub, watch(), NOW);
+    const empty = await signWatch(key.secret, server.pub, undefined, NOW + 1);
+    await storeBlobs([one.url, two.url], [asked]);
+    await storeBlobs([one.url], [empty]);
+    await storeBlobs([two.url], [signDeletion(key.secret, [asked.id], NOW + 1)]);
+    const held = await readWatch([one.url, two.url], key.pub);
+    expect([held.get(one.url)?.id, held.get(two.url)]).toEqual([empty.id, undefined]);
   });
 });

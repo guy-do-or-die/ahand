@@ -55,15 +55,15 @@ export function wrapEnvelope(to: string, envelope: Envelope, secret: string, at?
 
 /**
  * A clean copy of `value` (only the event's own fields, so no flag cached on the object is
- * trusted) if it is a gift wrap whose id is the hash of its fields and whose signature verifies;
- * otherwise undefined. A relay can send anything under a real id; only a copy that passes this is
- * the event that id names.
+ * trusted) if it is an event of `kind` whose id is the hash of its fields and whose signature
+ * verifies; otherwise undefined. A relay can send anything under a real id; only a copy that passes
+ * this is the event that id names.
  */
-export function verifiedWrap(value: unknown): NostrEvent | undefined {
+export function verifiedEvent(value: unknown, kind: number): NostrEvent | undefined {
   if (!value || typeof value !== "object") return undefined;
   const e = value as Record<string, unknown>;
   if (
-    e.kind !== GIFT_WRAP_KIND ||
+    e.kind !== kind ||
     typeof e.id !== "string" ||
     typeof e.pubkey !== "string" ||
     typeof e.sig !== "string" ||
@@ -78,12 +78,17 @@ export function verifiedWrap(value: unknown): NostrEvent | undefined {
     id: e.id,
     pubkey: e.pubkey,
     created_at: e.created_at as number,
-    kind: GIFT_WRAP_KIND,
+    kind,
     tags: e.tags as string[][],
     content: e.content,
     sig: e.sig,
   };
   return verifyEvent(copy) ? copy : undefined;
+}
+
+/** `verifiedEvent` of a gift wrap. */
+export function verifiedWrap(value: unknown): NostrEvent | undefined {
+  return verifiedEvent(value, GIFT_WRAP_KIND);
 }
 
 function open(event: NostrEvent, sk: Uint8Array): unknown {

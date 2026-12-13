@@ -165,6 +165,7 @@ The link's 16-byte seed lives in the address its shaker was sent and in the memo
 | `given` | an answer no outbox entry holds (the Hand names no inbox, no relay is configured, or the outbox could not write it): its give link, words and the salt they were hashed under, so the giver can still prove them (`screens/give/given.ts`); a row of "Your answers" and a page of its own | no key; a giver's own side, in plain words |
 | `held` | for each answer sent with an inbox: who signed its Give, its hook, and the gist until it is sent (`screens/give/receipt.ts`) | no key; a giver's own side, in plain words |
 | `links` | for each short link made here, the relays' two encrypted records of it, as they were signed, until they end (180 days); when they were last looked after | no key of the link; ciphertext under the device's `vault` key, with an id that says nothing of the link, since one of the two opens with the link's public half |
+| `watches` | for each of my keys watched for [notifications](notify.md), the event on the relays as it was signed, so the same one is given back to a relay that lost it | no key; the client's token in it is ciphertext for the notify server |
 | `passed` | Hands passed from this device: chain, number, position, payee | no |
 | `prefs` | language, lens, theme; whether the raiser has been told what a reply gives the helper (`receiptSaid`); in a build with Privy, the raise form while a social login leaves the page and comes back (`raiseForm`, at most 30 minutes, below) | the raiser's own words; no key, no link |
 | `vault` | one AES-GCM key per device, created non-extractable; for each account whose confirmations do not repeat, the store key this device keeps for it; and, for an account whose keys a key file opens, that file's secret sealed with the device's key | cannot be read out; the sealed secret opens for this site's code on this device |
@@ -292,7 +293,7 @@ A Farcaster client can open the app as a mini app (`src/miniapp.ts`, miniapps.fa
 - The screens are the same as in any browser, Handy included: no style of the page depends on the client. "Keep the message with the link" is not said there: the cast keeps the link and a reload takes it from there.
 - Only Farcaster's web client may frame the app (`frame-ancestors`, see [Headers](#headers)).
 - The manifest (`public/.well-known/farcaster.json`) names the mini app for `ahand.in`, carries the account's signature over that domain alone, and names `webhookUrl`, the notify server's `/api/notify/farcaster`, without which a client sends no notification.
-- Inside a client that gives the page notification details, a raiser and a giver are told of an answer, a reply or a thanks without opening the app ([notifications](notify.md)): right after a raise or an answer the client is asked once on the device to add the app, with its own sheet.
+- Inside a client that gives the page notification details, a raiser and a giver are told of an answer, a reply or a thanks without opening the app ([notifications](notify.md)): right after a raise or an answer the client is asked once on the device to add the app, with its own sheet. The wish is kept on the relays, signed by the Hand's inbox key or the answer's chat key and readable by the site's notify server alone.
 
 ## Not built
 

@@ -3,9 +3,9 @@ import type { Address, Hex } from "viem";
 
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
-import { all, forHand, markAccepted, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
+import { all, forHand, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
-import { RELAYS, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
+import { RELAYS, accept, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, type InboxSight } from "./logic";
 import { GET_HAND, OPTIONS } from "./place";
 import { checkedSecrets, secretsOf, unlockedFor, useSessionVersion, type HandSecrets } from "./session";
@@ -211,7 +211,7 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
         const read = judged[index];
         if (read?.verdict !== "answer") continue;
         // Kept with the record, so the next visit shows its conversation while Core is asked again.
-        const kept = record.accepted ? Promise.resolve() : markAccepted(record.id).catch(() => undefined);
+        const kept = record.accepted ? Promise.resolve() : accept(record).catch(() => undefined);
         if (isProvisional(record)) void kept.then(() => rekey({ ...record, accepted: true }, read.opened)).catch(() => undefined);
       }
     })();

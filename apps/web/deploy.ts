@@ -83,16 +83,16 @@ export const VIEW_DIR = join(REPO_ROOT, "apps/view");
  * The notify server's Vercel Function (the configuration's `notify`): apps/web/api/notify.mjs
  * re-exports apps/web/notify/handler.mjs, which the build bundles from apps/notify
  * (src/function-entry.ts) beside notify.json, its settings from the public configuration. Its
- * five addresses (/api/notify/ready, watch, sent, thanked, farcaster) are rewritten to it before the
- * app's own paths; any other /api/notify/… reaches it too and is its own 404. The store's URL
- * and token are secrets in the project's environment, never in a file here.
+ * four addresses (/api/notify/ready, sent, thanked, farcaster) are rewritten to it before the
+ * app's own paths; any other /api/notify/… reaches it too and is its own 404. Its one secret, its
+ * own key (NOTIFY_KEY), is in the project's environment, never in a file here.
  */
 export const NOTIFY_ENTRY = "api/notify.mjs";
 export const NOTIFY_URL = "/api/notify";
 export const NOTIFY_PATHS = "/api/notify/(.*)";
 export const NOTIFY_DIR = "notify";
-/** One call reads a relay (up to 4 s), a receipt (4 s) and posts to a client (5 s). */
-export const NOTIFY_MAX_SECONDS = 15;
+/** One call reads the relays (up to 2.5 s) and, at the same time, a receipt and its block (6.5 s at worst), then posts to a client (3 s). */
+export const NOTIFY_MAX_SECONDS = 10;
 export const NOTIFY_SRC = join(REPO_ROOT, "apps/notify");
 
 interface PublicConfig {
@@ -417,7 +417,7 @@ export async function buildFunction(configFile: string, distDir: string, outDir:
 export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[] } {
   const cores = config.cores.trusted.filter((entry) => entry.chainId === config.chain.id).map((entry) => entry.core);
   if (cores.length === 0) throw new Error(`the public configuration trusts no Core on chain ${config.chain.id}`);
-  if (config.relays.length === 0) throw new Error("the notify server reads wraps from relays: the public configuration names none");
+  if (config.relays.length === 0) throw new Error("the notify server reads wraps and watches from relays: the public configuration names none");
   return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores };
 }
 

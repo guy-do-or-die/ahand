@@ -2,7 +2,7 @@ import { nostrTransport, openOutbox, publicKeyOf, sameHand, type Envelope, type 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { config } from "../../config";
-import { toldSent } from "../../notify";
+import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
@@ -239,13 +239,17 @@ const hearing = new Map<string, { readers: number; stop: () => void }>();
  * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
  * an raiser whose clock runs behind.
  */
-function listenFor(thread: string, chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
+export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
+  const thread = threadOf(chatKey);
   let entry = hearing.get(thread);
   if (!entry) {
     const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
       // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
       if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
-      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.receipt ? { receipt: envelope.receipt } : {}) }, true);
+      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.receipt ? { receipt: envelope.receipt } : {}) }, true).then((first) => {
+        // The raiser's own word, read: what comes next may ring again (notify.ts).
+        if (first) void watchKey("giver", chatKey, { read: meta.wrap });
+      });
     });
     entry = { readers: 0, stop };
     hearing.set(thread, entry);
@@ -271,7 +275,7 @@ export function useReplies(chatKey: Hex | undefined, inbox: Hex | undefined, han
   const handKey = hand ? `${hand.chainId}:${hand.core.toLowerCase()}:${hand.handId}` : undefined;
   useEffect(() => {
     if (!chatKey || !thread || !inbox || !hand || config.relays.length === 0) return;
-    return listenFor(thread, chatKey, inbox, hand);
+    return listenFor(chatKey, inbox, hand);
     // `hand` by its parts: a new object each render names the same Hand.
   }, [chatKey, thread, inbox, handKey]);
   return replies;

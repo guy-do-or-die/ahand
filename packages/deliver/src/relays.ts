@@ -67,6 +67,9 @@ export interface RelayNote {
  * few survive where nearly all are gone. No relay announces a limit, so this is what they did, not
  * what they promise. Not measured: per-IP daily limits.
  *
+ * A watch (notify.ts, kind 30078) was measured on 2026-12-13 too: four of the five served it back by
+ * its author and kept the newest alone; relay.nos.social refuses the kind.
+ *
  * Spares: wss://relay.nostr.wirednet.jp (one person, Sakura in Japan, still serves wraps 300 days
  * old, about a second to connect from Europe or Asia), then wss://relay.angor.io (lost wraps older
  * than 103 days). wss://nostr.azzamo.net passed on 2026-11-22 and did not answer on 2026-12-13.
@@ -94,7 +97,7 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     maxMessageBytes: 262_144,
     publishMs: 191,
     readMs: 191,
-    notes: "still serves wraps 300 days old; past about 10 events in a row it answers OK and keeps nothing (2026-11-27)",
+    notes: "still serves wraps 300 days old; past about 10 events in a row it answers OK and keeps nothing (2026-11-27); refuses kind 30078, a watch for notifications (2026-12-13)",
   },
   {
     url: "wss://relay.ditto.pub",

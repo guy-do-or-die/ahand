@@ -1,3 +1,4 @@
+import type { NostrEvent } from "@ahand/deliver";
 import { bytesToHex, hexToBytes, isHex, type Address, type Hex } from "viem";
 
 import type { Intent } from "../wallet/send";
@@ -24,6 +25,7 @@ import type { Intent } from "../wallet/send";
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
  * | held    | a helper's gist, kept here until it is sent, and who signed the Give  | chat key       |
  * | links   | the relays' copies of short links made here, under the `vault` key     | random id      |
+ * | watches | the watch for notifications on one of my keys, as signed (notify.ts)   | the key        |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -39,8 +41,8 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
-export const DB_VERSION = 7;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links"] as const;
+export const DB_VERSION = 8;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "hidden";
@@ -160,6 +162,8 @@ export interface InboxRecord {
   routeKeys?: string[];
   words?: string;
   replyTo?: string;
+  /** The id of the gift wrap it came in, as relays know it; none on a pasted copy. */
+  wrap?: string;
   /**
    * Core's `checkGive` said yes to this Give on this device at least once. It says nothing about
    * now: Core is asked again on every visit. It only lets the page show the conversation that
@@ -385,6 +389,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("given")) db.createObjectStore("given", { keyPath: "id" });
   if (!has("held")) db.createObjectStore("held", { keyPath: "id" });
   if (!has("links")) db.createObjectStore("links", { keyPath: "id" });
+  if (!has("watches")) db.createObjectStore("watches", { keyPath: "pubkey" });
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -450,6 +455,7 @@ interface Records {
   heard: HeardRecord;
   given: GivenRecord;
   held: HeldRecord;
+  watches: NostrEvent;
 }
 type Keyed = keyof Records;
 
@@ -719,7 +725,7 @@ async function fromStored<S extends Keyed>(store: S, stored: Records[S] | undefi
 
 const fromStoredAll = <S extends Keyed>(store: S, stored: Records[S][]): Promise<Records[S][]> => Promise.all(stored.map((one) => fromStored(store, one)));
 
-/** Writes one record of a keyed store (books, hands, inbox, shaken, sends, heard, given, held), sealing what is its account's. */
+/** Writes one record of a keyed store (`Records`), sealing what is its account's. */
 export async function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
   const stored = await toStored(store, value);
   await single(store, "readwrite", (s) => s.put(stored));
@@ -771,16 +777,20 @@ export async function forHand<S extends "hands" | "inbox" | "shaken">(store: S, 
   return fromStoredAll(store, await single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>));
 }
 
-/** Writes on an inbox record that Core accepted its Give once, leaving every other field as the store holds it. */
-export async function markAccepted(id: string): Promise<void> {
+/** Writes on an inbox record that Core accepted its Give once, leaving every other field as the store holds it. True when it was not written before. */
+export async function markAccepted(id: string): Promise<boolean> {
   const tx = (await openDb()).transaction("inbox", "readwrite");
   const store = tx.objectStore("inbox");
   const read = store.get(id) as IDBRequest<InboxRecord | undefined>;
+  let first = false;
   read.onsuccess = () => {
     const record = read.result;
-    if (record && !record.accepted) store.put({ ...record, accepted: true });
+    if (!record || record.accepted) return;
+    store.put({ ...record, accepted: true });
+    first = true;
   };
   await settled(tx);
+  return first;
 }
 
 /** The other person's messages this device keeps for one conversation. */
