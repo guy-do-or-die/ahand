@@ -42,6 +42,7 @@ import type { Intent } from "../wallet/send";
  */
 
 export const DB_NAME = "ahand";
+/** A new store is a new version. An upgrade makes whichever stores are missing, so it starts from any earlier version. */
 export const DB_VERSION = 9;
 export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors"] as const;
 export type StoreName = (typeof STORES)[number];

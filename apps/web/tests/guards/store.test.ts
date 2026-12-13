@@ -14,6 +14,8 @@ import {
   forHand,
   handKey,
   heardIn,
+  keepLink,
+  linkStamps,
   loadPrefs,
   lockSeed,
   lockedIntents,
@@ -25,6 +27,7 @@ import {
   setPref,
   setRepeats,
   STORES,
+  takeLink,
   vaultKey,
 } from "../../src/store/db";
 
@@ -171,6 +174,47 @@ describe("store: the app's stores", () => {
     expect(await all("given")).toEqual([{ id: "g1", hand: { chainId: 31337, core: "0xcore", handId: "1" }, giveLink: "https://x/#g", words: "Ask for Rosa.", answerSalt: salt, at: 20 }]);
     expect(await heardIn("t")).toHaveLength(1);
   });
+
+  for (const [version, extra] of [[6, []], [7, ["links"]], [8, ["links", "watches"]]] as const) {
+    test(`a database of version ${version}${extra.length ? `, with ${extra.join(" and ")},` : ""} gains every later store when it opens, and keeps what it held`, async () => {
+      const name = fresh();
+      closeDb();
+      const held = { id: "chat:1", hand: { chainId: 31337, core: "0xcore", handId: "1" }, at: 30 };
+      const link = { id: "5a".repeat(16), iv: new Uint8Array(12), ct: new Uint8Array(32), until: 1_900_000_000, tended: 40 };
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open(name, version);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          const keyPaths: Record<string, string> = { books: "raiser", hands: "intent", inbox: "id", shaken: "id", escrow: "intent", sends: "id", heard: "id", given: "id", held: "id" };
+          for (const store of ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held"]) {
+            const made = db.createObjectStore(store, keyPaths[store] ? { keyPath: keyPaths[store] } : undefined);
+            if (store === "hands") made.createIndex("raiser", "raiser");
+            if (store === "hands" || store === "inbox" || store === "shaken") made.createIndex("hand", "hand");
+            if (store === "heard") made.createIndex("thread", "thread");
+          }
+          for (const store of extra) db.createObjectStore(store, { keyPath: store === "watches" ? "pubkey" : "id" });
+          const tx = request.transaction!;
+          tx.objectStore("held").put(held);
+          tx.objectStore("prefs").put("ru", "lang");
+          if (extra.length) tx.objectStore("links").put(link);
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      });
+      configureDb({ name });
+      const cursor = { id: "tips:31337:0xcore:1:0xplace", from: "10", to: "20", sum: "5000000" };
+      await put("cursors", cursor);
+      expect(await all("cursors")).toEqual([cursor]);
+      expect(await all("held")).toEqual([held] as never);
+      expect((await loadPrefs()).lang).toBe("ru");
+      expect(await linkStamps()).toEqual(extra.length ? [{ id: link.id, until: link.until, tended: link.tended }] : []);
+      const kept = await keepLink("[]", 1_900_000_000);
+      expect(await takeLink(kept)).toBe("[]");
+    });
+  }
 
   test("prefs keep language, lens and theme", async () => {
     fresh();
