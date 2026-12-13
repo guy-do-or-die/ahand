@@ -116,7 +116,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await expect(shaker.getByTestId("hand-card")).toContainText("Кто-то поднял руку:");
   await expect(shaker.getByTestId("hand-shake")).toContainText("Передать дальше");
   await expect(shaker.getByTestId("hand-give")).toContainText("Могу помочь");
-  await expect(shaker.getByTestId("hand-tab-only")).toContainText("Сохраните сообщение со ссылкой");
+  await expect(shaker.getByTestId("hand-tab-only")).toContainText("Ссылку мы не храним");
   await noEnglish(shaker, "the Hand view");
 
   // 3. Pass on, at 0%.

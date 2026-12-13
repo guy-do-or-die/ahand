@@ -494,7 +494,7 @@ test("the network fails as a hidden link opens: the link is kept and said so, th
   await expect(band).not.toContainText(/on its own|every few seconds/);
   // The code NETWORK is the lens's; the calm view says the sentence and what was kept.
   await expect(band).not.toContainText("NETWORK");
-  await expect(band).toContainText("Keep the message with the link");
+  await expect(band).toContainText("We don't keep the link");
   await expect(page.locator("body")).not.toContainText(/ContractFunction|HttpRequest|Error\b/);
   // Not a verdict: no refusal, and nothing that sends the person away from their link.
   await expect(page.getByTestId("hand-error")).toHaveCount(0);
