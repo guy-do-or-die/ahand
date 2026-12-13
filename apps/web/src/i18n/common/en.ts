@@ -138,7 +138,9 @@ const en = {
   "common.person.signals.up": "Counted",
   "common.person.signals.down": "Objections",
   "common.person.signals.facts": "Hands raised: {raised}. Thanked {thanked}, went back {returned}.",
-  "common.person.onlyAddress": "aHand knows a person by their address and nothing else. A name shows only when it is proved to be theirs.",
+  "common.person.onlyAddress": "aHand knows a person by their address and nothing else.",
+  "common.person.nameFrom": "The name is from {source}.",
+  "common.person.nameIndex": "As read through {index}.",
   "common.person.role.raiser": "Asked for help in the hand on this screen.",
   "common.person.role.onRoute": "On the route of the hand on this screen.",
 

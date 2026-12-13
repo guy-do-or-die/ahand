@@ -1,6 +1,8 @@
 import { raiserShakes, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
+import type { AccountName, NameSource } from "../names";
+
 /*
  * The route's people, worked out from a signed route. No React here, so screens' pure modules
  * (screens/hand/held.ts) and their tests use it too; RouteProofs draws what it returns.
@@ -11,8 +13,16 @@ export interface RouteHand {
   role: "raiser" | "shaker" | "giver";
   /** Shown short and in mono. Leave it out where no address was named: the route says "someone". */
   address?: Address;
-  /** A name the caller has proved for the address (an ENS name that resolves both ways). */
+  /**
+   * The account whose own signature covers this Shake (the SDK's `readShaker`): the one the app may
+   * say passed the Hand on. Absent where nobody signed, whatever address the Shake names: that one
+   * was written in by whoever made the Shake, and could be anyone's.
+   */
+  account?: Address;
+  /** A name people know the `account` by (names.ts), as written on screen. Never set without an account. */
   name?: string;
+  /** Where `name` is from. */
+  nameFrom?: NameSource;
   /**
    * "raiser": this Shake paid its share to, or handed the link to, the raiser's own address (the
    * SDK's `raiserShakes`). Core allows it; the route says so on the hand
@@ -35,6 +45,18 @@ export interface LeftOut {
   payee?: Address;
   /** The margin it had kept, already written for the page ("10%"); absent where it kept nothing. */
   margin?: string;
+}
+
+/** `hands` with the accounts that signed their own Shake, by the Shake's place, and the names found for them. */
+export function withPeople(hands: readonly RouteHand[], accounts: readonly (Address | undefined)[], names: ReadonlyMap<string, AccountName>): RouteHand[] {
+  let place = 0;
+  return hands.map((hand) => {
+    if (hand.role !== "shaker" || hand.dropped) return hand;
+    const account = accounts[place++];
+    if (!account) return hand;
+    const found = names.get(account.toLowerCase());
+    return { ...hand, account, ...(found ? { name: found.name, nameFrom: found.source } : {}) };
+  });
 }
 
 /**

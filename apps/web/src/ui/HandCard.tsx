@@ -294,6 +294,11 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
   // Whoever has answered stands at the giver's beat instead: the card says there what would reach them.
   const answered = viewer === "giver";
   const you = !own && !answered && claimBps !== undefined && (state === "open" || state === undefined);
+  // Whom it came through: the last Shake's signer, where one signed and has a name. A link with no
+  // Shake came straight from the raiser. Anything else says only that it arrived.
+  const nearest = shakers[shakers.length - 1];
+  const through = nearest?.account && nearest.name ? around(kit.route.through) : undefined;
+  const direct = hands.length > 0 && shakers.length === 0;
   const over = state === "expired" || closedSentence !== undefined;
   // Each fact stands once. The whole reward is said at the raiser unless the viewer's own beat
   // shows that very amount (nothing was kept on the way); the date stands at the raiser, with how
@@ -430,7 +435,33 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
               <i className="ah-route__dot" />
             </span>
             <div className="ah-route__body">
-              <p className="ah-route__you">{kit.route.you}</p>
+              <p className="ah-route__you" data-testid={TID.kit.routeYou} data-through={through ? nearest!.account : direct ? "raiser" : undefined}>
+                {through ? (
+                  <>
+                    {through[0]}
+                    {route?.onPerson ? (
+                      <button type="button" className="ah-person-link ah-route__through" data-testid={TID.kit.routeThrough} onClick={() => route.onPerson!(nearest!)}>
+                        {nearest!.name}
+                      </button>
+                    ) : (
+                      <span className="ah-route__through" data-testid={TID.kit.routeThrough}>
+                        {nearest!.name}
+                      </span>
+                    )}
+                    {through[1]}
+                    {lens ? (
+                      <>
+                        {" "}
+                        <Addr address={nearest!.account!} />
+                      </>
+                    ) : null}
+                  </>
+                ) : direct ? (
+                  kit.route.direct
+                ) : (
+                  kit.route.you
+                )}
+              </p>
               {/* What reaches the viewer if they help, on amber; the whole it is part of stands at the raiser. */}
               {plate(
                 funded ? (state === "open" ? ifHelp : words.rewardWord) : words.noReward,

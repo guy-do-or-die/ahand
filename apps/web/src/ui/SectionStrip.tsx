@@ -1,3 +1,4 @@
+import { clsx } from "../lib/clsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface StripSection {
@@ -6,6 +7,8 @@ export interface StripSection {
   label: string;
   /** What the section is set to now ("$20", "30 Jan"); a section with nothing to set has none. */
   value?: string | undefined;
+  /** The value is a name, not a figure: its dots and digits keep their own width. */
+  named?: boolean;
   /**
    * The section stands beside the others on a wide screen, in view throughout: the strip then has
    * nowhere to move to and leaves its item out there (design/sections.css, `.ah-strip__beside`).
@@ -50,7 +53,7 @@ export function SectionStrip({ label, sections, current, onMove, testId, pinned 
           <li key={section.id} className={section.beside ? "ah-strip__beside" : undefined}>
             <button type="button" className="ah-strip__item" aria-current={current === section.id ? "true" : undefined} data-section={section.id} onClick={() => move(section.id)}>
               <span className="ah-strip__label">{section.label}</span>
-              {section.value ? <span className="ah-strip__value">{section.value}</span> : null}
+              {section.value ? <span className={clsx("ah-strip__value", section.named && "ah-named")}>{section.value}</span> : null}
             </button>
           </li>
         ))}

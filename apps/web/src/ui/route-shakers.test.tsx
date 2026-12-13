@@ -93,8 +93,27 @@ describe("the receiver's card as the route", () => {
     const none = draw(false, card(route(0), { claimBps: 10_000 }));
     expect(none.match(/class="ah-route__row"/g)?.length).toBe(2);
     expect(none).toContain('data-plate="reward"');
-    expect(text(none)).toMatch(/It reached you \$40 If you help and they thank you/);
+    expect(text(none)).toMatch(/It reached you straight from the asker \$40 If you help and they thank you/);
     expect(text(none)).not.toContain("kept");
+  });
+
+  test("the reader's line names whom it came through only where the last account signed and has a name", () => {
+    const signed = (over: Partial<RouteHand>): RouteHand[] => [...route(1), { role: "shaker", ...over }];
+    const through = draw(false, card(signed({ address: fx.HOLDER_A, account: fx.HOLDER_B, name: "mila.eth", nameFrom: "ens" })));
+    expect(text(through)).toContain("It reached you through mila.eth $36");
+    expect(through).toContain(`data-through="${fx.HOLDER_B}"`);
+    expect(text(through)).not.toContain("0x");
+    // The same address written in by whoever made the Shake names nobody, and so does a signer with no name.
+    for (const over of [{ address: fx.HOLDER_A }, { account: fx.HOLDER_B }, {}]) {
+      const calm = draw(false, card(signed(over)));
+      expect(text(calm)).toContain("It reached you $36");
+      expect(calm).not.toContain("data-through");
+    }
+    // An earlier signer is not the one it came through.
+    const earlier: RouteHand[] = [{ role: "raiser", address: fx.ASKER }, { role: "shaker", account: fx.HOLDER_B, name: "mila.eth", nameFrom: "ens" }, { role: "shaker" }];
+    expect(text(draw(false, card(earlier)))).not.toContain("mila.eth");
+    // Under the lens the same sentence stands, with the account beside it.
+    expect(text(draw(true, card(signed({ account: fx.HOLDER_B, name: "mila.eth", nameFrom: "ens" }))))).toMatch(/It reached you through mila\.eth 0x/);
   });
 
   test("a pass that named the raiser's own address is said without opening anything", () => {

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { Address } from "viem";
 
+import type { NameSource } from "../names";
+
 /**
  * Which person's sheet is open over the page, if any: the viewer's own ("me": the header's
  * button) or anyone else's by address (a name pressed on a card or on the route). One store, so
@@ -10,7 +12,7 @@ import type { Address } from "viem";
 export type PersonShown =
   | { who: "me" }
   /** `role` says how this screen knows them: the raiser of the hand on screen, or someone on its route. */
-  | { who: "other"; address: Address; name?: string; role?: "raiser" | "onRoute" };
+  | { who: "other"; address: Address; name?: string; nameFrom?: NameSource; role?: "raiser" | "onRoute" };
 
 let shown: PersonShown | undefined;
 const listeners = new Set<() => void>();
@@ -24,7 +26,7 @@ export function showMe(): void {
   set({ who: "me" });
 }
 
-export function showPerson(address: Address, about: { name?: string; role?: "raiser" | "onRoute" } = {}): void {
+export function showPerson(address: Address, about: { name?: string; nameFrom?: NameSource; role?: "raiser" | "onRoute" } = {}): void {
   set({ who: "other", address, ...about });
 }
 

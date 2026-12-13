@@ -49,6 +49,7 @@ export const TID = {
     myHands: "shell-my-hands", // the header's link to this device's hands, with no account connected and a hand passed on from here
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",
+    personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames
     personLogIn: "shell-person-log-in",
     personLogOut: "shell-person-log-out",
     personPasskey: "shell-person-passkey", // an account whose wallet Privy keeps; data-value: its passkeys
@@ -358,6 +359,7 @@ export const TID = {
     copy: "shake-copy",
     qr: "shake-qr",
     qrTooLong: "shake-qr-too-long",
+    name: "shake-name", // a pass under one's own name or not; data-value: own | none
     readBack: "shake-read-back",
     error: "shake-error",
   },
@@ -530,6 +532,7 @@ export const TID = {
     payee: "twist-payee",
     key: "twist-key",
     signer: "twist-signer",
+    account: "twist-account", // the account that signed the pass; data-value: its address
     givehash: "twist-givehash",
     match: "twist-match",
     hand: "twist-hand",
@@ -604,6 +607,8 @@ export const TID = {
     routeFar: "kit-route-far", // after the date: how far off it is by the chain's clock
     handClock: "kit-hand-clock", // under the lens: the block the card was read at and its time
     routeShake: "kit-route-shake", // one Shake, once the line is open; data-index: its place among the Shakes
+    routeYou: "kit-route-you", // the reader's own line; data-through: the account it came through, "raiser" straight from them
+    routeThrough: "kit-route-through", // the name in that line; it opens the person
     routePerson: "kit-route-person", // a Shake's name where its address is known: it opens that person
     handAmountFlag: "kit-hand-amount-flag",
     handHiddenChars: "kit-hand-hidden-chars",

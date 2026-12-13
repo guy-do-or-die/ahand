@@ -1,4 +1,4 @@
-import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openLink, packAttachments, shake, peekLink, seenIn, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type Statement } from "@ahand/sdk";
+import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openLink, packAttachments, shake, peekLink, seenIn, shakeAs, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type ShakerSigner, type Statement } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { BaseError, ContractFunctionRevertedError, isAddressEqual, zeroAddress, type Address } from "viem";
 
@@ -169,6 +169,9 @@ export function failureOf(error: unknown, { held = true }: { held?: boolean } = 
   if (error instanceof Error && error.name === "ShortNotFound") {
     return { id: "hand.short.lost", code: "LINK · SHORT-LOST", label: { id: "hand.code.link.short-lost" } };
   }
+  if (error instanceof ShakeNotConfirmed) {
+    return { id: error.refused ? "shake.error.refused" : "shake.error.unconfirmed", code: "ACCOUNT · NOT-CONFIRMED", label: { id: "hand.code.unconfirmed" } };
+  }
   if (error instanceof UntrustedCore) {
     const values = { chain: String(error.chainId), core: error.core };
     return { id: messageIdOf(error), code: `UNTRUSTED · CHAIN ${values.chain} · CORE ${values.core}`, label: { id: "hand.code.untrusted", values } };
@@ -333,9 +336,18 @@ export interface Made {
   readBack: ReadBack;
 }
 
+/** The account asked to stand behind a Shake did not confirm it: no link was made. */
+export class ShakeNotConfirmed extends Error {
+  override readonly name = "ShakeNotConfirmed";
+  constructor(readonly refused: boolean) {
+    super(refused ? "the account refused to confirm the pass" : "the account gave no confirmation of the pass");
+  }
+}
+
 /**
  * Passes the opened link on: a new Shake signed by the link key, in
- * this page, with no account. The address keeps the shape it came in, with its public part as it
+ * this page, with no account, or with `account` standing behind it (the SDK's `shakeAs`): then
+ * whoever the link reaches next can check that this account passed it on. The address keeps the shape it came in, with its public part as it
  * came: who can see the words is the raiser's choice, not a shaker's. The written address is then
  * opened again from its own bytes, against the same Hand, and what it says is returned: the
  * screen shows that, not what was asked for.
@@ -345,6 +357,7 @@ export async function makeShake(
   terms: { marginBps: number; payee?: Address },
   site: string,
   options: LinkOptions,
+  account?: ShakerSigner,
 ): Promise<Made> {
   const { marginBps, payee } = terms;
   if (!Number.isInteger(marginBps) || marginBps < 0) throw new RangeError("a share is a whole number of basis points");
@@ -357,7 +370,8 @@ export async function makeShake(
   const carry = carryFor(opened, shape);
   const publicPart = carry.publicPart && packAttachments(carry.publicPart);
   const shakeTerms = { payee: payee ?? zeroAddress, nextClaimBps: claim - marginBps };
-  const { link } = await shake(opened, shakeTerms, { ...options, ...(publicPart ? { publicPart } : {}) }, carry.linkPart);
+  const linkOptions = { ...options, ...(publicPart ? { publicPart } : {}) };
+  const { link } = account ? await shakeAs(opened, shakeTerms, account, linkOptions, carry.linkPart) : await shake(opened, shakeTerms, linkOptions, carry.linkPart);
   const address = toAddress({ site, link, shape, ...(carry.publicPart ? { publicPart: carry.publicPart } : {}) }, options);
 
   // Read back from what was written, with no network: the Hand is the one just proven.

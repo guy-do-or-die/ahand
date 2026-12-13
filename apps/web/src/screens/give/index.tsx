@@ -37,7 +37,6 @@ import {
   ActButton,
   type HandDescription,
   type PayeeChoice,
-  routeHandsOf,
   useLens,
   useWords,
   Title as ScreenTitle,
@@ -51,7 +50,7 @@ import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./del
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
-import { isListed, useDecimals } from "../hand/useHeld";
+import { isListed, useDecimals, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
 import { AnswerThread } from "./Thread";
@@ -205,6 +204,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const noReward = view !== undefined && reward === 0n;
   const claim = claimAmount(reward, claimBps);
 
+  const people = useRouteHands(opened);
   const wallet = useWallet();
   const typed = useTypedSigner();
   const [text, setText] = useState("");
@@ -347,7 +347,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       expiry={view.expiry}
       {...(view.closedAt ? { closedAt: view.closedAt } : {})}
       claimBps={claimBps}
-      route={{ hands: routeHandsOf(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+      route={{ hands: people, shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={opened.hand.raiser}
       handId={handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -378,7 +378,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           claimBps={claimBps}
           viewer="giver"
           giverNote={note}
-          route={{ hands: [...routeHandsOf(opened), { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+          route={{ hands: [...people, { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
           raiser={opened.hand.raiser}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}

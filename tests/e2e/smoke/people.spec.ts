@@ -1,0 +1,115 @@
+/**
+ * Whom a Hand came through, in a real browser: an account with a name passes a Hand on under it,
+ * the next reader sees that name in their own line and everyone who signed in the opened route,
+ * and whoever passes anonymously is "someone". Names come from the stand's stand-in for the index
+ * (infra/stand/stand.ts STAND_NAMES): account 5 is mila, account 8 is ravi.
+ *
+ *   STAND_SLOT=2 bunx playwright test tests/e2e/smoke/people.spec.ts
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+import { account, pickDevAccount } from "../lib/accounts";
+import { quietDevServer, type SeedRun } from "../lib/feat-hand/helpers";
+import { lensOn } from "../lib/lens";
+import { readStand, seed } from "../lib/stand";
+import { linkIn } from "../lib/ways";
+
+test.describe.configure({ mode: "serial" });
+
+const stand = readStand();
+const MILA = account(5).address;
+let run: SeedRun;
+
+test.beforeAll(() => {
+  run = seed<SeedRun>();
+});
+
+const address = (name: string) => run.fixtures[name]!.address as string;
+
+async function reader(browser: Browser, at: string, locale = "en-US"): Promise<{ page: Page; asked: string[] }> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale });
+  await quietDevServer(context, stand.site!);
+  const page = await context.newPage();
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/ns/batch/")) asked.push(decodeURIComponent(request.url()));
+  });
+  await page.goto(at);
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+  return { page, asked };
+}
+
+const you = (page: Page) => page.getByTestId("kit-route-you");
+
+test("a Hand straight from the asker says so, and asks nobody for names", async ({ browser }) => {
+  const { page, asked } = await reader(browser, address("unlisted"));
+  await expect(you(page)).toHaveText("It reached you straight from the asker");
+  expect(asked).toEqual([]);
+  await page.context().close();
+});
+
+test("passes nobody signed stay someone's, though one names an address", async ({ browser }) => {
+  const { page, asked } = await reader(browser, address("twoShakes"));
+  await expect(page.getByTestId("kit-route-fold")).toHaveText("2 people passed it on");
+  await expect(you(page)).toHaveText("It reached you");
+  expect(asked).toEqual([]);
+  await page.context().close();
+});
+
+test("signed passes: the last one's name in the reader's line, everyone's in the opened route, their person says where the name is from", async ({ browser }) => {
+  const { page, asked } = await reader(browser, address("signed"));
+  await expect(you(page)).toHaveText("It reached you through mila.eth");
+  await page.getByTestId("kit-route-fold").click();
+  const passes = page.getByTestId("kit-route-shake");
+  await expect(passes).toHaveText(["ravi.ethkept $2", "someone", "mila.ethkept $2"]);
+  expect(asked).toHaveLength(1);
+
+  await page.getByTestId("kit-route-through").click();
+  const sheet = page.getByTestId("shell-person");
+  await expect(sheet).toContainText("mila.eth");
+  await expect(sheet.getByTestId("shell-person-address")).toContainText(MILA.slice(0, 6));
+  await expect(sheet.getByTestId("shell-person-name-from")).toHaveText("The name is from ENS.");
+  await page.keyboard.press("Escape");
+
+  const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+  expect(found.violations.map((violation) => violation.id)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  // The lens leaves the sentence and adds the account beside it and in the Shake's own record.
+  await lensOn(page);
+  await expect(you(page)).toContainText("It reached you through mila.eth");
+  await expect(you(page).locator("[data-address], .ah-meta--exact").first()).toContainText("0x9965");
+  await passes.last().getByTestId("twist-flip-front").click();
+  await expect(passes.last().getByTestId("twist-account")).toHaveAttribute("data-value", MILA);
+  await page.context().close();
+});
+
+test("an account with a name passes a Hand on under it or anonymously, and the next reader sees just that", async ({ browser }) => {
+  for (const anonymous of [false, true]) {
+    const { page } = await reader(browser, address("unlisted"));
+    await page.getByTestId("hand-shake").click();
+    await pickDevAccount(page, 5);
+    const choice = page.getByTestId("shake-name");
+    await expect(choice).toHaveText(["mila.eth", "Anonymously"]);
+    await expect(choice.first()).toHaveAttribute("aria-checked", "true");
+    if (anonymous) await choice.last().click();
+    await page.getByTestId("shake-swipe").click();
+    const link = await linkIn(page.getByTestId("shake-copy").getByTestId("short-row"));
+    const next = await reader(browser, link, "ru-RU");
+    await expect(you(next.page)).toHaveText(anonymous ? "Дошло до вас" : "Дошло до вас через mila.eth");
+    expect(next.asked).toHaveLength(anonymous ? 0 : 1);
+    await next.page.context().close();
+    await page.context().close();
+  }
+});
+
+test("on a hidden Hand nobody is asked for names: not for the one passing, not for the route", async ({ browser }) => {
+  const { page, asked } = await reader(browser, address("hidden"));
+  await page.getByTestId("hand-shake").click();
+  await pickDevAccount(page, 5);
+  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
+  await expect(page.getByTestId("shake-name")).toHaveCount(0);
+  expect(asked).toEqual([]);
+  await page.context().close();
+});

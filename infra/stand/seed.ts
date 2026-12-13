@@ -72,6 +72,7 @@ import {
   openAddress,
   packAttachments,
   shake,
+  shakeAs,
   raiseCall,
   readDescription,
   readHand,
@@ -127,6 +128,8 @@ export const ROLE = {
   /** The second shaker. */
   shakerB: 3,
   giver: 4,
+  /** Has a Farcaster and an ENS name on a stand (stand.ts STAND_NAMES); signs its Shake in the `signed` fixture. */
+  named: 5,
   /** Owns the KeyAccount that is not deployed yet (ERC-6492). */
   undeployedOwner: 6,
   /**
@@ -524,9 +527,10 @@ export class World {
 
   /**
    * Passes a live link on, keeping `marginBps` for `payee` (nothing and no payee at 0), in the same
-   * shape or one that hides more; then reads the payee and share back from the written link.
+   * shape or one that hides more; then reads the payee and share back from the written link. With
+   * `as`, that test account signs the Shake as its own (the SDK's `shakeAs`).
    */
-  async shake(address: string, terms: { payee?: Address; marginBps: number; shape?: AddressShape }): Promise<Shaken> {
+  async shake(address: string, terms: { payee?: Address; marginBps: number; shape?: AddressShape; as?: number }): Promise<Shaken> {
     const opened = await this.open(address);
     const shape = terms.shape ?? opened.seen.shape;
     const carry = carryFor(opened, shape);
@@ -534,7 +538,11 @@ export class World {
     const payee = terms.marginBps > 0 ? terms.payee : zeroAddress;
     if (!payee) throw new Error("a pass that keeps a share names its payee");
     const nextClaimBps = opened.end.claimBps - terms.marginBps;
-    const { link, seed } = await shake(opened, { payee, nextClaimBps }, { ...this.options, publicPart }, carry.linkPart);
+    const options = { ...this.options, publicPart };
+    const { link, seed } =
+      terms.as === undefined
+        ? await shake(opened, { payee, nextClaimBps }, options, carry.linkPart)
+        : await shakeAs(opened, { payee, nextClaimBps }, this.account(terms.as), options, carry.linkPart);
     const next = toAddress({ site: this.site, link, shape, publicPart: carry.publicPart }, this.options);
     const reread = await this.open(next);
     const last = reread.signedShakes.at(-1)!.shake;
@@ -719,6 +727,7 @@ export const FIXTURE_NAMES = [
   "noReward",
   "expired",
   "blocked",
+  "signed",
 ] as const;
 export type FixtureName = (typeof FIXTURE_NAMES)[number];
 
@@ -738,6 +747,7 @@ const TEXTS: Record<FixtureName, { title: string; content: string }> = {
   undeployed: { title: "Who can read a short contract review for me?", content: "Ten pages; I need a second opinion on two clauses." },
   noReward: { title: "Who wants to play doubles on Thursday evening?", content: "Tennis, intermediate level, the courts by the river." },
   expired: { title: "Who can lend me a tent for one weekend?", content: "For two people, back on Monday." },
+  signed: { title: "Who can teach me to bake sourdough?", content: "One morning, at your place or mine. I bring the flour." },
   blocked: { title: "Who can find me a used cargo bike?", content: "Two-wheeled, for a child seat, in good shape." },
 };
 
@@ -950,6 +960,17 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     };
   }
 
+  if (want("signed")) {
+    // Three Shakes, each signed by the account that made it: one has an ENS name, one none, and the
+    // last a Farcaster and an ENS name (stand.ts STAND_NAMES).
+    const raised = await raise("signed", { mode: "unlisted", reward: USD(40) });
+    const [ravi, nobody, mila] = [ROLE.loopBlockedPayee, 9, ROLE.named];
+    const first = await world.shake(raised.address, { payee: world.address(ravi), marginBps: 500, as: ravi });
+    const second = await world.shake(first.address, { marginBps: 0, as: nobody });
+    const third = await world.shake(second.address, { payee: world.address(mila), marginBps: 500, as: mila });
+    out.signed = { ...handJson(raised), address: third.address, shakes: 3, accounts: [ravi, nobody, mila].map((index) => world.address(index)), claimBps: third.opened.end.claimBps };
+  }
+
   // Every state is read from the chain at the end, by its clock.
   const end = await world.now();
   for (const [name, fixture] of Object.entries(out)) {
@@ -996,6 +1017,7 @@ const EXPECTED_STATE: Record<FixtureName, HandState> = {
   noReward: "open",
   expired: "expired",
   blocked: "thanked",
+  signed: "open",
 };
 
 /** Every address of the run opens through the SDK and says what it should, before anything is printed. */

@@ -367,3 +367,9 @@ html:has(.ah-strip) {
     transition: none;
   }
 }
+
+/* A name among figures (a chip, the strip): tabular figures would set its dot as wide as a digit. */
+.ah-chip.ah-named,
+.ah-strip__value.ah-named {
+  font-variant-numeric: normal;
+}

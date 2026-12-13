@@ -13,16 +13,17 @@ import {
   packAttachments,
   peekLink,
   readDescription,
+  readShakers,
   toAddress,
   toText,
   type AddressShape,
   type Hand,
 } from "@ahand/sdk";
 import { ContractFunctionExecutionError, ContractFunctionRevertedError, HttpRequestError, TimeoutError, createPublicClient, custom, parseAbi, zeroAddress, type Address } from "viem";
-import { privateKeyToAddress } from "viem/accounts";
+import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import en from "./en";
-import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, readBackOf, retryWhileVisible, routeHands, shareOf } from "./held";
+import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, readBackOf, retryWhileVisible, routeHands, shareOf, ShakeNotConfirmed } from "./held";
 import ru from "./ru";
 
 /**
@@ -400,6 +401,27 @@ describe("the share and the pass", () => {
     expect(pass.readBack).toEqual({ payee: PAYEE, marginBps: 0, nextClaimBps: 10_000, shakes: 1 });
     const next = await openHeld(split(pass.address), hand.getHand, OPTIONS);
     expect(readBackOf(next)).toEqual({ payee: PAYEE, marginBps: 0, nextClaimBps: 10_000, shakes: 1 });
+  });
+
+  test("a pass an account stands behind is proved to be its own, in every shape, and one it refuses makes no link", async () => {
+    const account = privateKeyToAccount("0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356");
+    for (const mode of ["public", "unlisted", "hidden"] as const) {
+      const hand = await made(mode);
+      const opened = await openHeld(split(hand.address), hand.getHand, OPTIONS);
+      const pass = await makeShake(opened, { marginBps: 100, payee: PAYEE }, SITE, OPTIONS, account);
+      for (const address of [pass.address, pass.qr]) {
+        const next = await openHeld(split(address), hand.getHand, OPTIONS);
+        expect(await readShakers(next), mode).toEqual([{ status: "proved", account: account.address, by: "key" }]);
+        expect(readDescription(next).status).toBe("attached");
+      }
+      // Passed on once more by nobody in particular, the first account's own word travels on.
+      const further = await makeShake(await openHeld(split(pass.address), hand.getHand, OPTIONS), { marginBps: 0 }, SITE, OPTIONS);
+      const last = await openHeld(split(further.address), hand.getHand, OPTIONS);
+      expect((await readShakers(last)).map((reading) => reading.status)).toEqual(["proved", "none"]);
+      const refusing = { address: account.address, signTypedData: () => Promise.reject(new ShakeNotConfirmed(true)) };
+      const refused = await makeShake(opened, { marginBps: 0 }, SITE, OPTIONS, refusing).catch((error: unknown) => failureOf(error));
+      expect(refused).toMatchObject({ id: "shake.error.refused" });
+    }
   });
 
   test("a hidden link stays hidden, never below the minimum, never a share with nowhere to land", async () => {

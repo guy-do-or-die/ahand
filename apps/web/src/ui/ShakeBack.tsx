@@ -14,6 +14,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { zeroAddress, type Address, type PublicClient } from "viem";
 
 import { clientOf } from "../chain/hooks";
+import { NAME_SOURCE, type NameSource } from "../names";
 import { Addr, hexGroups } from "./Addr";
 import type { SignedRoute } from "./RouteProofs";
 import { CoreText, refusalSentence, useTicks, useTwistWords, type TwistWords } from "./Flip";
@@ -35,9 +36,13 @@ export interface ShakeBackProps {
   route: SignedRoute;
   /** The Shake's position on the route, from 0. */
   position: number;
+  /** The account that signed this very Shake (checked when the link opened), and the name it is known by. */
+  account?: Address | undefined;
+  name?: string | undefined;
+  nameFrom?: NameSource | undefined;
 }
 
-export function ShakeBack({ route, position }: ShakeBackProps) {
+export function ShakeBack({ route, position, account, name, nameFrom }: ShakeBackProps) {
   const words = useTwistWords();
   const lang = useLang();
   const { shake } = route.signedShakes[position]!;
@@ -67,6 +72,17 @@ export function ShakeBack({ route, position }: ShakeBackProps) {
         <Fact label={words.payee} testId={TID.twist.payee} value={shake.payee}>
           {shake.payee === zeroAddress ? words.noPayee : <Exact>{shake.payee}</Exact>}
         </Fact>
+        {account ? (
+          <Fact label={words.confirmedBy} testId={TID.twist.account} value={account}>
+            <Exact>{account}</Exact>
+            {name && nameFrom ? (
+              <>
+                {" "}
+                {name} · {NAME_SOURCE[nameFrom]}
+              </>
+            ) : null}
+          </Fact>
+        ) : null}
         <Fact label={words.heldBy} testId={TID.twist.key} value={heldBy}>
           <Exact>{heldBy}</Exact>
         </Fact>

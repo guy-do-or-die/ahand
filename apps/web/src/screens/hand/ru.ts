@@ -72,6 +72,7 @@ const ru: Record<keyof typeof en, string> = {
   "hand.checkLink": "Разобрать ссылку подробно",
 
   "hand.code.network": "СЕТЬ",
+  "hand.code.unconfirmed": "АККАУНТ · НЕ ПОДТВЕРДИЛ",
   "hand.code.error": "ОШИБКА",
   "hand.code.untrusted": "НЕ ДОВЕРЕНО · СЕТЬ {chain} · CORE {core}",
   "hand.code.noCanonical": "НЕТ ГЛАВНОГО КОНТРАКТА",

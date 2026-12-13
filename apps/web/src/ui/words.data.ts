@@ -72,9 +72,14 @@ const EN = {
     reward: (amount: string) => `Reward ${amount}`,
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
     margin: (amount: string, _n: number) => `kept ${amount}`,
+    /** What one Shake kept, beside who made it: no verb that would give a name a gender. */
+    share: (amount: string) => `kept ${amount}`,
     flagged: "A pass here named",
     /** The viewer's own beat: the hand has come to them. */
     you: "It reached you",
+    /** The same beat when the last Shake was signed by an account with a name, and when nobody passed it on. */
+    through: (name: string) => `It reached you through ${name}`,
+    direct: "It reached you straight from the asker",
     /** The beat of whoever answered, on a Hand that has an answer. */
     answered: "Someone answered",
     /** The giver's own beat on their screens, and what stands beside the amount there. */
@@ -310,8 +315,11 @@ const RU: Words = {
       return form === "one" ? `${n} человек передал дальше` : form === "few" ? `${n} человека передали дальше` : `${n} человек передали дальше`;
     },
     margin: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
+    share: (amount: string) => `себе ${amount}`,
     flagged: "Одна из передач назвала",
     you: "Дошло до вас",
+    through: (name: string) => `Дошло до вас через ${name}`,
+    direct: "Дошло до вас прямо от автора",
     answered: "Кто-то ответил",
     yourAnswer: "Ваш ответ",
     ifThanked: "если вас поблагодарят",

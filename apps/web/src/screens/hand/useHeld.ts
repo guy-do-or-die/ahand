@@ -1,4 +1,5 @@
 import {
+  askSigner,
   checkGiveOnChain,
   fromText,
   getHandFor,
@@ -6,6 +7,7 @@ import {
   isErc6492,
   peekLink,
   readDescription,
+  readShaker,
   unwrapErc6492,
   type AccountSetup,
   type CoreRefusal,
@@ -13,16 +15,19 @@ import {
   type LinkOptions,
   type OpenedAddress,
 } from "@ahand/sdk";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CLIENTS, clientOf, useBlockRead, watcherOf } from "../../chain";
 import { config } from "../../config";
 import { LINK_OPTIONS } from "../../chain/paths";
+import { useNames } from "../../names";
 import { navigate } from "../../router";
 import { openShort, shortHeld } from "../../short";
 import { openedLink, remember } from "../../store/memory";
 import { handDescriptionOf, type HandDescription } from "../../ui";
+import { routeHandsOf, withPeople, type RouteHand } from "../../ui/route-hands";
+import { seenAs } from "../shake/seen";
 import { failureOf, openHeld, type Failure, type Held, type Trusts } from "./held";
 
 /**
@@ -190,6 +195,39 @@ export function setupOf(giverSig: `0x${string}`): AccountSetup | undefined {
   const wrapped = unwrapErc6492(giverSig);
   return wrapped ? { forwarder: config.forwarder, factory: wrapped.factory, factoryData: wrapped.factoryData } : undefined;
 }
+
+/**
+ * The hands of an opened link's route with the people on it: each account that signed its own
+ * Shake, and the name it is known by. An account's key proves its Shake here with no network; a
+ * contract's is asked of its code, and one that cannot be asked now stays "someone". Names are read
+ * only for those accounts, and none on a hidden Hand, where nobody outside is told which route is
+ * being read (names.ts).
+ */
+export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
+  const [signed, setSigned] = useState<{ of: OpenedAddress; accounts: (Address | undefined)[] }>();
+  useEffect(() => {
+    if (!opened || opened.signedShakes.length === 0) return;
+    let live = true;
+    const ask = askSigner(clientOf(opened.head.chainId));
+    void Promise.all(
+      opened.signedShakes.map((_, position) =>
+        readShaker(opened.domain, opened.hand, opened.signedShakes, position, opened, ask).then(
+          (reading) => (reading.status === "proved" ? reading.account : undefined),
+          () => undefined,
+        ),
+      ),
+    ).then((accounts) => live && setSigned({ of: opened, accounts }));
+    return () => {
+      live = false;
+    };
+  }, [opened]);
+  const accounts = opened && signed?.of === opened ? signed.accounts : NOBODY;
+  const asked = useMemo(() => (opened && seenAs(opened) !== "hidden" ? accounts.filter((account): account is Address => account !== undefined) : []), [opened, accounts]);
+  const names = useNames(asked);
+  return opened ? withPeople(routeHandsOf(opened), accounts, names) : [];
+}
+
+const NOBODY: (Address | undefined)[] = [];
 
 export type GiveCheck = { status: "none" | "checking" | "ok" | "unknown" } | { status: "refused"; refusal: CoreRefusal };
 

@@ -4,6 +4,8 @@ export interface ChipOption {
   key: string;
   /** Written out by the caller (money and dates through Intl). */
   label: string;
+  /** The label is a name, not a figure: its dots and digits keep their own width. */
+  named?: boolean;
   /** The dashed "your call" chip. */
   dashed?: boolean;
   /** A choice that cannot be made now; `title` says why to a pointer. */
@@ -80,7 +82,7 @@ export function ChipRow({ label, options, selectedKey, onSelect, onPress, deskto
               onSelect(next.key);
               event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
             }}
-            className={clsx("ah-chip", desktop && "ah-chip--desktop", quiet && "ah-chip--quiet", selected && "ah-chip--selected", option.dashed && !selected && "ah-chip--dashed")}
+            className={clsx("ah-chip", desktop && "ah-chip--desktop", quiet && "ah-chip--quiet", selected && "ah-chip--selected", option.dashed && !selected && "ah-chip--dashed", option.named && "ah-named")}
           >
             {option.label}
           </button>

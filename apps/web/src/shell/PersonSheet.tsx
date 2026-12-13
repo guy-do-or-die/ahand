@@ -5,11 +5,12 @@ import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
 import { config, TESTNET } from "../config";
 import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
+import { NAME_SOURCE, type NameSource } from "../names";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { handsFor, useMyHands, useShaken } from "../screens/my/hooks";
 import { TID } from "../testids";
-import { CopyRow, LogIn, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
+import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
@@ -46,7 +47,7 @@ export default function PersonSheet({ shown }: { shown: PersonShown }) {
   return (
     <Sheet label={t(me ? "common.person.sheet.me" : "common.person.sheet.other")} onClose={close}>
       <div className="ah-person" data-testid={TID.shell.person} data-who={me ? "me" : "other"}>
-        {me ? <Me address={own} /> : shown.who === "other" ? <Other address={shown.address} name={shown.name} role={shown.role} /> : null}
+        {me ? <Me address={own} /> : shown.who === "other" ? <Other address={shown.address} name={shown.name} nameFrom={shown.nameFrom} role={shown.role} /> : null}
       </div>
     </Sheet>
   );
@@ -240,10 +241,10 @@ function Settings() {
 
 /**
  * Anyone but the viewer. The site knows a person by their address and by nothing else, and says
- * so; a name stands only when the caller proved it (ENS both ways). The address is
+ * so; a name is one the account already has elsewhere, and the sheet says where. The address is
  * what this sheet is about, so it stands whole in both views, with the chain's own page for it.
  */
-function Other({ address, name, role }: { address: Address; name?: string | undefined; role?: "raiser" | "onRoute" | undefined }) {
+function Other({ address, name, nameFrom, role }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: "raiser" | "onRoute" | undefined }) {
   return (
     <>
       <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />
@@ -253,6 +254,12 @@ function Other({ address, name, role }: { address: Address; name?: string | unde
         </div>
         <OnExplorer address={address} />
         <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
+        {name && nameFrom ? (
+          <p className="ah-label m-0" data-testid={TID.shell.personNameFrom} data-value={nameFrom}>
+            {t("common.person.nameFrom", { source: NAME_SOURCE[nameFrom] })}
+            {config.names ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
+          </p>
+        ) : null}
       </Section>
       <Signals address={address} facts />
     </>

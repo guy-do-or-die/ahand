@@ -157,7 +157,7 @@ export function RouteBack({ route, hand, place }: { route: SignedRoute; hand: Ro
   return (
     <>
       {hand.flag === "raiser" ? <p className="ah-back__flag">{words.routeProofs.raiserOwnWhy}</p> : null}
-      {hand.role === "raiser" ? <TermsBack route={route} /> : hand.role === "giver" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} />}
+      {hand.role === "raiser" ? <TermsBack route={route} /> : hand.role === "giver" ? <GiveBack route={route} /> : <ShakeBack route={route} position={place - 1} account={hand.account} name={hand.name} nameFrom={hand.nameFrom} />}
     </>
   );
 }

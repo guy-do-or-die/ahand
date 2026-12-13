@@ -1,22 +1,24 @@
-import { marginOf, shakesLeft, readDescription, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, shakesLeft, readDescription, type OpenedAddress, type ShakerSigner } from "@ahand/sdk";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import type { Address, TypedDataDefinition } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
+import { useNames } from "../../names";
 import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
-import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, routeHandsOf, shortAddress, useWords, type Picked, Title, ActButton } from "../../ui";
+import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
-import { ConnectSheet, LinkAgain, useWallet } from "../../wallet";
+import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
 import { useShort } from "../../short-view";
 import { useKept } from "../../tab-kept";
-import { failureOf, marginMax, makeShake, shareOf, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
+import { failureOf, marginMax, makeShake, shareOf, ShakeNotConfirmed, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
 import { Unreachable } from "../hand/Unreachable";
-import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread } from "../hand/useHeld";
+import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, useRouteHands } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
 import { seenAs } from "./seen";
 import { handKey, put, type Mode } from "../../store/db";
@@ -25,9 +27,11 @@ import { handKey, put, type Mode } from "../../store/db";
  * Pass it on. The link this tab holds is opened again and passed on in this page:
  * the link key signs the next step, so no account is asked for. The screen stands in the
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the raiser's
- * minimum for the giver leaves; and "Who gets the thanks?" (the kit's PayeePicker): who this Shake
+ * minimum for the giver leaves; "Who gets the thanks?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
- * nobody, and that is how it starts; a share needs someone. Who can see the words is the raiser's
+ * nobody, and that is how it starts; a share needs someone. An account that people know by a name
+ * (names.ts) is also asked whether the pass goes under it: the account then signs this very Shake,
+ * and everyone further down reads the name. Anyone else passes on as "someone" and is asked nothing. Who can see the words is the raiser's
  * choice, not a shaker's: the new address keeps the shape it came in. The Hand and the one
  * action stand beside the sections. What the screen then says about the new link is read back
  * from the written link itself.
@@ -134,6 +138,12 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   // "Your call": the share is set on the slider, not by a ready chip.
   const [own, setOwn] = useState(false);
   const [picked, setPicked] = useState<Picked>();
+  const people = useRouteHands(opened);
+  // The viewer's own name, asked for only where the next reader would see it: not on a hidden Hand.
+  const me = useMemo(() => (wallet.address && seenAs(opened) !== "hidden" ? [wallet.address] : []), [wallet.address, opened]);
+  const name = useNames(me).get(wallet.address?.toLowerCase() ?? "")?.name;
+  const [anonymous, setAnonymous] = useState(false);
+  const typed = useTypedSigner();
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
   // The link that was made stands on its history entry: Back to this screen finds it, not the form again.
@@ -163,11 +173,23 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   else if (state === undefined) stop = t("shake.waiting");
   else if (left === 0) stop = t("shake.cannot");
 
+  /** The account in, asked once to confirm the Shake it stands behind. */
+  function signerOf(address: Address): ShakerSigner {
+    return {
+      address,
+      async signTypedData(asked) {
+        const answer = await typed.sign(asked as unknown as TypedDataDefinition);
+        if (!answer.ok) throw new ShakeNotConfirmed(answer.reason === "rejected");
+        return answer.signature;
+      },
+    };
+  }
+
   async function make() {
     setFailure(undefined);
     setMaking(true);
     try {
-      const pass = await makeShake(opened, { marginBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS);
+      const pass = await makeShake(opened, { marginBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS, name && !anonymous && wallet.address ? signerOf(wallet.address) : undefined);
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -194,7 +216,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       expiry={view.expiry}
       {...(closed ? { closedAt: view.closedAt } : {})}
       claimBps={claim}
-      route={{ hands: routeHandsOf(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
+      route={{ hands: people, shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={view.raiser}
       handId={view.handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
@@ -267,6 +289,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           <p className="ah-label m-0" role="status">
             {t("shake.making")}
           </p>
+          {ownWindow(wallet) && typed.asking ? <WindowWhy>{t("shake.name.window")}</WindowWhy> : null}
         </Busy>
       ) : null}
       <section>
@@ -285,6 +308,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         sections={[
           { id: "shake-margin", label: t("shake.slider"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
           { id: "shake-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
+          ...(name ? [{ id: "shake-name", label: t("shake.name.nav"), value: anonymous ? t("shake.name.none") : name, named: true }] : []),
           { id: "shake-hand", label: t("shake.nav.hand"), beside: true },
         ]}
         side={side}
@@ -355,6 +379,25 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
             />
           </div>
         </Section>
+
+        {/* 3. Only for an account with a name: whether those further down the link read it. */}
+        {name ? (
+          <Section id="shake-name" label={t("shake.name.title")}>
+            <ChipRow
+              label={t("shake.name.title")}
+              testId={TID.shake.name}
+              options={[
+                { key: "own", label: name, named: true },
+                { key: "none", label: t("shake.name.none") },
+              ]}
+              selectedKey={anonymous ? "none" : "own"}
+              onSelect={(key) => setAnonymous(key === "none")}
+            />
+            <p className="ah-label m-0" aria-live="polite">
+              {t(anonymous ? "shake.name.hidden" : "shake.name.shown")}
+            </p>
+          </Section>
+        ) : null}
       </Sectioned>
 
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} onConnected={() => setConnecting(false)} /> : null}

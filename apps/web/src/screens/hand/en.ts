@@ -75,6 +75,7 @@ const en = {
 
   // The labels the app writes over an error, in mono. Core's own names stay as written.
   "hand.code.network": "NETWORK",
+  "hand.code.unconfirmed": "ACCOUNT · NOT CONFIRMED",
   "hand.code.error": "ERROR",
   "hand.code.untrusted": "UNTRUSTED · CHAIN {chain} · CORE {core}",
   "hand.code.noCanonical": "NO MAIN CONTRACT",

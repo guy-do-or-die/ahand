@@ -235,6 +235,7 @@ export function cards(s: Seeded): Card[] {
     hand("hidden", "open, hidden link", "открыта, скрытая ссылка"),
     hand("lost", "a lost-and-found tag", "бирка «потеряно-найдено»"),
     hand("twoShakes", "shaken twice, with margins", "передана дважды, с долями"),
+    hand("signed", "shaken by people with names", "передана людьми с именами"),
     hand("noReward", "no reward", "без награды"),
     hand("give", "an answer's link", "ссылка ответа", "giveAddress"),
     hand("undeployed", "an answer from an account not set up yet", "ответ от неразвёрнутого аккаунта", "giveAddress"),

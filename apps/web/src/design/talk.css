@@ -771,6 +771,28 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-route__who::first-letter {
   text-transform: uppercase;
 }
+/* A name from outside is read as it is written elsewhere, letter for letter, and never grows a
+   capital; a long one breaks rather than push the card wider. */
+.ah-route__through,
+.ah-route__who--name {
+  overflow-wrap: anywhere;
+}
+.ah-route__who--name::first-letter {
+  text-transform: none;
+}
+button.ah-route__through {
+  position: relative;
+}
+button.ah-route__through::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.ah-route__through:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--r-chip);
+}
 button.ah-route__who {
   position: relative;
   display: inline-block;

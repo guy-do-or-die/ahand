@@ -16,12 +16,12 @@ import { useInMiniApp } from "../../miniapp";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
-import { arrivalOf, canRetry, failureOf, shakerStatements, routeHands, type Failure, type Held } from "./held";
+import { arrivalOf, canRetry, failureOf, shakerStatements, type Failure, type Held } from "./held";
 import { showPerson } from "../../shell/person";
 import { handPath } from "../../chain/paths";
 import { Refund } from "./Refund";
 import { Unreachable } from "./Unreachable";
-import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, type GiveCheck } from "./useHeld";
+import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, useRouteHands, type GiveCheck } from "./useHeld";
 
 /**
  * The Hand view: the screen most people will ever see. It serves every
@@ -192,6 +192,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   const wallet = useWallet();
   const decimals = useDecimals(read.data?.coreHand.token);
   const left = useMemo(() => (opened ? shakesLeft(opened.hand, opened.signedShakes) : undefined), [opened]);
+  const people = useRouteHands(opened);
   const giveCheck = useGiveCheck(core, opened?.head.kind === "give" ? opened : undefined);
 
   if (!read.data || decimals === undefined) {
@@ -228,7 +229,8 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   // The card is the route in both views, so no separate list of hands is drawn: under the lens each
   // hand's address stands in its row and turns over to its signed record.
   const person = (hand: RouteHand) => {
-    if (hand.address) showPerson(hand.address, { role: hand.role === "raiser" ? "raiser" : "onRoute", ...(hand.name ? { name: hand.name } : {}) });
+    const who = hand.account ?? hand.address;
+    if (who) showPerson(who, { role: hand.role === "raiser" ? "raiser" : "onRoute", ...(hand.name ? { name: hand.name, nameFrom: hand.nameFrom! } : {}) });
   };
 
   const card = (
@@ -248,7 +250,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         handId={view.handId}
         offlineSaid={cut && !closed}
         {...(block ? { block } : {})}
-        {...(opened ? { route: { hands: routeHands(opened), shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, signed: routeOf(opened, view.reward, decimals), testId: TID.hand.route } } : {})}
+        {...(opened ? { route: { hands: people, shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)), onPerson: person, signed: routeOf(opened, view.reward, decimals), testId: TID.hand.route } } : {})}
       />
     </div>
   );

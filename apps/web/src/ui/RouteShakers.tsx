@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { clsx } from "../lib/clsx";
 import { TID } from "../testids";
 import { useLens } from "./ambient";
 import { Flip, useTwistWords } from "./Flip";
@@ -20,15 +21,15 @@ const NEAREST = 40;
  * the viewer's place.
  *
  * Opened, the line goes on down the route as one small row for each Shake, in the route's order:
- * who (a proved name, or "someone"; where the Shake named an address, the word opens that person)
- * and what that Shake kept. A Shake names where its share lands and nothing more, so a row is never
- * a claim about who held the link. A very long route lists the Shakes nearest to the viewer and
+ * who (the name of the account that signed the Shake, or "someone"; where an account signed or the
+ * Shake named an address, the word opens that person) and what that Shake kept. The address a Shake
+ * names is where its share lands and nothing more, so it never names the row. A very long route lists the Shakes nearest to the viewer and
  * counts the earlier ones.
  *
  * A pass that named the raiser's own address is said without opening anything (the SDK's
  * `raiserShakes`).
  *
- * The lens adds the address a Shake named beside its "someone" (a link to the chain's explorer),
+ * The lens adds the account that signed, or else the address the Shake named (a link to the chain's explorer),
  * and, given the signed route, a word that turns the row over to the Shake's own Shake (ui/Flip.tsx).
  */
 export function RouteShakers({
@@ -94,15 +95,15 @@ export function RouteShakers({
               const share = shares?.[index];
               return (
                 <li key={index} className="ah-route__shake" data-testid={TID.kit.routeShake} data-index={index}>
-                  {onPerson && hand.address ? (
-                    <button type="button" className="ah-person-link ah-route__who" data-testid={TID.kit.routePerson} onClick={() => onPerson(hand)}>
+                  {onPerson && (hand.account ?? hand.address) ? (
+                    <button type="button" className={clsx("ah-person-link ah-route__who", hand.name && "ah-route__who--name")} data-testid={TID.kit.routePerson} onClick={() => onPerson(hand)}>
                       {who}
                     </button>
                   ) : (
-                    <span className="ah-route__who">{who}</span>
+                    <span className={clsx("ah-route__who", hand.name && "ah-route__who--name")}>{who}</span>
                   )}
-                  {share ? <span className="ah-route__margin">{words.route.margin(share, 1)}</span> : null}
-                  {lens && hand.address ? <Addr address={hand.address} /> : null}
+                  {share ? <span className="ah-route__margin">{words.route.share(share)}</span> : null}
+                  {lens && (hand.account ?? hand.address) ? <Addr address={(hand.account ?? hand.address)!} /> : null}
                   {lens && route ? <Flip className="ah-route__turn" front={twist.record} backLabel={twist.backOfShake} back={() => <RouteBack route={route} hand={hand} place={index + 1} />} /> : null}
                 </li>
               );
