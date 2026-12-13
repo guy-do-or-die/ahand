@@ -35,6 +35,8 @@ const EN = {
   routeProofs: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
+    /** A second account on the route whose default name (default-name.ts) is the same as an earlier one's. */
+    another: (name: string) => `another ${name}`,
     raiser: "the asker",
     shaker: "passed it on",
     giver: "helped",
@@ -278,6 +280,7 @@ const RU: Words = {
       return `Уже ${n} ${form === "one" ? "рука" : form === "few" ? "руки" : "рук"}.`;
     },
     someone: "кто-то",
+    another: (name: string) => `другой ${name}`,
     raiser: "автор",
     shaker: "передали дальше",
     giver: "помогли",
