@@ -288,6 +288,8 @@ function ObjectionFlow({ prepared, state, coreHand, description }: { prepared: P
             <div data-testid={TID.object.cost}>
               <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
             </div>
+          ) : ready && cost.status === "checking" ? (
+            <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
           ) : null}
 
           {send.state.phase !== "idle" && send.state.phase !== "failed" ? (

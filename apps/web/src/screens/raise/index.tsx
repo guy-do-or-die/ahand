@@ -659,6 +659,10 @@ export default function RaiseScreen() {
           <div data-testid={TID.raise.cost}>
             <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} {...(priced.usdc ? { usdc: priced.usdc } : {})} />
           </div>
+        ) : priced.status === "checking" ? (
+          // It holds the line the cost will stand on: a page at its end is kept there, so a line that
+          // came late, or went while the cost is read again, would carry the button from under a finger.
+          <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
         ) : null}
       </section>
     </>

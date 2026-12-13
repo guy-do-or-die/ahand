@@ -124,6 +124,28 @@ async function typed(page: Page, reward: "5" | { custom: string } = "5"): Promis
   await compose(page, { title: "Looking for a bass player", details: "Two rehearsals a week, own instrument.", reward, mode: "public" });
 }
 
+test("raise, at the page's end with the network slow: the button does not move when the cost comes", async ({ browser }) => {
+  const { context, page } = await phone(browser, 3, "/raise");
+  await logIn(page);
+  let slow = true;
+  await page.route((url) => url.href.startsWith(stand.rpc), async (route) => {
+    if (slow) await new Promise((after) => setTimeout(after, 1_500));
+    await route.continue().catch(() => undefined);
+  });
+  await typed(page);
+  await page.evaluate(() => window.scrollTo(0, 1e6));
+  const cost = page.getByTestId("raise-cost");
+  await expect(page.getByText("Working out what it costs…")).toBeVisible();
+  await expect(cost).toHaveCount(0);
+  const top = () => page.getByTestId("raise-swipe").evaluate((button) => Math.round(button.getBoundingClientRect().top));
+  const before = await top();
+  await expect(cost).toBeVisible({ timeout: 20_000 });
+  slow = false;
+  await page.waitForTimeout(300);
+  expect(await top()).toBe(before);
+  await context.close();
+});
+
 for (const answer of ANSWERS) {
   test(`raise, ${answer.code} to the first signature: the sentence is in the window, over the button`, async ({ browser }) => {
     const { context, page, wallet } = await phone(browser, 3, "/raise");

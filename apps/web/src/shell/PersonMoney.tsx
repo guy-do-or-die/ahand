@@ -215,7 +215,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
       ) : cost.status === "offline" ? (
         <p className="ah-label m-0">{t("common.time.offline")}</p>
       ) : call ? (
-        <p className="ah-label ah-label--dim m-0">{t("common.person.money.out.checking")}</p>
+        <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
       ) : null}
       {/* What the button still waits for stands over it, one reason at a time, as on every screen's action
           (docs/phone.md). A refused address says why in its own field. */}

@@ -118,7 +118,7 @@ const en = {
   "common.person.money.out.amount": "How much",
   "common.person.money.out.none": "Nothing to take out yet.",
   "common.person.money.out.noEth": "Sending costs a little ETH, and this account has none.",
-  "common.person.money.out.checking": "Working out what it costs…",
+  "common.cost.checking": "Working out what it costs…",
   "common.person.money.out.needTo": "Paste where to send it first.",
   "common.person.money.out.needAmount": "Say how much first.",
   "common.person.money.out.refused": "The token refused this transfer. Nothing was sent.",

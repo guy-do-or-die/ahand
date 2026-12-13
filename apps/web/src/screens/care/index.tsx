@@ -496,7 +496,8 @@ function Priced({ cost }: { cost: CostRead }) {
     );
   }
   if (cost.status === "offline") return <p className="ah-note m-0">{t("common.time.offline")}</p>;
-  return null;
+  // It holds the cost's line over the button, which would otherwise move when the cost is known.
+  return cost.status === "checking" ? <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p> : null;
 }
 
 /**
