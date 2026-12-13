@@ -140,6 +140,9 @@ describe("logging in with the client's account", () => {
     await page.outlast();
     expect(page.says()).toContain(WAITING);
     expect(page.says()).not.toContain(NOT_IN);
+    // Nothing was found in this browser here, and the one name is the app's own word.
+    expect(page.says()).not.toContain("Found in this browser");
+    expect(page.says()).not.toContain("This site can't check them");
     await page.does(() => choosing.give([ACCOUNT]));
     expect(page.told).toEqual([ACCOUNT, "closed"]);
     expect(page.says()).toBe("");

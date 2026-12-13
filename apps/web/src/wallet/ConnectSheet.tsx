@@ -386,6 +386,8 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
   const [problem, setProblem] = useState<Problem | undefined>(initial);
   const found = foundOptions(options);
   const dev = options.filter((o) => o.kind === "dev");
+  // A client's own account was not found in this browser, and its name is the app's word, not its own.
+  const clients = found.length > 0 && found.every((o) => o.id === FARCASTER_ID);
 
   const last = useRef<Promise<ConnectOutcome> | undefined>(undefined);
   async function pick(option: WalletOption, answer = connectWallet(option.id)) {
@@ -412,10 +414,12 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
     <Sheet label={kit.logIn} onClose={onClose}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
         {problem === "unavailable" && found.length === 0 ? null : (
-          <section className="flex flex-col gap-3" aria-labelledby="connect-found">
-            <span id="connect-found" className="ah-label">
-              {words.found}
-            </span>
+          <section className="flex flex-col gap-3" {...(clients ? {} : { "aria-labelledby": "connect-found" })}>
+            {clients ? null : (
+              <span id="connect-found" className="ah-label">
+                {words.found}
+              </span>
+            )}
             {found.length > 0 ? (
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {found.map((option) => (
@@ -425,7 +429,7 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
             ) : (
               <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{words.none}</p>
             )}
-            {found.length > 0 ? <p className="ah-label ah-label--dim m-0">{words.selfNamed}</p> : null}
+            {found.length > 0 && !clients ? <p className="ah-label ah-label--dim m-0">{words.selfNamed}</p> : null}
           </section>
         )}
 
