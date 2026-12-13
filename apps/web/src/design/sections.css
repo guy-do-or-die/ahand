@@ -187,6 +187,11 @@ html:has(.ah-sided) {
 html.ah-typing:has(.ah-sided) {
   scroll-snap-type: none;
 }
+/* Nor while a reason stands over the action: it makes the page longer, and a page brought to rest
+   at its new end would have the reason under the strip on a small window. */
+html:has(.ah-go > .ah-go__said) {
+  scroll-snap-type: none;
+}
 html:has(.ah-sided) body {
   scroll-snap-align: start;
 }
@@ -241,6 +246,12 @@ html.ah-typing .ah-go > .ah-go__said {
   max-height: 20vh;
   max-height: 20svh;
 }
+/* And where a keyboard leaves room for little but the field, it waits until the field is left. */
+@media (max-height: 360px) {
+  html.ah-typing .ah-go > .ah-go__said {
+    max-height: 0;
+  }
+}
 /* The same action standing in the page, and the room kept around it when it is brought into view. */
 .ah-go-here {
   display: flex;
@@ -250,6 +261,11 @@ html.ah-typing .ah-go > .ah-go__said {
 }
 html:has(.ah-go) {
   scroll-padding-bottom: var(--go-h, 104px);
+}
+@media (max-height: 360px) {
+  html:has(.ah-go) {
+    scroll-padding-bottom: 104px;
+  }
 }
 html:has(.ah-strip) {
   scroll-padding-top: calc(var(--strip-h) + 14px);

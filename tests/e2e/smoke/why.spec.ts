@@ -141,14 +141,20 @@ for (const answer of ANSWERS) {
       ["top", { width: 390, height: 844 }],
       ["end", { width: 390, height: 844 }],
       ["small", { width: 320, height: 568 }],
+      // Here the action stands so high over the page's foot that the strip would lie over the reason.
+      ["small-end", { width: 320, height: 568 }],
     ] as const) {
       const { context, page, wallet } = await phone(browser, 3, "/raise", size);
       await logIn(page);
       await typed(page);
-      if (at !== "small") await page.evaluate((y) => window.scrollTo(0, y), at === "top" ? 0 : 1e6);
-      wallet.refuse(SEND, answer);
-      await press(page, "raise-swipe");
-      await says(page, "raise-swipe", answer === NO ? SAID_NO : /^It isn't known whether the permission step went out\./, `raise-send${answer.code}-${at}`);
+      // With a reason standing already the page is longer: its end is further than at the first press.
+      for (let round = 0; round < (at === "small-end" ? 2 : 1); round++) {
+        if (at !== "small") await page.evaluate((y) => window.scrollTo(0, y), at === "top" ? 0 : 1e6);
+        wallet.refuse(SEND, answer);
+        await press(page, "raise-swipe");
+        await expect.poll(() => wallet.asked(SEND)).toBe(round + 1);
+        await says(page, "raise-swipe", answer === NO ? SAID_NO : /^It isn't known whether the permission step went out\./, `raise-send${answer.code}-${at}`);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       await context.close();
     }
