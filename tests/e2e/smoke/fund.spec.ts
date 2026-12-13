@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
 import { createWalletClient, erc20Abi, getAddress, http, type Abi, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
@@ -445,6 +445,38 @@ test("too much, too little, another account: the reason stands there and nothing
   await expect(send(page)).toHaveText("Send money");
   await amount(page).fill("0");
   await expect(send(page)).toBeDisabled();
+  await amount(page).fill("5");
+  await expect(send(page)).toBeEnabled({ timeout: 20_000 });
+
+  // The cost comes late, on a line held for it: the button does not move from under a finger.
+  const slow = async (route: Route) => {
+    if (/eth_simulateV1|eth_estimateGas/.test(route.request().postData() ?? "")) await new Promise((after) => setTimeout(after, 2_000));
+    await route.continue().catch(() => undefined);
+  };
+  await page.route((url) => url.href.startsWith(stand.rpc), slow);
+  const top = () => send(page).evaluate((button) => Math.round(button.getBoundingClientRect().top + window.scrollY));
+  await amount(page).fill("6");
+  await expect(page.getByText("Working out what it costs…")).toBeVisible();
+  const before = await top();
+  await expect(page.getByTestId("thank-fund-cost")).toBeVisible({ timeout: 20_000 });
+  expect(await top()).toBe(before);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  // The contract's own refusal, as a node that tried the calls answers it: said before the press, and nothing is asked.
+  await page.route((url) => url.href.startsWith(stand.rpc), async (route) => {
+    if (!(route.request().postData() ?? "").includes("eth_simulateV1")) return route.continue();
+    const response = await route.fetch();
+    const body = (await response.json()) as { result?: { calls: Record<string, unknown>[] }[] } | { result?: { calls: Record<string, unknown>[] }[] }[];
+    for (const answer of Array.isArray(body) ? body : [body]) {
+      const calls = answer.result?.[0]?.calls;
+      if (calls) calls[0] = { status: "0x0", returnData: "0x", gasUsed: "0x5208", logs: [], error: { code: 3, message: "execution reverted" } };
+    }
+    return route.fulfill({ response, json: body });
+  });
+  await amount(page).fill("7");
+  await expect(page.getByTestId("thank-fund-error")).toContainText("The contract refused it. Nothing was sent.", { timeout: 20_000 });
+  await expect(send(page)).toBeDisabled();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   await amount(page).fill("5");
   await expect(send(page)).toBeEnabled({ timeout: 20_000 });
 

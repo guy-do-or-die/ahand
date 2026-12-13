@@ -223,10 +223,15 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
           ) : null}
 
           <Go pinned={false} said={why}>
-            {ready && !refused && cost.status !== "offline" ? (
-              <div data-testid={TID.thank.fundCost}>
-                {cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : <p className="ah-meta m-0">{t("thank.costChecking")}</p>}
-              </div>
+            {isDonor && amount !== undefined && !little && !short && !refused && cost.status !== "offline" ? (
+              cost.status === "ok" ? (
+                <div data-testid={TID.thank.fundCost}>
+                  <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
+                </div>
+              ) : (
+                // It holds the line the cost will stand on, so the button does not move from under a finger when the cost comes.
+                <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
+              )
             ) : null}
             <ActButton
               hold={wallet.status === "connected"}
