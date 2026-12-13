@@ -112,17 +112,20 @@ async function nobody(): Promise<void> {
 }
 
 /** "Log in" pressed: the screen, what it told its opener, and ways to press it. */
-async function pressed(lang: "en" | "ru" = "en") {
+async function pressed(lang: "en" | "ru" = "en", openers = 1) {
   const { createRoot } = await import("react-dom/client");
   const { Ambient } = await import("../src/ui/ambient");
   const { ConnectSheet } = await import("../src/wallet/ConnectSheet");
   const told: string[] = [];
   const box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
-  const draw = (on: boolean) =>
+  const open = new Set(Array.from({ length: openers }, (_, n) => n));
+  const draw = () =>
     root.render(
       <Ambient lang={lang} lens={false}>
-        {on ? <ConnectSheet onConnected={(address) => void told.push(address)} onClose={() => (told.push("closed"), draw(false))} /> : null}
+        {[...open].map((n) => (
+          <ConnectSheet key={n} onConnected={(address) => void told.push(address)} onClose={() => (told.push("closed"), open.delete(n), draw())} />
+        ))}
       </Ambient>,
     );
   const does = (run: () => void, ms = 60) =>
@@ -131,9 +134,13 @@ async function pressed(lang: "en" | "ru" = "en") {
       await wait(ms);
     });
   const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`);
-  await does(() => draw(true));
+  await does(draw);
   return {
     told,
+    /** Another control pressed meanwhile: the header's beside a screen's own. */
+    more: () => does(() => (open.add(open.size), draw())),
+    /** A screen that goes away with the way in it opened. */
+    leaves: (n: number) => does(() => (open.delete(n), draw())),
     does,
     find,
     says: () => document.body.textContent ?? "",
@@ -163,7 +170,9 @@ async function afterNo(again: () => unknown = () => new Promise(() => undefined)
   clientGives(() => [], () => (asked++ ? again() : no()));
   return quickly(async () => {
     const page = await pressed(lang);
-    await page.does(() => undefined, 100);
+    // However slow a busy machine is.
+    for (let waited = 0; !page.find("login-email") && waited < 3_000; waited += 50) await page.does(() => undefined, 50);
+    await page.does(() => undefined, 50);
     expect(page.find("login-email")).not.toBeNull();
     return page;
   });
@@ -286,7 +295,8 @@ describe("the screen", () => {
     clientGives(() => [], () => (asked++, Promise.reject({ code: -32603, message: "broken" })));
     for (const times of [1, 2]) {
       const page = await pressed();
-      expect(page.says()).toBe("");
+      // The client has answered, and is being seen to give nothing after all: the press did something.
+      expect(page.says()).toBe("Opening log in…");
       await page.refused();
       expect(asked).toBe(times);
       expect(page.says()).toContain("No account came from Farcaster.");
@@ -378,6 +388,86 @@ describe("the screen", () => {
       expect(who.whoNow()).toBe(there ? KEPT : ACCOUNT);
       await page.done();
     }
+  });
+
+  test("a session that takes longer than the page waits for it: the sheet with both ways and nothing said, the client not asked, and the session still lets them in", async () => {
+    for (const end of ["session", "wallet", "pressed again"] as const) {
+      await nobody();
+      let came!: () => void;
+      Object.assign(privy, { session: true, restores: () => new Promise<void>((resolve) => (came = resolve)) });
+      localStorage.setItem("ahand-privy", "1");
+      let asked = 0;
+      clientGives(() => [], () => (asked++, [ACCOUNT]));
+      who.setComingBack(true);
+      const again = (await import(`../src/wallet/state.ts?slow=${end}` as string)) as typeof import("../src/wallet/state");
+      const restoring = again.restoreSession();
+      const page = await pressed();
+      await page.does(() => undefined, 1_700);
+      expect(page.says()).toBe("Opening log in…");
+      // The page waits no more (main.tsx `PRIVY_WAIT_MS`), and the session is not found gone.
+      await page.does(() => who.setComingBack(false));
+      expect(asked).toBe(0);
+      expect(page.find("login-email")).not.toBeNull();
+      expect(page.find("login-wallet")).not.toBeNull();
+      expect(page.find("login-client")).toBeNull();
+      if (end === "pressed again") {
+        // Nothing lets go of the session by itself: the next press finds the same sheet.
+        await page.done();
+        const next = await pressed();
+        expect([asked, next.find("login-email") !== null, next.find("login-client")]).toEqual([0, true, null]);
+        await next.done();
+        await act(async () => (came(), await restoring));
+        continue;
+      }
+      if (end === "wallet") await page.press("login-wallet");
+      await page.does(() => (came(), void restoring), 200);
+      expect(asked).toBe(end === "wallet" ? 1 : 0);
+      expect(page.told).toEqual([end === "wallet" ? ACCOUNT : KEPT, "closed"]);
+      expect(mark()).toBe(end === "wallet" ? null : "1");
+      await page.done();
+    }
+  }, 20_000);
+
+  test("two controls pressed one after the other are one way in: one request, one sheet, and both end with it", async () => {
+    for (const end of ["wallet", "closed", "left"] as const) {
+      await nobody();
+      let asked = 0;
+      clientGives(() => [], () => (asked++ ? [ACCOUNT] : no()));
+      const page = await pressed();
+      await page.more();
+      expect(asked).toBe(1);
+      expect(page.says()).toBe("Opening log in…");
+      if (end === "left") await page.leaves(0);
+      await page.refused();
+      expect(document.querySelectorAll("dialog")).toHaveLength(1);
+      expect(page.says()).toContain("No account came from Farcaster.");
+      expect(asked).toBe(1);
+      if (end === "closed") {
+        await page.does(() => document.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })));
+        expect(page.told).toEqual(["closed", "closed"]);
+      } else {
+        await page.press("login-wallet");
+        expect(page.told).toEqual(end === "left" ? [ACCOUNT, "closed"] : [ACCOUNT, "closed", ACCOUNT, "closed"]);
+      }
+      expect(document.querySelectorAll("dialog")).toHaveLength(0);
+      await page.done();
+    }
+  }, 20_000);
+
+  test("after a refusal \"Log in\" lets them in at once if the client gives the account by then, with no window of the client's", async () => {
+    let given: string[] = [];
+    let asked = 0;
+    clientGives(() => given, () => (asked++, no()));
+    const first = await pressed();
+    await first.refused();
+    await first.done();
+    given = [ACCOUNT];
+    const page = await pressed();
+    await page.does(() => undefined, 200);
+    expect(asked).toBe(1);
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    expect([mark(), state.miniAppRefused()]).toEqual([null, false]);
+    await page.done();
   });
 
   test("a code from the email lets them in, as the account Privy keeps for it", async () => {
@@ -529,6 +619,7 @@ describe("the screen", () => {
     await act(() => wait(1_700));
     clientGives(() => [], () => [ACCOUNT]);
     const page = await pressed();
+    await page.press("login-wallet");
     expect(page.told).toEqual([ACCOUNT, "closed"]);
     await act(async () => {
       came();

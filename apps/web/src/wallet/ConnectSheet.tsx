@@ -12,7 +12,7 @@ import { FARCASTER_ID, PRIVY } from "./config";
 import { chooseWay } from "./last-way";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial, privyMarked } from "./privy-mark";
-import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, miniAppRefused, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { askMiniAppAgain, connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, miniAppRefused, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
@@ -148,6 +148,57 @@ function useEnding({ onClose, onConnected }: ConnectSheetProps, follows: boolean
   return end;
 }
 
+/** The sheet of a way in inside a client: what became of the client's account, or the answer still awaited. Neither: it was not asked. */
+interface ClientSheet {
+  problem?: Problem;
+  asked?: Promise<ConnectOutcome>;
+}
+
+/**
+ * The one way in inside a client, whichever controls opened it: a screen's own and the header's can
+ * both be pressed while nothing stands over the page yet. They share one request and one sheet, which
+ * the first of them draws, and end together.
+ */
+interface ClientWay {
+  openers: readonly object[];
+  /** The client was asked. */
+  asked?: boolean;
+  /** The client answered no, and is being seen to give no account after all. */
+  checking?: boolean;
+  sheet?: ClientSheet;
+}
+
+let clientWay: ClientWay = { openers: [] };
+const clientWayWatchers = new Set<() => void>();
+
+function setClientWay(next: ClientWay): void {
+  // With nobody left, the next press begins anew.
+  clientWay = next.openers.length > 0 ? next : { openers: [] };
+  for (const watcher of [...clientWayWatchers]) watcher();
+}
+
+const watchClientWay = (watcher: () => void) => {
+  clientWayWatchers.add(watcher);
+  return () => clientWayWatchers.delete(watcher);
+};
+
+let clientRounds = 0;
+
+/** Asks the client's account for the way in that stands now; what it comes to is nothing to a later one. */
+function askClient(): void {
+  const round = ++clientRounds;
+  const still = () => round === clientRounds && clientWay.asked === true;
+  const show = (sheet: ClientSheet) => still() && !clientWay.sheet && setClientWay({ ...clientWay, sheet });
+  setClientWay({ ...clientWay, asked: true });
+  const asked = connectMiniApp(() => still() && setClientWay({ ...clientWay, checking: true }));
+  const slow = setTimeout(() => show({ asked }), MINIAPP_CONNECT_MS);
+  void asked.then((outcome) => {
+    clearTimeout(slow);
+    // Once the sheet stands, it says the answer itself.
+    if (!outcome.ok) show({ problem: outcome.reason });
+  });
+}
+
 /**
  * Inside a Farcaster client "Log in" asks the client's own account at once, with no sheet of the
  * app's (the client shows its own window, if any). When it refuses, the app's
@@ -158,36 +209,48 @@ function useEnding({ onClose, onConnected }: ConnectSheetProps, follows: boolean
  * In a phone app that account is the one way in. Farcaster's web client has no wallet of its own
  * and may have none to give, so there the sheet also offers the email, as the spare way (`OwnLogin`
  * with `client`), and nothing of Privy loads before that sheet. A refusal there is final until the mini app is
- * opened again, so the next "Log in" opens the sheet at once. And someone whose email session is just
- * coming back is waited for first: asking the client would end that session under them.
+ * opened again, so the next "Log in" opens the sheet at once, and only asks whether the client gives
+ * an account by now without a window. And someone whose email session may still come back is not
+ * asked for the client's account, which would end that session under them: they are waited for, and once
+ * that takes long the sheet stands with both ways, the client asked only from its row.
  */
 function MiniAppIn(props: ConnectSheetProps) {
   const wallet = useWallet();
   const end = useEnding(props, true);
   const spare = VIA_PRIVY && inWebClient();
+  const [me] = useState(() => ({}));
+  const way = useSyncExternalStore(watchClientWay, () => clientWay, () => clientWay);
   const [marked] = useState(privyMarked);
   const returning = useComingBack() && spare && marked;
-  const [sheet, setSheet] = useState<{ problem?: Problem; asked?: Promise<ConnectOutcome> } | undefined>(spare && miniAppRefused() ? { problem: "refused" } : undefined);
+  const here = way.openers.includes(me);
+  const first = way.openers[0] === me;
   useEffect(() => {
-    if (sheet || returning || whoNow()) return;
-    let live = true;
-    const asked = connectMiniApp();
-    const slow = setTimeout(() => setSheet({ asked }), MINIAPP_CONNECT_MS);
-    void asked.then((outcome) => {
-      clearTimeout(slow);
-      // Once the sheet stands, it says the answer itself.
-      if (live && !outcome.ok) setSheet((now) => now ?? { problem: outcome.reason });
-    });
-    return () => {
-      live = false;
-      clearTimeout(slow);
-    };
-    // Asked once, when "Log in" is pressed, or once the session they were coming back with is found gone.
-  }, [returning]);
-  if (wallet.status === "connected") return null;
-  if (!sheet) return returning ? <PrivyStatus opening /> : null;
-  if (spare) return <OwnLogin onClose={() => end()} onConnected={end} client={{ name: "Farcaster", asked: sheet.asked }} />;
-  return <WalletSheet onClose={() => end()} onConnected={end} {...sheet} />;
+    setClientWay({ ...clientWay, openers: [...clientWay.openers, me] });
+    return () => setClientWay({ ...clientWay, openers: clientWay.openers.filter((one) => one !== me) });
+  }, []);
+  // Closed where it was drawn: the others it stood for close with it.
+  const joined = useRef(false);
+  useEffect(() => {
+    if (joined.current && !here) end(whoNow());
+    joined.current = here;
+  }, [here]);
+  useEffect(() => {
+    if (!first || way.asked || way.sheet || whoNow()) return;
+    if (spare && miniAppRefused()) {
+      setClientWay({ ...clientWay, sheet: { problem: "refused" } });
+      void askMiniAppAgain();
+    } else if (returning) return;
+    // Their session is not found gone, only slow or out of reach: it may still let them in.
+    else if (spare && privyMarked()) setClientWay({ ...clientWay, sheet: {} });
+    else askClient();
+    // Once, when "Log in" is pressed, or once the session they were coming back with is found gone or slow.
+  }, [first, returning]);
+  if (wallet.status === "connected" || !first) return null;
+  const { sheet } = way;
+  if (!sheet) return returning || way.checking ? <PrivyStatus opening /> : null;
+  const close = () => setClientWay({ openers: [] });
+  if (spare) return <OwnLogin onClose={close} onConnected={end} client={{ name: "Farcaster", asked: sheet.asked, none: sheet.problem !== undefined }} />;
+  return <WalletSheet onClose={close} onConnected={end} {...sheet} />;
 }
 
 /** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
@@ -203,11 +266,12 @@ export function inAppBrowser(userAgent: string): boolean {
  * sheet with the browser's wallets comes instead, saying why, and its "Try again" loads Privy
  * once more and brings this screen back. `client`: the screen stands in that client's frame, once its
  * account was asked (`MiniAppIn`, which also closes it however the person gets in): `asked` is the
- * answer still awaited, and without it the client gave none. The wallet row asks it again, which needs
+ * answer still awaited, `none` that the client gave none; neither, and it was not asked, because the
+ * person's email session may still come back. The wallet row asks it, which needs
  * nothing of Privy. There this screen stays when Privy is out of reach, and says so under the email,
  * with what was typed in it: the person may be in the client's window just then.
  */
-function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: { name: string; asked?: Promise<ConnectOutcome> | undefined } }) {
+function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: { name: string; asked?: Promise<ConnectOutcome> | undefined; none: boolean } }) {
   const words = useWalletWords();
   const end = useEnding(props, false);
   const kit = useWords();
@@ -293,7 +357,7 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: { name: s
   return (
     <Sheet label={kit.logIn} labelShown={client ? kit.logIn : at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={() => end()}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client: client.name, out, ...(client.asked ? { asked: () => client.asked!.then(done) } : {}) } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client: client.name, none: client.none, out, ...(client.asked ? { asked: () => client.asked!.then(done) } : {}) } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
       </div>
     </Sheet>
   );

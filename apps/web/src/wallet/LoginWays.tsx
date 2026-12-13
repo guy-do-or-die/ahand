@@ -19,7 +19,8 @@ import { useWalletWords, type WalletWords } from "./words";
  * this browser has and opens them as a list of their own. Every logo is its maker's own.
  *
  * In Farcaster's web client (`client`) it stands only once the client's own account was asked for
- * and gave none, or has not answered for long. Its first line says which, then come the spare way, the
+ * and gave none, or has not answered for long, or where the person's email session is slow to come
+ * back and the client was not asked. Its first line says which of the first two, then come the spare way, the
  * email, and one wallet row, which asks the client again. Nothing else, since the rest cannot work in
  * that client's frame: it may not leave for a social account's page (and those pages refuse to stand
  * in a frame), and the browser gives a passkey only to a frame that was allowed one.
@@ -114,8 +115,10 @@ export interface LoginWaysProps {
   google: boolean;
   /** The name of the client whose frame this is (Farcaster's web one): only what works there is shown. */
   client?: string;
-  /** The client's account, asked before this screen stood and still awaited; without it the client gave none. */
+  /** The client's account, asked before this screen stood and still awaited. */
   asked?: () => Promise<void>;
+  /** The client was asked before this screen stood and gave no account. */
+  none?: boolean;
   /** Said under the email, the one way here that needs Privy; never while the client's account is being waited for. */
   out?: LoginOut | undefined;
   /** Called once the person is in. */
@@ -133,7 +136,7 @@ export interface LoginWaysProps {
   onStep?: (at: LoginStep["at"]) => void;
 }
 
-export function LoginWays({ actions, found, google, client, asked, out, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, client, asked, none = false, out, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
@@ -141,8 +144,8 @@ export function LoginWays({ actions, found, google, client, asked, out, onIn, in
   const [busy, setBusy] = useState(initialAccount);
   const [account, setAccount] = useState(initialAccount);
   const [note, setNote] = useState<string | undefined>();
-  /** What the client's account came to: still awaited, or none given. Nothing once another way is gone by. */
-  const [answer, setAnswer] = useState<"awaited" | "none" | undefined>(client ? (asked ? "awaited" : "none") : undefined);
+  /** What the client's account came to: still awaited, or none given. Nothing where it was not asked, or once another way is gone by. */
+  const [answer, setAnswer] = useState<"awaited" | "none" | undefined>(asked ? "awaited" : none ? "none" : undefined);
   /** Another way was pressed: an answer still awaited is no longer waited for, and one already given stands. */
   const waitNoMore = () => setAnswer((now) => (now === "awaited" ? undefined : now));
   /** Counts the presses: only the last one can say that it failed. */

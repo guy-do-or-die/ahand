@@ -151,7 +151,7 @@ describe("logging in with the client's account", () => {
 
   test("a no is said once the client is seen to give no account, before the clock or after it", async () => {
     const quick = await pressed([() => Promise.reject({ code: 4001 })]);
-    expect(quick.says()).toBe("");
+    expect(quick.says()).toBe("Opening log in…");
     await quick.refused();
     expect(quick.says()).toContain(REFUSED);
     expect(quick.told).toEqual([]);

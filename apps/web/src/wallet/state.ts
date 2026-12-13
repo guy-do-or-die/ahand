@@ -245,9 +245,10 @@ export function miniAppRefused(): boolean {
  * after, without waiting, and each action asks again before it sends, as with any wallet.
  * It ends when the client answers and never by a clock: the person may be choosing a wallet in the
  * client's own window for as long as they like. A client that never answers leaves it open. The web
- * client's refusal counts only once it is seen to give no account (`GIVEN_AFTER_NO_MS`).
+ * client's refusal counts only once it is seen to give no account (`GIVEN_AFTER_NO_MS`): `onAnswer`
+ * is called as that begins, with the client's window gone and nothing to say yet.
  */
-export async function connectMiniApp(): Promise<ConnectOutcome> {
+export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutcome> {
   chooseWay("client");
   const stands = wayStands("client");
   const config = await start();
@@ -259,7 +260,10 @@ export async function connectMiniApp(): Promise<ConnectOutcome> {
   };
   let failure: unknown;
   if (!inNow()) await connect(config, { connector }).catch((error: unknown) => (failure = error));
-  if (failure && inWebClient()) await rejoinMiniApp(GIVEN_AFTER_NO_MS);
+  if (failure && inWebClient()) {
+    onAnswer?.();
+    await rejoinMiniApp(GIVEN_AFTER_NO_MS);
+  }
   // Whoever is in is in, even where this request was refused and another one let them in.
   const address = inNow();
   if (!address) {
@@ -322,6 +326,17 @@ export async function rejoinMiniApp(waitMs = 0): Promise<Address | undefined> {
   const address = found[0]?.accounts[0] as Address | undefined;
   if (address && getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
   return address;
+}
+
+/**
+ * "Log in" pressed again after the client refused: lets the person in if the client gives an account
+ * by now, with no window of the client's. It says nothing by itself when it begins to (a wallet
+ * connected from its own settings, in its web client's code of 2026-12-13).
+ */
+export async function askMiniAppAgain(): Promise<void> {
+  chooseWay("client");
+  // In by then, so this asks the client nothing more: it only settles who comes by itself from now on.
+  if (await rejoinMiniApp()) await connectMiniApp();
 }
 
 let restoring: Promise<void> | undefined;
