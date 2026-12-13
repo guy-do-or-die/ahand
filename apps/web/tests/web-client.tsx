@@ -226,6 +226,10 @@ describe("the screen", () => {
     const page = await pressed();
     await page.email("name@example.com");
     expect(privy.sent).toEqual(["name@example.com"]);
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("login-code");
+    await page.code("654321");
+    expect(page.says()).toContain("This code doesn't fit");
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("login-code");
     await page.code("123456");
     expect(page.told).toEqual([KEPT, "closed"]);
     expect(mark()).toBe("1");

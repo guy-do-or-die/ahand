@@ -239,6 +239,7 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
     return (
       <CodeStep
         email={step.email}
+        arrived={presses.current > 0}
         busy={busy}
         account={account}
         problem={say}
@@ -406,6 +407,7 @@ function EmailField({ busy, onSend }: { busy: boolean; onSend: (email: string) =
 
 function CodeStep({
   email,
+  arrived,
   busy,
   account,
   problem,
@@ -415,6 +417,8 @@ function CodeStep({
   onOtherEmail,
 }: {
   email: string;
+  /** The person came here by a press, so the field may take the focus (a gallery's case never does). */
+  arrived: boolean;
   busy: boolean;
   account: boolean;
   problem?: string | undefined;
@@ -426,6 +430,11 @@ function CodeStep({
   const words = useWalletWords().ways;
   const id = useId();
   const [code, setCode] = useState("");
+  // The field is where the code goes, typed or pasted: as the step opens, and again after a code that did not fit.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (arrived && !busy) input.current?.focus({ preventScroll: true });
+  }, [arrived, busy]);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     if (code.length === 6) onCode(code);
@@ -435,11 +444,12 @@ function CodeStep({
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} data-testid="login-ways" data-step="code">
       <h3 className="m-0 text-[length:var(--fs-card-title-sm)] font-bold leading-tight">{words.codeTitle}</h3>
-      <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{words.sentTo(email)}</p>
+      <p className="m-0 text-[length:var(--fs-body-md)] leading-snug [overflow-wrap:anywhere]">{words.sentTo(email)}</p>
       <label htmlFor={id} className="sr-only">
         {words.code}
       </label>
       <input
+        ref={input}
         id={id}
         className="ah-input ah-input--exact text-center tracking-[0.3em]"
         inputMode="numeric"
