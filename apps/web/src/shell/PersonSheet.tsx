@@ -256,8 +256,8 @@ function Other({ address, name, nameFrom, role }: { address: Address; name?: str
         <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
         {name && nameFrom ? (
           <p className="ah-label m-0" data-testid={TID.shell.personNameFrom} data-value={nameFrom}>
-            {t("common.person.nameFrom", { source: NAME_SOURCE[nameFrom] })}
-            {config.names ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
+            {nameFrom === "address" ? t("common.person.nameAddress") : t("common.person.nameFrom", { source: NAME_SOURCE[nameFrom] })}
+            {config.names && nameFrom !== "address" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
           </p>
         ) : null}
       </Section>

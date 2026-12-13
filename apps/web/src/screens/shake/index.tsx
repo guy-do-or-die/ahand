@@ -29,9 +29,10 @@ import { handKey, put, type Mode } from "../../store/db";
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the raiser's
  * minimum for the giver leaves; "Who gets the thanks?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
- * nobody, and that is how it starts; a share needs someone. An account that people know by a name
- * (names.ts) is also asked whether the pass goes under it: the account then signs this very Shake,
- * and everyone further down reads the name. Anyone else passes on as "someone" and is asked nothing. Who can see the words is the raiser's
+ * nobody, and that is how it starts; a share needs someone. An account that is in
+ * is also asked whether the pass goes under its name (names.ts): the account then signs this very
+ * Shake, and everyone further down reads the name. On a hidden Hand it starts anonymous. With nobody
+ * in, nothing is asked and "someone" passed it on. Who can see the words is the raiser's
  * choice, not a shaker's: the new address keeps the shape it came in. The Hand and the one
  * action stand beside the sections. What the screen then says about the new link is read back
  * from the written link itself.
@@ -139,10 +140,11 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const [own, setOwn] = useState(false);
   const [picked, setPicked] = useState<Picked>();
   const people = useRouteHands(opened);
-  // The viewer's own name, asked for only where the next reader would see it: not on a hidden Hand.
-  const me = useMemo(() => (wallet.address && seenAs(opened) !== "hidden" ? [wallet.address] : []), [wallet.address, opened]);
-  const name = useNames(me).get(wallet.address?.toLowerCase() ?? "")?.name;
-  const [anonymous, setAnonymous] = useState(false);
+  // The viewer's own name, as the next reader will see it.
+  const hidden = seenAs(opened) === "hidden";
+  const me = useMemo(() => (wallet.address ? [wallet.address] : []), [wallet.address]);
+  const name = useNames(me, !hidden).get(wallet.address?.toLowerCase() ?? "")?.name;
+  const [anonymous, setAnonymous] = useState(hidden);
   const typed = useTypedSigner();
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
@@ -380,7 +382,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           </div>
         </Section>
 
-        {/* 3. Only for an account with a name: whether those further down the link read it. */}
+        {/* 3. Only with an account in: whether those further down the link read its name. */}
         {name ? (
           <Section id="shake-name" label={t("shake.name.title")}>
             <ChipRow

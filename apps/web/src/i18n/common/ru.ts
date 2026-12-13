@@ -125,6 +125,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.signals.facts": "Поднято рук: {raised}. Поблагодарено {thanked}, вернулось {returned}.",
   "common.person.onlyAddress": "aHand знает о человеке только адрес и больше ничего.",
   "common.person.nameFrom": "Имя взято из {source}.",
+  "common.person.nameAddress": "Имя посчитано из адреса. Такое же может быть у кого-то ещё, поэтому смотрите и на знак.",
   "common.person.nameIndex": "Прочитано через {index}.",
   "common.person.role.raiser": "Автор просьбы на этом экране.",
   "common.person.role.onRoute": "На пути руки на этом экране.",

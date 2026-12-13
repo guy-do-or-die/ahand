@@ -49,7 +49,7 @@ export const TID = {
     myHands: "shell-my-hands", // the header's link to this device's hands, with no account connected and a hand passed on from here
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",
-    personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames
+    personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames | address
     personLogIn: "shell-person-log-in",
     personLogOut: "shell-person-log-out",
     personPasskey: "shell-person-passkey", // an account whose wallet Privy keeps; data-value: its passkeys

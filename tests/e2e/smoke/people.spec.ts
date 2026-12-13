@@ -2,7 +2,8 @@
  * Whom a Hand came through, in a real browser: an account with a name passes a Hand on under it,
  * the next reader sees that name in their own line and everyone who signed in the opened route,
  * and whoever passes anonymously is "someone". Names come from the stand's stand-in for the index
- * (infra/stand/stand.ts STAND_NAMES): account 5 is mila, account 8 is ravi.
+ * (infra/stand/stand.ts STAND_NAMES): account 5 is mila, account 8 is ravi. Any other account goes by
+ * the default name of its address.
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/smoke/people.spec.ts
  */
@@ -12,6 +13,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { account, pickDevAccount } from "../lib/accounts";
 import { quietDevServer, type SeedRun } from "../lib/feat-hand/helpers";
 import { lensOn } from "../lib/lens";
+import { nameLabel, nameOnScreen } from "../../../apps/web/src/default-name";
 import { readStand, seed } from "../lib/stand";
 import { linkIn } from "../lib/ways";
 
@@ -61,8 +63,10 @@ test("signed passes: the last one's name in the reader's line, everyone's in the
   const { page, asked } = await reader(browser, address("signed"));
   await expect(you(page)).toHaveText("It reached you through mila.eth");
   await page.getByTestId("kit-route-fold").click();
+  // The second account has no name anywhere: its default name stands, with its mark.
+  const nobody = nameOnScreen(nameLabel(account(9).address));
   const passes = page.getByTestId("kit-route-shake");
-  await expect(passes).toHaveText(["ravi.ethkept $2", "someone", "mila.ethkept $2"]);
+  await expect(passes).toHaveText(["ravi.ethkept $2", nobody, "mila.ethkept $2"]);
   expect(asked).toHaveLength(1);
 
   await page.getByTestId("kit-route-through").click();
@@ -104,12 +108,36 @@ test("an account with a name passes a Hand on under it or anonymously, and the n
   }
 });
 
-test("on a hidden Hand nobody is asked for names: not for the one passing, not for the route", async ({ browser }) => {
+test("an account with no name elsewhere passes on under its default name, the same in either language, with its mark", async ({ browser }) => {
+  const name = nameOnScreen(nameLabel(account(4).address));
+  const { page } = await reader(browser, address("unlisted"));
+  await page.getByTestId("hand-shake").click();
+  await pickDevAccount(page, 4);
+  await expect(page.getByTestId("shake-name")).toHaveText([name, "Anonymously"]);
+  await page.getByTestId("shake-swipe").click();
+  const next = await reader(browser, await linkIn(page.getByTestId("shake-copy").getByTestId("short-row")), "ru-RU");
+  await expect(you(next.page)).toHaveText(`Дошло до вас через ${name}`);
+  await expect(you(next.page).locator("svg")).toHaveCount(1);
+  await next.page.getByTestId("kit-route-through").click();
+  await expect(next.page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address");
+  await next.page.context().close();
+  await page.context().close();
+});
+
+test("on a hidden Hand nobody is asked for names: the one passing starts anonymous, and a name given is the default one", async ({ browser }) => {
+  const name = nameOnScreen(nameLabel(MILA));
   const { page, asked } = await reader(browser, address("hidden"));
   await page.getByTestId("hand-shake").click();
   await pickDevAccount(page, 5);
-  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
-  await expect(page.getByTestId("shake-name")).toHaveCount(0);
-  expect(asked).toEqual([]);
+  // mila.eth is not looked up here, for her or for the next reader.
+  const choice = page.getByTestId("shake-name");
+  await expect(choice).toHaveText([name, "Anonymously"]);
+  await expect(choice.last()).toHaveAttribute("aria-checked", "true");
+  await choice.first().click();
+  await page.getByTestId("shake-swipe").click();
+  const next = await reader(browser, await linkIn(page.getByTestId("shake-copy").getByTestId("short-row")));
+  await expect(you(next.page)).toHaveText(`It reached you through ${name}`);
+  expect([...asked, ...next.asked]).toEqual([]);
+  await next.page.context().close();
   await page.context().close();
 });

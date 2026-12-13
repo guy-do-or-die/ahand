@@ -116,6 +116,17 @@ describe("the receiver's card as the route", () => {
     expect(text(draw(true, card(signed({ account: fx.HOLDER_B, name: "mila.eth", nameFrom: "ens" }))))).toMatch(/It reached you through mila\.eth 0x/);
   });
 
+  test("a default name stands with its account's mark, and a second one alike is another", () => {
+    const mark = /class="ah-person-disc ah-route__mark"/g;
+    const worked = { role: "shaker", account: fx.HOLDER_B, name: "Mended Oar", nameFrom: "address" } as const;
+    const one = draw(false, card([...route(1), worked]));
+    expect(text(one)).toContain("It reached you through Mended Oar $36");
+    expect(one.match(mark)?.length).toBe(1);
+    expect(text(draw(false, card([...route(1), { ...worked, another: true }])))).toContain("It reached you through another Mended Oar $36");
+    // A name people gave themselves needs no mark.
+    expect(draw(false, card([...route(1), { ...worked, name: "mila.eth", nameFrom: "ens" }]))).not.toMatch(mark);
+  });
+
   test("a pass that named the raiser's own address is said without opening anything", () => {
     const markup = draw(false, card(route(2, true)));
     expect(markup.match(/data-flag="raiser"/g)?.length).toBe(1);

@@ -13,7 +13,8 @@ plugin({
   },
 });
 
-const { askNames, nameFits, nameOrder, namesIn, pickName } = await import("./names");
+const { askNames, nameFits, nameOrder, namesIn, namesOf, pickName } = await import("./names");
+const { nameLabel, nameOnScreen } = await import("./default-name");
 
 const MILA = "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955";
 const RAVI = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f";
@@ -51,6 +52,32 @@ describe("which name stands", () => {
   test("an account no one named has no name", () => {
     expect(pickName({}, nameOrder(true))).toBeUndefined();
     expect(pickName(undefined, nameOrder(false))).toBeUndefined();
+  });
+});
+
+describe("an account nobody named", () => {
+  const found = new Map([[MILA.toLowerCase(), { name: "mila.eth", source: "ens" as const }]]);
+  test("goes by the default name of its address, once the index has answered and not before", () => {
+    expect(namesOf([MILA, RAVI], found, false)).toEqual(found);
+    const names = namesOf([MILA, RAVI], found, true);
+    expect(names.get(MILA.toLowerCase())).toEqual({ name: "mila.eth", source: "ens" });
+    expect(names.get(RAVI.toLowerCase())).toEqual({ name: nameOnScreen(nameLabel(RAVI)), source: "address" });
+  });
+  test("is \"another\" where an earlier account on the route has the same default name, and only then", () => {
+    // The first two counted addresses that fall on one name.
+    const seen = new Map<string, `0x${string}`>();
+    let pair: [`0x${string}`, `0x${string}`] | undefined;
+    for (let n = 1; !pair; n++) {
+      const account = `0x${n.toString(16).padStart(40, "0")}` as const;
+      const before = seen.get(nameLabel(account));
+      if (before) pair = [before, account];
+      seen.set(nameLabel(account), account);
+    }
+    const names = namesOf(pair, new Map(), true);
+    expect(names.get(pair[0])!.another).toBeUndefined();
+    expect(names.get(pair[1])).toEqual({ name: names.get(pair[0])!.name, source: "address", another: true });
+    // The earlier one is known by another name: nobody on the route shares the default name then.
+    expect(namesOf(pair, new Map([[pair[0] as string, { name: "@ann", source: "farcaster" as const }]]), true).get(pair[1])!.another).toBeUndefined();
   });
 });
 

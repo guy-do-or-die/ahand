@@ -78,7 +78,7 @@ export function ShakeBack({ route, position, account, name, nameFrom }: ShakeBac
             {name && nameFrom ? (
               <>
                 {" "}
-                {name} · {NAME_SOURCE[nameFrom]}
+                {name} · {nameFrom === "address" ? words.nameFromAddress : NAME_SOURCE[nameFrom]}
               </>
             ) : null}
           </Fact>

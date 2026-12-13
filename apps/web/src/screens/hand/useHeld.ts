@@ -199,9 +199,9 @@ export function setupOf(giverSig: `0x${string}`): AccountSetup | undefined {
 /**
  * The hands of an opened link's route with the people on it: each account that signed its own
  * Shake, and the name it is known by. An account's key proves its Shake here with no network; a
- * contract's is asked of its code, and one that cannot be asked now stays "someone". Names are read
- * only for those accounts, and none on a hidden Hand, where nobody outside is told which route is
- * being read (names.ts).
+ * contract's is asked of its code, and one that cannot be asked now stays "someone". Names are
+ * read only for those accounts. On a hidden Hand nobody outside is told which route is being read,
+ * so there everyone goes by the default name of their address (names.ts).
  */
 export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
   const [signed, setSigned] = useState<{ of: OpenedAddress; accounts: (Address | undefined)[] }>();
@@ -222,8 +222,8 @@ export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
     };
   }, [opened]);
   const accounts = opened && signed?.of === opened ? signed.accounts : NOBODY;
-  const asked = useMemo(() => (opened && seenAs(opened) !== "hidden" ? accounts.filter((account): account is Address => account !== undefined) : []), [opened, accounts]);
-  const names = useNames(asked);
+  const asked = useMemo(() => accounts.filter((account): account is Address => account !== undefined), [accounts]);
+  const names = useNames(asked, opened !== undefined && seenAs(opened) !== "hidden");
   return opened ? withPeople(routeHandsOf(opened), accounts, names) : [];
 }
 

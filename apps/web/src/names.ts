@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Address } from "viem";
 
 import { config } from "./config";
+import { routeNames } from "./default-name";
 import { useInMiniApp } from "./miniapp";
 
 /**
- * The names people already have elsewhere, read for an account: Farcaster, ENS, Basenames. The app
- * gives nobody a name of its own here; an account none of the three knows has no name, and the
- * screens go on saying "someone".
+ * The names people already have elsewhere, read for an account: Farcaster, ENS, Basenames. An
+ * account none of the three knows goes by its default name, worked out here from the address
+ * (default-name.ts), once the three have answered or failed to: a name is never swapped under the
+ * reader's eyes.
  *
  * They are asked of one open index (config `names.resolver`, Web3.bio's `/ns/batch/`), which
  * answers a browser without a key. So a name is what that index says, never a proof: nothing is
@@ -19,25 +21,30 @@ import { useInMiniApp } from "./miniapp";
  * only accounts that signed their pass themselves are asked, and none for a hidden Hand.
  */
 
-export type NameSource = "farcaster" | "ens" | "basenames";
+/** Where a name was read. */
+export type ReadSource = "farcaster" | "ens" | "basenames";
+/** "address": nobody gave the name, it is worked out from the address. */
+export type NameSource = ReadSource | "address";
 
 export interface AccountName {
   /** As it is written on screen: "@mila", "mila.eth". */
   name: string;
   source: NameSource;
+  /** Another account earlier on the same route has this very default name. */
+  another?: true;
 }
 
-export type FoundNames = Partial<Record<NameSource, string>>;
+export type FoundNames = Partial<Record<ReadSource, string>>;
 
 /** Which name stands first: inside a Farcaster client the one people there know, elsewhere the chain's. */
-export function nameOrder(inFarcaster: boolean): readonly NameSource[] {
+export function nameOrder(inFarcaster: boolean): readonly ReadSource[] {
   return inFarcaster ? ["farcaster", "ens", "basenames"] : ["ens", "basenames", "farcaster"];
 }
 
 /** What each source calls itself. */
-export const NAME_SOURCE: Record<NameSource, string> = { farcaster: "Farcaster", ens: "ENS", basenames: "Basenames" };
+export const NAME_SOURCE: Record<ReadSource, string> = { farcaster: "Farcaster", ens: "ENS", basenames: "Basenames" };
 
-const SOURCES: readonly NameSource[] = ["farcaster", "ens", "basenames"];
+const SOURCES: readonly ReadSource[] = ["farcaster", "ens", "basenames"];
 /** The index takes thirty ids a request; every account is asked for under each source. */
 const ACCOUNTS_PER_REQUEST = Math.floor(30 / SOURCES.length);
 /** How long a name may take. Past it the screen stays as it is: a name is never waited for. */
@@ -49,7 +56,7 @@ const LONGEST = 64;
  * other script passes only in ENS's own normal form, which refuses invisible characters and
  * letters of one script standing in for another's.
  */
-export async function nameFits(name: string, source: NameSource): Promise<boolean> {
+export async function nameFits(name: string, source: ReadSource): Promise<boolean> {
   if (name.length === 0 || name.length > LONGEST) return false;
   if (source === "farcaster") return /^[a-z0-9][a-z0-9-]{0,15}(\.[a-z0-9-]+)*$/.test(name);
   if (source === "basenames" && !name.endsWith(".base.eth")) return false;
@@ -81,7 +88,7 @@ export async function namesIn(answer: unknown, accounts: readonly string[]): Pro
 }
 
 /** The first name in `order`, written as the screens write it. */
-export function pickName(found: FoundNames | undefined, order: readonly NameSource[]): AccountName | undefined {
+export function pickName(found: FoundNames | undefined, order: readonly ReadSource[]): AccountName | undefined {
   for (const source of order) {
     const name = found?.[source];
     if (name) return { name: source === "farcaster" ? `@${name}` : name, source };
@@ -118,27 +125,45 @@ async function readNames(resolver: string, accounts: readonly string[]): Promise
 }
 
 /**
- * The names of `accounts`, by account in lower case, as they arrive. An index that does not answer
- * leaves them unnamed, and nothing on screen says so. Pass no accounts and nothing is asked.
+ * Every account's name, by account in lower case: the one it was `found` under, or its default name.
+ * `accounts` stand in the route's order, so of two alike the later is "another". Before the index
+ * has `settled` only what was found is given.
  */
-export function useNames(accounts: readonly Address[]): ReadonlyMap<string, AccountName> {
+export function namesOf(accounts: readonly Address[], found: ReadonlyMap<string, AccountName>, settled: boolean): Map<string, AccountName> {
+  const names = new Map(found);
+  if (!settled) return names;
+  for (const [account, { name, another }] of routeNames(accounts.filter((each) => !found.has(each.toLowerCase())))) names.set(account, { name, source: "address", ...(another ? { another } : {}) });
+  return names;
+}
+
+/**
+ * The names of `accounts`, in the route's order, by account in lower case. With `ask` false (a
+ * hidden Hand) the index is not asked and every account goes by its default name; so does one the
+ * index does not know, or that it did not answer for.
+ */
+export function useNames(accounts: readonly Address[], ask: boolean): ReadonlyMap<string, AccountName> {
   const inFarcaster = useInMiniApp();
-  const resolver = config.names?.resolver;
+  const resolver = ask ? config.names?.resolver : undefined;
   const key = accounts.map((account) => account.toLowerCase()).join(",");
-  const [, arrived] = useState(0);
+  const [answered, setAnswered] = useState<string>();
   useEffect(() => {
     if (!resolver || key === "") return;
     let live = true;
-    const settle = () => live && arrived((n) => n + 1);
+    const settle = () => live && setAnswered(key);
     readNames(resolver, key.split(",")).then(settle, settle);
     return () => {
       live = false;
     };
   }, [resolver, key]);
-  const names = new Map<string, AccountName>();
-  for (const account of key === "" ? [] : key.split(",")) {
-    const name = pickName(read.get(account), nameOrder(inFarcaster));
-    if (name) names.set(account, name);
-  }
-  return names;
+  return useMemo(() => {
+    const all = (key === "" ? [] : key.split(",")) as Address[];
+    const found = new Map<string, AccountName>();
+    if (resolver) {
+      for (const account of all) {
+        const name = pickName(read.get(account), nameOrder(inFarcaster));
+        if (name) found.set(account, name);
+      }
+    }
+    return namesOf(all, found, !resolver || answered === key || all.every((account) => read.has(account)));
+  }, [key, resolver, answered, inFarcaster]);
 }

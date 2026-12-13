@@ -780,6 +780,12 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-route__who--name::first-letter {
   text-transform: none;
 }
+/* The mark beside a name worked out from an address: such a name can be two people's, the mark tells them apart. */
+.ah-route__mark {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -0.32em;
+}
 button.ah-route__through {
   position: relative;
 }

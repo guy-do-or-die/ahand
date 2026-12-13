@@ -23,6 +23,8 @@ export interface RouteHand {
   name?: string;
   /** Where `name` is from. */
   nameFrom?: NameSource;
+  /** An earlier account on the route goes by the same default name. */
+  another?: true;
   /**
    * "raiser": this Shake paid its share to, or handed the link to, the raiser's own address (the
    * SDK's `raiserShakes`). Core allows it; the route says so on the hand
@@ -55,7 +57,7 @@ export function withPeople(hands: readonly RouteHand[], accounts: readonly (Addr
     const account = accounts[place++];
     if (!account) return hand;
     const found = names.get(account.toLowerCase());
-    return { ...hand, account, ...(found ? { name: found.name, nameFrom: found.source } : {}) };
+    return { ...hand, account, ...(found ? { name: found.name, nameFrom: found.source, ...(found.another ? { another: found.another } : {}) } : {}) };
   });
 }
 

@@ -6,6 +6,7 @@ import { useLens } from "./ambient";
 import { Flip, useTwistWords } from "./Flip";
 import { Addr } from "./Addr";
 import { GestureEmoji } from "./Gesture";
+import { PersonDisc } from "./PersonDisc";
 import type { RouteHand } from "./route-hands";
 import { RouteBack, type SignedRoute } from "./RouteProofs";
 import { useWords } from "./words";
@@ -91,7 +92,14 @@ export function RouteShakers({
             {from > 0 ? <li className="ah-route__earlier">{words.route.earlier(from)}</li> : null}
             {hands.slice(from).map((hand, offset) => {
               const index = from + offset;
-              const who = hand.name ?? words.routeProofs.someone;
+              const who = hand.name ? (
+                <>
+                  {hand.nameFrom === "address" ? <PersonDisc address={hand.account} size={18} className="ah-route__mark" /> : null}
+                  {hand.another ? words.routeProofs.another(hand.name) : hand.name}
+                </>
+              ) : (
+                words.routeProofs.someone
+              );
               const share = shares?.[index];
               return (
                 <li key={index} className="ah-route__shake" data-testid={TID.kit.routeShake} data-index={index}>

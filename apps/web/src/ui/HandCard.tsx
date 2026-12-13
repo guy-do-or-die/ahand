@@ -14,6 +14,7 @@ import { useOpenOne } from "./open-one";
 import type { RouteHand } from "./route-hands";
 import { RouteBack, routeFits, type SignedRoute } from "./RouteProofs";
 import { Figure, Source } from "./Source";
+import { PersonDisc } from "./PersonDisc";
 import { RouteShakers } from "./RouteShakers";
 import { useWords } from "./words";
 
@@ -298,6 +299,12 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
   // Shake came straight from the raiser. Anything else says only that it arrived.
   const nearest = shakers[shakers.length - 1];
   const through = nearest?.account && nearest.name ? around(kit.route.through) : undefined;
+  const nearestName = nearest?.name ? (
+    <>
+      {nearest.nameFrom === "address" ? <PersonDisc address={nearest.account} size={20} className="ah-route__mark" /> : null}
+      {nearest.another ? kit.routeProofs.another(nearest.name) : nearest.name}
+    </>
+  ) : null;
   const direct = hands.length > 0 && shakers.length === 0;
   const over = state === "expired" || closedSentence !== undefined;
   // Each fact stands once. The whole reward is said at the raiser unless the viewer's own beat
@@ -441,11 +448,11 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
                     {through[0]}
                     {route?.onPerson ? (
                       <button type="button" className="ah-person-link ah-route__through" data-testid={TID.kit.routeThrough} onClick={() => route.onPerson!(nearest!)}>
-                        {nearest!.name}
+                        {nearestName}
                       </button>
                     ) : (
                       <span className="ah-route__through" data-testid={TID.kit.routeThrough}>
-                        {nearest!.name}
+                        {nearestName}
                       </span>
                     )}
                     {through[1]}
