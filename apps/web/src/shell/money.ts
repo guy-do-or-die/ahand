@@ -21,6 +21,8 @@ export function transferCall(token: Address, to: Address, amount: bigint): Call 
 export type OutFailure =
   | "common.error.refused"
   | "common.error.offline"
+  | "common.error.shortEth"
+  | "common.error.shortGas"
   | "common.send.unknown"
   | "common.send.dropped"
   | "common.error.wrongNetwork"
@@ -36,6 +38,10 @@ export function outFailureOf(result: Exclude<SendResult, { ok: true }>): OutFail
       return "common.error.refused";
     case "offline":
       return "common.error.offline";
+    case "short-eth":
+      return "common.error.shortEth";
+    case "short-gas":
+      return "common.error.shortGas";
     case "unknown":
       return "common.send.unknown";
     case "dropped":

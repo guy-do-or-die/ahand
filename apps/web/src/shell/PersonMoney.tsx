@@ -6,7 +6,7 @@ import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../config";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
-import { ActButton, AddressInput, CostLine, ErrorBand, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
+import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
 import { addMoneyByCard, transferredProbe, useKeptSend, useWallet } from "../wallet";
 import { Go } from "../ui/Sectioned";
 import { cardLineOf, outFailureOf, transferCall, type OutFailure } from "./money";
@@ -137,7 +137,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
   const lang = useLang();
   const [reading, setReading] = useState<AddressReading>({ status: "empty" });
   const [amount, setAmount] = useState<MoneyReading>(held !== undefined && held > 0n ? { status: "ok", amount: held } : { status: "empty" });
-  const [failure, setFailure] = useState<{ what: OutFailure; said?: string } | undefined>();
+  const [failure, setFailure] = useState<{ what: OutFailure; extra?: string; said?: string } | undefined>();
   const [sent, setSent] = useState<{ amount: bigint; to: Address } | undefined>();
   // What the account can pay the cost with, read on every block.
   const eth = useBlockRead(`person-eth:${config.chain.id}:${address}`, () => clientOf(config.chain.id).getBalance({ address }));
@@ -167,7 +167,8 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
     const result = await kept.send([call], { steps: [{ action: "transfer" }] });
     if (result.ok) return setSent({ amount: value, to });
     const what = outFailureOf(result);
-    setFailure(what && { what, ...(result.said ? { said: result.said } : {}) });
+    const extra = result.reason === "short-eth" ? ethText(result.need - result.have, lang) : result.reason === "short-gas" ? costMoney(result.gas, 6, lang) : undefined;
+    setFailure(what && { what, ...(extra ? { extra } : {}), ...(result.said ? { said: result.said } : {}) });
   }
 
   if (sent) {
@@ -185,7 +186,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
   const no = failure ?? (!busy && !broke && (cost.status === "refused" || cost.status === "failed") ? { what: "common.person.money.out.refused" as const } : undefined);
   const why = no ? (
     <div data-testid={TID.shell.personOutError} data-value={no.what}>
-      <ErrorBand what={t(no.what, { network })} {...("said" in no && no.said ? { code: no.said } : {})} />
+      <ErrorBand what={t(no.what, { network, ...("extra" in no && no.extra ? { extra: no.extra } : {}) })} {...("said" in no && no.said ? { code: no.said } : {})} />
     </div>
   ) : kept.unknown ? (
     <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.shell.personOutUnknown} />

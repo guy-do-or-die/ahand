@@ -22,6 +22,8 @@ describe("Take out from the viewer's sheet", () => {
     const base = { ok: false as const, step: 0, sent: [] as Hex[] };
     expect(outFailureOf({ ...base, reason: "rejected" })).toBe("common.error.refused");
     expect(outFailureOf({ ...base, reason: "offline", message: "fetch failed" })).toBe("common.error.offline");
+    expect(outFailureOf({ ...base, reason: "short-eth", need: 2n, have: 1n })).toBe("common.error.shortEth");
+    expect(outFailureOf({ ...base, reason: "short-gas", gas: 1n })).toBe("common.error.shortGas");
     expect(outFailureOf({ ...base, reason: "unknown", intent, message: "lost" })).toBe("common.send.unknown");
     expect(outFailureOf({ ...base, reason: "dropped", intent })).toBe("common.send.dropped");
     expect(outFailureOf({ ...base, reason: "wrong-network" })).toBe("common.error.wrongNetwork");
