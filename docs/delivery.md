@@ -75,22 +75,27 @@ Tests: `packages/deliver/tests/outbox.test.ts` (the same wrap byte for byte with
 
 `RECOMMENDED_RELAYS` and `UNSUITABLE_RELAYS` in `packages/deliver/src/relays.ts`. Measured from one machine on 2026-11-22 with what delivery sends: one NIP-17 gift wrap (kind 1059, 4 605 bytes, back-dated up to two days as NIP-59 does, random payload, to a fresh recipient key) published anonymously to each of 34 relays, then read back on a new connection by `ids` and by `{kinds: [1059], "#p": [recipient]}` (the listener's own filter), opened with the recipient key and its payload compared. Operators are told apart by the operator key in each relay's NIP-11 document (and its address where they matched); hosting by the network of its address.
 
-| Relay | Operator | Hosting | Software | NIP-11 message limit | Publish / read, ms |
-|---|---|---|---|---|---|
-| `wss://relay.primal.net` | Primal | Cloudflare | strfry 1.1.3 | 1 000 000 bytes | 185 / 102 |
-| `wss://nos.lol` | nos.lol | Hetzner | strfry 1.1.3 | 131 072 bytes | 191 / 92 |
-| `wss://relay.nos.social` | Nos | DigitalOcean | strfry 1.0.3 | 262 144 bytes | 191 / 191 |
-| `wss://relay.ditto.pub` | Soapbox | Cloudflare | ditto-relay 2.5.1 | 4 000 000 bytes | 387 / 206 |
-| `wss://relay.coinos.io` | Coinos | Cloudflare | strfry 1.1.0-beta5 | 2 097 152 bytes | 378 / 294 |
+| Relay | Operator | Hosting | Software | NIP-11 message limit | Publish / read, ms | Keeps gift wraps |
+|---|---|---|---|---|---|---|
+| `wss://nos.lol` | nos.lol | Hetzner | strfry 1.1.3 | 131 072 bytes | 191 / 92 | 77 days |
+| `wss://relay.nos.social` | Nos | DigitalOcean | strfry 1.0.3 | 262 144 bytes | 191 / 191 | 300 days or more |
+| `wss://relay.ditto.pub` | Soapbox | Cloudflare | ditto-relay 2.5.1 | 4 000 000 bytes | 387 / 206 | 300 days or more |
+| `wss://relay.coinos.io` | Coinos | Cloudflare | strfry 1.1.0-beta5 | 2 097 152 bytes | 378 / 294 | 250 days or more |
+| `wss://nostr.data.haus` | data.haus | Hetzner | strfry 1.1.3 | 131 072 bytes | 285 / 292 | 300 days or more |
 
-Each accepted the gift wrap from anyone, asked for no authentication, and gave it back intact by id and by `#p`, and again 5 minutes later. Five operators on three hosting networks, all keeping events on disk; one runs a different relay program, so one strfry fault cannot take out all five. Losing any two still leaves three operators. A relay may refuse an event well below its message limit (nos.lol refused an 87 769-byte test event); a 2 000-byte give link wraps to about 5 kB.
+Each accepted the gift wrap from anyone, asked for no authentication, and gave it back intact by id and by `#p`, again 5 minutes later and again 21 days later. Five operators on three hosting networks, all keeping events on disk; one runs a different relay program, so one strfry fault cannot take out all five. Losing any two still leaves three operators, and losing a whole hosting network leaves at least three relays. A relay may refuse an event well below its message limit (nos.lol refused an 87 769-byte test event); a 2 000-byte give link wraps to about 5 kB.
 
-The list is provisional: the same probes are read again at one day and at one week, and a relay that loses one leaves the list. Spares that passed the same measurement: `wss://nostr.data.haus`, `wss://relay.angor.io`, `wss://nostr.azzamo.net`, `wss://relay.nostr.wirednet.jp`. `wss://nostr.mom` passed too, but it has the same operator key and address as nos.lol, so it adds no second operator.
+**How long they keep.** No relay announces a limit, and a short link's blob is meant to live 180 days, so it was measured on 2026-12-13: the ids of gift wraps of one age, taken from two relays that keep long, asked of every other relay. Where a relay's share falls to nothing at one age, it has lost what was older. The last column is what they did, not what they promise. Asking a relay for its one oldest wrap misleads: a few survive where nearly all are gone. `wss://relay.primal.net`, first in the list until then, had lost everything older than 14.5 days, so it left the list. nos.lol had lost what was older than 77 days; it stays, as a Hand lasts 30 days unless its raiser chooses longer, and the other four keep longer.
+
+**Changing the list keeps what is stored readable.** A short link is given out only when two relays served its blob back, and an answer counts as delivered at two relays, so at least one copy is on a relay that a list changed in one place still names. Change one relay at a time, and the next one only after the copies on the first have run out.
+
+Spares: `wss://relay.nostr.wirednet.jp` (one person, in Japan; keeps 300 days or more, about a second to connect), then `wss://relay.angor.io` (had lost what was older than 103 days). `wss://nostr.azzamo.net` passed on 2026-11-22 and did not answer on 2026-12-13. `wss://nostr.mom` passed too, but it has the same operator key and address as nos.lol, so it adds no second operator.
 
 Not suitable:
 
 | Relay | Why |
 |---|---|
+| `wss://relay.primal.net` | lost every gift wrap older than 14.5 days, while other kinds of the same age stayed |
 | `wss://relay.damus.io` | HTTP 503 on every WebSocket upgrade from a non-browser client; from a browser it accepted the gift wrap, but reading it back by id or by `#p` needs NIP-42 authentication, which it refuses even when signed by the recipient key ("relay needs serviceUrl to be configured before AUTH can work"): it serves gift wraps to nobody |
 | `wss://relay.nostr.net` | the same: accepts gift wraps, reading them needs authentication it refuses |
 | `wss://relay.snort.social` | keeps events in memory: the gift wrap read back at once was gone 5 minutes later |
@@ -102,7 +107,7 @@ Others refused the gift wrap outright (web-of-trust, paid or members-only relays
 
 An app's Content-Security-Policy must allow the same relays in `connect-src`, so the relay list and the CSP change together.
 
-Not measured yet: retention after a day and after a week, daily limits per IP address. Two opt-in checks repeat the measurement from `packages/deliver`: `DELIVER_LIVE_RELAYS=1 bun test tests/live.test.ts` reads kind 1059 for a fresh key from every recommended relay and publishes nothing; `DELIVER_LIVE_PUBLISH=1 bun test tests/live.test.ts` publishes one gift wrap per relay, back-dated 47 hours, to a fresh key and reads it back by `#p`. `bun run check` contacts no host beyond 127.0.0.1.
+Not measured yet: daily limits per IP address. Two opt-in checks repeat the measurement from `packages/deliver`: `DELIVER_LIVE_RELAYS=1 bun test tests/live.test.ts` reads kind 1059 for a fresh key from every recommended relay and publishes nothing; `DELIVER_LIVE_PUBLISH=1 bun test tests/live.test.ts` publishes one gift wrap per relay, back-dated 47 hours, to a fresh key and reads it back by `#p`. `bun run check` contacts no host beyond 127.0.0.1.
 
 ## The local test relay
 
