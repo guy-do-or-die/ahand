@@ -275,7 +275,9 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   if (ports.usdcGas) {
     const gas = ports.usdcGas.gasUsdc ?? 0n;
     if (balance < draft.reward + gas) return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas } };
-  } else if (balance < draft.reward || eth === 0n) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
+  } else if (balance < draft.reward) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
+  // The reward is there, and only the cost has nothing to be paid with: the sentence names that alone.
+  else if (eth === 0n) return { ok: false, problem: { id: "raise.error.noEth" } };
 
   // 2. The keys confirmation.
   let keys: KeysVerdict;

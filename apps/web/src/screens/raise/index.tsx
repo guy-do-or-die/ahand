@@ -564,7 +564,7 @@ export default function RaiseScreen() {
   const why = problem ? (
     <>
       <Band problem={problem} sentence={sentence(problem)} />
-      {problem.id === "raise.error.short" || problem.id === "raise.error.shortUsdc" || problem.id === "common.error.shortEth" ? <Faucets /> : null}
+      {problem.id === "raise.error.short" || problem.id === "raise.error.noEth" || problem.id === "raise.error.shortUsdc" || problem.id === "common.error.shortEth" ? <Faucets /> : null}
     </>
   ) : failed ? (
     <ErrorBand what={t("raise.error.facts")} />
