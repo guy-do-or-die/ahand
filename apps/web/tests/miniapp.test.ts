@@ -55,7 +55,7 @@ describe("outside a client", () => {
 });
 
 describe("inside a client", () => {
-  test.each(["miniapp-client.tsx"])("the tests with a client around the page pass, in a process of their own (%s)", (file) => {
+  test.each(["miniapp-client.tsx", "web-client.tsx", "phone-client.tsx"])("the tests with a client around the page pass, in a process of their own (%s)", (file) => {
     const run = Bun.spawnSync([process.execPath, "test", `./tests/${file}`], { cwd: join(import.meta.dir, ".."), stdout: "pipe", stderr: "pipe" });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
   }, 60_000);

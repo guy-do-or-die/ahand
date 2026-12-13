@@ -8,12 +8,13 @@ import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
 import { intakeLink, startIntake } from "./link-intake";
-import { framed, launchedLink, miniApp, miniAppAtLast, miniAppReady } from "./miniapp";
+import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
+import { clientMayEnter } from "./wallet/last-way";
 import { privyMarked, privyReturning } from "./wallet/privy-mark";
 import { setComingBack, whoNow } from "./wallet/who";
 import { keepStoreKeysOf, openCarried, takeCarriedKeys } from "./store/key-carry";
@@ -63,13 +64,18 @@ async function boot(): Promise<void> {
 
 /** How long the frame waits, with no "Log in", for a client to let the person in with its own account. */
 const MINIAPP_WAIT_MS = 4_000;
+/** The same in Farcaster's web client for Privy to let back in who logged in by email: its code loads first. */
+const PRIVY_WAIT_MS = 10_000;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * Inside a Farcaster client (miniapp.ts): tell the client the page is drawn, take in the link the
  * cast carried when the client opened its address without the part after `#`, and let the person in
  * with the client's own account where the client gives it without asking (no window of the client's
  * as a Hand opens: "Log in" or an action asks). All of it waits for the client's answer however
- * late it comes. Outside a client nothing of this loads.
+ * late it comes. Outside a client nothing of this loads. In Farcaster's web client someone whose
+ * last way in was the email is let in by it instead (`restoreLogin`), and someone who logged out
+ * is not let in at all (wallet/last-way.ts).
  */
 async function joinMiniApp(): Promise<void> {
   if (!(await miniAppAtLast())) return;
@@ -78,13 +84,14 @@ async function joinMiniApp(): Promise<void> {
   if (link) intakeLink(link);
   // The client's own Back (miniapp.ts `miniAppBack`) is not asked for: Farcaster's Android app
   // reloaded the whole mini app, splash and all, the first time the app showed it (2026-12-09).
+  if (!clientMayEnter()) return;
   // Until this ends the frame draws no "Log in": the person is being let in. A client may first ask
   // the person which account its mini apps use (Farcaster's web client does, once) and never answer
   // while that is open: after a while "Log in" comes back, and the connection lands whenever it does.
   setComingBack(true);
   try {
     const { rejoinMiniApp } = await import("./wallet/state");
-    await Promise.race([rejoinMiniApp(), new Promise((resolve) => setTimeout(resolve, MINIAPP_WAIT_MS))]);
+    await Promise.race([rejoinMiniApp(MINIAPP_WAIT_MS), pause(MINIAPP_WAIT_MS)]);
   } catch {
     // The code failed to load: "Log in" offers the client's account.
   } finally {
@@ -102,8 +109,8 @@ async function restoreLogin(): Promise<void> {
   // every load (store/key-carry.ts); it is used only while someone is on their way back in.
   const carried = takeCarriedKeys();
   if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return;
-  // Inside a Farcaster client the client's own account is the way in (joinMiniApp), never Privy.
-  if (framed() && (await miniApp())) return;
+  // In a Farcaster phone app the client's own account is the way in (joinMiniApp), never Privy.
+  if (framed() && (await miniApp()) && !inWebClient()) return;
   if (!privyMarked() && !privyReturning()) return;
   // Until this ends the frame draws no "Log in": the person is logged in, and is being let back in.
   setComingBack(true);
@@ -111,7 +118,8 @@ async function restoreLogin(): Promise<void> {
   await openCarried(carried).catch(() => undefined);
   try {
     const { restoreSession } = await import("./wallet/state");
-    await restoreSession();
+    // In a client's frame a slow Privy does not hold "Log in": its other way in works without Privy.
+    await (inWebClient() ? Promise.race([restoreSession(), pause(PRIVY_WAIT_MS)]) : restoreSession());
   } catch {
     // The code failed to load: the person presses "Log in" again.
   } finally {

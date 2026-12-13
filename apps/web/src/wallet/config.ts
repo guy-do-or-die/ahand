@@ -1,10 +1,11 @@
-import type { EIP1193Provider } from "viem";
+import { UserRejectedRequestError, type EIP1193Provider } from "viem";
 import { createConfig, injected, type Config, type Connector, type CreateConnectorFn } from "wagmi";
 
 import { config as app } from "../config";
 import { pollMsOf, type ChainConfig } from "../config/schema";
 import { chainOf, transportOf } from "../chain/clients";
-import { miniAppProvider } from "../miniapp";
+import { inWebClient, miniAppProvider } from "../miniapp";
+import { clientMayEnter, wayStands } from "./last-way";
 import { privyAllowsOrigin, privyConnector, PrivyUnavailableError } from "./privy";
 
 /**
@@ -18,9 +19,11 @@ import { privyAllowsOrigin, privyConnector, PrivyUnavailableError } from "./priv
  * after a reload the person connects again (a sent action is still followed: `useSend.resume`
  * needs only its stored hash and the RPC).
  *
- * Inside a Farcaster client (src/miniapp.ts) the one way in is the client's own account
- * (`farcasterConnector`): no Privy, whose wallet a client's page cannot make, and no browser
- * wallets, since a client's page has none of its own. It pays gas in ETH.
+ * Inside a Farcaster client (src/miniapp.ts) the client's own account is a way in
+ * (`farcasterConnector`), and in a phone app's webview the only one. In the web client's frame
+ * Privy stands beside it, for logging in by email: that client has no wallet of its own, only the
+ * browser's extension or a phone. No browser wallets in either: the client's account is the way to
+ * them. It pays gas in ETH.
  *
  * Screens never import wagmi: they use `wallet/index.ts`.
  */
@@ -49,9 +52,29 @@ export function browserFallback(): CreateConnectorFn {
 /** The Farcaster client's account's connector id. */
 export const FARCASTER_ID = "farcaster";
 
-/** A Farcaster client's own account as a connector: wagmi's `injected()` over the client's provider. */
+/**
+ * A Farcaster client's own account as a connector: wagmi's `injected()` over the client's provider,
+ * let in only while that is the person's way (last-way.ts): an answer that comes after they chose
+ * the other one or logged out lets nobody in, and neither does an account the client announces by
+ * itself then (wagmi connects on a provider's own events).
+ */
 export function farcasterConnector(provider: EIP1193Provider): CreateConnectorFn {
-  return injected({ target: { id: FARCASTER_ID, name: "Farcaster", provider: () => provider as never }, shimDisconnect: false });
+  const made = injected({ target: { id: FARCASTER_ID, name: "Farcaster", provider: () => provider as never }, shimDisconnect: false });
+  return (wagmi) => {
+    const account = made(wagmi);
+    return {
+      ...account,
+      async connect(parameters) {
+        const stands = wayStands("client");
+        const found = await account.connect.call(this, parameters);
+        if (!stands()) throw new UserRejectedRequestError(new Error("another way in was chosen, or the person logged out"));
+        return found as never;
+      },
+      async onConnect(info) {
+        if (clientMayEnter()) await account.onConnect?.call(this, info);
+      },
+    };
+  };
 }
 
 /**
@@ -90,12 +113,11 @@ export function walletConfig(): Promise<Config> {
   made ??= (async () => {
     const dev = LOCAL ? (await import("./dev")).devConnectors(app) : [];
     const farcaster = await miniAppProvider();
-    if (farcaster) return walletConfigOf(app.chain, [...dev, farcasterConnector(farcaster)], false);
     // The SDK's import stays inside this branch, so a build without Privy drops it and its chunks.
     // On a site address Privy's dashboard does not allow, its window would still open and fail
     // only after the person typed their email: say at once that logging in can't be reached here.
     const privy =
-      PRIVY && app.privy
+      PRIVY && app.privy && (!farcaster || inWebClient())
         ? [
             privyConnector(app.privy, app.chain, async (settings, chain) => {
               if (!privyAllowsOrigin(settings, location.origin)) throw new PrivyUnavailableError(`Privy does not allow ${location.origin}`, "site");
@@ -103,6 +125,7 @@ export function walletConfig(): Promise<Config> {
             }),
           ]
         : [];
+    if (farcaster) return walletConfigOf(app.chain, [...dev, ...privy, farcasterConnector(farcaster)], false);
     return walletConfigOf(app.chain, [...dev, ...privy, browserFallback()]);
   })();
   return made;

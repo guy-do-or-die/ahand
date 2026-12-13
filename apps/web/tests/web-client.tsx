@@ -1,0 +1,329 @@
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import type { EIP1193Provider } from "viem";
+
+import type { PrivyHost } from "../src/wallet/privy";
+import { PrivyUnavailableError } from "../src/wallet/privy";
+import { ACCOUNT, announce, behave, configured, open, pageMade, place, wait } from "./farcaster-client";
+
+/**
+ * Farcaster's web client around a build that logs in through Privy: the email and the client's own
+ * account beside each other, with a stand-in for Privy's loaded code (privy-host.tsx), and which of
+ * the two comes back by itself. In a process of its own, as miniapp-client.tsx says.
+ */
+
+configured("base-sepolia.json");
+
+/** The wallet Privy keeps for the email (anvil's public account 5). */
+const KEPT = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc";
+const CHAIN = "0x14a34";
+
+/** Privy as the app sees it: whether its code loads, and whether this device holds a session. */
+const privy = { loads: (): Promise<void> => Promise.resolve(), session: false, sent: [] as string[], restores: (): Promise<void> => Promise.resolve() };
+const provider = { request: async ({ method }: { method: string }) => (method === "eth_chainId" ? CHAIN : null), on: () => undefined, removeListener: () => undefined } as unknown as EIP1193Provider;
+const host: PrivyHost = {
+  ways: () => ({
+    sendCode: async (email) => void privy.sent.push(email),
+    submitCode: async (code) => {
+      if (code !== "123456") throw new Error("Invalid code");
+      privy.session = true;
+    },
+    social: async () => undefined,
+    passkey: async () => undefined,
+    newPasskey: async () => undefined,
+    farcaster: async () => undefined,
+    app: async () => undefined,
+  }),
+  signIn: () => Promise.reject(new Error("Privy's window is not for this frame")),
+  restore: async () => {
+    await privy.restores();
+    return privy.session ? { address: KEPT, provider, embedded: true, signAuthorization: () => Promise.reject(new Error("not asked here")) } : undefined;
+  },
+  signOut: async () => {
+    privy.session = false;
+  },
+  passkeys: () => [],
+  addPasskey: async () => [],
+  addMoney: async () => "submitted",
+};
+mock.module("../src/wallet/privy-host", () => ({ mountPrivy: () => privy.loads().then(() => host) }));
+
+let state: typeof import("../src/wallet/state");
+let who: typeof import("../src/wallet/who");
+let act: typeof import("react").act;
+
+/** The client's wallet: what it gives unasked, and what it answers when asked. */
+const clientGives = (given: () => string[], asked: () => unknown = () => new Promise(() => undefined)) =>
+  behave({ wallet: (method) => (method === "eth_requestAccounts" ? asked() : method === "eth_accounts" ? given() : method === "eth_chainId" ? CHAIN : null) });
+
+/** What this browser keeps between visits. */
+const mark = () => localStorage.getItem("ahand-privy");
+
+beforeAll(async () => {
+  GlobalRegistrator.register({ url: "http://localhost:3400/" });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  pageMade();
+  behave({});
+  place("frame");
+  expect(await (await import("../src/miniapp")).miniApp()).toBeDefined();
+  state = await import("../src/wallet/state");
+  who = await import("../src/wallet/who");
+  ({ act } = await import("react"));
+});
+afterAll(async () => {
+  place("none");
+  await GlobalRegistrator.unregister();
+});
+
+/** Nobody in, nothing kept, and Privy not loaded yet: what the next test says of `privy.loads` is asked anew. */
+async function nobody(): Promise<void> {
+  Object.assign(privy, { loads: () => Promise.resolve(), session: false, sent: [], restores: () => Promise.resolve() });
+  behave({});
+  await act(() => state.disconnectWallet());
+  localStorage.removeItem("ahand-privy");
+  const [{ privyConnector }, { config }, { walletConfig }] = await Promise.all([import("../src/wallet/privy"), import("../src/config"), import("../src/wallet/config")]);
+  const { connectors } = (await walletConfig())._internal;
+  const fresh = connectors.setup(privyConnector(config.privy!, config.chain, () => privy.loads().then(() => host)));
+  await act(async () => connectors.setState((all) => [fresh, ...all.filter((c) => c.id !== "privy")]));
+}
+
+/** "Log in" pressed: the screen, what it told its opener, and ways to press it. */
+async function pressed(lang: "en" | "ru" = "en") {
+  const { createRoot } = await import("react-dom/client");
+  const { Ambient } = await import("../src/ui/ambient");
+  const { ConnectSheet } = await import("../src/wallet/ConnectSheet");
+  const told: string[] = [];
+  const box = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(box);
+  const draw = (on: boolean) =>
+    root.render(
+      <Ambient lang={lang} lens={false}>
+        {on ? <ConnectSheet onConnected={(address) => void told.push(address)} onClose={() => (told.push("closed"), draw(false))} /> : null}
+      </Ambient>,
+    );
+  const does = (run: () => void) =>
+    act(async () => {
+      run();
+      await wait(60);
+    });
+  const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`);
+  await does(() => draw(true));
+  return {
+    told,
+    does,
+    find,
+    says: () => document.body.textContent ?? "",
+    press: (id: string) => does(() => find(id)!.click()),
+    email: (address: string) =>
+      does(() => {
+        find<HTMLInputElement>("login-email")!.value = address;
+        find<HTMLButtonElement>("login-get-code")!.click();
+      }),
+    code: (code: string) =>
+      does(() => {
+        const field = find<HTMLInputElement>("login-code")!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, code);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }),
+    done: () => does(() => (root.unmount(), box.remove())),
+  };
+}
+
+describe("as the page opens", () => {
+  test("an account the client gives a moment late is still taken, and one empty answer is not the last word", async () => {
+    const since = Date.now();
+    clientGives(() => (Date.now() - since > 700 ? [ACCOUNT] : []));
+    expect(await act(() => state.rejoinMiniApp(3_000))).toBe(ACCOUNT);
+    expect(who.whoByClient()).toBe(true);
+    expect(mark()).toBeNull();
+  });
+
+  test("a client that gives none lets nobody in and opens no window of its own", async () => {
+    await nobody();
+    let asked = 0;
+    clientGives(() => [], () => (asked++, [ACCOUNT]));
+    const { chooseWay } = await import("../src/wallet/last-way");
+    chooseWay("client");
+    expect(await act(() => state.rejoinMiniApp(600))).toBeUndefined();
+    expect(asked).toBe(0);
+  });
+
+  test("which account comes by itself: the client's when nothing else was chosen here, never over the email's session or after a log out", async () => {
+    let visits = 0;
+    const visit = async () => (await import(`../src/wallet/last-way.ts?visit=${++visits}`)) as typeof import("../src/wallet/last-way");
+    localStorage.removeItem("ahand-privy");
+    const first = await visit();
+    expect(first.clientMayEnter()).toBe(true);
+    first.leaveWays();
+    expect(first.clientMayEnter()).toBe(false);
+
+    const afterLogOut = await visit();
+    expect(afterLogOut.clientMayEnter()).toBe(false);
+    afterLogOut.chooseWay("client");
+    expect(afterLogOut.clientMayEnter()).toBe(true);
+    afterLogOut.enteredByClient();
+    expect((await visit()).clientMayEnter()).toBe(true);
+
+    localStorage.setItem("ahand-privy", "1");
+    expect((await visit()).clientMayEnter()).toBe(false);
+  });
+
+  test("a session of the email comes back without a press, and the client's account does not take its place", async () => {
+    await nobody();
+    localStorage.setItem("ahand-privy", "1");
+    privy.session = true;
+    clientGives(() => [ACCOUNT]);
+    await act(() => state.restoreSession());
+    expect(who.whoNow()).toBe(KEPT);
+    expect(who.whoByClient()).toBe(false);
+    await act(async () => {
+      announce("connect", [{ chainId: CHAIN }]);
+      announce("accountsChanged", [[ACCOUNT]]);
+      await wait(100);
+    });
+    expect(who.whoNow()).toBe(KEPT);
+  });
+
+  test("the email's session found gone: nobody comes in instead of it, on this visit or the next", async () => {
+    await nobody();
+    localStorage.setItem("ahand-privy", "1");
+    clientGives(() => [ACCOUNT]);
+    const again = (await import("../src/wallet/state.ts?again=1" as string)) as typeof import("../src/wallet/state");
+    await act(() => again.restoreSession());
+    expect(mark()).toBe("out");
+    expect(await act(() => state.rejoinMiniApp(600))).toBeUndefined();
+    expect(who.whoNow()).toBeUndefined();
+  });
+});
+
+describe("the screen", () => {
+  beforeEach(nobody);
+
+  test("the email first and one row for a wallet, in both languages, and no way that cannot work in the frame", async () => {
+    for (const [lang, wallet] of [["en", "Wallet"], ["ru", "Кошелёк"]] as const) {
+      const page = await pressed(lang);
+      expect([...document.querySelectorAll("[data-testid^=login-]")].map((e) => e.getAttribute("data-testid"))).toEqual(["login-ways", "login-email", "login-get-code", "login-wallet"]);
+      expect(page.find("login-wallet")!.textContent).toBe(wallet);
+      await page.done();
+    }
+  });
+
+  test("a code from the email lets them in, as the account Privy keeps for it", async () => {
+    const page = await pressed();
+    await page.email("name@example.com");
+    expect(privy.sent).toEqual(["name@example.com"]);
+    await page.code("123456");
+    expect(page.told).toEqual([KEPT, "closed"]);
+    expect(mark()).toBe("1");
+    expect(who.whoByClient()).toBe(false);
+    // Gas, sending and signing go the way they do for this account on the site.
+    expect((await state.connectedGasOwner())?.address).toBe(KEPT);
+    await page.done();
+  });
+
+  test("the wallet row works while Privy is still loading, and closes the screen", async () => {
+    privy.loads = () => new Promise(() => undefined);
+    const choosing = open();
+    clientGives(() => [], choosing.ask);
+    const page = await pressed();
+    await page.press("login-wallet");
+    expect(page.says()).toContain("Waiting for your answer in Farcaster…");
+    // Nothing is held meanwhile: the email can be typed, and the row pressed again.
+    expect(page.find<HTMLInputElement>("login-email")!.disabled).toBe(false);
+    expect(page.find<HTMLButtonElement>("login-wallet")!.disabled).toBe(false);
+    await page.does(() => choosing.give([ACCOUNT]));
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    expect(mark()).toBeNull();
+    await page.done();
+  });
+
+  test("Privy out of reach: the screen says so, and the client's account still lets them in", async () => {
+    privy.loads = () => Promise.reject(new PrivyUnavailableError("Privy's key frame did not answer", "slow"));
+    clientGives(() => [], () => [ACCOUNT]);
+    const page = await pressed();
+    expect(page.says()).toContain("Logging in didn't answer in time.");
+    expect(page.says()).toContain("Try again");
+    await page.does(() => document.querySelector<HTMLButtonElement>('button[data-value="farcaster"]')!.click());
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    await page.done();
+  });
+
+  test("a no in the client's window is said, and the email goes on from there", async () => {
+    clientGives(() => [], () => Promise.reject({ code: 4001 }));
+    const page = await pressed();
+    await page.press("login-wallet");
+    expect(page.says()).toContain("You said no. You're not logged in.");
+    await page.email("name@example.com");
+    expect(page.find("login-code")).not.toBeNull();
+    await page.done();
+  });
+
+  test("the last way chosen wins: an answer still awaited from the client lets nobody in once the email was chosen", async () => {
+    const choosing = open();
+    clientGives(() => [], choosing.ask);
+    const page = await pressed();
+    await page.press("login-wallet");
+    await page.email("name@example.com");
+    await page.does(() => choosing.give([ACCOUNT]));
+    expect(page.told).toEqual([]);
+    expect(page.says()).toContain("Code from the email");
+    expect(page.says()).not.toContain("You said no");
+    await page.code("123456");
+    expect(page.told).toEqual([KEPT, "closed"]);
+    await page.done();
+  });
+
+  test("a session still coming back does not take the place of the wallet chosen meanwhile", async () => {
+    let came!: () => void;
+    Object.assign(privy, { session: true, restores: () => new Promise<void>((resolve) => (came = resolve)) });
+    localStorage.setItem("ahand-privy", "1");
+    const again = (await import("../src/wallet/state.ts?again=2" as string)) as typeof import("../src/wallet/state");
+    const restoring = again.restoreSession();
+    await act(() => wait(1_700));
+    clientGives(() => [], () => [ACCOUNT]);
+    const page = await pressed();
+    await page.press("login-wallet");
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    await act(async () => {
+      came();
+      await restoring;
+    });
+    expect(who.whoNow()).toBe(ACCOUNT);
+    expect(mark()).toBeNull();
+    await page.done();
+  });
+
+  test("logged out stays logged out, whichever way they came in by and whatever the client announces", async () => {
+    for (const way of ["email", "wallet"]) {
+      clientGives(() => [ACCOUNT], () => [ACCOUNT]);
+      const page = await pressed();
+      if (way === "wallet") await page.press("login-wallet");
+      else {
+        await page.email("name@example.com");
+        await page.code("123456");
+      }
+      expect(page.told).toEqual([way === "wallet" ? ACCOUNT : KEPT, "closed"]);
+      await page.done();
+      await act(() => state.disconnectWallet());
+      await act(async () => {
+        announce("connect", [{ chainId: CHAIN }]);
+        announce("accountsChanged", [[ACCOUNT]]);
+        await wait(100);
+      });
+      expect(await act(() => state.rejoinMiniApp(600))).toBeUndefined();
+      expect(who.whoNow()).toBeUndefined();
+      expect(mark()).toBe("out");
+      expect(privy.session).toBe(false);
+    }
+  });
+
+  test("an account that could not be set up after the code is not called a wrong code", async () => {
+    privy.restores = () => Promise.reject(new PrivyUnavailableError("no Privy wallet appeared"));
+    const page = await pressed();
+    await page.email("name@example.com");
+    await page.code("123456");
+    expect(page.says()).toContain("Couldn't log in. Nothing was sent.");
+    expect(page.says()).not.toContain("This code doesn't fit");
+    await page.done();
+  });
+});

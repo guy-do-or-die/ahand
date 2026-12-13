@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from "react";
 import { type Address, type EIP1193Provider } from "viem";
 import type { Config, Connector } from "wagmi";
-import { connect, disconnect, getConnection, getConnectors, reconnect, switchChain, watchConnection, watchConnectors } from "wagmi/actions";
+import { connect, disconnect, getConnection, getConnections, getConnectors, reconnect, switchChain, watchConnection, watchConnectors } from "wagmi/actions";
 
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
+import { inWebClient } from "../miniapp";
 import { chainOf } from "../chain/clients";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
+import { chooseWay, clientMayEnter, enteredByClient, leaveWays, wayStands } from "./last-way";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
@@ -53,7 +55,8 @@ export interface WalletState {
   /**
    * The passkeys on a Privy account whose wallet Privy keeps (the person sheet offers to add one).
    * Not set for any other account: a crypto wallet logged in through Privy still has to be on the
-   * device to send, so a passkey would let its owner in where their money cannot move.
+   * device to send, so a passkey would let its owner in where their money cannot move. Nor in
+   * Farcaster's web client, whose frame the browser gives no passkeys to.
    */
   passkeys?: number;
   /**
@@ -129,7 +132,7 @@ function read(config: Config): Snapshot {
     ...(connector?.type === PRIVY_TYPE ? { privy: true } : {}),
     ...(isPrivyEmbedded(connector) ? { email: true } : {}),
     ...(isPrivyEmbedded(connector) && usdcRoute() ? { usdcGas: true } : {}),
-    ...(passkeys !== undefined ? { passkeys } : {}),
+    ...(passkeys !== undefined && !inWebClient() ? { passkeys } : {}),
   };
   return { state, options: getConnectors(config).map(optionOf) };
 }
@@ -188,8 +191,9 @@ export async function connectWallet(id: string, privy?: PrivyAsk): Promise<Conne
   if (!connector) return { ok: false, reason: "failed" };
   const current = getConnection(config);
   if (current.status === "connected" && current.connector) await disconnect(config, { connector: current.connector }).catch(() => undefined);
+  if (connector.type === PRIVY_TYPE) chooseWay("privy");
   try {
-    const result = await connect(config, { connector, chainId: app.chain.id, ...(privy ? { privy } : {}) } as { connector: typeof connector; chainId: number });
+    const result = await connect(config, { connector, chainId: app.chain.id, ...(privy ? { privy: { ...privy, stands: wayStands("privy") } } : {}) } as { connector: typeof connector; chainId: number });
     return { ok: true, address: result.accounts[0]! };
   } catch (error) {
     const unreachable = unreachableOf(error);
@@ -230,6 +234,7 @@ export const MINIAPP_CONNECT_MS = 15_000;
  * client's own window for as long as they like. A client that never answers leaves it open.
  */
 export async function connectMiniApp(): Promise<ConnectOutcome> {
+  chooseWay("client");
   const config = await start();
   const connector = await farcasterOf(config);
   if (!connector) return { ok: false, reason: "failed" };
@@ -242,22 +247,43 @@ export async function connectMiniApp(): Promise<ConnectOutcome> {
   // Whoever is in is in, even where this request was refused and another one let them in.
   const address = inNow();
   if (!address) return { ok: false, reason: said(failure, 4001) ? "refused" : "failed" };
+  if (getConnection(config).connector?.id === FARCASTER_ID) enteredByClient();
   if (getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
   return { ok: true, address };
 }
+
+/** How often the client is asked again whether it gives an account by now (`rejoinMiniApp`). */
+const GIVEN_AGAIN_MS = 500;
 
 /**
  * Inside a Farcaster client, as the page opens: lets the person in only with an account the client
  * already gives without asking (`eth_accounts`), so opening a Hand never brings up a window of the
  * client's. Farcaster's web client answers a request for an account in a browser it has not seen
  * with its own "continue in the app" code; that waits for "Log in" or an action (`connectMiniApp`).
+ * It also says "no accounts" until it has connected the wallet the person chose there before, so
+ * it is asked again for `waitMs`. Nobody is let in where the person's last way in was another, or out (last-way.ts).
  */
-export async function rejoinMiniApp(): Promise<Address | undefined> {
+export async function rejoinMiniApp(waitMs = 0): Promise<Address | undefined> {
+  if (!clientMayEnter()) return undefined;
   const config = await start();
   const connector = await farcasterOf(config);
   if (!connector) return undefined;
-  const now = getConnection(config);
-  if (now.status === "connected") return now.address;
+  const inNow = () => {
+    const now = getConnection(config);
+    return now.status === "connected" ? now.address : undefined;
+  };
+  let more = Math.ceil(waitMs / GIVEN_AGAIN_MS);
+  const gives = await new Promise<boolean>((resolve) => {
+    const ask = async () => {
+      if (inNow() || !clientMayEnter()) return resolve(false);
+      const again = more-- > 0;
+      if (again) setTimeout(() => void ask(), GIVEN_AGAIN_MS);
+      const given = await connector.isAuthorized();
+      if (given || !again) resolve(given);
+    };
+    void ask();
+  });
+  if (inNow() || !gives) return inNow();
   const found = await Promise.race([
     reconnect(config, { connectors: [connector] }).catch(() => []),
     new Promise<[]>((resolve) => setTimeout(() => resolve([]), MINIAPP_CONNECT_MS)),
@@ -283,14 +309,18 @@ function whenIdle(run: () => void): void {
  */
 export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
+    const stands = wayStands("privy");
     const back = privyReturning();
     if (!back && !privyMarked()) return;
     if (!back) await new Promise<void>((resolve) => whenIdle(resolve));
     const config = await start();
     const connector = getConnectors(config).find((c) => c.type === PRIVY_TYPE);
     if (!connector || getConnection(config).status === "connected") return;
-    const ask: PrivyAsk = { restore: true };
-    await connect(config, { connector, chainId: app.chain.id, privy: ask } as Parameters<typeof connect>[1]).catch(() => undefined);
+    const ask: PrivyAsk = { restore: true, stands };
+    await connect(config, { connector, chainId: app.chain.id, privy: ask } as Parameters<typeof connect>[1]).catch(() => {
+      // The session is gone (Privy took its mark out): in Farcaster's web client the client's account must not stand in for it unasked.
+      if (inWebClient() && stands() && !privyMarked()) leaveWays();
+    });
   })();
   return restoring;
 }
@@ -309,9 +339,12 @@ export async function addPasskey(): Promise<PasskeyOutcome> {
 }
 
 export async function disconnectWallet(): Promise<void> {
+  leaveWays();
   const config = await start();
   const { connector } = getConnection(config);
   if (connector) await disconnect(config, { connector });
+  // With two ways in, wagmi would go over to the account left behind the one that went.
+  for (const other of getConnections(config)) await disconnect(config, { connector: other.connector });
 }
 
 /** How Privy's funding window ended: paid ("submitted" or "confirmed"), closed by the person, or not opened. */

@@ -8,6 +8,9 @@
  * the app loads Privy once the page is idle and lets the person back in without a new code; without
  * it, Privy loads only when someone presses "Log in" or an action that needs an account. Storage
  * that refuses (a private window, blocked site data) reads as no mark: the person logs in again.
+ *
+ * In Farcaster's web client (last-way.ts) the same key may hold another word, "out": nobody is to be
+ * let in here without asking, until someone logs in.
  */
 
 export function privyMarked(): boolean {
@@ -21,9 +24,28 @@ export function privyMarked(): boolean {
 export function markPrivy(on: boolean): void {
   try {
     if (on) localStorage.setItem("ahand-privy", "1");
-    else localStorage.removeItem("ahand-privy");
+    else if (privyMarked()) localStorage.removeItem("ahand-privy");
   } catch {
     // Storage refused: the session is simply not restored after a reload.
+  }
+}
+
+/** Whether nobody is to be let in here without asking. */
+export function markedOut(): boolean {
+  try {
+    return localStorage.getItem("ahand-privy") === "out";
+  } catch {
+    return false;
+  }
+}
+
+/** Writes that nobody is to be let in here without asking, or takes out whatever word the key holds. */
+export function markOut(on: boolean): void {
+  try {
+    if (on) localStorage.setItem("ahand-privy", "out");
+    else localStorage.removeItem("ahand-privy");
+  } catch {
+    // Storage refused: the next visit lets in whoever the client gives.
   }
 }
 

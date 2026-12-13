@@ -161,6 +161,8 @@ export interface PrivyAsk {
   methods?: readonly PrivyLoginMethod[];
   /** Restore a session this device holds, silently: no window opens, and nothing is asked of a crypto wallet. */
   restore?: boolean;
+  /** Asked as the session is about to become the app's account: false leaves it, the person having chosen another way or logged out meanwhile. */
+  stands?: () => boolean;
 }
 
 /** How the host is loaded: privy-host.tsx in the app, a fake in tests. */
@@ -368,6 +370,7 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
             markPrivy(false);
             throw new UserRejectedRequestError(new Error("no Privy session on this device"));
           }
+          if (ask.stands && !ask.stands()) throw new UserRejectedRequestError(new Error("another way in was chosen, or the person logged out"));
           end();
           session = { ...found, address: getAddress(found.address), provider: guardedProvider(found.provider) };
           const now = session;

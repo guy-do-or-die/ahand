@@ -7,8 +7,9 @@ import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { ErrorBand, Identity, LogIn, QuietButton, Sheet, useWords } from "../ui";
 import { clsx } from "../lib/clsx";
-import { inMiniApp } from "../miniapp";
+import { inMiniApp, inWebClient } from "../miniapp";
 import { FARCASTER_ID, PRIVY } from "./config";
+import { chooseWay } from "./last-way";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
 import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
@@ -104,10 +105,12 @@ export interface ConnectSheetProps {
 
 /**
  * The way in, opened: Privy's window directly in a build with `privy`, else the app's own sheet.
- * Inside a Farcaster client (src/miniapp.ts) the app's own sheet too, whose one row is the client's
- * own account: the person is normally in with it already, let in as the page opened (main.tsx).
+ * Inside a Farcaster phone app (src/miniapp.ts) the client's own account is the one way in: the
+ * person is normally in with it already, let in as the page opened (main.tsx). Farcaster's web
+ * client has no wallet of its own, so there the app's first screen offers the email beside it.
  */
 export function ConnectSheet(props: ConnectSheetProps) {
+  if (VIA_PRIVY && inWebClient()) return <OwnLogin {...props} client="Farcaster" />;
   if (inMiniApp()) return <MiniAppIn {...props} />;
   if (!VIA_PRIVY) return <WalletSheet {...props} />;
   // Draft: the app's own first screen by default; `?login=privy` Privy's window as before.
@@ -117,7 +120,7 @@ export function ConnectSheet(props: ConnectSheetProps) {
 }
 
 /**
- * Inside a Farcaster client the one way in is the client's own account: "Log in" asks it at once,
+ * Where a Farcaster client's own account is the one way in, "Log in" asks it at once,
  * with no sheet of the app's (the client shows its own window, if any). When it refuses, the app's
  * sheet says so at once, with the client's account to try again. When it has not answered for a while
  * the sheet says it is being waited for: the person may still be choosing a wallet in the client's
@@ -166,10 +169,24 @@ export function inAppBrowser(userAgent: string): boolean {
  * The app's own first screen of logging in (LoginWays.tsx), with Privy's headless hooks behind it.
  * It is drawn whole at once while Privy loads behind it; if Privy cannot be reached, the app's
  * sheet with the browser's wallets comes instead, saying why, and its "Try again" loads Privy
- * once more and brings this screen back.
+ * once more and brings this screen back. `client`: in the frame of that client the wallet row asks
+ * its account, which needs nothing of Privy and may let the person in by itself at any moment:
+ * however they get in, the sheet closes.
  */
-function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
+function OwnLogin({ onClose, onConnected, client }: ConnectSheetProps & { client?: string }) {
   const words = useWalletWords();
+  const wallet = useWallet();
+  const ended = useRef(false);
+  const end = (address?: Address) => {
+    if (ended.current) return;
+    ended.current = true;
+    if (address) onConnected?.(address);
+    onClose();
+  };
+  const address = client && wallet.status === "connected" ? wallet.address : undefined;
+  useEffect(() => {
+    if (address) end(address);
+  }, [address]);
   const kit = useWords();
   const options = useWalletOptions();
   // The sheet is drawn whole at once; Privy's code loads behind it, and a press waits for it.
@@ -197,13 +214,13 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
       setAt("start");
       setAttempt((n) => n + 1);
     };
-    return <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="unavailable" unreachable={unavailable} onRetry={retry} />;
+    return <WalletSheet onClose={() => end()} onConnected={end} problem="unavailable" unreachable={unavailable} onRetry={retry} />;
   }
   const ways = () => loading.current!;
   const found: FoundApp[] = foundOptions(options).map((option) => ({ id: option.id, name: option.fallback ? words.browser : option.name, ...(option.icon ? { icon: option.icon } : {}) }));
   const done = (outcome: ConnectOutcome) => {
     if (!outcome.ok) throw new Error(outcome.reason);
-    onConnected?.(outcome.address);
+    end(outcome.address);
   };
   /** In with Privy: the account is set up (its wallet found or made), which the screen says while it lasts. */
   const enter = async (onAccount?: () => void) => {
@@ -211,7 +228,11 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
     done(await enterPrivy());
   };
   const actions: LoginActions = {
-    sendCode: async (email) => (await ways()).sendCode(email),
+    sendCode: async (email) => {
+      // The email is the way now: an answer still awaited from the client's account is not.
+      chooseWay("privy");
+      return (await ways()).sendCode(email);
+    },
     submitCode: async (code, onAccount) => {
       await (await ways()).submitCode(code);
       await enter(onAccount);
@@ -232,6 +253,7 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
       await enter(onAccount);
     },
     app: async (option, onAccount) => {
+      if (client) return done(await connectMiniApp());
       // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
       if (option) return done(await connectWallet(option.id));
       await (await ways()).app();
@@ -239,9 +261,9 @@ function OwnLogin({ onClose, onConnected }: ConnectSheetProps) {
     },
   };
   return (
-    <Sheet label={kit.logIn} labelShown={at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={onClose}>
+    <Sheet label={kit.logIn} labelShown={at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={() => end()}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={onClose} />
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
       </div>
     </Sheet>
   );
