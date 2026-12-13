@@ -320,6 +320,20 @@ describe("the screen", () => {
     }
   });
 
+  test("logging out of the client's account takes nothing back from the wallet behind it, and the same press lets them in again", async () => {
+    const asked: string[] = [];
+    behave({ wallet: (method) => (asked.push(method), method === "eth_requestAccounts" || method === "eth_accounts" ? [ACCOUNT] : method === "eth_chainId" ? CHAIN : null) });
+    for (let visit = 0; visit < 2; visit++) {
+      const page = await pressed();
+      await page.press("login-wallet");
+      expect(page.told).toEqual([ACCOUNT, "closed"]);
+      await page.done();
+      await act(() => state.disconnectWallet());
+      expect(who.whoNow()).toBeUndefined();
+    }
+    expect(asked).not.toContain("wallet_revokePermissions");
+  });
+
   test("an account that could not be set up after the code is not called a wrong code", async () => {
     privy.restores = () => Promise.reject(new PrivyUnavailableError("no Privy wallet appeared"));
     const page = await pressed();

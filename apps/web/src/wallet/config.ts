@@ -53,13 +53,27 @@ export function browserFallback(): CreateConnectorFn {
 export const FARCASTER_ID = "farcaster";
 
 /**
+ * The client's provider, with a log out kept to this app: wagmi's disconnect asks a wallet to take
+ * its permission back (`wallet_revokePermissions`), and the client's web frame hands that on to the
+ * browser's extension, where the permission is farcaster.xyz's own and not aHand's. Every other request passes as it is.
+ */
+function keptPermission(provider: EIP1193Provider): EIP1193Provider {
+  return {
+    request: (async (args: { method: string }) => (args.method === "wallet_revokePermissions" ? null : provider.request(args as never))) as EIP1193Provider["request"],
+    on: ((event: string, listener: never) => provider.on(event as never, listener)) as EIP1193Provider["on"],
+    removeListener: ((event: string, listener: never) => provider.removeListener(event as never, listener)) as EIP1193Provider["removeListener"],
+  };
+}
+
+/**
  * A Farcaster client's own account as a connector: wagmi's `injected()` over the client's provider,
  * let in only while that is the person's way (last-way.ts): an answer that comes after they chose
  * the other one or logged out lets nobody in, and neither does an account the client announces by
  * itself then (wagmi connects on a provider's own events).
  */
 export function farcasterConnector(provider: EIP1193Provider): CreateConnectorFn {
-  const made = injected({ target: { id: FARCASTER_ID, name: "Farcaster", provider: () => provider as never }, shimDisconnect: false });
+  const kept = keptPermission(provider);
+  const made = injected({ target: { id: FARCASTER_ID, name: "Farcaster", provider: () => kept as never }, shimDisconnect: false });
   return (wagmi) => {
     const account = made(wagmi);
     return {
