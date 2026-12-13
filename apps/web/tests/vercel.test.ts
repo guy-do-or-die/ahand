@@ -65,8 +65,10 @@ const dist = join(scratch, "dist");
 const configFile = writePublicConfig(join(scratch, "config"));
 const config = JSON.parse(readFileSync(configFile, "utf8"));
 const vercel = JSON.parse(readFileSync(VERCEL_JSON, "utf8"));
-/** The app's headers for the public configuration: its RPC, relays and bundler, and Privy (email), which it has. */
-const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, names: config.names.resolver });
+/** The configuration's bundler, when it pays gas in USDC: on Base mainnet it does not. */
+const bundlerOf = (): { bundler?: string } => (config.gas ? { bundler: config.gas.bundler } : {});
+/** The app's headers for the public configuration: its RPCs, relays, bundler if it names one, and Privy (email), which it has. */
+const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver });
 
 beforeAll(() => {
   buildApp(configFile, dist, join(scratch, "vite"));
@@ -183,7 +185,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     const connect = connectSourcesOf(config);
     expect(readFileSync(join(dist, "index.html"), "utf8").match(/<script\b(?![^>]*\bsrc=)[^>]*>[^<]/g)).toBeNull();
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
-    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, bundler: config.gas.bundler, names: config.names.resolver })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
+    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, ...bundlerOf(), names: config.names.resolver })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
     const app = appOf();
     for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
       const answer = serve(path);
@@ -220,15 +222,16 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   });
 
   test("gas in USDC: every page names the configuration's bundler, and only its origin", () => {
-    expect(config.gas).toEqual({ bundler: "https://public.pimlico.io/v2/84532/rpc" });
-    for (const path of ["/raise", "/84532/12", "/exit.html"]) expect(serve(path).headers["Content-Security-Policy"]).toContain(" https://public.pimlico.io ");
+    // Without one the gas is paid in ETH, and no page may reach a bundler.
+    expect(config.gas).toEqual(config.chain.id === 84532 ? { bundler: "https://public.pimlico.io/v2/84532/rpc" } : undefined);
+    for (const path of ["/raise", "/84532/12", "/exit.html"]) expect(serve(path).headers["Content-Security-Policy"]!.includes(" https://public.pimlico.io ")).toBe(config.gas !== undefined);
     expect(appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays }, "header")).not.toContain("pimlico");
   });
 
   test("logging in through Privy: the app's pages name Privy's and WalletConnect's sources and nothing else of them; exit.html and the stand never do", () => {
     expect(config.privy).toEqual({ appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] });
     const page = serve("/raise").headers["Content-Security-Policy"]!;
-    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, bundler: config.gas.bundler, names: config.names.resolver }, "header");
+    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, ...bundlerOf(), names: config.names.resolver }, "header");
     // Exactly two directives more, img-src and connect-src longer by Privy's sources; every other directive as before.
     expect(page).toBe(
       plain
@@ -281,12 +284,12 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   test("Core's real deployment file, once there, gives the build its block, commit and dirty flag, and must name the same Core", () => {
     const base = JSON.parse(readFileSync(PUBLIC_CONFIG, "utf8"));
     const deployment = {
-      chainId: 84532, core: base.cores.canonical, factory: base.deployment.factory, salt: base.deployment.salt,
+      chainId: base.chain.id, core: base.cores.canonical, factory: base.deployment.factory, salt: base.deployment.salt,
       initcodeHash: base.deployment.initcodeHash, runtimeHash: `0x${"ab".repeat(32)}`, deployBlock: 61_400_000, tokens: [],
       forwarder: null, accountFactory: null, commit: "c5f6ae0".padEnd(40, "0"), dirty: false,
       solc: "0.8.35", optimizerRuns: 200, evmVersion: "prague", oz: "5.6.1",
     };
-    const file = join(scratch, "84532.json");
+    const file = join(scratch, `${base.chain.id}.json`);
     writeFileSync(file, JSON.stringify(deployment));
     const merged = publicConfig(PUBLIC_CONFIG, file) as { deployment: { deployBlock: number; commit: string; dirty: boolean } };
     expect(merged.deployment).toEqual({ ...base.deployment, deployBlock: 61_400_000, commit: deployment.commit, dirty: false });
@@ -442,7 +445,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     index = readFileSync(join(dist, "index.html"), "utf8");
     // The view server reads the test chain through its client; everything else is the public configuration's,
     // so the CSP it writes is the one vercel.json sends for the same path.
-    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, bundler: config.gas.bundler, names: config.names.resolver, tokens: tokensOf(viewTokensOf(chain.tokens)) };
+    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], rpcs: config.chain.rpcUrls, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, tokens: tokensOf(viewTokensOf(chain.tokens)) };
     handle = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0 });
   }, 60_000);
 
@@ -614,7 +617,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     const web = join(repo, "apps/web");
     await stageNotify(configFile, web);
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
-    expect(JSON.parse(readFileSync(join(web, NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: 84532, rpc: "https://sepolia.base.org", cores: trusted });
+    expect(JSON.parse(readFileSync(join(web, NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted });
     const { traced, files } = await functionFileList(repo, web, NOTIFY_ENTRY, NOTIFY_DIR);
     expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
     expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
@@ -648,18 +651,21 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
     const web = join(repo, "apps/web");
     await stageFunction(configFile, dist, web);
     expect(readFileSync(join(web, FUNCTION_DIR, "index.html"))).toEqual(readFileSync(join(dist, "index.html")));
+    // What is the network's own, written out for each the public build can be made for.
+    const network = {
+      84532: { VIEW_RPC: "https://sepolia.base.org", VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/84532/rpc" },
+      8453: { VIEW_RPC: "https://base-rpc.publicnode.com,https://base.gateway.tenderly.co,https://mainnet.base.org", VIEW_TOKENS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913:6:USDC:$" },
+    }[config.chain.id as 84532 | 8453];
     expect(JSON.parse(readFileSync(join(web, FUNCTION_DIR, "view.json"), "utf8"))).toEqual({
-      VIEW_RPC: "https://sepolia.base.org",
-      VIEW_CHAIN: "84532",
+      // The one token the public configuration lists, as a dollar token, its RPCs in order, and its bundler if it has one.
+      ...network,
+      VIEW_CHAIN: String(config.chain.id),
       VIEW_CORES: config.cores.canonical,
       VIEW_CANONICAL: config.cores.canonical,
       VIEW_RELAYS: config.relays.join(","),
       VIEW_SITE: config.site,
-      // Test USDC, the one token the public configuration lists, as a dollar token.
-      VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$",
       VIEW_PRIVY: "1",
       VIEW_KEEP: "1",
-      VIEW_BUNDLER: config.gas.bundler,
       VIEW_NAMES: "https://api.web3.bio",
     });
 
