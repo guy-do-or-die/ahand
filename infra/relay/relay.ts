@@ -2,10 +2,13 @@
  * The local test relay: a NIP-01 relay on Bun.serve WebSockets, in memory, for local stands and
  * tests only, never for real users (they use public relays; see docs/delivery.md).
  *
- * It keeps gift wraps (kind 1059) whose id and signature verify, answers REQ with the kinds, ids,
- * #p, since, until and limit filters, then EOSE, pushes new events to open subscriptions, and
- * answers every EVENT with OK. Every filter must name the keys it reads for (`#p`) or the events
- * it wants (`ids`): no one can list what everybody received. It keeps at most MAX_EVENTS events
+ * It keeps what aHand puts on relays, once its id and signature verify: gift wraps (kind 1059), an
+ * app's own data (kind 30078, a watch for the notify server), of which only the newest with one
+ * author and `d` stays, and requests to delete (kind 5), which take their author's events away by
+ * id. It answers REQ with the kinds, ids, authors, #p, since, until and limit filters, then EOSE,
+ * pushes new events to open subscriptions, and answers every EVENT with OK. Every filter must name
+ * the keys it reads for (`#p`), whose events it reads (`authors`) or the events it wants (`ids`): no
+ * one can list what everybody received. It keeps at most MAX_EVENTS events
  * and MAX_STORED_BYTES bytes, dropping the oldest first, and no event over MAX_EVENT_BYTES; one
  * REQ is answered with at most MAX_REPLY_BYTES of stored events, newest first, and when that cuts
  * the answer short it says so in a NOTICE before EOSE. It logs counts, never content, ids or keys.
@@ -20,6 +23,11 @@
 import { verifyEvent, type NostrEvent } from "nostr-tools/pure";
 
 export const GIFT_WRAP_KIND = 1059;
+/** An app's own data (NIP-78), addressable: a newer one with the same author and `d` takes its place. */
+export const APP_DATA_KIND = 30078;
+/** A request to delete (NIP-09). */
+export const DELETE_KIND = 5;
+const KINDS = [GIFT_WRAP_KIND, APP_DATA_KIND, DELETE_KIND];
 /**
  * Largest event kept, measured as the UTF-8 bytes of its JSON. A 2 000-byte give link wraps to
  * about 5 kB, so 64 KiB leaves more than ten times the room; a larger event gets OK false.
@@ -45,7 +53,7 @@ export const MAX_SUBS_PER_CLIENT = 20;
 export const MAX_CLIENTS = 256;
 /** Filters in one REQ. */
 export const MAX_FILTERS = 10;
-/** Values in one filter's `ids`, `kinds` or `#p`. */
+/** Values in one filter's `ids`, `authors`, `kinds` or `#p`. */
 export const MAX_FILTER_VALUES = 100;
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -66,6 +74,7 @@ export function originAllowed(origin: string, allowed: readonly string[] = []): 
 
 interface Filter {
   ids?: string[];
+  authors?: string[];
   kinds?: number[];
   "#p"?: string[];
   since?: number;
@@ -117,6 +126,7 @@ export interface RunningRelay {
 
 function matches(event: NostrEvent, f: Filter): boolean {
   if (f.ids && !f.ids.includes(event.id)) return false;
+  if (f.authors && !f.authors.includes(event.pubkey)) return false;
   if (f.kinds && !f.kinds.includes(event.kind)) return false;
   if (f.since !== undefined && event.created_at < f.since) return false;
   if (f.until !== undefined && event.created_at > f.until) return false;
@@ -130,14 +140,14 @@ function isFilter(v: unknown): v is Filter {
   const strings = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((s) => typeof s === "string"));
   const ints = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((n) => Number.isInteger(n)));
   const int = (x: unknown) => x === undefined || Number.isInteger(x);
-  return strings(f.ids) && ints(f.kinds) && strings(f["#p"]) && int(f.since) && int(f.until) && int(f.limit);
+  return strings(f.ids) && strings(f.authors) && ints(f.kinds) && strings(f["#p"]) && int(f.since) && int(f.until) && int(f.limit);
 }
 
 /** Why a well-formed filter is refused, or undefined when it is served. */
 function refusal(f: Filter): string | undefined {
-  if (!f.ids && !f["#p"]) return "restricted: a filter must name the keys it reads for (#p) or the events it wants (ids)";
-  for (const values of [f.ids, f.kinds, f["#p"]]) {
-    if (values && values.length > MAX_FILTER_VALUES) return `restricted: at most ${MAX_FILTER_VALUES} values in ids, kinds or #p`;
+  if (!f.ids && !f.authors && !f["#p"]) return "restricted: a filter must name the keys it reads for (#p), whose events it reads (authors) or the events it wants (ids)";
+  for (const values of [f.ids, f.authors, f.kinds, f["#p"]]) {
+    if (values && values.length > MAX_FILTER_VALUES) return `restricted: at most ${MAX_FILTER_VALUES} values in ids, authors, kinds or #p`;
   }
   return undefined;
 }
@@ -187,6 +197,12 @@ export function startRelay(options: RelayOptions): RunningRelay {
   let rejected = 0;
   let truncated = 0;
 
+  const drop = (index: number) => {
+    const [gone] = events.splice(index, 1);
+    ids.delete(gone!.event.id);
+    storedBytes -= gone!.bytes;
+  };
+
   const counts = () => {
     let subscriptions = 0;
     for (const c of clients) subscriptions += c.data.subs.size;
@@ -224,8 +240,8 @@ export function startRelay(options: RelayOptions): RunningRelay {
         return Response.json(
           {
             name: "aHand test relay",
-            description: "In-memory relay for local aHand stands and tests. Keeps gift wraps (kind 1059) only; every filter must name #p or ids.",
-            supported_nips: [1, 11, 59],
+            description: "In-memory relay for local aHand stands and tests. Keeps gift wraps (kind 1059), app data (kind 30078) and requests to delete (kind 5) only; every filter must name #p, authors or ids.",
+            supported_nips: [1, 9, 11, 59, 78],
             limitation: {
               max_message_length: MAX_MESSAGE_BYTES,
               max_content_length: maxEventBytes,
@@ -236,7 +252,7 @@ export function startRelay(options: RelayOptions): RunningRelay {
           { headers: { "access-control-allow-origin": "*" } },
         );
       }
-      return new Response("aHand test relay: connect with a WebSocket (NIP-01, kind 1059 only).\n");
+      return new Response("aHand test relay: connect with a WebSocket (NIP-01, kinds 1059, 30078 and 5 only).\n");
     },
     websocket: {
       maxPayloadLength: MAX_MESSAGE_BYTES,
@@ -269,9 +285,9 @@ export function startRelay(options: RelayOptions): RunningRelay {
           if (!event) {
             rejected++;
             answer(false, "invalid: malformed event");
-          } else if (event.kind !== GIFT_WRAP_KIND) {
+          } else if (!KINDS.includes(event.kind)) {
             rejected++;
-            answer(false, "blocked: this relay keeps gift wraps (kind 1059) only");
+            answer(false, "blocked: this relay keeps gift wraps, app data and requests to delete (kinds 1059, 30078, 5) only");
           } else if (bytes > maxEventBytes) {
             rejected++;
             answer(false, `invalid: event is ${bytes} bytes, the limit is ${maxEventBytes}`);
@@ -282,13 +298,30 @@ export function startRelay(options: RelayOptions): RunningRelay {
             answer(true, "duplicate: already have it");
             return;
           } else {
+            if (event.kind === APP_DATA_KIND) {
+              const d = (e: NostrEvent) => e.tags.find((t) => t[0] === "d")?.[1] ?? "";
+              const before = events.findIndex((s) => s.event.kind === APP_DATA_KIND && s.event.pubkey === event.pubkey && d(s.event) === d(event));
+              const kept = events[before]?.event;
+              // NIP-01: the newest stands, and of two of one second the one with the lower id.
+              if (kept && (kept.created_at > event.created_at || (kept.created_at === event.created_at && kept.id < event.id))) {
+                rejected++;
+                answer(false, "replaced: have a newer one");
+                report("event refused");
+                return;
+              }
+              if (kept) drop(before);
+            }
+            if (event.kind === DELETE_KIND) {
+              for (const [name, id] of event.tags) {
+                const at = name === "e" ? events.findIndex((s) => s.event.id === id && s.event.pubkey === event.pubkey) : -1;
+                if (at >= 0) drop(at);
+              }
+            }
             events.push({ event, bytes });
             ids.add(event.id);
             storedBytes += bytes;
             while (events.length > maxEvents || storedBytes > maxStoredBytes) {
-              const gone = events.shift()!;
-              ids.delete(gone.event.id);
-              storedBytes -= gone.bytes;
+              drop(0);
             }
             accepted++;
             answer(true, "");
@@ -371,7 +404,7 @@ export function startRelay(options: RelayOptions): RunningRelay {
 
   const port = server.port as number;
   const shown = hostname.includes(":") ? `[${hostname}]` : hostname;
-  log(`relay: listening on ws://${shown}:${port} (kind 1059 only, in memory)`);
+  log(`relay: listening on ws://${shown}:${port} (kinds 1059, 30078 and 5 only, in memory)`);
   return {
     port,
     url: `ws://${shown}:${port}`,

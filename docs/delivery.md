@@ -119,9 +119,9 @@ Not measured yet: daily limits per IP address. Two opt-in checks repeat the meas
 PORT=18547 bun infra/relay/relay.ts        # listens on 127.0.0.1
 ```
 
-- It keeps gift wraps (kind 1059) whose id and signature verify, and nothing else; other kinds get `OK false` with `blocked:`.
-- Every filter must name the keys it reads for (`#p`) or the events it wants (`ids`); a filter that would list everything gets `CLOSED` with `restricted:`.
-- Limits: 64 KiB per event, 64 MiB and 10 000 events in all (the oldest go first), 20 subscriptions per connection, 10 filters per `REQ`, 100 values per `ids`, `kinds` or `#p`, 256 connections (more get HTTP 503). One answer carries at most 8 MiB of stored events, newest first; when that cuts it short, a `NOTICE` starting `truncated:` says how many were sent and the `until` to ask again with, before `EOSE`.
+- It keeps, once the id and signature verify, gift wraps (kind 1059), an app's own data (kind 30078, a [watch](notify.md); a newer one with the same author and `d` takes the older one's place) and requests to delete (kind 5, which take their author's events away by id). Other kinds get `OK false` with `blocked:`.
+- Every filter must name the keys it reads for (`#p`), whose events it reads (`authors`) or the events it wants (`ids`); a filter that would list everything gets `CLOSED` with `restricted:`.
+- Limits: 64 KiB per event, 64 MiB and 10 000 events in all (the oldest go first), 20 subscriptions per connection, 10 filters per `REQ`, 100 values per `ids`, `authors`, `kinds` or `#p`, 256 connections (more get HTTP 503). One answer carries at most 8 MiB of stored events, newest first; when that cuts it short, a `NOTICE` starting `truncated:` says how many were sent and the `until` to ask again with, before `EOSE`.
 - It listens on loopback only; `HOST` set to any other address is refused unless `RELAY_ALLOW_REMOTE=1`.
 - A browser page may connect only from a loopback origin (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`) or one listed exactly in `RELAY_ALLOWED_ORIGINS` (comma-separated, for a phone on the LAN, say); any other gets HTTP 403, so a web site open in the same browser cannot fill or read the stand's relay. A client that sends no `Origin` (not a browser) is let in.
 - It logs counts, never content, ids or keys.

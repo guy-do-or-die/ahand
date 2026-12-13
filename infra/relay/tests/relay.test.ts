@@ -111,6 +111,35 @@ describe("stand relay", () => {
     c.ws.close();
   });
 
+  test("of one author's app data only the newest with one `d` is kept, found by its author, and goes when its author asks", async () => {
+    const c = await client(relay.url);
+    const sk = generateSecretKey();
+    const data = (created_at: number, d = "x", key = sk) => finalizeEvent({ kind: 30078, created_at, tags: [["d", d]], content: String(created_at) }, key);
+    const say = async (event: NostrEvent) => {
+      c.send(["EVENT", event]);
+      return (await c.until((m) => m[0] === "OK" && m[1] === event.id)).slice(2);
+    };
+    let asked = 0;
+    const held = async () => {
+      const sub = `by${++asked}`;
+      c.send(["REQ", sub, { kinds: [30078], authors: [getPublicKey(sk)] }]);
+      await c.until((m) => m[0] === "EOSE" && m[1] === sub);
+      return c.got.filter((m) => m[0] === "EVENT" && m[1] === sub).map((m) => (m[2] as NostrEvent).id);
+    };
+    const [first, second, beside, stranger] = [data(1_700_000_000), data(1_700_000_010), data(1_700_000_005, "y"), data(1_700_000_020, "x", generateSecretKey())];
+    expect(await say(first)).toEqual([true, ""]);
+    expect(await say(second)).toEqual([true, ""]);
+    expect((await say(data(1_699_999_990)))[0]).toBe(false);
+    for (const event of [beside, stranger]) expect(await say(event)).toEqual([true, ""]);
+    expect(await held()).toEqual([second.id, beside.id]);
+    const gone = (key: Uint8Array) => finalizeEvent({ kind: 5, created_at: 1_700_000_030, tags: [["e", second.id]], content: "" }, key);
+    await say(gone(generateSecretKey()));
+    expect(await held()).toEqual([second.id, beside.id]);
+    await say(gone(sk));
+    expect(await held()).toEqual([beside.id]);
+    c.ws.close();
+  });
+
   test("REQ honours kinds, #p and since, ends stored events with EOSE, then pushes new ones until CLOSE", async () => {
     const pub = await client(relay.url);
     const old = wrapLike(pTo, 1_600_000_000);
@@ -157,7 +186,7 @@ describe("stand relay", () => {
     c.ws.close();
   });
 
-  test("serves no one a list of everything: a filter without #p or ids is refused with CLOSED, as are too many filters or values", async () => {
+  test("serves no one a list of everything: a filter without #p, authors or ids is refused with CLOSED, as are too many filters or values", async () => {
     const pub = await client(relay.url);
     const e = wrapLike(pTo, 1_700_000_300);
     pub.send(["EVENT", e]);
