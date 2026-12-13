@@ -23,17 +23,19 @@
   ],
   "accountFactory": null,
   "tip": "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6",
-  "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
+  "relays": ["wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io", "wss://nostr.data.haus"],
   "site": "https://ahand.in",
   "previews": true,
   "keep": true,
+  "notify": true,
   "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
+  "names": { "resolver": "https://api.web3.bio" },
   "prices": {
-    "date": "2026-12-08",
-    "ethUsd": 1454,
+    "date": "2026-12-13",
+    "ethUsd": 1476,
     "base": { "gwei": 0.006 },
-    "ethereum": { "gwei": 0.3 },
-    "source": "Base: eth_gasPrice of base-rpc.publicnode.com on 2026-12-08; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70) the same day; ethereum gwei kept from 2026-11-10, not re-measured"
+    "ethereum": { "gwei": 0.07 },
+    "source": "2026-12-13, 20:00 UTC. Base and Ethereum: eth_gasPrice of PublicNode's RPCs, Ethereum's also the median of its last 24 hours; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70)"
   },
   "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
   "handy": { "origin": "https://handy-one-sandy.vercel.app" }

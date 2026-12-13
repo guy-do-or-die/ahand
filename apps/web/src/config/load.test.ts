@@ -122,6 +122,30 @@ describe("the public test network's fields", () => {
 /** The site addresses base-sepolia.json expects Privy's dashboard to allow: the site, and the ports on this machine Privy's dashboard allows. */
 const SEPOLIA_ORIGINS = ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)];
 
+describe("Base mainnet's configuration", () => {
+  const read = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8")) as Record<string, Record<string, unknown>>;
+  const base = read("./base.json");
+  const sepolia = read("./base-sepolia.json");
+
+  test("base.json is Base itself: real USDC, no faucets, gas in ETH only, and the recommended relays", () => {
+    const config = parseConfig(base);
+    expect(config.chain).toMatchObject({ id: 8453, testnet: false, local: false, explorer: "https://basescan.org" });
+    expect(config.tokens).toEqual([{ address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", decimals: 6, kind: "usdc", label: "USDC" }]);
+    expect(config.faucets).toBeUndefined();
+    expect(config.gas).toBeUndefined();
+    expect(config.relays).toEqual(RECOMMENDED_RELAYS.map((relay) => relay.url));
+  });
+
+  test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
+    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])];
+    const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
+    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "gas", "prices", "tokens"]);
+    // The same Core at the same address on both; only the chain and the block it stands at are the network's.
+    expect(base.cores!.canonical).toEqual(sepolia.cores!.canonical);
+    expect({ ...base.deployment, deployBlock: 0 }).toEqual({ ...sepolia.deployment, deployBlock: 0 });
+  });
+});
+
 describe("sign-in through Privy", () => {
   const sepolia = JSON.parse(readFileSync(new URL("./base-sepolia.json", import.meta.url), "utf8"));
 
