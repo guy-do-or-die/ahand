@@ -20,6 +20,13 @@ describe("the app's CSP", () => {
     expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, keep: "yes" })).toEqual(sources);
   });
 
+  test("an index of names is one more address to connect to, the same in the app and the view server", () => {
+    const names = "https://names.example";
+    expect(appCsp({ ...sources, names })).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${names};`));
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], names })).toBe(appCsp({ ...sources, names }, "header"));
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, names: { resolver: names } })).toEqual({ ...sources, names });
+  });
+
   test("the header form is the app's policy, word for word", () => {
     expect(appCsp(sources)).toBe(
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +

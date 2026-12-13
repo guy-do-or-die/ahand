@@ -181,6 +181,15 @@ export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
  */
 export const STAND_SIGNALS = "0x0000000000000000000000000000000051690000";
 
+/**
+ * Names the stand's relay answers with, in place of the index the app asks on a real network
+ * (src/names.ts): two of anvil's test accounts (5 and 8) have names, every other account has none.
+ */
+export const STAND_NAMES = {
+  "0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc": { farcaster: "mila", ens: "mila.eth" },
+  "0x23618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8f": { ens: "ravi.eth" },
+} as const;
+
 /** The app's configuration for a slot, from its deployment file. */
 export function configOf(
   deployment: DeploymentIn,
@@ -206,6 +215,7 @@ export function configOf(
     accountFactory: deployment.accountFactory,
     tip: deployment.tip ?? null,
     relays: [relayUrl(ports)],
+    names: { resolver: `http://${HOST}:${ports.relay}` },
     site,
     prices,
     // the giver gets at least 70%, room for each payout 250 thousand gas, 30 days.
@@ -600,7 +610,7 @@ async function checkOnChain(rpc: string, d: DeploymentIn): Promise<void> {
 
 async function startRelay(slot: number): Promise<void> {
   const port = slotPorts(slot).relay;
-  const entry = await spawnService(slot, "relay", "relay", process.execPath, [RELAY], { env: { PORT: String(port), HOST } });
+  const entry = await spawnService(slot, "relay", "relay", process.execPath, [RELAY], { env: { PORT: String(port), HOST, NAMES: JSON.stringify(STAND_NAMES) } });
   await waitUntil(`relay on ${port}`, 10_000, () => portBusy(port), exitedReason(entry));
 }
 
@@ -683,6 +693,7 @@ async function startView(slot: number): Promise<{ ok: true } | { ok: false; why:
       VIEW_RELAYS: (config?.relays ?? [stand.relay]).join(","),
       // The tokens the app lists: the view server writes an amount only in one of them.
       VIEW_TOKENS: viewTokensOf(config?.tokens ?? stand.tokens),
+      ...(config?.names?.resolver ? { VIEW_NAMES: config.names.resolver } : {}),
       ...(config?.keep === true ? { VIEW_KEEP: "1" } : {}),
     },
   });

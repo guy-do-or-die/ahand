@@ -62,6 +62,8 @@ export interface CspSources {
   copy?: boolean;
   /** The configuration's `gas.bundler`: user operations go there when gas is paid in USDC. */
   bundler?: string;
+  /** The configuration's `names.resolver`: the index asked for the names of accounts on a route. */
+  names?: string;
 }
 
 /** Who may show the app's pages in a frame: Farcaster's web client, which runs a mini app in one (src/miniapp.ts). */
@@ -70,13 +72,14 @@ export const FRAME_ANCESTORS = ["https://farcaster.xyz", "https://*.farcaster.xy
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
-/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`. */
+/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
   const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}) };
+  const names = typeof config.names?.resolver === "string" ? config.names.resolver : undefined;
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -86,7 +89,7 @@ function originOf(url: string): string {
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
   const connect = [
-    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.names ? [originOf(sources.names)] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
   ];
   const directives = [
     "default-src 'self'",

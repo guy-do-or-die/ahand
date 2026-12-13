@@ -173,6 +173,7 @@ export function parseConfig(input: unknown): AppConfig {
           if (origin.startsWith("http:") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new ConfigError("handy.origin must be https, or http on this machine");
           return { handy: { origin } };
         })()),
+    ...(root.names === undefined || root.names === null ? {} : { names: { resolver: new URL(url(object(root.names, "names").resolver, "names.resolver", ["https:", ...(chain.local === true ? ["http:"] : [])])).origin } }),
     ...(root.gas === undefined || root.gas === null ? {} : { gas: { bundler: url(object(root.gas, "gas").bundler, "gas.bundler", ["https:"]) } }),
     ...(root.signals === undefined || root.signals === null
       ? {}

@@ -87,8 +87,24 @@ export interface RelayOptions {
   allowedOrigins?: readonly string[];
   /** Where count lines go; console.log by default. */
   log?: (line: string) => void;
+  /**
+   * A stand's stand-in for the index of names the app asks (config `names.resolver`, src/names.ts):
+   * GET /ns/batch/<JSON list of "platform,address"> answers from this table in the index's shape.
+   * Keyed by address in lower case. A relay started without it answers with no names.
+   */
+  names?: Readonly<Record<string, Readonly<Partial<Record<"farcaster" | "ens" | "basenames", string>>>>>;
   /** Lower storage limits than the defaults (MAX_EVENTS, MAX_STORED_BYTES, MAX_EVENT_BYTES), for tests. */
   limits?: { maxEvents?: number; maxStoredBytes?: number; maxEventBytes?: number };
+}
+
+/** What the index of names answers for `ids` ("platform,address"), from a table of names. */
+export function namesAnswer(ids: unknown, table: NonNullable<RelayOptions["names"]>): object[] {
+  if (!Array.isArray(ids)) return [];
+  return ids.flatMap((id) => {
+    const [platform, address] = String(id).toLowerCase().split(",") as ["farcaster" | "ens" | "basenames", string];
+    const identity = table[address]?.[platform];
+    return identity ? [{ address, identity, platform, displayName: identity, aliases: [`${platform},${identity}`, `${platform},${address}`] }] : [];
+  });
 }
 
 export interface RunningRelay {
@@ -194,6 +210,16 @@ export function startRelay(options: RelayOptions): RunningRelay {
         return new Response(`aHand test relay: at most ${MAX_CLIENTS} connections\n`, { status: 503 });
       }
       if (srv.upgrade(req, { data: { subs: new Map() } })) return undefined;
+      const asked = /^\/ns\/batch\/(.+)$/.exec(new URL(req.url).pathname)?.[1];
+      if (asked !== undefined) {
+        let ids: unknown;
+        try {
+          ids = JSON.parse(decodeURIComponent(asked));
+        } catch {
+          ids = [];
+        }
+        return Response.json(namesAnswer(ids, options.names ?? {}), { headers: { "access-control-allow-origin": "*" } });
+      }
       if (req.headers.get("accept") === "application/nostr+json") {
         return Response.json(
           {
@@ -373,6 +399,7 @@ if (import.meta.main) {
         .split(",")
         .map((o) => o.trim())
         .filter((o) => o !== ""),
+      ...(process.env.NAMES ? { names: JSON.parse(process.env.NAMES) as NonNullable<RelayOptions["names"]> } : {}),
     });
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err), "· set RELAY_ALLOW_REMOTE=1 to allow it");

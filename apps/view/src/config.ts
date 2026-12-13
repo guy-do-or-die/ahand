@@ -26,7 +26,8 @@ export { DOLLAR_KINDS } from "@ahand/card";
  * And VIEW_KEEP, "1" when the app's configuration says the site keeps itself in the browser: the
  * CSP then lets the app's pages register the site's own worker, as their meta tag does.
  * And VIEW_BUNDLER, the bundler the app sends user operations to when it pays gas in USDC (the
- * configuration's `gas.bundler`): the CSP then names it beside VIEW_RPC.
+ * configuration's `gas.bundler`): the CSP then names it beside VIEW_RPC. VIEW_NAMES, the index the
+ * app asks for names (the configuration's `names.resolver`), stands in the CSP the same way.
  *
  * And VIEW_TOKENS, the tokens the app's configuration lists, comma-separated, each
  * `<address>:<decimals>:<symbol>`, with `:$` after a dollar token (`viewTokensOf` writes it from the
@@ -81,6 +82,8 @@ export interface ViewConfig {
   keep?: boolean;
   /** The app pays gas in USDC through this bundler (VIEW_BUNDLER): the CSP names it. */
   bundler?: string;
+  /** The index the app asks for the names of accounts on a route (VIEW_NAMES): the CSP names it. */
+  names?: string;
   /** The tokens the app lists (VIEW_TOKENS); an amount in any other token is not written. */
   tokens: ListedToken[];
 }
@@ -141,6 +144,8 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     }
     if (url?.protocol !== "https:") throw new Error(`VIEW_BUNDLER: ${bundler} is not an https address`);
   }
+  const namesText = env.VIEW_NAMES?.trim();
+  const names = namesText ? origin(namesText, "VIEW_NAMES") : undefined;
   const relays = list(env.VIEW_RELAYS);
   for (const relay of relays) {
     let url: URL;
@@ -164,5 +169,6 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     ...(privy === "1" ? { privy: true } : {}),
     ...(keep === "1" ? { keep: true } : {}),
     ...(bundler ? { bundler } : {}),
+    ...(names ? { names } : {}),
   };
 }

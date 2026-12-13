@@ -178,6 +178,12 @@ export interface AppConfig {
    * means no: a stand's build changes too often to be worth storing on every device that looks at it.
    */
   keep?: boolean;
+  /**
+   * Where the app asks for the names of accounts that signed their pass (src/names.ts): an open
+   * index of Farcaster, ENS and Basenames that answers a browser without a key. Absent means no
+   * names are read and everyone stays "someone".
+   */
+  names?: NamesConfig;
   /** Handy, the reference agent: a small figure on every screen that opens a chat with it in a corner. Absent means none. */
   handy?: HandyConfig;
   /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
@@ -188,6 +194,11 @@ export interface AppConfig {
    * before answering that there is no objection on this network.
    */
   signals?: SignalsConfig;
+}
+
+/** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */
+export interface NamesConfig {
+  resolver: string;
 }
 
 /** Signals' address, the receipts' verifying contract, and the token it measures in (a Hand in another token has no objection). */
