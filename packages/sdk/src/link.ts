@@ -518,9 +518,10 @@ export interface LinkOptions {
   canonicalCore?: Address | null;
   /**
    * The chain the site serves: an address on it leaves the chain's number out of its path, as a
-   * link leaves out the canonical Core (address.ts). A site keeps its chain for good, so an address
-   * written once never comes to name a Hand of another chain. Left out, this reader knows no site
-   * chain: an address names its chain, and one that leaves it out is "no-site-chain".
+   * link leaves out the canonical Core (address.ts). Such an address names a Hand of whatever chain
+   * its site serves, so a site that moves to another chain gives it another Hand. Left out, this
+   * reader knows no site chain: an address names its chain, and one that leaves it out is
+   * "no-site-chain".
    */
   siteChain?: number;
   /**

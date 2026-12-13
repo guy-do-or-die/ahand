@@ -7,7 +7,8 @@ export { pathOfHand, type HandAt, type SiteOwn } from "./hand-path";
 /**
  * How this build reads and writes links and addresses: the Core a link names by leaving its
  * address out, and the site's own chain, which an address leaves out of its path the same way.
- * The site keeps its chain for good, so a path written once never comes to name another chain's Hand.
+ * A link names its chain, so it never opens another chain's Hand. A bare path (`/16`) does not: if
+ * the site moves to another network, the same path names that network's Hand.
  */
 export const LINK_OPTIONS: LinkOptions = { canonicalCore: config.cores.canonical ?? null, siteChain: config.chain.id };
 
