@@ -471,9 +471,9 @@ export function namesAuthor(list: SignalsList): boolean {
   return list.names.some((name) => name.toLowerCase() === AUTHOR_NAME.toLowerCase());
 }
 
-/** The account Signals records as having asked through Hand `handId` (`minted(handId).asker`); undefined while nobody is. */
-export async function readAsker(client: PublicClient, signals: Address, handId: bigint): Promise<Address | undefined> {
-  const [asker] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId] });
+/** The account Signals records as having asked through Hand `handId` (`minted(handId).asker`); undefined while nobody is. Now, or at the end of a block. */
+export async function readAsker(client: PublicClient, signals: Address, handId: bigint, blockNumber?: bigint): Promise<Address | undefined> {
+  const [asker] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId], ...(blockNumber === undefined ? {} : { blockNumber }) });
   return asker === zeroAddress ? undefined : asker;
 }
 

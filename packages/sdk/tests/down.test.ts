@@ -7,6 +7,7 @@ import {
   decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
+  erc20Abi,
   getAddress,
   hashStruct,
   http,
@@ -59,6 +60,7 @@ import {
   signalsReplyOf,
   giverDownPrice,
 } from "../src/down.js";
+import { donateCall, donationCalls, donationCounts, leastDonation, readDonation, rootOf } from "../src/donation.js";
 import { replyAddressOf, signReply } from "../src/reply.js";
 import { newKey, signGiveWithKey, signGiveWithWallet, toCoreSignature } from "../src/sign.js";
 import { CORE_ABI, approveCall, type Call } from "../src/tx.js";
@@ -106,6 +108,25 @@ describe("the price of a Down", () => {
     expect(raiserDownTakes(25_000_000n, 1_000_000n, 6)).toEqual({ amount: 250_000n, weight: 250_000n });
     expect(raiserDownTakes(100_000_000n, 300_000n, 6)).toEqual({ amount: 300_000n, weight: 300_000n });
     expect(raiserDownTakes(100_000_000n, 0n, 6)).toBeUndefined();
+  });
+});
+
+describe("a donation's arithmetic", () => {
+  it("is at least 1 % of the reward, rounded up as Signals compares it, and never zero", () => {
+    expect(leastDonation(5_000_000n)).toBe(50_000n);
+    expect(leastDonation(101n)).toBe(2n);
+    expect(leastDonation(0n)).toBe(1n);
+  });
+
+  it("counts half to each side when the asking side donates, and half to the giver alone when the giver does", () => {
+    expect(donationCounts(2_000_001n, 6, "asking")).toEqual({ asking: 1_000_001n, giving: 1_000_000n });
+    expect(donationCounts(2_000_001n, 6, "giving")).toEqual({ asking: 0n, giving: 1_000_000n });
+    expect(donationCounts(2n * 10n ** 18n, 18, "asking")).toEqual({ asking: 1_000_000n, giving: 1_000_000n });
+  });
+
+  it("shows the square root of the whole tokens counted", () => {
+    const at = (dollars: number) => rootOf(BigInt(Math.round(dollars * 1e6)));
+    expect([0, 0.999999, 1, 3.99, 4, 8.5, 9, 99, 100, 1_000_000].map(at)).toEqual([0n, 0n, 1n, 1n, 2n, 2n, 3n, 9n, 10n, 1_000n]);
   });
 });
 
@@ -195,7 +216,7 @@ describe("the signed reply and the calls", () => {
 
 const signalsBuilt = join(REPO_ROOT, "contracts/out/AHandSignals.sol/AHandSignals.json");
 
-describe.skipIf(!existsSync(signalsBuilt))("downs on a running Signals beside Core", () => {
+describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Signals beside Core", () => {
   const raiser = privateKeyToAccount(ANVIL_KEYS[1]!);
   const thankedGiver = privateKeyToAccount(ANVIL_KEYS[2]!);
   const giver = privateKeyToAccount(ANVIL_KEYS[4]!);
@@ -345,6 +366,43 @@ describe.skipIf(!existsSync(signalsBuilt))("downs on a running Signals beside Co
     const downs = await readDowns(chain.client, signals, handId, { fromBlock: 0n });
     expect(downs.map((down) => down.role)).toEqual(["raiser", "giver"]);
     expect(downs[1]).toMatchObject({ from: raiser.address, to: thankedGiver.address, amount: 1_000_000n, base: REWARD });
+  });
+
+  it("takes one donation a side, straight to the donee, counted half and half, the giver's own half to it alone", async () => {
+    const at = { measure: usd, signals, handId, give, doneeId: 1n };
+    const call = (account: Address, to: Call) =>
+      chain.client.call({ account, to: to.to, data: to.data }).then(() => undefined, (error: unknown) => decodeSignalsError(error));
+    const held = () => chain.client.readContract({ address: usd, abi: erc20Abi, functionName: "balanceOf", args: [donee] });
+
+    // Recorded by the mint above: the raiser asked, and the giver has its 🙌.
+    expect(await readDonation(chain.client, signals, handId, "asking")).toEqual({ asker: raiser.address, giveMinted: true, donation: undefined });
+    expect(await call(raiser.address, donateCall(signals, handId, give, 1n, leastDonation(REWARD) - 1n))).toBe("BelowMinDonation");
+    expect(await call(giver.address, donateCall(signals, handId, give, 1n, 2_000_000n))).toBe("NotADonor");
+    expect(await call(raiser.address, donateCall(signals, handId, give, 9n, 2_000_000n))).toBe("UnlistedDonee");
+
+    const before = await held();
+    const asked = donationCalls({ ...at, amount: 2_000_000n, allowance: 0n });
+    expect(asked.map((one) => one.step)).toEqual(["approve", "donate"]);
+    for (const one of asked) await send(raiser, one.call);
+    expect((await held()) - before).toBe(2_000_000n);
+    expect(await readDonation(chain.client, signals, handId, "asking")).toMatchObject({ donation: { doneeId: 1n, reached: 2_000_000n } });
+    expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ counted: 1_000_000n, up: 1n });
+    expect(await readAccountSignals(chain.client, signals, thankedGiver.address)).toMatchObject({ counted: 1_000_000n, up: 1n });
+    expect(await call(raiser.address, donateCall(signals, handId, give, 1n, 2_000_000n))).toBe("AlreadyDonated");
+
+    // The giver's side is its own: still open, and it counts to the giver alone.
+    expect(await readDonation(chain.client, signals, handId, "giving")).toMatchObject({ donation: undefined });
+    for (const one of donationCalls({ ...at, amount: 6_000_000n, allowance: 0n })) await send(thankedGiver, one.call);
+    expect(await readAccountSignals(chain.client, signals, thankedGiver.address)).toMatchObject({ counted: 4_000_000n, up: 2n });
+    expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ counted: 1_000_000n, up: 1n });
+  });
+
+  it("asks for each step of a donation only when it is needed", () => {
+    const mint = mintThankCall(signals, handId, give, signalsListOf(statements));
+    const at = { measure: usd, signals, handId, give, doneeId: 1n, amount: 2_000_000n };
+    expect(donationCalls({ ...at, allowance: 0n, mint }).map((one) => one.step)).toEqual(["mint", "approve", "donate"]);
+    expect(donationCalls({ ...at, allowance: 2_000_000n }).map((one) => one.step)).toEqual(["donate"]);
+    expect(donationCalls({ ...at, allowance: 0n })[0]!.call).toEqual(approveCall(usd, signals, 2_000_000n));
   });
 
   it("records the author a Hand's list names, by its consent signed to the Hand, never the raiser", async () => {
