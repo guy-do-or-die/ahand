@@ -92,7 +92,9 @@ let started: Promise<Config> | undefined;
 
 function emit(next: Snapshot): void {
   snapshot = next;
-  setByClient(next.state.status === "connected" && next.state.connectorId === FARCASTER_ID);
+  const byClient = next.state.status === "connected" && next.state.connectorId === FARCASTER_ID;
+  setByClient(byClient);
+  if (byClient) clientRefused = false;
   // The frame's own copy (who.ts): the header shows who is connected without loading this layer.
   setWho(next.state.status === "connected" ? next.state.address : undefined);
   setUsdcPayer(next.state.status === "connected" && next.state.usdcGas ? next.state.address : undefined);
@@ -225,6 +227,17 @@ export function logIn(): Promise<ConnectOutcome> {
  */
 export const MINIAPP_CONNECT_MS = 15_000;
 
+let clientRefused = false;
+
+/**
+ * Whether the client's account was asked for on this page and refused, and nobody came in by it
+ * since. Farcaster's web client keeps its first refusal until the mini app is opened again and
+ * answers the next request with it, showing nothing, so there "Log in" does not ask a second time by itself.
+ */
+export function miniAppRefused(): boolean {
+  return clientRefused;
+}
+
 /**
  * Inside a Farcaster client: lets the person in with the client's own account, with no window of
  * the app's. Only the account is asked for: a client's wallet may not answer a move to another
@@ -236,6 +249,7 @@ export const MINIAPP_CONNECT_MS = 15_000;
  */
 export async function connectMiniApp(): Promise<ConnectOutcome> {
   chooseWay("client");
+  const stands = wayStands("client");
   const config = await start();
   const connector = await farcasterOf(config);
   if (!connector) return { ok: false, reason: "failed" };
@@ -248,7 +262,12 @@ export async function connectMiniApp(): Promise<ConnectOutcome> {
   if (failure && inWebClient()) await rejoinMiniApp(GIVEN_AFTER_NO_MS);
   // Whoever is in is in, even where this request was refused and another one let them in.
   const address = inNow();
-  if (!address) return { ok: false, reason: said(failure, 4001) ? "refused" : "failed" };
+  if (!address) {
+    const refused = said(failure, 4001);
+    // An answer turned down here, because another way was chosen meanwhile, is not the client's refusal.
+    if (refused && stands()) clientRefused = true;
+    return { ok: false, reason: refused ? "refused" : "failed" };
+  }
   if (getConnection(config).connector?.id === FARCASTER_ID) {
     enteredByClient();
     // The email's session, if one was coming back, will not be asked for again.

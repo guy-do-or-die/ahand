@@ -11,8 +11,8 @@ import { inMiniApp, inWebClient } from "../miniapp";
 import { FARCASTER_ID, PRIVY } from "./config";
 import { chooseWay } from "./last-way";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
-import { cameBackFromSocial } from "./privy-mark";
-import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { cameBackFromSocial, privyMarked } from "./privy-mark";
+import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, miniAppRefused, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
@@ -105,12 +105,10 @@ export interface ConnectSheetProps {
 
 /**
  * The way in, opened: Privy's window directly in a build with `privy`, else the app's own sheet.
- * Inside a Farcaster phone app (src/miniapp.ts) the client's own account is the one way in: the
- * person is normally in with it already, let in as the page opened (main.tsx). Farcaster's web
- * client has no wallet of its own, so there the app's first screen offers the email beside it.
+ * Inside a Farcaster client (src/miniapp.ts) the client's own account is asked: the person is
+ * normally in with it already, let in as the page opened (main.tsx).
  */
 export function ConnectSheet(props: ConnectSheetProps) {
-  if (VIA_PRIVY && inWebClient()) return <OwnLogin {...props} client="Farcaster" />;
   if (inMiniApp()) return <MiniAppIn {...props} />;
   if (!VIA_PRIVY) return <WalletSheet {...props} />;
   // Draft: the app's own first screen by default; `?login=privy` Privy's window as before.
@@ -151,17 +149,27 @@ function useEnding({ onClose, onConnected }: ConnectSheetProps, follows: boolean
 }
 
 /**
- * Where a Farcaster client's own account is the one way in, "Log in" asks it at once,
- * with no sheet of the app's (the client shows its own window, if any). When it refuses, the app's
+ * Inside a Farcaster client "Log in" asks the client's own account at once, with no sheet of the
+ * app's (the client shows its own window, if any). When it refuses, the app's
  * sheet says so at once, with the client's account to try again. When it has not answered for a while
  * the sheet says it is being waited for: the person may still be choosing a wallet in the client's
  * window, and a client that never answers must not hold "Log in". However the person gets in, this closes.
+ *
+ * In a phone app that account is the one way in. Farcaster's web client has no wallet of its own
+ * and may have none to give, so there the sheet also offers the email, as the spare way (`OwnLogin`
+ * with `client`), and nothing of Privy loads before that sheet. A refusal there is final until the mini app is
+ * opened again, so the next "Log in" opens the sheet at once. And someone whose email session is just
+ * coming back is waited for first: asking the client would end that session under them.
  */
 function MiniAppIn(props: ConnectSheetProps) {
   const wallet = useWallet();
   const end = useEnding(props, true);
-  const [sheet, setSheet] = useState<{ problem?: Problem; asked?: Promise<ConnectOutcome> } | undefined>();
+  const spare = VIA_PRIVY && inWebClient();
+  const [marked] = useState(privyMarked);
+  const returning = useComingBack() && spare && marked;
+  const [sheet, setSheet] = useState<{ problem?: Problem; asked?: Promise<ConnectOutcome> } | undefined>(spare && miniAppRefused() ? { problem: "refused" } : undefined);
   useEffect(() => {
+    if (sheet || returning || whoNow()) return;
     let live = true;
     const asked = connectMiniApp();
     const slow = setTimeout(() => setSheet({ asked }), MINIAPP_CONNECT_MS);
@@ -174,9 +182,12 @@ function MiniAppIn(props: ConnectSheetProps) {
       live = false;
       clearTimeout(slow);
     };
-    // Asked once, when "Log in" is pressed.
-  }, []);
-  return sheet && wallet.status !== "connected" ? <WalletSheet onClose={() => end()} onConnected={end} {...sheet} /> : null;
+    // Asked once, when "Log in" is pressed, or once the session they were coming back with is found gone.
+  }, [returning]);
+  if (wallet.status === "connected") return null;
+  if (!sheet) return returning ? <PrivyStatus opening /> : null;
+  if (spare) return <OwnLogin onClose={() => end()} onConnected={end} client={{ name: "Farcaster", asked: sheet.asked }} />;
+  return <WalletSheet onClose={() => end()} onConnected={end} {...sheet} />;
 }
 
 /** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
@@ -190,14 +201,15 @@ export function inAppBrowser(userAgent: string): boolean {
  * The app's own first screen of logging in (LoginWays.tsx), with Privy's headless hooks behind it.
  * It is drawn whole at once while Privy loads behind it; if Privy cannot be reached, the app's
  * sheet with the browser's wallets comes instead, saying why, and its "Try again" loads Privy
- * once more and brings this screen back. `client`: in the frame of that client the wallet row asks
- * its account, which needs nothing of Privy and may let the person in by itself at any moment:
- * however they get in, the sheet closes. There this screen stays when Privy is out of reach, and says
- * so under the email, with what was typed in it: the person may be in the client's window just then.
+ * once more and brings this screen back. `client`: the screen stands in that client's frame, once its
+ * account was asked (`MiniAppIn`, which also closes it however the person gets in): `asked` is the
+ * answer still awaited, and without it the client gave none. The wallet row asks it again, which needs
+ * nothing of Privy. There this screen stays when Privy is out of reach, and says so under the email,
+ * with what was typed in it: the person may be in the client's window just then.
  */
-function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string }) {
+function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: { name: string; asked?: Promise<ConnectOutcome> | undefined } }) {
   const words = useWalletWords();
-  const end = useEnding(props, client !== undefined);
+  const end = useEnding(props, false);
   const kit = useWords();
   const options = useWalletOptions();
   // The sheet is drawn whole at once; Privy's code loads behind it, and a press waits for it.
@@ -279,9 +291,9 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string })
     },
   };
   return (
-    <Sheet label={kit.logIn} labelShown={at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={() => end()}>
+    <Sheet label={kit.logIn} labelShown={client ? kit.logIn : at === "wallets" ? words.ways.walletsTitle : words.ways.title} aside={phase === "open"} onClose={() => end()}>
       <div data-testid={TID.kit.connectSheet} className="flex flex-col gap-5 pt-4">
-        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client, out } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
+        <LoginWays actions={actions} found={found} google={!inAppBrowser(navigator.userAgent)} {...(client ? { client: client.name, out, ...(client.asked ? { asked: () => client.asked!.then(done) } : {}) } : {})} passkeyHere={passkeyHere()} network={chainName(app.chain)} onStep={setAt} onIn={() => end()} />
       </div>
     </Sheet>
   );
@@ -345,11 +357,11 @@ function PrivyFailed({ onRetry, onClose }: { onRetry: () => void; onClose: () =>
   );
 }
 
-/** "Opening log in…" while Privy's code loads or the wallet is fetched: a line, not a sheet. Nothing while Privy's window is open. */
-export function PrivyStatus() {
+/** "Opening log in…" while Privy's code loads or the wallet is fetched, or a session is coming back (`opening`): a line, not a sheet. Nothing while Privy's window is open. */
+function PrivyStatus({ opening = false }: { opening?: boolean }) {
   const words = useWalletWords();
   const phase = useSyncExternalStore(watchPrivyPhase, privyPhase, privyPhase);
-  if (phase !== "loading") return null;
+  if (!opening && phase !== "loading") return null;
   return (
     <p
       role="status"

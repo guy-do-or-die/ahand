@@ -93,7 +93,7 @@ For a link preview the view server reads the address before `#`: the chain, the 
 
 Farcaster's web client shows the app in a frame on farcaster.xyz. Code running on that page (its operator's, or a script planted there) can cover the frame, make it transparent or move it under a press meant for something else. An account logged in by email confirms on the app's own screen with no window of its own while the lens is off, so such a press could send from it. A browser extension's or a phone app's own window can't be covered that way. No other site can do this: only farcaster.xyz may frame the app.
 
-The address bar there names farcaster.xyz and not aHand, so it doesn't tell a look-alike mini app from this one ([15](#15-this-sites-code-reads-your-link)). A look-alike can ask for an email, have the real code sent to it and ask for that too. For more than small sums open the site itself.
+The address bar there names farcaster.xyz and not aHand, so it doesn't tell a look-alike mini app from this one ([15](#15-this-sites-code-reads-your-link)). A look-alike can ask for an email, have the real code sent to it and ask for that too. aHand there asks for Farcaster's own account first, and offers the email only when none came or Farcaster is slow to answer. For more than small sums open the site itself.
 
 ### 21. Notifications tell the site's server who waits for what
 

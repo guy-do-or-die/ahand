@@ -18,10 +18,11 @@ import { useWalletWords, type WalletWords } from "./words";
  * accounts by their logos, the passkey, and one row for wallets, which carries the icons of those
  * this browser has and opens them as a list of their own. Every logo is its maker's own.
  *
- * In Farcaster's web client (`client`) it shows the email and one wallet row, the client's own
- * account, and nothing else, since the rest cannot work in that client's frame: it may not leave for
- * a social account's page (and those pages refuse to stand in a frame), and the browser gives a
- * passkey only to a frame that was allowed one.
+ * In Farcaster's web client (`client`) it stands only once the client's own account was asked for
+ * and gave none, or has not answered for long. Its first line says which, then come the spare way, the
+ * email, and one wallet row, which asks the client again. Nothing else, since the rest cannot work in
+ * that client's frame: it may not leave for a social account's page (and those pages refuse to stand
+ * in a frame), and the browser gives a passkey only to a frame that was allowed one.
  *
  * Pure: what each press does is `actions`, so the gallery can show every step without Privy.
  */
@@ -113,6 +114,8 @@ export interface LoginWaysProps {
   google: boolean;
   /** The name of the client whose frame this is (Farcaster's web one): only what works there is shown. */
   client?: string;
+  /** The client's account, asked before this screen stood and still awaited; without it the client gave none. */
+  asked?: () => Promise<void>;
   /** Said under the email, the one way here that needs Privy; never while the client's account is being waited for. */
   out?: LoginOut | undefined;
   /** Called once the person is in. */
@@ -130,7 +133,7 @@ export interface LoginWaysProps {
   onStep?: (at: LoginStep["at"]) => void;
 }
 
-export function LoginWays({ actions, found, google, client, out, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, client, asked, out, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
@@ -138,8 +141,10 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
   const [busy, setBusy] = useState(initialAccount);
   const [account, setAccount] = useState(initialAccount);
   const [note, setNote] = useState<string | undefined>();
-  /** The client's account was asked and has not answered. */
-  const [asking, setAsking] = useState(false);
+  /** What the client's account came to: still awaited, or none given. Nothing once another way is gone by. */
+  const [answer, setAnswer] = useState<"awaited" | "none" | undefined>(client ? (asked ? "awaited" : "none") : undefined);
+  /** Another way was pressed: an answer still awaited is no longer waited for, and one already given stands. */
+  const waitNoMore = () => setAnswer((now) => (now === "awaited" ? undefined : now));
   /** Counts the presses: only the last one can say that it failed. */
   const presses = useRef(0);
   /** The person is in by what was pressed last, and what follows is their account. */
@@ -170,7 +175,7 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
     const press = ++presses.current;
     entered.current = false;
     setBusy(true);
-    setAsking(false);
+    waitNoMore();
     setAccount(false);
     setProblem(undefined);
     setNote(undefined);
@@ -180,7 +185,7 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
       if (then !== next) {
         // What was asked of the client meanwhile may still let them in, but says nothing on the next screen.
         presses.current++;
-        setAsking(false);
+        waitNoMore();
         setProblem(undefined);
         setStep(then);
       }
@@ -219,21 +224,23 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
    * and it may never answer at all. So the screen only says it is waiting and holds nothing: the
    * email can be typed and the row pressed again. Nor does a code being sent hold the row.
    */
-  const ask = async () => {
+  const ask = async (account = () => actions.app()) => {
     const press = ++presses.current;
-    setAsking(true);
+    setAnswer("awaited");
     setProblem(undefined);
     try {
-      await actions.app();
+      await account();
       onIn();
-    } catch (error) {
-      if (press !== presses.current) return;
-      setAsking(false);
-      setProblem(problemOf(error, "app"));
+    } catch {
+      if (press === presses.current) setAnswer("none");
     }
   };
+  useEffect(() => {
+    if (asked) void ask(asked);
+    // The answer awaited as the screen opens, once.
+  }, []);
 
-  const say = problem && problem !== "passkeyClosed" ? sayProblem(problem, all, network, client) : undefined;
+  const say = problem && problem !== "passkeyClosed" ? sayProblem(problem, all, network) : undefined;
 
   if (step.at === "code") {
     return (
@@ -270,9 +277,7 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
             ? step.name
               ? all.waiting(step.name)
               : words.walletsWait
-            : asking && client
-              ? all.waiting(client)
-              : undefined;
+            : undefined;
 
   if (view === "wallets") {
     return (
@@ -293,8 +298,13 @@ export function LoginWays({ actions, found, google, client, out, onIn, initial, 
 
   return (
     <div className="flex flex-col gap-5" data-testid="login-ways" data-step={step.at}>
+      {client && answer ? (
+        <p role="status" className="m-0 text-[length:var(--fs-body-md)] leading-snug" data-testid="login-client">
+          {answer === "awaited" ? all.waiting(client) : words.noAccount(client)}
+        </p>
+      ) : null}
       <EmailField busy={busy} sending={busy && step.at === "start"} onSend={(email) => void sendCode(email)} />
-      {out && !busy && !asking ? (
+      {out && !busy && answer !== "awaited" ? (
         <ErrorBand
           what={out.what}
           {...(out.code ? { code: out.code } : {})}
@@ -363,9 +373,9 @@ function Status({ waiting, say }: { waiting: string | undefined; say: string | u
   );
 }
 
-function sayProblem(problem: Exclude<LoginProblem, "passkeyClosed">, all: WalletWords, network: string, client?: string): string {
+function sayProblem(problem: Exclude<LoginProblem, "passkeyClosed">, all: WalletWords, network: string): string {
   if (problem === "noNetwork") return all.ways.noNetwork(network);
-  if (problem === "refused") return client ? all.ways.noAccount(client) : all.refused;
+  if (problem === "refused") return all.refused;
   if (problem === "failed") return all.failed;
   return all.ways[problem];
 }

@@ -96,3 +96,31 @@ test("logged out stays out on the screen they logged in from: it took the way in
   expect(asked).toBe(1);
   await act(() => root.unmount());
 });
+
+test("after a no the next \"Log in\" asks the phone app again, and its sheet offers the client's account alone", async () => {
+  let asked = 0;
+  behave({ wallet: (method) => (method === "eth_requestAccounts" ? (asked++, Promise.reject({ code: 4001 })) : method === "eth_accounts" ? [] : method === "eth_chainId" ? "0x14a34" : null) });
+  const { act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { Ambient } = await import("../src/ui/ambient");
+  const { ConnectSheet } = await import("../src/wallet/ConnectSheet");
+  for (const times of [1, 2]) {
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    await act(async () => {
+      root.render(
+        <Ambient lang="en" lens={false}>
+          <ConnectSheet onClose={() => undefined} />
+        </Ambient>,
+      );
+      await wait(100);
+    });
+    expect(asked).toBe(times);
+    expect(document.body.textContent).toContain("You said no. You're not logged in.");
+    expect(document.querySelector("[data-testid=login-email]")).toBeNull();
+    expect(document.querySelectorAll("[data-testid=kit-connect-option]").length).toBe(1);
+    await act(() => root.unmount());
+    box.remove();
+  }
+  expect(privyLoads).toBe(0);
+});

@@ -35,6 +35,6 @@ The chain's clock is "now": the latest block's timestamp, in the SDK, the app, `
 
 ## Logging in and the look
 
-- **Logging in** is Privy's one window on a public build: email, Google, Apple, X, Farcaster, a passkey or a crypto wallet. Inside Farcaster's web client it is the email or the client's own account, in its phone apps that account alone. A stand offers the browser's wallets and a dev wallet with the chain's public test accounts ([app](app.md#logging-in-through-privy)).
+- **Logging in** is Privy's one window on a public build: email, Google, Apple, X, Farcaster, a passkey or a crypto wallet. Inside a Farcaster client it is the client's own account, and in its web client the email when that gave none. A stand offers the browser's wallets and a dev wallet with the chain's public test accounts ([app](app.md#logging-in-through-privy)).
 - **Privy's own confirmation windows** show only with the lens on. With the lens off the app's own review step is the confirmation (`showWalletUIs` in `apps/web/src/wallet/privy-host.tsx`).
 - **The theme** follows the device. A switch keeps an override on the device.

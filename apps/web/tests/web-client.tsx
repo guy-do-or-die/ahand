@@ -9,9 +9,9 @@ import { PrivyUnavailableError } from "../src/wallet/privy";
 import { ACCOUNT, announce, behave, configured, open, pageMade, place, wait } from "./farcaster-client";
 
 /**
- * Farcaster's web client around a build that logs in through Privy: the email and the client's own
- * account beside each other, with a stand-in for Privy's loaded code (privy-host.tsx), and which of
- * the two comes back by itself. In a process of its own, as miniapp-client.tsx says.
+ * Farcaster's web client around a build that logs in through Privy: the client's own account asked
+ * first and the email as the spare way, with a stand-in for Privy's loaded code (privy-host.tsx), and
+ * which of the two comes back by itself. In a process of its own, as miniapp-client.tsx says.
  */
 
 configured("base-sepolia.json");
@@ -21,7 +21,7 @@ const KEPT = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc";
 const CHAIN = "0x14a34";
 
 /** Privy as the app sees it: whether its code loads, and whether this device holds a session. */
-const privy = { loads: (): Promise<void> => Promise.resolve(), session: false, sent: [] as string[], restores: (): Promise<void> => Promise.resolve(), checks: (): Promise<void> => Promise.resolve() };
+const privy = { asked: 0, loads: (): Promise<void> => Promise.resolve(), session: false, sent: [] as string[], restores: (): Promise<void> => Promise.resolve(), checks: (): Promise<void> => Promise.resolve() };
 const provider = { request: async ({ method }: { method: string }) => (method === "eth_chainId" ? CHAIN : null), on: () => undefined, removeListener: () => undefined } as unknown as EIP1193Provider;
 const host: PrivyHost = {
   ways: () => ({
@@ -59,6 +59,21 @@ let act: typeof import("react").act;
 const clientGives = (given: () => string[], asked: () => unknown = () => new Promise(() => undefined)) =>
   behave({ wallet: (method) => (method === "eth_requestAccounts" ? asked() : method === "eth_accounts" ? given() : method === "eth_chainId" ? CHAIN : null) });
 
+/**
+ * After a refusal the app asks every half a second, for two, whether the client gives an account
+ * after all. How long that takes is miniapp-client.tsx's to check: here a test that only needs it over makes it quick.
+ */
+const realTimeout = globalThis.setTimeout;
+let quick = false;
+const quickly = async <T,>(run: () => Promise<T>): Promise<T> => {
+  quick = true;
+  try {
+    return await run();
+  } finally {
+    quick = false;
+  }
+};
+
 /** What this browser keeps between visits. */
 const mark = () => localStorage.getItem("ahand-privy");
 
@@ -72,21 +87,27 @@ beforeAll(async () => {
   state = await import("../src/wallet/state");
   who = await import("../src/wallet/who");
   ({ act } = await import("react"));
+  globalThis.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => realTimeout(run, quick && ms === 500 ? 20 : ms, ...(rest as []))) as typeof setTimeout;
 });
 afterAll(async () => {
+  globalThis.setTimeout = realTimeout;
   place("none");
   await GlobalRegistrator.unregister();
 });
 
-/** Nobody in, nothing kept, and Privy not loaded yet: what the next test says of `privy.loads` is asked anew. */
+/** Nobody in, nothing kept, no refusal behind (the client's account comes in and goes), and Privy not loaded yet: what the next test says of `privy.loads` is asked anew. */
 async function nobody(): Promise<void> {
   Object.assign(privy, { loads: () => Promise.resolve(), session: false, sent: [], restores: () => Promise.resolve(), checks: () => Promise.resolve() });
+  clientGives(() => [ACCOUNT], () => [ACCOUNT]);
+  await act(() => state.disconnectWallet());
+  await act(() => state.connectMiniApp());
   behave({});
   await act(() => state.disconnectWallet());
   localStorage.removeItem("ahand-privy");
   const [{ privyConnector }, { config }, { walletConfig }] = await Promise.all([import("../src/wallet/privy"), import("../src/config"), import("../src/wallet/config")]);
   const { connectors } = (await walletConfig())._internal;
-  const fresh = connectors.setup(privyConnector(config.privy!, config.chain, () => privy.loads().then(() => host)));
+  const fresh = connectors.setup(privyConnector(config.privy!, config.chain, () => (privy.asked++, privy.loads().then(() => host))));
+  privy.asked = 0;
   await act(async () => connectors.setState((all) => [fresh, ...all.filter((c) => c.id !== "privy")]));
 }
 
@@ -118,7 +139,7 @@ async function pressed(lang: "en" | "ru" = "en") {
     says: () => document.body.textContent ?? "",
     press: (id: string) => does(() => find(id)!.click()),
     /** Past the moment a refusal counts: the client is first asked whether it gives an account after all. */
-    refused: () => does(() => undefined, 2_100),
+    refused: () => quickly(() => does(() => undefined, 700)),
     email: (address: string) =>
       does(() => {
         find<HTMLInputElement>("login-email")!.value = address;
@@ -132,6 +153,20 @@ async function pressed(lang: "en" | "ru" = "en") {
       }),
     done: () => does(() => (root.unmount(), box.remove())),
   };
+}
+
+const no = () => Promise.reject({ code: 4001 });
+
+/** "Log in" pressed and the client gave no account: the app's sheet. `again` is what the client answers from then on. */
+async function afterNo(again: () => unknown = () => new Promise(() => undefined), lang: "en" | "ru" = "en") {
+  let asked = 0;
+  clientGives(() => [], () => (asked++ ? again() : no()));
+  return quickly(async () => {
+    const page = await pressed(lang);
+    await page.does(() => undefined, 100);
+    expect(page.find("login-email")).not.toBeNull();
+    return page;
+  });
 }
 
 describe("as the page opens", () => {
@@ -215,17 +250,138 @@ describe("as the page opens", () => {
 describe("the screen", () => {
   beforeEach(nobody);
 
-  test("the email first and one row for a wallet, in both languages, and no way that cannot work in the frame", async () => {
-    for (const [lang, wallet] of [["en", "Wallet"], ["ru", "Кошелёк"]] as const) {
-      const page = await pressed(lang);
-      expect([...document.querySelectorAll("[data-testid^=login-]")].map((e) => e.getAttribute("data-testid"))).toEqual(["login-ways", "login-email", "login-get-code", "login-wallet"]);
+  test("\"Log in\" asks the client's account at once, with no screen of the app's, no email and nothing of Privy", async () => {
+    const choosing = open();
+    const asked: string[] = [];
+    clientGives(() => [], () => (asked.push("window"), choosing.ask()));
+    const page = await pressed();
+    expect(asked).toEqual(["window"]);
+    expect(page.says()).toBe("");
+    await page.does(() => choosing.give([ACCOUNT]));
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    expect(page.says()).toBe("");
+    expect(privy.asked).toBe(0);
+    await page.done();
+  });
+
+  test("the client gave no account: that line, then the email and one row for a wallet, in both languages, and no way that cannot work in the frame", async () => {
+    for (const [lang, top, line, wallet] of [
+      ["en", "Log in", "No account came from Farcaster. Use your email, or close aHand and open it again.", "Wallet"],
+      ["ru", "Войти", "Farcaster не передал аккаунт. Войдите по почте или закройте aHand и откройте снова.", "Кошелёк"],
+    ] as const) {
+      await nobody();
+      const page = await afterNo(undefined, lang);
+      expect([...document.querySelectorAll("[data-testid^=login-]")].map((e) => e.getAttribute("data-testid"))).toEqual(["login-ways", "login-client", "login-email", "login-get-code", "login-wallet"]);
+      expect(page.find("login-client")!.textContent).toBe(line);
       expect(page.find("login-wallet")!.textContent).toBe(wallet);
+      expect(document.querySelector("dialog")!.getAttribute("aria-label") ?? page.says()).toContain(top);
+      expect(page.says()).not.toContain(lang === "en" ? "any way you like" : "любым удобным способом");
+      expect(page.told).toEqual([]);
+      await page.done();
+    }
+  });
+
+  test("a client that failed to answer is said as one that gave no account, and the next \"Log in\" asks it again", async () => {
+    let asked = 0;
+    clientGives(() => [], () => (asked++, Promise.reject({ code: -32603, message: "broken" })));
+    for (const times of [1, 2]) {
+      const page = await pressed();
+      expect(page.says()).toBe("");
+      await page.refused();
+      expect(asked).toBe(times);
+      expect(page.says()).toContain("No account came from Farcaster.");
+      await page.done();
+    }
+  });
+
+  test("after a refusal the next \"Log in\" opens the sheet at once and asks nothing by itself, until the client has let them in", async () => {
+    let answer: () => unknown = no;
+    let asked = 0;
+    clientGives(() => [], () => (asked++, answer()));
+    const first = await pressed();
+    await first.refused();
+    await first.done();
+
+    const page = await pressed();
+    expect(asked).toBe(1);
+    expect(page.says()).toContain("No account came from Farcaster.");
+    answer = () => [ACCOUNT];
+    await page.press("login-wallet");
+    expect(asked).toBe(2);
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    await page.done();
+
+    await act(() => state.disconnectWallet());
+    const later = await pressed();
+    expect(asked).toBe(3);
+    expect(later.told).toEqual([ACCOUNT, "closed"]);
+    await later.done();
+  });
+
+  test("the client's window open for long: the sheet waits for it, with the email and the row to ask again, and closes once they are in", async () => {
+    const real = globalThis.setTimeout;
+    let clocks: (() => void)[] = [];
+    globalThis.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === state.MINIAPP_CONNECT_MS ? clocks.push(run) : real(run, ms, ...(rest as [])))) as typeof setTimeout;
+    const outlast = () => clocks.splice(0).forEach((run) => run());
+    try {
+      for (const end of ["in", "no", "email"] as const) {
+        await nobody();
+        clocks = [];
+        const choosing = open();
+        clientGives(() => [], choosing.ask);
+        const page = await pressed();
+        expect(page.says()).toBe("");
+        await page.does(outlast);
+        expect(page.find("login-client")!.textContent).toBe("Waiting for your answer in Farcaster…");
+        expect(page.find<HTMLInputElement>("login-email")!.disabled).toBe(false);
+        expect(page.find<HTMLButtonElement>("login-wallet")!.disabled).toBe(false);
+        if (end === "in") {
+          await page.does(() => choosing.give([ACCOUNT]));
+          expect(page.told).toEqual([ACCOUNT, "closed"]);
+        } else if (end === "no") {
+          await page.does(choosing.refuse);
+          await page.refused();
+          expect(page.find("login-client")!.textContent).toContain("No account came from Farcaster.");
+        } else {
+          await page.email("name@example.com");
+          // The answer turned down here because the email was chosen is not the client's refusal.
+          await page.does(() => choosing.give([ACCOUNT]));
+          await page.code("123456");
+          expect(page.told).toEqual([KEPT, "closed"]);
+          expect(state.miniAppRefused()).toBe(false);
+        }
+        await page.done();
+      }
+    } finally {
+      globalThis.setTimeout = real;
+    }
+  });
+
+  test("an action pressed while the email's session is coming back waits for it and asks the client nothing, unless it is gone", async () => {
+    for (const there of [true, false]) {
+      await nobody();
+      let came!: () => void;
+      Object.assign(privy, { session: there, restores: () => new Promise<void>((resolve) => (came = resolve)) });
+      localStorage.setItem("ahand-privy", "1");
+      let asked = 0;
+      clientGives(() => [], () => (asked++, [ACCOUNT]));
+      who.setComingBack(true);
+      const again = (await import(`../src/wallet/state.ts?back=${there}` as string)) as typeof import("../src/wallet/state");
+      const restoring = again.restoreSession().finally(() => who.setComingBack(false));
+      const page = await pressed();
+      await page.does(() => undefined, 1_700);
+      expect(asked).toBe(0);
+      expect(page.says()).toBe("Opening log in…");
+      await page.does(() => (came(), void restoring), 200);
+      expect(asked).toBe(there ? 0 : 1);
+      expect(page.told).toEqual([there ? KEPT : ACCOUNT, "closed"]);
+      expect(who.whoNow()).toBe(there ? KEPT : ACCOUNT);
       await page.done();
     }
   });
 
   test("a code from the email lets them in, as the account Privy keeps for it", async () => {
-    const page = await pressed();
+    const page = await afterNo();
     await page.email("name@example.com");
     expect(privy.sent).toEqual(["name@example.com"]);
     expect(document.activeElement?.getAttribute("data-testid")).toBe("login-code");
@@ -244,8 +400,7 @@ describe("the screen", () => {
   test("the wallet row works while Privy is still loading, and closes the screen", async () => {
     privy.loads = () => new Promise(() => undefined);
     const choosing = open();
-    clientGives(() => [], choosing.ask);
-    const page = await pressed();
+    const page = await afterNo(choosing.ask);
     await page.press("login-wallet");
     expect(page.says()).toContain("Waiting for your answer in Farcaster…");
     // Nothing is held meanwhile: the email can be typed, and the row pressed again.
@@ -259,8 +414,7 @@ describe("the screen", () => {
 
   test("Privy out of reach: said under the email, with what was typed there, and the wallet row still lets them in", async () => {
     privy.loads = () => Promise.reject(new PrivyUnavailableError("Privy's key frame did not answer", "slow"));
-    clientGives(() => [], () => [ACCOUNT]);
-    const page = await pressed();
+    const page = await afterNo(() => [ACCOUNT]);
     expect(page.says()).toContain("Logging in didn't answer in time.");
     page.find<HTMLInputElement>("login-email")!.value = "name@example.com";
     const again = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Try again");
@@ -288,8 +442,7 @@ describe("the screen", () => {
     let gone!: () => void;
     privy.loads = () => new Promise((_, reject) => (gone = () => reject(new PrivyUnavailableError("Privy's key frame did not answer", "slow"))));
     const choosing = open();
-    clientGives(() => [], choosing.ask);
-    const page = await pressed();
+    const page = await afterNo(choosing.ask);
     await page.press("login-wallet");
     await page.does(gone);
     expect(page.says()).toContain("Waiting for your answer in Farcaster…");
@@ -306,8 +459,7 @@ describe("the screen", () => {
   test("the code is said to be sent once it is: until then the email stays, and the wallet row is not held", async () => {
     let loaded!: () => void;
     privy.loads = () => new Promise((resolve) => (loaded = resolve));
-    clientGives(() => [], () => Promise.reject({ code: 4001 }));
-    const page = await pressed();
+    const page = await afterNo(no);
     await page.email("name@example.com");
     expect(page.says()).toContain("Sending the code…");
     expect(page.says()).not.toContain("Sent to");
@@ -317,6 +469,7 @@ describe("the screen", () => {
     await page.does(loaded);
     expect(page.says()).toContain("Sent to name@example.com");
     await page.refused();
+    expect(page.says()).toContain("Code from the email");
     expect(page.says()).not.toContain("No account came");
     await page.done();
   });
@@ -342,9 +495,9 @@ describe("the screen", () => {
   });
 
   test("a no in the client's window is said without saying whose, and the email goes on from there", async () => {
-    clientGives(() => [], () => Promise.reject({ code: 4001 }));
-    const page = await pressed();
+    const page = await afterNo(no);
     await page.press("login-wallet");
+    expect(page.says()).toContain("Waiting for your answer in Farcaster…");
     await page.refused();
     expect(page.says()).toContain("No account came from Farcaster. Use your email, or close aHand and open it again.");
     expect(page.says()).not.toContain("You said no");
@@ -355,8 +508,7 @@ describe("the screen", () => {
 
   test("the last way chosen wins: an answer still awaited from the client lets nobody in once the email was chosen", async () => {
     const choosing = open();
-    clientGives(() => [], choosing.ask);
-    const page = await pressed();
+    const page = await afterNo(choosing.ask);
     await page.press("login-wallet");
     await page.email("name@example.com");
     await page.does(() => choosing.give([ACCOUNT]));
@@ -377,7 +529,6 @@ describe("the screen", () => {
     await act(() => wait(1_700));
     clientGives(() => [], () => [ACCOUNT]);
     const page = await pressed();
-    await page.press("login-wallet");
     expect(page.told).toEqual([ACCOUNT, "closed"]);
     await act(async () => {
       came();
@@ -415,7 +566,7 @@ describe("the screen", () => {
     const again = (await import("../src/wallet/state.ts?again=4" as string)) as typeof import("../src/wallet/state");
     const restoring = again.restoreSession();
     await act(() => wait(1_700));
-    const page = await pressed();
+    const page = await afterNo();
     await page.email("name@example.com");
     await page.code("123456");
     await act(async () => {
@@ -434,10 +585,11 @@ describe("the screen", () => {
 
   test("logged out stays logged out, whichever way they came in by and whatever the client announces", async () => {
     for (const way of ["email", "wallet"]) {
-      clientGives(() => [ACCOUNT], () => [ACCOUNT]);
-      const page = await pressed();
-      if (way === "wallet") await page.press("login-wallet");
-      else {
+      await nobody();
+      if (way === "wallet") clientGives(() => [ACCOUNT], () => [ACCOUNT]);
+      const page = way === "wallet" ? await pressed() : await afterNo();
+      if (way === "email") {
+        clientGives(() => [ACCOUNT], () => [ACCOUNT]);
         await page.email("name@example.com");
         await page.code("123456");
       }
@@ -461,7 +613,6 @@ describe("the screen", () => {
     behave({ wallet: (method) => (asked.push(method), method === "eth_requestAccounts" || method === "eth_accounts" ? [ACCOUNT] : method === "eth_chainId" ? CHAIN : null) });
     for (let visit = 0; visit < 2; visit++) {
       const page = await pressed();
-      await page.press("login-wallet");
       expect(page.told).toEqual([ACCOUNT, "closed"]);
       await page.done();
       await act(() => state.disconnectWallet());
@@ -473,7 +624,6 @@ describe("the screen", () => {
   test("the wallet chosen here may be any extension, so its keys confirmation is asked twice, and one that answers differently makes no keys", async () => {
     clientGives(() => [], () => [ACCOUNT]);
     const page = await pressed();
-    await page.press("login-wallet");
     await page.done();
     expect(who.whoByClient()).toBe(true);
     const { unlock } = await import("../src/store/keys");
@@ -485,7 +635,7 @@ describe("the screen", () => {
 
   test("an account that could not be set up after the code is not called a wrong code", async () => {
     privy.restores = () => Promise.reject(new PrivyUnavailableError("no Privy wallet appeared"));
-    const page = await pressed();
+    const page = await afterNo();
     await page.email("name@example.com");
     await page.code("123456");
     expect(page.says()).toContain("Couldn't log in. Nothing was sent.");

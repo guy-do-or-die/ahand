@@ -2,9 +2,9 @@ import { inWebClient } from "../miniapp";
 import { markedOut, markOut, privyMarked } from "./privy-mark";
 
 /**
- * Who may be let in when there are two ways at once. In Farcaster's web client a person logs in by
- * email (Privy) or with the client's own account, and either can come by itself: Privy's session as
- * the page opens, the client's account whenever the client has connected the wallet it remembers.
+ * Who may be let in when there are two ways at once. In Farcaster's web client a person logs in with
+ * the client's own account or, when it gave none, by email (Privy), and either can come by itself:
+ * Privy's session as the page opens, the client's account whenever the client has connected the wallet it remembers.
  * The last way the person chose wins:
  *
  *   - logged in by email last: the next visit restores that session, and the client's account waits to be asked;
