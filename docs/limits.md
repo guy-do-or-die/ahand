@@ -20,7 +20,7 @@ A Give is signed by the last key of a route and by the giver. Anyone who held an
 
 Core bounds neither the length of a route nor the gas a payee spends. One transaction carries at most 131 072 bytes and 16 777 216 gas (EIP-7825), so:
 
-- by size, a route of more than 369 Shakes can never be thanked.
+- by size, a route of more than 369 Shakes can't be thanked when each Shake stands in the calldata by itself, as this site and the SDK write it. The calldata may also point many places of the route at the same bytes, so one Shake that passes the Hand to its own key and keeps nothing can stand at every place: a thousand of them are thanked, and 2 500 still fit by size and are stopped by gas alone (`test_route_repeatedShakeIsBoundByGasNotSize` in `contracts/test/Core.t.sol`).
 - by gas, with a token that runs the payee's code on every payment, each paid Shake may burn the Hand's whole payout gas. At 200 thousand gas per payout that is at most 66 paid Shakes, at this site's default of 250 thousand at most 55.
 
 Only that branch is stuck: anyone holding the link can pad a branch with empty Shakes, and a giver reached by a shorter branch can still be thanked. The SDK counts this before a thank is sent (`worstThankGas`, `LONGEST_ROUTE` and `shakesLeft` in `packages/sdk/src/gas.ts`, from figures Core's own test measures).
@@ -109,4 +109,4 @@ Signals records one account as the one who asked through a thanked Hand, and onl
 
 ### 23. The donees are the owner's word
 
-Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. Signals refuses only addresses a payment can never reach. A donee that can hand a donation back, such as a Uniswap pool or the PoolManager, a router or any contract a donor can draw from, makes 👍 cheap or free (`test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned` in `contracts/test/Oda1280Swap.t.sol`). The owner lists only plain accounts of known recipients, or a recipient's own wallet that many people have confirmed, never a pool or a router, nor Core or the measure: a payment to either reaches nobody.
+Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. Signals refuses only addresses a payment can never reach. A donee that can hand a donation back, such as a Uniswap pool or the PoolManager, a router or any contract a donor can draw from, makes 👍 cheap or free (`test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned` in `contracts/test/Oda1280Swap.t.sol`). The owner lists only plain accounts of known recipients, or a recipient's own wallet that many people have confirmed, never a pool or a router, nor Core or the measure: a payment to either reaches nobody. Signals keeps a donee's address alone. The name the app shows for it is this site's word: its configuration names the address (`funds`), and an address it does not name is shown as it is.
