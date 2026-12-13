@@ -11,7 +11,8 @@
  * read from the chain), or failed. Its memory lives in the test process, so it survives the page's
  * reloads the way a real wallet's does. `differs` makes its typed-data confirmations differ each
  * time, as a smart account's do; `oneByOne` makes it a plain wallet that takes no batches. `refuse`
- * answers the next request of a method with an error, as a person who says no or a wallet that fails does.
+ * answers the next request of a method with an error, as a person who says no or a wallet that fails does;
+ * `lose` does what was asked and then answers with an error, as a wallet whose answer never arrived.
  */
 import type { BrowserContext } from "@playwright/test";
 import { createPublicClient, createWalletClient, http, numberToHex, type Address, type Hex, type TypedDataDefinition } from "viem";
@@ -37,6 +38,8 @@ export interface BatchWallet {
   hold(method: string): () => void;
   /** Answers the next request of `method` with this error; nothing is signed and nothing is sent. */
   refuse(method: string, error: { code: number; message: string }): void;
+  /** Does what the next request of `method` asks, then answers it with this error: the answer is lost, what was sent is not. */
+  lose(method: string, error: { code: number; message: string }): void;
 }
 
 interface Answer {
@@ -55,6 +58,8 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
   let reporting: BatchReport = "pending";
   const held = new Map<string, Promise<void>[]>();
   const refused = new Map<string, { code: number; message: string }[]>();
+
+  const lost = new Map<string, { code: number; message: string }[]>();
 
   const forward = (method: string, params: unknown[]) =>
     (reader.request as (args: { method: string; params: unknown[] }) => Promise<unknown>)({ method, params });
@@ -129,7 +134,10 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
 
   await context.exposeFunction("__batchTestWallet", async (method: string, params: unknown[]): Promise<Answer> => {
     try {
-      return { result: await answer(method, params ?? []) };
+      const result = await answer(method, params ?? []);
+      const gone = lost.get(method)?.shift();
+      if (gone) throw Object.assign(new Error(gone.message), { code: gone.code });
+      return { result };
     } catch (error) {
       const e = error as { shortMessage?: string; message: string; code?: number };
       return { error: { message: e.shortMessage ?? e.message, code: typeof e.code === "number" ? e.code : -32603 } };
@@ -170,5 +178,6 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
       return () => release();
     },
     refuse: (method, error) => void refused.set(method, [...(refused.get(method) ?? []), error]),
+    lose: (method, error) => void lost.set(method, [...(lost.get(method) ?? []), error]),
   };
 }
