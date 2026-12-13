@@ -1,9 +1,7 @@
 import { publicKeyOf, type HandRef } from "@ahand/deliver";
-import { giveHash, openAddress, readThank } from "@ahand/sdk";
-import { useEffect, useState } from "react";
 import type { Address, Hex } from "viem";
 
-import { clientOf, useHand, useNow } from "../../chain";
+import { useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { navigate } from "../../router";
@@ -12,7 +10,7 @@ import { day, QuietButton, Row } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { useReplies } from "../give/deliver";
 import { useHeld, useSignedReplyState } from "../give/signed-reply";
-import { GET_HAND, OPTIONS } from "../my/place";
+import { useOwnThanked } from "../thank/thanked";
 import { downWindow } from "./window";
 
 /**
@@ -38,29 +36,9 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   const state = read.data?.state;
   const signals = config.signals;
   const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash }, "down");
-  const mine = useThankedMine(state, hand, held?.giveLink);
-  if (!signals || !coreHand || !now || signedReply !== "good" || mine !== false) return undefined;
+  const thanked = useOwnThanked(state, hand, held?.giveLink);
+  if (!signals || !coreHand || !now || signedReply !== "good" || thanked !== null) return undefined;
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
-}
-
-/** Whether the Hand was thanked for this very answer: true, false, or undefined while unknown. An ended Hand nobody thanked is false. */
-function useThankedMine(state: string | undefined, hand: HandRef, giveLink: string | undefined): boolean | undefined {
-  const [mine, setMine] = useState<boolean>();
-  useEffect(() => {
-    if (state === "expired" || state === "refunded") return setMine(false);
-    if (state !== "thanked" || !giveLink) return setMine(undefined);
-    let live = true;
-    (async () => {
-      const opened = await openAddress(giveLink, GET_HAND, OPTIONS);
-      const own = opened.signedGive ? giveHash(opened.hand, opened.signedGive.give) : undefined;
-      const stored = await readThank(clientOf(hand.chainId), hand.core as Address, BigInt(hand.handId));
-      if (live) setMine(own !== undefined && stored.giveHash.toLowerCase() === own.toLowerCase());
-    })().catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [state, giveLink, hand.chainId, hand.core, hand.handId]);
-  return mine;
 }
 
 /** In a row of Given: how long the giver may still put a 👎. */

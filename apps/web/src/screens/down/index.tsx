@@ -1,5 +1,5 @@
 import { publicKeyOf } from "@ahand/deliver";
-import { approveCall, askingSideOf, mintThankCall, namesAuthor, openAddress, readAsker, readDescription, readThank, type Call, type Give } from "@ahand/sdk";
+import { approveCall, askingSideOf, mintThankCall, namesAuthor, openAddress, readAsker, readDescription, rootOf, type Call } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Hex } from "viem";
 
@@ -7,19 +7,20 @@ import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
-import { forHand, handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Addr, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, money, Proof, StepList, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
+import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, money, Proof, StepList, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
+import { fundName, FundPick } from "../../shell/funds";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, ownWindow, useKeptSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
 import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, visible, type Role } from "./model";
+import { downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, type Role } from "./model";
+import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
 
 /**
@@ -109,25 +110,7 @@ function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
   const read = useHand(core as Address | undefined, handId, chainId);
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
-  const [give, setGive] = useState<Give | null>();
-  const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
-  useEffect(() => {
-    if (!core || read.data?.state !== "thanked" || !coreHand) return;
-    let live = true;
-    (async () => {
-      const stored = await readThank(clientOf(chainId), core as Address, handId);
-      const records = await forHand("inbox", handKey(chainId, core, handId));
-      const record = records.find((one) => one.id.toLowerCase() === stored.giveHash.toLowerCase());
-      if (!record) return live && setGive(null);
-      const opened = await openAddress(record.giveLink, GET_HAND, OPTIONS);
-      if (!live) return;
-      setList(rootListOf(coreHand.dataHash, opened.ofHand));
-      setGive(opened.signedGive?.give ?? null);
-    })().catch(() => live && setGive(null));
-    return () => {
-      live = false;
-    };
-  }, [core, chainId, handId, read.data?.state, coreHand?.dataHash]);
+  const { give, list } = useThankedGive(chainId, core as Address | undefined, handId, read.data?.state, coreHand?.dataHash);
   // Who Signals records as having asked; read again with each block, as a mint by anyone changes it.
   const asker = useBlockRead(signals ? `asker:${handId}` : undefined, () => readAsker(clientOf(chainId), signals!.address, handId), chainId);
 
@@ -178,9 +161,9 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const [pay, setPay] = useState<"money" | "counted">("money");
   const [donee, setDonee] = useState<bigint>();
   const [asking, setAsking] = useState(false);
-  const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
+  const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint; downed: bigint; grew: boolean } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
 
-  const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}` : undefined, () => readDownState(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account), prepared?.chainId);
+  const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}:${prepared.against}` : undefined, () => readDownState(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account, prepared!.against), prepared?.chainId);
   const decimals = useDecimals(coreHand?.token, prepared?.chainId) ?? 6;
   const sum = (value: bigint) => money(value, decimals, lang, { listed: isListed(coreHand?.token) });
   const window = coreHand && now ? downWindow({ state: state as never, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp) : undefined;
@@ -193,7 +176,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const canCount = r !== undefined && r.counted >= takes && takes > 0n;
   const payNow = canCount ? pay : "money";
   const donees = (r?.donees ?? []).filter((one) => !prepared || (!isAddressEqual(one.account, prepared.against) && !isAddressEqual(one.account, prepared.speaker)));
-  const doneeId = payNow === "counted" ? 0n : (donee ?? donees[0]?.id ?? 0n);
+  const fund = payNow === "counted" ? undefined : (donees.find((one) => one.doneeId === donee) ?? donees[0]);
+  const doneeId = fund?.doneeId ?? 0n;
   const isSpeaker = account !== undefined && prepared !== undefined && isAddressEqual(account, prepared.speaker);
 
   const allowance = useBlockRead(account && signals && coreHand && payNow === "money" ? `${account}:${coreHand.token}:${signals.address}` : undefined, () => clientOf(prepared!.chainId).readContract({ address: coreHand!.token, abi: erc20Abi, functionName: "allowance", args: [account!, signals!.address] }), prepared?.chainId);
@@ -208,9 +192,13 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const cost = useCost(ready ? calls : undefined, ready ? account : undefined, prepared?.chainId);
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
+  // What this 👎 leaves on them, said before it is put: a small one is counted and does not show yet.
+  const leaves = r && takes > 0n ? countAfter(r.downed, takes) : undefined;
+  // A count is in millionths of a dollar, whatever the token's decimals.
+  const counted = (value: bigint) => money(value, 6, lang, { listed: isListed(coreHand?.token) });
   const steps = [
     ...(prepared?.before ? [{ key: "mint", action: "mint" as const, label: t("down.step.mint"), why: t("down.why.mint") }] : []),
-    ...(needsApprove ? [{ key: "approve", action: "approve" as const, label: t("down.step.approve"), why: t("down.why.approve", { amount: sum(takes) }) }] : []),
+    ...(needsApprove ? [{ key: "approve", action: "approve" as const, label: t("down.step.approve"), why: t("down.why.approve", { amount: sum(takes), fund: fund ? fundName(fund.account) : "" }) }] : []),
     { key: "down", action: "down" as const, label: t("down.step.down"), why: t("down.why.down") },
   ];
 
@@ -223,12 +211,17 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
     const no = !result.ok && (result.reason === "refused" || result.reason === "reverted") ? { [result.reason]: t("down.failed.refused", { code: result.refusal?.name ?? "REVERTED" }) } : {};
     const failure = sendFailure(result, no);
     // The common sentence speaks of two steps; on a Hand with data there may be three.
-    if (failure && calls.length > 2 && failure.what === t("common.send.firstStep")) failure.what = t("down.failed.partly");
+    if (failure && calls.length > 2 && failure.what === t("common.send.firstStep")) failure.what = t("common.send.partly");
     if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
     if (!result.ok) return;
     const downs = parseEventLogs({ abi: SIGNALS_ABI, logs: result.receipt.logs, eventName: "Down" });
-    const down = await clientOf(prepared!.chainId).readContract({ address: signals!.address, abi: SIGNALS_ABI, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] });
-    setOutcome(downs.length > 0 ? { kind: "done", down: down as bigint } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
+    const at = { address: signals!.address, abi: SIGNALS_ABI } as const;
+    const [down, downed] = await Promise.all([
+      clientOf(prepared!.chainId).readContract({ ...at, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] }),
+      clientOf(prepared!.chainId).readContract({ ...at, functionName: "downed", args: [prepared!.against] }),
+    ]);
+    const weight = downs.at(-1)?.args.weight ?? 0n;
+    setOutcome(downs.length > 0 ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - weight) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
   };
 
   // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
@@ -251,6 +244,12 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
       <HandCard state={state === "missing" ? undefined : (state as never)} description={handDescriptionOf(description)} reward={coreHand.reward} decimals={decimals} expiry={coreHand.expiry} {...(coreHand.closedAt ? { closedAt: coreHand.closedAt } : {})} viewer={prepared.role === "giver" ? "raiser" : "shaker"} short raiser={coreHand.raiser} handId={prepared.handId} />
       <p className="m-0 text-[length:var(--fs-body-lg)]" data-testid={TID.down.against} data-value={prepared.against}>
         {t(prepared.role === "raiser" ? "down.against.raiser" : "down.against.giver")}
+        {leaves && !said && outcome?.kind !== "done" ? (
+          <span data-testid={TID.down.leaves} data-value={leaves.after.toString()}>
+            {" "}
+            {leaves.after > leaves.before ? t("down.leaves.grows", { n: leaves.after.toString() }) : t("down.leaves.stays", { sum: counted(leaves.sum), n: leaves.after.toString(), next: counted(leaves.next) })}
+          </span>
+        ) : null}
         <Proof> <Addr address={prepared.against} inline /></Proof>
       </p>
 
@@ -260,7 +259,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
 
       {outcome?.kind === "done" ? (
         <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.down.done} data-value={outcome.down.toString()}>
-          {t("down.done", { n: outcome.down.toString() })}
+          {outcome.grew ? t("down.done", { n: outcome.down.toString() }) : t("down.done.stays", { sum: counted(outcome.downed), n: outcome.down.toString(), next: counted(countAfter(outcome.downed, 0n).next) })}
         </p>
       ) : prepared.none || said || !window ? null : (
         <>
@@ -287,15 +286,14 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
             />
           ) : null}
           {payNow === "counted" && r ? (
-            <p className="ah-label m-0">{t("down.counted", { have: sum(r.counted), up: visible(r.counted).toString(), after: sum(countedAfter), upAfter: visible(countedAfter).toString() })}</p>
-          ) : donees.length > 0 ? (
-            <ChipRow
-              label={t("down.fund")}
-              testId={TID.down.fund}
-              selectedKey={doneeId.toString()}
-              onSelect={(key) => setDonee(BigInt(key))}
-              options={donees.map((one) => ({ key: one.id.toString(), label: t("down.fund.n", { n: one.id.toString() }) }))}
-            />
+            <p className="ah-label m-0">{t("down.counted", { have: sum(r.counted), up: rootOf(r.counted).toString(), after: sum(countedAfter), upAfter: rootOf(countedAfter).toString() })}</p>
+          ) : fund ? (
+            <>
+              <FundPick funds={donees} chosen={fund} onChoose={setDonee} testId={TID.down.fund} />
+              <p className="ah-label m-0" data-testid={TID.down.goes}>
+                {addrsIn(t("down.goes", { fund: fundName(fund.account) }), [fund.account])}
+              </p>
+            </>
           ) : r ? (
             <p className="ah-note m-0">{t("down.noFund")}</p>
           ) : null}

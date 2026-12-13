@@ -1,5 +1,5 @@
 import { aHandSignalsAbi } from "@ahand/abi";
-import { dataHashOf, nameOf, type MatchedData, type Statement } from "@ahand/sdk";
+import { COUNT_UNIT, dataHashOf, nameOf, readDonees, rootOf, type Donee, type MatchedData, type Statement } from "@ahand/sdk";
 import { encodeFunctionData, getAbiItem, keccak256, stringToBytes, type Address, type Hex, type AbiEvent, type PublicClient } from "viem";
 
 import type { Probe } from "../../chain/finality";
@@ -33,17 +33,11 @@ export function onGiverTakes(handReward: bigint): bigint {
   return handReward / PERCENT;
 }
 
-/** The visible count a sum gives, as Signals gives it: the square root of its whole units, rounded down (the sum in millionths). */
-export function visible(millionths: bigint): bigint {
-  const whole = millionths / 1_000_000n;
-  if (whole < 2n) return whole;
-  let x = whole;
-  let y = (x + 1n) / 2n;
-  while (y < x) {
-    x = y;
-    y = (x + whole / x) / 2n;
-  }
-  return x;
+/** The count a Down leaves on whom it is put: their 👎 before and after, what is counted against them then, and the sum the next 👎 takes (sums in millionths). */
+export function countAfter(downed: bigint, weight: bigint): { before: bigint; after: bigint; sum: bigint; next: bigint } {
+  const sum = downed + weight;
+  const after = rootOf(sum);
+  return { before: rootOf(downed), after, sum, next: (after + 1n) ** 2n * COUNT_UNIT };
 }
 
 /** The Hand's whole root list, as Signals reads it: the one its dataHash stands for, names sorted. */
@@ -87,24 +81,20 @@ export interface DownReads {
   raiserDownedBy: boolean;
   /** The account's counted sum, in millionths of a whole token. */
   counted: bigint;
-  /** The listed donees, by number, with their accounts. */
-  donees: { id: bigint; account: Address }[];
+  /** What is counted against the one the Down is on, in millionths of a whole token. */
+  downed: bigint;
+  /** The listed donees. */
+  donees: Donee[];
 }
 
-/** Everything the screen reads of Signals for one Hand and one account. */
-export async function readDownState(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined): Promise<DownReads> {
-  const [said, count, counted, raiserDownedBy] = await Promise.all([
+/** Everything the screen reads of Signals for one Hand, the account in and the one the Down is on. */
+export async function readDownState(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined, against: Address): Promise<DownReads> {
+  const [[againstRaiser, againstGiver], donees, downed, counted, raiserDownedBy] = await Promise.all([
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downs", args: [handId] }),
-    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "doneesCount" }),
+    readDonees(client, signals),
+    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downed", args: [against] }),
     account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "counted", args: [account] }) : Promise.resolve(0n),
     account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiserDownedBy", args: [handId, account] }) : Promise.resolve(false),
   ]);
-  const ids = Array.from({ length: Number(count) }, (_, index) => BigInt(index + 1));
-  const rows = await Promise.all(ids.map((id) => client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "donees", args: [id] })));
-  const donees = rows.flatMap((row, index) => {
-    const [account, listed] = row as readonly [Address, boolean];
-    return listed ? [{ id: ids[index]!, account }] : [];
-  });
-  const [againstRaiser, againstGiver] = said as readonly [bigint, boolean];
-  return { againstRaiser, againstGiver, raiserDownedBy: raiserDownedBy as boolean, counted: counted as bigint, donees };
+  return { againstRaiser, againstGiver, raiserDownedBy, counted, downed, donees };
 }

@@ -249,7 +249,9 @@ export const TID = {
     said: "down-said",
     text: "down-text",
     pay: "down-pay",
-    fund: "down-fund",
+    leaves: "down-leaves", // data-value: their 👎 after this one
+    fund: "down-fund", // a fund to choose, only when more than one is listed; under the lens "down-fund-address"
+    goes: "down-goes", // the fund the money goes to, by name
     price: "down-price", // data-value: what it takes, in the token's smallest units
     cost: "down-cost",
     swipe: "down-swipe",
@@ -297,6 +299,17 @@ export const TID = {
     spentTx: "thank-spent-tx", // data-hash, data-from, data-block, data-gas-used, data-fee
     onWay: "thank-on-way", // data-value: the inbox record's id
     unknown: "thank-unknown",
+    fund: "thank-fund", // money to a fund from a thanked Hand's side (Donate.tsx)
+    fundRow: "thank-fund-row",
+    fundAmount: "thank-fund-amount",
+    fundPick: "thank-fund-pick", // a fund to choose, only when more than one is listed; under the lens "thank-fund-pick-address"
+    fundMarks: "thank-fund-marks", // data-value: the donor's marks | the helper's
+    fundCost: "thank-fund-cost",
+    fundSend: "thank-fund-send",
+    fundRail: "thank-fund-rail", // data-phase, data-step, data-of, data-atomic
+    fundError: "thank-fund-error", // data-value: the reason
+    fundUnknown: "thank-fund-unknown", // data-value: lost | on-its-way
+    fundDone: "thank-fund-done", // data-value: what was sent, in the token's smallest units
   },
 
   /** Hand view `/#…`, `/<chain>/<hand>`. */
