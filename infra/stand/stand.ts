@@ -190,6 +190,9 @@ export const STAND_NAMES = {
   "0x23618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8f": { ens: "ravi.eth" },
 } as const;
 
+/** The fund Signals lists on a stand (`deploySignals`): the chain's ninth account, named so in the app's configuration. */
+export const STAND_FUND = { address: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f", name: "Test fund" } as const;
+
 /** The app's configuration for a slot, from its deployment file. */
 export function configOf(
   deployment: DeploymentIn,
@@ -221,7 +224,7 @@ export function configOf(
     // the giver gets at least 70%, room for each payout 250 thousand gas, 30 days.
     defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
-    ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address } } : {}),
+    ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address }, funds: [{ ...STAND_FUND }] } : {}),
     ...(options.keep ? { keep: true } : {}),
   };
 }
@@ -559,8 +562,8 @@ async function deploy(slot: number): Promise<{ deployment: DeploymentIn; sha256:
 
 /**
  * DeploySignals.s.sol beside the slot's Core, measured in its test USD, owned by the chain's first
- * account, with one listed donee (the chain's ninth account), so a 👎 can be paid on the
- * stand. A local chain has no Uniswap: the swap router and pool manager are named by addresses
+ * account, with one listed donee (`STAND_FUND`, the chain's ninth account), so a 👎 can be paid and
+ * money given to a fund on the stand. A local chain has no Uniswap: the swap router and pool manager are named by addresses
  * with no code, and only the swap donations fail on a stand.
  */
 async function deploySignals(slot: number, deployment: DeploymentIn): Promise<Hex | undefined> {
@@ -584,10 +587,9 @@ async function deploySignals(slot: number, deployment: DeploymentIn): Promise<He
   if (result.code !== 0) throw new Error(`DeploySignals.s.sol failed (exit ${result.code}); its output is in ${log}:\n${tail(log)}`);
   const file = join(REPO_ROOT, "contracts", out);
   const signals = (JSON.parse(readFileSync(file, "utf8")) as { signals: Hex }).signals;
-  const donee = (await rpcCall<Hex[]>(rpcUrl(ports), "eth_accounts"))[8];
   const owner = (await rpcCall<Hex[]>(rpcUrl(ports), "eth_accounts"))[0];
-  if (donee && owner) {
-    const data = encodeFunctionData({ abi: [{ type: "function", name: "addDonee", stateMutability: "nonpayable", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "", type: "uint256" }] }], functionName: "addDonee", args: [donee] });
+  if (owner) {
+    const data = encodeFunctionData({ abi: [{ type: "function", name: "addDonee", stateMutability: "nonpayable", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "", type: "uint256" }] }], functionName: "addDonee", args: [STAND_FUND.address] });
     await rpcCall<Hex>(rpcUrl(ports), "eth_sendTransaction", [{ from: owner, to: signals, data }]);
   }
   rmSync(file, { force: true });

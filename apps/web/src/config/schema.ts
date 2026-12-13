@@ -200,6 +200,18 @@ export interface AppConfig {
    * answering that there is no Down on this network.
    */
   signals?: SignalsConfig;
+  /**
+   * The names of the funds Signals' owner lists (its donees), by address. Signals keeps addresses
+   * alone, so a listed fund named here is shown by its name and any other by its short address. A
+   * name lists nothing: what can be paid is read from Signals.
+   */
+  funds?: FundName[];
+}
+
+/** A fund's name, as it calls itself, and its account. */
+export interface FundName {
+  address: Address;
+  name: string;
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */

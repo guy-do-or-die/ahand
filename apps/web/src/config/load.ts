@@ -182,6 +182,17 @@ export function parseConfig(input: unknown): AppConfig {
           const g = object(root.signals, "signals");
           return { signals: { address: address(g.address, "signals.address"), measure: address(g.measure, "signals.measure") } };
         })()),
+    ...(root.funds === undefined || root.funds === null
+      ? {}
+      : {
+          funds: list(root.funds, "funds", (v, at) => {
+            const f = object(v, at);
+            const name = string(f.name, `${at}.name`).trim();
+            // It stands in a sentence and on a button: a short name on one line.
+            if (!name || name.length > 40 || /[\r\n]/.test(name)) throw new ConfigError(`${at}.name must be a name of 1 to 40 characters on one line`);
+            return { address: address(f.address, `${at}.address`), name };
+          }),
+        }),
   };
 
   const localProblem = localChainProblem(config.chain);
@@ -190,6 +201,8 @@ export function parseConfig(input: unknown): AppConfig {
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
   if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
   if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
+  const named = new Set(config.funds?.map((fund) => fund.address.toLowerCase()));
+  if (config.funds && named.size !== config.funds.length) throw new ConfigError("funds names one address twice");
   if (config.chain.rpcUrls.length === 0) throw new ConfigError("chain.rpcUrls must name at least one RPC");
   if (!config.cores.trusted.some((t) => t.chainId === chainId)) throw new ConfigError("cores.trusted must name a Core on chain.id");
   if (config.cores.canonical && !config.cores.trusted.some((t) => t.core.toLowerCase() === config.cores.canonical!.toLowerCase())) {

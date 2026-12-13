@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
+import { isAddress } from "viem";
 
 import { ConfigError, parseConfig } from "./load";
 import { LOCAL_CHAIN_ID, localChainProblem } from "./local";
@@ -168,6 +169,18 @@ describe("sign-in through Privy", () => {
     expect(parseConfig({ ...sepolia, signals: null }).signals).toBeUndefined();
     expect(() => parseConfig({ ...sepolia, signals: { address: signals.address } })).toThrow(/signals.measure/);
     expect(() => parseConfig({ ...sepolia, signals: { ...signals, address: "0x12" } })).toThrow(/signals.address/);
+  });
+
+  test("funds: names by address, each once; absent means none, and base-sepolia.json names Protocol Guild's contract", () => {
+    expect(parseConfig(example).funds).toBeUndefined();
+    expect(parseConfig({ ...sepolia, funds: null }).funds).toBeUndefined();
+    const guild = { address: "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", name: "Protocol Guild" } as const;
+    expect(parseConfig(sepolia).funds).toEqual([guild]);
+    expect(isAddress(guild.address, { strict: true })).toBe(true);
+    expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, name: " " }] })).toThrow(/funds\[0\].name/);
+    expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, name: "a\nb" }] })).toThrow(/funds\[0\].name/);
+    expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, address: "0x12" }] })).toThrow(/funds\[0\].address/);
+    expect(() => parseConfig({ ...sepolia, funds: [guild, { address: guild.address.toLowerCase(), name: "Another" }] })).toThrow(/one address twice/);
   });
 
   test("gas in USDC: base-sepolia.json names Pimlico's public bundler; it needs Privy and a network @ahand/abi has the paymaster of", () => {
