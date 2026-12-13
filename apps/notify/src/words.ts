@@ -1,6 +1,6 @@
 /**
  * What a notification says, in the languages the app speaks. The words are the glossary's
- * (docs/glossary.md: hand, answer, asker/автор, helper/помощник, thank, payout). A notification
+ * (docs/glossary.md: hand, answer, raiser/поднявший руку, helper/помощник, thank, payout). A notification
  * passes through the Farcaster client's servers, so it names no Hand, no title and no amount:
  * only that something came, and the person's own list it opens on (`path`). One notification may
  * stand for everything that comes until the person reads something, so its words stay true of several.
@@ -25,13 +25,13 @@ export const WORDS: Record<Lang, Record<Happened, { title: string; body: string 
   en: {
     answer: { title: "Your hand has an answer", body: "There may be more than one. Open aHand to read." },
     message: { title: "A new message on your hand", body: "Open aHand to read what came." },
-    reply: { title: "The asker wrote back", body: "Open aHand to read what came." },
-    thanks: { title: "You were thanked", body: "The asker thanked you for your answer. Your payout is in aHand." },
+    reply: { title: "The raiser wrote back", body: "Open aHand to read what came." },
+    thanks: { title: "You were thanked", body: "The raiser thanked you for your answer. Your payout is in aHand." },
   },
   ru: {
     answer: { title: "На вашу руку ответили", body: "Ответов может быть несколько. Откройте aHand, чтобы прочитать." },
     message: { title: "Новое сообщение по руке", body: "Откройте aHand, чтобы прочитать, что пришло." },
-    reply: { title: "Автор руки ответил вам", body: "Откройте aHand, чтобы прочитать, что пришло." },
-    thanks: { title: "Вас поблагодарили", body: "Автор руки поблагодарил вас за ответ. Ваша выплата видна в aHand." },
+    reply: { title: "Поднявший руку ответил вам", body: "Откройте aHand, чтобы прочитать, что пришло." },
+    thanks: { title: "Вас поблагодарили", body: "Поднявший руку поблагодарил вас за ответ. Ваша выплата видна в aHand." },
   },
 };
