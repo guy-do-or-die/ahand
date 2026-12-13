@@ -1,8 +1,11 @@
 import type { OutboxEntry } from "@ahand/deliver";
+import { useEffect } from "react";
 import type { Hex } from "viem";
 
-import type { GivenRecord } from "../../store/db";
+import { config } from "../../config";
+import { deviceClock, type GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
+import { useInMiniApp } from "../../miniapp";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
 import { handPath } from "../../chain/paths";
@@ -12,6 +15,7 @@ import { deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { HelperObjectionLine, HelperObjectionNote } from "../object/entry";
 import { AnswerThread } from "./Thread";
+import { watchAnswers } from "./watch";
 import { TipsLine } from "../my/tips";
 
 /**
@@ -28,6 +32,11 @@ import { TipsLine } from "../my/tips";
 export function MyGiven() {
   const { loaded, entries } = useMyAnswers();
   const given = useGiven();
+  // Inside a Farcaster client the giver may be told of what comes to these answers: watched again as the list opens.
+  const told = useInMiniApp() && config.notify === true && loaded;
+  useEffect(() => {
+    if (told) void watchAnswers(entries, Math.floor(deviceClock() / 1000)).catch(() => undefined);
+  }, [told]);
   const rows = [...entries.map((entry) => ({ at: entry.at, key: entry.key, row: <AnswerRow key={entry.key} entry={entry} /> })), ...given.records.map((record) => ({ at: record.at, key: record.id, row: <GivenRow key={record.id} record={record} /> }))].sort(
     (a, b) => b.at - a.at || a.key.localeCompare(b.key),
   );
