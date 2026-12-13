@@ -79,7 +79,7 @@ export function confirmWithKey(privateKey: Hex): Confirm {
 }
 
 /** What the connected wallet answered: its signature, or why there is none. */
-export type WalletAnswer = { ok: true; signature: Hex } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string };
+export type WalletAnswer = { ok: true; signature: Hex } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string; said?: string };
 
 /**
  * The connected wallet confirms. Its answer is brought to the form Core takes by the SDK's own
@@ -94,7 +94,9 @@ export function confirmWithWallet(ask: (typed: GiveTyped) => Promise<WalletAnswe
       async signTypedData(asked) {
         const answer = await ask(asked);
         if (answer.ok) return answer.signature;
-        declined = answer.reason === "rejected" ? { ok: false, reason: "rejected" } : { ok: false, reason: "failed", ...(answer.message ? { message: answer.message } : {}) };
+        // The wallet's own code and short message where it gave them, for the lens.
+        const message = answer.said ?? answer.message;
+        declined = { ok: false, reason: answer.reason === "rejected" ? "rejected" : "failed", ...(message ? { message } : {}) };
         throw new Error("the wallet gave no signature");
       },
     };
@@ -126,7 +128,7 @@ export async function answerLink(input: AnswerInput): Promise<AnswerOutcome> {
   try {
     const keySig = await signGiveWithKey(opened.linkKey, opened.domain, opened.hand, give);
     const confirmed = await input.confirm(giveTypedData(opened.domain, opened.hand, give));
-    if (!confirmed.ok) return confirmed.reason === "rejected" ? { ok: false, reason: "rejected" } : { ok: false, reason: "failed", ...(confirmed.message ? { message: confirmed.message } : {}) };
+    if (!confirmed.ok) return confirmed;
     signedGive = { give, keySig, giverSig: confirmed.signature };
   } catch (error) {
     return failureOf(error);

@@ -274,7 +274,7 @@ describe("a batch that never reached the wallet's hands", () => {
     const count = await handsCount();
     const ports = portsOf(double, { repeats: false });
     const outcome = await raise(draft("A batch, refused"), ctx, ports);
-    expect(outcome).toEqual({ ok: false, problem: { id: "common.error.refused" } });
+    expect(outcome).toEqual({ ok: false, problem: { id: "common.error.refused", code: "WALLET 4001 · User rejected the request." } });
     expect(await balance(double.address)).toBe(before);
     expect(await handsCount()).toBe(count);
     expect(await all("hands")).toEqual([]);

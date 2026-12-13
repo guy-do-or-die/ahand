@@ -44,6 +44,7 @@ import {
   type UserOperation,
 } from "viem/account-abstraction";
 
+import { walletSaid } from "./said";
 import { receiptOrNothing, waitedEnough, type Probe, type Since } from "../chain/finality";
 import type { AppConfig } from "../config/schema";
 
@@ -169,10 +170,11 @@ export type WatchPorts = Pick<UserOpPorts, "receipt" | "known" | "opNonce" | "ra
 /** A send that did not go: why, as `send.ts` says it, or a reason to take the ETH way instead. */
 export type OpFailure =
   | { kind: "fallback"; why: string }
-  | { kind: "rejected" }
+  /** `said`: what the wallet answered, for the lens (wallet/said.ts). */
+  | { kind: "rejected"; said?: string }
   | { kind: "short"; gas: bigint }
   | { kind: "offline"; message: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; said?: string };
 
 /** Everything the bundler or Privy said, with its causes, as one lowercase string. */
 function said(error: unknown): string {
@@ -315,7 +317,8 @@ export async function prepareUserOp(
     try {
       return { ok: true, value: await run() };
     } catch (error) {
-      return { ok: false, failure: refusedByPerson(error) ? { kind: "rejected" } : { kind: "error", message: said(error) } };
+      const answer = walletSaid(error);
+      return { ok: false, failure: { ...(refusedByPerson(error) ? { kind: "rejected" } : { kind: "error", message: said(error) }), ...(answer ? { said: answer } : {}) } };
     } finally {
       onSigning(undefined);
     }

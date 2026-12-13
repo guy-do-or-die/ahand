@@ -4,6 +4,7 @@ import type { TypedDataDefinition } from "viem";
 import { config as app } from "../config";
 import { clientOf } from "../chain/hooks";
 import { signTypedWith, type TypedAnswer } from "./typed";
+import { walletSaid } from "./said";
 import { connectedWallet, switchToAppChain } from "./state";
 
 /**
@@ -17,7 +18,7 @@ import { connectedWallet, switchToAppChain } from "./state";
  * a switch that fails is "wrong-network", and nothing is asked to be signed.
  */
 
-export type TypedOutcome = ({ ok: true } & TypedAnswer) | { ok: false; reason: "no-wallet" | "rejected" | "failed" | "wrong-network"; message?: string };
+export type TypedOutcome = ({ ok: true } & TypedAnswer) | { ok: false; reason: "no-wallet" | "rejected" | "failed" | "wrong-network"; message?: string; /** What the wallet answered, for the lens (wallet/said.ts). */ said?: string };
 
 function rejected(error: unknown): boolean {
   let node: unknown = error;
@@ -50,7 +51,9 @@ export function useTypedSigner(): UseTypedSigner {
       }
       return { ok: true, ...(await signTypedWith(wallet, clientOf(app.chain.id), typedData)) };
     } catch (error) {
-      return rejected(error) ? { ok: false, reason: "rejected" } : { ok: false, reason: "failed", message: error instanceof Error ? error.message.split("\n")[0] : String(error) };
+      const answer = walletSaid(error);
+      const said = answer ? { said: answer } : {};
+      return rejected(error) ? { ok: false, reason: "rejected", ...said } : { ok: false, reason: "failed", message: error instanceof Error ? error.message.split("\n")[0] : String(error), ...said };
     } finally {
       setAsking(false);
     }

@@ -82,7 +82,7 @@ export interface Problem {
   id: string;
   /** Money to write into the sentence, in the token's units. */
   amount?: bigint;
-  /** Core's or the chain's own name for it, shown in mono. */
+  /** Core's or the chain's own name for it, or what the wallet answered (wallet/said.ts), shown in mono. */
   code?: string;
   /** The raise was sent and may still land: a reload looks for it again. */
   pending?: boolean;
@@ -130,9 +130,10 @@ type KeysVerdict = { ok: true; master?: Hex } | { ok: false; problem: Problem };
 
 /** A keys confirmation that did not come: refused, on another network, or failed. */
 function typedProblem(outcome: Extract<TypedOutcome | UnlockOutcome, { ok: false }>): Problem {
-  if (outcome.reason === "rejected") return { id: "common.error.refused" };
+  const code = outcome.said ? { code: outcome.said } : {};
+  if (outcome.reason === "rejected") return { id: "common.error.refused", ...code };
   if (outcome.reason === "wrong-network") return { id: "common.error.wrongNetwork" };
-  return { id: "common.error.unknown" };
+  return { id: "common.error.unknown", ...code };
 }
 
 /**
@@ -450,6 +451,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     // such a raise ends here as one that never left, not as one still on its way.
     const mayHaveLeft = result.reason === "unknown" || result.reason === "stopped" || result.reason === "dropped" || result.reason === "reverted";
     const raiseLeft = handed || ((record.status === "asked" || opKept) && mayHaveLeft);
+    // What the wallet answered, when the failure is its own: kept with every sentence below, for the lens.
+    const said = result.said ? { code: result.said } : {};
     if (raiseLeft) {
       if (result.reason === "reverted") {
         record = { ...record, status: "reverted" };
@@ -461,7 +464,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         await markDropped(record);
         return { ok: false, problem: { id: "raise.error.dropped" } };
       }
-      if (result.reason === "unknown") return { ok: false, problem: { id: "raise.error.unknown", pending: true }, record };
+      if (result.reason === "unknown") return { ok: false, problem: { id: "raise.error.unknown", pending: true, ...said }, record };
       return { ok: false, problem: { id: "raise.error.lostSight", pending: true }, record };
     }
     await forget(record);
@@ -472,23 +475,23 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       return { ok: false, problem: { id: allowSent ? "raise.error.accountChangedAllow" : "raise.error.accountChanged", values } };
     }
     if (twoSteps && result.step === 0 && (result.reason === "unknown" || result.reason === "dropped")) {
-      return { ok: false, problem: { id: result.reason === "unknown" ? "raise.error.allowUnknown" : "raise.error.allowDropped" } };
+      return { ok: false, problem: { id: result.reason === "unknown" ? "raise.error.allowUnknown" : "raise.error.allowDropped", ...said } };
     }
     if (allowSent) {
-      const code = result.reason === "refused" ? result.refusal.name : result.reason.toUpperCase();
+      const code = result.reason === "refused" ? result.refusal.name : (result.said ?? result.reason.toUpperCase());
       return { ok: false, problem: { id: "raise.error.allowSent", code } };
     }
     switch (result.reason) {
       case "refused":
         return { ok: false, problem: problemOfRefusal(result.refusal) };
       case "rejected":
-        return { ok: false, problem: { id: "common.error.refused" } };
+        return { ok: false, problem: { id: "common.error.refused", ...said } };
       case "short-gas":
         return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas: result.gas } };
       case "short-eth":
         return { ok: false, problem: { id: "common.error.shortEth", eth: result.need - result.have } };
       case "cannot-send":
-        return { ok: false, problem: { id: "raise.error.cannotSend" } };
+        return { ok: false, problem: { id: "raise.error.cannotSend", ...said } };
       case "offline":
         return { ok: false, problem: { id: "common.error.offline" } };
       case "wrong-network":
@@ -497,7 +500,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         // The chain refused it with an error that is not Core's (balances were checked first): said as such, never as "you need more".
         return { ok: false, problem: { id: "common.error.unknown", code: result.message } };
       default:
-        return { ok: false, problem: { id: "common.error.unknown", ...("message" in result ? { code: result.message } : {}) } };
+        return { ok: false, problem: { id: "common.error.unknown", ...("message" in result ? { code: result.said ?? result.message } : {}) } };
     }
   }
 

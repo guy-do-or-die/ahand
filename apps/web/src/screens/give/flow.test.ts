@@ -352,6 +352,8 @@ describe("give: the connected wallet's answer goes to Core through the SDK's sig
   test("a refusal and a failure are said as such", async () => {
     expect(await confirmWithWallet(async () => ({ ok: false, reason: "rejected" }), async () => "key")(typed())).toEqual({ ok: false, reason: "rejected" });
     expect(await confirmWithWallet(async () => ({ ok: false, reason: "failed", message: "wallet locked" }), async () => "key")(typed())).toEqual({ ok: false, reason: "failed", message: "wallet locked" });
+    // The wallet's own code and short message, where it gave them, go with either answer.
+    expect(await confirmWithWallet(async () => ({ ok: false, reason: "rejected", said: "WALLET 4001 · no" }), async () => "key")(typed())).toEqual({ ok: false, reason: "rejected", message: "WALLET 4001 · no" });
   });
 
   test("the wallet is asked the very typed data the screen was given", async () => {

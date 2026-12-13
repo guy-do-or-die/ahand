@@ -66,7 +66,7 @@ export interface Unlocked {
 const NO_MASTER = "none";
 
 export type KeysTyped = ReturnType<typeof keysTypedData>;
-export type UnlockOutcome = { ok: true; unlocked: Unlocked } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string };
+export type UnlockOutcome = { ok: true; unlocked: Unlocked } | { ok: false; reason: "rejected" | "no-wallet" | "wrong-network" | "failed"; message?: string; /** What the wallet answered, for the lens (wallet/said.ts). */ said?: string };
 
 const unlocked = new Map<string, Unlocked>();
 /** The own secret of each account unlocked by one, in this tab's memory only, as its master is. */
@@ -211,7 +211,7 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
   const by = sessionKey(chainId, core, raiser);
   const typed = keysTypedData(chainId, core, raiser);
   const first = await sign(typed);
-  if (!first.ok) return { ok: false, reason: first.reason, ...(first.message ? { message: first.message } : {}) };
+  if (!first.ok) return first;
   let verdict = await repeatsOnDevice(raiser);
   // Inside a Farcaster client the account is the client's own, which answers the same each time
   // (checked live on Farcaster's web client): it is not asked twice. Were it ever to answer
@@ -225,7 +225,7 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
   let same = verdict === true;
   if (verdict === undefined || (verdict && kept === undefined && !inMiniApp())) {
     const second = await sign(typed);
-    if (!second.ok) return { ok: false, reason: second.reason, ...(second.message ? { message: second.message } : {}) };
+    if (!second.ok) return second;
     same = first.signature.toLowerCase() === second.signature.toLowerCase();
     if (verdict === undefined) await setRepeats(raiser, same).catch(() => undefined); // storage refused: the verdict holds for this tab
   }

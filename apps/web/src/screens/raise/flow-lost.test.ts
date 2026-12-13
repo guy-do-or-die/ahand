@@ -87,6 +87,34 @@ describe("the permission step landed and the raise did not", () => {
   });
 });
 
+describe("the wallet failed before the raise", () => {
+  const SAID = "WALLET -32603 · Internal JSON-RPC error.";
+  const fails = (result: object) => ports(async () => ({ ok: false, step: 0, sent: [], said: SAID, ...result }) as unknown as SendResult);
+
+  test("the permission step's lost answer keeps the wallet's code and message", async () => {
+    const out = await raise(draft(), ctx, fails({ reason: "unknown", intent: asked(2, 0), message: "An internal error was received." }));
+    expect(out).toEqual({ ok: false, problem: { id: "raise.error.allowUnknown", code: SAID } });
+  });
+
+  test("so do a refusal, an account that can't send, and any other error", async () => {
+    expect(await raise(draft(), ctx, fails({ reason: "rejected" }))).toEqual({ ok: false, problem: { id: "common.error.refused", code: SAID } });
+    expect(await raise(draft(), ctx, fails({ reason: "cannot-send" }))).toEqual({ ok: false, problem: { id: "raise.error.cannotSend", code: SAID } });
+    expect(await raise(draft(), ctx, fails({ reason: "error", message: "Request failed." }))).toEqual({ ok: false, problem: { id: "common.error.unknown", code: SAID } });
+  });
+
+  test("and a keys confirmation that was refused or failed", async () => {
+    // An account this file has not asked yet: one already unlocked is not asked again.
+    const FRESH: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65";
+    for (const [reason, id] of [
+      ["rejected", "common.error.refused"],
+      ["failed", "common.error.unknown"],
+    ] as const) {
+      const p = ports(async () => Promise.reject(new Error("must not send")), { raiser: FRESH, account: async () => FRESH, signKeys: async () => ({ ok: false, reason, said: SAID }) });
+      expect(await raise(draft(), ctx, p)).toEqual({ ok: false, problem: { id, code: SAID } });
+    }
+  });
+});
+
 describe("the account changes in the middle", () => {
   test("before the first send: stopped, both accounts named, nothing sent", async () => {
     let sends = 0;

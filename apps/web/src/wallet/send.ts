@@ -4,6 +4,7 @@ import { createWalletClient, custom, type Account, type Address, type Chain, typ
 import { DroppedError, fateOf, follow, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { simulateAll, simulateOne } from "../chain/simulate";
+import { walletSaid } from "./said";
 import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 /**
@@ -35,7 +36,7 @@ import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, 
  */
 
 /** What a send does, kept with its intent so a reload knows which effect to look for. */
-export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "down";
+export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "down" | "transfer";
 
 /**
  * What a send's effect carries beyond its action and place (a withdraw's destination and amount),
@@ -109,6 +110,8 @@ interface Failed<R extends string> {
   step: number;
   /** Hashes of the steps that were sent before it, in order. */
   sent: Hex[];
+  /** What the wallet answered, when the failure is its own: its code and short message, for the lens (wallet/said.ts). */
+  said?: string;
 }
 
 export type SendResult =
@@ -212,12 +215,14 @@ function beforeAsking(error: unknown): "wrong-network" | "error" | undefined {
  */
 function walletFailure(error: unknown, step: number, sent: Hex[], intent: Intent): SendResult {
   const code = codeOf(error);
-  if (code === 4001) return { ok: false, reason: "rejected", step, sent };
-  if (code === 4100 || code === 4200) return { ok: false, reason: "cannot-send", step, sent };
+  const answer = walletSaid(error);
+  const said = answer ? { said: answer } : {};
+  if (code === 4001) return { ok: false, reason: "rejected", step, sent, ...said };
+  if (code === 4100 || code === 4200) return { ok: false, reason: "cannot-send", step, sent, ...said };
   const before = beforeAsking(error);
   if (before === "wrong-network") return { ok: false, reason: "wrong-network", step, sent };
   if (before === "error") return { ok: false, reason: "error", step, sent, message: messageOf(error) };
-  return { ok: false, reason: "unknown", step, sent, intent, message: messageOf(error) };
+  return { ok: false, reason: "unknown", step, sent, intent, message: messageOf(error), ...said };
 }
 
 /** A follow that ended without a receipt: dropped, stopped by the screen, or (anything else) unknown. */
@@ -488,13 +493,13 @@ function opFailed(failure: OpFailure): SendResult | { fallback: string } {
     case "fallback":
       return { fallback: failure.why };
     case "rejected":
-      return { ok: false, reason: "rejected", step: 0, sent: [] };
+      return { ok: false, reason: "rejected", step: 0, sent: [], ...(failure.said ? { said: failure.said } : {}) };
     case "short":
       return { ok: false, reason: "short-gas", step: 0, sent: [], gas: failure.gas };
     case "offline":
       return { ok: false, reason: "offline", step: 0, sent: [], message: failure.message };
     case "error":
-      return { ok: false, reason: "error", step: 0, sent: [], message: failure.message };
+      return { ok: false, reason: "error", step: 0, sent: [], message: failure.message, ...(failure.said ? { said: failure.said } : {}) };
   }
 }
 
