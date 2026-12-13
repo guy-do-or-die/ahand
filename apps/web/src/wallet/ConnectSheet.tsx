@@ -8,10 +8,10 @@ import { TID } from "../testids";
 import { ErrorBand, Identity, LogIn, QuietButton, Sheet, useWords } from "../ui";
 import { clsx } from "../lib/clsx";
 import { inMiniApp } from "../miniapp";
-import { PRIVY } from "./config";
+import { FARCASTER_ID, PRIVY } from "./config";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial } from "./privy-mark";
-import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
@@ -118,25 +118,41 @@ export function ConnectSheet(props: ConnectSheetProps) {
 
 /**
  * Inside a Farcaster client the one way in is the client's own account: "Log in" asks it at once,
- * with no sheet of the app's (the client shows its own window, if any). Only when it refuses or does
- * not answer does the app's sheet come, saying so, with the client's account to try again.
+ * with no sheet of the app's (the client shows its own window, if any). When it refuses, the app's
+ * sheet says so at once, with the client's account to try again. When it has not answered for a while
+ * the sheet says it is being waited for: the person may still be choosing a wallet in the client's
+ * window, and a client that never answers must not hold "Log in". However the person gets in, this closes.
  */
 function MiniAppIn({ onClose, onConnected }: ConnectSheetProps) {
-  const [failed, setFailed] = useState(false);
+  const wallet = useWallet();
+  const [sheet, setSheet] = useState<{ problem?: Problem; asked?: Promise<ConnectOutcome> } | undefined>();
+  const ended = useRef(false);
+  const end = (address?: Address) => {
+    if (ended.current) return;
+    ended.current = true;
+    if (address) onConnected?.(address);
+    onClose();
+  };
   useEffect(() => {
     let live = true;
-    void connectMiniApp().then((address) => {
-      if (!live) return;
-      if (!address) return setFailed(true);
-      onConnected?.(address);
-      onClose();
+    const asked = connectMiniApp();
+    const slow = setTimeout(() => setSheet({ asked }), MINIAPP_CONNECT_MS);
+    void asked.then((outcome) => {
+      clearTimeout(slow);
+      // Once the sheet stands, it says the answer itself.
+      if (live && !outcome.ok) setSheet((now) => now ?? { problem: outcome.reason });
     });
     return () => {
       live = false;
+      clearTimeout(slow);
     };
-    // Asked once, when "Log in" is pressed: the callbacks of that press, not later ones.
+    // Asked once, when "Log in" is pressed.
   }, []);
-  return failed ? <WalletSheet onClose={onClose} {...(onConnected ? { onConnected } : {})} problem="failed" /> : null;
+  const address = wallet.status === "connected" ? wallet.address : undefined;
+  useEffect(() => {
+    if (address) end(address);
+  }, [address]);
+  return sheet && !address ? <WalletSheet onClose={() => end()} onConnected={end} {...sheet} /> : null;
 }
 
 /** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
@@ -317,9 +333,11 @@ interface Unreachable {
  * The app's own sheet: the browser's wallets, and in a local build the dev accounts. Never Privy:
  * it is reached directly. With Privy out of reach (`unreachable`) it says why, offers "Try again"
  * where trying again can help, and leaves out the empty list of wallets, which on a phone only
- * says what the person has not got.
+ * says what the person has not got. `asked`: a Farcaster client's account was asked before the sheet
+ * stood, and the sheet waits for that answer. Its row alone can be pressed while it is waited for:
+ * a client that lost the request is asked again.
  */
-function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRetry }: ConnectSheetProps & { problem?: Problem; unreachable?: Unreachable; onRetry?: () => void }) {
+function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRetry, asked }: ConnectSheetProps & { problem?: Problem; unreachable?: Unreachable; onRetry?: () => void; asked?: Promise<ConnectOutcome> }) {
   const words = useWalletWords();
   const kit = useWords();
   const options = useWalletOptions();
@@ -329,10 +347,14 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
   const found = foundOptions(options);
   const dev = options.filter((o) => o.kind === "dev");
 
-  async function pick(option: WalletOption) {
+  const last = useRef<Promise<ConnectOutcome> | undefined>(undefined);
+  async function pick(option: WalletOption, answer = connectWallet(option.id)) {
+    last.current = answer;
     setBusy(option);
     setProblem(undefined);
-    const outcome = await connectWallet(option.id);
+    const outcome = await answer;
+    // Asked again meanwhile: only the last request can say it failed.
+    if (!outcome.ok && last.current !== answer) return;
     setBusy(undefined);
     if (!outcome.ok) {
       setProblem(outcome.reason);
@@ -341,6 +363,10 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
     onConnected?.(outcome.address);
     onClose();
   }
+  useEffect(() => {
+    const client = options.find((o) => o.id === FARCASTER_ID);
+    if (asked && client) void pick(client, asked);
+  }, [asked]);
 
   return (
     <Sheet label={kit.logIn} onClose={onClose}>
@@ -353,7 +379,7 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
             {found.length > 0 ? (
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {found.map((option) => (
-                  <Option key={option.id} option={option} busy={busy !== undefined} onPick={() => void pick(option)} />
+                  <Option key={option.id} option={option} busy={busy !== undefined && option.id !== FARCASTER_ID} onPick={() => void pick(option)} />
                 ))}
               </ul>
             ) : (

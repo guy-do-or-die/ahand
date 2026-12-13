@@ -140,3 +140,123 @@ describe("a client that does not answer at once", () => {
     expect(await rejoinMiniApp()).toBe(ACCOUNT);
   });
 });
+
+describe("logging in with the client's account", () => {
+  const WAITING = "Waiting for your answer in Farcaster…";
+  const NOT_IN = "Couldn't log in";
+  const REFUSED = "You said no. You're not logged in.";
+  const realTimeout = globalThis.setTimeout;
+  let clocks: (() => void)[] = [];
+  let state: typeof import("../src/wallet/state");
+  let act: typeof import("react").act;
+
+  beforeAll(async () => {
+    behave({});
+    place("frame");
+    expect(await (await import("../src/miniapp")).miniApp()).toBeDefined();
+    state = await import("../src/wallet/state");
+    ({ act } = await import("react"));
+    // The app's one long clock here goes when a test says so (`outlast`), the others by themselves.
+    globalThis.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) =>
+      ms === state.MINIAPP_CONNECT_MS ? clocks.push(run) : realTimeout(run, ms, ...(rest as []))) as typeof setTimeout;
+  });
+  afterAll(() => {
+    globalThis.setTimeout = realTimeout;
+  });
+
+  /** "Log in" pressed on a page nobody is in, with the client's wallet answering as `requests` say, one after another. */
+  async function pressed(requests: (() => unknown)[], given: () => string[] = () => []) {
+    const { createRoot } = await import("react-dom/client");
+    const { Ambient } = await import("../src/ui/ambient");
+    const { ConnectSheet } = await import("../src/wallet/ConnectSheet");
+    await state.disconnectWallet();
+    clocks = [];
+    behave({ wallet: (method) => (method === "eth_requestAccounts" ? requests.shift()!() : method === "eth_accounts" ? given() : method === "eth_chainId" ? "0x7a69" : null) });
+    const told: string[] = [];
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    const draw = (open: boolean) =>
+      root.render(
+        <Ambient lang="en" lens={false}>
+          {open ? <ConnectSheet onConnected={(address) => void told.push(address)} onClose={() => (told.push("closed"), draw(false))} /> : null}
+        </Ambient>,
+      );
+    const does = (run: () => void) =>
+      act(async () => {
+        run();
+        await wait(30);
+      });
+    await does(() => draw(true));
+    return {
+      told,
+      does,
+      says: () => document.body.textContent ?? "",
+      outlast: () => does(() => clocks.splice(0).forEach((run) => run())),
+      done: () => does(() => (root.unmount(), box.remove())),
+    };
+  }
+
+  /** A request the client leaves open until the test answers it. */
+  function open() {
+    let give!: (accounts: string[]) => void;
+    let refuse!: () => void;
+    const answer = new Promise<string[]>((resolve, reject) => {
+      give = resolve;
+      refuse = () => reject({ code: 4001 });
+    });
+    return { ask: () => answer, give, refuse };
+  }
+
+  test("choosing a wallet for longer than the clock is not a failure: the sheet waits, and closes once they are in", async () => {
+    const choosing = open();
+    const page = await pressed([choosing.ask]);
+    expect(page.says()).toBe("");
+    await page.outlast();
+    expect(page.says()).toContain(WAITING);
+    expect(page.says()).not.toContain(NOT_IN);
+    await page.does(() => choosing.give([ACCOUNT]));
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    expect(page.says()).toBe("");
+    await page.done();
+  });
+
+  test("a no is said at once, before the clock or after it", async () => {
+    const quick = await pressed([() => Promise.reject({ code: 4001 })]);
+    expect(quick.says()).toContain(REFUSED);
+    expect(quick.told).toEqual([]);
+    await quick.done();
+
+    const choosing = open();
+    const slow = await pressed([choosing.ask]);
+    await slow.outlast();
+    await slow.does(choosing.refuse);
+    expect(slow.says()).toContain(REFUSED);
+    expect(slow.says()).not.toContain(WAITING);
+    await slow.done();
+  });
+
+  test("whoever gets in by another request is in: the sheet that said no closes", async () => {
+    let chosen: string[] = [];
+    const page = await pressed([() => Promise.reject({ code: 4001 })], () => chosen);
+    expect(page.says()).not.toBe("");
+    chosen = [ACCOUNT];
+    await page.does(() => void state.rejoinMiniApp());
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    expect(page.says()).toBe("");
+    await page.done();
+  });
+
+  test("a client that never answers does not hold the person: its account can be pressed again, and only the last request says no", async () => {
+    const lost = open();
+    const again = open();
+    const page = await pressed([lost.ask, again.ask]);
+    await page.outlast();
+    await page.does(() => document.querySelector<HTMLButtonElement>('button[data-value="farcaster"]')!.click());
+    await page.does(lost.refuse);
+    expect(page.says()).toContain(WAITING);
+    expect(page.says()).not.toContain(REFUSED);
+    await page.does(() => again.give([ACCOUNT]));
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    await page.done();
+  });
+});

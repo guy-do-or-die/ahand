@@ -6,7 +6,7 @@ import { connect, disconnect, getConnection, getConnectors, reconnect, switchCha
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
 import { chainOf } from "../chain/clients";
-import { farcasterOf, walletConfig } from "./config";
+import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
@@ -181,6 +181,7 @@ function said(error: unknown, code: number): boolean {
 
 /** Connects the option with this id, on the build's chain; `privy` is what to ask of Privy's window. */
 export async function connectWallet(id: string, privy?: PrivyAsk): Promise<ConnectOutcome> {
+  if (id === FARCASTER_ID) return connectMiniApp();
   const config = await start();
   const connector = getConnectors(config).find((c) => c.id === id);
   if (!connector) return { ok: false, reason: "failed" };
@@ -213,7 +214,10 @@ export function logIn(): Promise<ConnectOutcome> {
   return connectWallet(PRIVY_ID, { methods: PRIVY_METHODS });
 }
 
-/** How long a Farcaster client's account has to let the person in before the app stops waiting. */
+/**
+ * How long a Farcaster client's account has to answer before the app says it is waiting for it
+ * (ConnectSheet.tsx `MiniAppIn`), and, as the page opens, before it stops waiting (`rejoinMiniApp`).
+ */
 export const MINIAPP_CONNECT_MS = 15_000;
 
 /**
@@ -221,21 +225,24 @@ export const MINIAPP_CONNECT_MS = 15_000;
  * the app's. Only the account is asked for: a client's wallet may not answer a move to another
  * network (a phone app's, seen 2026-12-08, never did), so the move to the build's chain is asked
  * after, without waiting, and each action asks again before it sends, as with any wallet.
- * The address, or undefined where there is no such account, it refused, or it did not answer in time.
+ * It ends when the client answers and never by a clock: the person may be choosing a wallet in the
+ * client's own window for as long as they like. A client that never answers leaves it open.
  */
-export async function connectMiniApp(): Promise<Address | undefined> {
+export async function connectMiniApp(): Promise<ConnectOutcome> {
   const config = await start();
   const connector = await farcasterOf(config);
-  if (!connector) return undefined;
-  const now = getConnection(config);
-  if (now.status === "connected") return now.address;
-  const asked = connect(config, { connector }).then(
-    (result) => result.accounts[0] as Address | undefined,
-    () => undefined,
-  );
-  const address = await Promise.race([asked, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MINIAPP_CONNECT_MS))]);
-  if (address && getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
-  return address;
+  if (!connector) return { ok: false, reason: "failed" };
+  const inNow = () => {
+    const now = getConnection(config);
+    return now.status === "connected" ? now.address : undefined;
+  };
+  let failure: unknown;
+  if (!inNow()) await connect(config, { connector }).catch((error: unknown) => (failure = error));
+  // Whoever is in is in, even where this request was refused and another one let them in.
+  const address = inNow();
+  if (!address) return { ok: false, reason: said(failure, 4001) ? "refused" : "failed" };
+  if (getConnection(config).chainId !== app.chain.id) void switchChain(config, { chainId: app.chain.id }).catch(() => undefined);
+  return { ok: true, address };
 }
 
 /**
