@@ -334,7 +334,7 @@ export function signalsReplyOf(input: { reward: bigint; sig: Hex; statements: re
 export type ReplyCheck = { ok: true } | { ok: false; error: SignalsErrorName | "unknown"; selector: Hex };
 
 /**
- * Signals' own check of a signed reply for `giver` on a Hand (`checkReply`): the list, the signed reply
+ * Signals' own check of a signed reply for `giver` on a Hand (`checkReply`): the list, the reply
  * key, the signature, the reward, the giver, and that the giver has not downed yet. It does not
  * look at the Hand's end, its window, its token or the room, so it can be asked while the Hand is
  * open. Signals answers with a selector, zero when the signed reply holds; it is named here.

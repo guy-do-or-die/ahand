@@ -16,7 +16,7 @@ import { HALF_ORDER } from "./verify.js";
  *
  * `giver` is the signer of the Give the conversation began with; `reward` the Hand's reward in
  * Core at the moment of the reply; `dataHash` the Hand's dataHash in Core, so a signed reply cannot be
- * carried to another Hand that took the same number after a reorg.
+ * carried to another Hand with other data that took the same number after a reorg.
  *
  * Everything about the signed reply's form is here and nowhere else: what is signed (`replyTypedData`),
  * how (`signReply`) and how it is checked (`checkReply`). The form is not frozen: a change of the
