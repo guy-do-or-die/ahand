@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { approveCall, CORE_ABI, withdrawCall } from "@ahand/sdk";
 import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, type Address, type Hex } from "viem";
+import { foundry } from "viem/chains";
 
 import { approvalProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
-import { resume, sendCalls, type Intent, type SendEnv } from "./send";
+import { resume, sendCalls, walletOver, type Intent, type SendEnv } from "./send";
 import { testChain, testWallet, type TestChain, type TxIn } from "./testchain";
 
 /**
@@ -357,6 +358,39 @@ describe("the check between two steps", () => {
       if (!result.ok && result.reason === "refused") expect(result.refusal.name).toBe("InvalidGiverSig");
       expect(wallet.sends()).toBe(1);
     }
+  });
+});
+
+describe("a wallet that fails a send and does not know viem's second way to ask", () => {
+  /** A wallet that answers `eth_sendTransaction` with `first` and `wallet_sendTransaction` with `second`. */
+  async function answered(first: { code: number; message: string }, second: { code: number; message: string }) {
+    const chain = testChain();
+    effects(chain, { pending: 0n });
+    const asked: string[] = [];
+    const request = async ({ method, params }: { method: string; params?: unknown }) => {
+      asked.push(method);
+      const error = method === "eth_sendTransaction" ? first : method === "wallet_sendTransaction" ? second : undefined;
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      return method === "wallet_getCapabilities" ? {} : chain.request({ method, params });
+    };
+    const wallet = walletOver({ request } as never, ACCOUNT, foundry, 1);
+    return { result: await sendCalls(envOf(chain), wallet, [approveCall(TOKEN, CORE, 1n)]), asked };
+  }
+
+  test("is read by its first error, whichever code says that the method is unknown", async () => {
+    for (const code of [4200, 4100, -32601]) {
+      const { result, asked } = await answered({ code: -32000, message: "Could not estimate gas." }, { code, message: "The Provider does not support the requested method." });
+      expect(asked).toContain("wallet_sendTransaction");
+      expect(result).toMatchObject({ ok: false, reason: "unknown", said: "WALLET -32000 · Could not estimate gas." });
+    }
+  });
+
+  test("a no to the second question is still a no, and a first error that says the account can't is still that", async () => {
+    const no = await answered({ code: -32000, message: "Invalid input." }, { code: 4001, message: "User rejected the request." });
+    expect(no.result).toMatchObject({ ok: false, reason: "rejected" });
+    const cannot = await answered({ code: 4100, message: "Unauthorized." }, { code: 4200, message: "Unsupported." });
+    expect(cannot.result).toMatchObject({ ok: false, reason: "cannot-send" });
+    expect(cannot.asked).not.toContain("wallet_sendTransaction");
   });
 });
 

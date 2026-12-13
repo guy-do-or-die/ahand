@@ -155,7 +155,28 @@ export type SignedInWallet = WalletClient<Transport, Chain, Account>;
  * `cast send` line and the exit page carry no tag.
  */
 export function walletOver(provider: EIP1193Provider, address: Address, chain: Chain, pollingInterval: number, dataSuffix?: Hex): SignedInWallet {
-  return createWalletClient({ account: address, chain, transport: custom(provider), pollingInterval, ...(dataSuffix ? { dataSuffix } : {}) });
+  return createWalletClient({ account: address, chain, transport: custom(keepingFirstError(provider)), pollingInterval, ...(dataSuffix ? { dataSuffix } : {}) });
+}
+
+/**
+ * When a wallet fails a send with "invalid input" and the like, viem asks again by
+ * `wallet_sendTransaction`, and gives the first error back only if that method is unknown to the
+ * wallet by JSON-RPC's code (-32601). A wallet that says it by EIP-1193's codes (4200, 4100)
+ * would put "this account can't send" in the place of what really went wrong, so those are
+ * handed to viem as -32601.
+ */
+function keepingFirstError(provider: EIP1193Provider): { request: (args: { method: string; params?: unknown }) => Promise<unknown> } {
+  return {
+    request: async (args) => {
+      try {
+        return await provider.request(args as never);
+      } catch (error) {
+        const code = (error as { code?: unknown } | undefined)?.code;
+        if (args.method !== "wallet_sendTransaction" || (code !== 4200 && code !== 4100)) throw error;
+        throw Object.assign(new Error("The wallet has no wallet_sendTransaction."), { code: -32601 });
+      }
+    },
+  };
 }
 
 export interface SendEnv {
