@@ -2,17 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { aHandCoreAbi, DEPLOYMENTS, NETWORKS, coreOf, networkOf, parseDeployment, usdcGasOf, usdcOf } from "./index.js";
+import { aHandCoreAbi, DEPLOYMENTS, NETWORKS, coreOf, isPlaceholder, networkOf, parseDeployment, usdcGasOf, usdcOf } from "./index.js";
 
 const RECORDS = join(import.meta.dirname, "../../../contracts/deployments");
 
 describe("networks", () => {
   // What the two USDC contracts answered on chain on 2026-11-22 (see networks.ts).
-  test("Base: Circle's USDC, and no Core yet", () => {
+  test("Base: Circle's USDC, and the Core its record names, or none while the record is a placeholder", () => {
     expect(usdcOf(8453)).toEqual({ address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", name: "USD Coin", version: "2", decimals: 6 });
-    expect(networkOf(8453)?.deployment).toBeUndefined();
-    expect(coreOf(8453)).toBeUndefined();
-    expect(8453 in DEPLOYMENTS).toBe(false);
+    const committed = JSON.parse(readFileSync(join(RECORDS, "8453.json"), "utf-8"));
+    const record = isPlaceholder(committed) ? undefined : parseDeployment(committed);
+    expect(networkOf(8453)?.deployment).toEqual(record);
+    expect(coreOf(8453)).toBe(record ? "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" : undefined);
+    expect(8453 in DEPLOYMENTS).toBe(record !== undefined);
   });
 
   test("Base Sepolia: Circle's test USDC, and the Core its deployment record names", () => {

@@ -81,6 +81,8 @@ export interface Network {
  * NETWORKS and everything in it is frozen: no code that imports it can change where money goes.
  */
 const ENTRY_POINT_08 = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108";
+/** The generated records by chain, also for a chain whose record is still a placeholder and so is not among them. */
+const RECORDS: Readonly<Record<number, Deployment | undefined>> = DEPLOYMENTS;
 const SIMPLE_7702_ACCOUNT = "0xe6Cae83BdE06E4c305530e199D7217f42808555B";
 
 export const NETWORKS = {
@@ -89,8 +91,8 @@ export const NETWORKS = {
     name: "Base",
     usdc: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", name: "USD Coin", version: "2", decimals: 6 },
     gas: { entryPoint: ENTRY_POINT_08, account: SIMPLE_7702_ACCOUNT, paymaster: "0x0578cFB241215b77442a541325d6A4E6dFE700Ec" },
-    // AHandCore is not deployed on Base yet: contracts/deployments/8453.json is a placeholder.
-    deployment: undefined,
+    // Undefined while contracts/deployments/8453.json is a placeholder: the generation leaves it out.
+    deployment: RECORDS[8453],
   },
   84532: {
     chainId: 84532,
@@ -111,7 +113,7 @@ export function networkOf(chainId: number): Network | undefined {
   return Object.hasOwn(NETWORKS, chainId) ? NETWORKS[chainId as keyof typeof NETWORKS] : undefined;
 }
 
-/** AHandCore's address on a chain, or undefined where it is not deployed (Base, today). */
+/** AHandCore's address on a chain, or undefined where it is not deployed. */
 export function coreOf(chainId: number): HexAddress | undefined {
   return networkOf(chainId)?.deployment?.core;
 }

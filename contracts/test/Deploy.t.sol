@@ -14,6 +14,7 @@ import {giveStructHash, digestOf} from "./Helpers.sol";
 /// The deploy script, run as a local deploy runs it, and what its JSON says.
 contract DeployTest is Test, Deploy {
     string constant OUT = "deployments/31337-forge-test.json";
+    string constant PLACEHOLDER = "deployments/31337-forge-test-placeholder.json";
 
     function test_coreSitsAtItsCreate2Address() public {
         vm.startBroadcast(vm.deriveKey(ANVIL_MNEMONIC, 0));
@@ -167,9 +168,13 @@ contract DeployTest is Test, Deploy {
         assertEq(vm.parseJsonString(json, ".oz"), "5.6.1");
     }
 
-    /// Base's committed placeholder is no record: a deploy writes over it without DEPLOY_OVERWRITE.
-    function test_placeholderIsNoRecord() public view {
-        assertTrue(_isPlaceholder("deployments/8453.json"), "8453.json is a placeholder");
+    /// A placeholder is no record: a deploy writes over it without DEPLOY_OVERWRITE.
+    function test_placeholderIsNoRecord() public {
+        vm.createDir("deployments", true);
+        vm.writeFile(PLACEHOLDER, '{"chainId":8453,"core":"0x0000000000000000000000000000000000000000"}');
+        bool isOne = _isPlaceholder(PLACEHOLDER);
+        vm.removeFile(PLACEHOLDER);
+        assertTrue(isOne, "the zero address is no Core");
         assertFalse(_isPlaceholder("deployments/84532.json"), "84532.json records Core");
         assertFalse(_isPlaceholder("deployments/no-such-file.json"));
     }
@@ -254,6 +259,13 @@ contract DeploymentRecordTest is Test {
         assertEq(vm.parseJsonAddress(history, string.concat(last, ".address")), EARLIER_CORE, "the earlier Core");
         assertEq(vm.parseJsonAddress(history, string.concat(last, ".replacedBy")), CORE, "replaced by this one");
         assertEq(vm.parseJsonBytes32(history, string.concat(last, ".record.initcodeHash")), EARLIER_INITCODE);
+    }
+
+    /// The Base record is a placeholder until Core is there, and then names the same Core.
+    function test_deployment_baseRecordsTheCoreThisTreeBuilds() public view {
+        if (vm.parseJsonAddress(vm.readFile("deployments/8453.json"), ".core") != address(0)) {
+            _holds("deployments/8453.json", 8453, CORE_INITCODE, CORE);
+        }
     }
 
     /// Once deployments/11155111.json is committed, it must name the same Core.

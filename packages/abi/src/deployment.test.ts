@@ -72,18 +72,25 @@ describe("parseDeployment", () => {
   });
 });
 
-// A chain prepared for before Core is there: contracts/deployments/8453.json.
+// A chain prepared for before Core is there, as contracts/deployments/8453.json was until Core came to Base.
 describe("a placeholder", () => {
-  const committed = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/deployments/8453.json"), "utf-8"));
+  const placeholder = JSON.parse(JSON.stringify(placeholderOf(8453)));
 
-  test("8453.json is Base's placeholder, value for value", () => {
-    expect(committed).toEqual(placeholderOf(8453));
-    expect(isPlaceholder(committed)).toBe(true);
+  test("8453.json is Base's placeholder, value for value, or the whole record of the Core this tree builds", () => {
+    const read = (name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/deployments", name), "utf-8"));
+    const committed = read("8453.json");
+    if (/^0x0{40}$/.test(committed.core)) return expect(committed).toEqual(placeholder);
+    const record = parseDeployment(committed);
+    const { core, initcodeHash } = parseDeployment(read("84532.json"));
+    expect(record).toMatchObject({ chainId: 8453, core, initcodeHash, dirty: false });
+    // Where the app starts reading the logs: zero would be the whole chain.
+    expect(record.deployBlock).toBeGreaterThan(0);
   });
 
   test("is refused as a deployment", () => {
-    expect(() => parseDeployment(committed)).toThrow(DeploymentError);
-    expect(() => parseDeployment(committed)).toThrow(/chain 8453 has a placeholder, not a deployment/);
+    expect(isPlaceholder(placeholder)).toBe(true);
+    expect(() => parseDeployment(placeholder)).toThrow(DeploymentError);
+    expect(() => parseDeployment(placeholder)).toThrow(/chain 8453 has a placeholder, not a deployment/);
   });
 
   test("filled in halfway is no placeholder, and is refused all the same", () => {

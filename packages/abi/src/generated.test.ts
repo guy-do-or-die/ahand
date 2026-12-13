@@ -72,8 +72,8 @@ describe("a deployment record the plugin would ship", () => {
   });
 });
 
-// contracts/deployments/8453.json is a placeholder: the generation leaves Base out, and a placeholder
-// filled in halfway stops it.
+// A chain whose record is a placeholder is left out of the generation, and a placeholder filled in
+// halfway stops it.
 describe("a placeholder among the records", () => {
   const withRecords = (files: Record<string, unknown>) => {
     const dir = mkdtempSync(join(PACKAGE, "node_modules/.cache/records-"));
@@ -86,7 +86,6 @@ describe("a placeholder among the records", () => {
   };
 
   test("is left out of DEPLOYMENTS", () => {
-    expect(8453 in DEPLOYMENTS).toBe(false);
     expect([...withRecords({ "8453.json": placeholderOf(8453), "84532.json": DEPLOYMENTS[84532] }).keys()]).toEqual([84532]);
   });
 
