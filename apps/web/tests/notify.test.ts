@@ -2,7 +2,7 @@ import { plugin } from "bun";
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_READ, newChatKey, newestOf, openWatch, publicKeyOf, readMark, readWatch, signWatch, storeBlobs, type Hex, type NostrEvent, type OutboxEntry, type Watch } from "@ahand/deliver";
+import { blobUntil, MAX_READ, newChatKey, newestOf, openWatch, publicKeyOf, readMark, readWatch, signWatch, storeBlobs, WATCH_SECONDS, type Hex, type NostrEvent, type OutboxEntry, type Watch } from "@ahand/deliver";
 
 /**
  * Being told without opening the app (src/notify.ts): a page says which wrap it sent and which
@@ -20,7 +20,8 @@ plugin({
   },
 });
 
-const { notifier, RENEW_SECONDS } = await import("../src/notify");
+const { notifier, AGAIN_MS, RENEW_LEFT_SECONDS } = await import("../src/notify");
+type Kept = import("../src/store/db").WatchRecord;
 const { startRelay } = (await import(`${import.meta.dir}/../../../infra/relay/relay.ts`)) as { startRelay(options: { port: number; log?: (line: string) => void }): { url: string; stop(): Promise<void> } };
 
 const relays = [0, 1].map(() => startRelay({ port: 0, log: () => undefined }));
@@ -43,10 +44,10 @@ async function onRelays(secret: Hex, urls = URLS): Promise<Watch | undefined> {
   return event && openWatch(event, server.secret, publicKeyOf(secret));
 }
 
-function stand(options: { inside?: boolean; details?: Details; on?: boolean; server?: string; relays?: string[]; store?: Map<string, NostrEvent>; nowMs?: number } = {}) {
+function stand(options: { inside?: boolean; details?: Details; on?: boolean; server?: string; relays?: string[]; store?: Map<string, Kept>; nowMs?: number } = {}) {
   const handlers = new Map<string, Handler[]>();
   const posted: { path: string; body: Record<string, unknown> }[] = [];
-  const store = options.store ?? new Map<string, NostrEvent>();
+  const store = options.store ?? new Map<string, Kept>();
   const state = { adds: 0, kept: 0, answers: [] as boolean[], pauses: [] as number[], server: "server" in options ? options.server : server.pub, addAnswer: {} as { notificationDetails?: Details } | Error, asked: false, nowMs: options.nowMs ?? Date.now(), context: { client: options.details ? { notificationDetails: options.details } : {} } };
   const client = {
     get context() {
@@ -73,14 +74,20 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean; ser
     },
     relays: options.relays ?? URLS,
     kept: async (key) => store.get(key),
-    keep: async (event) => {
-      state.kept++;
-      store.set(event.pubkey, event);
+    keep: async (key, change) => {
+      const was = store.get(key) ?? { pubkey: key, read: [] };
+      const next = change(was);
+      if (next?.event?.id !== was.event?.id) state.kept++;
+      if (next) store.set(key, next);
+      else store.delete(key);
     },
     origin: () => SITE,
     lang: () => "ru",
     now: () => state.nowMs,
-    pause: async (ms) => void state.pauses.push(ms),
+    pause: async (ms) => {
+      state.pauses.push(ms);
+      await settle();
+    },
     asked: async () => state.asked,
     markAsked: async () => {
       state.asked = true;
@@ -90,6 +97,29 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean; ser
     for (const handler of handlers.get(name) ?? []) handler(payload);
   };
   return { notify, posted, state, store, emit };
+}
+
+/** A relay that says nothing while `slow.on`: what it was asked then is lost. */
+function lateRelay(url: string, slow: { on: boolean }): { url: string; stop(): Promise<void> } {
+  const door = Bun.serve<{ up: WebSocket; waiting: string[] }, never>({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (request, server) => (server.upgrade(request, { data: { up: new WebSocket(url), waiting: [] } }) ? undefined : new Response("no")),
+    websocket: {
+      open(ws) {
+        const { up, waiting } = ws.data;
+        up.onopen = () => waiting.splice(0).forEach((message) => up.send(message));
+        up.onmessage = (message) => void (slow.on || ws.send(String(message.data)));
+      },
+      message(ws, message) {
+        const { up, waiting } = ws.data;
+        if (up.readyState === 1) up.send(String(message));
+        else waiting.push(String(message));
+      },
+      close: (ws) => ws.data.up.close(),
+    },
+  });
+  return { url: `ws://127.0.0.1:${door.port}`, stop: () => door.stop(true) };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -116,32 +146,33 @@ const entry = (over: Partial<OutboxEntry> = {}): OutboxEntry => ({
 });
 
 describe("what a page says it sent", () => {
-  test("a wrap a relay took in the last ten minutes, once, with its id, recipient and kind", async () => {
-    const { notify, posted } = stand({ inside: false });
+  test("a wrap a relay took in the last ten minutes, with its id, recipient and kind: at once, and once more since the answer tells nothing", async () => {
+    const { notify, posted, state } = stand({ inside: false });
     notify.toldSent(entry({ acks: 0 }));
     notify.toldSent(entry({ wrap: undefined }));
     notify.toldSent(entry({ lastTry: Math.floor(Date.now() / 1000) - 700 }));
     notify.toldSent(entry());
     notify.toldSent(entry({ acks: 3 }));
-    await settle();
-    expect(posted).toEqual([{ path: "/api/notify/sent", body: { id: "cc".repeat(32), to: `0x${"aa".repeat(32)}`, kind: "give" } }]);
+    await until(() => posted.length === 2);
+    expect(posted).toEqual(Array(2).fill({ path: "/api/notify/sent", body: { id: "cc".repeat(32), to: `0x${"aa".repeat(32)}`, kind: "give" } }));
+    expect(state.pauses).toEqual([AGAIN_MS[2]]);
   });
 
-  test("a thanks' transaction and whose answer it was for, once, in one spelling", async () => {
+  test("a thanks' transaction and whose answer it was for, in one spelling", async () => {
     const { notify, posted } = stand({ inside: false });
     notify.toldThanked(`0x${"AB".repeat(32)}`, CHAT);
     notify.toldThanked(`0x${"ab".repeat(32)}`, CHAT);
     // A pasted answer names no chat key: there is nobody to tell.
     notify.toldThanked(`0x${"ef".repeat(32)}`, undefined);
-    await settle();
-    expect(posted).toEqual([{ path: "/api/notify/thanked", body: { tx: `0x${"ab".repeat(32)}`, to: CHAT } }]);
+    await until(() => posted.length === 2);
+    expect(posted).toEqual(Array(2).fill({ path: "/api/notify/thanked", body: { tx: `0x${"ab".repeat(32)}`, to: CHAT } }));
   });
 
   test("what the server had no answer to is said again after a pause, three times at most", async () => {
     const { notify, posted, state } = stand({ inside: false });
     state.answers = [false, false];
     notify.toldThanked(`0x${"ab".repeat(32)}`, CHAT);
-    await settle();
+    await until(() => posted.length === 3);
     notify.toldThanked(`0x${"ab".repeat(32)}`, CHAT);
     await settle();
     expect(posted.length).toBe(3);
@@ -149,7 +180,7 @@ describe("what a page says it sent", () => {
 
     state.answers = [false, false, false];
     notify.toldSent(entry());
-    await settle();
+    await until(() => posted.length === 6);
     expect(posted.length).toBe(6);
   });
 
@@ -167,11 +198,11 @@ describe("what a page says it sent", () => {
 });
 
 describe("asking to be told, inside a Farcaster client", () => {
-  test("outside a client nothing is asked or written", async () => {
-    const { notify, state } = stand({ inside: false });
+  test("outside a client nothing is asked, and a key nobody watches stays so: nothing of what was read is kept", async () => {
+    const { notify, state, store } = stand({ inside: false });
     const inbox = secret();
     await notify.watchKey("raiser", inbox, { ask: true, read: "ab".repeat(32) });
-    expect([state.adds, state.kept, await onRelays(inbox)]).toEqual([0, 0, undefined]);
+    expect([state.adds, state.kept, store.size, await onRelays(inbox)]).toEqual([0, 0, 0, undefined]);
   });
 
   test("with the client's details, the watch stands on the relays for the server, and opening the page again writes nothing anew", async () => {
@@ -198,12 +229,12 @@ describe("asking to be told, inside a Farcaster client", () => {
   });
 
   test("a watch nearer its end is written anew, with all it said", async () => {
-    const past = stand({ details: DETAILS, nowMs: Date.now() - (RENEW_SECONDS + 60) * 1000 });
+    const past = stand({ details: DETAILS, nowMs: Date.now() - (WATCH_SECONDS - RENEW_LEFT_SECONDS) * 1000 });
     const inbox = secret();
     await past.notify.watchKey("raiser", inbox, { read: "ab".repeat(32) });
     const before = await standing(inbox);
     await stand({ details: DETAILS, store: past.store }).notify.watchKey("raiser", inbox);
-    expect((await standing(inbox))!.created_at).toBeGreaterThan(before!.created_at + RENEW_SECONDS);
+    expect(blobUntil((await standing(inbox))!)! - blobUntil(before!)!).toBeGreaterThan(15 * 24 * 3600);
     expect((await onRelays(inbox))!.read).toEqual([readMark("ab".repeat(32))]);
   });
 
@@ -316,7 +347,7 @@ describe("what was read lets the bell ring again", () => {
     // What only the laptop read counts for both, and the phone, behind with its own copy, goes on from it.
     await laptop.notify.watchKey("raiser", inbox, { read: wrap(2) });
     await stand({ details: DETAILS, store: phone.store }).notify.watchKey("raiser", inbox, { read: wrap(3) });
-    expect((await onRelays(inbox))!.read).toEqual([3, 2, 1].map((n) => readMark(wrap(n))));
+    expect(new Set((await onRelays(inbox))!.read)).toEqual(new Set([3, 2, 1].map((n) => readMark(wrap(n)))));
   });
 
   test("a second device with another token is told too, and taking one back leaves the other", async () => {
@@ -334,9 +365,91 @@ describe("what was read lets the bell ring again", () => {
 
   test("a watch from a clock that runs ahead is still replaced", async () => {
     const inbox = secret();
-    const ahead = await signWatch(inbox, server.pub, { v: 1, role: "raiser", to: [placeOf()], read: [] }, Math.floor(Date.now() / 1000) + 600);
+    const ahead = await signWatch(inbox, server.pub, { v: 1, role: "raiser", to: [placeOf()], read: [] }, { now: Math.floor(Date.now() / 1000) + 3 * 24 * 3600 });
     await storeBlobs(URLS, [ahead]);
     await stand({ details: DETAILS }).notify.watchKey("raiser", inbox, { read: wrap(1) });
     expect((await onRelays(inbox))!.read).toEqual([readMark(wrap(1))]);
+  });
+
+  test("read in an ordinary browser, or where notifications are off, it counts for the phone that is told", async () => {
+    const inbox = secret();
+    await stand({ details: DETAILS }).notify.watchKey("raiser", inbox);
+    const browser = stand({ inside: false });
+    await browser.notify.watchKey("raiser", inbox);
+    expect(browser.state.kept).toBe(0);
+    await browser.notify.watchKey("raiser", inbox, { read: wrap(1) });
+    expect(await onRelays(inbox)).toMatchObject({ to: [placeOf()], read: [readMark(wrap(1))] });
+    await stand().notify.watchKey("raiser", inbox, { read: wrap(2) });
+    expect(await onRelays(inbox)).toMatchObject({ to: [placeOf()], read: [2, 1].map((n) => readMark(wrap(n))) });
+  });
+
+  test("what was read is the device's before anything is waited for, and the next page says it, in a client or not", async () => {
+    for (const inside of [true, false]) {
+      const inbox = secret();
+      await stand({ details: DETAILS }).notify.watchKey("raiser", inbox);
+      const store = new Map<string, Kept>();
+      // Another watch holds the line, and the server has not said its key yet: the page closes there.
+      const closed = stand({ ...(inside ? { details: DETAILS } : { inside }), store, relays: ["ws://127.0.0.1:1"] });
+      void closed.notify.watchKey("raiser", secret(), { read: wrap(9) });
+      void closed.notify.watchKey("raiser", inbox, { read: wrap(1) });
+      expect(store.get(publicKeyOf(inbox).slice(2))?.read).toEqual([readMark(wrap(1))]);
+      await stand({ ...(inside ? { details: DETAILS } : { inside }), store }).notify.watchKey("raiser", inbox);
+      expect((await onRelays(inbox))!.read).toEqual([readMark(wrap(1))]);
+      expect(store.get(publicKeyOf(inbox).slice(2))?.read).toEqual([]);
+    }
+  });
+
+  test("what one device read with no relay in reach is not lost when another writes meanwhile", async () => {
+    const inbox = secret();
+    const phone = stand({ details: DETAILS });
+    await phone.notify.watchKey("raiser", inbox);
+    await stand({ details: DETAILS, store: phone.store, relays: ["ws://127.0.0.1:1"] }).notify.watchKey("raiser", inbox, { read: wrap(1) });
+    // The page's own memory of it is gone too: only the watch it signed names it.
+    phone.store.set(publicKeyOf(inbox).slice(2), { ...phone.store.get(publicKeyOf(inbox).slice(2))!, read: [] });
+    const other = stand({ details: { ...DETAILS, token: "tok-2" } });
+    await other.notify.watchKey("raiser", inbox, { read: wrap(2) });
+    await stand({ details: DETAILS, store: phone.store }).notify.watchKey("raiser", inbox);
+    const both = (await onRelays(inbox))!;
+    expect([both.to.length, new Set(both.read)]).toEqual([2, new Set([1, 2].map((n) => readMark(wrap(n))))]);
+    // And there it stands: neither device has anything to add.
+    const event = await standing(inbox);
+    for (const store of [other.store, phone.store]) await stand({ details: { ...DETAILS, token: store === phone.store ? "tok-1" : "tok-2" }, store }).notify.watchKey("raiser", inbox);
+    expect((await standing(inbox))!.id).toBe(event!.id);
+  });
+
+  test("a device with no watch of its own does not take a slow relay's silence, or one empty relay's answer, for there being none", async () => {
+    const inbox = secret();
+    // Older than any watch the laptop could make, so one written blindly would take its place.
+    const phone = stand({ details: DETAILS, nowMs: Date.now() - 5 * 24 * 3600 * 1000 });
+    await phone.notify.watchKey("raiser", inbox, { read: wrap(1) });
+    const before = await standing(inbox);
+    const slow = { on: true };
+    const late = URLS.map((url) => lateRelay(url, slow));
+    const empty = startRelay({ port: 0, log: () => undefined });
+    try {
+      const laptop = stand({ details: { ...DETAILS, token: "tok-2" }, relays: [empty.url, ...late.map((relay) => relay.url)] });
+      await laptop.notify.watchKey("raiser", inbox);
+      expect((await standing(inbox))!.id).toBe(before!.id);
+      // It tries again by itself, and goes on from what stands.
+      slow.on = false;
+      await until(async () => (await onRelays(inbox))!.to.length === 2);
+      expect(await onRelays(inbox)).toMatchObject({ to: [placeOf("tok-2"), placeOf()], read: [readMark(wrap(1))] });
+      // A Hand raised here just now is nobody else's yet: its first watch waits for no proof.
+      const own = secret();
+      slow.on = true;
+      await stand({ details: DETAILS, relays: [URLS[0]!, ...late.map((relay) => relay.url)] }).notify.watchKey("raiser", own, { ask: true });
+      expect(await onRelays(own, [URLS[0]!])).toBeDefined();
+    } finally {
+      await Promise.all([empty.stop(), ...late.map((relay) => relay.stop())]);
+    }
+  }, 40_000);
+
+  test("the watches one page writes together share neither a time nor an end", async () => {
+    const { notify } = stand({ details: DETAILS });
+    const keys = Array.from({ length: 6 }, secret);
+    await Promise.all(keys.map((key) => notify.watchKey("raiser", key)));
+    const events = await Promise.all(keys.map((key) => standing(key)));
+    expect(new Set(events.map((event) => event!.created_at)).size).toBeGreaterThan(4);
+    expect(new Set(events.map((event) => blobUntil(event!))).size).toBeGreaterThan(4);
   });
 });

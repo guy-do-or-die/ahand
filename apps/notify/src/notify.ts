@@ -1,4 +1,5 @@
 import { bellOf, fetchWrap, newestOf, openWatch, publicKeyOf, readMark, readWatch, type Hex, type NotifyTo, type ThanksWatch, type Watch } from "@ahand/deliver";
+import { keccak256, stringToBytes } from "viem";
 
 import type { ReadThanks, Thanks } from "./chain.ts";
 import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf } from "./farcaster.ts";
@@ -7,9 +8,11 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
 /**
  * The notify server as one web-standard handler, `(Request) => Promise<Response>`: tells a person
  * in a Farcaster client that something came to their Hand, so they need not open the app to look
- * (docs/notify.md). It keeps nothing: who wants to be told, and where, is a watch on the relays
+ * (docs/notify.md). It stores nothing: who wants to be told, and where, is a watch on the relays
  * (@ahand/deliver notify.ts), written by the person's page for this server's key alone, and what was
- * told already is the client's to know, by the notification's id. Four addresses under
+ * told already is the client's to know, by the notification's id. A running function only remembers
+ * the latest ids it told, so the same thing said again does not reach the client each time: a client
+ * may count every post against the person's limit. Four addresses under
  * /api/notify/, the first asked with GET, the rest with POST:
  *
  *   ready      the server's public key, for which a page writes a watch. A page asks for it before
@@ -23,8 +26,9 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  *              and off). Answered and dropped: the token comes from the watch, so nothing of
  *              these is needed, and the fid in them is never kept.
  *
- * It logs counts, never keys, ids or tokens, and answers alike whether it told someone or not: a
- * sender must not learn who watches, or that their message was read.
+ * It logs counts, never keys, ids or tokens. Anybody can name a wrap they saw on a relay, so the answer
+ * says only what they could see there themselves: never whether someone watches, whether the message
+ * was read, or what the client said. The page therefore says everything twice (apps/web notify.ts).
  */
 
 export const API = "/api/notify";
@@ -35,6 +39,8 @@ export const THANKS_SECONDS = DEDUPE_SECONDS - 4 * 3600;
 export const MAX_BODY = 8 * 1024;
 /** How long the relays have to answer, all asked at once: a dead one is waited for this long and no longer. */
 export const RELAYS_MS = 2_500;
+/** At most this many notifications told are remembered by a running function, the latest. */
+export const MAX_TOLD = 2_000;
 
 export interface NotifyConfig {
   relays: readonly string[];
@@ -84,6 +90,8 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
   const hosts = config.hosts ?? NOTIFY_HOSTS;
   const log = config.log ?? (() => undefined);
   const fetchFn = config.fetch ?? fetch;
+  /** Notifications a place took, by a hash of the id and the token, until a client would show the same one again. */
+  const told = new Map<string, number>();
 
   /** The newest watch `to` signed that this server can open; undefined where nobody asked. Throws when no relay answered. */
   async function watchOf(key: Hex, to: string): Promise<Watch | undefined> {
@@ -93,22 +101,28 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     return event && openWatch(event, key, to);
   }
 
-  /** Tells one place. `again`: the client did not take it for a reason that may pass. */
-  async function tellAt(to: NotifyTo, happened: Happened, id: string): Promise<"told" | "again" | "gone"> {
+  /** Tells one place. True when the client took it. */
+  async function tellAt(to: NotifyTo, happened: Happened, id: string): Promise<boolean> {
     const details = checkDetails(to, hosts);
     const site = siteOf(to.site);
-    if (!details || !site) return "gone";
+    if (!details || !site) return false;
+    const one = keccak256(stringToBytes(`${id} ${details.token}`));
+    if ((told.get(one) ?? -Infinity) > now() - DEDUPE_SECONDS) return false;
     const { title, body } = WORDS[LANGS.find((lang) => lang === to.lang) ?? "en"][happened];
     const sent = await sendNote({ url: details.url, tokens: [details.token] }, { id: `ahand-${id}`, title, body, targetUrl: `${site}${PATHS[happened]}` }, fetchFn);
     if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
-    return sent.successful.length > 0 ? "told" : sent.failed || sent.rateLimited.length > 0 ? "again" : "gone";
+    if (sent.successful.length === 0) return false;
+    told.delete(one);
+    told.set(one, now());
+    if (told.size > MAX_TOLD) told.delete(told.keys().next().value!);
+    return true;
   }
 
   /** Tells every place of a watch. Said again, whoever was told already is not: the id is the same. */
   async function tell(watch: Watch, happened: Happened, id: string): Promise<Response> {
     const outcomes = await Promise.all(watch.to.map((to) => tellAt(to, happened, id)));
-    log(`notify: told at ${outcomes.filter((outcome) => outcome === "told").length} of ${outcomes.length}`);
-    return outcomes.includes("again") ? json(502, { ok: false, why: "the client did not take it" }) : done();
+    log(`notify: told at ${outcomes.filter(Boolean).length} of ${outcomes.length}`);
+    return done();
   }
 
   async function sent(key: Hex, body: Record<string, unknown>): Promise<Response> {

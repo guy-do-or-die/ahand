@@ -59,7 +59,7 @@ With `"notify": true` in the configuration the build bundles `apps/notify` (`src
 openssl rand -hex 32
 ```
 
-Without it the function answers the webhook and 503 to everything else. Change it when it may have been seen: from the next deployment the pages write for the new key, and the watches already on relays go silent until the page that wrote each opens again. Set a rate limit by IP address over `/api/notify/*` in the project's firewall before turning it on: the function has none ([why](notify.md#limits)). What it does: [notifications](notify.md).
+Without it the function answers the webhook and 503 to everything else. Change it when it may have been seen: from the next deployment the pages write for the new key, and the watches already on relays go silent until the page that wrote each opens again. Set a rate limit by IP address over `/api/notify/*` in the project's firewall before setting the key, and leave the key out while there is none: the function has no limit of its own, and repeated calls can use up what a Farcaster client lets one person be told in a day ([why](notify.md#limits)). What it does: [notifications](notify.md).
 
 ## Link previews: the view server as a Vercel Function
 

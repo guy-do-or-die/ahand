@@ -1,10 +1,10 @@
-import { MAX_PLACES, MAX_READ, newestOf, openWatch, publicKeyOf, readMark, readWatch, signDeletion, signWatch, storeBlobs, type Hex, type NostrEvent, type NotifyRole, type NotifyTo, type OutboxEntry, type ThanksWatch, type Watch } from "@ahand/deliver";
+import { blobUntil, joinedMarks, MAX_PLACES, MAX_READ, newestOf, openWatch, publicKeyOf, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Hex, type NostrEvent, type NotifyRole, type NotifyTo, type OutboxEntry, type ThanksWatch, type Watch } from "@ahand/deliver";
 import type { sdk as Sdk } from "@farcaster/miniapp-sdk";
 
 import { config } from "./config";
 import { currentLang } from "./i18n";
 import { miniApp } from "./miniapp";
-import { deviceClock, get, loadPrefs, put, setPref } from "./store/db";
+import { changeWatch, deviceClock, get, loadPrefs, setPref, type WatchRecord } from "./store/db";
 
 /**
  * Being told without opening the app (docs/notify.md). The site's notify server (apps/notify, at
@@ -20,23 +20,27 @@ import { deviceClock, get, loadPrefs, put, setPref } from "./store/db";
  *     back to the relays that lost it. With `ask`, right after the person raised or answered, the
  *     client is asked once on this device to add the app (its own sheet), and only once the server
  *     says it has a key: that one asking is not spent on nothing. With `read`, a genuine message was
- *     read here for the first time: the watch says so, and what comes next rings again.
+ *     read here for the first time: the watch says so, and what comes next rings again. That is for
+ *     any page that knows the key, in a client or not: an answer read on a laptop was read for the
+ *     phone too. Such a page writes into a watch that stands and never makes one.
  *   - `toldSent`: any page, in a client or not, says a wrap it sent was taken by a relay. The
  *     server reads that wrap from a relay before it tells anyone.
- *   - `toldThanked`: the raiser's page says which transaction thanked a Hand, and whose answer.
+ *   - `toldThanked`: the raiser's page says which transaction thanked a Hand, and the chat key of the answer.
  *
  * The device keeps each watch as it was signed (store/db.ts `watches`), so a reload writes nothing
- * anew, and one lost by every relay is given again word for word. Another device of the same person
- * finds the watch on the relays and goes on from it: the newest stands, with the places and the
- * marks of both.
+ * anew, and one lost by every relay is given again word for word. What was read is kept beside it
+ * from the moment it was until a relay holds it, so a page closed at once loses none of it. Another
+ * device of the same person finds the watch on the relays and goes on from it: the newest stands,
+ * with its places, this device's own and the marks of both. A device that has none of its own writes
+ * a first one only when the relays prove to hold none, never because they were slow to answer.
  *
  * Nothing here is waited for or shown: a failure leaves the app as it was.
  */
 
-/** The pauses before each time the server is told the same again: a relay or a node it reads may be a moment behind, or a client not answer. */
+/** The pauses before each time the server is told the same again, or a watch the relays did not take is given to them again. */
 export const AGAIN_MS = [0, 5_000, 30_000] as const;
-/** A watch older than this is written anew when its page opens, so it ends no sooner than sixty days after that. */
-export const RENEW_SECONDS = 30 * 24 * 3600;
+/** A watch with less than this left is written anew when its page opens. */
+export const RENEW_LEFT_SECONDS = 60 * 24 * 3600;
 
 type Details = { url: string; token: string };
 type Client = Pick<typeof Sdk, "on" | "actions"> & { context: Promise<{ client: { notificationDetails?: Details } }> };
@@ -49,9 +53,9 @@ export interface NotifyPorts {
   server: () => Promise<string | undefined>;
   post: (path: "/api/notify/sent" | "/api/notify/thanked", body: unknown) => Promise<boolean>;
   relays: readonly string[];
-  /** The watch this device keeps for a key, and its writing. */
-  kept: (key: string) => Promise<NostrEvent | undefined>;
-  keep: (event: NostrEvent) => Promise<void>;
+  /** What this device keeps for a key, and changing it in one step (two tabs may): undefined takes it away. */
+  kept: (key: string) => Promise<WatchRecord | undefined>;
+  keep: (key: string, change: (now: WatchRecord) => WatchRecord | undefined) => Promise<void>;
   origin: () => string;
   lang: () => string;
   /** Milliseconds. */
@@ -75,11 +79,16 @@ interface Want {
   secret: Hex;
   key: string;
   thanks?: ThanksWatch | null;
+  /** Marks no relay is known to hold, the newest last; the device keeps them too. */
   read: Set<string>;
   /** Tokens taken back. */
   gone: Set<string>;
+  /** The key was made here just now: no other device can have a watch for it. */
+  own: boolean;
   /** The relays hold the watch as this page wants it. */
   done: boolean;
+  /** How many times it was written to no end. */
+  tries: number;
 }
 
 export function notifier(ports: NotifyPorts) {
@@ -95,8 +104,13 @@ export function notifier(ports: NotifyPorts) {
 
   const seconds = () => Math.floor(ports.now() / 1000);
 
-  /** `base` as it stands when it says all that is wanted, else the watch that does and takes its place. */
-  async function renewed(want: Want, base: NostrEvent | undefined, server: string): Promise<NostrEvent | undefined> {
+  /**
+   * `base` as it stands when it says all that is wanted and all that was read by `copies`, else the
+   * watch that does and takes the place of them all. Undefined where there is nothing to say: none
+   * stands and this page has no place to be told at. `anew`: one near its end may be given a new one,
+   * which no copy a silent relay holds would outlast.
+   */
+  async function renewed(want: Want, base: NostrEvent | undefined, copies: readonly NostrEvent[], server: string, anew: boolean): Promise<NostrEvent | undefined> {
     const was = base && openWatch(base, want.secret, server);
     let to = (was?.to ?? []).filter((place) => !want.gone.has(place.token));
     if (details) {
@@ -104,41 +118,60 @@ export function notifier(ports: NotifyPorts) {
       // Another token is another client of the person's: it stays.
       if (!to.some((place) => JSON.stringify(place) === JSON.stringify(here))) to = [here, ...to.filter((place) => place.token !== here.token)].slice(0, MAX_PLACES);
     }
-    const before = was?.read ?? [];
+    let before = was?.read ?? [];
+    for (const copy of copies) if (copy.id !== base!.id) before = joinedMarks(before, openWatch(copy, want.secret, server)?.read ?? []);
     const read = [...[...want.read].reverse().filter((mark) => !before.includes(mark)), ...before].slice(0, MAX_READ);
     const thanks = want.thanks === undefined ? was?.thanks : want.thanks;
     const next: Watch | undefined = to.length > 0 ? { v: 1, role: want.role, to, read, ...(thanks ? { thanks } : {}) } : undefined;
-    if (!base && !next) return undefined;
-    if (base && base.created_at > seconds() - RENEW_SECONDS && (was ? JSON.stringify(was) === JSON.stringify(next) : !next && base.content === "")) return base;
-    return signWatch(want.secret, server, next, Math.max(seconds(), (base?.created_at ?? 0) + 1));
+    // Only a token taken back empties a watch: one this page cannot open is not its to take away.
+    if (!next && (!base || want.gone.size === 0)) return undefined;
+    const old = anew && base !== undefined && (blobUntil(base) ?? 0) - seconds() < RENEW_LEFT_SECONDS;
+    if (base && !old && (was ? JSON.stringify(was) === JSON.stringify(next) : !next && base.content === "")) return base;
+    return signWatch(want.secret, server, next, { now: seconds(), after: newestOf([base, ...copies]), anew: old });
   }
 
-  async function write(want: Want): Promise<void> {
+  /** Writes a watch as this page wants it. True when it is worth another try: the relays did not take it, or did not say what they hold. */
+  async function write(want: Want): Promise<boolean> {
     const server = await ports.server();
-    if (!server) return;
+    if (!server) return false;
+    const record = await ports.kept(want.key).catch(() => undefined);
+    // What an earlier page had no time to say is older than what this one read.
+    want.read = new Set([...(record?.read ?? []).filter((mark) => !want.read.has(mark)), ...want.read].slice(-MAX_READ));
     const [read, gone] = [[...want.read], [...want.gone]];
-    const kept = await ports.kept(want.key).catch(() => undefined);
+    const keep = (event: NostrEvent) => ports.keep(want.key, (now) => ({ ...now, event })).catch(() => undefined);
+    const kept = record?.event;
     // Written down before the relays are asked: the page may close at any moment, and the next one gives them this.
-    let event = kept && (await renewed(want, kept, server));
-    if (event && event !== kept) await ports.keep(event).catch(() => undefined);
+    const mine = (kept && (await renewed(want, kept, [], server, false))) ?? kept;
+    if (mine && mine !== kept) await keep(mine);
     const held = await readWatch(ports.relays, want.key, { now: seconds() });
+    const sure = wouldBeSeen(ports.relays, held);
+    const copies = [mine, ...held.values()].filter((copy) => copy !== undefined);
     const theirs = newestOf(held.values());
-    // Another device of the person's wrote a newer one meanwhile: this page goes on from that.
-    if (!event || (theirs && theirs.created_at > kept!.created_at && theirs.id !== event.id)) {
-      event = await renewed(want, theirs, server);
-      if (!event) return;
-      await ports.keep(event).catch(() => undefined);
+    // Not what this device gave the relays last, nor older: another one wrote it, and this one goes on
+    // from there with what it has to add. The times alone do not say so: two that went on from the same
+    // watch have the same.
+    const another = theirs && ![mine?.id, kept?.id, record?.seen?.id].includes(theirs.id) && theirs.created_at >= (record?.seen?.at ?? 0);
+    // Relays slow to answer may hold another device's watch: a first one here would take its place.
+    if (copies.length === 0 && !sure && !want.own) return true;
+    const event = await renewed(want, another ? theirs : (mine ?? theirs), copies, server, sure);
+    if (event) {
+      if (event.id !== mine?.id) await keep(event);
+      const lacking = copies.some((copy) => copy.id === event.id) ? [...held].filter(([, copy]) => copy?.id !== event.id).map(([url]) => url) : ports.relays;
+      const given = lacking.length > 0 && (await storeBlobs(lacking, [event])).ok;
+      if (!given && ![...held.values()].some((copy) => copy?.id === event.id)) return true;
+      const old = [...new Set(copies.map((copy) => copy.id))].filter((id) => id !== event.id);
+      if (gone.length > 0 && old.length > 0) void storeBlobs(ports.relays, [signDeletion(want.secret, old, seconds())]).catch(() => undefined);
     }
-    const id = event.id;
-    const lacking = id === kept?.id || id === theirs?.id ? [...held].filter(([, copy]) => copy?.id !== id).map(([url]) => url) : ports.relays;
-    const given = lacking.length > 0 && (await storeBlobs(lacking, [event])).ok;
-    if (gone.length > 0) {
-      const old = [kept?.id, theirs?.id].filter((one) => one !== undefined && one !== id) as string[];
-      if (old.length > 0) void storeBlobs(ports.relays, [signDeletion(want.secret, old, seconds())]).catch(() => undefined);
-    }
+    // The relays hold it, or nobody waits to be told: there is nothing left to say.
     for (const mark of read) want.read.delete(mark);
     for (const token of gone) want.gone.delete(token);
-    want.done = given || [...held.values()].some((copy) => copy?.id === id);
+    const said = (now: WatchRecord) => {
+      const left = now.read.filter((mark) => !read.includes(mark));
+      return now.event || left.length > 0 ? { ...now, read: left, ...(event ? { seen: { id: event.id, at: event.created_at } } : {}) } : undefined;
+    };
+    if (read.length > 0 || (event && event.id !== record?.seen?.id)) await ports.keep(want.key, said).catch(() => undefined);
+    want.done = want.read.size === 0 && want.gone.size === 0;
+    return false;
   }
 
   /** Puts a watch in the line, `first` ahead of the others; resolves once the line is empty. */
@@ -148,10 +181,20 @@ export function notifier(ports: NotifyPorts) {
     if (first) line.unshift(want);
     else if (at < 0) line.push(want);
     working ??= (async () => {
-      while (line.length > 0) await write(line.shift()!).catch(() => undefined);
+      while (line.length > 0) {
+        const one = line.shift()!;
+        if (await write(one).catch(() => true)) void again(one);
+      }
       working = undefined;
     })();
     return working;
+  }
+
+  async function again(want: Want): Promise<void> {
+    const ms = AGAIN_MS[++want.tries];
+    if (ms === undefined) return;
+    await ports.pause(ms);
+    if (!want.done) await queue(want);
   }
 
   /** New details from the client, or none: every watch of this page goes with them, and the token before is taken back. */
@@ -160,6 +203,7 @@ export function notifier(ports: NotifyPorts) {
     details = next;
     for (const want of wanted.values()) {
       want.done = false;
+      want.tries = 0;
       if (next) want.gone.delete(next.token);
       if (before && before !== next?.token) want.gone.add(before);
       if (next || want.gone.size > 0) void queue(want);
@@ -182,39 +226,50 @@ export function notifier(ports: NotifyPorts) {
     await listening;
   }
 
-  /** Says one thing once, and again after a pause while the server has no answer to it. */
+  /**
+   * Says one thing: at once, after a pause while the server has no answer to it, and whatever it
+   * answered once more at the end. Its answer does not say whether anyone was told, since anybody may
+   * ask, so the page cannot know that a relay was slow or the client had too many at once. Said
+   * twice it rings once: the notification's id is the same.
+   */
   async function say(id: string, path: "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<void> {
     told.add(id);
-    for (const ms of AGAIN_MS) {
-      if (ms > 0) await ports.pause(ms);
-      if (await ports.post(path, body)) return;
+    let heard = false;
+    for (const [time, ms] of AGAIN_MS.entries()) {
+      if (ms > 0 && (!heard || time === AGAIN_MS.length - 1)) await ports.pause(ms);
+      if (!heard || time === AGAIN_MS.length - 1) heard = await ports.post(path, body);
     }
-    told.delete(id);
+    if (!heard) told.delete(id);
   }
 
   return {
     /**
-     * Keeps a watch on `secret`'s key for this person, inside a Farcaster client only. `ask`: the
-     * person just raised or answered, and the client has not been asked on this device yet: it shows
-     * its own sheet to add the app (notifications come on with it).
+     * Keeps a watch on `secret`'s key for this person, inside a Farcaster client that gives it details;
+     * any other page only adds what was read to one that stands. `ask`: the person just raised or
+     * answered with this key, and the client has not been asked on this device yet: it shows its own
+     * sheet to add the app (notifications come on with it).
      */
     async watchKey(role: NotifyRole, secret: Hex, options: WatchOptions = {}): Promise<void> {
       if (!ports.on) return;
-      const client = await ports.client();
-      if (!client) return;
-      await follow(client);
       const key = publicKeyOf(secret).slice(2);
-      const want: Want = wanted.get(key) ?? { role, secret, key, read: new Set(), gone: new Set(), done: false };
-      wanted.set(key, want);
+      const want: Want = wanted.get(key) ?? { role, secret, key, read: new Set(), gone: new Set(), own: false, done: false, tries: 0 };
+      want.tries = 0;
+      want.own ||= options.ask === true;
+      if (options.read) {
+        const mark = readMark(options.read);
+        want.read.add(mark);
+        want.done = false;
+        // Before anything is waited for: the page may close now, and no later one reads this for the first time.
+        void ports.keep(key, (now) => ({ ...now, read: [...now.read.filter((one) => one !== mark), mark].slice(-MAX_READ) })).catch(() => undefined);
+      }
       if (options.thanks !== undefined && JSON.stringify(options.thanks) !== JSON.stringify(want.thanks)) {
         want.thanks = options.thanks;
         want.done = false;
       }
-      if (options.read) {
-        want.read.add(readMark(options.read));
-        want.done = false;
-      }
-      if (!details && options.ask && !(await ports.asked()) && (await ports.server())) {
+      wanted.set(key, want);
+      const client = await ports.client();
+      if (client) await follow(client);
+      if (client && !details && options.ask && !(await ports.asked()) && (await ports.server())) {
         await ports.markAsked();
         try {
           const added = await client.actions.addMiniApp();
@@ -223,11 +278,13 @@ export function notifier(ports: NotifyPorts) {
           // refused, or the client cannot add this domain: nothing changes
         }
       }
-      if (details && !want.done) await queue(want, options.read !== undefined);
+      // A page with no place of its own comes only with what was read, now or on an earlier page.
+      const tells = details !== undefined || want.read.size > 0 || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
+      if (tells && !want.done) await queue(want, options.read !== undefined);
     },
 
     /**
-     * Says that a wrap this page sent was taken by a relay: once per wrap, and only for one tried in
+     * Says that a wrap this page sent was taken by a relay: each wrap when that first is so, and only one tried in
      * the last ten minutes, so a page that lists old entries again says nothing.
      */
     toldSent(entry: OutboxEntry): void {
@@ -251,8 +308,8 @@ export function notifier(ports: NotifyPorts) {
 
 /**
  * Says something to the notify server, each address a literal path on this site. True once it
- * answered for good, a server with no key (503) too; not while no relay or node it reads has what the
- * page speaks of (404), it is asked too often (429) or what it needs did not answer.
+ * answered, a server with no key (503) too; not while no relay or node it reads has what the
+ * page speaks of (404), it is asked too often (429) or none of them answered.
  */
 async function postNotify(path: "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<boolean> {
   const init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true };
@@ -285,7 +342,7 @@ const here = notifier({
   post: postNotify,
   relays: config.relays,
   kept: (key) => get("watches", key),
-  keep: (event) => put("watches", event),
+  keep: changeWatch,
   origin: () => window.location.origin,
   lang: () => currentLang(),
   now: () => deviceClock(),

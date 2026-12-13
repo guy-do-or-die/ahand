@@ -25,7 +25,7 @@ import type { Intent } from "../wallet/send";
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
  * | held    | a helper's gist, kept here until it is sent, and who signed the Give  | chat key       |
  * | links   | the relays' copies of short links made here, under the `vault` key     | random id      |
- * | watches | the watch for notifications on one of my keys, as signed (notify.ts)   | the key        |
+ * | watches | the watch for notifications on one of my keys, and what it lacks yet   | the key        |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -326,6 +326,18 @@ interface EscrowRecord {
   shownAt?: number;
 }
 
+/** What this device keeps for a key watched for notifications (src/notify.ts). */
+export interface WatchRecord {
+  /** The key's public half, without `0x`: the author of the watch. */
+  pubkey: string;
+  /** The watch on the relays, as it was signed. */
+  event?: NostrEvent;
+  /** The last watch the relays were seen to hold from here: a later one there that is neither is another device's. */
+  seen?: { id: string; at: number };
+  /** Marks of genuine messages read here that no relay's watch is known to name, the newest last. */
+  read: string[];
+}
+
 /** What the sweep needs of a locked copy: never its contents. */
 export interface EscrowStamp {
   intent: string;
@@ -455,7 +467,7 @@ interface Records {
   heard: HeardRecord;
   given: GivenRecord;
   held: HeldRecord;
-  watches: NostrEvent;
+  watches: WatchRecord;
 }
 type Keyed = keyof Records;
 
@@ -791,6 +803,19 @@ export async function markAccepted(id: string): Promise<boolean> {
   };
   await settled(tx);
   return first;
+}
+
+/** Changes what this device keeps for a watched key in one step, so two tabs lose nothing of each other's; undefined takes the record away. */
+export async function changeWatch(pubkey: string, change: (now: WatchRecord) => WatchRecord | undefined): Promise<void> {
+  const tx = (await openDb()).transaction("watches", "readwrite");
+  const store = tx.objectStore("watches");
+  const read = store.get(pubkey) as IDBRequest<WatchRecord | undefined>;
+  read.onsuccess = () => {
+    const next = change(read.result ?? { pubkey, read: [] });
+    if (next) store.put(next);
+    else store.delete(pubkey);
+  };
+  await settled(tx);
 }
 
 /** The other person's messages this device keeps for one conversation. */

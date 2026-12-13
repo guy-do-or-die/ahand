@@ -9,8 +9,11 @@
  * key can ask to be told of what comes to it, and the server, asking relays for that author, meets
  * nobody else's. The kind is addressable: with one `d` tag a newer watch takes the older one's
  * place. The content is encrypted (NIP-44 v2) to the server's key: where to send a notification is a
- * secret that alone is enough to send one. Nothing in the clear says aHand: the `d` tag is a value
- * only the key's holder can make, so no one can ask a relay to list watches.
+ * secret that alone is enough to send one. Nothing in the clear names aHand, but a watch can be told
+ * from other apps' data by its shape, and a relay may list every event of the kind. So nothing in it
+ * ties one person's watches together: the time is back-dated at random and later ones only count on
+ * from it (`signWatch`), the end is drawn at random, the size is one whatever it says, and the `d`
+ * tag is a value only the key's holder can make.
  *
  * Which notification is a repeat is decided by what the person has read. The watch carries marks of
  * the latest genuine messages their page read (`read`), and `bellOf` hashes them into the
@@ -23,16 +26,21 @@ import { finalizeEvent, getPublicKey, type NostrEvent } from "nostr-tools/pure";
 import { bytesToHex } from "nostr-tools/utils";
 
 import { bare, secretBytes, type Hex } from "./envelope.ts";
+import { acksNeeded } from "./relays.ts";
 import { blobUntil, readFrom, type ShortRelayOptions } from "./short.ts";
-import { verifiedEvent } from "./wrap.ts";
+import { WRAP_BACKDATE, verifiedEvent } from "./wrap.ts";
 
 export const WATCH_KIND = 30078;
-/** How long a watch lasts from when it was last written: ninety days. */
+/** How long a watch lasts at most: ninety days. */
 export const WATCH_SECONDS = 90 * 24 * 3600;
+/** Its end is drawn at random this long before that, so it does not say when the watch was written. */
+export const WATCH_SPREAD = 10 * 24 * 3600;
 /** At most this many places to be told at: one person's tokens in different clients. */
 export const MAX_PLACES = 4;
 /** At most this many marks of what was read: enough for two devices to see they read the same. */
 export const MAX_READ = 16;
+/** What a watch says is padded with spaces to the first of these that holds it: the first, for any made by this app. */
+const WATCH_CHARS = [2048, 4096, 8192] as const;
 /** The longest content of a watch that is opened. */
 const MAX_WATCH_CHARS = 16 * 1024;
 
@@ -80,22 +88,51 @@ export function readMark(wrapId: string): string {
   return wrapId.slice(0, 16).toLowerCase();
 }
 
+export interface WatchTime {
+  /** Seconds, by the writer's clock. */
+  now: number;
+  /** The watch this one takes the place of. */
+  after?: NostrEvent | undefined;
+  /** `after` nears its end: this one gets a time and an end of its own. */
+  anew?: boolean;
+}
+
+/**
+ * The marks of two copies of a watch as one list, the newest first. Of `theirs` only what was read
+ * since the two last agreed is new: what stands after the last mark they share, `ours` has let go.
+ */
+export function joinedMarks(ours: readonly string[], theirs: readonly string[]): string[] {
+  let shared = theirs.length - 1;
+  while (shared >= 0 && !ours.includes(theirs[shared]!)) shared--;
+  // Nothing shared by a full list: it has outrun the other.
+  if (shared < 0 && ours.length >= MAX_READ) return [...ours];
+  return [...theirs.slice(0, shared < 0 ? undefined : shared).filter((mark) => !ours.includes(mark)), ...ours].slice(0, MAX_READ);
+}
+
 /**
  * The event that asks the server whose public key is `server` to tell this key's holder. Without a
  * `watch` it is empty: it takes an earlier one's place on every relay and asks for nothing.
+ *
+ * A first watch is back-dated at random as a gift wrap is, so the watches a page writes one after
+ * another do not stand together in time. One that takes another's place is a second later than that
+ * one and ends when it would: it says that it changed and not when.
  */
-export async function signWatch(secret: Hex, server: string, watch: Watch | undefined, at: number): Promise<NostrEvent> {
+export async function signWatch(secret: Hex, server: string, watch: Watch | undefined, { now, after, anew = false }: WatchTime): Promise<NostrEvent> {
   const sk = secretBytes(secret);
   const own = bytesToHex(getConversationKey(sk, getPublicKey(sk)));
+  const until = anew ? undefined : after && blobUntil(after);
+  const next = (after?.created_at ?? 0) + 1;
+  const text = watch && JSON.stringify(watch);
+  const size = text && (WATCH_CHARS.find((chars) => chars >= text.length) ?? text.length);
   return finalizeEvent(
     {
       kind: WATCH_KIND,
-      created_at: at,
+      created_at: until ? next : Math.max(next, now - Math.floor(Math.random() * WRAP_BACKDATE)),
       tags: [
         ["d", await sha256Hex(`ahand/watch/v1\n${own}`)],
-        ["expiration", String(at + WATCH_SECONDS)],
+        ["expiration", String(until ?? now + WATCH_SECONDS - Math.floor(Math.random() * WATCH_SPREAD))],
       ],
-      content: watch ? encrypt(JSON.stringify(watch), getConversationKey(sk, bare(server, "server"))) : "",
+      content: text && size ? encrypt(text.padEnd(size), getConversationKey(sk, bare(server, "server"))) : "",
     },
     sk,
   );
@@ -182,4 +219,14 @@ export async function readWatch(relays: readonly string[], key: string, options:
     }),
   );
   return held;
+}
+
+/**
+ * Whether enough relays answered `readWatch` for a watch that stands to have been seen. One stands on
+ * as many relays as a delivery needs, so fewer than that may be silent. One quick relay is not
+ * enough: it may be one that takes no watches at all, and it answers "none" too.
+ */
+export function wouldBeSeen(relays: readonly string[], held: ReadonlyMap<string, NostrEvent | undefined>): boolean {
+  const all = new Set(relays).size;
+  return all - held.size < acksNeeded(all);
 }

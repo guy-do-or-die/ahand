@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { aHandCoreAbi } from "@ahand/abi";
-import { bellOf, newChatKey, openWatch, readMark, signWatch, storeBlobs, wrapEnvelope, type ChatKey, type Hex, type NotifyTo, type Watch } from "@ahand/deliver";
+import { bellOf, newChatKey, openWatch, readMark, signWatch, storeBlobs, wrapEnvelope, type ChatKey, type Hex, type NostrEvent, type NotifyTo, type Watch } from "@ahand/deliver";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from "viem";
 
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
@@ -143,10 +143,17 @@ describe("the server", () => {
   };
 
   const place = (token: string, over: Partial<NotifyTo> = {}): NotifyTo => ({ via: "farcaster", url: CLIENT, token, lang: "en", site: SITE, ...over });
+  const last = new Map<string, NostrEvent>();
+  /** Puts a key's watch on a relay in the place of its last one. */
+  const put = async (key: ChatKey, watch: Watch | undefined, to = server.pub) => {
+    const event = await signWatch(key.secret, to, watch, { now: NOW, after: last.get(key.pub) });
+    last.set(key.pub, event);
+    expect((await storeBlobs([relay.url], [event])).ok).toBe(true);
+  };
   /** The page's side: a watch for the server's key, on the relay. */
-  const ask = async (key: ChatKey, over: Partial<Watch> = {}, at = NOW, to = server.pub) => {
+  const ask = async (key: ChatKey, over: Partial<Watch> = {}, to = server.pub) => {
     const watch: Watch = { v: 1, role: "raiser", to: [place("tok")], read: [], ...over };
-    expect((await storeBlobs([relay.url], [await signWatch(key.secret, to, watch, at)])).ok).toBe(true);
+    await put(key, watch, to);
     return watch;
   };
   const send = async (to: string, kind: "give" | "note" = "give") => {
@@ -179,7 +186,7 @@ describe("the server", () => {
     const on = serverWith();
     const { client } = on;
     const inbox = newChatKey();
-    await ask(inbox, {}, NOW - 10);
+    await ask(inbox);
     const first = await send(inbox.pub);
     for (const wrap of [first, first, await send(inbox.pub), await send(inbox.pub, "note")]) await say(on, "sent", { id: wrap.id, to: inbox.pub, kind: "give" });
     const ids = () => new Set(client.posted.map((p) => p.body.notificationId));
@@ -213,12 +220,12 @@ describe("the server", () => {
     const wrap = await send(inbox.pub);
     const sent = { id: wrap.id, to: inbox.pub, kind: "give" };
     expect(await say(on, "sent", sent)).toEqual([200, 0]);
-    await ask(inbox, {}, NOW - 2, newChatKey().pub);
+    await ask(inbox, {}, newChatKey().pub);
     expect(await say(on, "sent", sent)).toEqual([200, 0]);
-    await ask(inbox, {}, NOW - 1);
+    await ask(inbox);
     expect(await say(on, "sent", { ...sent, id: "ab".repeat(32) })).toEqual([404, 0]);
     expect(await say(serverWith({ now: () => NOW + 4 * 24 * 3600 }, client), "sent", sent)).toEqual([200, 0]);
-    await storeBlobs([relay.url], [await signWatch(inbox.secret, server.pub, undefined, NOW)]);
+    await put(inbox, undefined);
     expect(await say(on, "sent", sent)).toEqual([200, 0]);
     expect(client.posted).toEqual([]);
   });
@@ -233,15 +240,48 @@ describe("the server", () => {
     expect(client.posted).toEqual([]);
   });
 
-  it("asks the page to say it again when the client did not answer or had too many at once, and not for a token it calls gone", async () => {
+  it("answers one and the same for a wrap the relays have: whether nobody watches, the message was read, the client took it, had too many at once or did not answer", async () => {
+    const [unread, read, none] = [newChatKey(), newChatKey(), newChatKey()];
+    const wraps = [await send(unread.pub), await send(read.pub), await send(none.pub)] as const;
+    await ask(unread);
+    await ask(read, { read: [readMark(wraps[1].id)] });
+    const answers = new Set<string>();
+    for (const client of [
+      fakeClient(),
+      fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: [], rateLimitedTokens: tokens })),
+      fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: tokens, rateLimitedTokens: [] })),
+      { fetch: (async () => new Response("", { status: 503 })) as unknown as typeof fetch },
+    ]) {
+      const { handle } = serverWith({ fetch: client.fetch });
+      for (const [n, key] of [unread, read, none].entries()) {
+        for (let time = 0; time < 2; time++) {
+          const answer = await handle(post("sent", { id: wraps[n]!.id, to: key.pub, kind: "give" }));
+          answers.add(`${answer.status} ${await answer.text()}`);
+        }
+      }
+    }
+    expect([...answers]).toEqual(['200 {"ok":true}']);
+  });
+
+  it("running on, it posts a notification the client took once and no more that day, and one the client had no room for again", async () => {
+    let clock = NOW;
+    let room = false;
+    const client = fakeClient((tokens) => ({ successfulTokens: room ? tokens : [], invalidTokens: [], rateLimitedTokens: room ? [] : tokens }));
+    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => undefined, fetch: client.fetch, now: () => clock });
     const inbox = newChatKey();
     await ask(inbox);
-    const wrap = await send(inbox.pub);
-    const status = async (client: { fetch: typeof fetch }) => (await say(serverWith({ fetch: client.fetch }), "sent", { id: wrap.id, to: inbox.pub, kind: "give" }))[0];
-    expect(await status({ fetch: (async () => new Response("", { status: 503 })) as unknown as typeof fetch })).toBe(502);
-    expect(await status(fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: [], rateLimitedTokens: tokens })))).toBe(502);
-    expect(await status(fakeClient((tokens) => ({ successfulTokens: [], invalidTokens: tokens, rateLimitedTokens: [] })))).toBe(200);
-    expect(await status(fakeClient())).toBe(200);
+    const on = { handle, client };
+    const body = { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" };
+    expect(await say(on, "sent", body)).toEqual([200, 1]);
+    room = true;
+    expect(await say(on, "sent", body)).toEqual([200, 1]);
+    for (let time = 0; time < 5; time++) expect(await say(on, "sent", body)).toEqual([200, 0]);
+    // Once something was read, the next one is another notification; a day later the client has forgotten the first.
+    const watch = await ask(inbox, { read: ["ab".repeat(8)] });
+    expect(await say(on, "sent", body)).toEqual([200, 1]);
+    expect(client.posted.at(-1)!.body.notificationId).toBe(`ahand-${await bellOf(watch, server.secret, inbox.pub)}`);
+    clock += 24 * 3600 + 1;
+    expect(await say(on, "sent", body)).toEqual([200, 1]);
   });
 
   it("with two dead relays beside a live one a call ends when their time is up; with none alive it is said again", async () => {
@@ -268,7 +308,7 @@ describe("the server", () => {
     const dataHash = `0x${"cd".repeat(32)}` as Hex;
     const tx = `0x${"ef".repeat(32)}`;
     const give = { chainId: 84532, core: CORE.toLowerCase(), handId: "12", signer, dataHash };
-    await ask(chat, { role: "giver", to: [place("tok-g", { lang: "ru" })], thanks: give }, NOW - 1);
+    await ask(chat, { role: "giver", to: [place("tok-g", { lang: "ru" })], thanks: give });
     await ask(other, { role: "giver", to: [place("tok-o")], thanks: { ...give, signer: "0x2222222222222222222222222222222222222222" } });
     expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 0]);
     thanks.thanks.push({ chainId: 84532, core: CORE, handId: 12n, signer, dataHash: `0x${"CD".repeat(32)}` });
@@ -291,7 +331,7 @@ describe("the server", () => {
     const said = (await answer.json()) as { key: string };
     expect([answer.status, said.key, answer.headers.get("cache-control")]).toEqual([200, server.pub, "no-store"]);
     const inbox = newChatKey();
-    expect(openWatch(await signWatch(inbox.secret, said.key, { v: 1, role: "raiser", to: [place("t")], read: [] }, NOW), server.secret, inbox.pub)).toBeDefined();
+    expect(openWatch(await signWatch(inbox.secret, said.key, { v: 1, role: "raiser", to: [place("t")], read: [] }, { now: NOW }), server.secret, inbox.pub)).toBeDefined();
     const { handle } = serverWith({ key: undefined });
     expect((await handle(ready)).status).toBe(503);
     expect((await handle(post("sent", { id: "ab".repeat(32), to: inbox.pub, kind: "give" }))).status).toBe(503);

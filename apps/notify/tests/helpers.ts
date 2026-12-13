@@ -38,7 +38,10 @@ export async function spawnRelay(port = freePort()): Promise<RelayProcess> {
     if (done) throw new Error(`relay exited: ${out}`);
     out += new TextDecoder().decode(value);
   }
-  reader.releaseLock();
+  // Read on to the end: a relay whose output nobody takes stands still once the pipe is full.
+  void (async () => {
+    while (!(await reader.read()).done);
+  })();
   return {
     url: `ws://127.0.0.1:${port}`,
     async stop() {
