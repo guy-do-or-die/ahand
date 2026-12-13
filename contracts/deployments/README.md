@@ -44,7 +44,7 @@ Check a file against its chain: `bash script/check-deployment.sh <file> <rpc-url
 
 `script/DeploySignals.s.sol` (run by `script/deploy-signals.sh`) deploys AHandSignalsMeta and then
 AHandSignals beside the Core recorded for the chain, and writes this file. AHandSignals is not
-finished: it is deployed on a test network only, and each later build sits at another address.
+finished and is not deployed over this Core on any chain yet; each build sits at another address.
 
 | Field | What it holds |
 |---|---|
@@ -68,5 +68,5 @@ chain says otherwise today.
 The owner also lists the donees (`addDonee`), and Signals checks next to nothing: it refuses
 only the addresses a payment can never reach. A donee that can hand a donation back makes 👍
 cheap or free, so the owner lists only plain accounts of known recipients, or a recipient's own
-wallet that many people have confirmed, and never a Uniswap pool or the PoolManager, a router,
-Core or the measure ([limits](../../docs/limits.md#23-the-donees-are-the-owners-word)).
+wallet that many people have confirmed, never a Uniswap pool, the PoolManager or a router, nor
+Core or the measure, where a payment reaches nobody ([limits](../../docs/limits.md#23-the-donees-are-the-owners-word)).
