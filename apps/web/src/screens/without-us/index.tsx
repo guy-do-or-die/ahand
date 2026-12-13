@@ -285,6 +285,7 @@ export default function WithoutUsScreen() {
               ["token (address)", t("without-us.explorer.token")],
               ["payee (address)", t("without-us.explorer.payee")],
               ["to (address)", t("without-us.explorer.to")],
+              ["amount (uint256)", t("without-us.explorer.amount")],
             ]}
           />
           <Form

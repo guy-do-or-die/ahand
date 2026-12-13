@@ -38,6 +38,7 @@ const en = {
   "without-us.explorer.token": "the token it waits in",
   "without-us.explorer.payee": "the address it waits for",
   "without-us.explorer.to": "where it goes: the payee itself",
+  "without-us.explorer.amount": "how much, in the token's smallest units. A number above what waits takes all of it",
   "without-us.explorer.shakes": "the route, one entry per pass",
   "without-us.explorer.give": "the helper's answer",
   "without-us.explorer.dataHash": "0x000…000 for nothing",

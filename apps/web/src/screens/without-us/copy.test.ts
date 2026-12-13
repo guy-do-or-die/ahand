@@ -1,7 +1,21 @@
+import { CORE_ABI } from "@ahand/sdk";
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import en from "./en";
 import ru from "./ru";
+
+describe("without-us: the explorer's forms are Core's own", () => {
+  const source = readFileSync(join(import.meta.dir, "index.tsx"), "utf8");
+
+  test.each(["refund", "withdraw", "thank"])("%s is shown with every field the contract asks for, in its order", (name) => {
+    const form = source.split("<Form").find((part) => part.includes(`fn="${name}"`))!;
+    const shown = [...form.slice(0, form.indexOf("/>")).matchAll(/\["(\w+ \([^)]+\))"/g)].map((field) => field[1]!);
+    const asked = CORE_ABI.filter((entry) => entry.type === "function").find((entry) => entry.name === name)!.inputs;
+    expect(shown).toEqual(asked.map((input) => `${input.name} (${input.type})`));
+  });
+});
 
 describe("without-us: the explorer's lines read whole in both languages", () => {
   test("the refund line is one sentence a person can read", () => {
