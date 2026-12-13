@@ -246,7 +246,7 @@ export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
     const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
       // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
       if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
-      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.receipt ? { receipt: envelope.receipt } : {}) }, true).then((first) => {
+      void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.signedReply ? { signedReply: envelope.signedReply } : {}) }, true).then((first) => {
         // The raiser's own word, read: what comes next may ring again (notify.ts).
         if (first) void watchKey("giver", chatKey, { read: meta.wrap });
       });

@@ -36,7 +36,7 @@ import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, 
  */
 
 /** What a send does, kept with its intent so a reload knows which effect to look for. */
-export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "down" | "transfer";
+export type SendAction = "raise" | "approve" | "fund" | "extend" | "withdraw" | "refund" | "thank" | "setup" | "tip" | "mint" | "down" | "transfer";
 
 /**
  * What a send's effect carries beyond its action and place (a withdraw's destination and amount),

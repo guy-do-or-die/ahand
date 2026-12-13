@@ -6,10 +6,10 @@ import type { Probe } from "../../chain/finality";
 import { probeOf } from "../../wallet/effects";
 
 /**
- * The objection's arithmetic and calls (AHandSignals `downAsker`, `downGiver`), without React.
- * The price is 1 % of a base, rounded down: the reward a helper's receipt names, or the Hand's
- * whole reward for an asker. A helper's objection takes no more than the room left on the Hand,
- * 1 % of its reward less what the objections against its raiser took. What is taken is also the
+ * The Down's arithmetic and calls (AHandSignals `downRaiser`, `downGiver`), without React.
+ * The price is 1 % of a base, rounded down: the reward a giver's signed reply names, or the Hand's
+ * whole reward for an asker. A giver's Down takes no more than the room left on the Hand,
+ * 1 % of its reward less what the Downs on its raiser took. What is taken is also the
  * weight, in millionths of a whole token: one unit for one in a measure of six decimals.
  */
 export const SIGNALS_ABI = aHandSignalsAbi;
@@ -18,18 +18,18 @@ const PERCENT = 100n;
 export const SIGNAL_UP = 5n;
 export const SIGNAL_DOWN = 6n;
 
-export type Side = "asker" | "giver";
+export type Role = "raiser" | "giver";
 
-/** What a helper's objection would take: its price, or the room left when that is less; zero when none is left. */
-export function helperTakes(receiptReward: bigint, handReward: bigint, takenAgainstRaiser: bigint): { price: bigint; takes: bigint; room: bigint } {
-  const price = receiptReward / PERCENT;
+/** What a giver's Down would take: its price, or the room left when that is less; zero when none is left. */
+export function onRaiserTakes(replyReward: bigint, handReward: bigint, takenAgainstRaiser: bigint): { price: bigint; takes: bigint; room: bigint } {
+  const price = replyReward / PERCENT;
   const room = handReward / PERCENT - takenAgainstRaiser;
   const left = room > 0n ? room : 0n;
   return { price, takes: price < left ? price : left, room: left };
 }
 
-/** What an asker's objection takes: 1 % of the Hand's whole reward. */
-export function askerTakes(handReward: bigint): bigint {
+/** What an asker's Down takes: 1 % of the Hand's whole reward. */
+export function onGiverTakes(handReward: bigint): bigint {
   return handReward / PERCENT;
 }
 
@@ -60,31 +60,31 @@ export function rootListOf(dataHash: Hex, ofHand: MatchedData): { names: Hex[]; 
   return { names: sorted.map((entry) => entry.name), values: sorted.map((entry) => entry.value) };
 }
 
-/** What an objection's words commit to: their text, trimmed, hashed; zero when there are none. */
+/** What a Down's words commit to: their text, trimmed, hashed; zero when there are none. */
 export function textHashOf(text: string): Hex {
   const trimmed = text.normalize("NFC").replace(/\r\n?/g, "\n").trim();
   return trimmed ? keccak256(stringToBytes(trimmed)) : `0x${"00".repeat(32)}`;
 }
 
-export function downAskerCall(signals: Address, handId: bigint, receipt: { reward: bigint; sig: Hex; names: Hex[]; values: Hex[] }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
-  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downAsker", args: [handId, receipt, byCounted, doneeId, textHash] }) };
+export function downRaiserCall(signals: Address, handId: bigint, signedReply: { reward: bigint; sig: Hex; names: Hex[]; values: Hex[] }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
+  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, signedReply, byCounted, doneeId, textHash] }) };
 }
 
 export function downGiverCall(signals: Address, handId: bigint, give: { signer: Address; payee: Address; claimBps: number; routeHash: Hex; dataHash: Hex }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
   return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downGiver", args: [handId, give, byCounted, doneeId, textHash] }) };
 }
 
-/** A `Down` by this account for this Hand: the objection itself, looked for when the wallet's answer was lost. */
-export function objectedProbe(signals: Address, handId: bigint): Probe {
+/** A `Down` by this account for this Hand: the 👎 itself, looked for when the wallet's answer was lost. */
+export function downProbe(signals: Address, handId: bigint): Probe {
   return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "Down" }) as AbiEvent, (from) => ({ handId, from }));
 }
 
-export interface ObjectionReads {
-  /** What the objections against the raiser took, and whether the one against the giver was made. */
+export interface DownReads {
+  /** What the Downs on the raiser took, and whether the one on the giver was put. */
   againstRaiser: bigint;
   againstGiver: boolean;
-  /** Whether this account objected against the raiser already. */
-  objectedBy: boolean;
+  /** Whether this account put a 👎 on the raiser already. */
+  raiserDownedBy: boolean;
   /** The account's counted sum, in millionths of a whole token. */
   counted: bigint;
   /** The listed donees, by number, with their accounts. */
@@ -92,12 +92,12 @@ export interface ObjectionReads {
 }
 
 /** Everything the screen reads of Signals for one Hand and one account. */
-export async function readObjection(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined): Promise<ObjectionReads> {
-  const [said, count, counted, objectedBy] = await Promise.all([
-    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "said", args: [handId] }),
+export async function readDownState(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined): Promise<DownReads> {
+  const [said, count, counted, raiserDownedBy] = await Promise.all([
+    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downs", args: [handId] }),
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "doneesCount" }),
     account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "counted", args: [account] }) : Promise.resolve(0n),
-    account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "objectedBy", args: [handId, account] }) : Promise.resolve(false),
+    account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiserDownedBy", args: [handId, account] }) : Promise.resolve(false),
   ]);
   const ids = Array.from({ length: Number(count) }, (_, index) => BigInt(index + 1));
   const rows = await Promise.all(ids.map((id) => client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "donees", args: [id] })));
@@ -106,5 +106,5 @@ export async function readObjection(client: PublicClient, signals: Address, hand
     return listed ? [{ id: ids[index]!, account }] : [];
   });
   const [againstRaiser, againstGiver] = said as readonly [bigint, boolean];
-  return { againstRaiser, againstGiver, objectedBy: objectedBy as boolean, counted: counted as bigint, donees };
+  return { againstRaiser, againstGiver, raiserDownedBy: raiserDownedBy as boolean, counted: counted as bigint, donees };
 }

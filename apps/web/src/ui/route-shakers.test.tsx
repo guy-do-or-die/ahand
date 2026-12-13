@@ -93,7 +93,7 @@ describe("the receiver's card as the route", () => {
     const none = draw(false, card(route(0), { claimBps: 10_000 }));
     expect(none.match(/class="ah-route__row"/g)?.length).toBe(2);
     expect(none).toContain('data-plate="reward"');
-    expect(text(none)).toMatch(/It reached you straight from the asker \$40 If you help and they thank you/);
+    expect(text(none)).toMatch(/It reached you straight from the raiser \$40 If you help and they thank you/);
     expect(text(none)).not.toContain("kept");
   });
 
@@ -131,7 +131,7 @@ describe("the receiver's card as the route", () => {
     const markup = draw(false, card(route(2, true)));
     expect(markup.match(/data-flag="raiser"/g)?.length).toBe(1);
     expect(markup).toMatch(/data-role="shaker" data-flag="raiser"/);
-    expect(text(markup)).toContain("A pass here named the asker's own address");
+    expect(text(markup)).toContain("A pass here named the raiser's own address");
     expect(draw(false, card(route(2)))).not.toContain("data-flag");
   });
 
@@ -254,7 +254,7 @@ describe("each fact of a Hand stands once on its card", () => {
     expect(whole.match(/20 Dec/g)?.length).toBe(1);
     // The last row, what happens if nobody is thanked, is the lens's (docs/phone.md).
     expect(whole).not.toContain("If nobody is thanked by");
-    expect(text(draw(true, <HandCard {...base} state="open" claimBps={10_000} />))).toContain("If nobody is thanked by then anyone can send the whole reward back to the asker");
+    expect(text(draw(true, <HandCard {...base} state="open" claimBps={10_000} />))).toContain("If nobody is thanked by then anyone can send the whole reward back to the raiser");
     // A share was kept: both amounts stand, each with whose it is.
     const kept = text(draw(false, <HandCard {...base} state="open" claimBps={9_000} route={{ hands: route(1) }} />));
     expect(kept).toContain("Reward $40 · open until 20 Dec");

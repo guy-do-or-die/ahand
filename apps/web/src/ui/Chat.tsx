@@ -37,7 +37,7 @@ export interface ChatLine {
  * quiet and short; pressing it shows the exact moment with its zone, and pressing again puts the
  * short one back. A day's date stands once, over that day's first message.
  *
- * `their` names the other person ("The asker", "The helper") and `peer` is what `data-from` says
+ * `their` names the other person ("The raiser", "The helper") and `peer` is what `data-from` says
  * for their messages, so a test tells the sides apart; the reader's own carry `data-from="you"`.
  */
 export function Chat({ lines, label, their, peer, testId, replies }: { lines: readonly ChatLine[]; label: string; their: string; peer: string; testId?: string; replies?: number }) {

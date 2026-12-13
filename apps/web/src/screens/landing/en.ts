@@ -70,7 +70,7 @@ const en = {
   "landing.shake.more": "Send the link to someone who might know. No account required.",
   "landing.give.when": "You can help",
   "landing.give.say": "Help, and wait for thanks",
-  "landing.give.more": "Only the asker reads your answer. The asker decides whether to thank.",
+  "landing.give.more": "Only the raiser reads your answer. The raiser decides whether to thank.",
   "landing.thank.when": "Someone helped you",
   "landing.thank.say": "Thank, and everyone is paid",
   "landing.thank.more": "Your thanks pays everyone on the way at once. Without it the reward comes back.",

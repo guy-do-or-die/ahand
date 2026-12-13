@@ -34,8 +34,8 @@ const ru: Record<keyof typeof en, string> = {
   "print.receipt.unknown": "Эта рука в сети, которую этот сайт не читает. Ничего не открыто.",
   "print.header": "Квитанция · рука №{id}",
   "print.closed.thanked": "Спасибо сказано {date}, блок {block}",
-  "print.closed.refunded": "Награда вернулась автору {date}, блок {block}",
-  "print.raiser": "Автор: {who}",
+  "print.closed.refunded": "Награда вернулась поднявшему руку {date}, блок {block}",
+  "print.raiser": "Поднял руку: {who}",
   "print.receipt.mark": "aHand · сеть {chain}",
   "print.question.none": "Вопрос есть только в самой ссылке руки. Чтобы он попал на квитанцию, сначала откройте эту ссылку здесь, в этой же вкладке.",
 };

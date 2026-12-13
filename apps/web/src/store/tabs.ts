@@ -11,7 +11,7 @@ export interface TabWord {
   outbox?: string;
   /** The conversation (`HeardRecord.thread`) that gained a message. */
   heard?: string;
-  /** The id of a helper's held record (screens/give/receipt.ts) that was written. */
+  /** The id of a helper's held record (screens/give/signed-reply.ts) that was written. */
   held?: string;
 }
 

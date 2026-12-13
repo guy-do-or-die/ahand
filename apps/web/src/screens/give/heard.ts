@@ -43,7 +43,7 @@ export function useHeardVersion(): number {
 }
 
 const idOf = (thread: string, message: string) => `${thread}:${message}`;
-const lineOf = (record: HeardRecord): HeardLine => ({ id: record.id.slice(record.thread.length + 1), text: record.text, at: record.at, pos: record.pos, ...(record.receipt ? { receipt: record.receipt } : {}) });
+const lineOf = (record: HeardRecord): HeardLine => ({ id: record.id.slice(record.thread.length + 1), text: record.text, at: record.at, pos: record.pos, ...(record.signedReply ? { signedReply: record.signedReply } : {}) });
 
 function take(thread: string, line: HeardLine): void {
   const before = lines.get(thread) ?? [];
@@ -123,7 +123,7 @@ export function useHeardReady(thread: string | undefined): boolean {
 async function write(thread: string, line: HeardLine): Promise<boolean> {
   const id = idOf(thread, line.id);
   if (stored.has(id)) return false;
-  if (await putIfAbsent("heard", { id, thread, text: line.text, at: line.at, pos: line.pos, ...(line.receipt ? { receipt: line.receipt } : {}) })) {
+  if (await putIfAbsent("heard", { id, thread, text: line.text, at: line.at, pos: line.pos, ...(line.signedReply ? { signedReply: line.signedReply } : {}) })) {
     stored.add(id);
     tellTabs({ heard: thread });
     return true;
@@ -139,17 +139,17 @@ async function write(thread: string, line: HeardLine): Promise<boolean> {
 }
 
 /**
- * One message of the other person as it reaches this tab, with the receipt it carried, if any.
- * Known by its id, it changes nothing: a receipt is the message's and is never added later.
+ * One message of the other person as it reaches this tab, with the signed reply it carried, if any.
+ * Known by its id, it changes nothing: a signed reply is the message's and is never added later.
  * New, it takes its place and, with `keep`, is written to the device. Without `keep` it lives in
  * this tab until `keepHeard` (a message whose conversation the device does not hold yet). True when
  * it was written and this device did not have it before.
  */
-export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean; receipt?: HeardLine["receipt"] }, keep: boolean): Promise<boolean> {
+export async function hear(thread: string, message: { id: string; text: string; at: number; live: boolean; signedReply?: HeardLine["signedReply"] }, keep: boolean): Promise<boolean> {
   await loadHeard(thread);
   let line = lines.get(thread)?.find((have) => have.id === message.id);
   if (!line) {
-    line = { id: message.id, text: message.text, at: message.at, pos: placeOf(message, deviceClock()), ...(message.receipt ? { receipt: message.receipt } : {}) };
+    line = { id: message.id, text: message.text, at: message.at, pos: placeOf(message, deviceClock()), ...(message.signedReply ? { signedReply: message.signedReply } : {}) };
     take(thread, line);
     emit();
   }

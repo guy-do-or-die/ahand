@@ -35,8 +35,8 @@ export interface HeardLine {
   at: number;
   /** Where it stands here, milliseconds on this device's clock (`placeOf`). */
   pos: number;
-  /** On the giver's side, the raiser's receipt it carried, as it came (store/db.ts `HeardRecord.receipt`). */
-  receipt?: { sig: `0x${string}`; reward: string };
+  /** On the giver's side, the raiser's signed reply it carried, as it came (store/db.ts `HeardRecord.signedReply`). */
+  signedReply?: { sig: `0x${string}`; reward: string };
 }
 
 /**

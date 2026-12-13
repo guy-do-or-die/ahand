@@ -14,7 +14,7 @@ import { Refund } from "../hand/Refund";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
-import { AskerObjectionRow } from "../object/entry";
+import { AskerDownRow } from "../down/entry";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { AnswerCard } from "./Answer";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -24,7 +24,7 @@ import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
 import { hasBook, replyNamed, type HandSecrets } from "./session";
-import { raiseSettled } from "../give/receipt";
+import { raiseSettled } from "../give/signed-reply";
 import { Section, Title, UnlockBar, useOpensItself } from "./parts";
 
 type Shown =
@@ -62,7 +62,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const read = useHand(core, handId, chainId);
   const now = useNow(chainId);
   const secrets = useSecrets(record, account, read.data?.coreHand.dataHash);
-  // A reply's receipt is signed only once the raise is in the chain's safe block (give/receipt.ts).
+  // A reply is signed only once the raise is in the chain's safe block (give/signed-reply.ts).
   const safe = useRaiseSettled(core, handId, chainId, read.data?.coreHand.dataHash);
   const { reads: answers, settled } = useAnswers(record ? key : undefined, core ? { chainId, core, handId } : undefined, read.data?.state);
   // "Nothing has arrived yet." only after an unlocked read of the inbox; locked, it says locked.
@@ -198,7 +198,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
-        {view ? <AskerObjectionRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}
+        {view ? <AskerDownRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}
         <Row
           href={`/care${handPath({ chainId, handId })}`}
           label={t("my.keepOpen")}

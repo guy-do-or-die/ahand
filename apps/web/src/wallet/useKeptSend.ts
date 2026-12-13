@@ -15,7 +15,7 @@ import { useSend, type UseSend } from "./useSend";
  * nonce and the action's own effect (`probes`), and never sent a second time. /raise keeps its own
  * record (HandRecord), and /thank its inbox record's `thank` field.
  *
- * With no `id` nothing is kept (a tip, an objection, taking money out): a reload forgets the send,
+ * With no `id` nothing is kept (a tip, a 👎, taking money out): a reload forgets the send,
  * and a lost answer is settled the same way for as long as the screen is open.
  */
 

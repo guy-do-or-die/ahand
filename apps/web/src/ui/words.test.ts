@@ -57,8 +57,8 @@ test("the Russian hand card keeps the condition, and the hand is what is open", 
 });
 
 test("the raiser's words, the amount note and the copy buttons are said in both languages", () => {
-  expect(WORDS.en.hand.wordsLabel).toBe("In the asker's words — not checked");
-  expect(WORDS.ru.hand.wordsLabel).toBe("Словами автора — не проверено");
+  expect(WORDS.en.hand.wordsLabel).toBe("In the raiser's words — not checked");
+  expect(WORDS.ru.hand.wordsLabel).toBe("Словами поднявшего руку — не проверено");
   // On the raiser's own screens the same label speaks to the raiser (viewer "raiser").
   expect(WORDS.en.hand.raiser.wordsLabel).toBe("In your own words — nobody checked them");
   expect(WORDS.ru.hand.raiser.wordsLabel).toBe("Вашими словами — их никто не проверял");

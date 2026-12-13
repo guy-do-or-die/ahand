@@ -67,7 +67,7 @@ function placesOf(hands: readonly RouteHand[]): (number | undefined)[] {
  * and, given the signed route, a word beside it turns the row over (ui/Flip.tsx): the raiser's back
  * holds the Hand's terms, a Shake's back its Shake, the giver's back its Give, each checked when
  * it turns. The turning and the addresses are proof: in the calm view the hands are named in words
- * ("the asker", "someone", or a proved name) and do not turn; one whose address is known opens its
+ * ("the raiser", "someone", or a proved name) and do not turn; one whose address is known opens its
  * person instead.
  *
  * A shaker that a later, re-signed route left out stands crossed out at its place, with the share

@@ -176,7 +176,7 @@ export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
 
 /**
  * The address the stand names as Signals when none was deployed beside its Core (an older
- * deployment file): a reply's receipt is signed and checked for this address all the same, and a
+ * deployment file): a raiser's reply is signed and checked for this address all the same, and a
  * raiser's record in Signals reads as unknown. A fresh stand deploys Signals and names it instead.
  */
 export const STAND_SIGNALS = "0x0000000000000000000000000000000051690000";
@@ -559,7 +559,7 @@ async function deploy(slot: number): Promise<{ deployment: DeploymentIn; sha256:
 
 /**
  * DeploySignals.s.sol beside the slot's Core, measured in its test USD, owned by the chain's first
- * account, with one listed donee (the chain's ninth account), so objections can be paid on the
+ * account, with one listed donee (the chain's ninth account), so a 👎 can be paid on the
  * stand. A local chain has no Uniswap: the swap router and pool manager are named by addresses
  * with no code, and only the swap donations fail on a stand.
  */

@@ -32,7 +32,7 @@ const en = {
   "print.receipt.unknown": "This hand is on a network this site doesn't read. Nothing was opened.",
   "print.header": "Receipt · hand #{id}",
   "print.closed.thanked": "Thanked on {date}, block {block}",
-  "print.closed.refunded": "The reward went back to the asker on {date}, block {block}",
+  "print.closed.refunded": "The reward went back to the raiser on {date}, block {block}",
   "print.raiser": "Asked by {who}",
   "print.receipt.mark": "aHand · chain {chain}",
   "print.question.none": "The question travels only inside the hand's link. To print it too, open that link in this tab first.",

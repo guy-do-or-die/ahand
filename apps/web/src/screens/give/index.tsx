@@ -52,7 +52,7 @@ import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, M
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { isListed, useDecimals, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
-import { answerWords, keepHeld, objectionOn, raiserHistory, type Objection } from "./receipt";
+import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
 import { AnswerThread } from "./Thread";
 import { watchKey } from "../../notify";
 import { chainName } from "../../i18n/common/chain";
@@ -246,11 +246,11 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token, ...PAYEE_CONTRACTS };
   const reply = said.reply;
-  const objection = useObjection(opened, inbox, reply);
-  // An answer by a one-time key on a hand that leaves an objection: the key is wiped, so the right is
-  // lost, unless its file is kept ("Keep this answer's key"), which can still sign the objection.
+  const downChance = useDownChance(opened, inbox, reply);
+  // An answer by a one-time key on a hand that leaves a Down: the key is wiped, so the right is
+  // lost, unless its file is kept ("Keep this answer's key"), which can still sign the Down.
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
-  const objectionSaid = objection === "yes" && oneTime ? "oneTime" : objection;
+  const downSaid = downChance === "yes" && oneTime ? "oneTime" : downChance;
   const busy = phase.kind === "busy";
   // An answer is its first line: with none there is nothing to send, as a Hand with no title is not raised.
   const hasWords = wordsOf(text) !== "";
@@ -328,8 +328,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     try {
       const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, undefined, { answerSalt: outcome.answer.salt });
       if (entry.chatKey) {
-        // Who signed the Give, which a receipt must name, and the gist: the device's, beside the outbox entry.
-        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, helper: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
+        // Who signed the Give, which a signed reply must name, and the gist: the device's, beside the outbox entry.
+        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
       }
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
       // Inside a Farcaster client the giver may be told of the raiser's reply and of the thanks for this Give.
@@ -533,16 +533,16 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               </a>
             </div>
           ) : null}
-          {/* Whether this hand leaves the helper an objection, said before a word is written. What the
-              hand itself rules out (no chat, no receipts, a reward outside the measure) and an answer
-              by a one-time key, which is wiped and so could never object, stand in the calm view;
+          {/* Whether this hand leaves the giver a Down, said before a word is written. What the
+              hand itself rules out (no chat, no reply key, a reward outside the measure) and an answer
+              by a one-time key, which is wiped and so could never put a 👎, stand in the calm view;
               what is the network's or the weight's is the lens's. */}
-          <div className="empty:hidden" data-testid={TID.give.objection} data-value={objectionSaid}>
-            {objectionSaid && CALM_OBJECTION.has(objectionSaid) ? (
-              <p className="ah-label m-0">{t(`give.objection.${objectionSaid}`, { symbol: measureSymbol() })}</p>
-            ) : objectionSaid ? (
+          <div className="empty:hidden" data-testid={TID.give.down} data-value={downSaid}>
+            {downSaid && CALM_DOWN.has(downSaid) ? (
+              <p className="ah-label m-0">{t(`give.down.${downSaid}`, { symbol: measureSymbol() })}</p>
+            ) : downSaid ? (
               <Proof>
-                <p className="ah-label m-0">{t(`give.objection.${objectionSaid}`, { symbol: measureSymbol() })}</p>
+                <p className="ah-label m-0">{t(`give.down.${downSaid}`, { symbol: measureSymbol() })}</p>
               </Proof>
             ) : null}
           </div>
@@ -608,20 +608,20 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   );
 }
 
-/** The symbol of the token objections are measured in, as this build names it. */
+/** The symbol of the token Downs are measured in, as this build names it. */
 function measureSymbol(): string {
   const measure = config.signals?.measure;
   return (measure && config.tokens.find((entry) => isAddressEqual(entry.address, measure))?.symbol) || "USDC";
 }
 
 /**
- * Whether this hand leaves the helper an objection (receipt.ts `objectionOn`). The raiser's record
+ * Whether this hand leaves the giver a Down (signed-reply.ts `downChanceOf`). The raiser's record
  * in Signals is read once; until it answers, or where it cannot, it is not a reason.
  */
-/** The reasons a helper reads before writing with no lens: the hand's own, and the one-time key's. */
-const CALM_OBJECTION = new Set(["inbox", "key", "token", "oneTime"]);
+/** The reasons a giver reads before writing with no lens: the hand's own, and the one-time key's. */
+const CALM_DOWN = new Set(["inbox", "key", "token", "oneTime"]);
 
-function useObjection(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined): Objection | undefined {
+function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined): DownChance | undefined {
   const [history, setHistory] = useState<boolean>();
   const signals = config.signals;
   const raiser = opened.hand.raiser;
@@ -633,7 +633,7 @@ function useObjection(opened: OpenedAddress, inbox: Hex | undefined, reply: Addr
       live = false;
     };
   }, [signals?.address, raiser, opened.domain.chainId]);
-  return objectionOn({ signals, inbox, reply, token: opened.hand.token, history });
+  return downChanceOf({ signals, inbox, reply, token: opened.hand.token, history });
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

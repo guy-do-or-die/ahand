@@ -165,6 +165,8 @@ describe("words: two languages, one key set, no banned word", () => {
     expect(bannedIn("raise.x", "Design a signal", "en")).toEqual([]);
     expect(bannedIn("raise.x", "Connect a wallet", "en")).toEqual(["wallet"]);
     expect(bannedIn("raise.x", "your wallet", "en")).toEqual(["wallet"]);
+    // The reply proof has no English name on the human layer: it is the raiser's reply.
+    expect(bannedIn("give.x", "Save the signed reply", "en")).toEqual(["sign"]);
     // The footer's line is gone (2026-11-21), and its "No fee" allowance with it.
     expect(bannedIn("common.footer", "Unaudited · No fee", "en")).toEqual(["fee"]);
     expect(bannedIn("common.footer", "Без комиссии", "ru")).toEqual(["комиссия"]);
