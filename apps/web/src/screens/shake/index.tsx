@@ -274,12 +274,21 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       <Section id="shake-hand" label={t("shake.hand.label")} beside>
         {card}
       </Section>
-      {failure ? (
-        <section data-testid={TID.shake.error} data-value={failure.id}>
-          <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
-        </section>
-      ) : null}
-      <Go>
+      <Go
+        said={
+          failure ? (
+            <div data-testid={TID.shake.error} data-value={failure.id}>
+              <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
+            </div>
+          ) : undefined
+        }
+      >
+        {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. */}
+        {waitingFor ? (
+          <p id="shake-swipe-note" className="ah-label m-0">
+            {waitingFor}
+          </p>
+        ) : null}
         {/* The confirmation of "Pass it on" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
         <ActButton data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
           {t("shake.make")}
@@ -294,11 +303,13 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           {ownWindow(wallet) && typed.asking ? <WindowWhy>{t("shake.name.window")}</WindowWhy> : null}
         </Busy>
       ) : null}
-      <section>
-        <p id="shake-swipe-note" className="ah-label m-0">
-          {waitingFor ?? t("common.tabOnly")}
-        </p>
-      </section>
+      {waitingFor ? null : (
+        <section>
+          <p id="shake-swipe-note" className="ah-label m-0">
+            {t("common.tabOnly")}
+          </p>
+        </section>
+      )}
     </>
   );
 

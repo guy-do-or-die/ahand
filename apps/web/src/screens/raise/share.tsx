@@ -9,6 +9,7 @@ import { TID } from "../../testids";
 import { Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title } from "../../ui";
 import { saved, type Up } from "./flow";
 import { useShort } from "../../short-view";
+import { Go } from "../../ui/Sectioned";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
 
@@ -32,12 +33,14 @@ export interface ShareProps {
   /** For an account that repeats, after a reload: rebuild the link with one confirmation. */
   onShow?: () => void;
   showing?: boolean;
+  /** Why the link did not come after `onShow`, said over its button (ui/Sectioned.tsx `Go`). */
+  why?: ReactNode;
   onAgain: () => void;
   /** The Hand as whoever gets the link will see it in a chat: the message the form showed while it was written. */
   message?: ReactNode;
 }
 
-export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow, showing, onAgain, message }: ShareProps) {
+export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow, showing, why, onAgain, message }: ShareProps) {
   const { raised, written, locked } = up;
   const handId = raised.hand.handId.toString();
   const [ticked, setTicked] = useState(false);
@@ -123,9 +126,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
       ) : onShow ? (
         <div className="flex flex-col items-start gap-3">
           <p className="ah-label m-0">{t("raise.show.why")}</p>
-          <QuietButton data-testid={`${TID.raise.copy}-show`} disabled={showing} onClick={onShow}>
-            {t("raise.show")}
-          </QuietButton>
+          <Go pinned={false} said={why}>
+            <QuietButton className="self-start" data-testid={`${TID.raise.copy}-show`} disabled={showing} onClick={onShow}>
+              {t("raise.show")}
+            </QuietButton>
+          </Go>
         </div>
       ) : null}
 

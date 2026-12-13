@@ -80,7 +80,8 @@ type Phase =
   | { kind: "looking" }
   | { kind: "compose" }
   | { kind: "working"; step: Step | "connect"; of: number }
-  | { kind: "pending"; record: RaiseRecord; unknown?: boolean }
+  /** `said`: what the wallet answered when its answer was lost, for the lens. */
+  | { kind: "pending"; record: RaiseRecord; unknown?: boolean; said?: string }
   /** `back`: shown again on its history entry (Back from print or a reminder): the transaction is long done, so nothing is followed. */
   | { kind: "up"; up: Up; back?: boolean };
 
@@ -229,12 +230,12 @@ export default function RaiseScreen() {
    * and its own `Raised` log, or by asking the connected account for the batch that carries it.
    * Nothing is sent. One look at a time; `unknown` says the wallet's answer was lost.
    */
-  const settle = async (record: RaiseRecord, unknown: boolean, account: Address | undefined = wallet.address) => {
+  const settle = async (record: RaiseRecord, unknown: boolean, account: Address | undefined = wallet.address, said?: string) => {
     if (looking.current) return;
     looking.current = true;
     lookedWith.current = account;
     setProblem(undefined);
-    setPhase({ kind: "pending", record, unknown });
+    setPhase({ kind: "pending", record, unknown, ...(said ? { said } : {}) });
     try {
       const outcome = await resumeRaise(record, ctx, (intent, options) => tx.resume(intent, options), account);
       looking.current = false;
@@ -256,7 +257,7 @@ export default function RaiseScreen() {
       const record = outcome.record;
       // Still on its way, or not known: hold the swipe and keep checking, never send again.
       setPhase((before) => (before.kind === "pending" && before.record.intent === record.intent ? before : { kind: "pending", record, unknown: outcome.problem.id === "raise.error.unknown" }));
-      if (outcome.problem.id === "raise.error.unknown") void settle(record, true);
+      if (outcome.problem.id === "raise.error.unknown") void settle(record, true, wallet.address, outcome.problem.code);
       return;
     }
     setPhase((before) => (before.kind === "pending" && outcome.problem.pending ? before : { kind: "compose" }));
@@ -331,7 +332,7 @@ export default function RaiseScreen() {
   // A batch is found through the account that sent it: once one is connected, look again.
   useEffect(() => {
     if (phase.kind !== "pending" || !problem?.connect || !wallet.address || lookedWith.current === wallet.address) return;
-    void settle(phase.record, phase.unknown === true, wallet.address);
+    void settle(phase.record, phase.unknown === true, wallet.address, phase.said);
     // `settle` is a new closure every render; it runs once per account connected while pending.
   }, [wallet.address, phase, problem]);
 
@@ -441,7 +442,7 @@ export default function RaiseScreen() {
           chainId={config.chain.id}
           {...(tx.state.hash ? { txHash: tx.state.hash } : phase.up.record.txHash ? { txHash: phase.up.record.txHash } : {})}
           {...(tx.state.result?.ok ? { blockNumber: tx.state.result.receipt.blockNumber } : {})}
-          {...(!phase.up.written && !phase.up.locked ? { onShow: () => void showLink(phase.up), showing } : {})}
+          {...(!phase.up.written && !phase.up.locked ? { onShow: () => void showLink(phase.up), showing, ...(problem ? { why: <Band problem={problem} sentence={sentence(problem)} /> } : {}) } : {})}
           onAgain={() => {
             // A new entry for the new raise: Back from it returns to this hand, not to nothing.
             navigate("/raise");
@@ -462,14 +463,14 @@ export default function RaiseScreen() {
             />
           }
         />
-        {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
+        {problem && (phase.up.written || phase.up.locked) ? <Band problem={problem} sentence={sentence(problem)} /> : null}
         {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}
       </Frame>
     );
   }
 
   if (phase.kind === "pending") {
-    const { record, unknown } = phase;
+    const { record, unknown, said } = phase;
     return (
       <Frame>
         <section
@@ -484,6 +485,11 @@ export default function RaiseScreen() {
           {unknown ? (
             <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug" role="status" data-testid={TID.raise.unknown}>
               {t("raise.error.unknown")}
+              {said ? (
+                <Proof>
+                  <span className="ah-meta ah-meta--exact block">{said}</span>
+                </Proof>
+              ) : null}
             </p>
           ) : null}
           <div data-testid={TID.raise.txRail} data-value={reached} data-offline={unreachable ? "true" : "false"}>
@@ -550,6 +556,18 @@ export default function RaiseScreen() {
   // The link's preview writes the expiry's day in UTC; where the reader's day is another, the
   // date's own section says which day the preview will show. A hidden Hand's preview has no date.
   const previewDay = PREVIEWS && mode !== "hidden" && expiry !== undefined ? previewDayApart(expiry, lang) : undefined;
+
+  // Why it did not go, or cannot: one reason at a time, over the action (ui/Sectioned.tsx `Go`).
+  const why = problem ? (
+    <>
+      <Band problem={problem} sentence={sentence(problem)} />
+      {problem.id === "raise.error.short" || problem.id === "raise.error.shortUsdc" || problem.id === "common.error.shortEth" ? <Faucets /> : null}
+    </>
+  ) : failed ? (
+    <ErrorBand what={t("raise.error.facts")} />
+  ) : priced.status === "refused" && !working ? (
+    <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} />
+  ) : undefined;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the
   // example, then the swipe with what it is doing above it and what it will cost under it.
@@ -619,13 +637,7 @@ export default function RaiseScreen() {
           ) : null}
         </Busy>
       ) : null}
-      <section className="ah-sided__state flex flex-col gap-4 empty:hidden">
-        {problem ? <Band problem={problem} sentence={sentence(problem)} /> : null}
-        {problem?.id === "raise.error.short" || problem?.id === "raise.error.shortUsdc" || problem?.id === "common.error.shortEth" ? <Faucets /> : null}
-        {failed ? <ErrorBand what={t("raise.error.facts")} /> : null}
-        {priced.status === "refused" && !working ? <ErrorBand what={t(`core.${priced.refusal.name}`)} code={priced.refusal.name} /> : null}
-      </section>
-      <Go>
+      <Go said={why}>
         {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. */}
         {waitingFor ? (
           <p id="raise-swipe-note" className="ah-label m-0">

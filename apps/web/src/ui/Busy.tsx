@@ -72,7 +72,7 @@ export function Busy({ label, testId, children }: { label: string; testId?: stri
 
 /**
  * What an action shows of itself (its steps, its line): over the page while the action pressed
- * here is under way (`busy`), and in the page, where the screen put it, once it has ended or when
+ * here is under way (`busy`), and in the page, where the screen put it, once it has gone through or when
  * it is only followed (a send from before a reload). One piece of markup for both, so what the
  * layer showed is what stays on the page afterwards.
  */

@@ -316,9 +316,68 @@ export function Section({
   );
 }
 
-/** The screen's one action: within reach under the sections on a phone, at the side's foot beside them. */
-export function Go({ children }: { children: ReactNode }) {
-  return <div className="ah-go">{children}</div>;
+/**
+ * The screen's one action: within reach under the sections on a phone, at the side's foot beside
+ * them. `pinned={false}`: the action stands in the page (a screen with no sections, or with more
+ * than one action).
+ *
+ * `said`: why the last press came to nothing (an `ErrorBand`, or the line that it is still being
+ * found out). It stands over the button, where the person who pressed is looking, at any width
+ * and wherever the page is scrolled to, and nowhere else on the page; the screen drops it on the
+ * next press. Pinned, it is in view as the button is. In the page it is brought into view with its
+ * button, but only for someone who has pressed: an answer to a send from before a reload never
+ * moves the page. The band announces itself (`role="alert"`) and takes no focus: a button that was
+ * off while it worked and so lost the focus has it back, so the next press is where the last was.
+ */
+export function Go({ said, pinned = true, children }: { said?: ReactNode; pinned?: boolean; children?: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef<HTMLElement | undefined>(undefined);
+  const press = (event: { target: EventTarget }) => {
+    pressed.current = (event.target instanceof Element && event.target.closest<HTMLElement>("button")) || undefined;
+  };
+  const says = said !== undefined && said !== null && said !== false;
+  useEffect(() => {
+    const button = pressed.current;
+    if (!says || !button) return;
+    pressed.current = undefined;
+    if (!pinned) box.current?.scrollIntoView({ block: "nearest" });
+    return giveBack(button);
+  }, [says, pinned]);
+  useRoom(box, pinned);
+  return (
+    <div ref={box} className={pinned ? "ah-go" : "ah-go-here"} onPointerDownCapture={press} onKeyDownCapture={press}>
+      {says ? <div className="ah-go__said">{said}</div> : null}
+      {children}
+    </div>
+  );
+}
+
+/** Puts the focus back on a button once it can be pressed again, unless it has gone elsewhere meanwhile. */
+function giveBack(button: HTMLElement): () => void {
+  const watch = new MutationObserver(() => {
+    if (button.matches(":disabled")) return;
+    watch.disconnect();
+    if (document.activeElement === document.body) button.focus({ preventScroll: true });
+  });
+  if (!button.matches(":disabled")) {
+    if (document.activeElement === document.body) button.focus({ preventScroll: true });
+  } else watch.observe(button, { attributes: true, attributeFilter: ["disabled"] });
+  return () => watch.disconnect();
+}
+
+/** Keeps the page's foot clear of the pinned action, as tall as it is now: a field brought into view never stops under it (`--go-h`, design/sections.css). */
+function useRoom(box: { current: HTMLElement | null }, on: boolean): void {
+  useEffect(() => {
+    const element = box.current;
+    if (!on || !element || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const watch = new ResizeObserver(() => root.style.setProperty("--go-h", `${element.offsetHeight + 16}px`));
+    watch.observe(element);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--go-h");
+    };
+  }, [box, on]);
 }
 
 /** Marks a box that does not show its end (`data-clipped`, design/sections.css) and lets the keyboard scroll it. */

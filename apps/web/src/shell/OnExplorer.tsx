@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { config, explorerUrl, TESTNET } from "../config";
 import { t } from "../i18n";
 import { chainName } from "../i18n/common/chain";
@@ -38,14 +40,17 @@ export function Faucets({ className }: { className?: string }) {
     <p className={`ah-label m-0 ${className ?? ""}`} data-testid={TID.shell.faucets}>
       {t("common.faucets", { network: chainName(config.chain) })}{" "}
       {faucets.map((faucet, i) => (
-        <span key={faucet.url} className="whitespace-nowrap">
+        <Fragment key={faucet.url}>
+          {/* The space before a faucet is where a narrow line breaks: a faucet's own words stay together. */}
           {i > 0 ? " · " : ""}
-          {faucet.asset}{" "}
-          <a href={faucet.url} target="_blank" rel="noopener noreferrer" className="underline">
-            {new URL(faucet.url).host}
-          </a>{" "}
-          ↗
-        </span>
+          <span className="whitespace-nowrap">
+            {faucet.asset}{" "}
+            <a href={faucet.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {new URL(faucet.url).host}
+            </a>{" "}
+            ↗
+          </span>
+        </Fragment>
       ))}
     </p>
   );

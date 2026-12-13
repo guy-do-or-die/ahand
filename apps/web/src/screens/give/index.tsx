@@ -440,6 +440,30 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const payeeWaiting = payeeChoice ? undefined : payeeWords.pick;
   const waitingFor = !hasWords ? t("give.swipe.needWords") : payeeWaiting;
 
+  // Why the answer did not go, over the action (ui/Sectioned.tsx `Go`).
+  const why =
+    phase.kind === "failed" ? (
+      <Failure outcome={phase.outcome} />
+    ) : phase.kind === "wrong-network" ? (
+      <div data-testid={TID.give.wrongNetwork} data-value={String(config.chain.id)}>
+        <ErrorBand what={t("common.error.wrongNetwork", { network: chainName(config.chain) })} kept={t("give.error.kept")} />
+      </div>
+    ) : phase.kind === "no-forwarder" ? (
+      <div className="ah-note flex flex-col gap-3" data-testid={TID.give.noForwarder} role="status">
+        <p className="m-0">{t("give.noForwarder")}</p>
+        <QuietButton
+          compact
+          className="self-start"
+          onClick={() => {
+            setPicker((before) => ({ key: before.key + 1, initial: wallet.address ?? "", hideAccount: true }));
+            setPhase({ kind: "idle" });
+          }}
+        >
+          {t("give.noForwarder.go")}
+        </QuietButton>
+      </div>
+    ) : undefined;
+
   // What stands beside the sections from 1100 px and follows them on a narrower screen: the Hand
   // being answered, then the swipe with what it is doing above it and why it is off under it.
   const side = (
@@ -447,21 +471,13 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       <Section id="give-hand" label={t("give.hand.label")} beside>
         {handCard}
       </Section>
-      <section className="flex flex-col gap-4">
-        {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}
-        {busy ? (
-          <Busy label={t("give.working")} testId={TID.give.busy}>
-            <Progress step={phase.step} asking={ownWindow(wallet) && typed.asking} />
-          </Busy>
-        ) : null}
-        {phase.kind === "failed" ? <Failure outcome={phase.outcome} /> : null}
-        {phase.kind === "wrong-network" ? (
-          <div data-testid={TID.give.wrongNetwork} data-value={String(config.chain.id)}>
-            <ErrorBand what={t("common.error.wrongNetwork", { network: chainName(config.chain) })} kept={t("give.error.kept")} />
-          </div>
-        ) : null}
-      </section>
-      <Go>
+      {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}
+      {busy ? (
+        <Busy label={t("give.working")} testId={TID.give.busy}>
+          <Progress step={phase.step} asking={ownWindow(wallet) && typed.asking} />
+        </Busy>
+      ) : null}
+      <Go said={why}>
         {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. A ready action needs no words. */}
         {waitingFor ? (
           <p id="give-swipe-note" className="ah-label m-0">
@@ -570,21 +586,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               onChange={(picked) => setPayeeChoice(typeof picked === "object" ? picked : undefined)}
             />
           </div>
-          {phase.kind === "no-forwarder" ? (
-            <div className="ah-note flex flex-col gap-3" data-testid={TID.give.noForwarder} role="status">
-              <p className="m-0">{t("give.noForwarder")}</p>
-              <QuietButton
-                compact
-                className="self-start"
-                onClick={() => {
-                  setPicker((before) => ({ key: before.key + 1, initial: wallet.address ?? "", hideAccount: true }));
-                  setPhase({ kind: "idle" });
-                }}
-              >
-                {t("give.noForwarder.go")}
-              </QuietButton>
-            </div>
-          ) : null}
           {/* What the answer says, field by field: exact data, so the lens's, one press away at
               the end of this section. The calm view has said the two things a person agrees to
               already: what they stand to get, under their words, and where it lands, above. */}
