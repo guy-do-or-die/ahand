@@ -463,7 +463,7 @@ test("/core derives the Core in use, lists the twelve limits, and labels the ser
   await expect(page.getByTestId("core-limit-here")).toHaveText(/With this site's default of 250 thousand gas per payout: 55 paid passes at worst\./i);
   await expect(page.getByTestId("core-command")).toContainText("cast\" keccak");
   await expect(page.getByTestId("core-unaudited")).toHaveText(
-    "Unaudited: AI reviews and scans found defects fixed in the app and periphery. Core itself has no professional audit.",
+    "Unaudited: no professional audit has been done. AI reviews found a defect in Core: waiting money could not be taken out in parts. It was fixed before this contract was put on the network.",
   );
   // A built stand serves /build.json and the page shows its hash; a dev stand serves none and says so.
   const served = await request.get("/build.json");
