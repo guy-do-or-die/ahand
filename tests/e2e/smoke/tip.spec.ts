@@ -51,7 +51,9 @@ async function predicted(page: Page) {
 async function tipAndWait(page: Page): Promise<void> {
   await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
   await page.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
-  await expect(page.getByTestId("thank-tip-done")).toBeVisible({ timeout: 45_000 });
+  // Said where the action stood: the person who pressed it reads it without moving the page.
+  await expect(page.getByTestId("thank-tip-done")).toBeInViewport({ ratio: 1, timeout: 45_000 });
+  if (process.env.TIP_SHOT) await page.screenshot({ path: process.env.TIP_SHOT });
 }
 
 test("anyone tips an answer and its route: split as a thank splits the reward, from the tipper's own money, and the Hand is untouched", async ({ page }) => {

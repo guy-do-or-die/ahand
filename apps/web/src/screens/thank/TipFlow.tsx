@@ -6,7 +6,7 @@ import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from
 import { config, PAYEE_CONTRACTS } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, WindowWhy, type MoneyReading, ActButton } from "../../ui";
+import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, useLens, WindowWhy, type MoneyReading, ActButton } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
@@ -49,6 +49,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
   const amount = reading.status === "ok" && reading.amount > 0n ? reading.amount : undefined;
   const [asking, setAsking] = useState(false);
+  const lens = useLens();
   const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
   const thankedThis = useThankedThis(state, core, hand.handId, checked.giveHash);
 
@@ -160,12 +161,13 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
         {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
           <Carried busy={sending && !kept.unknown} label={t("thank.tip.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
-              {send.state.of > 1 && !send.state.atomic ? (
+              {done ? null : send.state.of > 1 && !send.state.atomic ? (
                 <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />
               ) : windowOpen ? (
                 <WindowWhy>{steps.at(-1)!.why}</WindowWhy>
               ) : null}
-              <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
+              {/* Once it is said to be sent, how far the network has got is the lens's alone. */}
+              {done && !lens ? null : <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />}
             </div>
           </Carried>
         ) : null}
@@ -197,7 +199,14 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </Go>
-      ) : null}
+      ) : (
+        // Where the action stood, so the person who pressed it reads that it is done.
+        <Go>
+          <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.thank.tipDone}>
+            {t("thank.tip.done", { amount: sum(paid) })}
+          </p>
+        </Go>
+      )}
 
       {calls ? <WithoutUs calls={calls} /> : null}
 
@@ -261,11 +270,6 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           </p>
         ))}
 
-        {done ? (
-          <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.thank.tipDone}>
-            {t("thank.tip.done", { amount: sum(paid) })}
-          </p>
-        ) : null}
       </Section>
     </Sectioned>
   );

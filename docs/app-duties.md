@@ -30,7 +30,7 @@ Core proves who signed and who called. Everything else that keeps people safe is
 
 ## Not met, or only partly
 
-- **Duty 2**: the link is on screen as soon as the raise is in a block. Until it is final the screen says "Making it final…" and the rail shows the step. The app does not hold the link back.
+- **Duty 2**: the link is on screen as soon as the raise is in a block. Until it is final the calm view says only that it went through, and the lens shows the step it has reached. The app does not hold the link back.
 - **Duty 8**: on the "Someone else" path a one-time key made in the page confirms the Give, so no wallet is asked. The first-seen time is this device's clock, kept on the device.
 - **Duty 9**: the wallet gets `claimBps` in the typed data as Core's number of basis points. Only the /give screen states it as a percent and an amount.
 - **Duty 12**: /give takes decimals only from the build's list of tokens and falls back to 18 for a token the list does not have (`apps/web/src/screens/give/index.tsx`). The local stand uses test dollars, not USDC.

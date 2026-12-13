@@ -36,7 +36,7 @@ const ORDER: readonly TxReached[] = ["sent", "in-block", "safe", "final"];
  * colour alone.
  *
  * That is the lens's view. The calm view says the same progress as one plain sentence ("It went
- * through. Making it final…"), with the offline line under it as ever, and says nothing once the
+ * through."), with the offline line under it as ever, and says nothing once the
  * action is final: the screen's own words say what was done, and a line that it is done, and
  * cannot be undone, adds nothing after the fact.
  */

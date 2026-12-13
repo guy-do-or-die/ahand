@@ -268,7 +268,7 @@ describe("who, in words", () => {
 describe("progress, cost and errors", () => {
   test("a send's progress is one sentence in the calm view and four steps under the lens", () => {
     const calm = text(draw(false, <TxRail reached="in-block" local />));
-    expect(calm).toContain("It went through. Making it final…");
+    expect(calm).toContain("It went through.");
     expect(calm).not.toContain("Recorded on Ethereum");
     expect(calm).not.toContain("Local stand-in");
     const lensed = text(draw(true, <TxRail reached="in-block" local />));
