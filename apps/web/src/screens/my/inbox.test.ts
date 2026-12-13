@@ -324,6 +324,32 @@ describe("my: what lets the raiser's bell ring again", () => {
       watched.mockRestore();
     }
   });
+
+  test("an answer accepted before the Hand's keys are known is read once they are, on this page or a later one, and is said before it is kept", async () => {
+    db.configureDb({ name: `inbox-unread-${process.pid}` });
+    const box = newInbox();
+    const record: InboxRecord = { id: "0xaa", hand: key, giveLink: A, firstSeen: NOV_5, wrap: "ab".repeat(32) };
+    await db.put("inbox", record);
+    const kept: boolean[] = [];
+    const notify = await import("../../notify");
+    const watched = spyOn(notify, "watchKey").mockImplementation(async () => void kept.push((await db.get("inbox", record.id))?.accepted === true));
+    try {
+      const locked = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      expect(await locked.accept(record)).toBe(false);
+      // That page closed with its keys never confirmed: the next one finds the answer still to be read.
+      expect((await db.get("inbox", record.id))!.accepted).toBeUndefined();
+      const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      expect(await inbox.accept(record)).toBe(false);
+      inbox.listenOn(key, box.secret, getHand);
+      await until(async () => (await db.get("inbox", record.id))!.accepted === true, 5_000, "the answer read");
+      expect(await inbox.accept(record)).toBe(true);
+      inbox.stopListening();
+      expect(watched.mock.calls).toEqual([["raiser", box.secret, { read: record.wrap }]]);
+      expect(kept).toEqual([false]);
+    } finally {
+      watched.mockRestore();
+    }
+  });
 });
 
 describe("my: one card per Give", () => {

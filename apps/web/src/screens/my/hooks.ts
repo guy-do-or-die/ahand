@@ -211,8 +211,8 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
         const read = judged[index];
         if (read?.verdict !== "answer") continue;
         // Kept with the record, so the next visit shows its conversation while Core is asked again.
-        const kept = record.accepted ? Promise.resolve() : accept(record).catch(() => undefined);
-        if (isProvisional(record)) void kept.then(() => rekey({ ...record, accepted: true }, read.opened)).catch(() => undefined);
+        const kept = record.accepted ? Promise.resolve(true) : accept(record).catch(() => false);
+        if (isProvisional(record)) void kept.then((accepted) => rekey({ ...record, ...(accepted ? { accepted } : {}) }, read.opened)).catch(() => undefined);
       }
     })();
     return () => {

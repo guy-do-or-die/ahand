@@ -306,6 +306,8 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
   );
   listening.set(hand, { inbox, stop, read });
   emit();
+  for (const record of unread.get(hand)?.values() ?? []) void accept(record).catch(() => undefined);
+  unread.delete(hand);
 }
 
 /**
@@ -320,6 +322,7 @@ export function stopListening(): void {
     reads?.forget(inbox);
   }
   listening.clear();
+  unread.clear();
   unkept.clear();
   emit();
 }
@@ -339,12 +342,27 @@ async function answersBy(hand: string, peer: string): Promise<InboxRecord[]> {
   return (await forHand("inbox", hand).catch(() => [])).filter((record) => record.replyTo?.toLowerCase() === key);
 }
 
+/** Answers Core accepted while their Hand's keys were not confirmed yet, by Hand and gift wrap: what was read is said with those keys. */
+const unread = new Map<string, Map<string, InboxRecord>>();
+
 /**
- * Core said yes to an answer: kept with its record. The first time it does on this device the
- * raiser has read something genuine, which anything else that reaches the inbox is not.
+ * Core said yes to an answer: kept with its record, true once it is. The first time it does on this
+ * device the raiser has read something genuine, which anything else that reaches the inbox is not.
+ * That is said first and kept after, so a page closed in between says it again and never loses it.
  */
-export async function accept(record: InboxRecord): Promise<void> {
-  if ((await markAccepted(record.id)) && record.wrap) listening.get(record.hand)?.read(record.wrap);
+export async function accept(record: InboxRecord): Promise<boolean> {
+  if (record.wrap) {
+    const inbox = listening.get(record.hand);
+    if (!inbox) {
+      unread.set(record.hand, (unread.get(record.hand) ?? new Map()).set(record.wrap, record));
+      return false;
+    }
+    const kept = await get("inbox", record.id);
+    if (!kept) return false;
+    if (!kept.accepted) inbox.read(record.wrap);
+  }
+  await markAccepted(record.id);
+  return true;
 }
 
 /**
