@@ -66,11 +66,18 @@ export interface SignedReplyPlace {
 }
 
 /**
- * Checks a signed reply as Signals will: the Hand's reply key, this giver, this Hand and its dataHash
- * on this chain's Signals, and the reward it names. A signed reply that names a reward other than the
- * Hand's reward in Core now is wrong, whatever its signature: a raiser could name a smaller one.
+ * What a signed reply is checked for. "gist": whether the gist may go for it, so it names the Hand's
+ * whole reward in Core now: a raiser could name a smaller one, which makes the Down cheaper. "down":
+ * whether a Down can be put with it, so it names what Signals takes, any reward above zero and not
+ * above Core's: one added to the Hand after the reply leaves that reply good.
  */
-export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at: SignedReplyPlace): Promise<boolean> {
+export type SignedReplyUse = "gist" | "down";
+
+/**
+ * Checks a signed reply as Signals will: the Hand's reply key, this giver, this Hand and its dataHash
+ * on this chain's Signals, and the reward it names, by what it is checked for.
+ */
+export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at: SignedReplyPlace, use: SignedReplyUse): Promise<boolean> {
   if (!signedReply) return false;
   let named: bigint;
   try {
@@ -78,7 +85,7 @@ export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at
   } catch {
     return false;
   }
-  if (named !== at.reward) return false;
+  if (use === "gist" ? named !== at.reward : named <= 0n || named > at.reward) return false;
   const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, giver: at.giver, reward: named, dataHash: at.dataHash };
   return checkReply(at.reply, fields, signedReply.sig);
 }
@@ -219,22 +226,32 @@ export function useHeld(id: string | undefined): HeldRecord | undefined {
 }
 
 /**
- * Where the raiser's signed replies stand: "waiting" with no reply; "checking" until the
- * checks and the reward have answered; "good" once any signed reply holds (the newest such
- * one is `good`); else "missing" when no reply carried one and "wrong" when one did and none held.
+ * Of the signed replies that hold, the one to use: the greatest reward named, the newest of equal
+ * ones. A Down weighs 1 % of the reward its reply names, so a later reply that names less takes
+ * nothing away from an earlier one.
+ */
+export function bestReply(holding: readonly HeardLine[]): HeardLine | undefined {
+  return holding.reduce<HeardLine | undefined>((best, line) => (!best || BigInt(line.signedReply!.reward) >= BigInt(best.signedReply!.reward) ? line : best), undefined);
+}
+
+/**
+ * Where the raiser's signed replies stand for `use`: "waiting" with no reply; "checking" until the
+ * checks and the reward have answered; "good" once any signed reply holds (`good` is the one to
+ * use, `bestReply`); else "missing" when no reply carried one and "wrong" when one did and none held.
  */
 export function useSignedReplyState(
   replies: readonly HeardLine[],
   at: { signals: Address | undefined; chainId: number; handId: bigint; giver: Address | undefined; reply: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined },
+  use: SignedReplyUse,
 ): { state: SignedReplyState; good: HeardLine | undefined } {
   const carried = [...replies].filter((line) => line.signedReply).sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
-  const key = `${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.giver ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
+  const key = `${use}:${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.giver ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
   const [checked, setChecked] = useState<{ key: string; holds: string[] }>();
   useEffect(() => {
     if (carried.length === 0 || !at.signals || !at.giver || !at.reply || at.reward === undefined || !at.dataHash) return;
     let live = true;
     const place: SignedReplyPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, giver: at.giver, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
-    void Promise.all(carried.map(async (line) => ((await signedReplyHolds(line.signedReply, place)) ? line.id : undefined))).then((ids) => {
+    void Promise.all(carried.map(async (line) => ((await signedReplyHolds(line.signedReply, place, use)) ? line.id : undefined))).then((ids) => {
       if (live) setChecked({ key, holds: ids.filter((id): id is string => id !== undefined) });
     });
     return () => {
@@ -245,6 +262,6 @@ export function useSignedReplyState(
   // No Signals here, or a Hand that names no reply key: nothing a reply carries can hold.
   if (carried.length === 0 || !at.signals || !at.reply) return { state: carried.length === 0 ? "missing" : "wrong", good: undefined };
   if (!checked || checked.key !== key) return { state: "checking", good: undefined };
-  const good = carried.filter((line) => checked.holds.includes(line.id)).at(-1);
+  const good = bestReply(carried.filter((line) => checked.holds.includes(line.id)));
   return good ? { state: "good", good } : { state: "wrong", good: undefined };
 }

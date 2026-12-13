@@ -5,7 +5,7 @@ import { answerData, checkReply, isAnswerOf, replyAddressOf } from "@ahand/sdk";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { all, configureDb } from "../../store/db";
-import { answerWords, keepHeld, downChanceOf, signedReplyFileOf, signedReplyFor, signedReplyHolds, type SignedReplyPlace } from "./signed-reply";
+import { answerWords, bestReply, keepHeld, downChanceOf, signedReplyFileOf, signedReplyFor, signedReplyHolds, type SignedReplyPlace } from "./signed-reply";
 
 const measure: Address = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
 const signals = { address: "0x5160000000000000000000000000000000000001" as Address, measure };
@@ -44,18 +44,35 @@ describe("the order hook, reply, gist", () => {
     const signedReply = (await signedReplyFor(replySecret, signing))!;
     expect(signedReply.reward).toBe("25000000");
     expect(await checkReply(reply, { ...at, signals: signals.address }, signedReply.sig)).toBe(true);
-    expect(await signedReplyHolds(signedReply, place)).toBe(true);
-    // Funded since: the signed reply names the reward of its moment, not the Hand's now.
-    expect(await signedReplyHolds(signedReply, { ...place, reward: 50_000_000n })).toBe(false);
-    // Another giver, another Hand, another dataHash at the same number, another key, no signed reply at all.
-    expect(await signedReplyHolds(signedReply, { ...place, giver: "0x00000000000000000000000000000000000b0b02" })).toBe(false);
-    expect(await signedReplyHolds(signedReply, { ...place, handId: 8n })).toBe(false);
-    expect(await signedReplyHolds(signedReply, { ...place, dataHash: keccak256(stringToBytes("after a reorg")) })).toBe(false);
-    expect(await signedReplyHolds(signedReply, { ...place, reply: replyAddressOf(keccak256(stringToBytes("another key"))) })).toBe(false);
-    expect(await signedReplyHolds(undefined, place)).toBe(false);
-    // A raiser that names a smaller reward than Core holds: refused, whatever its signature.
+    expect(await signedReplyHolds(signedReply, place, "gist")).toBe(true);
+    expect(await signedReplyHolds(signedReply, place, "down")).toBe(true);
+    for (const use of ["gist", "down"] as const) {
+      // Another giver, another Hand, another dataHash at the same number, another key, no signed reply at all.
+      expect(await signedReplyHolds(signedReply, { ...place, giver: "0x00000000000000000000000000000000000b0b02" }, use)).toBe(false);
+      expect(await signedReplyHolds(signedReply, { ...place, handId: 8n }, use)).toBe(false);
+      expect(await signedReplyHolds(signedReply, { ...place, dataHash: keccak256(stringToBytes("after a reorg")) }, use)).toBe(false);
+      expect(await signedReplyHolds(signedReply, { ...place, reply: replyAddressOf(keccak256(stringToBytes("another key"))) }, use)).toBe(false);
+      expect(await signedReplyHolds(undefined, place, use)).toBe(false);
+      // A reward Core does not hold, and none: Signals refuses both.
+      expect(await signedReplyHolds((await signedReplyFor(replySecret, { ...signing, reward: 25_000_001n }))!, place, use)).toBe(false);
+      expect(await signedReplyHolds((await signedReplyFor(replySecret, { ...signing, reward: 0n }))!, place, use)).toBe(false);
+    }
+  });
+
+  test("a reward added after the reply takes no 👎 away, and the gist goes only for the whole reward of now", async () => {
+    const signedReply = (await signedReplyFor(replySecret, signing))!;
+    const funded = { ...place, reward: 25_000_001n };
+    expect(await signedReplyHolds(signedReply, funded, "down")).toBe(true);
+    expect(await signedReplyHolds(signedReply, funded, "gist")).toBe(false);
+    // A raiser that names a smaller reward than Core holds gets no gist for it; Signals takes it all the same.
     const smaller = (await signedReplyFor(replySecret, { ...signing, reward: 1n }))!;
-    expect(await signedReplyHolds(smaller, place)).toBe(false);
+    expect(await signedReplyHolds(smaller, place, "gist")).toBe(false);
+    expect(await signedReplyHolds(smaller, place, "down")).toBe(true);
+    // And a later reply that names less does not take the place of an earlier one.
+    const line = (id: string, reply: typeof signedReply) => ({ id, signedReply: reply }) as unknown as Parameters<typeof bestReply>[0][number];
+    expect(bestReply([line("first", signedReply), line("later", smaller)])?.id).toBe("first");
+    expect(bestReply([line("first", signedReply), line("again", signedReply)])?.id).toBe("again");
+    expect(bestReply([])).toBeUndefined();
   });
 
   test("no signed reply where there is nothing to sign for, or before the raise has settled", async () => {

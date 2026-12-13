@@ -95,10 +95,11 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const reward = read.data?.coreHand.reward;
   const dataHash = read.data?.coreHand.dataHash;
   const signals = config.signals;
-  const { state, good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash });
+  const waits = Boolean(held.gist) && held.sent === undefined;
+  // Once the gist has gone, a signed reply is worth what a Down can be put with.
+  const { state, good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash }, waits ? "gist" : "down");
   const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
-  const waits = Boolean(held.gist) && held.sent === undefined;
   const going = useRef(false);
 
   function send() {

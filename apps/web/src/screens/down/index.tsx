@@ -68,7 +68,7 @@ function GiverDown({ entryKey }: { entryKey: string }) {
   const held = useHeld(entry?.chatKey ? publicKeyOf(entry.chatKey).toLowerCase() : undefined);
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
-  const { good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
+  const { good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash }, "down");
   const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
   const [described, setDescribed] = useState<ReturnType<typeof readDescription>>();
   useEffect(() => {

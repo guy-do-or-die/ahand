@@ -37,7 +37,7 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
   const signals = config.signals;
-  const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash });
+  const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash }, "down");
   const mine = useThankedMine(state, hand, held?.giveLink);
   if (!signals || !coreHand || !now || signedReply !== "good" || mine !== false) return undefined;
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
