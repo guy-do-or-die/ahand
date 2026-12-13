@@ -23,9 +23,10 @@
 #    warning, not a failure.
 # 7. `deployBlock` is at or before the creation of Signals (skipped when the RPC serves no old
 #    state).
-# 8. The two initcode hashes equal what this tree builds (contracts/out), Signals' with the six
-#    constructor arguments, and the recorded build settings equal foundry.toml and the
-#    OpenZeppelin package.
+# 8. The two initcode hashes equal what this tree builds (contracts/out, compiled from src/ as it is
+#    now), Signals' with the six constructor arguments, and the recorded build settings equal
+#    foundry.toml and the OpenZeppelin package. Without that build the check stops: it never says
+#    "holds" for a record it has not compared with this tree.
 # 9. Off the local chain, a warning when `commit` is null or `dirty` is true.
 set -euo pipefail
 
@@ -157,16 +158,27 @@ fi
 
 meta_artifact=$contracts/out/AHandSignalsMeta.sol/AHandSignalsMeta.json
 signals_artifact=$contracts/out/AHandSignals.sol/AHandSignals.json
-if [[ -f $meta_artifact && -f $signals_artifact ]]; then
-  built=$("$cast" keccak "$(jq -r .bytecode.object "$meta_artifact")")
-  [[ $built == $(field .metaInitcodeHash | lower) ]] || fail "metaInitcodeHash differs from the AHandSignalsMeta this tree builds ($built)"
-  arguments=$("$cast" abi-encode "constructor(address,address,address,address,address,address)" "$core" "$owner" "$measure" "$swap_router" "$pool_manager" "$meta")
-  built=$("$cast" keccak "$(jq -r .bytecode.object "$signals_artifact")${arguments#0x}")
-  [[ $built == $(field .signalsInitcodeHash | lower) ]] || fail "signalsInitcodeHash differs from the AHandSignals this tree builds with these arguments ($built)"
-  ok "both initcode hashes = what contracts/out builds, Signals' with its six arguments"
-else
-  echo "skip initcode hashes against contracts/out: not built"
-fi
+[[ -f $meta_artifact && -f $signals_artifact ]] ||
+  fail "contracts/out holds no build of AHandSignals and AHandSignalsMeta, so the initcode hashes are not compared with this tree: run forge build in contracts/ and check again"
+# The build must be of src/ as it is now: an out/ left from an earlier source would compare the
+# record with another Signals. The metadata records the keccak256 of every source, the files of src/
+# that Signals imports among them.
+for artifact in "$meta_artifact" "$signals_artifact"; do
+  sources=$(jq -r '(.metadata // (.rawMetadata | fromjson)).sources | to_entries[]
+    | select(.key | test("(^|/)src/AHand[A-Za-z]*[.]sol$")) | "\(.value.keccak256) \(.key | sub("^.*/"; ""))"' "$artifact")
+  own=$(basename "$artifact" .json).sol
+  grep -q " $own\$" <<<"$sources" || fail "the build in contracts/out does not name src/$own among its sources: run forge build in contracts/ and check again"
+  while read -r compiled name; do
+    [[ -f $contracts/src/$name && $compiled == $("$cast" keccak <"$contracts/src/$name") ]] ||
+      fail "contracts/out was built from another src/$name than the one in this tree: run forge build in contracts/ and check again"
+  done <<<"$sources"
+done
+built=$("$cast" keccak "$(jq -r .bytecode.object "$meta_artifact")")
+[[ $built == $(field .metaInitcodeHash | lower) ]] || fail "metaInitcodeHash differs from the AHandSignalsMeta this tree builds ($built)"
+arguments=$("$cast" abi-encode "constructor(address,address,address,address,address,address)" "$core" "$owner" "$measure" "$swap_router" "$pool_manager" "$meta")
+built=$("$cast" keccak "$(jq -r .bytecode.object "$signals_artifact")${arguments#0x}")
+[[ $built == $(field .signalsInitcodeHash | lower) ]] || fail "signalsInitcodeHash differs from the AHandSignals this tree builds with these arguments ($built)"
+ok "both initcode hashes = what contracts/out builds from src/ as it is, Signals' with its six arguments"
 
 toml=$contracts/foundry.toml
 [[ $(grep -E '^solc *=' "$toml" | sed -E 's/.*"(.*)".*/\1/') == $(field .solc) ]] || fail "solc differs from foundry.toml"
