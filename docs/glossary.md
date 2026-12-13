@@ -17,17 +17,21 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
 | Give | I can help | Могу помочь | `common.word.give` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
+| Signed reply | the raiser's reply | расписка | `down.none.signedReply` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |
+| Down | Put a 👎 | Поставить 👎 | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
 | Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
 | Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
 | Fund | Add to the reward | Добавить к награде | `care.fund.title` | `fund`, `Funded` |
 | Payout | every payout | все выплаты | `thank.done` | `Paid`, `Pending` |
 | Paid | left the contract | ушло из контракта | `thank.left` | `Paid` |
+| Receipt | receipt | квитанция | `print.receipt.title` | the thank's events (`Thanked`, `Shaken`, `Paid`) |
 | Waiting money | Waiting for you | Ждёт вас | `common.word.waitingForYou` | `pending` |
 | Withdraw | Take it out | Забрать | `waiting.withdraw` | `withdraw` |
 | Withdraw to the payee | Deliver | Доставить | `waiting.withdrawToPayee` | `withdraw` to the payee |
-| Raiser | asker | автор | `check.now.thanked-other` | `raiser` |
+| Raiser | raiser | поднявший руку | `check.now.thanked-other` | `raiser` |
+| Author | author | автор | `down.none.author` | `author` in a Hand's data (Signals' `mintThankByAuthor`); only this person is «автор» |
 | Giver | helper | помощник | `thank.answer.them` | `giver`, `signer` |
 | Anyone else | Someone | Кто-то | `common.person.other` | an address |
 | Public | Public | Открытая | `common.word.public` | `d` with title and details |

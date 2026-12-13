@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and seven of this site.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, seven of this site, and two of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
 
 ## Core
 
@@ -100,3 +100,13 @@ The address bar there names farcaster.xyz and not aHand, so it doesn't tell a lo
 Inside a Farcaster client you can be told that something came to your Hand. The server can't read what came, so anyone who knows a public Hand's address can send it noise and make it ring. It rings once a day, not more, until you have read something genuine. But noise that rang first can keep a real answer from ringing that day, and a flood of it may use up the notifications the client allows you for all your Hands and for thanks. The answer is in the app all the same, so look there too.
 
 The wish to be told is kept on the public relays, for this site's notify server alone to read. A relay may lose it, and then nothing rings until you open the app there again. Anyone who reads the relays may see which keys are waited on. A public Hand's key is known, so they can see that its raiser wants to be told. The server reads, when something comes, the client's token for you together with the key, and for a giver also the Hand and the address that signed the answer, and forgets them. Every page tells it which sealed answer or message it sent and to which key, and which transaction thanked whose answer. So its host sees the sender's IP address with them, and can tell which chat key belongs to the address that was thanked. Whoever steals the server's key can read those tokens from the relays and send you notifications in aHand's name until you switch them off ([notifications](notify.md#limits)).
+
+## Signals
+
+### 22. Only the one recorded as having asked speaks for the asking side
+
+Signals records one account as the one who asked through a thanked Hand, and only that account donates on the Hand's asking side and puts a 👎 on its giver. On a Hand without data it is the raiser. On a Hand with data nobody is recorded until someone shows the Hand's whole root list: `mintThank` records the raiser of a list that names no author, `mintThankByAuthor` the author a list names, with that author's consent. Until then nobody donates on that side and nobody puts a 👎 on the giver (`AskerNotRecorded`), so the raiser sends the mint first. A Hand whose root list is lost, or whose list names an author that is not an account or is the giver, has nobody on its asking side, for good. Showing the list puts it on the chain, and it holds no word a guess could be checked against: the words of an unlisted or hidden Hand stand behind its salt ([links](links.md#the-description)); an unlisted title stands there as a bare hash, but `d` shows it anyway.
+
+### 23. The donees are the owner's word
+
+Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. Signals refuses only addresses a payment can never reach. A donee that can hand a donation back, such as a Uniswap pool or the PoolManager, a router, Core, the measure itself or any contract a donor can draw from, makes 👍 cheap or free (`test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned` in `contracts/test/Oda1280Swap.t.sol`). The owner lists only plain accounts of known recipients, or a recipient's own wallet that many people have confirmed, never a pool, a router, Core or the measure.

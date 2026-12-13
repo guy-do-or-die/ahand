@@ -15,7 +15,7 @@ cast call $CORE "hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint
 |---|---|---|
 | `raise(token, reward, expiry, rootKey, payoutGasK, minClaimBps, dataHash) → handId` | anyone | Locks `reward` from the caller. Hands are numbered from 1. A reward of 0 touches no token |
 | `extend(handId, newExpiry)` | raiser, before expiry | Moves the expiry later, at most 180 days from now. Every route collected so far stays valid |
-| `fund(handId, amount)` | raiser, before expiry | Adds to the reward. Signatures name shares, not amounts, so they stay valid |
+| `fund(handId, amount)` | raiser, before expiry | Adds to the reward. Signatures name claims, not amounts, so they stay valid |
 | `thank(handId, signedShakes, signedGive, dataHash)` | raiser, before expiry | Checks the route and the Give, closes the Hand, pays each Shake's margin and the giver the rest |
 | `refund(handId)` | anyone, from the expiry second | Closes the Hand and pays the whole reward to the raiser |
 | `withdraw(token, payee, to, amount)` | anyone to the payee, all of it or a part, only the payee elsewhere | Sends `amount` of what waits for `payee` in `token`, or all of it when `amount` is more |
@@ -61,8 +61,8 @@ Each payout gets `payoutGasK × 1000` gas. A payout that fails for any reason (a
 | `Expired` | extend, fund, thank | time is up, only a refund now |
 | `GiverIsRaiser` | thank, checkGive | the giver signed with the raiser's address |
 | `ZeroPayee` | thank, checkGive | the Give names nowhere to send the money |
-| `InvalidClaim(i)` | route, Give | shares don't add up at Shake `i`. At `i` equal to the number of Shakes, the Give's share is not what the route left |
-| `AnonymousMargin(i)` | route | Shake `i` keeps a share and names no one to pay |
+| `InvalidClaim(i)` | route, Give | claims don't add up at Shake `i`. At `i` equal to the number of Shakes, the Give's claim is not what the route left |
+| `AnonymousMargin(i)` | route | Shake `i` keeps a margin and names no one to pay |
 | `InvalidKeySig(i)` | route, Give | the link key's signature at `i` is unreadable or another key's. At `i` equal to the number of Shakes, the last key did not sign the Give |
 | `InvalidRouteHash` | Give | the Give was signed for another route |
 | `BelowMinClaim` | Give | the route leaves the giver less than the raiser's minimum |

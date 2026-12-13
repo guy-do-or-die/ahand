@@ -55,7 +55,7 @@ dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values))
 
 A list of named statements, each a name of 1 to 32 bytes of text (padded with zeros to 32, no zero character in it) and a 32-byte value, sorted by name; a name stands at most once. A statement about a text has the hash of the text as its value (`textValue`), the text brought to Unicode NFC with LF line ends first (`normalizeText`). A value may be the `dataHash` of another list, so lists nest. New statements are new names, which older readers skip; another arrangement would be another format tag, so a `dataHash` of one format is never read as another's. The same formula is written in Solidity in `contracts/test/SdkVectors.t.sol`, and the SDK is checked against it.
 
-This build uses `title`, `content`, `salt`, `private`, `inbox.n1` (the raiser's 32-byte inbox key for answers) and `reply.a1` (the address of the Hand's reply key, which signs the receipts in the raiser's replies; always in the root list: [sdk](sdk.md#the-reply-receipt)). A reader says `attached`, `none` or `lost` (`readDescription`); a lost description still lets the link pass.
+This build uses `title`, `content`, `salt`, `private`, `inbox.n1` (the raiser's 32-byte inbox key for answers) and `reply.a1` (the address of the Hand's reply key, which signs the raiser's replies; always in the root list: [sdk](sdk.md#the-signed-reply)). A reader says `attached`, `none` or `lost` (`readDescription`); a lost description still lets the link pass.
 
 The arrangements (`describeHand`): a public Hand's root list holds `title`, `content`, `inbox.n1` and `reply.a1`; an unlisted Hand's holds `title`, `private` and `reply.a1`, where `private` is the `dataHash` of {`content`, `salt`, `inbox.n1`}; a hidden Hand's holds only `private` and `reply.a1`, where `private` is the `dataHash` of {`title`, `content`, `salt`, `inbox.n1`}. So every word of an unlisted or hidden Hand stands behind the salt, except an unlisted title, which `d` shows anyway: publishing the root list (Signals' `mintThank`, [sdk](sdk.md)) confirms no guess of what the raiser hid.
 
@@ -79,16 +79,16 @@ From `packages/sdk/tests/sizes.test.ts`: canonical Core, Hand 1, a 68-byte title
 
 | mode | Shakes | link, bytes | address, chars | of it `d`, chars | QR digits | QR text, chars |
 |---|---|---|---|---|---|---|
-| public | 0 | 37 | 549 | 471 | 939 | 958 |
-| public | 1 | 107 | 642 | 471 | 1107 | 1126 |
-| public | 3 | 279 | 871 | 471 | 1521 | 1540 |
-| public | 6 | 537 | 1215 | 471 | 2143 | 2162 |
-| public | 10 | 881 | 1674 | 471 | 2971 | 2990 |
-| unlisted | 0 | 319 | 657 | 203 | 1131 | 1150 |
-| unlisted | 1 | 389 | 750 | 203 | 1300 | 1319 |
-| unlisted | 3 | 561 | 979 | 203 | 1714 | 1733 |
-| unlisted | 6 | 819 | 1323 | 203 | 2335 | 2354 |
-| unlisted | 10 | 1163 | 1782 | 203 | 3164 | 3183 |
+| public | 0 | 37 | 549 | 471 | 939 | 960 |
+| public | 1 | 107 | 642 | 471 | 1107 | 1128 |
+| public | 3 | 279 | 871 | 471 | 1521 | 1542 |
+| public | 6 | 537 | 1215 | 471 | 2143 | 2164 |
+| public | 10 | 881 | 1674 | 471 | 2971 | 2992 |
+| unlisted | 0 | 319 | 657 | 203 | 1131 | 1152 |
+| unlisted | 1 | 389 | 750 | 203 | 1300 | 1321 |
+| unlisted | 3 | 561 | 979 | 203 | 1714 | 1735 |
+| unlisted | 6 | 819 | 1323 | 203 | 2335 | 2356 |
+| unlisted | 10 | 1163 | 1782 | 203 | 3164 | 3185 |
 | hidden | 0 | 471 | 649 | 0 | 1134 | 1155 |
 | hidden | 1 | 541 | 743 | 0 | 1302 | 1323 |
 | hidden | 3 | 713 | 972 | 0 | 1717 | 1738 |

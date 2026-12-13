@@ -30,7 +30,7 @@ Each rule names its reason from aHand. Where the reason is only taste, it says s
 | The strip and the gesture's word stay | A form keeps its navigation: the strip names its sections and moves to one, in the calm view as before. The gesture's word stays behind the top of the screen where the gesture is made: the product teaches its own terms, raise, shake, give and thank, and the screens are where people meet them (the owner, 2026-12-08, after the pictures with and without it). On a phone the word lies under the strip's items. Taking it off a screen stays a one-line change. |
 | One component at any width | The owner's rule. A screen that is calm on a phone is calm on a desktop. No rule here depends on the window's width. |
 | Tone and space, hairlines, no frames | Already the rule ([Surfaces](app.md#getting-around), `design/talk.css`). Nothing here adds a frame. |
-| A conversation lies on the page | A conversation is drawn by one component, `ui/Chat.tsx`, on both sides of a Hand and with Handy. Handy's lies on the page, and so do the asker's and the helper's: no card under it and no padding round it. A card under a conversation put a surface under a surface, and on a phone its padding took the width the messages need. "Thank" stands under the conversation. |
+| A conversation lies on the page | A conversation is drawn by one component, `ui/Chat.tsx`, on both sides of a Hand and with Handy. Handy's lies on the page, and so do the raiser's and the helper's: no card under it and no padding round it. A card under a conversation put a surface under a surface, and on a phone its padding took the width the messages need. "Thank" stands under the conversation. |
 | The Hand stays a press away from its conversation | Reading a long conversation, the reader wants the messages, not the card over them, and still needs to know which Hand it is about. Once more than half of the card has gone up out of the window, one line stands pinned over the window's top with the Hand's title, as a messenger pins a message over a chat, and a press brings the card back. It is the strip of a form (`ui/SectionStrip.tsx`, `pinned`) with one item, not a new bar. A short conversation never pins it. |
 | Back is always there | A browser's Back walks the app's history, and every screen's steps are entries of it ([What a screen made belongs to its history entry](app.md#getting-around)). Inside a Farcaster phone app the phone's Back does the same, and closes a sheet first ([in a Farcaster client](app.md)). |
 | One component for one function | The owner's rule: an existing component is extended, never given a sibling. Every role below names the one component that carries it, and [the duplicates](#duplicates-merged) are merged. |
@@ -55,7 +55,7 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 |---|---|
 | Heading | `ui/Title.tsx` |
 | Subject | `ui/HandCard.tsx` (the route), `ui/ReceiptTable.tsx` (the split), the compose surface of `screens/raise/parts.tsx` |
-| A conversation | `ui/Chat.tsx` and its field `ChatBox`, the same on the asker's page, the helper's page, /thank and Handy's chat (`shell/HandyChat.tsx`) |
+| A conversation | `ui/Chat.tsx` and its field `ChatBox`, the same on the raiser's page, the helper's page, /thank and Handy's chat (`shell/HandyChat.tsx`) |
 | One line | a paragraph in `.ah-label` |
 | Status | `ui/TxRail.tsx`, `ui/StepList.tsx` while working (a step done is `ui/Tick.tsx`, the tick a message's mark draws), `ui/ErrorBand.tsx` for what went wrong, `.ah-note` for "check this" |
 | The action | `ui/SwipeButton.tsx` for a gesture, `ui/ActButton.tsx` or the copy row's ink button otherwise, inside `Go`, which holds why it did not go (`said`) over it |
@@ -71,7 +71,7 @@ Space is the 4 px grid the tokens are written on: 12 px inside a group (`.ah-sta
 | A Hand opened | the card without its rows of what happens if, the two gestures. "Keep the message with the link" stays in a browser and is not said in a Farcaster client. |
 | Pass it on, answer | as they were: the strip, the word, the sections, their shade and the pinned action. |
 | My hand with an answer | the card without its rows of terms, then the answer: its conversation on the page itself, with no card under it, and Thank under it. Two answers are parted by a hairline. "Waiting for answers while this page is open" is said while there is no answer. The tip stays a quiet line under Thank. The rows under the page (show the link again, add to the reward, keep it open) stay: the last one says how many days are left, which is a warning. The line that a helper may object if you reply and thank someone else stays: it is about what follows from a reply. |
-| The helper's page after the answer | the card without its rows of what happens if, then the conversation. It already lay on the page with no card under it, as Handy's does: the asker's side now matches it. |
+| The helper's page after the answer | the card without its rows of what happens if, then the conversation. It already lay on the page with no card under it, as Handy's does: the raiser's side now matches it. |
 | Thank | the word over the heading as before, and after the thanks what it cost, as before. |
 
 Beyond the round:
@@ -92,12 +92,12 @@ Inside a Farcaster client the stop-gap of the NS show (a style rule that hid `.a
 The owner, using the app on his phone: after "Thank" on his hand the next screen asked "Say thanks" again, under the same 🙏. And an action that cannot be undone was meant to need more than a tap. Proposed and kept on 2026-12-09, built: `ui/hold.ts`, `ui/ActButton.tsx` `hold`, tests in `apps/web/src/ui/hold.test.tsx`. The rule:
 
 1. **A gesture's button is the decision, pressed once.** The button with the gesture's hand (✋ 🤝 🙌 🙏) stands where a person decides: "Raise a hand" on the landing, "Pass it on" and "I can help" on a Hand, "Thank" under an answer. A tap is enough: nothing has happened yet, the next screen is where it will.
-2. **The next screen says what will happen, and its button is the confirmation, in other words and with no hand.** It names the consequence: "Send $20 to the helper", "Put $20 aside and raise", "Send my answer to the asker". It never repeats the decision's word and hand. Where a screen is both, the decision and its consequence (the raise form, /thank opened from a pasted link), its one button is the confirmation.
+2. **The next screen says what will happen, and its button is the confirmation, in other words and with no hand.** It names the consequence: "Send $20 to the helper", "Put $20 aside and raise", "Send my answer to the raiser". It never repeats the decision's word and hand. Where a screen is both, the decision and its consequence (the raise form, /thank opened from a pasted link), its one button is the confirmation.
 3. **What cannot be undone is confirmed by holding the button**, not by a tap: about 0.7 s, the button's fill growing from left to right as it is held, the action going when the fill reaches the end, nothing going when the finger lifts earlier ("Hold to send" stands in the button for a moment then).
 
 | Cannot be undone, held | A tap is enough |
 |---|---|
-| raise (the reward is put aside), thank, tip, add to the reward, take out, send the reward back, an objection (👎), send an answer (a signed answer cannot be called back) | open a screen, pass it on (the link is made here and goes nowhere until shared), copy, share, keep it open longer (only the date moves), log in |
+| raise (the reward is put aside), thank, tip, add to the reward, take out, send the reward back, a 👎, send an answer (a signed answer cannot be called back) | open a screen, pass it on (the link is made here and goes nowhere until shared), copy, share, keep it open longer (only the date moves), log in |
 
 **Hold, not swipe.** A swipe along the button fights the page's own scroll, a phone's edge-swipe Back and a Farcaster client's sheet, and it needs the thumb to travel. A hold keeps the thumb where it is.
 
@@ -105,7 +105,7 @@ The owner, using the app on his phone: after "Thank" on his hand the next screen
 
 **One component.** Every confirmation is `ui/ActButton.tsx`, with `hold` where it cannot be undone, and the hold itself is one hook, `ui/hold.ts`. `ui/SwipeButton.tsx`, the gesture's button with its hand, stands only where a person decides, and is a tap. With nobody logged in a confirmation's press opens the way in, so it is not held then.
 
-**On the screens.** My hand's "Thank" (🙏, a tap) opens /thank, whose button is "Pay out $20" ("Close it with thanks" with no reward), held, with no hand. The landing's "Raise a hand" (✋, a tap) opens the form, whose button is "Put $20 aside and raise" ("Raise without a reward"), held. "I can help" (🙌) opens /give, whose "Send my answer" is held, with no hand. "Pass it on" (🤝) opens /shake, whose "Make my link" is a tap, with no hand. A tip ("Send a $3 tip"), an objection, adding to the reward, taking money out, delivering waiting money and sending the reward back are held. The glossary's word for thanking is now the decision's, "Thank".
+**On the screens.** My hand's "Thank" (🙏, a tap) opens /thank, whose button is "Pay out $20" ("Close it with thanks" with no reward), held, with no hand. The landing's "Raise a hand" (✋, a tap) opens the form, whose button is "Put $20 aside and raise" ("Raise without a reward"), held. "I can help" (🙌) opens /give, whose "Send my answer" is held, with no hand. "Pass it on" (🤝) opens /shake, whose "Make my link" is a tap, with no hand. A tip ("Send a $3 tip"), a 👎, adding to the reward, taking money out, delivering waiting money and sending the reward back are held. The glossary's word for thanking is now the decision's, "Thank".
 
 ## Duplicates merged
 
@@ -120,7 +120,7 @@ Places where one function had two components, and what each became on this branc
 | A tick | a message's own tick, a text "✓" in a step that is done, on /check, the passport, `ui/RouteProofs.tsx`, `ui/ShakeBack.tsx` and `ui/GiveBack.tsx`, and "✗"/"✕" beside them | `ui/Tick.tsx`, a cross with `fail` |
 | A line in the human voice | `Line` in `screens/my/parts.tsx`, a paragraph with `.ah-label` everywhere else | the paragraph |
 
-Kept apart, and why: the asker's conversation (`Thread` in `screens/my/Answer.tsx`) and the helper's (`AnswerThread` in `screens/give/Thread.tsx`) are drawn by the same `ui/Chat.tsx` and `ChatBox`. What differs is where each reads its messages (the asker's sealed inbox and outbox, the helper's chat key) and what follows a reply (a receipt for the helper, the held gist for the asker): data, not drawing. `Section`s of the local workbench (`gallery/`, `screens/dev-wallet/`) stay their own: no person sees them.
+Kept apart, and why: the raiser's conversation (`Thread` in `screens/my/Answer.tsx`) and the helper's (`AnswerThread` in `screens/give/Thread.tsx`) are drawn by the same `ui/Chat.tsx` and `ChatBox`. What differs is where each reads its messages (the raiser's sealed inbox and outbox, the helper's chat key) and what follows a reply (the signed reply for the helper, the held gist for the raiser): data, not drawing. `Section`s of the local workbench (`gallery/`, `screens/dev-wallet/`) stay their own: no person sees them.
 
 ## What the audit found
 
