@@ -352,17 +352,26 @@ export function Go({ said, pinned = true, children }: { said?: ReactNode; pinned
   );
 }
 
-/** Puts the focus back on a button once it can be pressed again, unless it has gone elsewhere meanwhile. */
+/**
+ * Puts the focus back on a button once it can be pressed again, unless it has gone elsewhere
+ * meanwhile. Some buttons go off once more while the cost is read again, so this lasts until the
+ * person does something of their own.
+ */
 function giveBack(button: HTMLElement): () => void {
-  const watch = new MutationObserver(() => {
-    if (button.matches(":disabled")) return;
+  const back = () => {
+    if (!button.matches(":disabled") && document.activeElement === document.body) button.focus({ preventScroll: true });
+  };
+  const watch = new MutationObserver(back);
+  const stop = () => {
     watch.disconnect();
-    if (document.activeElement === document.body) button.focus({ preventScroll: true });
-  });
-  if (!button.matches(":disabled")) {
-    if (document.activeElement === document.body) button.focus({ preventScroll: true });
-  } else watch.observe(button, { attributes: true, attributeFilter: ["disabled"] });
-  return () => watch.disconnect();
+    removeEventListener("pointerdown", stop, true);
+    removeEventListener("keydown", stop, true);
+  };
+  back();
+  watch.observe(button, { attributes: true, attributeFilter: ["disabled"] });
+  addEventListener("pointerdown", stop, true);
+  addEventListener("keydown", stop, true);
+  return stop;
 }
 
 /** Keeps the page's foot clear of the pinned action, as tall as it is now: a field brought into view never stops under it (`--go-h`, design/sections.css). */

@@ -66,6 +66,7 @@ describe("why the last press came to nothing", () => {
   });
 
   test("a button that was off while it worked has the focus back once it can be pressed", async () => {
+    const { act } = await import("react");
     const go = await drawn(false);
     await go.press();
     await go.show(undefined, true);
@@ -73,7 +74,21 @@ describe("why the last press came to nothing", () => {
     expect(document.activeElement).toBe(document.body);
     await go.show("You said no.", false);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(document.activeElement).toBe(go.box.querySelector("button"));
+    const button = go.box.querySelector("button")!;
+    expect(document.activeElement).toBe(button);
+    // Off once more while the cost is read again, and back.
+    await go.show("You said no.", true);
+    button.blur();
+    await go.show("You said no.", false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(button);
+    // What the person does next is theirs.
+    await act(async () => void document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    button.blur();
+    await go.show("You said no.", true);
+    await go.show("You said no.", false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(document.body);
     await go.done();
   });
 });
