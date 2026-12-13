@@ -31,7 +31,7 @@
 <text class="ink" x="401.0" y="205.0" text-anchor="middle">👍 from a donation</text>
 <text class="muted" x="401.0" y="223.0" text-anchor="middle">a price, by square root</text>
 <rect class="box" x="484" y="154" width="150" height="112" rx="10"/>
-<text class="ink" x="559.0" y="205.0" text-anchor="middle">👎 from an objection</text>
+<text class="ink" x="559.0" y="205.0" text-anchor="middle">👎 from the other side</text>
 <text class="muted" x="559.0" y="223.0" text-anchor="middle">paid, by square root</text>
 <rect class="box" x="152" y="350" width="330" height="58" rx="10"/>
 <text class="ink" x="317.0" y="374.0" text-anchor="middle">Core</text>
