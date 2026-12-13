@@ -9,8 +9,8 @@
  *
  * Why 2. A reader asks every configured relay, so one copy is enough to be read; a second copy, on
  * a relay of another operator, is what keeps the message when one operator loses or drops what it
- * kept (public relays announce no retention, a well-known one keeps events only in memory, and a
- * large one has wiped its database before). And with relays of three or more operators, one that
+ * kept (public relays announce no retention, a well-known one keeps events only in memory, and two
+ * large ones were measured to have lost nearly everything older than two and eleven weeks). And with relays of three or more operators, one that
  * is down or refuses does not hold "delivered" back. More than 2 would make "delivered" wait on the
  * slowest relays for little gain: the outbox keeps publishing the same wrap to the relays that have
  * not acknowledged yet, with growing pauses, after the message counts as delivered.
@@ -56,26 +56,24 @@ export interface RelayNote {
  * delivery sends: one NIP-17 gift wrap (kind 1059, 4 605 bytes, back-dated up to two days as NIP-59
  * does, random payload, to a fresh recipient key) published to each anonymously, then read back on
  * a new connection by `ids` and by `{kinds: [1059], "#p": [recipient]}` (the listener's filter),
- * opened, and its payload compared: intact everywhere, and again 5 minutes later. With five, losing
- * any two still leaves three operators. Provisional until the retention checks at one day and one
- * week: a relay that loses a probe there leaves the list. Not measured: per-IP daily limits.
+ * opened, and its payload compared: intact everywhere, again 5 minutes later, and again 21 days
+ * later. With five, losing any two still leaves three operators, and losing a whole hosting network
+ * leaves at least three relays.
  *
- * Spares that passed the same measurement: wss://nostr.data.haus, wss://relay.angor.io,
- * wss://nostr.azzamo.net, wss://relay.nostr.wirednet.jp. wss://nostr.mom passed too but is run by
- * the operator of nos.lol (the same NIP-11 key and address), so it adds no second operator.
+ * How long each keeps gift wraps was measured on 2026-12-13, as a short link's blob is meant to
+ * live 180 days (short.ts `BLOB_LIFETIME`): the ids of wraps of one age, taken from two relays that
+ * keep long, asked of every other. Where a relay's share falls to nothing at one age, it lost what
+ * was older; each note says what was seen. Asking a relay for its one oldest wrap is not enough: a
+ * few survive where nearly all are gone. No relay announces a limit, so this is what they did, not
+ * what they promise. Not measured: per-IP daily limits.
+ *
+ * Spares: wss://relay.nostr.wirednet.jp (one person, Sakura in Japan, still serves wraps 300 days
+ * old, about a second to connect from Europe or Asia), then wss://relay.angor.io (lost wraps older
+ * than 103 days). wss://nostr.azzamo.net passed on 2026-11-22 and did not answer on 2026-12-13.
+ * wss://nostr.mom passed too but is run by the operator of nos.lol (the same NIP-11 key and
+ * address), so it adds no second operator.
  */
 export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
-  {
-    url: "wss://relay.primal.net",
-    operator: "Primal",
-    hosting: "Cloudflare",
-    software: "strfry 1.1.3",
-    storage: "disk",
-    maxMessageBytes: 1_000_000,
-    publishMs: 185,
-    readMs: 102,
-    notes: "at most 20 subscriptions per connection; took a 262 144-byte test event on 2026-11-21",
-  },
   {
     url: "wss://nos.lol",
     operator: "nos.lol (NIP-11 key c5fadeb5…, which also runs nostr.mom)",
@@ -85,7 +83,7 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     maxMessageBytes: 131_072,
     publishMs: 191,
     readMs: 92,
-    notes: "refused an 87 769-byte test event as too large on 2026-11-21 (16 384 bytes passed)",
+    notes: "refused an 87 769-byte test event as too large on 2026-11-21 (16 384 bytes passed); on 2026-12-13 it had lost wraps older than 77 days, and public notes of that age with them",
   },
   {
     url: "wss://relay.nos.social",
@@ -96,7 +94,7 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     maxMessageBytes: 262_144,
     publishMs: 191,
     readMs: 191,
-    notes: "",
+    notes: "still serves wraps 300 days old; past about 10 events in a row it answers OK and keeps nothing (2026-11-27)",
   },
   {
     url: "wss://relay.ditto.pub",
@@ -107,7 +105,7 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     maxMessageBytes: 4_000_000,
     publishMs: 387,
     readMs: 206,
-    notes: "the one relay program here other than strfry, so one strfry fault or policy change cannot take out every relay",
+    notes: "the one relay program here other than strfry, so one strfry fault or policy change cannot take out every relay; still serves wraps 300 days old",
   },
   {
     url: "wss://relay.coinos.io",
@@ -118,12 +116,27 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     maxMessageBytes: 2_097_152,
     publishMs: 378,
     readMs: 294,
-    notes: "",
+    notes: "still serves wraps 250 days old",
+  },
+  {
+    url: "wss://nostr.data.haus",
+    operator: "data.haus (one person)",
+    hosting: "Hetzner",
+    software: "strfry 1.1.3",
+    storage: "disk",
+    maxMessageBytes: 131_072,
+    publishMs: 285,
+    readMs: 292,
+    notes: "still serves wraps 300 days old; took the largest blob a short link can have (22 381 bytes) and 30 wraps in a row, and served them all back (2026-12-13)",
   },
 ];
 
 /** Relays measured and found unable to carry this delivery, with why (2026-11-22 unless said otherwise). */
 export const UNSUITABLE_RELAYS: readonly { url: string; why: string }[] = [
+  {
+    url: "wss://relay.primal.net",
+    why: "lost every gift wrap older than 14.5 days (2026-12-13: none left of 8 probes aged 16 and 21 days, while other kinds of the same age stayed), and a short link's blob is meant to live 180 days; recommended until then",
+  },
   {
     url: "wss://relay.damus.io",
     why: "refuses WebSocket connections from non-browser clients (HTTP 503 on every upgrade); from a browser it accepted a gift wrap, but reading it back by id or by #p needs NIP-42 authentication, which it refuses even when signed by the recipient key (\"relay needs serviceUrl to be configured before AUTH can work\"), so it serves gift wraps to nobody",

@@ -23,7 +23,7 @@
   ],
   "accountFactory": null,
   "tip": "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6",
-  "relays": ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io"],
+  "relays": ["wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io", "wss://nostr.data.haus"],
   "site": "https://ahand.in",
   "previews": true,
   "keep": true,
