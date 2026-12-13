@@ -121,22 +121,24 @@ Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcod
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 --rpc-url https://mainnet.base.org
    ```
 
-6. **A dry run**, which needs no key, sends nothing and prints the record it would write: `"${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" script script/Deploy.s.sol --rpc-url https://mainnet.base.org --sender <the account's address>`.
+6. **A dry run**, which needs no key, sends nothing and prints the record it would write: `DEPLOY_TIP=true "${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" script script/Deploy.s.sol --rpc-url https://mainnet.base.org --sender <the account's address>`.
 
 ### The deployment
 
 ```sh
-cd contracts && bash script/deploy.sh https://mainnet.base.org --account <name>
+cd contracts && DEPLOY_TIP=true bash script/deploy.sh https://mainnet.base.org --account <name>
 ```
 
-It ends with `deployment deployments/8453.json holds on chain 8453`. If the broadcast or the check fails, it puts the placeholder back, so no record of a Core that is not there is left.
+`DEPLOY_TIP=true` puts AHandTip over Core in the same run: the site's configuration for Base names both. It ends with `deployment deployments/8453.json holds on chain 8453`. If the broadcast or the check fails, or it is interrupted, it puts the placeholder back, so no record of a Core that is not there is left. Send nothing else from the account until it has ended: forge stops when the account's nonce moves under it.
+
+After a stop half way run the same command again: it sends only what is missing. Never with `--resume`, which sends the rest but writes no record. A second run finds Core already there and writes `deployBlock` 0, which would make log scans start at genesis: put the block the first run printed there, and run `script/check-deployment.sh` on the file once more.
 
 ### After
 
 1. Publish the source on Sourcify and BaseScan, as for Base Sepolia, with `--chain 8453`, and check that Sourcify answers `exact_match` (`https://sourcify.dev/server/v2/contract/8453/<core>`); Blockscout (`base.blockscout.com`) reads Sourcify.
-2. `bun run --cwd packages/abi generate`: `DEPLOYMENTS` gets 8453, and `NETWORKS[8453].deployment` (`packages/abi/src/networks.ts`) is set to it. Extend `DeploymentRecordTest` (`contracts/test/Deploy.t.sol`), which reads `84532.json` only, to read `8453.json` too, so the gate holds both records to this tree.
-3. Commit the record, then check it from a clean clone: `bun tools/ahand.ts core-check --rpc https://mainnet.base.org`.
-4. Switch the site. The site's configuration for Base names the chain, its RPC, Circle's USDC, Core and the explorer; `apps/web/deploy.ts` builds the configuration named by `PUBLIC_CONFIG` with the record named by `PUBLIC_DEPLOYMENT`. Point both at Base, run `bun apps/web/deploy.ts write` (the configuration is inside `exit.html`, so its hash in `vercel.json` moves), commit, and once the host has built it compare the served `/build.json` with a build of the same commit (above). Then run a round on the live site: raise, answer, thank.
+2. `bun install --frozen-lockfile`, then `bun run --cwd packages/abi generate`: `DEPLOYMENTS` gets 8453, and `NETWORKS[8453].deployment` and `coreOf(8453)` answer with it. The tests hold the record to this tree from then on (`DeploymentRecordTest` in `contracts/test/Deploy.t.sol`, `packages/abi/src/deployment.test.ts`). The records are inside the site's scripts, so also run `bun apps/web/deploy.ts write`: the hash of `exit.html`'s script in `apps/web/vercel.json` moves, and without it the host refuses the build.
+3. Commit the record, `packages/abi/src/generated.ts` and `apps/web/vercel.json` together, then check it from a clean clone: `bun tools/ahand.ts core-check --rpc https://mainnet.base.org`.
+4. Switch the site. The site's configuration for Base names the chain, its RPC, Circle's USDC, Core and the explorer; `apps/web/deploy.ts` builds the configuration and the record of the network `PUBLIC_NETWORK` names, one word. Set it to `"base"`, run `bun apps/web/deploy.ts write` (the configuration is inside `exit.html`, so its hash in `vercel.json` moves), commit, and once the host has built it compare the served `/build.json` with a build of the same commit (above). Then run a round on the live site: raise, answer, thank.
 
 ## Advisories in dependencies
 

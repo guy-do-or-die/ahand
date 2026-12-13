@@ -39,7 +39,10 @@ fi
 # fails (no funds, a rejected hardware prompt, an RPC error), a record that did not exist before is
 # removed, and what stood there before (a placeholder, `core` the zero address, see Deploy.s.sol, or
 # an earlier record written over with DEPLOY_OVERWRITE=true) is put back, so a file that claims a Core
-# which is not there is never left behind. When the chain's own record (deployments/<chainId>.json,
+# which is not there is never left behind, not by Ctrl-C or a closed terminal either. What did reach
+# the chain stays there: the same command run again sends only what is missing (never with --resume,
+# which writes no record). That second run finds Core in place and cannot know its block, so it writes
+# deployBlock 0: the block the first run prints goes there by hand. When the chain's own record (deployments/<chainId>.json,
 # off the local chain) now names another Core than the earlier one, script/retire.sh adds the earlier
 # one to the history beside it (deployments/history.md); local and fork records keep no history.
 before=
@@ -49,16 +52,31 @@ if [[ -e $DEPLOY_OUT ]]; then
   cp "$DEPLOY_OUT" "$before"
   if grep -Eq '"core": *"0x0{40}"' "$DEPLOY_OUT"; then placeholder=true; fi
 fi
-extra=()
-if [[ $chain_id != 31337 ]]; then extra=(--skip-simulation --slow); fi
-if ! "$FOUNDRY_BIN/forge" script script/Deploy.s.sol --rpc-url "$rpc" --broadcast ${extra[@]+"${extra[@]}"} "$@" ||
-  ! bash script/check-deployment.sh "$DEPLOY_OUT" "$rpc"; then
+undo() {
   if [[ -n $before ]]; then
     cat "$before" >"$DEPLOY_OUT" && rm -f "$before" && echo "put back what stood in $DEPLOY_OUT: the deployment did not complete" >&2
   else
     rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
   fi
+  if [[ $chain_id != 31337 ]]; then
+    echo "run the same command again, without --resume: it sends only what is missing. If the record then says deployBlock 0, write $block there: the chain's block before this run" >&2
+  fi
+}
+extra=()
+block=
+if [[ $chain_id != 31337 ]]; then
+  extra=(--skip-simulation --slow)
+  block=$("$FOUNDRY_BIN/cast" block-number --rpc-url "$rpc")
+fi
+trap 'undo; exit 130' INT TERM HUP
+if ! "$FOUNDRY_BIN/forge" script script/Deploy.s.sol --rpc-url "$rpc" --broadcast ${extra[@]+"${extra[@]}"} "$@" ||
+  ! bash script/check-deployment.sh "$DEPLOY_OUT" "$rpc"; then
+  undo
   exit 1
+fi
+trap - INT TERM HUP
+if [[ $chain_id != 31337 ]] && jq -e '.deployBlock == 0' "$DEPLOY_OUT" >/dev/null; then
+  echo "warning: deployBlock is 0 in $DEPLOY_OUT: Core was there before this run. Write a block at or before its creation, so that log scans do not start at genesis" >&2
 fi
 if [[ -n $before ]]; then
   if [[ $placeholder == false && $chain_id != 31337 && $DEPLOY_OUT == deployments/$chain_id.json ]]; then
