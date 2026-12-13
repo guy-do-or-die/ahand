@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and six of this site.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, and seven of this site.
 
 ## Core
 
@@ -94,3 +94,7 @@ For a link preview the view server reads the address before `#`: the chain, the 
 Farcaster's web client shows the app in a frame on farcaster.xyz. Code running on that page (its operator's, or a script planted there) can cover the frame, make it transparent or move it under a press meant for something else. An account logged in by email confirms on the app's own screen with no window of its own while the lens is off, so such a press could send from it. A browser extension's or a phone app's own window can't be covered that way. No other site can do this: only farcaster.xyz may frame the app.
 
 The address bar there names farcaster.xyz and not aHand, so it doesn't tell a look-alike mini app from this one ([15](#15-this-sites-code-reads-your-link)). A look-alike can ask for an email, have the real code sent to it and ask for that too. For more than small sums open the site itself.
+
+### 21. Notifications tell the site's server who waits for what
+
+Asking to be told inside a Farcaster client gives this site's notify server the client's token for that person together with the key to watch, and for a giver also the Hand and the address that signed the answer. Every page tells it which sealed answer it sent and which transaction thanked, so its host sees the sender's IP address with them. It keeps only what it can't read without that key or that answer, and forgets the rest ([notifications](notify.md#what-the-server-keeps-and-what-it-learns)).

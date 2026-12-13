@@ -53,7 +53,7 @@ Vercel documents only "Bun 1" in its build image. `bun.lock` carries `configVers
 
 ## Notifications: the notify server as a Vercel Function
 
-With `"notify": true` in the configuration the build bundles `apps/notify` (`src/function-entry.ts`) into `apps/web/notify/handler.mjs` with Bun for Node, and writes `notify.json` beside it: the configuration's relays, chain id, its one RPC and the Cores it trusts on that chain. `apps/web/api/notify.mjs` re-exports it, as `api/view.mjs` does the view server. Its store is a secret of the Vercel project, never a file here: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` and `KV_REST_API_TOKEN`, the names Vercel's Upstash integration writes). Without them the function answers the webhook and 503 to everything else. What it does and keeps: [notifications](notify.md).
+With `"notify": true` in the configuration the build bundles `apps/notify` (`src/function-entry.ts`) into `apps/web/notify/handler.mjs` with Bun for Node, and writes `notify.json` beside it: the configuration's relays, chain id, its one RPC and the Cores it trusts on that chain. `apps/web/api/notify.mjs` re-exports it, as `api/view.mjs` does the view server. Its store is a secret of the Vercel project, never a file here: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` and `KV_REST_API_TOKEN`, the names Vercel's Upstash integration writes). Without them the function answers the webhook and 503 to everything else. Set a rate limit by IP address over `/api/notify/*` in the project's firewall before turning it on: the function has none ([why](notify.md#limits)). What it does and keeps: [notifications](notify.md).
 
 ## Link previews: the view server as a Vercel Function
 
