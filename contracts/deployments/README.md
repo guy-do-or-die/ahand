@@ -11,7 +11,7 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 Base Sepolia records the Core this tree builds, after the audit's fixes: `initcodeHash` `0xd852…cbf4`,
 so `core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`, `script/check-deployment.sh` and
 `packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it, deployed with it
-(`DEPLOY_TIP=true`). No Signals is deployed over this Core yet, so there is no `84532-signals.json`. The earlier Core it replaced,
+(`DEPLOY_TIP=true`). `84532-signals.json` is AHandSignals over this Core, `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A`, built from this tree's source; it lists no donee, and the app's configuration does not name it. The earlier Core it replaced,
 built before the audit's fixes, is the last entry of `84532-history.json` (`history.md`), with its
 record, and its Tip in that record.
 
@@ -43,8 +43,8 @@ Check a file against its chain: `bash script/check-deployment.sh <file> <rpc-url
 ## `<chainId>-signals.json`: AHandSignals
 
 `script/DeploySignals.s.sol` (run by `script/deploy-signals.sh`) deploys AHandSignalsMeta and then
-AHandSignals beside the Core recorded for the chain, and writes this file. AHandSignals is not
-finished and is not deployed over this Core on any chain yet; each build sits at another address.
+AHandSignals beside the Core recorded for the chain, and writes this file. It is on Base Sepolia
+only (`84532-signals.json`); another build, owner or measure gives another address.
 
 | Field | What it holds |
 |---|---|

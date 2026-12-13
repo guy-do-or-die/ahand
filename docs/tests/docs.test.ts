@@ -300,10 +300,12 @@ describe("deploy", () => {
   test("a current page names only addresses the records, the histories and the networks know, and a replaced Core only as earlier", () => {
     const records = readdirSync(join(ROOT, "contracts/deployments"));
     const own = records.filter((file) => /^\d+\.json$/.test(file) && !file.startsWith("31337")).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
+    const signals = records.filter((file) => /^\d+-signals\.json$/.test(file) && !file.startsWith("31337")).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
     const histories = records.filter((file) => /^\d+-history\.json$/.test(file)).map((file) => JSON.parse(read(`contracts/deployments/${file}`)));
     const replaced = new Set<string>(histories.flatMap((h) => h.replaced.map((entry: { address: string }) => entry.address.toLowerCase())));
     const known = new Set<string>([
       ...own.flatMap((record) => [record.core, record.factory]),
+      ...signals.flatMap((record) => [record.signals, record.meta]),
       ...histories.flatMap((h) => h.replaced.flatMap((entry: { address: string; deployer: string | null }) => [entry.address, entry.deployer ?? zeroAddress])),
       ...Object.values(NETWORKS).map((network) => network.usdc.address),
       ...JSON.parse(read("apps/web/src/config/base-sepolia.json")).tokens.map((token: { address: string }) => token.address),
