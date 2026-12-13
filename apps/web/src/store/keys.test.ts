@@ -32,7 +32,7 @@ describe("the keys confirmation's verdict", () => {
     expect(outcome.ok && outcome.unlocked.notKey).toBeUndefined();
   });
 
-  test("a Farcaster client's own account is asked once; one logged in by email there is asked twice, as on the site", async () => {
+  test("a Farcaster phone app's own account is asked once; any other is asked twice, as on the site", async () => {
     const chain = 31342;
     let asked = 0;
     const signIn = () => unlock(chain, core, raiser.address, async (typed: KeysTyped) => (asked++, { ...answer(await raiser.signTypedData(typed)), kind: "key" }));

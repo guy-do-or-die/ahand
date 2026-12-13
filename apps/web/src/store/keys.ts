@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
+import { inWebClient } from "../miniapp";
 import { onWhoChange, whoByClient, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
 import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keepOwnKey, keepOwnSecret, keptMark, openOwnSecret, ownerKey, ownKeyOf, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey, type OwnKey } from "./db";
@@ -190,7 +191,7 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
 
 /**
  * Asks the account for the keys confirmation, twice until this device holds something to compare
- * the answer with (once when it is a Farcaster client's own, which repeats), and keeps the result for this tab.
+ * the answer with (once when it is a Farcaster phone app's own wallet, which repeats), and keeps the result for this tab.
  */
 export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>, passkeys: PasskeyPort = browserPasskeys): Promise<UnlockOutcome> {
   const key = sessionKey(chainId, core, raiser);
@@ -212,17 +213,19 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
   const first = await sign(typed);
   if (!first.ok) return first;
   let verdict = await repeatsOnDevice(raiser);
-  // A Farcaster client's own account answers the same each time (checked live on Farcaster's web
-  // client): it is not asked twice. Were it ever to answer differently, the mark kept below tells,
-  // as for any account whose answers changed.
-  if (verdict === undefined && whoByClient()) {
+  // A Farcaster phone app's account is the one wallet the app itself keeps, and it is taken to answer
+  // the same each time: it is not asked twice. Were it ever to answer differently, the mark kept below
+  // tells, as for any account whose answers changed. In Farcaster's web client the account is whatever
+  // extension the person chose there, one that signs with fresh randomness too: asked twice, as on the site.
+  const phoneApps = whoByClient() && !inWebClient();
+  if (verdict === undefined && phoneApps) {
     verdict = true;
     await setRepeats(raiser, true).catch(() => undefined);
   }
   const kept = verdict ? await keptMark(raiser, by).catch(() => undefined) : undefined;
   // Asked again when there is nothing to compare the answer with: no verdict yet, or a verdict and no mark.
   let same = verdict === true;
-  if (verdict === undefined || (verdict && kept === undefined && !whoByClient())) {
+  if (verdict === undefined || (verdict && kept === undefined && !phoneApps)) {
     const second = await sign(typed);
     if (!second.ok) return second;
     same = first.signature.toLowerCase() === second.signature.toLowerCase();

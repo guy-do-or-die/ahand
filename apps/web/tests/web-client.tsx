@@ -1,6 +1,8 @@
+import "fake-indexeddb/auto";
+
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import type { EIP1193Provider } from "viem";
+import type { EIP1193Provider, Hex } from "viem";
 
 import type { PrivyHost } from "../src/wallet/privy";
 import { PrivyUnavailableError } from "../src/wallet/privy";
@@ -446,6 +448,19 @@ describe("the screen", () => {
       expect(who.whoNow()).toBeUndefined();
     }
     expect(asked).not.toContain("wallet_revokePermissions");
+  });
+
+  test("the wallet chosen here may be any extension, so its keys confirmation is asked twice, and one that answers differently makes no keys", async () => {
+    clientGives(() => [], () => [ACCOUNT]);
+    const page = await pressed();
+    await page.press("login-wallet");
+    await page.done();
+    expect(who.whoByClient()).toBe(true);
+    const { unlock } = await import("../src/store/keys");
+    let asked = 0;
+    const fresh = async () => ({ ok: true as const, signature: `0x${(++asked).toString(16).padStart(2, "0").repeat(65)}` as Hex, kind: "code" as const, wrapped: false });
+    expect(await unlock(Number(CHAIN), "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", ACCOUNT, fresh)).toEqual({ ok: true, unlocked: { repeats: false } });
+    expect(asked).toBe(2);
   });
 
   test("an account that could not be set up after the code is not called a wrong code", async () => {
