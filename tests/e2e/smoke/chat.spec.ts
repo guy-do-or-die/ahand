@@ -30,15 +30,18 @@
  * - a Hand outside Signals' measure: the giver is told before answering that there is no
  *   Down, the reply is not signed, and the gist is the giver's to send anyway.
  */
-import { checkReply } from "@ahand/sdk";
+import { approveCall, checkReply, fundCall } from "@ahand/sdk";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { createWalletClient, http, type Address } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { deviceAll, devicePut, handKey } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { jump, rpc } from "../lib/rpc";
-import { readStand, runProgram, standSlot, startService, stopService } from "../lib/stand";
+import { readStand, runProgram, standSlot, startService, stopService, tokenOf } from "../lib/stand";
 import { HOLD_PRESS_MS } from "../lib/ways";
 
 
@@ -716,8 +719,16 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await raiserSays(raiser, "Which café?");
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
 
+  // The raiser adds the least there is to the reward after its reply: the helper loses nothing by it.
+  const stand = readStand();
+  const chain = rpc(stand.rpc);
+  const wallet = createWalletClient({ account: privateKeyToAccount(account(1).privateKey), chain: foundry, transport: http(stand.rpc) });
+  for (const call of [approveCall(tokenOf(stand, "usd").address as Address, raised.core as Address, 1n), fundCall(raised.core as Address, BigInt(raised.handId), 1n)]) {
+    const receipt = await chain.client.waitForTransactionReceipt({ hash: await wallet.sendTransaction(call) });
+    expect(receipt.status).toBe("success");
+  }
+
   // The hand runs out, nobody thanked: the helper may put a 👎 for 30 days.
-  const chain = rpc(readStand().rpc);
   await jump(chain, 2 * 86_400);
   await giver.goto("/my/given");
   await expect(giver.getByTestId("down-note")).toBeVisible({ timeout: 30_000 });
