@@ -11,7 +11,7 @@ import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { Refund } from "../hand/Refund";
-import { Addr, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
+import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerObjectionRow } from "../object/entry";
@@ -311,7 +311,7 @@ function ShowLink({
       {shown.status === "ok" ? (
         <div className="flex flex-col gap-2" data-testid={TID.my.linkRow} data-value={shown.address} data-words={shown.words}>
           {/* The same block as on the screen a Hand goes up on: one drawing of a ready link. */}
-          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} publicShare={record.mode === "public"} copyTestId={TID.my.linkCopy}
+          <LinkOut address={shown.address} {...(shown.qr ? { qr: shown.qr } : {})} line={shown.words === "attached" ? t("my.link.here") : t("my.link.bare")} casting={castingOf(record.mode)} copyTestId={TID.my.linkCopy}
             qrTestId={TID.my.linkQr}
             printTestId={TID.my.print}
             // /print takes the link from the tab's memory, as from the screen a Hand goes up on.

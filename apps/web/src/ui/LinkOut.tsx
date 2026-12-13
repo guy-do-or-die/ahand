@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import { TID } from "../testids";
 import { useLens } from "./ambient";
-import { CopyRow } from "./CopyRow";
+import { CopyRow, type Casting } from "./CopyRow";
 import { Qr } from "./Qr";
 import { QuietButton } from "./QuietButton";
 import { Row, Rows } from "./Rows";
@@ -46,7 +46,7 @@ export function LinkOut({
   printTestId,
   onCopied,
   short,
-  publicShare,
+  casting,
   children,
 }: {
   /** The link as text: what is copied and shared. */
@@ -67,8 +67,8 @@ export function LinkOut({
   onCopied?: () => void;
   /** The short link made beside `address`; without it the block is the long address alone. */
   short?: ShortOut;
-  /** Whether the link may be cast publicly in a Farcaster mini app (passed to `CopyRow`). */
-  publicShare?: boolean;
+  /** What "Share" is inside a Farcaster client (passed to `CopyRow`). */
+  casting?: Casting;
   /** More rows for the list under the link. */
   children?: ReactNode;
 }) {
@@ -82,7 +82,7 @@ export function LinkOut({
   // What is copied and what the code holds: the short ones once made, else the long ones.
   const shown = made ? made.address : address;
   const shownQr = made ? made.qr : qr;
-  const copyRow = (value: string) => <CopyRow value={value} {...(shareText ? { shareText: shareText(value) } : {})} {...(onCopied ? { onCopied } : {})} {...(publicShare === undefined ? {} : { publicShare })} />;
+  const copyRow = (value: string) => <CopyRow value={value} {...(shareText ? { shareText: shareText(value) } : {})} {...(onCopied ? { onCopied } : {})} {...(casting ? { casting } : {})} />;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">

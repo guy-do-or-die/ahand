@@ -29,6 +29,8 @@ const EN = {
     failed: "Couldn't copy. Select the text and copy it by hand.",
     link: "Copy link",
     share: "Share",
+    /** Under "Share" of an unlisted Hand inside a Farcaster client, where sharing is a public cast. */
+    castSeen: "Share puts it in the feed, for everyone to see.",
   },
   /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, the button that sends, and what each mark on a message says. */
   chat: { you: "You", send: "Send", waiting: "Not sent yet", sent: "Sent", seen: "They have it: they wrote after it", writing: "Writing" },
@@ -272,6 +274,7 @@ const RU: Words = {
     failed: "Не получилось скопировать. Выделите текст и скопируйте вручную.",
     link: "Скопировать ссылку",
     share: "Поделиться",
+    castSeen: "«Поделиться» покажет руку всем в ленте.",
   },
   chat: { you: "Вы", send: "Отправить", waiting: "Ещё не отправлено", sent: "Отправлено", seen: "Дошло: после него вам ответили", writing: "Пишет" },
   routeProofs: {

@@ -25,7 +25,7 @@ plugin({
 });
 
 const { Ambient } = await import("./ambient");
-const { shareMode } = await import("./CopyRow");
+const { castingOf, shareMode } = await import("./CopyRow");
 const { LinkOut } = await import("./LinkOut");
 const { Row } = await import("./Rows");
 const { WORDS } = await import("./words.data");
@@ -194,15 +194,19 @@ describe("LinkOut with a short link", () => {
   });
 });
 
-describe("CopyRow / LinkOut publicShare guard", () => {
-  test("hides miniapp Share cast option unless publicShare is true", () => {
-    expect(shareMode(true, true, true, false)).toBe("cast");
-    expect(shareMode(true, true, false, true)).toBe("none");
-    expect(shareMode(true, false, false, true)).toBe("web");
-    expect(shareMode(true, false, false, false)).toBe("none");
-    expect(shareMode(false, true, true, true)).toBe("none");
+describe("Share inside a Farcaster client", () => {
+  test("casts a public Hand's link first and an unlisted one's beside the copy, and never a hidden one's or an answer's", () => {
+    expect(["public", "unlisted", "hidden"].map((mode) => castingOf(mode as never))).toEqual(["first", "beside", "never"]);
+    expect(shareMode(true, true, "first", false)).toBe("cast");
+    expect(shareMode(true, true, "beside", false)).toBe("cast");
+    expect(shareMode(true, true, "never", true)).toBe("none");
+    expect(shareMode(true, false, "never", true)).toBe("web");
+    expect(shareMode(true, false, "never", false)).toBe("none");
+    expect(shareMode(false, true, "first", true)).toBe("none");
 
-    const html = draw(<LinkOut address={LONG} publicShare={false} />);
+    // Outside a client an unlisted Hand's link says nothing of a feed.
+    expect(draw(<LinkOut address={LONG} casting="beside" />)).not.toContain(esc(WORDS.en.copy.castSeen));
+    const html = draw(<LinkOut address={LONG} casting="never" />);
     expect(html).toContain('data-testid="kit-copy-button"');
   });
 });

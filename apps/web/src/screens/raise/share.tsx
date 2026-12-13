@@ -6,7 +6,7 @@ import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title } from "../../ui";
+import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title } from "../../ui";
 import { saved, type Up } from "./flow";
 import { useShort } from "../../short-view";
 import { Go } from "../../ui/Sectioned";
@@ -112,7 +112,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           {/* What was made, as whoever gets it will see it, then the one thing to do with it. */}
           {message}
           {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
-          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} short={short} publicShare={up.record.mode === "public"} shareText={(address) => `${t("raise.share.line")}\n${address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
+          <LinkOut address={written.address} qr={written.qr} line={t("raise.share.line")} short={short} casting={castingOf(up.record.mode)} shareText={(address) => `${t("raise.share.line")}\n${address}`} qrNote={<Proof>{t("raise.share.qrNote")}</Proof>} copyTestId={TID.raise.copy} qrTestId={TID.raise.qr} printTestId={TID.raise.print} {...(mustSave ? {} : { onPrint: () => go("/print") })}>
             <Row label={t("raise.share.reminder")} testId={TID.raise.reminder} disabled={mustSave} onPress={() => go(`/care${handPath({ chainId, handId })}`)} />
           </LinkOut>
           <Proof>

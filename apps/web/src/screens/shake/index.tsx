@@ -11,7 +11,7 @@ import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
-import { Addr, addrsIn, Busy, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy } from "../../ui";
+import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
 import { useShort } from "../../short-view";
@@ -236,7 +236,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           made={made}
           decimals={decimals}
           reward={view.reward}
-          publicShare={seenAs(opened) === "public"}
+          casting={castingOf(seenAs(opened))}
           // The link as a chat will show it: the same picture the screen a Hand goes up on shows.
           message={token ? <Unfurl mode={seenAs(opened)} host={config.site.replace(/^https?:\/\//, "")} title={said.title ?? ""} content={said.content ?? ""} reward={view.reward} decimals={decimals} token={token} expiry={view.expiry} /> : undefined}
         />
@@ -422,7 +422,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
  * The new link: the copy row, Share, a QR on request, and what the written link says, read back
  * from its own bytes and marked "checked here".
  */
-function MadeView({ made, decimals, reward, publicShare = true, message }: { made: Made; decimals: number; reward: bigint; publicShare?: boolean; message?: ReactNode }) {
+function MadeView({ made, decimals, reward, casting, message }: { made: Made; decimals: number; reward: bigint; casting: Casting; message?: ReactNode }) {
   const lang = useLang();
   const { readBack } = made;
   // The short link of the new address, made once it is on screen (short-view.tsx).
@@ -467,7 +467,7 @@ function MadeView({ made, decimals, reward, publicShare = true, message }: { mad
       {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
       {/* What was made, as whoever gets it will see it. */}
       {message}
-      <LinkOut address={made.address} qr={made.qr} short={short} line={t("shake.sendIt")} publicShare={publicShare} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
+      <LinkOut address={made.address} qr={made.qr} short={short} line={t("shake.sendIt")} casting={casting} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
       {/* One note, about this link: it lives on this page only. */}
       <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
     </div>

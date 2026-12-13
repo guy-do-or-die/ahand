@@ -14,7 +14,7 @@ export { routeHandsOf, type LeftOut, type RouteHand } from "./route-hands";
 export { Chat, ChatBox, type ChatLine } from "./Chat";
 export { ChipRow, type ChipOption, type ChipRowProps } from "./ChipRow";
 export { useSideSwipe } from "./sideSwipe";
-export { CopyRow, type CopyRowProps } from "./CopyRow";
+export { castingOf, CopyRow, type Casting, type CopyRowProps } from "./CopyRow";
 export { CostLine, type CostLineProps } from "./CostLine";
 export { RaiserText, HandCard, HandPicture, handDescriptionOf, type HandCardProps, type HandDescription } from "./HandCard";
 export { Disclose, type DiscloseProps } from "./Disclose";

@@ -752,7 +752,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
       <Proof>
         <span className="ah-field__label">{t("give.answer.label")}</span>
       </Proof>
-      <CopyRow value={result.address} publicShare={false} shareText={shareText(phase.words, result.address)} />
+      <CopyRow value={result.address} casting="never" shareText={shareText(phase.words, result.address)} />
       <Proof>
         <p className="ah-label ah-label--dim m-0">{t("give.answer.copyHint")}</p>
       </Proof>
