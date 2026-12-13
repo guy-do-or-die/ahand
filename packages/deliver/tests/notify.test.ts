@@ -35,6 +35,14 @@ describe("a watch", () => {
     expect(await checkWatch(other, URL_, NOW)).toEqual({ ok: false, why: "an unknown way to be told" });
   });
 
+  it("is taken back by the same key, in the same form", async () => {
+    const secret = `0x${bytesToHex(generateSecretKey())}` as Hex;
+    const back = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "raiser", stop: true }, NOW);
+    expect(await checkWatch(back, URL_, NOW)).toMatchObject({ ok: true, watch: { stop: true } });
+    const odd = await signedWatch(URL_, secret, { to: TO, lang: "en", role: "raiser", stop: "later" as never }, NOW);
+    expect(await checkWatch(odd, URL_, NOW)).toEqual({ ok: false, why: "neither a watch nor its end" });
+  });
+
   it("files a thanks under one spelling of the Give", () => {
     expect(thanksMaterial(THANKS)).toBe(thanksMaterial({ ...THANKS, core: THANKS.core.toLowerCase(), handId: "012", dataHash: THANKS.dataHash.toLowerCase() }));
     expect(thanksMaterial(THANKS)).toBe(`84532:0xa04fbac5b6e3db6f4a2e077a79452c8c460eb9a7:12:0x1111111111111111111111111111111111111111:0x${"ab".repeat(32)}`);

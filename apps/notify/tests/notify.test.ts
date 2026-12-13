@@ -7,7 +7,7 @@ import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from
 
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
 import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
-import { API, notifyFunction, type NotifyConfig } from "../src/notify.ts";
+import { API, notifyFunction, WATCH_SECONDS, type NotifyConfig } from "../src/notify.ts";
 import { indexOf, seal, unseal } from "../src/seal.ts";
 import { memoryStore, upstashStore } from "../src/store.ts";
 import { WORDS } from "../src/words.ts";
@@ -307,6 +307,38 @@ describe("the server", () => {
     up = true;
     expect(await (await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }))).json()).toEqual({ ok: true, told: 1 });
     expect(client.posted.length).toBe(1);
+  });
+
+  it("drops a watch its own key takes back, for that token alone", async () => {
+    const { handle, client, store } = serverWith();
+    const inbox = keyPair();
+    await handle(post("watch", await watchBody(inbox.secret, "tok-a")));
+    await handle(post("watch", await watchBody(inbox.secret, "tok-b")));
+    const back = await watchBody(inbox.secret, "tok-a", { stop: true });
+    expect((await handle(post("watch", { ...back, auth: (await watchBody(keyPair().secret, "tok-a", { stop: true })).auth }))).status).toBe(401);
+    expect((await handle(post("watch", back))).status).toBe(200);
+    const wrap = await sendGive(inbox.pub);
+    await handle(post("sent", { id: wrap.id, to: inbox.pub, kind: "give" }));
+    expect(client.posted.map((p) => p.body.tokens)).toEqual([["tok-b"]]);
+    await handle(post("watch", await watchBody(inbox.secret, "tok-b", { stop: true })));
+    expect(await store.get(await indexOf("key", inbox.pub))).toBeUndefined();
+  });
+
+  it("a watch lasts ninety days from when it was asked for, whatever is written beside it", async () => {
+    let at = NOW;
+    const store = memoryStore(() => at * 1000);
+    const lives: number[] = [];
+    const { handle, client } = serverWith({ store: { ...store, set: (k, v, ttl) => (lives.push(ttl), store.set(k, v, ttl)) }, now: () => at, readWrap: async (_relays, id) => ({ id, pubkey: "", created_at: at, kind: 1059, tags: [], content: "", sig: "" }) });
+    const inbox = keyPair();
+    await handle(post("watch", await watchBody(inbox.secret, "old")));
+    at += 60 * 24 * 3600;
+    await handle(post("watch", await watchBody(inbox.secret, "young", {}, undefined, at)));
+    at += 40 * 24 * 3600;
+    await handle(post("sent", { id: "ab".repeat(32), to: inbox.pub, kind: "give" }));
+    expect(client.posted.map((p) => p.body.tokens)).toEqual([["young"]]);
+    await handle(post("watch", await watchBody(inbox.secret, "new", {}, undefined, at)));
+    await handle(post("watch", await watchBody(inbox.secret, "new", { stop: true }, undefined, at)));
+    expect(lives).toEqual([WATCH_SECONDS, WATCH_SECONDS, WATCH_SECONDS, WATCH_SECONDS - 40 * 24 * 3600]);
   });
 
   it("tells a giver of the thanks for their Give, read from the transaction, once", async () => {

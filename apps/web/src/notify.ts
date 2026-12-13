@@ -69,9 +69,23 @@ export function notifier(ports: NotifyPorts) {
     }
   }
 
+  /**
+   * The person took notifications off, or the app out of the client: what this page knows to be
+   * watched for that token is dropped from the server too, and not only once a notification fails.
+   */
+  async function drop(from: Details): Promise<void> {
+    for (const [key, want] of wanted) {
+      sent.delete(`${key}:${from.token}`);
+      const body = await signedWatch(`${ports.origin()}/api/notify/watch`, want.secret, { to: { via: "farcaster", url: from.url, token: from.token }, lang: ports.lang() || "en", role: want.role, ...(want.thanks ? { thanks: want.thanks } : {}), stop: true }, Math.floor(ports.now() / 1000));
+      await ports.post("/api/notify/watch", body);
+    }
+  }
+
   /** New details from the client: everything this page asked to be watched goes with them. */
   function take(next: Details | undefined): void {
+    const before = details;
     details = next;
+    if (before && !next) void drop(before).catch(() => undefined);
     if (next) for (const [key, want] of wanted) void send(key, want);
   }
 

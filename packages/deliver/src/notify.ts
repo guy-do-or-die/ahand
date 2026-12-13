@@ -44,6 +44,8 @@ export interface Watch {
   lang: string;
   role: NotifyRole;
   thanks?: ThanksWatch;
+  /** The person took this back: the server drops what it keeps for this key and token, and the Give's where `thanks` names one. */
+  stop?: true;
 }
 
 export interface WatchRequest {
@@ -112,6 +114,7 @@ function watchProblem(watch: Watch): string | undefined {
   if (typeof watch.to.url !== "string" || typeof watch.to.token !== "string") return "no notification details";
   if (typeof watch.lang !== "string" || watch.lang.length > 16) return "no language";
   if (watch.role !== "raiser" && watch.role !== "giver") return "an unknown role";
+  if (watch.stop !== undefined && watch.stop !== true) return "neither a watch nor its end";
   if (watch.thanks !== undefined) {
     if (watch.role !== "giver") return "only a giver waits for a thanks";
     const t = watch.thanks;

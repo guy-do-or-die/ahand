@@ -177,6 +177,11 @@ describe("asking to be told, inside a Farcaster client", () => {
     // Both keys asked for on this page go with the details the client gave.
     expect(posted.map((p) => JSON.parse(String(p.body.watch)).to.token)).toEqual(["tok-2", "tok-2"]);
     emit("miniAppRemoved");
+    await settle();
+    // What was watched for that token is taken back, each by its own key.
+    const back = posted.slice(2);
+    expect(back.map((p) => JSON.parse(String(p.body.watch))).map(({ stop, to }) => [stop, to.token])).toEqual([[true, "tok-2"], [true, "tok-2"]]);
+    expect(await Promise.all(back.map((p) => checkWatch(p.body, `${SITE}/api/notify/watch`).then((checked) => checked.ok)))).toEqual([true, true]);
     const before = posted.length;
     await notify.watchKey("raiser", secret(), { ask: true });
     expect(state.adds).toBe(1);

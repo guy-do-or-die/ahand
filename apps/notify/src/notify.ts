@@ -18,7 +18,7 @@ import { LANGS, PATHS, WORDS, type Happened, type Lang } from "./words.ts";
  *   watch      the page asks to be told about one key: a Hand's inbox key (its raiser) or a Give's
  *              chat key (its giver), signed by that key (@ahand/deliver `signedWatch`), with the
  *              Farcaster client's URL and token for this person. A giver's watch may name its
- *              Give, so its thanks is told too.
+ *              Give, so its thanks is told too. With `stop` the same request takes the watch back.
  *   sent       the sender's page says it sent gift wrap `id` to key `to`. The server tells the
  *              key's watchers only once it has read that very wrap, verified, from a relay.
  *   thanked    the raiser's page says transaction `tx` thanked a Hand. The server reads the
@@ -96,17 +96,34 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const kept: Kept[] = [];
     for (const item of sealed) {
       const plain = await unseal(material, item);
-      if (plain) kept.push(JSON.parse(plain) as Kept);
+      if (!plain) continue;
+      const entry = JSON.parse(plain) as Kept;
+      // Each watch ends in its own time, however often the list it stands in is written again.
+      if (entry.at + WATCH_SECONDS > now()) kept.push(entry);
     }
     return { sealed, kept };
+  }
+
+  /** Writes the watches left under `material`, for as long as the youngest of them has still to live. */
+  async function write(store: Store, index: string, material: string, left: Kept[]): Promise<void> {
+    if (left.length === 0) return store.del(index);
+    const until = Math.max(...left.map((k) => k.at)) + WATCH_SECONDS;
+    await store.set(index, JSON.stringify(await Promise.all(left.map((k) => seal(material, JSON.stringify(k))))), until - now());
   }
 
   async function keep(store: Store, scope: "key" | "thanks", material: string, entry: Kept): Promise<void> {
     const index = await indexOf(scope, material);
     const { kept } = await keptUnder(store, index, material);
     const others = kept.filter((k) => k.to.token !== entry.to.token);
-    const next = [...others, entry].slice(-MAX_WATCHES);
-    await store.set(index, JSON.stringify(await Promise.all(next.map((k) => seal(material, JSON.stringify(k))))), WATCH_SECONDS);
+    await write(store, index, material, [...others, entry].slice(-MAX_WATCHES));
+  }
+
+  /** Drops one token's watch under `material`, as its page asked. */
+  async function drop(store: Store, scope: "key" | "thanks", material: string, token: string): Promise<void> {
+    const index = await indexOf(scope, material);
+    const { kept } = await keptUnder(store, index, material);
+    const left = kept.filter((k) => k.to.token !== token);
+    if (left.length < kept.length) await write(store, index, material, left);
   }
 
   /**
@@ -142,11 +159,7 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
       }
     }
     if (once && !failed) await store.del(index);
-    else if (gone.size > 0) {
-      const left = kept.filter((k) => !gone.has(k.to.token));
-      if (left.length === 0) await store.del(index);
-      else await store.set(index, JSON.stringify(await Promise.all(left.map((k) => seal(material, JSON.stringify(k))))), WATCH_SECONDS);
-    }
+    else if (gone.size > 0) await write(store, index, material, kept.filter((k) => !gone.has(k.to.token)));
     return { told, failed };
   }
 
@@ -173,6 +186,12 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     if (!checked.ok) return json(401, { ok: false, why: checked.why });
     const details = checkDetails(checked.watch.to, hosts);
     if (!details) return json(400, { ok: false, why: "these notification details are not a known client's" });
+    if (checked.watch.stop) {
+      await drop(store, "key", watchKeyOf(checked.watch.key), details.token);
+      if (checked.watch.thanks) await drop(store, "thanks", thanksMaterial(checked.watch.thanks), details.token);
+      log("notify: a watch dropped by its page");
+      return json(200, { ok: true });
+    }
     const lang: Lang = LANGS.find((l) => l === checked.watch.lang) ?? "en";
     const entry: Kept = { to: details, lang, role: checked.watch.role, site: url.origin, at: now() };
     await keep(store, "key", watchKeyOf(checked.watch.key), entry);
