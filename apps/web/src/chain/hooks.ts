@@ -47,6 +47,15 @@ export function clientOf(chainId: number = app.chain.id): PublicClient {
   return client;
 }
 
+/**
+ * Whether this build reads a chain and a Core on it: its trusted list, and a client for the chain
+ * (as the SDK's `getHandFor` judges). What a device kept from another network, or from a Core this
+ * site no longer names, is not read and not listed; it stays in the device's store.
+ */
+export function trusts(chainId: number, core: string): boolean {
+  return CLIENTS[chainId] !== undefined && app.cores.trusted.some((entry) => entry.chainId === chainId && entry.core.toLowerCase() === core.toLowerCase());
+}
+
 /** The build's own Core: the canonical one, else the one trusted on the build's chain. */
 export const CANONICAL_CORE: Address | undefined = app.cores.canonical ?? app.cores.trusted.find((c) => c.chainId === app.chain.id)?.core;
 
@@ -65,10 +74,19 @@ export function useCorePresence(enabled = true): PresenceState {
   return useSyncExternalStore(subscribe, store.state, store.state);
 }
 
-/** The chain's status: its latest block (none before the first), stale and offline flags. */
+/** The status of a chain this build does not read: no block will come, and nothing is wrong with the network. */
+const NOT_READ: ChainStatus = { stale: false, offline: false };
+const notRead = () => NOT_READ;
+const nothingToHear = () => () => undefined;
+
+/**
+ * The chain's status: its latest block (none before the first), stale and offline flags. A chain
+ * this build does not read (an address or an old record may name one) stays without a block.
+ */
 export function useChainStatus(chainId: number = app.chain.id): ChainStatus {
-  const watcher = watcherOf(chainId);
-  return useSyncExternalStore(watcher.subscribe, watcher.status, watcher.status);
+  const watcher = CLIENTS[chainId] ? watcherOf(chainId) : undefined;
+  const status = watcher?.status ?? notRead;
+  return useSyncExternalStore(watcher?.subscribe ?? nothingToHear, status, status);
 }
 
 export interface Now {
@@ -96,9 +114,11 @@ export interface BlockRead<T> {
 
 /**
  * Runs `read` when `key` changes and again on every new block, keeping the last answer while a
- * new one is on its way. Answers that come back out of order are dropped. `key` undefined: idle.
+ * new one is on its way. Answers that come back out of order are dropped. `key` undefined, or a
+ * chain this build does not read: idle.
  */
-export function useBlockRead<T>(key: string | undefined, read: (tip: Tip) => Promise<T>, chainId: number = app.chain.id): BlockRead<T> {
+export function useBlockRead<T>(asked: string | undefined, read: (tip: Tip) => Promise<T>, chainId: number = app.chain.id): BlockRead<T> {
+  const key = CLIENTS[chainId] ? asked : undefined;
   const { tip } = useChainStatus(chainId);
   const [state, setState] = useState<BlockRead<T> & { key?: string }>({ loading: key !== undefined });
   const ask = useRef(0);

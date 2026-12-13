@@ -97,6 +97,7 @@ const en = {
   "my.answers.title": "Answers",
   "my.answers.locked": "Answers are locked — unlock to check.",
   "my.answers.other": "Raised with another account.",
+  "my.hand.otherNetwork": "This page names a network this site doesn't read. Nothing was opened.",
   "my.hand.otherAccount": "This hand was raised with another account. Log in with that one to read the answers and show the link.",
   "my.answers.lockedCount": "{n, plural, one {# answer} other {# answers}} here — unlock to check for more.",
   "my.answers.lockedMore": "Unlock to check for new answers.",

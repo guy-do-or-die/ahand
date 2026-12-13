@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
-import { clientOf, useChainStatus } from "../../chain";
+import { clientOf, trusts, useChainStatus } from "../../chain";
 import { config } from "../../config";
 import { all, forHand, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
@@ -58,10 +58,14 @@ function useStore<T>(read: () => Promise<T>, deps: unknown[]): Loaded<T> {
   return state;
 }
 
-/** Every Hand raised on (or added to) this device, newest Hand number first. */
+/**
+ * Every Hand raised on (or added to) this device, newest Hand number first. Like every list here,
+ * only those on this site's network and a Core it reads: a device may also keep records from
+ * another network (the site moved), and those stay in the store, unlisted.
+ */
 export function useMyHands(): Loaded<HandRecord[]> {
   return useStore(async () => {
-    const records = await all("hands");
+    const records = (await all("hands")).filter((record) => trusts(record.chainId, record.core));
     return records.sort((a, b) => {
       const x = a.handId ? BigInt(a.handId) : -1n;
       const y = b.handId ? BigInt(b.handId) : -1n;
@@ -88,7 +92,7 @@ export function useMyHand(key: string): Loaded<HandRecord | undefined> {
 }
 
 export function useShaken(): Loaded<ShakenRecord[]> {
-  return useStore(() => all("shaken"), []);
+  return useStore(async () => (await all("shaken")).filter((record) => trusts(record.chainId, record.core)), []);
 }
 
 /** What /my reads of a thank's intent (A's `Intent`): only its kind, hash and chain. */
@@ -106,7 +110,10 @@ export function useThanksOnWay(): Loaded<(InboxRecord & { thank: ThankOnWay })[]
   const inbox = useInboxVersion();
   return useStore(async () => {
     const records = (await all("inbox")) as (InboxRecord & { thank?: ThankOnWay })[];
-    return records.filter((record): record is InboxRecord & { thank: ThankOnWay } => Boolean(record.thank && typeof record.thank === "object"));
+    return records.filter((record): record is InboxRecord & { thank: ThankOnWay } => {
+      const [chain, core] = record.hand.split(":");
+      return Boolean(record.thank && typeof record.thank === "object") && trusts(Number(chain), core ?? "");
+    });
   }, [inbox]);
 }
 

@@ -18,7 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
-import { CLIENTS, clientOf, useBlockRead, watcherOf } from "../../chain";
+import { CLIENTS, clientOf, trusts, useBlockRead, watcherOf } from "../../chain";
 import { config } from "../../config";
 import { LINK_OPTIONS } from "../../chain/paths";
 import { useNames } from "../../names";
@@ -28,7 +28,7 @@ import { openedLink, remember } from "../../store/memory";
 import { handDescriptionOf, type HandDescription } from "../../ui";
 import { routeHandsOf, withPeople, type RouteHand } from "../../ui/route-hands";
 import { seenAs } from "../shake/seen";
-import { failureOf, openHeld, type Failure, type Held, type Trusts } from "./held";
+import { failureOf, openHeld, type Failure, type Held } from "./held";
 
 /**
  * The build's side of opening a link, shared by the Hand view and the Shake (both of this
@@ -41,9 +41,6 @@ export { LINK_OPTIONS };
 
 /** `hands(id)` of a trusted Core only; anything else throws `UntrustedCore`. */
 export const getHand = getHandFor(CLIENTS, config.cores.trusted);
-
-/** Whether this build reads a chain and a Core: its trusted list, and a client for the chain (as `getHandFor` judges). */
-export const trusts: Trusts = (chainId, core) => CLIENTS[chainId] !== undefined && config.cores.trusted.some((entry) => entry.chainId === chainId && isAddressEqual(entry.core, core));
 
 /** What a link names, read from its first bytes with no network; undefined for a link that can't be read. */
 export function peekHeld(fragment: string): LinkHead | undefined {

@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Hex } from "viem";
 
+import { trusts } from "../../chain";
 import { all, put, type GivenRecord } from "../../store/db";
 
 /**
@@ -62,12 +63,12 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Every such record this device keeps, newest first, re-rendering the caller when one is written. */
+/** Every such record this device keeps for a Hand this site reads, newest first, re-rendering the caller when one is written. */
 export function useGiven(): { loaded: boolean; records: GivenRecord[] } {
   const [, setTick] = useState(0);
   useEffect(() => {
     void load().then(() => setTick((n) => n + 1));
   }, []);
   useSyncExternalStore(subscribe, () => version);
-  return { loaded: ready, records: [...records.values()].sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)) };
+  return { loaded: ready, records: [...records.values()].filter(({ hand }) => trusts(hand.chainId, hand.core)).sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)) };
 }

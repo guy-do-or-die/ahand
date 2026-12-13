@@ -10,6 +10,7 @@ export {
   CLIENTS,
   clientOf,
   corePresence,
+  trusts,
   useCorePresence,
   useBlockRead,
   useChainStatus,

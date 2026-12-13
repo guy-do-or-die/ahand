@@ -180,6 +180,7 @@ export const TID = {
     addReward: "my-add-reward",
     keepOpen: "my-keep-open",
     print: "my-print",
+    otherNetwork: "my-other-network", // the address names a network this site does not read
     otherAccount: "my-other-account", // the hand was raised with another account than the one that is in
     others: "my-others", // under an account: how many Hands other accounts raised in this browser
     addByNumberInput: "my-add-by-number-input",

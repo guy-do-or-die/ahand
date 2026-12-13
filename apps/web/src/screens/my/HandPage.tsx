@@ -86,6 +86,18 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   // top while its card is out of view, as a messenger pins a message over a chat (docs/phone.md).
   const hand = usePinned();
 
+  // An address may name a network this site does not read (an old one, from before it moved): said at once, and nothing is asked.
+  if (!core) {
+    return (
+      <div className="flex flex-col gap-8">
+        <Title>{t("my.added", { id: handId.toString() })}</Title>
+        <div data-testid={TID.my.otherNetwork}>
+          <ErrorBand what={t("my.hand.otherNetwork")} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-8">
       {hand.pinned && record?.title ? (

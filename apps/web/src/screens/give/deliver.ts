@@ -1,6 +1,7 @@
 import { nostrTransport, openOutbox, publicKeyOf, sameHand, type Envelope, type GiveTransport, type HandRef, type Hex, type Outbox, type OutboxEntry, type OutboxStore } from "@ahand/deliver";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { trusts } from "../../chain";
 import { config } from "../../config";
 import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
@@ -143,7 +144,8 @@ export function useEntry(key: string | undefined): OutboxEntry | undefined {
 
 /**
  * This device's own answers: every "give" envelope the outbox wrote down, newest first,
- * with its chat key, so its thread can be read again after a reload or in a new tab.
+ * with its chat key, so its thread can be read again after a reload or in a new tab. Only those
+ * to a Hand this site reads: an answer kept from another network stays in the outbox, unlisted.
  * Opening the outbox also starts its retries while the page is open.
  */
 export function useMyAnswers(): { loaded: boolean; entries: OutboxEntry[] } {
@@ -159,7 +161,7 @@ export function useMyAnswers(): { loaded: boolean; entries: OutboxEntry[] } {
     };
   }, []);
   useSyncExternalStore(subscribe, () => version);
-  const gives = [...entries.values()].filter((entry) => entry.envelope.kind === "give" && entry.envelope.giveLink);
+  const gives = [...entries.values()].filter((entry) => entry.envelope.kind === "give" && entry.envelope.giveLink && trusts(entry.envelope.hand.chainId, entry.envelope.hand.core));
   return { loaded, entries: gives.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key)) };
 }
 
