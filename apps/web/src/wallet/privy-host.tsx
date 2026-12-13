@@ -26,6 +26,7 @@ import { chainOf } from "../chain/clients";
 import { AMBER_HEX, SURFACE_DARK_HEX } from "../design/tokens";
 import { currentLang, i18n } from "../i18n";
 import { armLinkCarry } from "../link-carry";
+import { inWebClient } from "../miniapp";
 import { lensOn, watchLens } from "../shell/lens";
 import type { Lang } from "../ui/ambient";
 import { privyReturning } from "./privy-mark";
@@ -64,6 +65,10 @@ import { PrivyUnavailableError, setPrivyPhase, type FundingOutcome, type PrivyFu
  *     wallet's EIP-1193 provider, which the app uses, carries no per-request `uiOptions`, so this
  *     setting is the only switch. It governs only the wallets Privy keeps: a crypto wallet shows
  *     its own window for every request either way.
+ *   - in Farcaster's web client, a frame in its page, Privy counts as reached only once its key frame
+ *     (auth.privy.io, which holds the wallets it keeps) has answered: that frame refuses to load inside
+ *     a page Privy's dashboard does not list, Privy says it is ready all the same, and the person
+ *     would be left with a spent code and no account (`keysAnswer`).
  *   - the build's one chain, as Privy's default and only chain, with the build's own RPC.
  *   - the window follows the page: its theme (light or dark, read again when it flips), the amber
  *     accent, the aHand lockup, and the language (Privy translates only its title, its line under
@@ -110,6 +115,8 @@ interface Live {
  * more than a few seconds. The app's sheet is up meanwhile, and a press on it waits.
  */
 const MOUNT_MS = 20_000;
+/** In Farcaster's web client: how long Privy's key frame may take to answer once Privy is ready. */
+const KEYS_MS = 8_000;
 /** How long Privy's passkey window may take to open. */
 const READY_MS = 8_000;
 /** How long the person's wallet may take to appear after they are in. */
@@ -359,11 +366,29 @@ function Host({ settings, chain }: { settings: PrivyConfig; chain: ChainConfig }
   );
 }
 
+/** Where Privy's key frame lives, and what its messages to this page are named by. */
+const PRIVY_ORIGIN = "https://auth.privy.io";
+
+/** Whether Privy's key frame has said anything to this page, from now on: resolves at its first message. */
+export function keysAnswer(page: Pick<Window, "addEventListener" | "removeEventListener"> = window): { answered: Promise<true>; stop(): void } {
+  let stop = () => undefined as void;
+  const answered = new Promise<true>((resolve) => {
+    const hear = (event: MessageEvent) => {
+      const said = (event.data as { event?: unknown } | null)?.event;
+      if (event.origin === PRIVY_ORIGIN && typeof said === "string" && said.startsWith("privy:")) resolve(true);
+    };
+    page.addEventListener("message", hear);
+    stop = () => page.removeEventListener("message", hear);
+  });
+  return { answered, stop };
+}
+
 let mounted: Promise<PrivyHost> | undefined;
 
 /** Mounts Privy once and returns the host the connector uses. Rejects with `PrivyUnavailableError` if Privy never gets ready. */
 export function mountPrivy(settings: PrivyConfig, chain: ChainConfig): Promise<PrivyHost> {
   let root: Root | undefined;
+  let keys: ReturnType<typeof keysAnswer> | undefined;
   mounted ??= (async () => {
     // Offline, Privy cannot load its settings: say so now instead of after the whole wait.
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw new PrivyUnavailableError("offline", "offline");
@@ -371,11 +396,17 @@ export function mountPrivy(settings: PrivyConfig, chain: ChainConfig): Promise<P
     element.id = "privy-host";
     document.body.appendChild(element);
     root = createRoot(element);
+    if (inWebClient()) keys = keysAnswer();
     root.render(<Host settings={settings} chain={chain} />);
     await when((now) => (now.ready ? true : undefined), MOUNT_MS, () => new PrivyUnavailableError(`Privy did not get ready in ${MOUNT_MS / 1000} s`, "slow"));
+    if (keys) {
+      const silent = new Promise<never>((_resolve, reject) => setTimeout(() => reject(new PrivyUnavailableError(`Privy's key frame did not answer in ${KEYS_MS / 1000} s`, "slow")), KEYS_MS));
+      await Promise.race([keys.answered, silent]).finally(keys.stop);
+    }
     return host(chain);
   })().catch((error: unknown) => {
     mounted = undefined;
+    keys?.stop();
     // Unmounted, not only removed: a detached provider would keep asking Privy for its settings.
     root?.unmount();
     live = undefined;
@@ -459,10 +490,12 @@ async function walletOfSession(): Promise<ConnectedWallet | undefined> {
     return when(accountWallet, RECONNECT_MS, () => new Error("not here")).catch(() => undefined);
   }
   try {
-    return await when(accountWallet, now.user?.wallet ? WALLET_MS : 5_000, () => new Error("no wallet appeared"));
+    // Privy makes no wallet by itself inside a Farcaster client: there is none to wait for there.
+    return await when(accountWallet, now.user?.wallet ? WALLET_MS : inWebClient() ? 0 : 5_000, () => new Error("no wallet appeared"));
   } catch {
-    // Someone who came in before wallets were made on entry: make theirs now (Privy refuses if it is already making one).
-    if (!live!.user?.wallet) await live!.createWallet().catch(() => undefined);
+    // Nobody made theirs on entry: make it now (Privy refuses if it is already making one). What is
+    // waited for is the wallet itself, so a key frame that never answers this holds nobody.
+    if (!live!.user?.wallet) void live!.createWallet().catch(() => undefined);
     return when(accountWallet, WALLET_MS, () => new PrivyUnavailableError("no Privy wallet appeared"));
   }
 }

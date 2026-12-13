@@ -11,8 +11,8 @@ import { placeNow, watchPlace } from "./router";
  *   - whether this page runs inside a client (`miniApp`, `useInMiniApp`), asked until one answers (`miniAppAtLast`);
  *   - telling the client the page is drawn (`miniAppReady`): until then the client keeps its splash;
  *   - the client's own account as an EIP-1193 provider (`miniAppProvider`), which the wallet layer
- *     connects in place of Privy's window (wallet/config.ts). It pays gas in ETH: the client's
- *     account has no paymaster, and its batches run one call after another;
+ *     connects in place of Privy's window, or beside it in the web client (wallet/config.ts). It
+ *     pays gas in ETH: the client's account has no paymaster, and its batches run one call after another;
  *   - the link the page was opened for, when a cast's card opened it (`launchedLink`);
  *   - casting a link from the client's own composer (`castLink`), which "Share" does inside a client;
  *   - the client's own back button (`miniAppBack`), which a client's frame has in place of a browser's.
@@ -94,6 +94,14 @@ export function miniApp(): Promise<Sdk | undefined> {
 /** Whether a client has answered: false until then, and always outside one. */
 export function inMiniApp(): boolean {
   return client !== undefined;
+}
+
+/**
+ * Whether the client that answered is Farcaster's web one: the page stands in its frame, on a computer,
+ * where logging in by email works beside the client's own account (wallet/last-way.ts). Never a phone app's webview.
+ */
+export function inWebClient(): boolean {
+  return client !== undefined && inFrame();
 }
 
 function subscribe(listener: () => void): () => void {

@@ -6,7 +6,7 @@ import type { ChainConfig } from "../config/schema";
 import { AMBER_HEX, SURFACE_DARK_HEX } from "../design/tokens";
 import { i18n } from "../i18n";
 import { initLens } from "../shell/lens";
-import { accountWallet, fundingClosed, lookKey, lookNow, passkeysOf, passkeyWindow, PRIVY_RU, PRIVY_WORDS, privyClientConfig, privyKept, watchLook } from "./privy-host";
+import { accountWallet, fundingClosed, keysAnswer, lookKey, lookNow, passkeysOf, passkeyWindow, PRIVY_RU, PRIVY_WORDS, privyClientConfig, privyKept, watchLook } from "./privy-host";
 import { PRIVY_METHODS } from "./privy";
 
 /**
@@ -17,6 +17,26 @@ import { PRIVY_METHODS } from "./privy";
  */
 
 const SEPOLIA: ChainConfig = chainConfigOf({ id: 84532, rpcUrls: ["https://sepolia.base.org"], local: false });
+
+describe("Privy's key frame, inside Farcaster's web client", () => {
+  test("only a message of Privy's own from its own address says the frame is there", async () => {
+    const page = new EventTarget();
+    const keys = keysAnswer(page as never);
+    let heard = false;
+    void keys.answered.then(() => (heard = true));
+    const says = async (origin: string, data: unknown) => {
+      page.dispatchEvent(Object.assign(new Event("message"), { origin, data }));
+      await Promise.resolve();
+    };
+    await says("https://farcaster.xyz", { event: "privy:iframe:ready" });
+    await says("https://auth.privy.io", null);
+    await says("https://auth.privy.io", { event: "other" });
+    expect(heard).toBe(false);
+    await says("https://auth.privy.io", { event: "privy:iframe:ready", id: "id-0" });
+    expect(heard).toBe(true);
+    keys.stop();
+  });
+});
 
 describe("Privy's settings", () => {
   test("one window with email, Google, Apple, X, Farcaster, a passkey and crypto wallets; the build's chain only", () => {
