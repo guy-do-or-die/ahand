@@ -201,12 +201,12 @@ Three results that aHand's game theory relies on. How deeply each source was rea
 
 ## 3. How aHand works
 
-**What runs today.** On 14 December 2026 Core and Tip (3.4) run on Base Sepolia, a test network, and aHand's app (ahand.in) works over them. They are not on Base itself yet. This Core keeps who gave (3.2). Signals (3.3) is written and tested but not deployed over this Core yet, so no Signal can be minted there, no donation made and no 👎 put. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
+**What runs today.** On 14 December 2026 Core, Signals (3.3) and Tip (3.4) are on Base Sepolia, a test network, and aHand's app (ahand.in) works over Core and Tip. None of them is on Base itself yet. This Core keeps who gave (3.2). The app does not use this Signals yet, and no donee is listed in it, so no donation can be made there and no 👎 paid for; anyone can mint 🙏 and 🙌 for a thanked Hand by calling it. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
 
 | Contract | Address on Base Sepolia |
 |---|---|
 | Core | `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` |
-| Signals | not deployed over this Core yet |
+| Signals | `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A` |
 | Tip | `0xe12Cc0ced85226da8b88d1045d6b21474ab688d6` |
 
 ### 3.1 The base: Core pays for the introduction
@@ -746,7 +746,6 @@ The circle of a thank to one's own wallet is priced on the Core that keeps who g
 |---|---|---|
 | 0.1 | 29.11.2026 | First draft: research, models, decisions up to 29 November, the experiment plan |
 | 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid 👎 and the raiser's signed replies, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
-| 0.1 | 14.12.2026 | What runs today: the Core and the Tip on Base Sepolia now, Signals not deployed over this Core yet |
 
 ## Legal notice
 
