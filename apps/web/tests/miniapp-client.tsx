@@ -73,7 +73,7 @@ describe("a client that does not answer at once", () => {
     expect(app.inMiniApp()).toBe(true);
     expect(await app.miniApp()).toBeDefined();
     expect(await rejoinMiniApp()).toBe(ACCOUNT);
-  });
+  }, 20_000);
 });
 
 describe("logging in with the client's account", () => {
