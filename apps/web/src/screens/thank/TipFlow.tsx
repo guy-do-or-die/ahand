@@ -87,7 +87,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
 
   const short = amount !== undefined && funds.data !== undefined && funds.data.balance < amount;
   const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && toSignals.length === 0 && decimals !== undefined && calls !== undefined;
-  const cost = useCost(ready && !outcome ? calls : undefined, ready ? account : undefined, chainId);
+  const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
+  const cost = useCost(priced ? calls : undefined, ready ? account : undefined, chainId);
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
 
@@ -122,6 +123,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
       </div>
     ) : kept.unknown ? (
       <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.thank.unknown} />
+    ) : priced && (cost.status === "refused" || cost.status === "offline") ? (
+      <div data-testid={TID.thank.cost}>
+        {cost.status === "refused" ? <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} /> : <ErrorBand what={t("common.error.offline")} />}
+      </div>
     ) : undefined;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen, as on
@@ -169,14 +174,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
       {!done ? (
         <Go said={why}>
           {short ? <p className="ah-note m-0">{t("thank.tip.short")}</p> : null}
-          {ready && !outcome ? (
+          {priced && cost.status !== "refused" && cost.status !== "offline" ? (
             <div data-testid={TID.thank.cost}>
               {cost.status === "ok" ? (
                 <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
-              ) : cost.status === "refused" ? (
-                <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} />
-              ) : cost.status === "offline" ? (
-                <ErrorBand what={t("common.error.offline")} />
               ) : (
                 <p className="ah-meta m-0">{t("thank.costChecking")}</p>
               )}

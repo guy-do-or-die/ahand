@@ -136,7 +136,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             ? "resigned"
             : undefined;
   const ready = stoppedBy === undefined && state === "open" && isRaiser && decimals !== undefined;
-  const cost = useCost(ready && !outcome ? calls : undefined, ready ? wallet.address : undefined, chainId);
+  // What it costs stands by the button for as long as it can be pressed, after a press that came to nothing too.
+  const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
+  const cost = useCost(priced ? calls : undefined, ready ? wallet.address : undefined, chainId);
 
   /** Reads this Hand's logs in the receipt's block again and flags each row as the chain shows it. */
   const flagLanded = useCallback(
@@ -283,6 +285,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       <div data-testid={TID.thank.error} data-value="NotRaiser">
         <ErrorBand what={t("core.NotRaiser")} kept={t("common.error.nothingSent")} code="NotRaiser" />
       </div>
+    ) : priced && (cost.status === "refused" || cost.status === "offline") ? (
+      <div data-testid={TID.thank.cost}>
+        {cost.status === "refused" ? <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} /> : <ErrorBand what={t("common.error.offline")} />}
+      </div>
     ) : undefined;
 
   // What stands beside the sections from 1100 px and follows them on a narrower screen, as on
@@ -342,14 +348,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         why ? <Go said={why} /> : null
       ) : !done ? (
         <Go said={why}>
-          {ready && !outcome ? (
+          {priced && cost.status !== "refused" && cost.status !== "offline" ? (
             <div data-testid={TID.thank.cost}>
               {cost.status === "ok" ? (
                 <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
-              ) : cost.status === "refused" ? (
-                <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} />
-              ) : cost.status === "offline" ? (
-                <ErrorBand what={t("common.error.offline")} />
               ) : (
                 <p className="ah-meta m-0">{t("thank.costChecking")}</p>
               )}
