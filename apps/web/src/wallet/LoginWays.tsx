@@ -17,6 +17,11 @@ import { useWalletWords, type WalletWords } from "./words";
  * accounts by their logos, the passkey, and one row for wallets, which carries the icons of those
  * this browser has and opens them as a list of their own. Every logo is its maker's own.
  *
+ * In Farcaster's web client (`client`) it shows the email and one wallet row, the client's own
+ * account, and nothing else, since the rest cannot work in that client's frame: it may not leave for
+ * a social account's page (and those pages refuse to stand in a frame), and the browser gives a
+ * passkey only to a frame that was allowed one.
+ *
  * Pure: what each press does is `actions`, so the gallery can show every step without Privy.
  */
 
@@ -60,16 +65,21 @@ export interface LoginActions {
   newPasskey(onAccount?: OnAccount): Promise<void>;
   /** Farcaster: its QR code or its app; resolves once the person is in. */
   farcaster(onAccount?: OnAccount): Promise<void>;
-  /** A crypto app: one found here, or (no app) Privy's list of every app. Resolves once the person is in. */
+  /** A crypto app: one found here, or (no app) Privy's list of every app, or in a client's frame the client's account. Resolves once the person is in. */
   app(found?: FoundApp, onAccount?: OnAccount): Promise<void>;
 }
 
 /** What was pressed: the same refusal means something else for each. */
 export type LoginAct = "send" | "code" | "social" | "passkey" | "newPasskey" | "farcaster" | "app";
 
-/** What a failed action says: the refusals the screen knows by name, anything else "failed". */
-export function problemOf(error: unknown, act: LoginAct): LoginProblem {
+/**
+ * What a failed action says: the refusals the screen knows by name, anything else "failed".
+ * `entered`: the person was in by then (`onAccount`), so it was setting up the account that failed
+ * and not the code or the passkey.
+ */
+export function problemOf(error: unknown, act: LoginAct, entered = false): LoginProblem {
   const text = error instanceof Error ? `${error.name} ${error.message} ${String((error as { privyErrorCode?: unknown }).privyErrorCode ?? "")}` : String(error);
+  if (entered) return "failed";
   // The device's passkey prompt closed, whether it held no passkey for this site or the person
   // changed their mind: the browser says the same for both, so the screen claims neither.
   if (act === "passkey") return "passkeyClosed";
@@ -91,6 +101,8 @@ export interface LoginWaysProps {
   found: readonly FoundApp[];
   /** Google refuses to log in inside an app's own browser (a messenger's), so it is not offered there. */
   google: boolean;
+  /** The name of the client whose frame this is (Farcaster's web one): only what works there is shown. */
+  client?: string;
   /** Called once the person is in. */
   onIn: () => void;
   /** Where to start: the gallery shows each step. */
@@ -106,7 +118,7 @@ export interface LoginWaysProps {
   onStep?: (at: LoginStep["at"]) => void;
 }
 
-export function LoginWays({ actions, found, google, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
+export function LoginWays({ actions, found, google, client, onIn, initial, initialProblem, initialAccount = false, network, onStep, passkeyHere = false }: LoginWaysProps) {
   const words = useWalletWords().ways;
   const all = useWalletWords();
   const [step, setStep] = useState<LoginStep>(initial ?? { at: "start" });
@@ -114,7 +126,16 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   const [busy, setBusy] = useState(initialAccount);
   const [account, setAccount] = useState(initialAccount);
   const [note, setNote] = useState<string | undefined>();
-  const onAccount = () => setAccount(true);
+  /** The client's account was asked and has not answered. */
+  const [asking, setAsking] = useState(false);
+  /** Counts the presses: only the last one can say that it failed. */
+  const presses = useRef(0);
+  /** The person is in by what was pressed last, and what follows is their account. */
+  const entered = useRef(false);
+  const onAccount = () => {
+    entered.current = true;
+    setAccount(true);
+  };
   // What the screen shows, which is what the top line names: the wallets' list stays up while one
   // of them, or Privy's list, is being opened from it.
   const view: LoginStep["at"] = step.at === "app" && found.length > 0 ? "wallets" : step.at;
@@ -133,7 +154,10 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   }, []);
 
   async function run(kind: LoginAct, next: LoginStep, act: () => Promise<void>, back: LoginStep = step): Promise<boolean> {
+    presses.current++;
+    entered.current = false;
     setBusy(true);
+    setAsking(false);
     setAccount(false);
     setProblem(undefined);
     setNote(undefined);
@@ -142,7 +166,7 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
       await act();
       return true;
     } catch (error) {
-      const said = problemOf(error, kind);
+      const said = problemOf(error, kind, entered.current);
       // A window or prompt closed with nothing done (Privy's, the device's passkey prompt) is a
       // way back, not a failure: nothing is said, except the passkey's quiet offer to make one.
       if (said !== "refused") setProblem(said);
@@ -168,6 +192,25 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
   const farcaster = () => void run("farcaster", { at: "farcaster" }, () => actions.farcaster(onAccount), { at: "start" }).then((ok) => ok && onIn());
   const app = (option?: FoundApp) =>
     void run("app", option ? { at: "app", name: option.name } : { at: "app" }, () => actions.app(option, onAccount), found.length > 0 ? { at: "wallets" } : { at: "start" }).then((ok) => ok && onIn());
+
+  /**
+   * The client's account: the person answers in the client's own window, for as long as they like,
+   * and it may never answer at all. So the screen only says it is waiting and holds nothing: the
+   * email can be typed and the row pressed again.
+   */
+  const ask = async () => {
+    const press = ++presses.current;
+    setAsking(true);
+    setProblem(undefined);
+    try {
+      await actions.app();
+      onIn();
+    } catch (error) {
+      if (press !== presses.current) return;
+      setAsking(false);
+      setProblem(problemOf(error, "app"));
+    }
+  };
 
   const say = problem && problem !== "passkeyClosed" ? sayProblem(problem, all, network) : undefined;
 
@@ -205,7 +248,9 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
             ? step.name
               ? all.waiting(step.name)
               : words.walletsWait
-            : undefined;
+            : asking && client
+              ? all.waiting(client)
+              : undefined;
 
   if (view === "wallets") {
     return (
@@ -233,18 +278,20 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
         <span className="ah-label ah-label--dim">{words.or}</span>
         <span className="h-0 flex-1 border-t-[length:var(--bw-hair)] border-[var(--ink-a12)]" />
       </div>
-      <div className="flex gap-2" role="group" aria-label={words.socials}>
-        {google ? <SocialTile name="Google" mark={<GoogleMark />} busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
-        <SocialTile name="X" mark={<XMark />} busy={busy} onPick={() => social("twitter")} testId="login-x" />
-        <SocialTile name="Farcaster" mark={<FarcasterMark />} busy={busy} onPick={farcaster} testId="login-farcaster" />
-        <SocialTile name="Discord" mark={<DiscordMark />} busy={busy} onPick={() => social("discord")} testId="login-discord" />
-        <SocialTile name="GitHub" mark={<GitHubMark />} busy={busy} onPick={() => social("github")} testId="login-github" />
-      </div>
+      {client ? null : (
+        <div className="flex gap-2" role="group" aria-label={words.socials}>
+          {google ? <SocialTile name="Google" mark={<GoogleMark />} busy={busy} onPick={() => social("google")} testId="login-google" /> : null}
+          <SocialTile name="X" mark={<XMark />} busy={busy} onPick={() => social("twitter")} testId="login-x" />
+          <SocialTile name="Farcaster" mark={<FarcasterMark />} busy={busy} onPick={farcaster} testId="login-farcaster" />
+          <SocialTile name="Discord" mark={<DiscordMark />} busy={busy} onPick={() => social("discord")} testId="login-discord" />
+          <SocialTile name="GitHub" mark={<GitHubMark />} busy={busy} onPick={() => social("github")} testId="login-github" />
+        </div>
+      )}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {/* The passkey prompt closed with nobody in, on a device that never had a passkey for aHand:
             the row splits in two of the same kind, trying again and making one, so making one is
             a way among the others and not an error or a link hanging under it. */}
-        {problem === "passkeyClosed" && !passkeyHere ? (
+        {client ? null : problem === "passkeyClosed" && !passkeyHere ? (
           <li className="flex gap-2">
             <WayButton mark={<PasskeyMark />} title="Passkey" busy={busy} onPick={passkey} testId="login-passkey" />
             <WayButton mark={<PlusMark />} title={words.newPasskeyShort} label={words.newPasskey} busy={busy} onPick={newPasskey} testId="login-new-passkey" />
@@ -256,9 +303,9 @@ export function LoginWays({ actions, found, google, onIn, initial, initialProble
           mark={<WalletMark />}
           title={words.wallet}
           busy={busy}
-          onPick={() => (found.length > 0 ? setStep({ at: "wallets" }) : app())}
+          onPick={() => (client ? void ask() : found.length > 0 ? setStep({ at: "wallets" }) : app())}
           testId="login-wallet"
-          trail={found.length > 0 ? <AppStack apps={found} /> : undefined}
+          trail={!client && found.length > 0 ? <AppStack apps={found} /> : undefined}
         />
       </ul>
       <Status waiting={waiting} say={say} />

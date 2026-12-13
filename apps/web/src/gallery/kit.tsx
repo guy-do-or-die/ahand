@@ -261,10 +261,10 @@ const STILL: LoginActions = {
   app: () => new Promise(() => undefined),
 };
 
-function LoginCase({ step, problem, google = true, found = FOUND, account = false }: { step?: LoginStep; problem?: LoginProblem; google?: boolean; found?: FoundApp[]; account?: boolean }) {
+function LoginCase({ step, problem, google = true, client, found = FOUND, account = false }: { step?: LoginStep; problem?: LoginProblem; google?: boolean; client?: string; found?: FoundApp[]; account?: boolean }) {
   return (
     <div className="g-login">
-      <LoginWays actions={STILL} found={found} google={google} network="Base Sepolia" onIn={() => undefined} initialAccount={account} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
+      <LoginWays actions={STILL} found={found} google={google} network="Base Sepolia" onIn={() => undefined} initialAccount={account} {...(client ? { client } : {})} {...(step ? { initial: step } : {})} {...(problem ? { initialProblem: problem } : {})} />
     </div>
   );
 }
@@ -521,6 +521,9 @@ export function Kit() {
         </Case>
         <Case name="inside a messenger's browser: no Google" id="login-messenger">
           <LoginCase google={false} />
+        </Case>
+        <Case name="inside Farcaster's web client: the email and the client's own account" id="login-web-client">
+          <LoginCase client="Farcaster" />
         </Case>
       </Section>
 
