@@ -60,5 +60,39 @@ test("\"Log in\" asks the client's account at once with no screen of the app's, 
   expect(localStorage.getItem("ahand-privy")).toBeNull();
   behave({ wallet: (method) => (method === "eth_accounts" ? [ACCOUNT] : method === "eth_chainId" ? "0x14a34" : null) });
   expect(await act(() => rejoinMiniApp())).toBe(ACCOUNT);
+  await act(() => disconnectWallet());
+  await act(() => root.unmount());
+});
+
+test("logged out stays out on the screen they logged in from: it took the way in off the page as they came in, and was told", async () => {
+  let asked = 0;
+  behave({ wallet: (method) => (method === "eth_requestAccounts" ? (asked++, [ACCOUNT]) : method === "eth_accounts" ? [] : method === "eth_chainId" ? "0x14a34" : null) });
+  const { act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { Ambient } = await import("../src/ui/ambient");
+  const { LogInButton } = await import("../src/wallet/ConnectSheet");
+  const { disconnectWallet } = await import("../src/wallet/state");
+  const { whoNow } = await import("../src/wallet/who");
+  const box = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(box);
+  const does = (run: () => unknown) =>
+    act(async () => {
+      await run();
+      await wait(100);
+    });
+  await does(() =>
+    root.render(
+      <Ambient lang="en" lens={false}>
+        <LogInButton />
+      </Ambient>,
+    ),
+  );
+  await does(() => box.querySelector("button")!.click());
+  expect(whoNow()).toBe(ACCOUNT);
+  expect(asked).toBe(1);
+  await does(disconnectWallet);
+  await act(() => wait(300));
+  expect(whoNow()).toBeUndefined();
+  expect(asked).toBe(1);
   await act(() => root.unmount());
 });

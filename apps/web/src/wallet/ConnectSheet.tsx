@@ -16,7 +16,7 @@ import { connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
-import { useComingBack } from "./who";
+import { useComingBack, whoNow } from "./who";
 import { useWalletWords } from "./words";
 
 /**
@@ -120,22 +120,47 @@ export function ConnectSheet(props: ConnectSheetProps) {
 }
 
 /**
+ * Ends the way in once, by the function it returns or, where a client's own account may let the
+ * person in by itself (`follows`), as soon as they are in by whichever request. An opener may take
+ * the sheet off the page the moment someone is in, so it is told as the sheet goes too: an opener not
+ * told would open it again after a log out, and in a phone app that asks for the account at once.
+ */
+function useEnding({ onClose, onConnected }: ConnectSheetProps, follows: boolean): (address?: Address) => void {
+  const wallet = useWallet();
+  const ended = useRef(false);
+  const latest = useRef({ onClose, onConnected });
+  latest.current = { onClose, onConnected };
+  const end = (address?: Address) => {
+    if (ended.current) return;
+    ended.current = true;
+    if (address) latest.current.onConnected?.(address);
+    latest.current.onClose();
+  };
+  const address = follows && wallet.status === "connected" ? wallet.address : undefined;
+  useEffect(() => {
+    if (address) end(address);
+  }, [address]);
+  useEffect(
+    () => () => {
+      const now = follows ? whoNow() : undefined;
+      if (now) end(now);
+    },
+    [],
+  );
+  return end;
+}
+
+/**
  * Where a Farcaster client's own account is the one way in, "Log in" asks it at once,
  * with no sheet of the app's (the client shows its own window, if any). When it refuses, the app's
  * sheet says so at once, with the client's account to try again. When it has not answered for a while
  * the sheet says it is being waited for: the person may still be choosing a wallet in the client's
  * window, and a client that never answers must not hold "Log in". However the person gets in, this closes.
  */
-function MiniAppIn({ onClose, onConnected }: ConnectSheetProps) {
+function MiniAppIn(props: ConnectSheetProps) {
   const wallet = useWallet();
+  const end = useEnding(props, true);
   const [sheet, setSheet] = useState<{ problem?: Problem; asked?: Promise<ConnectOutcome> } | undefined>();
-  const ended = useRef(false);
-  const end = (address?: Address) => {
-    if (ended.current) return;
-    ended.current = true;
-    if (address) onConnected?.(address);
-    onClose();
-  };
   useEffect(() => {
     let live = true;
     const asked = connectMiniApp();
@@ -151,11 +176,7 @@ function MiniAppIn({ onClose, onConnected }: ConnectSheetProps) {
     };
     // Asked once, when "Log in" is pressed.
   }, []);
-  const address = wallet.status === "connected" ? wallet.address : undefined;
-  useEffect(() => {
-    if (address) end(address);
-  }, [address]);
-  return sheet && !address ? <WalletSheet onClose={() => end()} onConnected={end} {...sheet} /> : null;
+  return sheet && wallet.status !== "connected" ? <WalletSheet onClose={() => end()} onConnected={end} {...sheet} /> : null;
 }
 
 /** An app's own browser (a messenger's, a social network's), where Google refuses to log in: Privy's own test. */
@@ -173,20 +194,9 @@ export function inAppBrowser(userAgent: string): boolean {
  * its account, which needs nothing of Privy and may let the person in by itself at any moment:
  * however they get in, the sheet closes.
  */
-function OwnLogin({ onClose, onConnected, client }: ConnectSheetProps & { client?: string }) {
+function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: string }) {
   const words = useWalletWords();
-  const wallet = useWallet();
-  const ended = useRef(false);
-  const end = (address?: Address) => {
-    if (ended.current) return;
-    ended.current = true;
-    if (address) onConnected?.(address);
-    onClose();
-  };
-  const address = client && wallet.status === "connected" ? wallet.address : undefined;
-  useEffect(() => {
-    if (address) end(address);
-  }, [address]);
+  const end = useEnding(props, client !== undefined);
   const kit = useWords();
   const options = useWalletOptions();
   // The sheet is drawn whole at once; Privy's code loads behind it, and a press waits for it.
