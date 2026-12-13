@@ -267,7 +267,7 @@ for (const answer of ANSWERS) {
     await context.close();
   });
 
-  test(`an objection, ${answer.code}: the sentence says why and is in the window, over the button`, async ({ browser }) => {
+  test(`a 👎, ${answer.code}: the sentence says why and is in the window, over the button`, async ({ browser }) => {
     const made = shakenAndGiven({ reward: "20" });
     const { context, page, wallet } = await phone(browser, 1, "/thank");
     await page.getByTestId("thank-input").fill(made.given.address);
@@ -275,11 +275,16 @@ for (const answer of ANSWERS) {
     await logIn(page);
     await press(page, "thank-swipe");
     await expect(page.getByTestId("thank-receipt").first()).toBeVisible({ timeout: 30_000 });
-    await page.goto(`/object/raised/${made.handId}`);
+    await page.goto(`/down/raised/${made.handId}`);
     await logIn(page);
     wallet.refuse(SEND, answer);
-    await press(page, "object-swipe");
-    await says(page, "object-swipe", sentence(answer), `object${answer.code}`);
+    await press(page, "down-swipe");
+    await says(page, "down-swipe", sentence(answer), `down${answer.code}`);
+    if (answer === NO) {
+      // Asked again and let through: who asked is recorded first (the Hand has data), then the money and the 👎.
+      await press(page, "down-swipe");
+      await expect(page.getByTestId("down-done")).toBeVisible({ timeout: 45_000 });
+    }
     await context.close();
   });
 }

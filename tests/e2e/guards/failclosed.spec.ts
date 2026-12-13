@@ -33,10 +33,10 @@ const SENTENCE = {
   anotherHand: "The address shows one hand and the link is for another.",
   untrusted: "This link names a contract this site doesn't read. Nothing was opened.",
   unsupported: "This link was made by a newer app.",
-  belowMin: "This route leaves the helper less than the asker promised. It can't go further.",
+  belowMin: "This route leaves the helper less than the raiser promised. It can't go further.",
   giverSig: "The helper's confirmation doesn't check out.",
   resigned: "This answer came by a shorter route than one you already saw.",
-  expired: "Time's up. Anyone can send the reward back to the asker now.",
+  expired: "Time's up. Anyone can send the reward back to the raiser now.",
   refund: "Send the reward back",
   payeeCore: "That is the contract's own address.",
 };

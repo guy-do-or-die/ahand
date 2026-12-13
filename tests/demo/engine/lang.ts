@@ -24,7 +24,7 @@ export function nameIn(name: string, lang: Lang = LANG): string {
   return lang === "ru" ? (NAMES[name] ?? name) : name;
 }
 
-const ROLES: Record<string, string> = { raiser: "автор", shaker: "держатель", giver: "помощник", visitor: "гость" };
+const ROLES: Record<string, string> = { raiser: "поднявший руку", shaker: "держатель", giver: "помощник", visitor: "гость" };
 
 /** A persona's role in the show's language. */
 export function roleIn(role: string, lang: Lang = LANG): string {
@@ -69,7 +69,7 @@ export function captionRu(action: Action, name: string | undefined): string {
     case "thank":
       return `${name} благодарит за ответ: одна транзакция платит всем`;
     case "refund":
-      return `${name} возвращает награду автору`;
+      return `${name} возвращает награду поднявшему руку`;
     case "withdraw-to-payee":
       return `${name}, посторонний человек, доставляет деньги, которые ждут ${action.for.replace(/^@/, "")}`;
     case "look":

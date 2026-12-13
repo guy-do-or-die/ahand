@@ -91,7 +91,7 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   await expect(raise).toHaveAttribute("data-open", "false");
 
   // The honest sentence stays, as the second sentence of the gesture it is about; it leads to no limits screen.
-  await expect(page.locator('[data-testid="landing-gesture"][data-value="give"]')).toContainText("The asker decides whether to thank.");
+  await expect(page.locator('[data-testid="landing-gesture"][data-value="give"]')).toContainText("The raiser decides whether to thank.");
   await expect(page.locator('a[href="/limits"]')).toHaveCount(0);
   // One's own hands are behind the header's button and "Do it without us" is in the footer, on
   // every screen: the landing repeats neither.

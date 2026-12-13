@@ -44,9 +44,9 @@ async function reader(browser: Browser, at: string, locale = "en-US"): Promise<{
 
 const you = (page: Page) => page.getByTestId("kit-route-you");
 
-test("a Hand straight from the asker says so, and asks nobody for names", async ({ browser }) => {
+test("a Hand straight from the raiser says so, and asks nobody for names", async ({ browser }) => {
   const { page, asked } = await reader(browser, address("unlisted"));
-  await expect(you(page)).toHaveText("It reached you straight from the asker");
+  await expect(you(page)).toHaveText("It reached you straight from the raiser");
   expect(asked).toEqual([]);
   await page.context().close();
 });
