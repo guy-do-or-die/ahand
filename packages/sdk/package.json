@@ -4,6 +4,11 @@
   "description": "The aHand protocol in TypeScript: hashes, signatures, offline checks, links, chain reads and the Hand passport",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guy-do-or-die/ahand.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -26,7 +31,10 @@
     }
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "example": "bun examples/round.ts",
+    "reference": "bun scripts/reference.ts",
+    "pack": "bun scripts/pack.ts"
   },
   "dependencies": {
     "@ahand/abi": "workspace:*",

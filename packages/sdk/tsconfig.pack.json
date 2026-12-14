@@ -1,0 +1,16 @@
+{
+  // What `scripts/pack.ts` compiles: the SDK, @ahand/abi inside it, and the local chain of
+  // `@ahand/sdk/testing`, as plain JavaScript with declarations.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "..",
+    "outDir": ".pack/dist",
+    "paths": { "@ahand/abi": ["../abi/src/index.ts"] }
+  },
+  "files": ["src/index.ts", "src/app.ts", "tests/helpers/index.ts"]
+}
