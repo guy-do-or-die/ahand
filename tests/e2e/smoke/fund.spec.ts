@@ -1,5 +1,6 @@
 /**
- * Money to a fund after a thank (AHandSignals `donate`, apps/web/src/screens/thank/Donate.tsx), in a
+ * What a thanked hand's sides can still leave in AHandSignals (apps/web/src/screens/thank/Donate.tsx):
+ * money to a fund (`donate`), or 🙏 and 🙌 alone where no money can be sent (`mintThank`, `mintGive`), in a
  * real browser against the stand's chain, whose Signals lists one fund ("Test Guild").
  *
  *   STAND_SLOT=0 bunx playwright test tests/e2e/smoke/fund.spec.ts
@@ -14,9 +15,11 @@
  * - an answer lost after the money went, and a reload while it is on its way: found, never sent twice;
  * - a hand whose thank somebody else recorded: no mark is promised twice and no step is asked twice;
  * - a sum under a cent said whole, the contract's refusal, another account;
- * - a hand with no reward, and a hand in another token: no row, and the helper's answer still says it was thanked;
+ * - a hand with no reward, and a hand in another token: the same row for 🙏 and 🙌 alone, on either side, whoever
+ *   comes first, and never two rows; somebody else records them, a lost answer, a reload;
  * - more than one fund: chosen by name, or by a short address when the configuration has no name;
  *   the chosen one taken off the list, before the press and between the steps: no other takes its place;
+ * - a fund that gets its money through somebody else: both are named wherever the fund is, on /down too;
  * - an answer confirmed by a one-time key: its helper is asked nothing, its raiser reads whose the marks are;
  * - a small phone: what was sent, and the row just opened, are in the window;
  * - a person with less money than 1 % of the reward, with exactly that, and with none once the form stood open;
@@ -48,10 +51,13 @@ const USD = 1_000_000n;
 /** What the row sends from a hand of $5, as most here are: 1 % of it. Half of it is counted to each side. */
 const GIFT = 50_000n;
 const RAISER = account(1);
+/** The line of what leaves. */
+const ONCE = "1 % of the reward, once. It doesn't come back.";
 /** What the helper's own answer says once the hand was thanked for it. */
 const THANKED = "The raiser thanked you for this answer.";
-/** The stand's fund (infra/stand/stand.ts STAND_FUND). */
+/** The stand's fund (infra/stand/stand.ts STAND_FUND), and the one named there that gets its money through somebody else, which the stand does not list. */
 const FUND = account(8).address;
+const THROUGH = account(9).address;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const shots = process.env.FUND_SHOTS_DIR;
 
@@ -114,6 +120,9 @@ const noAllowance = (index: number) => sendAs(index, { address: usd, abi: erc20A
 const row = (page: Page) => page.getByTestId("thank-fund-row");
 const send = (page: Page) => page.getByTestId("thank-fund-send");
 const said = (page: Page) => page.getByTestId("thank-fund-marks");
+const lens = (page: Page) => page.getByTestId("thank-fund-lens");
+/** The open row says these lines before the press, and no more. */
+const says = (page: Page, ...lines: string[]) => expect(said(page).locator("p")).toHaveText(lines);
 
 async function speak(page: Page, lang: "en" | "ru"): Promise<void> {
   await page.getByTestId("shell-lang").click();
@@ -205,6 +214,15 @@ function answered(raiser: Person, helper: Person, reward: string): { handId: big
   return { handId: BigInt(raised.handId), link: craft<{ address: string }>("give", raised.address, "--key", helper.privateKey).address };
 }
 
+/** The helper's own answer as their device keeps one passed on by hand: its page, in this browser. */
+async function ownAnswer(page: Page, { handId, link }: { handId: bigint; link: string }): Promise<void> {
+  await page.goto("/my/given");
+  const id = crypto.randomUUID();
+  await devicePut(page, [{ store: "given", value: { id, hand: { chainId: stand.chainId, core: stand.core, handId: handId.toString() }, giveLink: link, words: "I have one, take it on Saturday.", answerSalt: `0x${"11".repeat(32)}`, at: Math.floor(Date.now() / 1000) } }]);
+  await page.goto(`/my/given/${id}`);
+  await expect(page.getByTestId("my-given-thanked")).toHaveText(THANKED, { timeout: 30_000 });
+}
+
 /** Opens the row and waits until everything it says before the press stands: the marks, the cost, the button. */
 async function opens(page: Page, marksSaid: string): Promise<void> {
   await expect(row(page)).toHaveAttribute("aria-expanded", "false", { timeout: 20_000 });
@@ -255,9 +273,11 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await keep(raiser, "1-after-the-thank", "thank-fund-row");
 
   const before = { fund: await held(FUND), money: await held(asking.address) };
-  await opens(raiser, "🙏 +1 | 🙌 +1");
-  await expect(said(raiser)).toHaveText("$0.05 is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Your Signals: 🙏 +1. Half of the money, $0.025, will be counted for you. A new 👍 comes when that reaches $1. The helper's Signals: 🙌 +1.");
-  await expect(send(raiser)).toHaveText(`Send $0.05 to ${THE}`);
+  await opens(raiser, "🙏 | 🙌");
+  await says(raiser, ONCE, "🙏 for you, 🙌 for the helper.");
+  await expect(send(raiser)).toHaveText("Send $0.05");
+  await expect(raiser.getByTestId("thank-fund")).toHaveAttribute("data-value", "money");
+  await expect(lens(raiser)).toHaveCount(0);
   // Nothing here is typed.
   await expect(raiser.getByTestId("thank-fund").locator("input")).toHaveCount(0);
   await keep(raiser, "2-open", "thank-fund-marks");
@@ -302,10 +322,14 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await keep(helper, "4-helper", "thank-fund-row");
   await opens(helper, " | ");
   // Its 🙌 stands already, and the raiser's marks are not its business.
-  await expect(said(helper)).toHaveText("$0.05 is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Half of the money, $0.025, will be counted for you, $0.05 in all. A new 👍 comes when that reaches $1.");
+  await says(helper, ONCE);
   await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED);
-  await expect(send(helper)).toHaveText(`Send $0.05 to ${THE}`);
+  await expect(send(helper)).toHaveText("Send $0.05");
   await keep(helper, "5-helper-open", "thank-fund-marks");
+  await lensOn(helper);
+  await expect(lens(helper)).toHaveText("Half of it, $0.025, is counted for you, and half for nobody. That makes $0.05 for you, and the next 👍 comes at $1.");
+  await helper.getByTestId("shell-lens").click();
+  await expect(lens(helper)).toHaveCount(0);
   await send(helper).click({ delay: HOLD_PRESS_MS });
   await expect(helper.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to ${THE}.`, { timeout: 60_000 });
   await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED);
@@ -334,10 +358,18 @@ test("1 % of $200: $2 leaves, a dollar is counted to each side, and both get a �
   const { context, page } = await injected(browser, { as: asking });
   await thanks(page, link, true);
   const before = { fund: await held(FUND), money: await held(asking.address) };
-  await opens(page, "🙏 +1, 👍 +1 | 🙌 +1, 👍 +1");
-  await expect(said(page)).toHaveText("$2 is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Your Signals: 🙏 +1, 👍 +1. The helper's Signals: 🙌 +1, 👍 +1.");
-  await expect(send(page)).toHaveText(`Send $2 to ${THE}`);
+  await opens(page, "🙏 👍 | 🙌 👍");
+  await says(page, ONCE, "🙏 👍 for you, 🙌 👍 for the helper.");
+  await expect(send(page)).toHaveText("Send $2");
   await keep(page, "9-two-hundred", "thank-fund-marks");
+  // The helper, before anything is recorded: its own marks and nobody else's. It leaves the row as it is.
+  const { context: other, page: helper } = await injected(browser, { as: helping });
+  await ownAnswer(helper, { handId, link });
+  await comesIn(helper);
+  await opens(helper, "🙌 👍 | ");
+  await says(helper, ONCE, "🙌 👍 for you.");
+  await keep(helper, "9-two-hundred-helper", "thank-fund-marks");
+  await other.close();
   await send(page).click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-fund-done")).toContainText(`Sent $2 to ${THE}.`, { timeout: 60_000 });
   expect(await held(FUND)).toBe(before.fund + 2n * USD);
@@ -428,7 +460,7 @@ test("one by one, a no at the second step: the first stands, the screen says so,
   await keep(page, "8-partly", "thank-fund-error");
 
   // The thank stands recorded, so its marks are not promised again, and two steps are left.
-  await expect(said(page)).toHaveAttribute("data-value", /^(👍 \+\d+)? \| (👍 \+\d+)?$/, { timeout: 20_000 });
+  await expect(said(page)).toHaveAttribute("data-value", /^(👍( \+\d+)?)? \| (👍( \+\d+)?)?$/, { timeout: 20_000 });
   const before = wallet.asked("eth_sendTransaction");
   await send(page).click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-fund-done")).toBeVisible({ timeout: 60_000 });
@@ -499,7 +531,7 @@ test("a thank somebody else recorded: its marks are not promised again, and the 
   const { context, page, wallet } = await injected(browser, { oneByOne: true });
   const { handId, link } = await thanked(page, { wallet: true });
   await row(page).click();
-  await expect(said(page)).toHaveAttribute("data-value", /🙏 \+1.* \| 🙌 \+1/, { timeout: 20_000 });
+  await expect(said(page)).toHaveAttribute("data-value", /^🙏.* \| 🙌/, { timeout: 20_000 });
   runProgram("tests/e2e/lib/feat-thank/mint.ts", [link, "--signals", signals, "--slot", String(standSlot())]);
   await expect(said(page)).toHaveAttribute("data-value", /^[^🙏🙌]*$/u, { timeout: 20_000 });
   await expect(send(page)).toBeEnabled({ timeout: 20_000 });
@@ -524,7 +556,7 @@ test("a sum under a cent is said whole, its cost comes without moving the button
   const top = () => send(page).evaluate((button) => Math.round(button.getBoundingClientRect().top + window.scrollY));
   await row(page).click();
   await expect(page.getByText("Working out what it costs…")).toBeVisible({ timeout: 20_000 });
-  await expect(send(page)).toHaveText(`Send $0.015 to ${THE}`);
+  await expect(send(page)).toHaveText("Send $0.015");
   const before = await top();
   await expect(page.getByTestId("thank-fund-cost")).toBeVisible({ timeout: 20_000 });
   expect(await top()).toBe(before);
@@ -560,34 +592,170 @@ test("a sum under a cent is said whole, its cost comes without moving the button
   expect(await givenBy("donations", handId)).toBe(0n);
 });
 
-test("a hand with no reward, and one in another token, have no row, under the receipt and on the raiser's page, and the helper's answer still says it was thanked", async ({ browser, page }) => {
-  for (const options of [{ reward: "0" }, { token: "blacklist" }] as const) {
-    const { handId, link } = await thanked(page, options);
-    await page.waitForTimeout(3_000);
-    await expect(page.getByTestId("thank-fund")).toHaveCount(0);
-    await page.goto(`/my/raised/${handId}`);
-    await expect(page.getByTestId("my-add-reward")).toBeVisible({ timeout: 20_000 });
-    await page.waitForTimeout(3_000);
-    await expect(page.getByTestId("thank-fund")).toHaveCount(0);
+/** The one row is for the marks alone, shut until it is pressed; open it says this one line, the cost and the button. */
+async function opensMarks(page: Page, label: string, line: string): Promise<void> {
+  await expect(row(page)).toHaveCount(1, { timeout: 30_000 });
+  await expect(row(page)).toHaveText(label);
+  await expect(row(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("thank-fund")).toHaveAttribute("data-value", "signals");
+  await row(page).click();
+  await says(page, line);
+  await expect(page.getByTestId("thank-fund-pick")).toHaveCount(0);
+  await expect(page.getByTestId("thank-fund-cost")).toContainText("$", { timeout: 20_000 });
+  await expect(send(page)).toHaveText("Record");
+  await expect(send(page)).toBeEnabled();
+}
 
-    // The helper's device, with nobody in: a row, where there is one, stands for such a visitor too.
-    const context = await browser.newContext(PHONE);
-    const helper = await context.newPage();
-    await helper.goto("/my/given");
-    const [own, words] = [crypto.randomUUID(), "I have one, take it on Saturday."];
-    await devicePut(helper, [{ store: "given", value: { id: own, hand: { chainId: stand.chainId, core: stand.core, handId: handId.toString() }, giveLink: link, words, answerSalt: `0x${"11".repeat(32)}`, at: Math.floor(Date.now() / 1000) } }]);
-    await helper.goto(`/my/given/${own}`);
-    await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED, { timeout: 30_000 });
-    await helper.waitForTimeout(3_000);
-    await expect(helper.getByTestId("thank-fund")).toHaveCount(0);
-    if ("reward" in options) await keep(helper, "20-helper-no-reward", "my-given-thanked");
-    await context.close();
-  }
+test("a hand with no reward: the raiser records 🙏 and 🙌 for the cost alone, and nothing is left for the helper to record", async ({ browser }) => {
+  const [asking, helping] = [await newcomer(USD), await newcomer(0n)];
+  const given = answered(asking, helping, "0");
+  const { context, page, wallet } = await injected(browser, { as: asking });
+  await thanks(page, given.link, true);
+  const fund = await held(FUND);
+  await opensMarks(page, "Record 🙏 and 🙌", "🙏 for you, 🙌 for the helper. No money moves.");
+  await keep(page, "20-free-open", "thank-fund-marks");
+  // Recording is for good too: a tap does nothing.
+  await send(page).click();
+  await expect(send(page)).toContainText("Hold to confirm");
+  await expect(send(page)).toHaveAttribute("data-hold", "idle");
+  const before = wallet.asked("eth_sendTransaction");
+  await send(page).click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("thank-fund-done")).toHaveText("Recorded: 🙏 and 🙌.", { timeout: 60_000 });
+  await expect(page.getByTestId("thank-fund-done")).toHaveAttribute("role", "status");
+  await expect(row(page)).toHaveCount(0);
+  await keep(page, "21-free-recorded", "thank-fund-done");
+  expect(wallet.asked("eth_sendTransaction")).toBe(before + 1);
+  expect(await marks(asking.address)).toEqual([1n, 0n, 0n, 0n]);
+  expect(await marks(helping.address)).toEqual([0n, 1n, 0n, 0n]);
+  expect(await held(asking.address)).toBe(USD);
+  expect(await held(FUND)).toBe(fund);
+  // Later there is nothing to ask, and nothing is said.
+  await page.goto(`/my/raised/${given.handId}`);
+  await expect(page.getByTestId("my-add-reward")).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(3_000);
+  await expect(page.getByTestId("thank-fund")).toHaveCount(0);
+  await expect(page.getByTestId("thank-fund-done")).toHaveCount(0);
+  await context.close();
+
+  const { context: other, page: helper } = await injected(browser, { as: helping });
+  await ownAnswer(helper, given);
+  await helper.waitForTimeout(3_000);
+  await expect(helper.getByTestId("thank-fund")).toHaveCount(0);
+  await expect(helper.getByTestId("thank-fund-done")).toHaveCount(0);
+  await other.close();
 });
 
-/** A second fund on the stand's list while `run` goes; afterwards the stand lists one again. `off` takes it off earlier. */
-async function withSecondFund(run: (other: Address, off: () => Promise<void>) => Promise<void>): Promise<void> {
-  const other = account(9).address;
+test("a hand with no reward, the helper first: it records its own 🙌, and the raiser is then offered 🙏 alone", async ({ browser }) => {
+  const [asking, helping] = [await newcomer(0n), await newcomer(0n)];
+  const given = answered(asking, helping, "0");
+  const { context, page } = await injected(browser, { as: asking });
+  await thanks(page, given.link, true);
+  await expect(row(page)).toHaveText("Record 🙏 and 🙌", { timeout: 30_000 });
+
+  const { context: other, page: helper } = await injected(browser, { as: helping });
+  await ownAnswer(helper, given);
+  // With nobody in, the row stands, and the press opens the way in.
+  await expect(row(helper)).toHaveText("Record 🙌", { timeout: 30_000 });
+  if (!(await helper.getByTestId("shell-person-open").isVisible())) await comesIn(helper);
+  await opensMarks(helper, "Record 🙌", "🙌 for you. No money moves.");
+  await keep(helper, "22-free-helper-open", "thank-fund-marks");
+  await send(helper).click({ delay: HOLD_PRESS_MS });
+  await expect(helper.getByTestId("thank-fund-done")).toHaveText("Recorded: 🙌.", { timeout: 60_000 });
+  await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED);
+  await keep(helper, "23-free-helper-recorded", "thank-fund-done");
+  expect(await marks(helping.address)).toEqual([0n, 1n, 0n, 0n]);
+  expect(await marks(asking.address)).toEqual([0n, 0n, 0n, 0n]);
+  await other.close();
+
+  // On the raiser's page of the hand the row says what is left.
+  await page.goto(`/my/raised/${given.handId}`);
+  await expect(row(page)).toBeVisible({ timeout: 30_000 });
+  if (!(await page.getByTestId("shell-person-open").isVisible())) await comesIn(page);
+  await opensMarks(page, "Record 🙏", "🙏 for you. No money moves.");
+  await send(page).click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("thank-fund-done")).toHaveText("Recorded: 🙏 and 🙌.", { timeout: 60_000 });
+  expect(await marks(asking.address)).toEqual([1n, 0n, 0n, 0n]);
+  expect(await marks(helping.address)).toEqual([0n, 1n, 0n, 0n]);
+  await context.close();
+});
+
+test("a hand in another token: the marks alone, on both sides; under the lens what recording tells of the title; and when somebody else records them meanwhile, nothing is asked", async ({ browser, page }) => {
+  const [asker, helper] = [RAISER.address, account(4).address];
+  const before = { asker: await marks(asker), helper: await marks(helper) };
+  const { handId, link } = await thanked(page, { token: "blacklist" });
+  await opensMarks(page, "Record 🙏 and 🙌", "🙏 for you, 🙌 for the helper. No money moves.");
+  await expect(lens(page)).toHaveCount(0);
+  await lensOn(page);
+  await expect(lens(page)).toHaveText("Recording the thank leaves a fingerprint of this hand's title on the network for good. Whoever guesses the title can check the guess.");
+  await page.getByTestId("shell-lens").click();
+
+  // The helper's device with nobody in: the same one row.
+  const device = await browser.newContext(PHONE);
+  const other = await device.newPage();
+  await ownAnswer(other, { handId, link });
+  await expect(row(other)).toHaveText("Record 🙌", { timeout: 30_000 });
+  await expect(row(other)).toHaveCount(1);
+
+  const nonce = await chain.client.getTransactionCount({ address: asker });
+  runProgram("tests/e2e/lib/feat-thank/mint.ts", [link, "--signals", signals, "--slot", String(standSlot())]);
+  await expect(page.getByTestId("thank-fund-done")).toHaveText("Recorded: 🙏 and 🙌.", { timeout: 20_000 });
+  await expect(row(page)).toHaveCount(0);
+  // Shut, the helper's row goes with nothing said.
+  await expect(row(other)).toHaveCount(0, { timeout: 20_000 });
+  await expect(other.getByTestId("thank-fund-done")).toHaveCount(0);
+  expect(await chain.client.getTransactionCount({ address: asker })).toBe(nonce);
+  expect((await marks(asker))[0]).toBe(before.asker[0]! + 1n);
+  expect((await marks(helper))[1]).toBe(before.helper[1]! + 1n);
+  await device.close();
+});
+
+test("the marks alone, with the wallet's answer lost, and with the page left while they are on their way: found, said once, and never asked twice", async ({ browser }) => {
+  const [asking, helping] = [await newcomer(0n), await newcomer(0n)];
+  const { context, page, wallet } = await injected(browser, { as: asking });
+  const ready = async (link: string) => {
+    await thanks(page, link, true);
+    await row(page).click();
+    await expect(send(page)).toBeEnabled({ timeout: 20_000 });
+    return wallet.asked("eth_sendTransaction");
+  };
+
+  const first = answered(asking, helping, "0");
+  let before = await ready(first.link);
+  await pauseBlocks(chain);
+  wallet.lose("eth_sendTransaction", { code: -32603, message: "Internal JSON-RPC error." });
+  await send(page).click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("thank-fund-unknown")).toHaveAttribute("data-value", "lost", { timeout: 20_000 });
+  await expect(send(page)).toBeDisabled();
+  await resumeBlocks(chain);
+  await expect(page.getByTestId("thank-fund-done")).toHaveText("Recorded: 🙏 and 🙌.", { timeout: 60_000 });
+  expect(wallet.asked("eth_sendTransaction")).toBe(before + 1);
+  expect(await marks(asking.address)).toEqual([1n, 0n, 0n, 0n]);
+
+  // The helper's own, left while it is on its way.
+  const second = answered(asking, helping, "0");
+  await thanks(page, second.link, true);
+  await context.close();
+  const { context: other, page: helper, wallet: own } = await injected(browser, { as: helping });
+  await ownAnswer(helper, second);
+  await comesIn(helper);
+  await row(helper).click();
+  await expect(send(helper)).toBeEnabled({ timeout: 20_000 });
+  before = own.asked("eth_sendTransaction");
+  await pauseBlocks(chain);
+  await send(helper).click({ delay: HOLD_PRESS_MS });
+  await expect(helper.getByTestId("thank-fund-rail")).toHaveAttribute("data-phase", "watching", { timeout: 20_000 });
+  await helper.reload();
+  await expect(helper.getByTestId("thank-fund-unknown")).toHaveAttribute("data-value", "on-its-way", { timeout: 30_000 });
+  await expect(send(helper)).toBeDisabled();
+  await resumeBlocks(chain);
+  await expect(helper.getByTestId("thank-fund-done")).toHaveText("Recorded: 🙌.", { timeout: 60_000 });
+  expect(own.asked("eth_sendTransaction")).toBe(before + 1);
+  expect(await marks(helping.address)).toEqual([0n, 2n, 0n, 0n]);
+  await other.close();
+});
+
+/** A second fund on the stand's list while `run` goes, one nobody named unless it is given; afterwards the stand lists one again. `off` takes it off earlier. */
+async function withSecondFund(run: (other: Address, off: () => Promise<void>) => Promise<void>, other: Address = privateKeyToAccount(generatePrivateKey()).address): Promise<void> {
   await sendAs(0, { address: signals, abi, functionName: "addDonee", args: [other] });
   const number = await read<bigint>("doneesCount", []);
   let listed = true;
@@ -614,27 +782,57 @@ test("two funds: one is chosen, by its name or by its short address, and under t
     await expect(funds).toHaveCount(2);
     await expect(funds.nth(0)).toHaveText(NAME);
     await expect(funds.nth(1)).toHaveText(short);
+    // Nothing is written over the chips; a screen reader hears what is chosen.
+    await expect(page.getByRole("radiogroup", { name: "Where the money goes" })).toBeVisible();
+    await expect(page.getByTestId("thank-fund")).not.toContainText("Where the money goes");
     await expect(page.getByTestId("thank-fund-pick-address")).toContainText(FUND);
-    // The lens adds where the other half goes and how 👍 is counted.
-    await expect(said(page)).toContainText(/(The other half will be counted for the helper|Signals counts half of the money to each side)\. 👍 is the square root of the whole dollars counted/);
+    // The lens adds what is counted to whom and when the next 👍 comes.
+    await expect(lens(page)).toContainText(/^Half of it, \$0\.025, is counted for you, and half for the helper\. .*next 👍 comes at \$\d+\./);
     await funds.nth(1).click();
     await expect(page.getByTestId("thank-fund-pick-address")).toHaveAttribute("data-value", other);
-    await expect(send(page)).toHaveText(`Send $0.05 to the fund ${short}`);
-    // Shut and opened again, it starts from the first one, and the button says so.
+    await expect(funds.nth(1)).toHaveAttribute("aria-checked", "true");
+    await expect(send(page)).toHaveText("Send $0.05");
+    // Shut and opened again, it starts from the first one.
     await row(page).click();
     await expect(send(page)).toHaveCount(0);
     await row(page).click();
     await expect(page.getByTestId("thank-fund-pick-address")).toHaveAttribute("data-value", FUND);
-    await expect(send(page)).toHaveText(`Send $0.05 to ${THE}`);
+    await expect(funds.nth(0)).toHaveAttribute("aria-checked", "true");
     await funds.nth(1).click();
-    await expect(send(page)).toHaveText(`Send $0.05 to the fund ${short}`);
     await expect(send(page)).toBeEnabled({ timeout: 20_000 });
     await keep(page, "10-two-funds", "thank-fund-pick");
     const before = await held(other);
     await send(page).click({ delay: HOLD_PRESS_MS });
-    await expect(page.getByTestId("thank-fund-done")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to the fund ${short}.`, { timeout: 60_000 });
     expect(await held(other)).toBe(before + GIFT);
   });
+});
+
+test("a fund that gets its money through somebody else: both are named on the chip, in what was sent and on /down, and the lens says who takes a fee", async ({ page }) => {
+  const both = "the Test Relief fund via Test Desk";
+  await withSecondFund(async () => {
+    const { handId } = await thanked(page);
+    await row(page).click();
+    const chip = page.getByTestId("thank-fund-pick").nth(1);
+    await expect(chip).toHaveText("Test Relief via Test Desk");
+    await chip.click();
+    await lensOn(page);
+    await expect(page.getByTestId("thank-fund-pick-address")).toContainText(THROUGH);
+    await expect(page.getByTestId("thank-fund-pick-address")).toContainText("Test Desk receives the money, takes its fee and passes the rest on.");
+    await page.getByTestId("thank-fund-pick").nth(0).click();
+    await expect(page.getByTestId("thank-fund-pick-address")).toHaveText(FUND);
+    await page.getByTestId("shell-lens").click();
+    await chip.click();
+    const before = await held(THROUGH);
+    await expect(send(page)).toBeEnabled({ timeout: 20_000 });
+    await send(page).click({ delay: HOLD_PRESS_MS });
+    await expect(page.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to ${both}.`, { timeout: 60_000 });
+    expect(await held(THROUGH)).toBe(before + GIFT);
+
+    await page.goto(`/down/raised/${handId}`);
+    await page.getByTestId("down-fund").nth(1).click({ timeout: 30_000 });
+    await expect(page.getByTestId("down-goes")).toHaveText(`The money goes to ${both}. It doesn't come back.`);
+  }, THROUGH);
 });
 
 test("the chosen fund is taken off the list: no other takes its place, the line over the button says so, and the person chooses again", async ({ page }) => {
@@ -654,7 +852,8 @@ test("the chosen fund is taken off the list: no other takes its place, the line 
     await expect(left).toHaveAttribute("aria-checked", "false");
     const before = { fund: await held(FUND), other: await held(other) };
     await left.click();
-    await expect(send(page)).toHaveText(`Send $0.05 to ${THE}`);
+    await expect(row(page)).toHaveText(`Send money to ${THE}`);
+    await expect(send(page)).toHaveText("Send $0.05");
     await expect(send(page)).toBeEnabled({ timeout: 20_000 });
     await send(page).click({ delay: HOLD_PRESS_MS });
     await expect(page.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to ${THE}.`, { timeout: 60_000 });
@@ -721,51 +920,57 @@ test("the last step refused on the chain itself: it says what went, and under th
   });
 });
 
-test("an answer confirmed by a one-time key: the helper is asked nothing, and the raiser reads whose the helper's Signals are", async ({ browser, baseURL }) => {
-  await noAllowance(1);
-  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5");
-  const payee = account(5).address;
-  const helperDevice = await browser.newContext(PHONE);
-  const helper = await helperDevice.newPage();
-  await helper.goto(made.address.replace(/^https?:\/\/[^/]+/, baseURL!), { waitUntil: "networkidle" });
-  await helper.getByTestId("hand-give").click();
-  await helper.getByTestId("give-words").fill("The one by the bridge, from six in the morning.");
-  await helper.getByRole("radio", { name: "Someone else", exact: true }).click();
-  await helper.locator(".ah-payee").getByRole("textbox").first().fill(payee);
-  await helper.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
-  await expect(helper.getByTestId("give-copy")).toHaveAttribute("data-value", /#/, { timeout: 20_000 });
-  const link = (await helper.getByTestId("give-copy").getAttribute("data-value"))!;
-  const signer = craft<{ give: { signer: Address } }>("open", link).give.signer;
+for (const reward of ["5", "0"]) {
+  test(`an answer confirmed by a one-time key to a hand of $${reward}: the helper is asked nothing, and under the lens the raiser reads whose the helper's Signals are`, async ({ browser, baseURL }) => {
+    await noAllowance(1);
+    const made = craft<{ handId: string; address: string }>("raise", "--reward", reward);
+    const payee = account(5).address;
+    const helperDevice = await browser.newContext(PHONE);
+    const helper = await helperDevice.newPage();
+    await helper.goto(made.address.replace(/^https?:\/\/[^/]+/, baseURL!), { waitUntil: "networkidle" });
+    await helper.getByTestId("hand-give").click();
+    await helper.getByTestId("give-words").fill("The one by the bridge, from six in the morning.");
+    await helper.getByRole("radio", { name: "Someone else", exact: true }).click();
+    await helper.locator(".ah-payee").getByRole("textbox").first().fill(payee);
+    await helper.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+    await expect(helper.getByTestId("give-copy")).toHaveAttribute("data-value", /#/, { timeout: 20_000 });
+    const link = (await helper.getByTestId("give-copy").getAttribute("data-value"))!;
+    const signer = craft<{ give: { signer: Address } }>("open", link).give.signer;
 
-  const raiserDevice = await browser.newContext(PHONE);
-  const raiser = await raiserDevice.newPage();
-  await thanks(raiser, link);
-  const before = await marks(payee);
-  await row(raiser).click();
-  await expect(said(raiser)).toContainText("The helper's Signals go to the key they answered with, not to their address.", { timeout: 20_000 });
-  await expect(said(raiser)).not.toContainText("🙌");
-  await keep(raiser, "14-one-time-key", "thank-fund-marks");
-  await send(raiser).click({ delay: HOLD_PRESS_MS });
-  await expect(raiser.getByTestId("thank-fund-done")).toBeVisible({ timeout: 60_000 });
-  expect(await marks(payee)).toEqual(before);
-  expect((await marks(signer)).slice(1, 3)).toEqual([1n, 0n]);
-  // A 👎 on that answer would stand on the same key, and /down says so.
-  await raiser.goto(`/down/raised/${made.handId}`);
-  await expect(raiser.getByTestId("down-against")).toContainText("It goes to the key they answered with, not to their address.", { timeout: 30_000 });
-
-  // The helper's own page: nobody in, then in as the address that was paid. The key is gone either way.
-  await helper.goto("/my/given");
-  await helper.getByTestId("my-given-item").first().locator("a").click();
-  await expect(helper.getByTestId("my-given-page")).toBeVisible();
-  await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED, { timeout: 30_000 });
-  await helper.waitForTimeout(3_000);
-  await expect(row(helper)).toHaveCount(0);
-  await pickDevAccount(helper, 5);
-  await helper.waitForTimeout(2_000);
-  await expect(helper.getByTestId("thank-fund")).toHaveCount(0);
-  await helperDevice.close();
-  await raiserDevice.close();
-});
+    const raiserDevice = await browser.newContext(PHONE);
+    const raiser = await raiserDevice.newPage();
+    await thanks(raiser, link);
+    // The helper's own page, with its 🙌 still to be recorded: nobody in, then in as the address that was paid. The key is gone either way.
+    await helper.goto("/my/given");
+    await helper.getByTestId("my-given-item").first().locator("a").click();
+    await expect(helper.getByTestId("my-given-page")).toBeVisible();
+    await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED, { timeout: 30_000 });
+    await helper.waitForTimeout(3_000);
+    await expect(row(helper)).toHaveCount(0);
+    await pickDevAccount(helper, 5);
+    await helper.waitForTimeout(2_000);
+    await expect(helper.getByTestId("thank-fund")).toHaveCount(0);
+    const before = await marks(payee);
+    await row(raiser).click();
+    // The helper is not named, and under the lens it is said where those marks go.
+    await says(raiser, ...(reward === "0" ? ["🙏 for you. No money moves."] : [ONCE, "🙏 for you."]));
+    await lensOn(raiser);
+    await expect(lens(raiser)).toContainText("The helper's Signals go to the key they answered with.");
+    await raiser.getByTestId("shell-lens").click();
+    await keep(raiser, `14-one-time-key-${reward}`, "thank-fund-marks");
+    await send(raiser).click({ delay: HOLD_PRESS_MS });
+    await expect(raiser.getByTestId("thank-fund-done")).toBeVisible({ timeout: 60_000 });
+    expect(await marks(payee)).toEqual(before);
+    expect((await marks(signer)).slice(1, 3)).toEqual([1n, 0n]);
+    if (reward === "5") {
+      // A 👎 on that answer would stand on the same key, and /down says so.
+      await raiser.goto(`/down/raised/${made.handId}`);
+      await expect(raiser.getByTestId("down-against")).toContainText("It goes to the key they answered with, not to their address.", { timeout: 30_000 });
+    }
+    await helperDevice.close();
+    await raiserDevice.close();
+  });
+}
 
 /** Where an element stands: whole inside the window, and under the strip when one lies over its top. */
 const inSight = (page: Page, id: string) =>
