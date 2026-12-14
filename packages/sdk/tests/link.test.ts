@@ -529,6 +529,7 @@ describe("a link of our own, from a seed", () => {
     const own = packAttachments({ statements: [statements], texts: [title] });
     expect((await openLink(bare.link, getDescribed, { ...ownOptions, publicPart: own })).publicPart).toEqual({ statements: [statements], texts: [title] });
     expect(await code(openLink(bare.link, getDescribed, { ...ownOptions, publicPart: new Uint8Array(0) }))).toBe("malformed");
+    await expect(openLink(bare.link, getDescribed, { ...ownOptions, publicPart: new Uint8Array(0) })).rejects.toThrow("options.publicPart is empty");
     expect(await code(openLink(bare.link, getDescribed, { ...ownOptions, publicPart: Uint8Array.from([...own, 0]) }))).toBe("malformed");
     expect(await code(async () => openPublicPart(Uint8Array.from([...own, 0]), described))).toBe("malformed");
     expect(await code(async () => openPublicPart(Uint8Array.of(0), described))).toBe("non-canonical");

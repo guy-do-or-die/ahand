@@ -996,7 +996,10 @@ export async function openLink(
   options: LinkOptions = {},
 ): Promise<OpenedLink> {
   const { head, wire, inLink } = unpack(bytes, options);
-  if (options.publicPart !== undefined) withinLimit(options.publicPart.length, options, "a public part");
+  if (options.publicPart !== undefined) {
+    if (options.publicPart.length === 0) throw new LinkError("malformed", "options.publicPart is empty: leave it out where nothing is public, as for a hidden Hand");
+    withinLimit(options.publicPart.length, options, "a public part");
+  }
   const inPublic = options.publicPart === undefined ? [] : readAttachments(new Reader(options.publicPart));
   const attached = [...inLink, ...inPublic].sort(compareAttached);
   for (let index = 1; index < attached.length; ++index) {
