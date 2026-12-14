@@ -21,7 +21,7 @@ const scope = {
   clients: { claim: async () => void claimed++ },
   registration: { unregister: async () => true },
   location: { origin: "https://site.test" },
-  caches: { keys: async () => [], match: async () => undefined, open: async () => ({ match: async () => undefined, put: async () => undefined }), delete: async () => true },
+  caches: { keys: async () => [], open: async () => ({ match: async () => undefined, put: async () => undefined }), delete: async () => true },
   // The server takes its time: /build.json and every file of the build stay unanswered.
   fetch: (input: Request | string) => {
     asked.push(new URL(typeof input === "string" ? input : input.url, "https://site.test").pathname);

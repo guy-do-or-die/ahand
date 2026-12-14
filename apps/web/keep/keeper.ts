@@ -66,7 +66,8 @@ interface KeptSet {
   mark: KeptMark | undefined;
 }
 
-const LOOK = { ignoreSearch: true, ignoreVary: true } as const;
+/** Every entry is looked up by its path. Without `ignoreSearch`, which makes Chromium walk the whole set. */
+const LOOK = { ignoreVary: true } as const;
 
 function parse(text: string): unknown {
   try {
@@ -285,13 +286,9 @@ export async function answer(deps: KeepDeps, request: Request, options: { page: 
   const { pathname } = new URL(request.url);
   const kept = () => fromKept(deps.caches, pathname, options.page).catch(() => undefined);
 
-  if (pathname.startsWith("/assets/")) {
-    const same = await deps.caches.match(request, LOOK).catch(() => undefined);
-    if (same) return same;
-  }
-
-  // A page always asks the server first. Its files skip the wait while the server is taken as gone.
-  if (!options.page && deps.now() < deps.gone.until) {
+  // A page always asks the server first. A file named by its content never does when it is kept, and
+  // the others skip the wait while the server is taken as gone.
+  if (!options.page && (pathname.startsWith("/assets/") || deps.now() < deps.gone.until)) {
     const first = await kept();
     if (first) return first;
   }

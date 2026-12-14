@@ -5,26 +5,25 @@ import { describe, expect, test } from "bun:test";
 import { GONE_MS, RETRY_MS, TRIES, answer, forgetAll, fromKept, keepBuild, newestKept, type KeepDeps } from "./keeper";
 import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, packPath, packsName, setName } from "./logic";
 
-/** Cache Storage with what the keeper uses of it: named sets of path → answer. */
+/** Cache Storage with what the keeper uses of it: named sets of path → answer. A lookup that passes over queries is slow in Chromium, and none is made. */
 function store() {
   const sets = new Map<string, Map<string, Response>>();
-  const pathOf = (key: RequestInfo | URL) => new URL(typeof key === "string" ? key : key instanceof URL ? key.href : key.url, "http://site.test").pathname;
+  const pathOf = (key: RequestInfo | URL) => {
+    const url = new URL(typeof key === "string" ? key : key instanceof URL ? key.href : key.url, "http://site.test");
+    return url.pathname + url.search;
+  };
   const open = (name: string) => {
     if (!sets.has(name)) sets.set(name, new Map());
     const set = sets.get(name)!;
     return {
-      match: async (key: RequestInfo | URL) => set.get(pathOf(key))?.clone(),
+      match: async (key: RequestInfo | URL, options?: CacheQueryOptions) => {
+        expect(options?.ignoreSearch).toBeFalsy();
+        return set.get(pathOf(key))?.clone();
+      },
       put: async (key: RequestInfo | URL, response: Response) => void set.set(pathOf(key), response),
     } as unknown as Cache;
   };
-  const match = async (key: RequestInfo | URL) => {
-    for (const name of sets.keys()) {
-      const held = await open(name).match(key);
-      if (held) return held;
-    }
-    return undefined;
-  };
-  const caches = { keys: async () => [...sets.keys()], open: async (name: string) => open(name), delete: async (name: string) => sets.delete(name), match } as unknown as CacheStorage;
+  const caches = { keys: async () => [...sets.keys()], open: async (name: string) => open(name), delete: async (name: string) => sets.delete(name) } as unknown as CacheStorage;
   return { sets, caches };
 }
 
@@ -344,6 +343,9 @@ describe("answering", () => {
       expect(await (await answer(deps(caches, server.serve), get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
       expect(server.asked).toEqual([]);
     }
+    // Every set holds its files by their paths, so a query changes nothing.
+    expect(await (await answer(deps(caches, one.serve), get("/assets/app-1.js?x=1"), { page: false })).text()).toBe("one()");
+    expect(one.asked).toEqual([]);
     // A file with a plain name may change under it: the server is asked.
     await answer(deps(caches, one.serve), get("/build.json"), { page: false });
     expect(one.asked).toEqual(["/build.json"]);
