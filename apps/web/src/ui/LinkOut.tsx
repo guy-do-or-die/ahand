@@ -12,10 +12,11 @@ import { useWords } from "./words";
 /**
  * A ready link and the ways to hand it on: the one drawing of it, whichever screen made the link
  * (a Hand just raised, a link shown again, a Shake, an answer that has to go by hand). First the
- * link's own action ("Copy link", and "Share" where the system can), then one quiet row, "Other
- * ways", that opens the lesser ways as a list in a sheet: the code to scan, the long link, and
- * whatever else the screen adds (`children`: rows of ui/Rows.tsx). The link as text is the lens's
- * (ui/CopyRow.tsx), the rest stands in both views (docs/phone.md).
+ * link's own action ("Copy link", and "Share" where the system can; inside a Farcaster client the
+ * buttons of `linkWays`, ui/CopyRow.tsx), then one quiet row, "Other ways", that opens the lesser
+ * ways as a list in a sheet: the code to scan, the long link, and whatever else the screen adds
+ * (`children`: rows of ui/Rows.tsx). The link as text is the lens's (ui/CopyRow.tsx), the rest
+ * stands in both views (docs/phone.md).
  *
  * The code opens in a sheet over the page, at a size a camera reads, and closing it leaves the
  * page as it was: a code drawn inside the list would push the list apart. The code on paper is
@@ -67,7 +68,7 @@ export function LinkOut({
   onCopied?: () => void;
   /** The short link made beside `address`; without it the block is the long address alone. */
   short?: ShortOut;
-  /** What "Share" is inside a Farcaster client (passed to `CopyRow`). */
+  /** Who may see the link where a Farcaster client can send it (passed to `CopyRow`). */
   casting?: Casting;
   /** More rows for the list under the link. */
   children?: ReactNode;
