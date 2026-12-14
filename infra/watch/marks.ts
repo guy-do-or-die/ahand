@@ -22,6 +22,8 @@ export interface Marks {
    * each time it doubles from there: anyone may move the smallest unit as often as they like.
    */
   least: Readonly<Record<string, string>>;
+  /** What Core is known to hold beyond what it owes, in whole units by symbol: money someone sent it by mistake. Absent means nothing. */
+  coreHolds?: Readonly<Record<string, string>>;
   /** What Tip is known to hold, in whole units by symbol: money someone sent it by mistake. Absent means nothing. */
   tipHolds?: Readonly<Record<string, string>>;
   /**

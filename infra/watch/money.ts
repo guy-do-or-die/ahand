@@ -15,7 +15,7 @@
  * is of another chain, or when the chain no longer has its block, or when the app lists other
  * tokens, or when the open Hands do not add up with Core's three counters, everything is counted
  * again from Hand 1. Nodes may no longer have the logs of old thanks then: those Hands stay in
- * `unread`, and `core-payees` says whether Core holds money that could be theirs.
+ * `unread`. Whatever the logs said, `core-payees` says whether Core holds money nobody is known for.
  *
  * Only the tokens the app lists are counted. Anyone may raise a Hand in a token of their own, and
  * such a token answers whatever it likes.
@@ -352,11 +352,9 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
     held.push(line);
     const least = units(marks.least, token);
     if (balance < rewards + waiting) short[address] = [line, steps(rewards + waiting - balance, least)];
-    // A thanked Hand that was not read can have left no more waiting than its reward, and no more than Core holds beyond what it is known to owe.
-    const spare = balance - rewards - waiting;
-    const unread = total(books.unread.filter((due) => due.token === address).map((due) => due.reward));
-    const most = spare < unread ? spare : unread;
-    if (most > 0n && most >= least) hidden[address] = [`up to ${say(most)} may wait for someone`, steps(most, least)];
+    // It may wait for someone: a thank is not read yet, or the node that gave its logs left a payee out. Or it was sent by mistake.
+    const spare = balance - rewards - waiting - units(marks.coreHolds, token);
+    if (spare > 0n && spare >= least) hidden[address] = [`Core holds ${say(spare)} beyond what it is known to owe`, steps(spare, least)];
 
     const limit = marks.outflow[token.symbol];
     // The newest look always counts, however long ago the one before it was.

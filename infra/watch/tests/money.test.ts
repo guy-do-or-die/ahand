@@ -297,7 +297,7 @@ describe("what breaks each check, and it alone", () => {
     const sent = await look(before);
     expect(sent.books.left![town.usd.toLowerCase() as Address]).toBe("0");
     await town.world.thank((await town.world.giveAs(hand.address, ROLE.giver)).address);
-    expect(failing((await look(sent)).found)).toEqual(["core-flow"]);
+    expect(failing((await look(sent)).found)).toEqual(["core-payees", "core-flow"]);
   });
 
   test("core-code: another contract in Tip's place", async () => {
@@ -472,10 +472,31 @@ describe("the logs of thanks", () => {
     const before = await look(undefined, { urls: [pruned.url, without(["Pending"])] });
     expect(failing(before.found)).toEqual(["core-payees"]);
     expect(of(before.found, "chain-nodes").detail).toContain("pruned history unavailable");
-    expect(of(before.found, "core-payees").detail).toMatch(/^1 thanked Hands not read yet: up to 5 /);
+    expect(of(before.found, "core-payees").detail).toMatch(/^1 thanked Hands not read yet: Core holds 5 /);
     const again = await look(before, { urls: [without(all), without(["Pending"]), town.chain.rpc] });
     expect(failing(again.found)).toEqual([]);
     expect(again.books).toMatchObject({ unread: [], waiting: [{ amount: String(5n * UNITS) }] });
+  });
+
+  test("core-payees: a node that says a waiting payout was paid hides its payee, and not the money", async () => {
+    await strand();
+    const topic = (name: "Paid" | "Pending") => toEventSelector(getAbiItem({ abi: aHandCoreAbi, name }));
+    const liar = nodeWith(town.chain.rpc, (method, _params, result) =>
+      method === "eth_getLogs" ? (result as { topics: Hex[] }[]).map((log) => (log.topics[0] === topic("Pending") ? { ...log, topics: [topic("Paid"), ...log.topics.slice(1)] } : log)) : result,
+    );
+    standIns.push(liar);
+    const { found, books } = await look(undefined, { urls: [without(all), liar.url, town.chain.rpc] });
+    expect(books).toMatchObject({ unread: [], waiting: [] });
+    expect(failing(found)).toEqual(["core-payees"]);
+    expect(of(found, "core-payees").detail).toMatch(/^Core holds 5 \S+ beyond what it is known to owe$/);
+  });
+
+  test("core-payees: money sent to Core by mistake, until it is named as known", async () => {
+    await town.sendAs(town.world.address(ROLE.giver), town.usd, transferData(town.chain.core, 2n * UNITS));
+    expect(failing((await look()).found)).toEqual(["core-payees"]);
+    // Both test tokens go by one symbol: the one it is about is listed alone.
+    const raw = { tokens: town.raw.tokens.filter((token) => token.kind === "usd") };
+    expect(failing((await look(undefined, { raw, marks: { coreHolds: { mUSD: "2" } } })).found)).toEqual([]);
   });
 
   test("core-payees: nothing is left in Core that could be theirs, so nothing is wrong", async () => {

@@ -19,7 +19,7 @@ Read at one block on two nodes that must give the same answer. The block is one 
 | Check | What should hold |
 |---|---|
 | `core-balance` | For each listed token Core holds at least the rewards of its open Hands and everything in `pending` |
-| `core-payees` | Every payee Core may keep a payout for is known, or Core holds nothing beyond what it is known to owe |
+| `core-payees` | Every payee Core may keep a payout for is known: Core holds nothing beyond what it is known to owe. Money sent to it by mistake is named in `coreHolds` |
 | `core-waiting` | No payout waits in Core longer than a day. Payouts below the least amount are told by their sum |
 | `core-flow` | What left Core in an hour and in a day is below the marks. A first look cannot say |
 | `core-code` | Core, Tip, Signals and its metadata contract have the recorded code |
@@ -29,7 +29,7 @@ Read at one block on two nodes that must give the same answer. The block is one 
 
 Nothing is summed from events. Rewards are read from `hands`, and a closed Hand never opens again, so a look reads the open Hands and the new ones. `pending` cannot be listed, but a payout can start to wait only in the transaction that closes a Hand: the payee is the raiser of a refund, or is named by the logs of the thank. The amount is then read from `pending` itself. The logs of thanks are read by windows, many Hands at once, for four minutes a look at most. A Hand counts as read when its payouts add up to its reward, so a node that leaves logs out is not believed.
 
-What one look learnt is kept for the next. Without it, or when it is of another chain or the chain no longer has its block, the Hands are counted again from Hand 1. That count is exact for what the state says, whatever the age. Nodes drop old blocks, though: on Base Sepolia two of the four kept about a month on 2026-12-14. A thanked Hand whose logs nobody gives is asked for again at every look, and until then `core-payees` says whether Core holds money that could be its payee's. One thing it cannot tell is a payout nobody knows of and a theft of exactly its size.
+What one look learnt is kept for the next. Without it, or when it is of another chain or the chain no longer has its block, the Hands are counted again from Hand 1. That count is exact for what the state says, whatever the age. Nodes drop old blocks, though: on Base Sepolia two of the four kept about a month on 2026-12-14. A thanked Hand whose logs nobody gives is asked for again at every look. `core-payees` goes by the money, not by the logs, so a payee no node names, or one a node leaves out, shows there too. One thing it cannot tell is a payout nobody knows of and a theft of exactly its size.
 
 Only the tokens the app lists are counted. Anyone can raise a Hand in a token of their own, and such a token answers what it likes.
 

@@ -6,7 +6,9 @@
  * A Hand counts as read when its `Paid` and `Pending` logs add up to its reward, so a node that
  * leaves logs out is not believed. One node is enough here, since public nodes drop old blocks and
  * the rest can no longer say: a payee's name only says where to look, and how much waits there is
- * asked of two nodes. What no node gives, or what there was no time for, is left for the next look.
+ * asked of two nodes. A name left out by a node that calls the payout paid shows as money in Core
+ * that nobody is known for (money.ts). What no node gives, or what there was no time for, is left
+ * for the next look.
  */
 import { aHandCoreAbi } from "@ahand/abi";
 import { findBlockAt, logWindowOf, readLogWindows } from "@ahand/sdk";
