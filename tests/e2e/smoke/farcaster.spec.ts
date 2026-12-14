@@ -82,14 +82,14 @@ for (const [lang, theme] of [["ru", "light"], ["en", "dark"]] as const) {
   });
 }
 
-test("Message copies the link and opens the client's messages, Post casts it, More… shares it; on the Hand's own page the same buttons stand", async ({ browser }) => {
+test("Message copies the link, opens the client's messages and says to paste it there, Post casts it, More… shares it; on the Hand's own page the same buttons stand", async ({ browser }) => {
   const page = await phone(browser, "en", "light", true);
   const row = await raised(page, "unlisted");
   const link = await linkIn(page.getByTestId("raise-copy"));
   expect(link).toContain("#");
 
   await row.getByTestId("kit-message-button").click();
-  await expect(row.getByTestId("kit-copy-button")).toHaveText("Copied");
+  await expect(row.getByRole("status")).toHaveText("The link is copied. Paste it into a chat.");
   await expect.poll(() => asked(page)).toEqual([INBOX]);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
 

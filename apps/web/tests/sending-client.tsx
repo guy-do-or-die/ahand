@@ -126,14 +126,13 @@ describe("the buttons of a link", () => {
     expect(await all()).toEqual(without.map((names) => [...names, "More…"]));
   });
 
-  test("Message copies the link, then opens the client's messages; where copying fails nothing opens and the link shows", async () => {
+  test("Message copies the link, opens the client's messages and says to paste it there; where copying fails nothing opens and the link shows", async () => {
     clipboard(true);
     const link = await row("beside");
     await link.press("Message");
     expect(copied).toEqual([LINK]);
     expect(client.told).toEqual([INBOX]);
-    expect(link.names()[0]).toBe("Copied");
-    expect(link.said()).toBe("");
+    expect(link.said()).toBe("The link is copied. Paste it into a chat.");
     await link.done();
 
     clipboard(false);
@@ -153,13 +152,13 @@ describe("the buttons of a link", () => {
     await link.done();
   });
 
-  test("messages or a composer that did not open are said", async () => {
+  test("messages or a composer that did not open are said, and after Message that the link is copied already", async () => {
     clipboard(true);
     const link = await row("first");
     client.fails = ["openUrl", "composeCast"];
-    for (const name of ["Message", "Post"]) {
+    for (const [name, says] of [["Message", "That didn't open. The link is copied, paste it yourself."], ["Post", DIDNT_OPEN]] as const) {
       await link.press(name);
-      expect(link.said()).toBe(DIDNT_OPEN);
+      expect(link.said()).toBe(says);
       await link.press(link.names().find((other) => other === "Copy" || other === "Copied")!);
       expect(link.said()).toBe("");
     }

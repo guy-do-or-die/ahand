@@ -111,13 +111,14 @@ export async function writeClipboard(text: string): Promise<boolean> {
  * row alone.
  *
  * Inside a Farcaster client (src/miniapp.ts) the other ways are one row of quiet buttons. "Message"
- * copies the link and opens the client's own messages, where the person picks a chat and pastes:
- * Farcaster has no address for a message to nobody yet. "Post" opens the composer of a public cast
- * with the link as its card and no words of ours. A way that did not open says so.
+ * copies the link and opens the client's own messages, where the person picks a chat and pastes, as
+ * a line under the buttons says: Farcaster has no address for a message to nobody yet. "Post"
+ * opens the composer of a public cast with the link as its card and no words of ours. A way that
+ * did not open says so.
  */
 export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText, casting = "never" }: CopyRowProps) {
   const words = useWords();
-  const [state, setState] = useState<"idle" | "copied" | "failed" | "unopened">("idle");
+  const [state, setState] = useState<"idle" | "copied" | "failed" | "paste" | "pasteUnopened" | "unopened">("idle");
   // The system's share sheet refused to open from this page: it is not offered again.
   const [refused, setRefused] = useState(false);
   const isLink = link ?? /^https?:\/\//i.test(value);
@@ -131,30 +132,30 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     return () => clearTimeout(timer);
   }, [state]);
 
-  const copy = async (): Promise<boolean> => {
+  const copy = async (then: "copied" | "paste" = "copied"): Promise<boolean> => {
     const copied = await writeClipboard(value);
-    setState(copied ? "copied" : "failed");
+    setState(copied ? then : "failed");
     if (copied) onCopied?.();
     return copied;
   };
 
-  const failed =
-    state === "failed" || state === "unopened" ? (
+  const said =
+    state === "idle" || state === "copied" ? null : (
       <p className="ah-label" role="status">
-        {state === "failed" ? words.copy.failed : words.copy.unopened}
+        {words.copy[state]}
       </p>
-    ) : null;
+    );
 
   if (!isLink) {
     return (
       <div className="ah-stack" data-testid={TID.kit.copyRow}>
-        <button type="button" onClick={copy} className={clsx("ah-linkrow", dashed && "ah-linkrow--dashed", className)} data-testid={TID.kit.copyButton}>
+        <button type="button" onClick={() => void copy()} className={clsx("ah-linkrow", dashed && "ah-linkrow--dashed", className)} data-testid={TID.kit.copyButton}>
           <span className="ah-linkrow__value ah-exact">{display ?? value}</span>
           <span className="ah-linkrow__action" aria-live="polite">
             {state === "copied" ? words.copy.copied : words.copy.copy}
           </span>
         </button>
-        {failed}
+        {said}
       </div>
     );
   }
@@ -165,7 +166,7 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     copy: () => void copy(),
     share: () => void navigator.share({ text }).catch(() => undefined),
     message: async () => {
-      if ((await copy()) && !(await openMessages())) setState("unopened");
+      if ((await copy("paste")) && !(await openMessages())) setState("pasteUnopened");
     },
     // A cast starts with no words of ours: the card carries the hand, and the words are the person's own.
     post: async () => setState((await castLink("", value)) ? "idle" : "unopened"),
@@ -205,7 +206,7 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
           <span className="ah-linkrow__value ah-exact">{display ?? value}</span>
         </div>
       ) : null}
-      {failed}
+      {said}
     </div>
   );
 }

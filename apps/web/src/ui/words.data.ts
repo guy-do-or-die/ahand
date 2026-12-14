@@ -35,7 +35,11 @@ const EN = {
     message: "Message",
     post: "Post",
     more: "More…",
-    /** One of those three did not open. */
+    /** After "Message": the link is on the clipboard and the client's messages open, where the person picks the chat. */
+    paste: "The link is copied. Paste it into a chat.",
+    /** The same when the messages did not open. */
+    pasteUnopened: "That didn't open. The link is copied, paste it yourself.",
+    /** The post or the share sheet did not open. */
     unopened: "That didn't open. Copy the link and paste it yourself.",
   },
   /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, the button that sends, and what each mark on a message says. */
@@ -285,6 +289,8 @@ const RU: Words = {
     message: "В личку",
     post: "В ленту",
     more: "Ещё…",
+    paste: "Ссылка скопирована. Вставьте её в чат.",
+    pasteUnopened: "Не открылось. Ссылка скопирована, вставьте сами.",
     unopened: "Не открылось. Скопируйте ссылку и вставьте сами.",
   },
   chat: { you: "Вы", send: "Отправить", waiting: "Ещё не отправлено", sent: "Отправлено", seen: "Дошло: после него вам ответили", writing: "Пишет" },
