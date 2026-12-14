@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test, Vm} from "forge-std/Test.sol";
+import {Test, Vm, stdError} from "forge-std/Test.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
@@ -342,6 +342,27 @@ contract SignalsTest is Test {
         vm.prank(carol);
         signals.donate(id, give, 1);
         assertEq(usd.balanceOf(donee), 2 * taken);
+    }
+
+    /// The call names no sum, so the allowance is what bounds it: one unit short of the 1 % and
+    /// the donation is refused whole, exactly the 1 % is enough and all of it is taken.
+    function test_donate_theAllowanceBoundsTheSum() public {
+        uint256 id = _raise();
+        Give memory give = _thankAlongTwoShakes(id);
+        vm.prank(owner);
+        signals.addDonee(donee);
+
+        vm.startPrank(alice);
+        usd.approve(address(signals), REWARD / 100 - 1);
+        // The refusal is the token's own, its allowance going below zero.
+        vm.expectRevert(stdError.arithmeticError);
+        signals.donate(id, give, 1);
+        usd.approve(address(signals), REWARD / 100);
+        signals.donate(id, give, 1);
+        vm.stopPrank();
+
+        assertEq(usd.balanceOf(donee), REWARD / 100);
+        assertEq(usd.allowance(alice, address(signals)), 0);
     }
 
     /// The token is checked before the caller: a passer-by bringing a Hand not in the measure to

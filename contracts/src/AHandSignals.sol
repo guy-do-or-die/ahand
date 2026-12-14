@@ -421,7 +421,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error DoneeIsGiver();
     /// @notice The Hand has no reward: there is nothing to take 1 % of.
     error NoReward();
-    /// @notice The token moved another amount than the one named, on one side or the other.
+    /// @notice The token moved another amount than asked, on one side or the other.
     error InexactTransfer();
     /// @notice A donation or a Down is running: code that a token or a pool's hook runs while
     ///         it is moved can neither donate, nor mint a thank's Signals, nor put a Down.
@@ -645,8 +645,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Donates 1 % of a thanked Hand's reward, rounded up to the smallest unit of
     ///         the Hand's token, which must be the measure, to the donee under `doneeId`, once per
     ///         side of the Hand. A Hand with no reward takes no donation (`NoReward`). It goes
-    ///         from the caller straight to the donee, so the caller approves Signals first. `give`
-    ///         is the Give the raiser thanked, as `mintThank` takes it.
+    ///         from the caller straight to the donee, so the caller approves Signals first, for
+    ///         exactly the 1 %: the call names no sum, and the allowance is the caller's only
+    ///         bound on it. `give` is the Give the raiser thanked, as `mintThank` takes it.
     ///         Counted in millionths of one whole token of the measure, in `counted`: half to the
     ///         one who asked, with the odd unit, and half to the Give's signer, each getting the 👍
     ///         its new sum gives. `donations` keeps the donee and what reached it. The Hand's
