@@ -7,11 +7,12 @@ import type { Give } from "./types.js";
 /**
  * Donations in AHandSignals: what a screen reads before one is made, and the calls that make it.
  *
- * Each side of a thanked Hand donates once, to a donee Signals' owner lists (`readDonees`), at
- * least 1 % of the reward and never zero, in the Hand's token, which must be Signals' measure
- * (`donate`; a Hand in another token is swapped by `donateV3` and `donateV4`, which nothing here
- * builds). The money goes from the donor straight to the donee, so the donor approves Signals
- * first, and nothing brings it back.
+ * Each side of a thanked Hand donates once, to a donee Signals' owner lists (`readDonees`),
+ * exactly 1 % of the reward, which Signals works out itself, in the Hand's token, which must be
+ * Signals' measure (`donate`; a Hand in another token is swapped by `donateV3` and `donateV4`,
+ * which nothing here builds). A Hand with no reward takes none. The money goes from the donor
+ * straight to the donee, so the donor approves Signals first, for exactly that sum: the call names
+ * none, and the allowance is the only bound on it. Nothing brings the money back.
  *
  *   asking  the one who asked (`askingSideOf`): half is counted to it, with the odd unit, and half
  *           to the signer of the thanked Give. The 🙏 and the 🙌 not minted yet are minted with it.
@@ -27,14 +28,9 @@ import type { Give } from "./types.js";
 /** The side of a thanked Hand that donates: the one who asked, or the signer of the Give it thanked. */
 export type DonationSide = "asking" | "giving";
 
-/** The least donation, in hundredths of a percent of the Hand's reward (Signals' `MIN_DONATION_BPS`). */
-export const MIN_DONATION_BPS = 100n;
-const BPS = 10_000n;
-
-/** The least a side of a Hand of this reward donates: 1 % of it, rounded up, and never zero. */
-export function leastDonation(reward: bigint): bigint {
-  const least = (reward * MIN_DONATION_BPS + BPS - 1n) / BPS;
-  return least > 0n ? least : 1n;
+/** What a side of a Hand of this reward donates, as Signals works it out: 1 % of it, rounded up to the token's smallest unit. Zero for no reward, which Signals refuses (`NoReward`). */
+export function donationOf(reward: bigint): bigint {
+  return (reward + 99n) / 100n;
 }
 
 /** The square root of the whole tokens in a sum of millionths, rounded down: the 👍 of `counted`, the 👎 of `downed`. */
@@ -77,9 +73,9 @@ export async function readDonation(
   return { asker: asker === zeroAddress ? undefined : asker, giveMinted, donation: doneeId === 0n ? undefined : { doneeId, reached } };
 }
 
-/** A donation of `amount` of the measure to a listed donee. Sent by the side that donates; `give` is the Give the raiser thanked. */
-export function donateCall(signals: Address, handId: bigint, give: Give, doneeId: bigint, amount: bigint): Call {
-  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "donate", args: [handId, give, doneeId, amount] }) };
+/** A donation to a listed donee: Signals takes 1 % of the reward (`donationOf`). Sent by the side that donates; `give` is the Give the raiser thanked. */
+export function donateCall(signals: Address, handId: bigint, give: Give, doneeId: bigint): Call {
+  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "donate", args: [handId, give, doneeId] }) };
 }
 
 /** Which step of a donation a call is. */
@@ -87,8 +83,8 @@ export type DonationStep = "mint" | "approve" | "donate";
 
 /**
  * The calls of one donation in order, each only when it is needed: the mint that records who asked
- * (`mintThankCall`, on a Hand with data while nobody is recorded), the approval of exactly the
- * amount when Signals may not move that much yet, then the donation.
+ * (`mintThankCall`, on a Hand with data while nobody is recorded), the approval of exactly 1 % of
+ * the reward when Signals may not move that much yet, then the donation.
  */
 export function donationCalls(input: {
   measure: Address;
@@ -96,14 +92,16 @@ export function donationCalls(input: {
   handId: bigint;
   give: Give;
   doneeId: bigint;
-  amount: bigint;
+  /** The Hand's reward. */
+  reward: bigint;
   /** What Signals may move of the donor's money now. */
   allowance: bigint;
   mint?: Call;
 }): { step: DonationStep; call: Call }[] {
+  const amount = donationOf(input.reward);
   return [
     ...(input.mint ? [{ step: "mint" as const, call: input.mint }] : []),
-    ...(input.allowance < input.amount ? [{ step: "approve" as const, call: approveCall(input.measure, input.signals, input.amount) }] : []),
-    { step: "donate" as const, call: donateCall(input.signals, input.handId, input.give, input.doneeId, input.amount) },
+    ...(input.allowance < amount ? [{ step: "approve" as const, call: approveCall(input.measure, input.signals, amount) }] : []),
+    { step: "donate" as const, call: donateCall(input.signals, input.handId, input.give, input.doneeId) },
   ];
 }

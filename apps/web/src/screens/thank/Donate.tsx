@@ -1,4 +1,4 @@
-import { COUNT_UNIT, donationCalls, donationCounts, leastDonation, mintGiveCall, mintThankCall, SIGNALS_ABI, type Call, type CoreHand, type DonationSide, type DonationStep, type Give, type SignalsList } from "@ahand/sdk";
+import { COUNT_UNIT, donationCalls, donationCounts, donationOf, mintGiveCall, mintThankCall, SIGNALS_ABI, type Call, type CoreHand, type DonationSide, type DonationStep, type Give, type SignalsList } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Hex } from "viem";
 
@@ -27,8 +27,8 @@ import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
  * says it was thanked (`HelperDonate`). Nothing is asked of a person who leaves it shut.
  *
  * Where the Hand has a reward in the token Signals counts in, the row is money to a fund (Signals
- * `donate`), with the marks that appear with it. The sum is always 1 % of the reward, the least
- * Signals takes: nothing is typed, and the button names it. A Hand with data is refused until its
+ * `donate`), with the marks that appear with it. The sum is always 1 % of the reward, which
+ * Signals works out itself: nothing is typed, and the button names it. A Hand with data is refused until its
  * list was shown, so the send is up to three calls, the mint, the approval of exactly the amount
  * and the donation: one batch where the wallet takes one, else one by one, and after a stop only
  * what is left. Once this side gave, which Signals takes once, the row is a line that says so.
@@ -128,7 +128,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   up.current = open && (up.current || !pays || (counted !== undefined && (!isDonor || money.data !== undefined)));
   const formed = up.current && !followed;
 
-  const amount = pays ? leastDonation(hand.reward) : 0n;
+  const amount = pays ? donationOf(hand.reward) : 0n;
   const short = balance !== undefined && balance < amount;
   const sum = (value: bigint) => exactMoney(value, decimals ?? 6, lang);
 
@@ -137,7 +137,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     const mint = who?.mint ? (side === "giving" ? mintGiveCall(signals, handId, give) : mintThankCall(signals, handId, give, list)) : undefined;
     if (!pays) return mint && { steps: [{ step: "mint", call: mint }], calls: [mint] };
     if (!fund || money.data?.allowance === undefined) return undefined;
-    const steps = donationCalls({ measure: hand.token, signals, handId, give, doneeId: fund.doneeId, amount, allowance: money.data.allowance, ...(mint ? { mint } : {}) });
+    const steps = donationCalls({ measure: hand.token, signals, handId, give, doneeId: fund.doneeId, reward: hand.reward, allowance: money.data.allowance, ...(mint ? { mint } : {}) });
     return { steps, calls: steps.map(({ call }) => call) };
     // Read anew on every block: only whether each step is still needed changes the calls.
   }, [signals, pays, side, fund?.doneeId, amount, money.data?.allowance === undefined, money.data?.allowance !== undefined && money.data.allowance < amount, who?.mint, handId, give, list, hand.token]);
