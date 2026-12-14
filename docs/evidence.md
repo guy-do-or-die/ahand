@@ -7,7 +7,8 @@ What shows each property of the system, and what that does not show. Every row n
 | Property | Shown by | What it does not show |
 |---|---|---|
 | Core is unchanged | `bun run check:core`, first and last in the gate | Unaudited ([limits](limits.md#12-unaudited)) |
-| Core's own rules hold | `bun run test:contracts`: unit, invariant, hostile-token and symbolic tests in `contracts/test` | A behaviour no test exercises |
+| Core's own rules hold | `bun run test:contracts`: unit, fuzz, invariant and hostile-token tests in `contracts/test` | A behaviour no test exercises |
+| Some of those rules hold for every value of their arguments at once | by hand, not in the gate, with [Halmos](https://github.com/a16z/halmos) installed, in `contracts`: `FOUNDRY_DYNAMIC_TEST_LINKING=false halmos --contract CoreSymbolic` and `--contract SignalsSymbolic`, the `check_` functions of `contracts/test/*.symbolic.t.sol`, which `bun run test:contracts` skips | What no `check_` function states |
 | The SDK agrees with Core | `bun run test:vectors`: Core rewrites `contracts/test/fixtures/sdk-vectors.json` and `sdk-gas.json`, and the gate fails on any difference. The SDK's tests read the same files | A Core behaviour no vector covers is covered only by the SDK's own tests against a local chain |
 | The worst gas of a thank is counted before it is sent | `packages/sdk/tests/gas.test.ts`, `live-core.test.ts` | Gas prices of networks other than Prague's rules |
 | The code at Core's address is this Core | `bun tools/ahand.ts core-check --rpc <rpc>` and the forge test `DeploymentRecordTest` ([deploy](deploy.md)) | That the deployer exists on a chain where nobody deployed Core |
