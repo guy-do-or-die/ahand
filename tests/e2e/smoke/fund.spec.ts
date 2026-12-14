@@ -311,6 +311,9 @@ test("left without giving, the thank is whole: the row waits on the raiser's pag
   await page.goto(`/my/raised/${handId}`);
   // The answer was pasted on this device, so this device can name the thanked one.
   await expect(row(page)).toHaveText(`Send money to ${THE}`, { timeout: 30_000 });
+  // It comes after its own reads, so it stands under every row that was there before it.
+  expect(await row(page).evaluate((button) => Array.from(document.querySelectorAll(".ah-rows .ah-row")).at(-1) === button)).toBe(true);
+  await keep(page, "18-raisers-page", "thank-fund-row");
   expect(await nonce()).toBe(sent);
   expect(await givenBy("donations", handId)).toBe(0n);
 });
