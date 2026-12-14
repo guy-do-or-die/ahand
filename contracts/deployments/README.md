@@ -11,7 +11,7 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 Base Sepolia records the Core this tree builds, after the audit's fixes: `initcodeHash` `0xd852…cbf4`,
 so `core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`, `script/check-deployment.sh` and
 `packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it, deployed with it
-(`DEPLOY_TIP=true`). `84532-signals.json` is AHandSignals over this Core, `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A`, built from this tree's source; it lists no donee, and the app's configuration does not name it. The earlier Core it replaced,
+(`DEPLOY_TIP=true`). `84532-signals.json` is AHandSignals over this Core, `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A`, built from the `commit` it records and not from this tree's source: its `donate`, `donateV3` and `donateV4` take an amount, so this tree's donation calls do not reach it, and `script/check-signals-deployment.sh` fails on it here. It lists no donee, and the app's configuration does not name it. The earlier Core it replaced,
 built before the audit's fixes, is the last entry of `84532-history.json` (`history.md`), with its
 record, and its Tip in that record.
 
