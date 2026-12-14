@@ -20,7 +20,7 @@ export interface Trouble {
   bad: number;
   good: number;
   rung: boolean;
-  /** The separate troubles going on and how far each has gone at most (`Found.marks`). */
+  /** The separate troubles going on and how far each had gone when it was last told, or less when it has shrunk since (`Found.marks`). */
   marks: Record<string, number>;
 }
 
@@ -88,8 +88,8 @@ export function decide(found: readonly Found[], before: Record<string, Trouble>,
         ring.push(each);
         trouble.rung = true;
       }
-      // One that is gone rings anew when it comes back; one that shrank, only past where it had been.
-      trouble.marks = Object.fromEntries(marks.map(([mark, far]) => [mark, Math.max(far, trouble.marks[mark] ?? 0)]));
+      // One that is gone rings anew when it comes back, and one that shrank when it grows again; a single step down may be a wavering.
+      trouble.marks = Object.fromEntries(marks.map(([mark, far]) => [mark, far === (trouble.marks[mark] ?? 0) - 1 ? far + 1 : far]));
       troubles[each.check] = trouble;
     }
   }

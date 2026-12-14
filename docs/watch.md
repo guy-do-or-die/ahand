@@ -55,7 +55,7 @@ The site gets five requests a look, seven when a build is new or a day has passe
 
 `.github/workflows/watch.yml` looks every quarter of an hour. GitHub may start it late.
 
-- A trouble rings once: the run fails, which GitHub mails to whoever last changed the schedule, and an issue `watch: <check>` opens, assigned to the repository's owner. Later looks pass while it goes on. A second payout that waits, or a second changed setting, rings again in the same issue. So does money that goes further wrong: when it passes the least amount in `marks.ts`, and each time it doubles.
+- A trouble rings once: the run fails, which GitHub mails to whoever last changed the schedule, and an issue `watch: <check>` opens, assigned to the repository's owner. Later looks pass while it goes on. A second payout that waits, or a second changed setting, rings again in the same issue. So does money that goes further wrong: when it passes the least amount in `marks.ts`, and each time it doubles. A loss that is mostly made good and then grows again rings again too.
 - The issue is closed, with a word, when the check holds again.
 - Every answer is asked for again before it counts as wrong. Money then rings at the first look, a service at the second in a row, one relay and `core-payees` after two hours.
 - When the memory is lost, an open issue says that its trouble was told. Money that is still wrong then rings once more in the same issue: how far it had gone is lost too.

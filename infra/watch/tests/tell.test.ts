@@ -49,9 +49,14 @@ describe("decide", () => {
     expect(looks([waiting({ a: 1 }), waiting({ a: 1 }), waiting({ a: 1, b: 1 }), waiting({ b: 1 }), waiting({ b: 1 }), waiting({ a: 1, b: 1 })]).map((each) => each.ring.length)).toEqual([1, 0, 1, 0, 0, 1]);
   });
 
-  test("the same trouble rings again each time it goes further than it ever had, and not when it comes back to where it was", () => {
+  test("the same trouble rings again each time it goes further, and not when it wavers by a step", () => {
     const short = (far: number) => [found("core-balance", false, { marks: { a: far } })];
-    expect(looks([0, 0, 1, 1, 4, 2, 4, 5].map(short)).map((each) => each.ring.length)).toEqual([1, 0, 1, 0, 1, 0, 0, 1]);
+    expect(looks([0, 0, 1, 1, 4, 3, 4, 3, 4, 5].map(short)).map((each) => each.ring.length)).toEqual([1, 0, 1, 0, 1, 0, 0, 0, 0, 1]);
+  });
+
+  test("a trouble mostly made good rings again when it grows again, though not past where it had been", () => {
+    const short = (far: number) => [found("core-balance", false, { marks: { a: far } })];
+    expect(looks([6, 0, 0, 3, 3, 4].map(short)).map((each) => each.ring.length)).toEqual([1, 0, 0, 1, 0, 1]);
   });
 
   test("what could not be looked at neither rings nor ends", () => {
