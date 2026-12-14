@@ -49,14 +49,20 @@ export function browserOf(userAgent: string): string {
  * What is left of an address once its key was cut out (cutKeys): with its scheme or without, a Hand's own
  * path with its words, an account or a hash, whole or short (0x71C7…976F), a word with "@" (e-mail, a handle) and an account's name in ".eth".
  */
-const ADDRESSES = /(?:\S*(?::\/\/|[?&]d=)|\bd=|[a-z0-9-]*(?:\.[a-z0-9-]+)+\/)[^\s#]*(?:#\[key removed\])?\S*|0x[0-9a-f]{8,}|0x[0-9a-f]{2,}\.{2,}[0-9a-f]{2,}|\S*@\S*|\S+\.eth\b/gi;
+const ADDRESSES = /(?:\S*(?::\/\/|[?&]d=)|\bd=|(?:[a-z0-9-]*(?:\.[a-z0-9-]+)+|\blocalhost)(?::\d+)?\/)[^\s#]*(?:#\[key removed\])?\S*|0x[0-9a-f]{8,}|0x[0-9a-f]{2,}\.{2,}[0-9a-f]{2,}|\S*@\S*|\S+\.eth\b/gi;
 
 /** A word between spaces: what cutKeys left is one word, and U+FEFF is inside one, for nobody sees it. */
 const WORD = /(?:\[key removed\]|[\S\uFEFF])+/g;
 
-/** A word with its addresses cut out, read as cutKeys reads one: in NFKC, where "…" is three dots, and without what nobody sees. A word with none stays as typed. */
+/** The marks an address is told by, "&", "/", ":", "=", "?" and "@", escaped once or again and again, as share addresses nest. */
+const ESCAPED_MARKS = /%(?:25)*(2[6f]|3[adf]|40)/gi;
+
+/**
+ * A word with its addresses cut out, read as cutKeys reads one: in NFKC, where "…" is three dots, without
+ * what nobody sees, and with escaped marks as plain ones. A word with no address stays as typed.
+ */
 function cutAddresses(word: string): string {
-  const seen = word.normalize("NFKC").replace(INVISIBLE, "");
+  const seen = word.normalize("NFKC").replace(INVISIBLE, "").replace(ESCAPED_MARKS, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
   const cut = seen.replace(ADDRESSES, "…");
   return cut === seen ? word : cut;
 }

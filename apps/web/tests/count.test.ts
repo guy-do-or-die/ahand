@@ -190,13 +190,19 @@ describe("an error", () => {
     expect(ownWords(`I opened https://site.example/12?d=Zm9v#${key} and it fell`)).toBe("I opened … and it fell");
     expect(words).toStartWith("I opened … and");
     expect(ownWords("write to ann@example.com or @ann, vitalik.eth, a.b.base.eth. d=Zm9v")).toBe("write to … or … …, …. …");
+    // A link as a share address carries it, escaped once or twice, with its key or without, and one with a port.
+    const link = "https://site.example/12?d=Zm9v";
+    const escaped = [link, `${link}#${key}`, "site.example/12"].map(encodeURIComponent);
+    for (const typedLink of [...escaped, ...escaped.map(encodeURIComponent), "site.example:443/12", `site.example:443/12#${key}`, "localhost:5173/12"]) {
+      expect(ownWords(`I opened ${typedLink} and it fell`)).toBe("I opened … and it fell");
+    }
     // An account as this app draws it, cut by hand, in full-width letters, or with a character nobody sees inside.
     const account = "0x62b211df8cee1b1b30e2bc0e265dd22238c78251";
     for (const drawn of [shortAddress(account), "0x62b211...c78251", account.replace("0x", "０ｘ"), ...["\u200b", "\u00ad", "\ufeff"].map((unseen) => `0x62b2${unseen}${account.slice(6)}`)]) {
       expect(ownWords(`my account is ${drawn}, it fell`)).toBe("my account is …, it fell");
     }
     // What is no link and names no account stays as it was typed, with the joiners its letters and signs need.
-    for (const plain of ["می\u200cخواهم 👩\u200d💻 ❤\ufe0f…", "0x1 of 2", "I pressed Thank.Then it fell", "упало.Потом ничего", "Node.js on example.com at 12:30", "id=7, a 50% tip"]) expect(ownWords(plain)).toBe(plain);
+    for (const plain of ["می\u200cخواهم 👩\u200d💻 ❤\ufe0f…", "0x1 of 2", "I pressed Thank.Then it fell", "упало.Потом ничего", "Node.js on example.com at 12:30", "id=7, a 50% tip", "50%2F50 at 12:30/13:00"]) expect(ownWords(plain)).toBe(plain);
     for (const own of [words, ownWords(" \n "), ownWords("x".repeat(2 * MAX_WORDS)), ownWords("🙌".repeat(2 * MAX_WORDS))]) {
       const text = detailsText({ error: "TypeError", places: ["assets/a-1.js:1:2"], build: MARK, browser: "Chrome 143", words: own });
       expect(readDetails(text)?.words).toBe(own);
