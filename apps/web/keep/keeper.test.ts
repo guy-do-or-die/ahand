@@ -175,7 +175,7 @@ describe("keeping a build", () => {
     }
   });
 
-  test("a try that did not end well waits, four times longer each time, and then stores only what is missing", async () => {
+  test("a try that did not end well waits, four times longer after each one that stored no new file, and then stores only what is missing", async () => {
     const { caches } = store();
     const one = site(BUILD_1, H1);
     let fail = true;
@@ -224,6 +224,41 @@ describe("keeping a build", () => {
     expect(tries.length).toBeLessThan(6);
   });
 
+  test("a file too large for a visit keeps no other back, and a try that stored a file makes no wait longer", async () => {
+    const { sets, caches } = store();
+    const files: Record<string, string> = { "index.html": "<p>one</p>", "assets/big.js": "b".repeat(3_000) };
+    for (let i = 0; i < 40; i++) files[`assets/app-${i}.js`] = String(i).padStart(100 + i, "x");
+    const one = site(files, H1);
+    const left = () => Object.keys(files).filter((path) => !sets.get(setName(H1))!.has(`/${path}`));
+    // The line carries so many characters in a visit, and is cut off there.
+    let line = 0;
+    const short: KeepDeps["fetch"] = async (input) => {
+      const body = await (await one.serve(input)).text();
+      if (input === "/build.json") return new Response(body);
+      const came = body.slice(0, line);
+      line -= came.length;
+      if (came === body) return new Response(body);
+      return new Response(new ReadableStream({ start: (to) => to.enqueue(new TextEncoder().encode(came)), pull: (to) => to.error(new TypeError("cut off")) }, { highWaterMark: 0 }));
+    };
+    let now = 1_000;
+    const visit = (carries: number) => ((line = carries), keepBuild(deps(caches, short, { now: () => now })));
+    const waits: number[] = [];
+    expect(await visit(2_500)).toBe("failed");
+    while (left().length > 1 && waits.length < 9) {
+      let minutes = 0;
+      for (let outcome = "later"; outcome === "later"; minutes++) {
+        now += RETRY_MS;
+        outcome = await visit(2_500);
+      }
+      waits.push(minutes);
+    }
+    expect(left()).toEqual(["assets/big.js"]);
+    // The second visit got no further in the pack and the third one spent itself on the large file. The others stored some.
+    expect(waits).toEqual([1, 4, 16, 16]);
+    now += 16 * RETRY_MS;
+    expect(await visit(4_000)).toBe("kept");
+  });
+
   test("a file that comes wrong or not at all by itself stops nothing: the next ones and the packs are asked for all the same", async () => {
     const { sets, caches } = store();
     const one = site({ ...BUILD_1, "exit.html": "exit".repeat(50), "assets/app-2.js": "two()".repeat(5) }, H1);
@@ -252,7 +287,7 @@ describe("keeping a build", () => {
     const bad = site(BUILD_1, H1);
     for (const path of [bad.rest.slice(1), "index.html"]) bad.files[path] = "<!doctype html>";
     let now = 1_000;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       expect(await keepBuild(deps(caches, bad.serve, { now: () => now, packs: bad.packs }))).toBe("mismatch");
       now += 7 * 24 * 3_600_000;
     }

@@ -22,14 +22,15 @@
  * set again: the store answers with it, and the later one is the set before.
  *
  * A try that does not end well is not repeated at once: it is noted before a pack is fetched, and
- * each one waits four times longer than the one before it, up to a week. A worker of another build
- * does not wait for that. A store that can't take the note can't take a build either, and then no
- * pack is fetched at all.
+ * each one that stores no new file makes the wait four times longer, up to a week. A worker of
+ * another build does not wait for that. A store that can't take the note can't take a build either,
+ * and then no pack is fetched at all.
  *
  * A pack that is cut off starts from its first byte the next time, so on a slow line short visits
  * would end at the same file for ever. A pack begins with its small files, and from the third try on
  * the largest missing files are asked for one by one before the packs: each of them stays, and few
- * are left after a pack that was cut off.
+ * are left after a pack that was cut off. Where a visit is too short for the largest one, the next
+ * tries begin with the smallest, and only files too large for such a visit wait for a longer one.
  *
  * What the worker sees: same-site GET requests, their paths and query strings. A link's fragment
  * never leaves the page, so it never reaches the worker. It stores build files alone, under their
@@ -61,10 +62,10 @@ export type KeepOutcome = "kept" | "already" | "later" | "stopped" | "saving-dat
 export const LIMIT_MS = 6_000;
 /** After the server failed to answer, how long files are taken from the store first. */
 export const GONE_MS = 30_000;
-/** How long after a first try that did not end well the next one may start. Each later wait is four times longer. */
+/** How long after a first try that did not end well the next one may start. Each later try that stores no new file makes it four times longer. */
 export const RETRY_MS = 60_000;
 const RETRY_MOST_MS = 7 * 24 * 3_600_000;
-/** After so many tries of one build, the next ones ask for files by themselves first, the largest ones, no more than `ALONE_MOST` in a try. */
+/** After so many tries of one build, the next ones ask for files by themselves first, no more than `ALONE_MOST` in a try. */
 export const ALONE_AFTER = 2;
 export const ALONE_MOST = 30;
 /** The store that holds the note of tries, apart from the sets. */
@@ -130,6 +131,10 @@ interface Tries {
   /** The packs of the worker that tried: what one build's tries came to says nothing of the next build. */
   packs: string;
   count: number;
+  /** How many tries after the first stored no new file: each made the wait longer. */
+  idle: number;
+  /** One that asked for the largest file first was among them: the next ones begin with the smallest. */
+  small: boolean;
   at: number;
 }
 
@@ -144,7 +149,7 @@ async function readTries({ caches, packs }: KeepDeps): Promise<Tries | undefined
 export const forgetTries = (caches: CacheStorage): Promise<boolean> => caches.delete(TRIES);
 
 /** Whether the last try that did not end well is too recent for another. */
-const tooSoon = (last: Tries | undefined, now: number): boolean => last !== undefined && now >= last.at && now < last.at + Math.min(RETRY_MS * 4 ** (last.count - 1), RETRY_MOST_MS);
+const tooSoon = (last: Tries | undefined, now: number): boolean => last !== undefined && now >= last.at && now < last.at + Math.min(RETRY_MS * 4 ** last.idle, RETRY_MOST_MS);
 
 const same = async (deps: KeepDeps, bytes: ArrayBuffer, file: KeptFile): Promise<boolean> => hexOf(await deps.digest(bytes)) === file.sha256;
 
@@ -189,11 +194,14 @@ function pieces(body: ReadableStream<Uint8Array>) {
   };
 }
 
+/** Stores the checked bytes of a file that was missing. */
+type Put = (file: KeptFile, bytes: ArrayBuffer) => Promise<void>;
+
 /**
  * Fetches a pack and stores the files of it that are `missing`, one by one as their bytes arrive, so
  * no more than one file is held in memory. A pack that carries none of them is let go after its index.
  */
-async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: ReadonlyMap<string, KeptFile>, missing: Set<string>): Promise<"done" | "mismatch" | "failed"> {
+async function unpack(deps: KeepDeps, put: Put, pack: KeptFile, known: ReadonlyMap<string, KeptFile>, missing: ReadonlySet<string>): Promise<"done" | "mismatch" | "failed"> {
   const live = await deps.fetch(`/${pack.path}`, { cache: "no-store" });
   if (!live.ok || !live.body) return "failed";
   const from = pieces(live.body);
@@ -214,8 +222,7 @@ async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: Readonl
       if (!body) return "failed";
       if (!missing.has(file.path)) continue;
       if (!(await same(deps, body.buffer, file))) return "mismatch";
-      await set.put(`/${file.path}`, keptEntry(deps, file, body.buffer));
-      missing.delete(file.path);
+      await put(file, body.buffer);
       left--;
     }
     return "done";
@@ -225,19 +232,17 @@ async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: Readonl
 }
 
 /**
- * Fetches the largest of the `missing` files, each by itself, and stores them. One that fails or is
- * not the record's is passed over: a host may change a page and still send the packs whole.
+ * Fetches files, each by itself, and stores them. One that fails or is not the record's is passed
+ * over: a host may change a page and still send the packs whole.
  */
-async function fetchAlone(deps: KeepDeps, set: Cache, known: ReadonlyMap<string, KeptFile>, missing: Set<string>): Promise<void> {
-  const files = [...missing].map((path) => known.get(path)!).sort((a, b) => b.bytes - a.bytes);
-  for (const file of files.slice(0, ALONE_MOST)) {
+async function fetchAlone(deps: KeepDeps, put: Put, files: readonly KeptFile[]): Promise<void> {
+  for (const file of files) {
     const body = await deps
       .fetch(`/${file.path}`, { cache: "no-cache" })
       .then((live) => (live.ok ? live.arrayBuffer() : undefined))
       .catch(() => undefined);
     if (!body || !(await same(deps, body, file))) continue;
-    await set.put(`/${file.path}`, keptEntry(deps, file, body));
-    missing.delete(file.path);
+    await put(file, body);
   }
 }
 
@@ -271,8 +276,12 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
       return "already";
     }
 
-    const note = await deps.caches.open(TRIES);
-    await note.put(TRIES_PATH, new Response(JSON.stringify({ packs: deps.packs, count: (last?.count ?? 0) + 1, at: deps.now() } satisfies Tries)));
+    const tries = await deps.caches.open(TRIES);
+    const alone = last !== undefined && last.count >= ALONE_AFTER;
+    const begun: Tries = { packs: deps.packs, count: (last?.count ?? 0) + 1, idle: last?.idle ?? 0, small: last?.small ?? false, at: deps.now() };
+    const note = (said: Tries) => tries.put(TRIES_PATH, new Response(JSON.stringify(said)));
+    // A visit may end at any moment, so a try counts as idle until its first file is stored.
+    await note(last ? { ...begun, idle: last.idle + 1, small: last.small || alone } : begun);
     const set = await deps.caches.open(name);
     // The page that stops keeping removes the sets it finds. One opened since is removed here.
     if (deps.stopped()) {
@@ -289,11 +298,21 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
       if (bytes) await set.put(`/${file.path}`, keptEntry(deps, file, bytes));
       else missing.add(file.path);
     }
+    let stored = false;
+    const put: Put = async (file, bytes) => {
+      await set.put(`/${file.path}`, keptEntry(deps, file, bytes));
+      missing.delete(file.path);
+      if (!stored) await note(begun);
+      stored = true;
+    };
     const known = new Map(record.files.map((file) => [file.path, file]));
-    if (last && last.count >= ALONE_AFTER) await fetchAlone(deps, set, known, missing);
+    if (alone) {
+      const files = [...missing].map((path) => known.get(path)!).sort((a, b) => (last.small ? a.bytes - b.bytes : b.bytes - a.bytes));
+      await fetchAlone(deps, put, files.slice(0, ALONE_MOST));
+    }
     for (const pack of record.packs) {
       if (missing.size === 0) break;
-      const outcome = await unpack(deps, set, pack, known, missing);
+      const outcome = await unpack(deps, put, pack, known, missing);
       if (outcome !== "done") return outcome;
     }
     if (missing.size > 0) return "mismatch";
