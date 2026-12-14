@@ -19,6 +19,7 @@ case $1 in
     units=$whole$fraction units=${units#"${units%%[!0]*}"}
     echo "${units:-0}" ;;
   format-units) echo "$2" ;;
+  to-check-sum-address) [[ $2 == 0xaBcDef* ]] && echo 0xABCDEF1111111111111111111111111111111111 || echo "$2" ;; # one address has a slip in it
   send)
     if [[ -n ${SEND_REVERTS:-} ]]; then
       echo "Error: server returned an error response: execution reverted, data: \"$SEND_REVERTS\"" >&2

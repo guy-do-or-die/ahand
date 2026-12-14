@@ -10,7 +10,8 @@
 #             read and fund approves first. A delivery refused because all of it left after the
 #             kit read the sum says so; a part that left in between is not named as the cause of a
 #             refusal, since Core then takes all that is left, and a token's refusal then is asked
-#             of what Core moves, all that waits now.
+#             of what Core moves, all that waits now. A withdraw to the token's own contract, to
+#             Core, to the zero address or to a mistyped address sends nothing.
 # P. pin      Core deploys here to the same address as on every chain; ahand.sh refuses any other
 #             CORE, and AHAND_UNPINNED_CORE=1 lets it through with a warning.
 # 1. refund   a Hand is extended, funded, refused a refund while it runs, then refunded by a
@@ -18,9 +19,10 @@
 # 2. pending  a refund to a blocked payee (BlacklistToken: a token that refuses chosen addresses)
 #             waits in Core, and the refund says so and how to withdraw it; a withdraw to the
 #             payee itself is refused in one plain line naming the ways out (estimated, and mined
-#             with --gas-limit); a stranger may not send it elsewhere, whole or a part; the payee
-#             withdraws a part, then the rest, to another address; a second one is delivered by a
-#             stranger to the payee once unblocked, a part, then the rest.
+#             with --gas-limit); a stranger may not send it elsewhere, whole or a part, nor the
+#             payee to Tip or to the token; the payee withdraws a part, then the rest, to another
+#             address; a second one is delivered by a stranger to the payee once unblocked, a part,
+#             then the rest.
 # 3. thank    a Give signed with cast (EIP-712 typed data) is thanked from calldata in a file; a
 #             stranger's thank is refused; the giver is paid.
 #
@@ -125,6 +127,14 @@ grep -q "^cast call --from 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 $T transfe
   fail "the token was not asked about what Core moves after a part left: $(grep 'transfer(' "$standin/12.log")"
 grep -q "the token refused to send to this payee (it says: BLACKLISTED)" <<<"$said" || fail "the token's reason is not told: $said"
 pass "a token's refusal after a part left is asked of all that waits now, the sum Core moves"
+for wrong in "$T:the token's own contract" "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7:Core itself" "0x0000000000000000000000000000000000000000:the zero address" "0xaBcDef1111111111111111111111111111111111:slip"; do
+  if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 CAST_LOG="$standin/13.log" PENDING=5 \
+    bash "$kit" withdraw $T $P "${wrong%%:*}" -- --from $P 2>&1); then
+    fail "a withdraw to ${wrong#*:} was sent: $said"
+  fi
+  grep -q "${wrong#*:}" <<<"$said" || fail "a withdraw to ${wrong#*:} is refused without saying so: $said"
+done
+expect_eq "$(sends "$standin/13.log")" "" "a withdraw to the token, to Core, to the zero address or to a mistyped address sends nothing"
 if standin_kit "$standin/6.log" PENDING=0 -- withdraw $T $P -- --from $F; then fail "a pending 0 was withdrawn"; fi
 expect_eq "$(sends "$standin/6.log")" "" "a pending 0 sends nothing"
 standin_kit "$standin/7.log" ALLOWANCE=115792089237316195423570985008687907853269984665640564039457584007913129639935 -- fund 7 1 -- --ledger ||
@@ -187,6 +197,7 @@ for script in script/check-deployment.sh exit/selftest.sh; do
 done
 
 export CORE=$(jq -r .core "$out")
+TIP=$(jq -r .tip "$out")
 USD=$(jq -r '.tokens[] | select(.kind == "usd") | .address' "$out")
 BL=$(jq -r '.tokens[] | select(.kind == "blacklist") | .address' "$out")
 echo "Core $CORE, mUSD $USD, blacklist mUSD $BL"
@@ -280,6 +291,9 @@ plain "the same, mined with --gas-limit and replayed" kit withdraw "$BL" "$B" --
 expect_eq "$(pending "$BL" "$B")" 3000000 "the refused withdraws left pending() as it was"
 refused "a stranger sending it elsewhere" "NotPayee" kit withdraw "$BL" "$B" "$S" -- --private-key $KEY3
 refused "a stranger sending a part elsewhere" "NotPayee" kit withdraw "$BL" "$B" "$S" 1 -- --private-key $KEY3
+refused "the payee sending it to Tip" "one of aHand's contracts" kit withdraw "$BL" "$B" "$TIP" -- --private-key $KEY2
+refused "the payee sending it to the token" "the token's own contract" kit withdraw "$BL" "$B" "$BL" -- --private-key $KEY2
+expect_eq "$(pending "$BL" "$B")" 3000000 "the refused destinations left pending() as it was"
 s_before=$(balance "$BL" "$S")
 kit withdraw "$BL" "$B" "$S" 1 -- --private-key $KEY2 >/dev/null
 expect_eq "$(pending "$BL" "$B")" 2000000 "pending() is 2 mUSD after the payee took 1"

@@ -42,7 +42,10 @@ deterministic deployer and addresses follow the usual CREATE2 rule (zkSync-style
 `AHAND_UNPINNED_CORE=1` lets it through with a loud warning, for a Core you deployed yourself. Before
 a send, the script also checks that code is there (the address says nothing about a chain where Core
 was never deployed) and answers with Core's EIP-712 domain (`aHand`, `core`), and that the Hand is in
-a state where the call can pass, judged by the latest block's time, never your computer's.
+a state where the call can pass, judged by the latest block's time, never your computer's. A withdraw
+goes nowhere the money could not leave: not to the zero address, the token's own contract, Core, or a
+contract whose `core()` is this Core, as Tip's and Signals' are; nor to an address whose capital letters
+do not add up.
 
 If Core still refuses, the script names Core's error in plain words. When a withdraw fails because the
 token itself will not send to the destination (a blocked address, say), it asks the token, says so in one
@@ -126,7 +129,8 @@ First read `pending(token, payee)`: the amount waiting, in smallest units. Then:
 | `to (address)` | where to send it: the payee itself (anyone may send this), or another address (only the payee's own account may) |
 | `amount (uint256)` | how much, in smallest units: all of `pending`, or a part (to the payee anyone may send either) |
 
-Never the zero address, never zero. A part leaves the rest waiting. An amount above what waits when
+Never the zero address, never zero. Never Core, Tip, Signals or the token's own contract as `to`: Core
+would pay them, and the money would stay there for good. A part leaves the rest waiting. An amount above what waits when
 the call runs takes all that waits, so a part that left after you read `pending`, whoever sent it, never
 makes the call fail; a payout that lands after the read only adds to what waits on. The `Withdrawn`
 event says how much was taken.

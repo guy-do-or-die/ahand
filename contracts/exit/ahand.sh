@@ -12,7 +12,8 @@
 #                                         send all of it, or only <amount> in whole tokens, e.g. 12.5, to <payee>
 #                                         (anyone may) or to <to> (only the payee may): a token that will not
 #                                         move all of it at once lets it leave in parts; when less waits by the
-#                                         time the send runs, Core takes all that is left
+#                                         time the send runs, Core takes all that is left. Never to
+#                                         the zero address, aHand's own contracts or the token's own
 #   extend   <handId> <expiry>            move the expiry later: unix seconds, or +30d, +12h, +90m from the latest block (raiser only)
 #   fund     <handId> <amount>            add <amount> in whole tokens, e.g. 12.5 (raiser only); approves exactly that
 #                                         first unless --from names the sender and its allowance already covers it
@@ -53,7 +54,7 @@ PENDING_EVENT="Pending(uint256,address,address,uint256)"
 THANK_SIG="thank(uint256,((address,address,uint16,uint16,bytes32),bytes)[],((address,address,uint16,bytes32,bytes32),bytes,bytes),bytes32)"
 
 die() { echo "ahand: $*" >&2; exit 1; }
-usage() { sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # ---- arguments: the command's own, then everything after -- for cast send ----
 ARGS=()
@@ -389,12 +390,29 @@ cmd_pending() {
   echo "pending for $payee: $(amount "$token" "$raw")"
 }
 
+# Where a withdraw may not send: a mistyped address, the zero address, and a contract the money could
+# not leave: the token's own, Core, and any that answers core() with this Core, as Tip and Signals do.
+destination_check() { # destination_check <to> <token>
+  local to=$1 token=$2 hex=${1#0x} code core
+  if [[ $hex != "$(lower <<<"$hex")" && $hex != "$(tr '[:lower:]' '[:upper:]' <<<"$hex")" && $("$CAST" to-check-sum-address "$to") != "$to" ]]; then
+    die "there is a slip in $to: its capital letters do not add up. Copy it again"
+  fi
+  [[ ! $to =~ ^0x0+$ ]] || die "that is the zero address: money sent there is lost"
+  [[ $(lower <<<"$to") != $(lower <<<"$token") ]] || die "$to is the token's own contract: money sent there would stay there for good"
+  [[ $(lower <<<"$to") != $(lower <<<"$CORE") ]] || die "$to is Core itself: money sent there would stay there for good"
+  code=$(c code "$to") || die "the RPC did not answer"
+  [[ $code != "0x" ]] || return 0
+  core=$(c call "$to" "core()(address)" 2>/dev/null) || return 0
+  [[ $(lower <<<"$core") != $(lower <<<"$CORE") ]] || die "$to is one of aHand's contracts (its core() is this Core): money sent there would stay there for good"
+}
+
 cmd_withdraw() {
   [[ ${#ARGS[@]} -ge 2 && ${#ARGS[@]} -le 4 ]] || die "usage: withdraw <token> <payee> [to] [amount in whole tokens] -- <cast send options>"
   local token=${ARGS[0]} payee=${ARGS[1]} to=${ARGS[2]:-${ARGS[1]}} human=${ARGS[3]:-} waiting raw dec
   is_address "$token" && is_address "$payee" && is_address "$to" || die "token, payee and to are addresses"
   [[ -z $human || $human =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "amount is a number like 12.5"
   core_check
+  destination_check "$to" "$token"
   waiting=$(call "pending(address,address)(uint256)" "$token" "$payee" | first)
   is_uint "$waiting" || die "could not read what is waiting for $payee in $token"
   [[ ! $waiting =~ ^0+$ ]] || die "nothing is waiting for $payee in $token"
