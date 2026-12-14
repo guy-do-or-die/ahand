@@ -39,7 +39,7 @@ One event is the body of one `POST /api/count` to the site the page came from:
 
 - A build whose configuration does not say `"count": true`. The code is then not in it. A stand counts only when asked to (`up --count`, for the guard), and its numbers are answered by the test.
 - `ahand.html` and `exit.html`, whatever the configuration.
-- A browser that asks not to be tracked: Global Privacy Control or Do Not Track.
+- A browser that asks not to be tracked: Global Privacy Control or Do Not Track. The screen that stopped does not offer to send its details there either.
 - After the server answered that it did not count, until the page is loaded again.
 
 An event goes when the page is idle, one at a time, or all that wait as the page is put away. The app never waits for one and never says anything of it. One that fails is lost. Where numbers leave, the person's sheet says so in one line under "This device".

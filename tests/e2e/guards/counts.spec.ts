@@ -49,7 +49,7 @@ for (const [name, ask] of [
   ["Global Privacy Control", () => Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { configurable: true, get: () => true })],
   ["Do Not Track", () => Object.defineProperty(Navigator.prototype, "doNotTrack", { configurable: true, get: () => "1" })],
 ] as const) {
-  test(`with ${name} nothing is sent, and the line about it is not shown`, async ({ page, context }) => {
+  test(`with ${name} nothing is sent, the line about it is not shown, and the screen that stopped offers no details`, async ({ page, context }) => {
     const counts = await serveCounts(context, build);
     await page.addInitScript(ask);
     await page.goto("/raise");
@@ -61,6 +61,11 @@ for (const [name, ask] of [
     await page.getByTestId("shell-person-open").click();
     await expect(page.getByTestId("shell-person")).toBeVisible();
     await expect(page.getByTestId("shell-person-counts")).toHaveCount(0);
+    await broken(page);
+    await expect(page.getByTestId("shell-crash-retry")).toBeVisible();
+    await expect(page.getByTestId("shell-crash-details")).toHaveCount(0);
+    await page.waitForTimeout(A_WHILE);
+    expect(counts.sent).toEqual([]);
   });
 }
 

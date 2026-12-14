@@ -10,7 +10,8 @@ import { QuietButton } from "../ui";
  * "Send the details", on the screen that stopped (docs/count.md). The first press shows the very
  * text that would leave: the error's class, its places in this build, the build, the browser's name
  * and major version, then the person's own words as they type them, with every link cut out. Only
- * the second press sends it, word for word. Nothing is drawn in a build that counts nothing.
+ * the second press sends it, word for word. Nothing is drawn in a build that
+ * counts nothing, nor for a browser that asks not to be tracked.
  */
 export function CrashDetails({ error }: { error: unknown }) {
   const [words, setWords] = useState("");

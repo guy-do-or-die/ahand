@@ -167,9 +167,9 @@ export function startCounting(): void {
   });
 }
 
-/** The text of a crash a person may send by hand; undefined where this build counts nothing. */
+/** The text of a crash a person may send by hand; undefined where no numbers leave either. */
 export function detailsOf(error: unknown, words: string): string | undefined {
-  if (BUILD === undefined) return undefined;
+  if (BUILD === undefined || !counting()) return undefined;
   return detailsText({ error: classOf(error), places: placesOf(error, window.location.origin), build: BUILD, browser: browserOf(navigator.userAgent), words: ownWords(words) });
 }
 
