@@ -31,6 +31,7 @@ import {
   SIGNALS_ABI,
   askingSideOf,
   authorTypedData,
+  mintGiveCall,
   mintThankCall,
   namesAuthor,
   raiserDownTakes,
@@ -182,6 +183,7 @@ describe("the signed reply and the calls", () => {
     const list = signalsListOf(statements);
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintThankCall(SIGNALS, 7n, give, list).data })).toEqual({ functionName: "mintThank", args: [7n, give, list.names, list.values] });
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintThankCall(SIGNALS, 7n, give).data })).toEqual({ functionName: "mintThank", args: [7n, give, [], []] });
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintGiveCall(SIGNALS, 7n, give).data })).toEqual({ functionName: "mintGive", args: [7n, give] });
   });
 
   it("sign an author's consent to the Hand itself, by Core's Hand type, as Signals' AUTHOR_TYPEHASH has it", () => {
@@ -430,6 +432,18 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
       .then(() => undefined, (error: unknown) => decodeSignalsError(error));
     expect(refused).toBe("AuthorNamed");
 
+    // The giver's 🙌 waits for nobody: no list and no author, once, and the mint of the thank after it adds no second.
+    const given = async () => (await readAccountSignals(chain.client, signals, thankedGiver.address)).give;
+    const before = await given();
+    const own = mintGiveCall(signals, id, give);
+    await send(thankedGiver, own);
+    expect(await given()).toBe(before + 1n);
+    expect(await readDonation(chain.client, signals, id, "giving")).toEqual({ asker: undefined, giveMinted: true, donation: undefined });
+    const again = await chain.client
+      .call({ account: thankedGiver.address, to: own.to, data: own.data })
+      .then(() => undefined, (error: unknown) => decodeSignalsError(error));
+    expect(again).toBe("AlreadyMinted");
+
     // The author signs once; the giver brings the consent and pays the gas.
     const consent = await author.signTypedData(authorTypedData({ chainId: foundry.id, signals }, second));
     await send(giver, {
@@ -438,6 +452,7 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
     });
     expect(await readAsker(chain.client, signals, id)).toBe(author.address);
     expect(askingSideOf(second, author.address)).toBe(author.address);
+    expect(await given()).toBe(before + 1n);
   });
 });
 

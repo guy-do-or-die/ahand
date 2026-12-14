@@ -1,4 +1,4 @@
-import { CORE_ABI, readAsker, SIGNAL, SIGNALS_ABI, TIP_ABI, readLogWindows } from "@ahand/sdk";
+import { CORE_ABI, SIGNAL, SIGNALS_ABI, TIP_ABI, readLogWindows } from "@ahand/sdk";
 import { erc20Abi, getAbiItem, isAddress, isAddressEqual, zeroAddress, type AbiEvent, type Address, type Hex, type Log, type PublicClient } from "viem";
 
 import type { Probe } from "../chain/finality";
@@ -164,14 +164,16 @@ export function tippedProbe(tip: Address, handId: bigint): Probe {
 }
 
 /**
- * The mint of this Hand's thank in Signals that this account sent (`mintThank`): its 🙏 made from
+ * This Hand's 🙏 (`mintThank`) or 🙌 (`mintGive`) in Signals, minted by this account: made from
  * nothing with the account as operator. The log does not name the Hand, so a match is one at whose
- * block Signals has somebody recorded as having asked through it. A read that fails fails the probe.
+ * block Signals has this Hand's own minted: somebody recorded as having asked through it, or its 🙌
+ * given. A read that fails fails the probe.
  */
-export function mintedProbe(signals: Address, handId: bigint): Probe {
+export function mintedProbe(signals: Address, handId: bigint, mark: "thank" | "give" = "thank"): Probe {
   return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "TransferSingle" }) as AbiEvent, (from) => ({ operator: from, from: zeroAddress }), async (log, _logs, client) => {
-    if (argsOf(log).id !== SIGNAL.thank) return false;
-    return (await readAsker(client, signals, handId, log.blockNumber)) !== undefined;
+    if (argsOf(log).id !== SIGNAL[mark]) return false;
+    const [asker, giveMinted] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId], blockNumber: log.blockNumber });
+    return mark === "thank" ? asker !== zeroAddress : giveMinted;
   });
 }
 

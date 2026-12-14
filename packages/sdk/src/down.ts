@@ -471,9 +471,9 @@ export function namesAuthor(list: SignalsList): boolean {
   return list.names.some((name) => name.toLowerCase() === AUTHOR_NAME.toLowerCase());
 }
 
-/** The account Signals records as having asked through Hand `handId` (`minted(handId).asker`); undefined while nobody is. Now, or at the end of a block. */
-export async function readAsker(client: PublicClient, signals: Address, handId: bigint, blockNumber?: bigint): Promise<Address | undefined> {
-  const [asker] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId], ...(blockNumber === undefined ? {} : { blockNumber }) });
+/** The account Signals records as having asked through Hand `handId` (`minted(handId).asker`); undefined while nobody is. */
+export async function readAsker(client: PublicClient, signals: Address, handId: bigint): Promise<Address | undefined> {
+  const [asker] = await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "minted", args: [handId] });
   return asker === zeroAddress ? undefined : asker;
 }
 
@@ -499,6 +499,15 @@ export function mintThankCall(signals: Address, handId: bigint, give: Give, list
     to: signals,
     data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintThank", args: [handId, give, list.names, list.values] }),
   };
+}
+
+/**
+ * Mints a thanked Hand's 🙌 for the signer of `give`, the Give the raiser thanked (`mintGive`): once,
+ * and no more needed after `mintThankCall`, which mints it too. It takes no list and records nobody
+ * as having asked. Anyone may send it.
+ */
+export function mintGiveCall(signals: Address, handId: bigint, give: Give): Call {
+  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintGive", args: [handId, give] }) };
 }
 
 /**

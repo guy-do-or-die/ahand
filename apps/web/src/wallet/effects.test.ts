@@ -95,8 +95,8 @@ describe("the probes of a donation's steps", () => {
   const SIGNALS: Address = "0x5160000000000000000000000000000000000001";
   const OTHER: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65";
   const TX = (n: number): Hex => `0x${n.toString(16).padStart(64, "0")}`;
-  /** A node with these logs, whose Signals records somebody as having asked from `askedAt` on. */
-  const withLogs = (logs: { blockNumber: bigint; transactionHash: Hex; args: Record<string, unknown> }[], askedAt = 0n) => {
+  /** A node with these logs, whose Signals records somebody as having asked from `askedAt` on, and the 🙌 as minted from `givenAt` on. */
+  const withLogs = (logs: { blockNumber: bigint; transactionHash: Hex; args: Record<string, unknown> }[], askedAt = 0n, givenAt = 0n) => {
     const asked: { args?: Record<string, unknown> }[] = [];
     const client = {
       getBlockNumber: async () => TIP,
@@ -106,7 +106,7 @@ describe("the probes of a donation's steps", () => {
       },
       readContract: async ({ functionName, args, blockNumber }: { functionName: string; args: unknown[]; blockNumber: bigint }) => {
         expect([functionName, args]).toEqual(["minted", [7n]]);
-        return [blockNumber >= askedAt ? FROM : zeroAddress, true];
+        return [blockNumber >= askedAt ? FROM : zeroAddress, blockNumber >= givenAt];
       },
     } as unknown as PublicClient;
     return { client, asked };
@@ -130,5 +130,14 @@ describe("the probes of a donation's steps", () => {
     // Another hand's thank minted by the same account meanwhile: nobody is recorded on this one.
     expect(await mintedProbe(SIGNALS, 7n)(withLogs([thank], SENT_AT + 9n).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
     expect(await mintedProbe(SIGNALS, 7n)(withLogs([give]).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
+  });
+
+  test("a helper's own 🙌 is this hand's only when Signals has it minted here at its block, whoever is recorded as having asked", async () => {
+    const give = { blockNumber: SENT_AT + 3n, transactionHash: TX(3), args: { id: SIGNAL.give } };
+    const thank = { blockNumber: SENT_AT + 3n, transactionHash: TX(4), args: { id: SIGNAL.thank } };
+    const never = TIP + 1n;
+    expect(await mintedProbe(SIGNALS, 7n, "give")(withLogs([thank, give], never, SENT_AT + 3n).client, { fromBlock: SENT_AT, from: FROM })).toBe(TX(3));
+    expect(await mintedProbe(SIGNALS, 7n, "give")(withLogs([give], 0n, SENT_AT + 9n).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
+    expect(await mintedProbe(SIGNALS, 7n, "give")(withLogs([thank]).client, { fromBlock: SENT_AT, from: FROM })).toBeUndefined();
   });
 });
