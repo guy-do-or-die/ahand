@@ -66,7 +66,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.notFound.body": "Этот адрес на сайте никуда не ведёт. Присланная вам ссылка открывается с главной страницы.",
   "common.notFound.home": "На главную",
   "common.crash.title": "Этот экран остановился",
-  "common.crash.body": "Что-то сломалось, пока он рисовался. Ничего не отправлено.",
+  "common.crash.body": "Что-то сломалось, пока он рисовался.",
   "common.crash.retry": "Попробовать ещё раз",
   "common.crash.details": "Отправить подробности",
   "common.crash.details.words": "Своими словами, если хотите",

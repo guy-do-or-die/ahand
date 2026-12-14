@@ -99,7 +99,9 @@ async function broken(page: Page): Promise<void> {
   );
   await page.goto("/");
   await page.getByTestId("shell-footer-without-us").click();
-  await expect(page.getByTestId("shell-crash")).toBeVisible();
+  // The error is being counted while this stands, so the screen may not say that nothing was sent.
+  await expect(page.getByTestId("shell-crash")).toContainText("Something broke while drawing it.");
+  await expect(page.getByTestId("shell-crash")).not.toContainText("Nothing was sent");
 }
 
 test("a crash is counted by its class and place; its details leave only after the person has read them and pressed again", async ({ page, context }) => {

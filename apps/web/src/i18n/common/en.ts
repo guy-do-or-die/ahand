@@ -78,7 +78,7 @@ const en = {
   "common.notFound.body": "This address leads nowhere on this site. A link you were sent opens from the start page.",
   "common.notFound.home": "To the start",
   "common.crash.title": "This screen stopped",
-  "common.crash.body": "Something broke while drawing it. Nothing was sent.",
+  "common.crash.body": "Something broke while drawing it.",
   "common.crash.retry": "Try again",
   "common.crash.details": "Send the details",
   "common.crash.details.words": "In your own words, if you like",
