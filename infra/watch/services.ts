@@ -3,10 +3,10 @@
  * chain's RPCs, the relays, the bundler and the paymaster of gas in USDC, and Privy. The site gets
  * one pass of a few requests, each asked at most twice: its host takes frequent asking for an attack.
  */
-import { usdcGasOf, usdcOf } from "@ahand/abi";
+import { aHandCoreAbi, usdcGasOf, usdcOf } from "@ahand/abi";
 import { newBlobAuthor, newChatKey, sealBlob, storeBlobs } from "@ahand/deliver";
-import { CIRCLE_PAYMASTER_ABI, readCirclePrice } from "@ahand/sdk";
-import { isAddressEqual, numberToHex, type PublicClient } from "viem";
+import { CIRCLE_PAYMASTER_ABI, findBlockAt, readCirclePrice } from "@ahand/sdk";
+import { getAbiItem, isAddressEqual, type Address, type PublicClient } from "viem";
 
 import { inlineScriptHashes } from "../../apps/web/deploy.ts";
 import type { AppConfig } from "../../apps/web/src/config/schema.ts";
@@ -15,6 +15,7 @@ import { HEAD_AGE } from "./marks.ts";
 
 const sha256 = (bytes: ArrayBuffer | Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
 const host = (url: string) => new URL(url).host;
+const RAISED = getAbiItem({ abi: aHandCoreAbi, name: "Raised" });
 
 /* ------------------------------------------------------------------ site */
 
@@ -132,7 +133,29 @@ export async function lookAtSite(
 
 /* ----------------------------------------------------------------- chain */
 
-/** Each RPC of the app's configuration: the right chain, a fresh head, and logs over the window the app asks for. */
+/** How many of Core's newest Hands a window of logs is held to. */
+const LATEST_HANDS = 10;
+/** Nodes drop old blocks, so a Hand raised longer ago than this holds no node to its logs. */
+const LOGS_KEPT_FOR = 14 * 86_400;
+
+/** The window that ends with the raise of Core's newest Hand, and every Hand raised in it, by Core's own state; none when there is no recent Hand. */
+async function newestRaises(client: PublicClient, core: Address, now: number, window: number): Promise<{ toBlock: bigint; ids: number[] } | undefined> {
+  const of = { address: core, abi: aHandCoreAbi } as const;
+  const count = Number(await client.readContract({ ...of, functionName: "handsCount" }));
+  const openedAt = async (id: number) => (await client.readContract({ ...of, functionName: "hands", args: [BigInt(id)] }))[2];
+  if (count === 0) return undefined;
+  const last = await openedAt(count);
+  if (last < now - LOGS_KEPT_FOR) return undefined;
+  const { timestamp, number } = await client.getBlock({ blockTag: "latest" });
+  const toBlock = last >= Number(timestamp) ? number : (await findBlockAt(client, last + 1)) - 1n;
+  const from = toBlock >= BigInt(window) ? Number((await client.getBlock({ blockNumber: toBlock - BigInt(window) + 1n })).timestamp) : 0;
+  const ids = [count];
+  // Those raised in the very second the window begins may be outside it.
+  for (let id = count - 1; id > 0 && ids.length < LATEST_HANDS && (await openedAt(id)) > from; id--) ids.push(id);
+  return { toBlock, ids };
+}
+
+/** Each RPC of the app's configuration: the right chain, a fresh head, and over the window the app asks for every raise Core's state names. */
 export function lookAtRpcs(config: AppConfig, clients: readonly { url: string; client: PublicClient }[], options: { now: number; patience?: Patience }): Promise<Found[]> {
   const window = config.chain.logWindow ?? 2_000;
   return Promise.all(
@@ -147,10 +170,14 @@ export function lookAtRpcs(config: AppConfig, clients: readonly { url: string; c
           const head = await client.getBlock({ blockTag: "latest" });
           const age = options.now - Number(head.timestamp);
           need(age <= HEAD_AGE, `its newest block is ${age} s old`);
-          const from = head.number >= BigInt(window) ? head.number - BigInt(window) + 1n : 0n;
-          const logs = await client.request({ method: "eth_getLogs", params: [{ address: config.cores.canonical!, fromBlock: numberToHex(from), toBlock: numberToHex(head.number) }] });
-          need(Array.isArray(logs), "it gives no logs");
-          return `block ${head.number}, logs over ${window} blocks`;
+          const core = config.cores.canonical!;
+          const raises = await newestRaises(client, core, options.now, window);
+          const toBlock = raises?.toBlock ?? head.number;
+          const fromBlock = toBlock >= BigInt(window) ? toBlock - BigInt(window) + 1n : 0n;
+          const logs = await client.getLogs({ address: core, event: RAISED, fromBlock, toBlock, strict: true });
+          const missing = raises?.ids.filter((id) => !logs.some((log) => Number(log.args.handId) === id)) ?? [];
+          need(missing.length === 0, `it leaves out ${missing.length} of ${raises?.ids.length} raises in ${window} blocks of logs`);
+          return `block ${head.number}, logs over ${window} blocks${raises ? ` with Hand ${raises.ids[0]}'s raise` : ", and no recent Hand to hold them to"}`;
         },
         options.patience,
       ),

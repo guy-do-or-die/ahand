@@ -14,7 +14,7 @@ import { startRelay } from "../../relay/relay.ts";
 import type { Found } from "../found.ts";
 import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite } from "../services.ts";
 import { clientOf } from "../settings.ts";
-import { HASTY } from "./town.ts";
+import { HASTY, nodeWith, startTown } from "./town.ts";
 
 const NOW = 1_800_000_000;
 const COMMIT = "a".repeat(40);
@@ -172,6 +172,7 @@ describe("the app's RPCs", () => {
     eth_chainId: () => "0x14a34",
     eth_getBlockByNumber: () => ({ number: "0x1000", timestamp: `0x${(NOW - 5).toString(16)}`, transactions: [] }),
     eth_getLogs: () => [],
+    eth_call: () => `0x${"0".repeat(64)}`,
   };
   const look = (change: Partial<typeof right> = {}) => {
     const answers = { ...right, ...change };
@@ -224,6 +225,28 @@ describe("the app's RPCs", () => {
       expect(found).toMatchObject({ check: expect.stringMatching(/^rpc:127\.0\.0\.1/), holds: false, detail: expect.stringContaining(says) });
     });
   }
+
+  test("one that leaves out the raises Core's state names, all of them or some, does not hold", async () => {
+    const town = await startTown();
+    ends.push(() => town.stop());
+    const raise = () => town.world.raise({ mode: "unlisted", title: "Who can tune a piano?", reward: 0n });
+    const logsOf = async (change: (logs: unknown[]) => unknown[]) => {
+      const node = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getLogs" ? change(result as unknown[]) : result));
+      ends.push(() => node.stop());
+      const settings = town.settings([node.url]);
+      return (await lookAtRpcs(settings.config, settings.nodes, { now: (await town.world.now()).timestamp, patience: HASTY }))[0];
+    };
+    expect(await logsOf((logs) => logs)).toMatchObject({ holds: true, detail: expect.stringContaining("no recent Hand") });
+    for (let i = 0; i < 4; i++) await raise();
+    expect(await logsOf((logs) => logs)).toMatchObject({ holds: true, detail: expect.stringContaining("Hand 4's raise") });
+    expect(await logsOf(() => [])).toMatchObject({ holds: false, detail: "it leaves out 4 of 4 raises in 2000 blocks of logs" });
+    expect(await logsOf((logs) => logs.filter((_, i) => i % 2))).toMatchObject({ holds: false, detail: expect.stringContaining("leaves out 2 of 4") });
+    // Logs of long ago may be gone everywhere.
+    await town.world.jumpTo((await town.world.now()).timestamp + 15 * 86_400);
+    expect(await logsOf(() => [])).toMatchObject({ holds: true });
+    await raise();
+    expect(await logsOf(() => [])).toMatchObject({ holds: false });
+  }, 30_000);
 
   test("one that is gone", async () => {
     const url = "http://127.0.0.1:1";
