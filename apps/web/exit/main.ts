@@ -55,6 +55,8 @@ interface TokenFacts {
 interface TxState {
   /** The fields the send was made from (`standing`): under other ones it is not shown. */
   from: string;
+  /** Where the money goes by the call itself, when a field names it: said with the result, whatever the field says by then. */
+  to?: Address;
   phase: "checking" | "sent" | "mined" | "error";
   hash?: Hex;
   block?: bigint;
@@ -293,6 +295,12 @@ async function readHandById({ client, core }: Net, id: bigint): Promise<HandRead
   return { id, coreHand, stateAt, giveHash, token: await tokenFacts(client, coreHand.token) };
 }
 
+/** The network for a read made from the fields as they were (`from`); none when they changed while it was read: the read is then dropped. */
+async function netFor(read: Read, from: string): Promise<Net | undefined> {
+  if (!current("net")) await readChain();
+  return standing(read) === from ? needNet() : undefined;
+}
+
 async function readHandAction(): Promise<void> {
   takeFields();
   const from = standing("hand");
@@ -301,8 +309,9 @@ async function readHandAction(): Promise<void> {
   forget("refund");
   try {
     if (!/^[0-9]+$/.test(text)) throw new Error(T("state.missing"));
-    if (!current("net")) await readChain();
-    keep("hand", from, { value: await readHandById(needNet(), BigInt(text)) });
+    const net = await netFor("hand", from);
+    if (!net) return;
+    keep("hand", from, { value: await readHandById(net, BigInt(text)) });
     await tick();
   } catch (error) {
     keep("hand", from, { error: sentenceOf(error) });
@@ -319,8 +328,9 @@ async function readWaiting(): Promise<void> {
   forget("withdraw");
   try {
     if (!token || !payee) throw new Error(T("wait.bad"));
-    if (!current("net")) await readChain();
-    const { client, core } = needNet();
+    const net = await netFor("pending", from);
+    if (!net) return;
+    const { client, core } = net;
     const amount = await readPending(client, core, token, payee);
     keep("pending", from, { value: { token: await tokenFacts(client, token), payee, amount } });
   } catch (error) {
@@ -341,8 +351,8 @@ async function openGive(): Promise<void> {
   forget("thank");
   render();
   try {
-    if (!current("net")) await readChain();
-    const net = needNet();
+    const net = await netFor("thank", from);
+    if (!net) return;
     const core = net.core;
     // The site's chain is left out of an address it wrote, as the canonical Core is (packages/sdk address.ts).
     const options = { canonicalCore: config.cores.canonical ? getAddress(config.cores.canonical) : null, siteChain: config.chain.id };
@@ -430,6 +440,8 @@ interface Action {
   read: Read;
   net: Net;
   call: Call;
+  /** The destination, where a field names it. */
+  to?: Address;
   label: string;
   gesture?: string;
   fn: string;
@@ -464,7 +476,7 @@ async function send(shown: Action): Promise<void> {
   const { call, net, gasLimit } = shown;
   const same = stands(shown);
   const from = standing(shown.read);
-  const tx: TxState = { from, phase: "checking" };
+  const tx: TxState = { from, ...(shown.to ? { to: shown.to } : {}), phase: "checking" };
   S.tx[shown.key] = tx;
   try {
     if (!same) throw new Changed();
@@ -550,8 +562,9 @@ function lockup(): HTMLElement {
 /** How an action's send stands: asked, sent, in a block, or why it did not go. */
 function txLines(key: ActionKey, read: Read, doneWords: string): Child[] {
   const tx = txOf(key, read);
-  if (tx?.phase === "checking") return [h("p", { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": "checking" }, T("tx.checking"))];
-  if (tx?.phase === "sent") return [h("p", { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": "sent" }, T("tx.sent", { hash: tx.hash! }))];
+  const where = tx?.to ? [h("br"), `${T("way.to")} ${tx.to}`] : null;
+  if (tx?.phase === "checking") return [h("p", { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": "checking" }, T("tx.checking"), where)];
+  if (tx?.phase === "sent") return [h("p", { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": "sent" }, T("tx.sent", { hash: tx.hash! }), where)];
   if (tx?.phase === "error") return [errorBox(tx.message, `exit-${key}-error`)];
   if (tx?.phase !== "mined") return [];
   return [
@@ -559,6 +572,7 @@ function txLines(key: ActionKey, read: Read, doneWords: string): Child[] {
       "p",
       { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": tx.ok ? "mined" : "reverted" },
       T("tx.sent", { hash: tx.hash! }),
+      where,
       h("br"),
       T("tx.mined", { block: String(tx.block), status: T(tx.ok ? "tx.ok" : "tx.reverted") }),
     ),
@@ -831,6 +845,7 @@ function withdrawAction(): Action | undefined {
     net,
     // All that waits, as read: anyone may deliver that to the payee.
     call: withdrawCall(net.core, pending.token.address, pending.payee, to, pending.amount),
+    to,
     label: T("wait.send"),
     fn: "withdraw",
     fields: [

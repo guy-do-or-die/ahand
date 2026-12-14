@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
-import { zeroHash, type Address, type Hex } from "viem";
+import { encodeFunctionData, parseAbi, zeroHash, type Address, type Hex } from "viem";
 
 import { account } from "../lib/accounts";
 import { rpcCall, injectWallet } from "../lib/exit-page/provider";
@@ -244,6 +244,80 @@ test("a destination typed after the sum was read is the one the money goes to, a
   expect(await balanceOf(chain, token, second)).toBe(before.second + amount);
   // Another waiting sum for the next test.
   run.fixtures.blocked = seed<Run>(standSlot(), ["blocked"]).fixtures.blocked!;
+});
+
+test("a destination typed while the wallet's window is open: the result names the one the money went to", async ({ page }) => {
+  const { token, payee, amount } = await openWaiting(page);
+  const [first, second] = [account(2).address, account(3).address];
+  const before = { first: await balanceOf(chain, token, first), second: await balanceOf(chain, token, second) };
+  // The wallet's window stays open until the test answers it.
+  await page.evaluate(() => {
+    const wallet = (window as unknown as { ethereum: { request(args: { method: string }): Promise<unknown> } }).ethereum;
+    const ask = wallet.request.bind(wallet);
+    wallet.request = async (args) => {
+      if (args.method === "eth_sendTransaction") await new Promise<void>((resolve) => Object.assign(window, { answerWallet: resolve }));
+      return ask(args);
+    };
+  });
+  const to = page.getByTestId("exit-wait-to");
+  await to.fill(first);
+  await page.getByTestId("exit-withdraw-send").click();
+  await page.waitForFunction(() => "answerWallet" in window);
+  await to.fill(second);
+  await page.evaluate(() => (window as unknown as { answerWallet(): void }).answerWallet());
+
+  const line = page.getByTestId("exit-withdraw-tx");
+  await expect(page.getByTestId("exit-withdraw-done")).toBeVisible({ timeout: 30_000 });
+  await expect(line).toContainText(`to ${first}`);
+  await expect(line).not.toContainText(second);
+  expect(await balanceOf(chain, token, first)).toBe(before.first + amount);
+  expect(await balanceOf(chain, token, second)).toBe(before.second);
+  expect(await pending(chain, stand.core, token, payee)).toBe(0n);
+  // Another waiting sum for the next test.
+  run.fixtures.blocked = seed<Run>(standSlot(), ["blocked"]).fixtures.blocked!;
+});
+
+test("a read begun with one network's address is not answered by another's, though the address is put back", async ({ page }) => {
+  const { token, payee, amount } = await openWaiting(page);
+  // Two more addresses of the stand's chain. The first is slow to say which chain it is, once; by the second, 7 waits.
+  const [slow, other] = ["http://slow.test/", "http://other.test/"];
+  const held: { chain: (() => void)[]; pending: (() => void)[] } = { chain: [], pending: [] };
+  const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
+  const asksPending = encodeFunctionData({ abi: parseAbi(["function pending(address,address) view returns (uint256)"]), functionName: "pending", args: [token, payee] });
+  for (const url of [slow, other]) {
+    await page.route(`${url}**`, async (route) => {
+      if (route.request().method() !== "POST") return route.fulfill({ status: 204, headers });
+      const asked = route.request().postDataJSON() as { id: number; method: string; params?: unknown[] };
+      if (url === slow && asked.method === "eth_chainId" && held.chain.length === 0) await new Promise<void>((resolve) => held.chain.push(resolve));
+      let result = await rpcCall(stand.rpc, asked.method, asked.params);
+      if (url === other && JSON.stringify(asked).includes(asksPending)) {
+        await new Promise<void>((resolve) => held.pending.push(resolve));
+        result = `0x${"7".padStart(64, "0")}`;
+      }
+      await route.fulfill({ headers, body: JSON.stringify({ jsonrpc: "2.0", id: asked.id, result }) });
+    });
+  }
+  const rpcField = page.getByTestId("exit-rpc");
+  await page.getByTestId("exit-hand-number").fill(run.fixtures.give!.handId);
+  await rpcField.fill(slow);
+  await page.getByTestId("exit-wait-read").click();
+  await expect.poll(() => held.chain.length).toBe(1);
+  await rpcField.fill(other);
+  await page.getByTestId("exit-hand-read").click();
+  await expect(page.getByTestId("exit-hand-field")).toHaveCount(10);
+  // The first address answers while the second stands in the field, which is then put back.
+  held.chain[0]!();
+  await page.waitForTimeout(1_000);
+  await rpcField.fill(slow);
+  for (const go of held.pending) go();
+  await page.waitForTimeout(500);
+  await page.getByTestId("exit-hand-read").click();
+  await expect(page.getByTestId("exit-hand-field")).toHaveCount(10);
+  await expect(page.getByTestId("exit-wait-amount")).toHaveCount(0);
+  await expect(page.getByTestId("exit-withdraw-send")).toHaveCount(0);
+
+  await page.getByTestId("exit-wait-read").click();
+  await expect(page.getByTestId("exit-wait-amount")).toHaveAttribute("data-value", String(amount));
 });
 
 test("withdraw: the blocked payee's pending amount is delivered once the token unblocks it", async ({ page }) => {
