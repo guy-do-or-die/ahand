@@ -89,8 +89,11 @@ function parse(text: string): unknown {
   }
 }
 
-/** Every set in the store: whole ones first, newest first, then unfinished ones. */
-async function keptSets(caches: CacheStorage): Promise<KeptSet[]> {
+/**
+ * Every set in the store: whole ones first, newest first, then unfinished ones. A whole one dated
+ * later than now counts as the oldest: the device's clock ran ahead once, or a script wrote the date.
+ */
+async function keptSets(caches: CacheStorage, now: number): Promise<KeptSet[]> {
   const sets: KeptSet[] = [];
   for (const name of (await caches.keys()).filter(isSet)) {
     const cache = await caches.open(name);
@@ -98,17 +101,23 @@ async function keptSets(caches: CacheStorage): Promise<KeptSet[]> {
     const mark = entry ? readMark(await entry.json().catch(() => undefined)) : undefined;
     sets.push({ name, cache, mark: mark && setName(mark.hash) === name ? mark : undefined });
   }
-  return sets.sort((a, b) => (b.mark?.at ?? -1) - (a.mark?.at ?? -1));
+  const rank = ({ mark }: KeptSet) => (!mark ? 0 : mark.at > now ? 1 : 2);
+  return sets.sort((a, b) => rank(b) - rank(a) || (b.mark?.at ?? 0) - (a.mark?.at ?? 0));
 }
 
 /** The newest whole set's own account of itself; undefined when nothing whole is kept. */
-export async function newestKept(caches: CacheStorage): Promise<KeptMark | undefined> {
-  return (await keptSets(caches))[0]?.mark;
+export async function newestKept(caches: CacheStorage, now = Date.now()): Promise<KeptMark | undefined> {
+  return (await keptSets(caches, now))[0]?.mark;
 }
 
-/** The kept answer for a path: a page address gets index.html of the newest whole set; a file comes from any set that has it. */
-export async function fromKept(caches: CacheStorage, pathname: string, page: boolean): Promise<Response | undefined> {
-  const sets = await keptSets(caches);
+/**
+ * The kept answer for a path: a page address gets index.html of the newest whole set; a file comes
+ * from any set that has it. The set of the build whose packs are `packs`, the worker's own, goes
+ * before the others whatever their dates say.
+ */
+export async function fromKept(caches: CacheStorage, pathname: string, page: boolean, now = Date.now(), packs?: string): Promise<Response | undefined> {
+  const own = (set: KeptSet) => Number(set.mark !== undefined && set.mark.packs === packs);
+  const sets = (await keptSets(caches, now)).sort((a, b) => own(b) - own(a));
   if (page && isPagePath(pathname)) {
     const newest = sets[0];
     return newest?.mark ? newest.cache.match("/index.html", LOOK) : undefined;
@@ -251,7 +260,7 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
   if (deps.stopped()) return "stopped";
   if (deps.savingData()) return "saving-data";
   try {
-    const before = await keptSets(deps.caches);
+    const before = await keptSets(deps.caches, deps.now());
     const newest = before[0]?.mark;
     if (newest?.packs === deps.packs) return "already";
     const last = await readTries(deps);
@@ -347,7 +356,7 @@ const stands = (answer: Response): boolean => answer.ok || answer.type === "opaq
  */
 export async function answer(deps: KeepDeps, request: Request, options: { page: boolean; limitMs?: number }): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const kept = () => fromKept(deps.caches, pathname, options.page).catch(() => undefined);
+  const kept = () => fromKept(deps.caches, pathname, options.page, deps.now(), deps.packs).catch(() => undefined);
 
   // A page always asks the server first. A file named by its content never does when it is kept, and
   // the others skip the wait while the server is taken as gone.

@@ -364,6 +364,31 @@ describe("keeping a build", () => {
     expect(sets.get(setName(H3))!.get("/assets/font.woff2")!.headers.get("content-security-policy")).toBe(SITE.app["content-security-policy"]);
   });
 
+  test("a set dated later than now is the oldest: the build kept after it answers, asks for nothing, and the next one drops it", async () => {
+    const { sets, caches } = store();
+    const LATER = 1_000_000;
+    // The clock ran ahead at the first keep, or a script wrote the date beside a file it changed.
+    await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => LATER }));
+    sets.get(setName(H1))!.set("/assets/font.woff2", new Response("changed", { headers: sets.get(setName(H1))!.get("/assets/font.woff2")!.headers }));
+    const two = site(BUILD_2, H2);
+    const with2 = deps(caches, two.serve, { now: () => 2_000, packs: two.packs });
+    expect(await keepBuild(with2)).toBe("kept");
+    two.asked.length = 0;
+    expect(await keepBuild(with2)).toBe("already");
+    expect(two.asked).toEqual([]);
+    expect((await newestKept(caches, 2_000))!.hash).toBe(H2);
+    expect(await (await answer(with2, get("/assets/font.woff2"), { page: false })).text()).toBe(FONT);
+    // Once that date has come, the worker's own build still goes first.
+    const then = deps(caches, two.serve, { now: () => LATER + 1, packs: two.packs });
+    expect(await (await answer(then, get("/assets/font.woff2"), { page: false })).text()).toBe(FONT);
+    two.down();
+    expect(await (await answer(then, get("/thank"), { page: true })).text()).toBe("<p>two</p>");
+
+    const H3 = "3".repeat(64);
+    await keepBuild(deps(caches, site({ ...BUILD_2, "index.html": "<p>three</p>" }, H3).serve, { now: () => 3_000 }));
+    expect([...sets.keys()].sort()).toEqual([setName(H2), setName(H3)]);
+  });
+
   test("a third build drops the oldest set", async () => {
     const { sets, caches } = store();
     await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 1_000 }));
