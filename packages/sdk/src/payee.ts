@@ -29,6 +29,7 @@ export interface PayeeContext {
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
+/** Judges an address as a payee of a Hand, before anyone signs it into a Shake or a Give. */
 export function payeeProblem(payee: Address, ctx: PayeeContext): PayeeProblem {
   const at = payee.toLowerCase();
   if (at === ZERO) return "zero";

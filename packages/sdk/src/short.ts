@@ -20,8 +20,11 @@ import { LinkError, fromBase64Url, fromText, toDigits, toText } from "./link.js"
  * and `(author, K)` (for the full address blob) via SHA-256 with "aHand.short/2 " labels.
  */
 
+/** The first byte of a short link, which no version 1 link starts with. */
 export const SHORT_KIND = 0x21;
+/** The bytes of a short link's random key. */
 export const SHORT_KEY_BYTES = 16;
+/** The bytes of the public key that signed what a short link points to. */
 export const SHORT_AUTHOR_BYTES = 32;
 /** Characters of the open key (32-byte x-only Nostr author pubkey) in a path: 32 bytes in base64url. */
 export const OPEN_KEY_CHARS = 43;
@@ -67,6 +70,7 @@ export function fullBlobReader(author: Uint8Array, key: Uint8Array): { author: H
   return { author: bytesToHex(author), rcpt: scalar("full-rcpt", concat([author, key])) };
 }
 
+/** What `toShortAddress` writes a short address from. */
 export interface ShortParts {
   /** Scheme, host and, if the site has one, a path of its own, without a slash at the end. */
   site: string;
@@ -131,6 +135,7 @@ function fromBase64(text: string): Uint8Array {
   return bytes;
 }
 
+/** What `seenShort` reads out of a short address. */
 export interface SeenShort {
   author: Uint8Array;
   key: Uint8Array;

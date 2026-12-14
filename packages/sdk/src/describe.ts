@@ -38,6 +38,7 @@ import type { Hand } from "./types.js";
  *   const address = toAddress({ site, link, shape: d.shape, publicPart: d.publicPart }, options);
  */
 
+/** The names of the statements in a Hand's description. */
 export const STATEMENT = {
   title: "title",
   content: "content",
@@ -72,6 +73,7 @@ const base64UrlLength = (n: number) => Math.ceil((n * 4) / 3);
 /** How much of a description stands before `#`: all of it, the title, or nothing. */
 export type DescribeMode = "public" | "unlisted" | "hidden";
 
+/** What `describeHand` takes: the raiser's words and who may see them. */
 export interface Description {
   mode: DescribeMode;
   title: string;
@@ -84,6 +86,7 @@ export interface Description {
   salt?: Hex;
 }
 
+/** What `describeHand` returns: the hash for Core and the two parts for the link. */
 export interface Described {
   /** What the raiser gives Core at `raise`. */
   dataHash: Hex;
@@ -174,6 +177,7 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
   throw new Error(`no such mode: ${String((d as { mode: unknown }).mode)}`);
 }
 
+/** What `readDescription` returns: the raiser's words, as far as they arrived. */
 export interface ReadDescription {
   /**
    * `none`: the Hand has no description (dataHash 0). `attached`: every word its lists name

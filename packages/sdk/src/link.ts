@@ -93,6 +93,7 @@ import { CURVE_ORDER, Refusal, checkRoute, isKeySignature, signedBy, type Refusa
  * not open.
  */
 
+/** The version of the format, in a link's first byte: a reader refuses any other (`unsupported`). */
 export const LINK_VERSION = 1;
 /**
  * The most bytes a reader takes by default, in a link and in the attachments that travel outside
@@ -127,6 +128,7 @@ const SHAKE_MIN_BYTES = 65;
 /** The least an attachment takes: its kind and its length. */
 const ATTACHED_MIN_BYTES = 2;
 
+/** Why a link or an address was refused; `docs/links.md` says what each means for the person holding it. */
 export type LinkErrorCode =
   | "malformed" // not a link at all: cut short, a wrong alphabet, bytes left over
   | "unsupported" // another version, a reserved bit of the Give, an unknown attachment
@@ -139,6 +141,10 @@ export type LinkErrorCode =
   | "invalid" // Core would refuse it
   | "unmatched-data"; // an attachment that no hash in the link stands for
 
+/**
+ * A link or an address that does not open, or that could not be written: `code` says why, and nothing
+ * of it was opened. Where Core itself would refuse what the link holds, `refusal` names Core's error.
+ */
 export class LinkError extends Error {
   /**
    * Where Core itself would refuse what the link holds or what was given to write: Core's error,
@@ -507,6 +513,7 @@ export function openPublicPart(publicPart: Uint8Array, hand: Hand, options: Pick
 
 /* ------------------------------------------------------------------- wire */
 
+/** What an application tells the readers and writers of links: every field has a default, and most callers give none. */
 export interface LinkOptions {
   /**
    * The Core that links name by leaving its address out. Left out, it is `CANONICAL_CORE`, the
@@ -716,6 +723,7 @@ export interface LinkSegment {
   position?: number;
 }
 
+/** Where the parts of a link lie (`linkLayout`): offsets and lengths, never the secret's bytes. */
 export interface LinkLayout {
   total: number;
   kind: LinkHead["kind"];

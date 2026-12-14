@@ -57,6 +57,7 @@ export function fundCalls(core: Address, token: Address, handId: bigint, amount:
   return { action: "fund", calls: [...approveIfShort(token, core, amount, options.allowance), fundCall(core, handId, amount)] };
 }
 
+/** Moves a Hand's expiry later, as one action. */
 export function extendCalls(core: Address, handId: bigint, expiry: number): ActionCalls {
   return { action: "extend", calls: [extendCall(core, handId, expiry)] };
 }
@@ -73,10 +74,12 @@ export function thankCalls(
   return { action: "thank", calls: options.setup ? [setupCall(options.setup), thank] : [thank] };
 }
 
+/** Returns an expired Hand's reward to its raiser, as one action. */
 export function refundCalls(core: Address, handId: bigint): ActionCalls {
   return { action: "refund", calls: [refundCall(core, handId)] };
 }
 
+/** Sends waiting money on, as one action (`withdrawCall`). */
 export function withdrawCalls(core: Address, token: Address, payee: Address, to: Address, amount: bigint): ActionCalls {
   return { action: "withdraw", calls: [withdrawCall(core, token, payee, to, amount)] };
 }
@@ -92,6 +95,7 @@ export const CIRCLE_PAYMASTER_ABI = parseAbi([
 
 /** The paymaster's gas limits, as Circle's guide gives them: its validation (the permit and the prefund) and its `postOp`. */
 export const CIRCLE_VERIFICATION_GAS = 200_000n;
+/** The gas of the paymaster's `postOp`, as Circle's guide gives it. */
 export const CIRCLE_POST_OP_GAS = 35_000n;
 
 /**

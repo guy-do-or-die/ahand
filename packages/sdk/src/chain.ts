@@ -84,6 +84,7 @@ export interface ReceiptRow {
   log: HandLog;
 }
 
+/** What a closed Hand paid and to whom (`receiptOf`). */
 export interface Receipt {
   handId: bigint;
   rows: ReceiptRow[];
@@ -192,6 +193,7 @@ export async function readHand(
   return { coreHand, hand, stateAt: (now: number) => stateOf(coreHand, thanked, now) };
 }
 
+/** Reads `thanks(id)`: the hash of the thanked Give and what the raiser stated with the thank; zero hashes while nothing was thanked. */
 export async function readThank(client: PublicClient, core: Address, handId: bigint): Promise<{ giveHash: Hex; dataHash: Hex }> {
   const [giveHash, dataHash] = await client.readContract({
     address: core,
@@ -202,10 +204,12 @@ export async function readThank(client: PublicClient, core: Address, handId: big
   return { giveHash, dataHash };
 }
 
+/** Reads `pending(token, payee)`: the money that waits in Core for `payee` until someone withdraws it. */
 export function readPending(client: PublicClient, core: Address, token: Address, payee: Address): Promise<bigint> {
   return client.readContract({ address: core, abi: CORE_ABI, functionName: "pending", args: [token, payee] });
 }
 
+/** Reads what Core fixes for every Hand: the longest time an expiry may lie ahead, in seconds, and the name and version of its signing domain. */
 export async function readLimits(
   client: PublicClient,
   core: Address,

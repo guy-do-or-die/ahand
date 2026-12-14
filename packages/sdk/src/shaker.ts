@@ -78,19 +78,25 @@ import { isKeySignature, signedBy, type AskSignerCode } from "./verify.js";
  * as long as its account makes it, so it travels as an attachment and the list holds its hash.
  */
 
+/** The version of the domain a shaker's proof is signed under: Core's own is `core`. */
 export const SHAKER_DOMAIN_VERSION = "shaker/1";
 
 /** The names of the proof's statements on a Shake's list. No other statement's name starts this way. */
 export const SHAKER = "shaker";
+/** The proof's signature, first half. */
 export const SHAKER_R = "shaker.r";
+/** Its second half with the recovery bit (ERC-2098). */
 export const SHAKER_VS = "shaker.vs";
+/** The hash of a signature of any other form, which travels as an attached text. */
 export const SHAKER_SIG = "shaker.sig";
 
 const OWN_NAMES: readonly string[] = [SHAKER, SHAKER_R, SHAKER_VS, SHAKER_SIG];
 
+/** The type a shaker's account signs, with the `Hand` type it names. */
 export const SHAKEN_BY_TYPE_STRING =
   "ShakenBy(Hand hand,address account,address lastKey,address nextKey,address payee,uint16 claimBps,uint16 nextClaimBps,bytes32 dataHash)" +
   HAND_TYPE_STRING;
+/** keccak256 of `SHAKEN_BY_TYPE_STRING`. */
 export const SHAKEN_BY_TYPEHASH: Hex = keccak256(stringToBytes(SHAKEN_BY_TYPE_STRING));
 
 /** The same type as a wallet takes it for `signTypedData`. */

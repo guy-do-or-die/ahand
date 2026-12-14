@@ -22,6 +22,7 @@ export interface PriceSnapshot {
   source: string;
 }
 
+/** What an action costs on Base and on Ethereum, in ether and in dollars, as text. */
 export interface Cost {
   base: { eth: string; usd: string };
   ethereum: { eth: string; usd: string };
@@ -50,6 +51,7 @@ function priced(wei: bigint, ethUsd: number): { eth: string; usd: string } {
   return { eth: formatEther(wei), usd: usdText((Number(wei) / 1e18) * ethUsd) };
 }
 
+/** What `gas` costs at a snapshot's prices; `l1Fee` is the part Base charges for the bytes (`l1FeeOf`), if known. */
 export function costOf(gas: bigint, prices: PriceSnapshot, l1Fee?: bigint): Cost {
   if (gas < 0n) throw new Error("gas is a number from 0 up");
   if (l1Fee !== undefined && l1Fee < 0n) throw new Error("an L1 fee is a number from 0 up");

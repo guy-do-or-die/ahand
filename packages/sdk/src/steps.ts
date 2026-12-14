@@ -50,6 +50,7 @@ export interface Step {
   check: RefusalName;
 }
 
+/** A step and how it went: `runSteps` stops judging at the first that fails. */
 export interface StepResult extends Step {
   status: "pass" | "fail" | "not-reached";
 }

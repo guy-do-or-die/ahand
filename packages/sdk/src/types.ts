@@ -5,6 +5,7 @@ export const BPS = 10_000;
 
 /** The signing domain Core reports from `eip712Domain()`. */
 export const EIP712_DOMAIN_NAME = "aHand";
+/** The version in that domain. */
 export const EIP712_DOMAIN_VERSION = "core";
 
 /**
@@ -63,9 +64,11 @@ export interface SignedGive {
 /** The type strings, byte for byte as in AHandCore.sol. */
 export const HAND_TYPE_STRING =
   "Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)";
+/** `Shake` with the `Hand` type it names, as Core hashes it. */
 export const SHAKE_TYPE_STRING =
   "Shake(Hand hand,address nextKey,address payee,uint16 claimBps,uint16 nextClaimBps,bytes32 dataHash)" +
   HAND_TYPE_STRING;
+/** `Give` with the `Hand` type it names, as Core hashes it. */
 export const GIVE_TYPE_STRING =
   "Give(Hand hand,address signer,address payee,uint16 claimBps,bytes32 routeHash,bytes32 dataHash)" +
   HAND_TYPE_STRING;
@@ -81,6 +84,7 @@ const HAND_FIELDS = [
   { name: "dataHash", type: "bytes32" },
 ] as const;
 
+/** `Shake` and `Hand` as `signTypedData` takes them. */
 export const SHAKE_TYPES = {
   Shake: [
     { name: "hand", type: "Hand" },
@@ -93,6 +97,7 @@ export const SHAKE_TYPES = {
   Hand: HAND_FIELDS,
 } as const;
 
+/** `Give` and `Hand` as `signTypedData` takes them. */
 export const GIVE_TYPES = {
   Give: [
     { name: "hand", type: "Hand" },
@@ -105,6 +110,7 @@ export const GIVE_TYPES = {
   Hand: HAND_FIELDS,
 } as const;
 
+/** The four fields of a signing domain; `domain` makes Core's. */
 export interface Eip712Domain {
   name: string;
   version: string;

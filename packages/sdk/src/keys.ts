@@ -43,10 +43,13 @@ import { toCoreSignature } from "./sign.js";
  * (`keyFileLine`). Either way the same secret is the same master on every device.
  */
 
+/** The signing domain of the keys message: not Core's, so its signature is never a Shake or a Give. */
 export const KEYS_DOMAIN_NAME = "aHand keys";
+/** The version in that domain. */
 export const KEYS_DOMAIN_VERSION = "1";
 /** The message's own words are the warning the wallet shows. */
 export const KEYS_PURPOSE = "Rebuilds my aHand links and opens replies to me. I sign this only on a site I trust.";
+/** The keys message as `signTypedData` takes it. */
 export const KEYS_TYPES = {
   Keys: [
     { name: "purpose", type: "string" },
@@ -67,6 +70,7 @@ const PASSKEY_USER = "aHand.passkey.user/1";
 export const KEY_FILE_TAG = "aHand-key/1";
 /** How many bytes an account's own secret is: a PRF output's size, and a random secret's. */
 export const OWN_SECRET_BYTES = 32;
+/** How many bytes a book's id is (`newBook`). */
 export const BOOK_BYTES = 8;
 /** How far `matchRoot` looks by default: Hand numbers 0 to 1 000 of one book. */
 export const MATCH_ROOT_MAX_N = 1_000;

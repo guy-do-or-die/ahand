@@ -15,14 +15,18 @@ import {
  * (contracts/test/fixtures/sdk-vectors.json, written by contracts/test/SdkVectors.t.sol).
  */
 
+/** keccak256 of `HAND_TYPE_STRING`. */
 export const HAND_TYPEHASH: Hex = keccak256(stringToBytes(HAND_TYPE_STRING));
+/** keccak256 of `SHAKE_TYPE_STRING`. */
 export const SHAKE_TYPEHASH: Hex = keccak256(stringToBytes(SHAKE_TYPE_STRING));
+/** keccak256 of `GIVE_TYPE_STRING`. */
 export const GIVE_TYPEHASH: Hex = keccak256(stringToBytes(GIVE_TYPE_STRING));
 
 const DOMAIN_TYPEHASH: Hex = keccak256(
   stringToBytes("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
 );
 
+/** The EIP-712 hash of a signing domain. */
 export function domainSeparator(domain: Eip712Domain): Hex {
   return keccak256(
     encodeAbiParameters(
@@ -71,6 +75,7 @@ export function handHash(hand: Hand): Hex {
   );
 }
 
+/** The EIP-712 struct hash of a Shake on this Hand. */
 export function shakeHash(hand: Hand, shake: Shake): Hex {
   return keccak256(
     encodeAbiParameters(

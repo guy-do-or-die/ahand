@@ -56,6 +56,7 @@ export const THANK_GAS_PRAGUE: ThankGasRules = { base: 103_822, shake: 12_197, p
 export const TX_GAS_LIMIT = 16_777_216;
 /** The largest transaction ordinary nodes accept, and the bytes of a signed transaction around its calldata. */
 export const TX_BYTES_LIMIT = 131_072;
+/** The bytes of a signed transaction around its calldata, counted high. */
 export const TX_ENVELOPE_BYTES = 256;
 
 const TX_BASE_GAS = 21_000;
@@ -104,6 +105,7 @@ function worstExecution(hand: Hand, rules: ThankGasRules, shakes: number, payout
   return rules.base + rules.shake * shakes + payoutGas(hand, rules) * payouts + (stating ? rules.stating : 0);
 }
 
+/** What changes the worst gas of a thank beside its route and its Give. */
 export interface ThankGasOptions {
   /** What the raiser states with the thank; zero or left out for nothing. */
   dataHash?: Hex;
@@ -122,6 +124,7 @@ export interface ThankGasOptions {
   dataSuffix?: Hex;
 }
 
+/** The answer of `worstThankGas`. */
 export interface ThankGas {
   /** The gas to send the thank with: at worst all of it is used, and no payout gets less than its limit. */
   gasLimit: number;

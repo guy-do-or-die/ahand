@@ -21,6 +21,7 @@ export type WalletKind = "key" | "delegated" | "code";
 /** The EIP-7702 delegation marker: code 0xef0100 followed by the 20-byte delegate. */
 export const DELEGATION_MARKER = "0xef0100";
 
+/** Asks the chain what stands at an address, so `signGive` knows which form its signature takes. */
 export async function walletKind(client: PublicClient, address: Address): Promise<WalletKind> {
   const code = await client.getCode({ address });
   if (code === undefined || code === "0x") return "key";

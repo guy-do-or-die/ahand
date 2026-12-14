@@ -49,6 +49,7 @@ import type { Hand } from "./types.js";
  * what the raiser wanted shown.
  */
 
+/** How much an address shows before `#`: that it is a Hand, which one, or which one with the public part of its description. */
 export type AddressShape = "bare" | "numbered" | "described";
 
 /** What stands before `#`: what a site, a proxy or a preview robot can read. */
@@ -144,6 +145,7 @@ export async function viewOf(
   return { seen, hand, publicPart: openPublicPart(seen.publicPart!, hand, options) };
 }
 
+/** What `toAddress` writes an address from. */
 export interface AddressParts {
   /** Scheme, host and, if the site has one, a path of its own, without a slash at the end. */
   site: string;
@@ -190,6 +192,7 @@ export function toAddress(parts: AddressParts, options: LinkOptions = {}): strin
   return `${before}#${fragment}`;
 }
 
+/** An opened link and what its address showed before `#`. */
 export interface OpenedAddress extends OpenedLink {
   seen: SeenAddress;
 }

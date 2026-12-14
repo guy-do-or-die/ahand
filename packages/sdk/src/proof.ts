@@ -101,6 +101,7 @@ export interface HandRecord {
   build?: BuildFacts;
 }
 
+/** Where a check's value was read: an event, a view of Core, or nowhere but here. */
 export type CheckSource =
   | { event: string; block: bigint; tx: Hex; logIndex: number }
   | { view: string; block: bigint }
@@ -116,6 +117,7 @@ export type CheckBasis = "computed" | "recorded";
  */
 export type CheckVerdict = boolean | "not-checkable" | "recorded";
 
+/** One row of the passport: what was compared, and whether it holds. */
 export interface Check {
   /** Stable id: `core`, `raised`, `reward-time`, `description`, `route.<i>`, `keys.<i>`, … (see `passportOf`). */
   id: string;
@@ -134,6 +136,7 @@ export interface Check {
 /** A check as the passport builds it, before its basis is named. */
 type Row = Omit<Check, "verdict" | "basis"> & { verdict: boolean | "not-checkable" };
 
+/** What `collectRecord` may take beside what it reads from the chain. */
 export interface CollectOptions {
   /**
    * A give link of this Hand, or an addressed one: a record is public, so a live link, whose seed
@@ -851,6 +854,7 @@ async function thankChecks(record: HandRecord, hand: Hand, thanked: HandLog): Pr
 
 /* ----------------------------------------------------------------- bundle */
 
+/** The format a saved record names itself by. */
 export const BUNDLE_FORMAT = "aHand.proof/1";
 
 /** The record as JSON: bigints as decimal strings, bytes as hex. Holds no secret: a live link is refused. */
@@ -885,7 +889,9 @@ const EVENT_ARGS = new Map(
  * re-reading stops.
  */
 export const BUNDLE_MAX_LOGS = 10_000;
+/** The most payees with waiting money a file may list. */
 export const BUNDLE_MAX_PENDING = LONGEST_ROUTE + 2;
+/** How many differences `rereadRecord` lists before it stops. */
 export const MAX_DIFFERENCES = 20;
 
 const argument = z.union([z.string(), z.number()]);

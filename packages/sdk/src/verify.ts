@@ -55,6 +55,7 @@ export interface RouteEnd {
 
 /** The order of the secp256k1 curve, and its half: Core takes only signatures whose `s` is in the lower half. */
 export const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+/** Half the curve's order: the highest `s` Core takes. */
 export const HALF_ORDER = CURVE_ORDER >> 1n;
 
 /** Whether `signature` has the one form Core takes from a key: 65 bytes, `v` 27 or 28, `s` in the lower half. */

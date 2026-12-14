@@ -45,6 +45,7 @@ export interface DroppedShaker {
   payee?: Address;
 }
 
+/** What `judgeGive` says of a Give that arrives, beside those seen before it. */
 export type GiveVerdict = "first" | "same" | "branch" | "re-signed";
 
 /** The root key, then each Shake's next key. */
@@ -112,6 +113,7 @@ function sharePerson(earlier: SeenGive, later: SeenGive): boolean {
   return [later.signer, later.payee].some((address) => them.some((other) => isAddressEqual(address, other)));
 }
 
+/** Judges a Give that arrives against those this device has seen for the same Hand, and names the shakers it left out. */
 export function judgeGive(seen: SeenGive[], incoming: SeenGive): { verdict: GiveVerdict; dropped: DroppedShaker[] } {
   const earlier = seen.filter(
     (give) => give.handId === incoming.handId && give.chainId === incoming.chainId && isAddressEqual(give.core, incoming.core),
