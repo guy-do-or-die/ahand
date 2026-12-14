@@ -8,24 +8,25 @@
  *             the open ones and the new ones are read.
  *   pending   a mapping nobody can list, so its payees have to be known. A payout can start to wait
  *             only in the transaction that closes a Hand: for a refund its payee is the raiser, for
- *             a thank Core's `Pending` events of that very second name it. The amount is then
+ *             a thank Core's `Pending` logs name it (payouts.ts). The amount is then
  *             `pending(token, payee)` itself, read again at every look until it is zero.
  *
  * What one look learnt (`Books`) is kept for the next. It is only a saving: without it, or when it
  * is of another chain, or when the chain no longer has its block, or when the app lists other
  * tokens, or when the open Hands do not add up with Core's three counters, everything is counted
- * again from Hand 1.
+ * again from Hand 1. Nodes may no longer have the logs of old thanks then: those Hands stay in
+ * `unread`, and `core-payees` says whether Core holds money that could be theirs.
  *
  * Only the tokens the app lists are counted. Anyone may raise a Hand in a token of their own, and
  * such a token answers whatever it likes.
  */
 import { aHandCoreAbi, aHandSignalsAbi } from "@ahand/abi";
-import { handLogsAt } from "@ahand/sdk";
 import { erc20Abi, formatUnits, keccak256, parseUnits, stringToBytes, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { PATIENCE, need, said, type Found, type Patience } from "./found.ts";
-import { BOOKS_AGE, type Marks } from "./marks.ts";
+import { BOOKS_AGE, LOGS_FOR, type Marks } from "./marks.ts";
 import { hostOf, sharedAnswer, type Node } from "./nodes.ts";
+import { readPayouts, type Due } from "./payouts.ts";
 import type { MoneySpec, SignalsFacts } from "./settings.ts";
 
 /** What is known of Core at one block. Amounts are decimal strings in the token's smallest units, so it keeps as JSON. */
@@ -43,6 +44,8 @@ export interface Books {
   strange: string[];
   /** Payouts waiting in Core, and the second the oldest of each began to wait. */
   waiting: { token: Address; payee: Address; amount: string; since: number }[];
+  /** Thanked Hands whose payouts no node has given yet (payouts.ts): whom they left waiting is not known. */
+  unread: Due[];
   /** Core's balance of each listed token. */
   balance: Record<Address, string>;
   /** What left Core since the look before, by token; absent on a first look. */
@@ -79,78 +82,92 @@ function reader(client: PublicClient, spec: MoneySpec, blockNumber: bigint) {
 
 type HandRow = readonly [raiser: Address, expiry: number, openedAt: number, closedAt: number, token: Address, payoutGasK: number, minClaimBps: number, reward: bigint, rootKey: Address, dataHash: Hex];
 
-async function countBooks(client: PublicClient, spec: MoneySpec, block: { number: bigint; hash: Hex; timestamp: bigint }, before: Books | undefined): Promise<Books | undefined> {
-  const read = reader(client, spec, block.number);
+/** The Hands at one block: every one, or those open or not yet raised at the look before. */
+interface Hands extends Pick<Books, "hash" | "time" | "hands" | "open" | "strange"> {
+  /** Whether it was carried on from the look before. */
+  carried: boolean;
+  /** What these Hands brought into Core since then, by token. */
+  came: Record<Address, string>;
+  /** Closed since then, with a reward. */
+  refunded: { token: Address; payee: Address; since: number }[];
+  thanked: Due[];
+}
+
+async function readHands(client: PublicClient, spec: MoneySpec, at: bigint, before: Books | undefined): Promise<Hands> {
+  const block = await client.getBlock({ blockNumber: at });
+  const read = reader(client, spec, at);
   const core = { address: spec.core, abi: aHandCoreAbi } as const;
   const listed = new Set(spec.tokens.map((token) => lower(token.address)));
 
-  const [hands, thanked, refunded] = (await read<bigint>(["handsCount", "thanksCount", "refundsCount"].map((functionName) => ({ ...core, functionName })))).map(Number) as [number, number, number];
-  const known = before ? [...Object.keys(before.open), ...before.strange] : [];
-  const ids = [...known.map(Number), ...Array.from({ length: hands - (before?.hands ?? 0) }, (_, i) => (before?.hands ?? 0) + 1 + i)].sort((a, b) => a - b);
+  const [hands, thanks, refunds] = (await read<bigint>(["handsCount", "thanksCount", "refundsCount"].map((functionName) => ({ ...core, functionName })))).map(Number) as [number, number, number];
+  const known = before ? [...Object.keys(before.open), ...before.strange].map(Number) : [];
+  const from = before?.hands ?? 0;
+  const ids = [...known, ...Array.from({ length: Math.max(0, hands - from) }, (_, i) => from + 1 + i)].sort((a, b) => a - b);
   const rows = await read<HandRow>(ids.map((id) => ({ ...core, functionName: "hands", args: [BigInt(id)] })));
 
   const open: Books["open"] = {};
   const strange: string[] = [];
   const came: Record<Address, bigint> = {};
-  const closed: { id: number; row: HandRow }[] = [];
-  rows.forEach((row, i) => {
-    const id = String(ids[i]);
-    const token = lower(row[4]);
+  const closed: { hand: number; raiser: Address; token: Address; reward: string; closedAt: number }[] = [];
+  rows.forEach(([raiser, , , closedAt, address, , , reward], i) => {
+    const hand = ids[i]!;
+    const token = lower(address);
     if (!listed.has(token)) {
-      if (row[3] === 0) strange.push(id);
+      if (closedAt === 0) strange.push(String(hand));
       return;
     }
-    came[token] = (came[token] ?? 0n) + row[7] - BigInt(before?.open[id]?.reward ?? 0);
-    if (row[3] === 0) open[id] = { token, reward: row[7].toString() };
-    else closed.push({ id: ids[i]!, row });
+    came[token] = (came[token] ?? 0n) + reward - BigInt(before?.open[hand]?.reward ?? 0);
+    if (closedAt === 0) open[hand] = { token, reward: reward.toString() };
+    else if (reward > 0n) closed.push({ hand, raiser: lower(raiser), token, reward: reward.toString(), closedAt });
   });
   // Every Hand is open, thanked or refunded, so the open ones are the rest.
-  if (Object.keys(open).length + strange.length !== hands - thanked - refunded) return undefined;
-
-  const waits = new Map((before?.waiting ?? []).map(({ token, payee, since }) => [`${token} ${payee}`, { token, payee, since }]));
-  const wait = (token: Address, payee: Address, since: number) => {
-    const key = `${lower(token)} ${lower(payee)}`;
-    const was = waits.get(key);
-    if (!was || was.since > since) waits.set(key, { token: lower(token), payee: lower(payee), since });
-  };
-  const thanks = await read<readonly [Hex, ...unknown[]]>(closed.map(({ id }) => ({ ...core, functionName: "thanks", args: [BigInt(id)] })));
-  for (const [i, { id, row }] of closed.entries()) {
-    const [raiser, , , closedAt, token] = row;
-    if (thanks[i]![0] === zeroHash) {
-      wait(token, raiser, closedAt);
-      continue;
-    }
-    const logs = await handLogsAt(client, spec.core, BigInt(id), closedAt);
-    need(logs.some((log) => log.eventName === "Thanked"), "the node does not serve the logs of a closed Hand");
-    for (const log of logs) if (log.eventName === "Pending") wait(token, (log.args as unknown as { payee: Address }).payee, closedAt);
+  if (Object.keys(open).length + strange.length !== hands - thanks - refunds) {
+    need(before, "the node's answers do not add up with Core's counters");
+    return readHands(client, spec, at, undefined);
   }
-  const pairs = [...waits.values()].sort((a, b) => (a.token + a.payee < b.token + b.payee ? -1 : 1));
-  const amounts = await read<bigint>(pairs.map(({ token, payee }) => ({ ...core, functionName: "pending", args: [token, payee] })));
-  const held = await read<bigint>(spec.tokens.map((token) => ({ address: token.address, abi: erc20Abi, functionName: "balanceOf", args: [spec.core] })));
-
-  const balance: Books["balance"] = {};
-  const left: NonNullable<Books["left"]> = {};
-  spec.tokens.forEach((token, i) => {
-    const address = lower(token.address);
-    balance[address] = held[i]!.toString();
-    if (before?.balance[address] === undefined) return;
-    const gone = BigInt(before.balance[address]) + (came[address] ?? 0n) - held[i]!;
-    // Money sent to Core outside a Hand came in unseen: it must not hide what left at another look.
-    left[address] = (gone > 0n ? gone : 0n).toString();
-  });
+  const ends = await read<readonly [Hex, ...unknown[]]>(closed.map(({ hand }) => ({ ...core, functionName: "thanks", args: [BigInt(hand)] })));
+  const isThanked = (_: unknown, i: number) => ends[i]![0] !== zeroHash;
   return {
-    chain: spec.chain,
-    core: spec.core,
-    block: block.number.toString(),
     hash: block.hash,
     time: Number(block.timestamp),
+    carried: before !== undefined,
     hands,
     open,
     strange,
-    waiting: pairs.map((pair, i) => ({ ...pair, amount: amounts[i]!.toString() })).filter((pair) => pair.amount !== "0"),
-    balance,
-    ...(before ? { left } : {}),
+    came: Object.fromEntries(Object.entries(came).map(([token, amount]) => [token, amount.toString()])),
+    refunded: closed.filter((each, i) => !isThanked(each, i)).map(({ token, raiser, closedAt }) => ({ token, payee: raiser, since: closedAt })),
+    thanked: closed.filter(isThanked).map(({ raiser: _, ...due }) => due),
   };
+}
+
+/** What the contracts hold and are at the same block, and what waits in Core for each of `payees`. */
+interface Holdings extends Omit<Snapshot, "books"> {
+  hash: Hex;
+  balance: Books["balance"];
+  pending: string[];
+}
+
+async function readHoldings(client: PublicClient, spec: MoneySpec, at: bigint, payees: readonly { token: Address; payee: Address }[]): Promise<Holdings> {
+  const read = reader(client, spec, at);
+  const { hash } = await client.getBlock({ blockNumber: at });
+  const pending = await read<bigint>(payees.map(({ token, payee }) => ({ address: spec.core, abi: aHandCoreAbi, functionName: "pending", args: [token, payee] })));
+  const heldBy = async (account: Address | null) => {
+    const held = account ? await read<bigint>(spec.tokens.map((token) => ({ address: token.address, abi: erc20Abi, functionName: "balanceOf", args: [account] }))) : [];
+    return Object.fromEntries(spec.tokens.map((token, i) => [lower(token.address), (held[i] ?? 0n).toString()]));
+  };
+  const [balance, tip] = [await heldBy(spec.core), await heldBy(spec.tip)];
+  const code: Snapshot["code"] = {};
+  for (const { name, address } of spec.code) code[name] = keccak256((await client.getCode({ address, blockNumber: at })) ?? "0x");
+
+  let facts: SignalsFacts | null = null;
+  if (spec.signals) {
+    const of = { address: spec.signals.address, abi: aHandSignalsAbi } as const;
+    const [owner, pendingOwner, measure, meta, count] = await read<unknown>(["owner", "pendingOwner", "measure", "meta", "doneesCount"].map((functionName) => ({ ...of, functionName })));
+    const rows = await read<readonly [Address, boolean]>(Array.from({ length: Number(count) }, (_, i) => ({ ...of, functionName: "donees", args: [BigInt(i + 1)] })));
+    const donees = rows.filter(([, listed]) => listed).map(([account]) => lower(account));
+    facts = { owner: owner as Address, pendingOwner: pendingOwner as Address, measure: measure as Address, meta: meta as Address, donees: donees.sort() };
+  }
+  return { hash, pending: pending.map(String), balance, tip, code, signals: facts };
 }
 
 /** Whether `books` are of this very Core, on this very chain: Core has one address on every chain. */
@@ -160,31 +177,16 @@ export const isOf = (books: Books, spec: MoneySpec): boolean => books.chain === 
 const fits = (books: Books, spec: MoneySpec) =>
   isOf(books, spec) && JSON.stringify(Object.keys(books.balance).sort()) === JSON.stringify(spec.tokens.map((token) => lower(token.address)).sort());
 
-/** Core's books at block `at`, carried on from `before`, or counted from Hand 1 where that does not add up. */
-export async function readBooks(client: PublicClient, spec: MoneySpec, at: bigint, before?: Books): Promise<Books> {
-  const block = await client.getBlock({ blockNumber: at });
-  const books = (before && (await countBooks(client, spec, block, before))) ?? (await countBooks(client, spec, block, undefined));
-  need(books, "the node's answers do not add up with Core's counters");
-  return books;
-}
-
-export async function readSnapshot(client: PublicClient, spec: MoneySpec, at: bigint, before?: Books): Promise<Snapshot> {
-  const read = reader(client, spec, at);
-  const books = await readBooks(client, spec, at, before);
-  const { tip, signals } = spec;
-  const held = tip ? await read<bigint>(spec.tokens.map((token) => ({ address: token.address, abi: erc20Abi, functionName: "balanceOf", args: [tip] }))) : [];
-  const code: Snapshot["code"] = {};
-  for (const { name, address } of spec.code) code[name] = keccak256((await client.getCode({ address, blockNumber: at })) ?? "0x");
-
-  let facts: SignalsFacts | null = null;
-  if (signals) {
-    const of = { address: signals.address, abi: aHandSignalsAbi } as const;
-    const [owner, pendingOwner, measure, meta, count] = await read<unknown>(["owner", "pendingOwner", "measure", "meta", "doneesCount"].map((functionName) => ({ ...of, functionName })));
-    const rows = await read<readonly [Address, boolean]>(Array.from({ length: Number(count) }, (_, i) => ({ ...of, functionName: "donees", args: [BigInt(i + 1)] })));
-    const donees = rows.filter(([, listed]) => listed).map(([account]) => lower(account));
-    facts = { owner: owner as Address, pendingOwner: pendingOwner as Address, measure: measure as Address, meta: meta as Address, donees: donees.sort() };
+/** Everyone for whom money may wait in Core, each with the second they began to wait: who waited before, and whom the Hands closed since name. */
+function waitersOf(spec: MoneySpec, hands: Hands, due: readonly Due[], payees: ReadonlyMap<number, ReadonlySet<Address>>, before: Books | undefined): { token: Address; payee: Address; since: number }[] {
+  const listed = new Set(spec.tokens.map((token) => lower(token.address)));
+  const waiters = new Map<string, { token: Address; payee: Address; since: number }>();
+  const named = due.flatMap(({ hand, token, closedAt }) => [...(payees.get(hand) ?? [])].map((payee) => ({ token, payee, since: closedAt })));
+  for (const { token, payee, since } of [...(before?.waiting ?? []), ...hands.refunded, ...named]) {
+    const key = `${token} ${payee}`;
+    if (listed.has(token) && !((waiters.get(key)?.since ?? Infinity) <= since)) waiters.set(key, { token, payee, since: Math.min(since, hands.time) });
   }
-  return { books, tip: Object.fromEntries(spec.tokens.map((token, i) => [lower(token.address), (held[i] ?? 0n).toString()])), code, signals: facts };
+  return [...waiters.keys()].sort().map((key) => waiters.get(key)!);
 }
 
 /** Whether the block the money was read at is a recent one: nodes that stand still agree with each other too. */
@@ -203,7 +205,8 @@ const AGREE = "the nodes say the same at one block";
  * other back, and one that runs ahead leads no other on. `before` counts only where two nodes
  * still have its block, so the memory of another chain, or of one begun anew, is let go.
  */
-export async function readTogether(nodes: readonly Node[], spec: MoneySpec, before?: Books, patience: Patience = PATIENCE): Promise<{ snapshot?: Snapshot; found: Found[] }> {
+export async function readTogether(nodes: readonly Node[], spec: MoneySpec, before?: Books, options: { patience?: Patience; logsForMs?: number } = {}): Promise<{ snapshot?: Snapshot; found: Found[] }> {
+  const { patience = PATIENCE, logsForMs = LOGS_FOR * 1_000 } = options;
   const safe = new Map<Node, bigint>();
   const silent = new Map<Node, string>();
   for (let left = patience.tries; left > 0 && safe.size < 2; left--) {
@@ -219,13 +222,14 @@ export async function readTogether(nodes: readonly Node[], spec: MoneySpec, befo
       }),
     );
   }
-  const unread = (why: string[]): { found: Found[] } => ({
+  const why = [...silent.values()];
+  const unread = (): { found: Found[] } => ({
     found: [
-      { check: "chain-nodes", what: NODES, holds: false, detail: why.join("; ") || "fewer than two nodes are named" },
+      { check: "chain-nodes", what: NODES, holds: false, detail: [...new Set(why)].join("; ") || "fewer than two nodes are named" },
       { check: "chain-agree", what: AGREE, holds: undefined },
     ],
   });
-  if (safe.size < 2) return unread([...silent.values()]);
+  if (safe.size < 2) return unread();
 
   let at = [...safe.values()].sort((a, b) => (a < b ? 1 : -1))[1]!;
   const up = nodes.filter((node) => safe.has(node));
@@ -238,16 +242,51 @@ export async function readTogether(nodes: readonly Node[], spec: MoneySpec, befo
   // One whose safe block is behind may still have this one among its newest.
   const asked = [...up.filter((node) => safe.get(node)! >= at), ...up.filter((node) => safe.get(node)! < at)];
 
-  const read = await sharedAnswer(asked, (client) => readSnapshot(client, spec, at, kept), patience);
-  const why = [...silent.values(), ...read.silent];
-  if (read.told < 2) return unread(why);
-  return {
-    ...(read.value ? { snapshot: read.value } : {}),
-    found: [
-      { check: "chain-nodes", what: NODES, holds: true, detail: [`${(read.by.length ? read.by : asked).map(hostOf).join(" and ")} at block ${at}`, ...why].join("; ") },
-      { check: "chain-agree", what: AGREE, holds: read.odd.length === 0, ...(read.odd.length ? { detail: read.odd.join("; "), quiet: true } : {}) },
-    ],
+  const odd: string[] = [];
+  const answered = (by: readonly Node[]): Found[] => [
+    { check: "chain-nodes", what: NODES, holds: true, detail: [`${by.map(hostOf).join(" and ")} at block ${at}`, ...new Set(why)].join("; ") },
+    { check: "chain-agree", what: AGREE, holds: odd.length === 0, ...(odd.length ? { detail: odd.join("; "), quiet: true } : {}) },
+  ];
+  const first = await sharedAnswer(asked, (client) => readHands(client, spec, at, kept), patience);
+  why.push(...first.silent);
+  odd.push(...first.odd);
+  if (first.told < 2) return unread();
+  const hands = first.value;
+  if (!hands) return { found: answered(asked) };
+
+  // The two that agreed are asked first from here on.
+  const order = [...first.by, ...asked.filter((node) => !first.by.includes(node))];
+  const due = [...hands.thanked, ...(hands.carried ? kept!.unread : [])];
+  const payouts = await readPayouts(order, spec.core, due, logsForMs);
+  why.push(...payouts.silent);
+  const waiters = waitersOf(spec, hands, due, payouts.payees, before && isOf(before, spec) ? before : undefined);
+  const second = await sharedAnswer(order, (client) => readHoldings(client, spec, at, waiters), patience);
+  why.push(...second.silent);
+  odd.push(...second.odd);
+  if (second.told < 2) return unread();
+  if (!second.value || second.value.hash !== hands.hash) return { found: answered(order) };
+
+  const { pending, balance, tip, code, signals } = second.value;
+  const left = Object.entries(balance).map(([token, held]) => {
+    const gone = BigInt(kept?.balance[token as Address] ?? 0) + BigInt(hands.came[token as Address] ?? 0) - BigInt(held);
+    // Money sent to Core outside a Hand came in unseen: it must not hide what left at another look.
+    return [token, (gone > 0n ? gone : 0n).toString()];
+  });
+  const books: Books = {
+    chain: spec.chain,
+    core: spec.core,
+    block: at.toString(),
+    hash: hands.hash,
+    time: hands.time,
+    hands: hands.hands,
+    open: hands.open,
+    strange: hands.strange,
+    waiting: waiters.map((waiter, i) => ({ ...waiter, amount: pending[i]! })).filter(({ amount }) => amount !== "0"),
+    unread: payouts.unread,
+    balance,
+    ...(hands.carried ? { left: Object.fromEntries(left) } : {}),
   };
+  return { snapshot: { books, tip, code, signals }, found: answered(second.by) };
 }
 
 /** The flows of the last 24 hours with this look's own. A second look at the same block adds nothing. */
@@ -258,6 +297,7 @@ export function flowsWith(flows: readonly Flow[], books: Books): Flow[] {
 
 const WHAT = {
   "core-balance": "Core's balance covers its open Hands and waiting payouts",
+  "core-payees": "whom Core may keep a payout for is known",
   "core-waiting": "no payout waits in Core longer than expected",
   "core-flow": "what left Core is within its usual marks",
   "core-code": "the contracts' code is the recorded code",
@@ -282,6 +322,7 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
   const short: Record<string, string> = {};
   const gone: Record<string, string> = {};
   const stray: Record<string, string> = {};
+  const hidden: Record<string, string> = {};
   const held: string[] = [];
   const flown: string[] = [];
   for (const token of spec.tokens) {
@@ -293,6 +334,11 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
     const line = `${say(balance)} held, ${say(rewards)} in open rewards, ${say(waiting)} waiting`;
     held.push(line);
     if (balance < rewards + waiting) short[address] = line;
+    // A thanked Hand that was not read can have left no more waiting than its reward, and no more than Core holds beyond what it is known to owe.
+    const spare = balance - rewards - waiting;
+    const unread = total(books.unread.filter((due) => due.token === address).map((due) => due.reward));
+    const most = spare < unread ? spare : unread;
+    if (most > 0n) hidden[address] = `up to ${say(most)} may wait for someone`;
 
     const limit = marks.outflow[token.symbol];
     // The newest look always counts, however long ago the one before it was.
@@ -306,6 +352,9 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
     if (tip !== parseUnits(marks.tipHolds?.[token.symbol] ?? "0", token.decimals)) stray[address] = `Tip holds ${say(tip)}`;
   }
   add("core-balance", short, `${held.join("; ")}; ${Object.keys(books.open).length} open Hands${books.strange.length ? `, ${books.strange.length} more in tokens the app does not list` : ""}`);
+
+  add("core-payees", hidden, books.unread.length ? "Core holds nothing beyond what it is known to owe" : "every thank was read");
+  if (books.unread.length) found.at(-1)!.detail = `${books.unread.length} thanked Hands not read yet: ${found.at(-1)!.detail}`;
 
   const late: Record<string, string> = {};
   const hours = (since: number) => Math.floor((books.time - since) / HOUR);

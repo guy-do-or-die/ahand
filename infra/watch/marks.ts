@@ -51,16 +51,21 @@ export const HEAD_AGE = 60;
 /** How old the block the money is read at may be, in seconds: it is one Ethereum already has, minutes behind the newest. */
 export const BOOKS_AGE = 3_600;
 
+/** How long one look reads the logs of thanks, in seconds: a longer count goes on at the next look. */
+export const LOGS_FOR = 240;
+
 /**
  * How many looks in a row a check must fail before it rings, by its name before the colon. Not
  * named here: 2, so a service that stumbles once is not an alarm. Money rings at the first look:
- * two nodes agreed on it. One relay of five may be away for two hours before anyone need know.
+ * two nodes agreed on it. One relay of five may be away for two hours before anyone need know, and
+ * reading old thanks again may take as long.
  */
 export const LOOKS: Readonly<Record<string, number>> = {
   "chain-agree": 1,
   "core-balance": 1,
   "core-code": 1,
   "core-flow": 1,
+  "core-payees": 8,
   "core-waiting": 1,
   "tip-balance": 1,
   "signals-settings": 1,

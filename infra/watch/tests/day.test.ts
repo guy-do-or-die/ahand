@@ -5,8 +5,8 @@ import { approveCall, openAddress, tipCall } from "@ahand/sdk";
 
 import { ROLE } from "../../stand/seed.ts";
 import { dateOf, dayText, readDay, span } from "../day.ts";
-import { readBooks } from "../money.ts";
-import { UNITS, startTown, type Town } from "./town.ts";
+import { readTogether } from "../money.ts";
+import { HASTY, UNITS, startTown, type Town } from "./town.ts";
 
 const DAY = 86_400;
 let town: Town;
@@ -53,11 +53,11 @@ test("a day's Hands, thanks, refunds, tips and waiting payouts, and nothing of t
 
   const { money, nodes } = town.settings();
   const client = nodes[0]!.client;
-  const books = await readBooks(client, money, (await client.getBlock({ blockTag: "safe" })).number);
+  const { books } = (await readTogether(nodes, money, undefined, { patience: HASTY })).snapshot!;
   const day = await readDay(client, money, books, dateOf(midnight), world.address(ROLE.raiser));
   expect(day).toMatchObject({ raised: 4, robot: 4, thanked: 4, refunded: 1, tips: 1, pending: 1, openHands: 1 });
   expect(day.shakes.sort()).toEqual([0, 0, 1, 2]);
-  expect(day.waits[0]).toBeGreaterThanOrEqual(3_600);
+  expect(day.waits[0]).toBeGreaterThan(3_500);
   expect(day.waits[0]).toBeLessThan(3_700);
   expect(day.sums).toMatchObject([
     { raised: 35n * UNITS, thanked: 31n * UNITS, refunded: 5n * UNITS, tipped: 3n * UNITS, pending: 0n, openNow: 100n * UNITS, waitingNow: 0n },

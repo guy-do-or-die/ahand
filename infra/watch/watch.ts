@@ -21,10 +21,10 @@ import { privateKeyToAddress } from "viem/accounts";
 
 import { REPO_ROOT } from "../../apps/web/deploy.ts";
 import { dateOf, dayText, readDay } from "./day.ts";
-import { checked, need, said, type Found } from "./found.ts";
+import { checked, need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
-import { flowsWith, freshness, judge, readTogether } from "./money.ts";
+import { flowsWith, freshness, isOf, judge, readTogether } from "./money.ts";
 import { noRound, robotFound, robotKey } from "./robot.ts";
 import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite, type Expected } from "./services.ts";
 import { settingsOf, type Settings } from "./settings.ts";
@@ -35,9 +35,10 @@ type Command = (typeof COMMANDS)[number];
 /** The machine's clock, in seconds: for what people's machines are compared with, never for a Hand. */
 const now = () => Math.floor(Date.now() / 1000);
 
-async function lookAtMoney(settings: Settings, memory: Memory): Promise<Found[]> {
+export async function lookAtMoney(settings: Settings, memory: Memory, patience?: Patience): Promise<Found[]> {
   const { nodes, money, marks } = settings;
-  const { snapshot, found } = await readTogether(nodes, money, memory.books);
+  if (memory.books && !isOf(memory.books, money)) Object.assign(memory, { books: undefined, flows: [] });
+  const { snapshot, found } = await readTogether(nodes, money, memory.books, { patience });
   if (snapshot) {
     memory.flows = flowsWith(memory.flows, snapshot.books);
     memory.books = snapshot.books;
