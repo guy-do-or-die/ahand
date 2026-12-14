@@ -1,7 +1,8 @@
 /**
  * /sw.js, the worker every build carries (vite.keep.config.ts). A build whose configuration says
  * `keep` gets the keeper (keeper.ts): the server is asked first and the browser's own store
- * answers when the server does not. Any other build gets the remover: a browser that still has a
+ * answers when the server does not, but for kept files named by their content, which need no
+ * server. Any other build gets the remover: a browser that still has a
  * keeper from an earlier build fetches this file on its next visit, and the remover empties the
  * store and takes itself off. That is the way to switch keeping off for everyone: ship a build
  * without `keep`.
