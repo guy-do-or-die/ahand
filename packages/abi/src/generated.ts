@@ -760,13 +760,6 @@ export const aHandSignalsAbi = [
   {
     type: 'function',
     inputs: [],
-    name: 'MIN_DONATION_BPS',
-    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    inputs: [],
     name: 'REPLY_TYPEHASH',
     outputs: [{ name: '', internalType: 'bytes32', type: 'bytes32' }],
     stateMutability: 'view',
@@ -889,7 +882,6 @@ export const aHandSignalsAbi = [
         ],
       },
       { name: 'doneeId', internalType: 'uint256', type: 'uint256' },
-      { name: 'amount', internalType: 'uint256', type: 'uint256' },
     ],
     name: 'donate',
     outputs: [],
@@ -912,7 +904,6 @@ export const aHandSignalsAbi = [
         ],
       },
       { name: 'doneeId', internalType: 'uint256', type: 'uint256' },
-      { name: 'amount', internalType: 'uint256', type: 'uint256' },
       {
         name: 'path',
         internalType: 'struct AHandSignals.V3Path',
@@ -947,7 +938,6 @@ export const aHandSignalsAbi = [
         ],
       },
       { name: 'doneeId', internalType: 'uint256', type: 'uint256' },
-      { name: 'amount', internalType: 'uint256', type: 'uint256' },
       {
         name: 'path',
         internalType: 'struct AHandSignals.V4Path',
@@ -1640,7 +1630,6 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'AskerNotRecorded' },
   { type: 'error', inputs: [], name: 'AuthorIsGiver' },
   { type: 'error', inputs: [], name: 'AuthorNamed' },
-  { type: 'error', inputs: [], name: 'BelowMinDonation' },
   { type: 'error', inputs: [], name: 'BelowMinOut' },
   { type: 'error', inputs: [], name: 'CannotDownRaiser' },
   { type: 'error', inputs: [], name: 'DoneeInvolved' },
@@ -1659,6 +1648,7 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'NoAuthor' },
   { type: 'error', inputs: [], name: 'NoConsent' },
   { type: 'error', inputs: [], name: 'NoReplyKey' },
+  { type: 'error', inputs: [], name: 'NoReward' },
   { type: 'error', inputs: [], name: 'NoRoom' },
   { type: 'error', inputs: [], name: 'NotADonor' },
   { type: 'error', inputs: [], name: 'NotAnAddress' },
@@ -1694,7 +1684,6 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'TokenNotMeasure' },
   { type: 'error', inputs: [], name: 'UnlistedDonee' },
   { type: 'error', inputs: [], name: 'UnpayableDonee' },
-  { type: 'error', inputs: [], name: 'ZeroDonation' },
   { type: 'error', inputs: [], name: 'ZeroDown' },
 ] as const
 
