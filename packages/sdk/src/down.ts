@@ -9,9 +9,9 @@ import {
   zeroHash,
   type Address,
   type Hex,
-  type PublicClient,
 } from "viem";
 
+import type { PublicClient } from "./client.js";
 import { nameOf, type Statement } from "./data.js";
 import { readLogWindows } from "./chain.js";
 import { SIGNALS_DOMAIN } from "./reply.js";

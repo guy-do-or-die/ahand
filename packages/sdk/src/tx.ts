@@ -3,11 +3,11 @@ import {
   parseAbi,
   type Address,
   type Hex,
-  type PublicClient,
 } from "viem";
 
 import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
 
+import type { PublicClient } from "./client.js";
 import { decodeCoreError, type CoreRefusal } from "./errors.js";
 import { thankCalldata } from "./gas.js";
 import { toCoreSignature } from "./sign.js";

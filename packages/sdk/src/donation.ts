@@ -1,5 +1,6 @@
-import { encodeFunctionData, zeroAddress, type Address, type PublicClient } from "viem";
+import { encodeFunctionData, zeroAddress, type Address } from "viem";
 
+import type { PublicClient } from "./client.js";
 import { COUNT_UNIT, SIGNALS_ABI } from "./down.js";
 import { approveCall, type Call } from "./tx.js";
 import type { Give } from "./types.js";

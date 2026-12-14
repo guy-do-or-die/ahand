@@ -1,6 +1,7 @@
-import { isErc6492Signature, parseErc6492Signature, size, type Address, type Hex, type PublicClient } from "viem";
+import { isErc6492Signature, parseErc6492Signature, size, type Address, type Hex } from "viem";
 import { verifyHash } from "viem/actions";
 
+import type { PublicClient } from "./client.js";
 import { signGiveWithWallet, toCoreSignature, type GiveSigner } from "./sign.js";
 import type { Eip712Domain, Give, Hand } from "./types.js";
 import type { AskSignerCode } from "./verify.js";

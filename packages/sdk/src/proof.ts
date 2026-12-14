@@ -11,10 +11,10 @@ import {
   zeroHash,
   type Address,
   type Hex,
-  type PublicClient,
 } from "viem";
 import { z } from "zod";
 
+import type { PublicClient } from "./client.js";
 import { handLogs, handLogsAt, handLogsInBlock, logWindowsOver, type HandEventName, type HandLog, type CoreHand } from "./chain.js";
 import { CANONICAL_CORE_BUILD, coreAddressOf, type CoreBuild } from "./canonical.js";
 import { readDescription } from "./describe.js";

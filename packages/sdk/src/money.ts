@@ -1,4 +1,6 @@
-import { formatEther, parseAbi, type Address, type Hex, type PublicClient } from "viem";
+import { formatEther, parseAbi, type Address, type Hex } from "viem";
+
+import type { PublicClient } from "./client.js";
 
 /**
  * What an action costs in money, from gas and a dated price snapshot (`PRICES` in

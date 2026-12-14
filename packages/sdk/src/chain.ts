@@ -12,9 +12,9 @@ import {
   zeroHash,
   type Address,
   type Hex,
-  type PublicClient,
 } from "viem";
 
+import type { PublicClient } from "./client.js";
 import { CoreRefused, decodeCoreError, refusalOfData } from "./errors.js";
 import { THANK_GAS_PRAGUE, calldataGas, type ThankGasRules } from "./gas.js";
 import { digest, domainSeparator, giveHash } from "./hash.js";

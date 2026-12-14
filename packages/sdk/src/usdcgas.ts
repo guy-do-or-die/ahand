@@ -1,7 +1,8 @@
-import { encodePacked, maxUint256, parseAbi, type Address, type Hex, type PublicClient } from "viem";
+import { encodePacked, maxUint256, parseAbi, type Address, type Hex } from "viem";
 
 import type { Usdc, UsdcGas } from "@ahand/abi";
 
+import type { PublicClient } from "./client.js";
 import {
   approveCall,
   extendCall,
