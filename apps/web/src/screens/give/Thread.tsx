@@ -96,8 +96,11 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const dataHash = read.data?.coreHand.dataHash;
   const signals = config.signals;
   const waits = Boolean(held.gist) && held.sent === undefined;
-  // Once the gist has gone, a signed reply is worth what a Down can be put with.
-  const { state, good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash }, waits ? "gist" : "down");
+  const place = { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash };
+  // Two questions: whether the gist may go, and whether a Down can be put. On a Hand whose reward
+  // leaves no Down the first holds and the second does not, so what is said of a Down asks the second alone.
+  const { state } = useSignedReplyState(replies, place, "gist");
+  const { state: down, good } = useSignedReplyState(replies, place, "down");
   const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
   const going = useRef(false);
@@ -150,14 +153,14 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
         </>
       ) : null}
       <Proof>
-        {asked && replies.length > 0 ? <p className="ah-label m-0">{t("give.gist.noWeight")}</p> : null}
-        {state === "good" ? <p className="ah-label m-0">{t("give.gist.good")}</p> : null}
-        {state === "good" ? (
+        {(down === "missing" || down === "wrong") && replies.length > 0 ? <p className="ah-label m-0">{t("give.gist.noWeight")}</p> : null}
+        {down === "good" ? <p className="ah-label m-0">{t("give.gist.good")}</p> : null}
+        {down === "good" ? (
           <QuietButton compact variant="text" className="self-start" data-testid={TID.give.signedReplySave} onClick={save}>
             {t("give.signedReply.save")}
           </QuietButton>
         ) : null}
-        {good?.signedReply ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.signedReply", { key: held.reply ?? "", reward: good.signedReply.reward, state })}</p> : null}
+        {good?.signedReply ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("give.lens.signedReply", { key: held.reply ?? "", reward: good.signedReply.reward, state: down })}</p> : null}
       </Proof>
     </div>
   );
