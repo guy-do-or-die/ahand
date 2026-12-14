@@ -249,6 +249,22 @@ describe("keeping a build", () => {
     expect([...sets.keys()].sort()).toEqual([setName(H1), setName(H2)]);
   });
 
+  test("a file changed in the store is not taken on by the next build, and what is taken on carries that build's headers", async () => {
+    const { sets, caches } = store();
+    await keepBuild(deps(caches, site(BUILD_1, H1).serve));
+    const held = sets.get(setName(H1))!.get("/assets/font.woff2")!;
+    const two = site(BUILD_2, H2);
+    const policy = { ...SITE, app: { "content-security-policy": "default-src 'none'" } };
+    sets.get(setName(H1))!.set("/assets/font.woff2", new Response("changed", { headers: held.headers }));
+    expect(await keepBuild(deps(caches, two.serve, { now: () => 5_000, headers: policy }))).toBe("kept");
+    expect(two.asked).toEqual(["/build.json", two.rest, two.fonts]);
+    expect(await (await fromKept(caches, "/assets/font.woff2", false))!.text()).toBe(FONT);
+
+    const H3 = "3".repeat(64);
+    await keepBuild(deps(caches, site({ ...BUILD_2, "index.html": "<p>three</p>" }, H3).serve, { now: () => 6_000 }));
+    expect(sets.get(setName(H3))!.get("/assets/font.woff2")!.headers.get("content-security-policy")).toBe(SITE.app["content-security-policy"]);
+  });
+
   test("a third build drops the oldest set", async () => {
     const { sets, caches } = store();
     await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 1_000 }));

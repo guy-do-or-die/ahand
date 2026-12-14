@@ -15,7 +15,7 @@
  * whole set. The same: nothing is asked. Others: it reads /build.json, takes every file an earlier
  * set holds under the same hash from there, and fetches packs, the smallest first, until no file
  * is missing. A later build mostly changes the app's own files, which are the small pack. Each
- * file out of a pack is hashed and stored only when the hash is the record's. One wrong file and
+ * file, out of a set or a pack, is hashed and stored only when the hash is the record's. One wrong file and
  * the set stays unfinished: it answers no page. The record is stored beside them as it was read.
  * The set before the newest stays too, so a tab that still runs the build before finds its files.
  * A build held whole that the server serves again after a later one (a rollback) is the current
@@ -132,6 +132,18 @@ export const forgetTries = (caches: CacheStorage): Promise<boolean> => caches.de
 /** Whether the last try that did not end well is too recent for another. */
 const tooSoon = (last: Tries | undefined, now: number): boolean => last !== undefined && now >= last.at && now < last.at + Math.min(RETRY_MS * 4 ** (last.count - 1), RETRY_MOST_MS);
 
+const same = async (deps: KeepDeps, bytes: ArrayBuffer, file: KeptFile): Promise<boolean> => hexOf(await deps.digest(bytes)) === file.sha256;
+
+const keptEntry = (deps: KeepDeps, file: KeptFile, bytes: ArrayBuffer): Response => new Response(bytes, { status: 200, headers: keptHeaders(file.path, file.sha256, deps.headers) });
+
+/** The bytes of a file a set holds, when they are the record's. They are hashed again: any script of the site can write to the store. */
+async function heldBytes(deps: KeepDeps, set: Cache, file: KeptFile): Promise<ArrayBuffer | undefined> {
+  const kept = await set.match(`/${file.path}`, LOOK);
+  if (kept?.headers.get(SHA_HEADER) !== file.sha256) return undefined;
+  const bytes = await kept.arrayBuffer();
+  return (await same(deps, bytes, file)) ? bytes : undefined;
+}
+
 /** The bytes of a stream, taken in pieces of a given length; undefined when it ends before that. */
 function pieces(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader();
@@ -187,8 +199,8 @@ async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: Readonl
       const body = await from.take(file.bytes);
       if (!body) return "failed";
       if (!missing.has(file.path)) continue;
-      if (hexOf(await deps.digest(body.buffer)) !== file.sha256) return "mismatch";
-      await set.put(`/${file.path}`, new Response(body, { status: 200, headers: keptHeaders(file.path, file.sha256, deps.headers) }));
+      if (!(await same(deps, body.buffer, file))) return "mismatch";
+      await set.put(`/${file.path}`, keptEntry(deps, file, body.buffer));
       missing.delete(file.path);
       left--;
     }
@@ -231,19 +243,13 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
     await note.put(TRIES_PATH, new Response(JSON.stringify({ count: (last?.count ?? 0) + 1, at: deps.now() } satisfies Tries)));
     const set = await deps.caches.open(name);
 
-    // What this set or an earlier one holds already, unfinished ones too: each file was checked when it was stored.
+    // What this set or an earlier one holds already, unfinished ones too.
     const missing = new Set<string>();
     for (const file of record.files) {
-      const key = `/${file.path}`;
-      if ((await set.match(key, LOOK))?.headers.get(SHA_HEADER) === file.sha256) continue;
-      let same: Response | undefined;
-      for (const earlier of before) {
-        const kept = await earlier.cache.match(key, LOOK);
-        if (kept?.headers.get(SHA_HEADER) !== file.sha256) continue;
-        same = kept;
-        break;
-      }
-      if (same) await set.put(key, same);
+      if (await heldBytes(deps, set, file)) continue;
+      let bytes: ArrayBuffer | undefined;
+      for (const earlier of before) if ((bytes = await heldBytes(deps, earlier.cache, file))) break;
+      if (bytes) await set.put(`/${file.path}`, keptEntry(deps, file, bytes));
       else missing.add(file.path);
     }
     const known = new Map(record.files.map((file) => [file.path, file]));
