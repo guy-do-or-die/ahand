@@ -41,6 +41,8 @@ let port: number;
 let site: string;
 /** Every path the front was asked for, in order. */
 const asked: string[] = [];
+/** A pack of the build's files (apps/web/keep/packs.ts). */
+const PACK = /^\/assets\/kept-[0-9a-f]{64}\.txt$/;
 
 function listen(handler: Parameters<typeof createServer>[1], at = 0): Promise<Server> {
   const server = createServer(handler);
@@ -96,7 +98,8 @@ test.afterAll(async () => {
   if (front?.listening) await stop(front);
 });
 
-test("one visit keeps the build the site serves, and /core names it", async () => {
+test("one visit keeps the build the site serves in three requests, and /core names it", async () => {
+  asked.length = 0;
   const page = await open("/core");
   const kept = page.getByTestId("core-kept");
   await expect(kept).toHaveAttribute("data-state", "kept", { timeout: 30_000 });
@@ -105,12 +108,31 @@ test("one visit keeps the build the site serves, and /core names it", async () =
   await expect(kept).toHaveAttribute("data-value", served);
   await expect(page.getByTestId("core-kept-value")).toHaveText(served);
   expect(await keptHere(page)).toEqual([`ahand-kept-${served}`]);
-  // Every file of the record was asked for once, and the archive people download never.
-  const record = (await (await fetch(`${stand.site}/build.json`)).json()) as { files: { path: string }[]; copy: { file: string } };
-  for (const file of record.files) {
-    if (file.path !== record.copy.file) expect(asked, file.path).toContain(`/${file.path}`);
-  }
-  expect(asked).not.toContain(`/${record.copy.file}`);
+  // The record names the packs; the keeper asked for it and for each of them once, and for no file by itself.
+  const record = (await (await fetch(`${stand.site}/build.json`)).json()) as { files: { path: string; sha256: string }[]; copy: { file: string } };
+  const packs = record.files.map((file) => `/${file.path}`).filter((path) => PACK.test(path));
+  expect(packs).toHaveLength(2);
+  expect(asked.filter((path) => PACK.test(path)).sort()).toEqual(packs.sort());
+  for (const alone of ["/exit.html", "/index.html", `/${record.copy.file}`]) expect(asked).not.toContain(alone);
+  // Every file but the packs and what is not kept stands in the store under its own path, with the record's hash.
+  const stored = await page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    return Promise.all((await cache.keys()).map(async (key) => [new URL(key.url).pathname, [...new Uint8Array(await crypto.subtle.digest("SHA-256", await (await cache.match(key))!.arrayBuffer()))].map((byte) => byte.toString(16).padStart(2, "0")).join("")] as const));
+  }, `ahand-kept-${served}`);
+  const held = new Map(stored);
+  const left = record.files.filter((file) => held.get(`/${file.path}`) !== file.sha256).map((file) => `/${file.path}`);
+  expect(left.filter((path) => !packs.includes(path) && !path.endsWith(".pdf")).sort()).toEqual([`/${record.copy.file}`, "/sw.js"]);
+  await page.close();
+});
+
+test("a visit after that asks the server for the page and the worker, and for no file it holds", async () => {
+  asked.length = 0;
+  const page = await open("/core");
+  await expect(page.getByTestId("core-kept")).toHaveAttribute("data-state", "kept");
+  // The keeper waits three seconds before it looks whether there is anything to keep.
+  await page.waitForTimeout(4_000);
+  // /core itself reads the record the server serves at this moment.
+  expect(asked.filter((path) => path !== "/sw.js")).toEqual(["/core", "/build.json"]);
   await page.close();
 });
 
@@ -180,12 +202,11 @@ test("a person stops keeping on this device, and starts it again", async () => {
 });
 
 test("while a first visit's build is still being kept, the page gets its files and Log in opens", async ({ browser }) => {
-  // A front that never answers for exit.html, which the page never asks for and the keeper does:
-  // keeping stays unfinished. Safari holds every request of a worker that is still activating, so
+  // A front that never answers for a pack: keeping stays unfinished. Safari holds every request of a worker that is still activating, so
   // keeping under the activation left the page without its next files, and "Log in" did nothing.
   const held: ServerResponse[] = [];
   const holding = await listen((request, response) => {
-    if (request.url === "/exit.html") held.push(response);
+    if (PACK.test(request.url ?? "")) held.push(response);
     else shake(request, response);
   });
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "allow" });

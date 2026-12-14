@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { writePack } from "../../keep/packs.ts";
 import { ANVIL_MNEMONIC, anvilKeys, audit, privySdkFiles, type AuditConfig } from "./audit.ts";
 
 const publicConfig: AuditConfig = { chain: { rpcUrls: ["https://rpc.example.org/key"], local: false }, relays: ["wss://relay.example.org"], site: "https://hand.example.org" };
@@ -30,6 +31,18 @@ describe("bundle audit", () => {
     });
     try {
       expect(audit(folder, publicConfig).findings).toEqual([]);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  test("a pack of the folder's own files is clean, and one that carries another file is a finding", () => {
+    const folder = folderWith({ "index.html": `<head>${meta}</head>`, "assets/a.js": '"https://viem.sh/docs"' });
+    try {
+      const pack = writePack(folder, ["index.html", "assets/a.js"]);
+      expect(audit(folder, publicConfig).findings).toEqual([]);
+      writeFileSync(join(folder, "assets/a.js"), "another");
+      expect(audit(folder, publicConfig).findings).toEqual([{ file: pack, what: "carries assets/a.js, not as the folder has it" }]);
     } finally {
       rmSync(folder, { recursive: true });
     }

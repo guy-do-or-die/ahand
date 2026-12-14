@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { libraryPack } from "./keep/packs.ts";
 import { ahandConfig, buildMark, cacheDir, conditions, countsItself, cspMeta, cssTarget, handyProxy, hasPrivy, isLocalChain, keepsItself, outDir, previewHeaders, siteCard, workspaceAlias } from "./vite.shared.ts";
 
 // The main build: index.html (the app) and, in local builds only, gallery.html (the kit). exit.html is the second build (vite.exit.config.ts) and sw.js the third (vite.keep.config.ts), written into the same folder afterwards;
@@ -11,7 +12,7 @@ import { ahandConfig, buildMark, cacheDir, conditions, countsItself, cspMeta, cs
 const local = isLocalChain();
 
 export default defineConfig({
-  plugins: [ahandConfig(), react(), tailwindcss(), cspMeta(), siteCard(), buildMark()],
+  plugins: [ahandConfig(), react(), tailwindcss(), cspMeta(), siteCard(), buildMark(), ...(keepsItself() ? [libraryPack(outDir)] : [])],
   resolve: { conditions, alias: workspaceAlias },
   // routes.ts reads it; with false the local-only screens are dead code and never emitted.
   // wallet/config.ts reads __AHAND_PRIVY__: with false, Privy's SDK is never emitted.

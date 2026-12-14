@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, test } from "bun:test";
 
-import { GONE_MS, answer, forgetAll, fromKept, keepBuild, newestKept, type KeepDeps } from "./keeper";
-import { MARK_PATH, SHA_HEADER, setName } from "./logic";
+import { GONE_MS, RETRY_MS, TRIES, answer, forgetAll, fromKept, keepBuild, newestKept, type KeepDeps } from "./keeper";
+import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, packPath, packsName, setName } from "./logic";
 
 /** Cache Storage with what the keeper uses of it: named sets of path → answer. */
 function store() {
@@ -17,17 +17,35 @@ function store() {
       put: async (key: RequestInfo | URL, response: Response) => void set.set(pathOf(key), response),
     } as unknown as Cache;
   };
-  const caches = { keys: async () => [...sets.keys()], open: async (name: string) => open(name), delete: async (name: string) => sets.delete(name) } as unknown as CacheStorage;
+  const match = async (key: RequestInfo | URL) => {
+    for (const name of sets.keys()) {
+      const held = await open(name).match(key);
+      if (held) return held;
+    }
+    return undefined;
+  };
+  const caches = { keys: async () => [...sets.keys()], open: async (name: string) => open(name), delete: async (name: string) => sets.delete(name), match } as unknown as CacheStorage;
   return { sets, caches };
 }
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** A site: its files, the record that names them, and how many times each path was asked for. */
-function site(built: Record<string, string>, hash: string, extra: Record<string, unknown> = {}) {
-  const files = { ...built };
+/** A pack as the build writes it (packs.ts), with other bytes in place of a file's where `wrong` says so. */
+function packOf(files: Record<string, string>, wrong: Record<string, string> = {}): string {
+  const index = JSON.stringify(Object.entries(files).map(([path, text]) => [path, text.length]));
+  return String(index.length).padStart(INDEX_DIGITS, "0") + index + Object.entries(files).map(([path, text]) => wrong[path] ?? text).join("");
+}
+
+const isFont = (path: string) => path.endsWith(".woff2");
+
+/** A site: its files, the packs of them (the fonts and the rest), the record that names them all, and every path it was asked for. */
+function site(built: Record<string, string>, hash: string) {
+  const some = (want: (path: string) => boolean) => Object.fromEntries(Object.entries(built).filter(([path]) => want(path)));
+  const packs = Object.fromEntries([some(isFont), some((path) => !isFont(path))].map((files) => packOf(files)).map((pack) => [packPath(sha(pack)), pack]));
+  const files = { ...built, ...packs };
+  const [fonts, rest] = Object.keys(packs) as [string, string];
   const asked: string[] = [];
-  const record = { hash, files: Object.entries(files).map(([path, text]) => ({ path, sha256: sha(text), bytes: text.length })), ...extra };
+  const record = { hash, files: Object.entries(files).map(([path, text]) => ({ path, sha256: sha(text), bytes: text.length })) };
   let up = true;
   const serve = async (input: Request | string): Promise<Response> => {
     const path = new URL(typeof input === "string" ? input : input.url, "http://site.test").pathname;
@@ -37,9 +55,12 @@ function site(built: Record<string, string>, hash: string, extra: Record<string,
     const text = files[path.slice(1)] ?? (path.slice(path.lastIndexOf("/") + 1).includes(".") ? undefined : files["index.html"]);
     return text === undefined ? new Response("not found", { status: 404 }) : new Response(text, { headers: { "content-type": "text/plain", "content-encoding": "gzip" } });
   };
-  return { asked, record, files, serve, down: () => (up = false), back: () => (up = true) };
+  return { asked, record, files, packs: packsName([{ path: fonts }, { path: rest }]), fonts: `/${fonts}`, rest: `/${rest}`, serve, down: () => (up = false), back: () => (up = true) };
 }
 
+const SITE = { app: { "content-security-policy": "default-src 'self'" }, exit: "default-src 'none'" };
+
+/** The worker's hold on the world. `packs` are its own build's: nobody's unless a test says so, so it looks at the record. */
 function deps(caches: CacheStorage, fetch: KeepDeps["fetch"], more: Partial<KeepDeps> = {}): KeepDeps {
   let clock = 1_000;
   return {
@@ -48,6 +69,8 @@ function deps(caches: CacheStorage, fetch: KeepDeps["fetch"], more: Partial<Keep
     digest: async (bytes) => createHash("sha256").update(new Uint8Array(bytes)).digest().buffer as ArrayBuffer,
     now: () => clock++,
     savingData: () => false,
+    packs: "",
+    headers: SITE,
     gone: { until: 0 },
     ...more,
   };
@@ -55,76 +78,161 @@ function deps(caches: CacheStorage, fetch: KeepDeps["fetch"], more: Partial<Keep
 
 const H1 = "1".repeat(64);
 const H2 = "2".repeat(64);
-const BUILD_1 = { "index.html": "<p>one</p>", "assets/app-1.js": "one()", "assets/font.woff2": "font" };
-const BUILD_2 = { "index.html": "<p>two</p>", "assets/app-2.js": "two()", "assets/font.woff2": "font" };
+/** The fonts outweigh the rest, as the pack that stays from build to build does. */
+const FONT = "font".repeat(40);
+const BUILD_1 = { "index.html": "<p>one</p>", "assets/app-1.js": "one()", "assets/font.woff2": FONT };
+const BUILD_2 = { "index.html": "<p>two</p>", "assets/app-2.js": "two()", "assets/font.woff2": FONT };
 const get = (path: string) => new Request(`http://site.test${path}`);
 
 describe("keeping a build", () => {
-  test("every file the record names is stored under its path, and the set says what it holds", async () => {
+  test("a first keep asks for the record and the packs, the smallest first, and stores every file under its path", async () => {
     const { sets, caches } = store();
     const one = site(BUILD_1, H1);
     expect(await keepBuild(deps(caches, one.serve))).toBe("kept");
+    expect(one.asked).toEqual(["/build.json", one.rest, one.fonts]);
     const set = sets.get(setName(H1))!;
     expect([...set.keys()].sort()).toEqual(["/.ahand-kept", "/assets/app-1.js", "/assets/font.woff2", "/build.json", "/index.html"]);
     // The record itself is kept as it was read, so the build can still be named with the server gone.
     expect(await set.get("/build.json")!.clone().json()).toEqual(one.record);
     expect(await set.get("/assets/app-1.js")!.clone().text()).toBe("one()");
     expect(set.get("/index.html")!.headers.get(SHA_HEADER)).toBe(sha("<p>one</p>"));
-    expect(set.get("/index.html")!.headers.has("content-encoding")).toBe(false);
-    expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 19, at: expect.any(Number) });
+    expect(set.get("/index.html")!.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(set.get("/index.html")!.headers.get("content-security-policy")).toBe(SITE.app["content-security-policy"]);
+    expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 175, at: expect.any(Number), packs: one.packs });
+    // Nothing is left of the note a try begins with.
+    expect(sets.has(TRIES)).toBe(false);
   });
 
-  test("the copy people download, which the record names, is not stored", async () => {
+  test("a pack that arrives in pieces of any size is the same files", async () => {
+    for (const size of [1, 7, 64]) {
+      const { sets, caches } = store();
+      const one = site(BUILD_1, H1);
+      const trickle: KeepDeps["fetch"] = async (input) => {
+        const whole = new Uint8Array(await (await one.serve(input)).arrayBuffer());
+        let at = 0;
+        return new Response(new ReadableStream({ pull: (to) => (at < whole.length ? to.enqueue(whole.subarray(at, (at += size))) : to.close()) }));
+      };
+      expect(await keepBuild(deps(caches, trickle))).toBe("kept");
+      expect(await sets.get(setName(H1))!.get("/index.html")!.clone().text()).toBe("<p>one</p>");
+      expect(await sets.get(setName(H1))!.get("/assets/font.woff2")!.clone().text()).toBe(FONT);
+    }
+  });
+
+  test("the copy people download, the paper's PDFs and the worker are in the record and in no set", async () => {
     const { sets, caches } = store();
-    const one = site({ ...BUILD_1, "ahand.html": "<p>the whole app</p>" }, H1, { copy: { file: "ahand.html" } });
+    const one = site(BUILD_1, H1);
+    for (const path of ["ahand.html", "paper/paper-en.pdf", "sw.js"]) one.record.files.push({ path, sha256: sha(path), bytes: 5 });
     expect(await keepBuild(deps(caches, one.serve))).toBe("kept");
-    expect(sets.get(setName(H1))!.has("/ahand.html")).toBe(false);
-    expect(one.asked).not.toContain("/ahand.html");
+    expect([...sets.get(setName(H1))!.keys()].filter((key) => /ahand\.html|pdf|sw\.js/.test(key))).toEqual([]);
+    expect(one.asked).toHaveLength(3);
   });
 
-  test("a build already kept whole costs one look at the record", async () => {
+  test("a worker of the build kept newest asks the server nothing", async () => {
     const { caches } = store();
     const one = site(BUILD_1, H1);
     await keepBuild(deps(caches, one.serve));
     one.asked.length = 0;
-    expect(await keepBuild(deps(caches, one.serve))).toBe("already");
-    expect(one.asked).toEqual(["/build.json"]);
+    expect(await keepBuild(deps(caches, one.serve, { packs: one.packs }))).toBe("already");
+    expect(one.asked).toEqual([]);
   });
 
-  test("a file whose bytes are not the record's stops the set: it answers no page", async () => {
+  test("a worker of another build costs one look at the record when the build served is the one kept", async () => {
     const { sets, caches } = store();
     const one = site(BUILD_1, H1);
-    one.files["assets/app-1.js"] = "someone else's code";
+    await keepBuild(deps(caches, one.serve));
+    one.asked.length = 0;
+    expect(await keepBuild(deps(caches, one.serve, { packs: "another" }))).toBe("already");
+    expect(one.asked).toEqual(["/build.json"]);
+    expect(sets.has(TRIES)).toBe(false);
+  });
+
+  test("one wrong byte in a pack stops the set: it answers no page", async () => {
+    const { sets, caches } = store();
+    const one = site(BUILD_1, H1);
+    one.files[one.rest.slice(1)] = packOf({ "index.html": "<p>one</p>", "assets/app-1.js": "one()" }, { "assets/app-1.js": "0ne()" });
     expect(await keepBuild(deps(caches, one.serve))).toBe("mismatch");
+    expect(sets.get(setName(H1))!.has("/assets/app-1.js")).toBe(false);
     expect(sets.get(setName(H1))!.has(MARK_PATH)).toBe(false);
     expect(await newestKept(caches)).toBeUndefined();
     expect(await fromKept(caches, "/thank", true)).toBeUndefined();
   });
 
-  test("an unfinished set is finished on the next try without fetching what it holds", async () => {
+  test("a pack that is something else, names a file the record does not, or carries too little keeps nothing", async () => {
+    const cases: [string, string][] = [
+      ["<!doctype html><p>parked</p>", "mismatch"],
+      ["", "failed"],
+      [packOf({ "index.html": "<p>one</p>", "assets/other.js": "x" }), "mismatch"],
+      [packOf({ "index.html": "<p>longer</p>" }), "mismatch"],
+      [packOf({ "index.html": "<p>one</p>" }), "mismatch"],
+      [packOf({ "index.html": "<p>one</p>", "assets/app-1.js": "one()" }).slice(0, -1), "failed"],
+    ];
+    for (const [body, outcome] of cases) {
+      const { caches } = store();
+      const one = site(BUILD_1, H1);
+      one.files[one.rest.slice(1)] = body;
+      expect(await keepBuild(deps(caches, one.serve)), body).toBe(outcome as "failed");
+      expect(await newestKept(caches)).toBeUndefined();
+    }
+  });
+
+  test("a try that did not end well waits, four times longer each time, and then stores only what is missing", async () => {
     const { caches } = store();
     const one = site(BUILD_1, H1);
     let fail = true;
-    const flaky: KeepDeps["fetch"] = async (input) => {
-      const path = new URL(typeof input === "string" ? input : input.url, "http://site.test").pathname;
-      if (fail && path === "/assets/font.woff2") return new Response("busy", { status: 503 });
-      return one.serve(input);
-    };
-    expect(await keepBuild(deps(caches, flaky))).toBe("failed");
+    const flaky: KeepDeps["fetch"] = async (input) => (fail && input === one.fonts ? new Response("busy", { status: 503 }) : one.serve(input));
+    let now = 1_000;
+    const at = () => deps(caches, flaky, { now: () => now });
+    expect(await keepBuild(at())).toBe("failed");
+    one.asked.length = 0;
+    now += RETRY_MS - 1;
+    expect(await keepBuild(at())).toBe("later");
+    expect(one.asked).toEqual([]);
+    now += 1;
+    expect(await keepBuild(at())).toBe("failed");
+    now += 4 * RETRY_MS - 1;
+    expect(await keepBuild(at())).toBe("later");
+    now += 1;
     fail = false;
     one.asked.length = 0;
-    expect(await keepBuild(deps(caches, flaky))).toBe("kept");
-    expect(one.asked).toEqual(["/build.json", "/assets/font.woff2"]);
+    expect(await keepBuild(at())).toBe("kept");
+    // The small pack's files stand in the unfinished set from the first try: it is let go after its index.
+    expect(one.asked).toEqual(["/build.json", one.rest, one.fonts]);
   });
 
-  test("the next build fetches only what changed, and the set before it stays", async () => {
+  test("a store with no room is asked for no pack", async () => {
+    const { caches } = store();
+    const one = site(BUILD_1, H1);
+    const full = { ...caches, open: async () => ({ match: async () => undefined, put: async () => Promise.reject(new DOMException("full", "QuotaExceededError")) }) } as unknown as CacheStorage;
+    expect(await keepBuild(deps(full, one.serve))).toBe("failed");
+    expect(one.asked).toEqual(["/build.json"]);
+  });
+
+  test("the next build fetches only the pack that changed, and the set before it stays", async () => {
     const { sets, caches } = store();
     await keepBuild(deps(caches, site(BUILD_1, H1).serve));
     const two = site(BUILD_2, H2);
     expect(await keepBuild(deps(caches, two.serve, { now: () => 5_000 }))).toBe("kept");
-    expect(two.asked).toEqual(["/build.json", "/index.html", "/assets/app-2.js"]);
+    expect(two.fonts).toBe(site(BUILD_1, H1).fonts);
+    expect(two.asked).toEqual(["/build.json", two.rest]);
     expect([...sets.keys()].sort()).toEqual([setName(H1), setName(H2)]);
     expect((await newestKept(caches))!.hash).toBe(H2);
+  });
+
+  test("a pack that carries nothing missing is let go after its index", async () => {
+    const { caches } = store();
+    await keepBuild(deps(caches, site(BUILD_1, H1).serve));
+    // Only a font changed, and the small pack is asked first whatever it carries.
+    const two = site({ "index.html": "<p>one</p>", "assets/app-1.js": "one()", "assets/font-2.woff2": `new ${FONT}` }, H2);
+    let sent = 0;
+    const counted: KeepDeps["fetch"] = async (input) => {
+      const answer = await two.serve(input);
+      if (input !== two.rest) return answer;
+      const whole = new Uint8Array(await answer.arrayBuffer());
+      return new Response(new ReadableStream({ pull: (to) => (sent < whole.length ? to.enqueue(whole.subarray(sent, (sent += 1))) : to.close()) }));
+    };
+    expect(await keepBuild(deps(caches, counted, { now: () => 5_000 }))).toBe("kept");
+    expect(two.asked).toEqual(["/build.json", two.rest, two.fonts]);
+    expect(sent).toBeLessThan(two.files[two.rest.slice(1)]!.length - 10);
   });
 
   test("a third build drops the oldest set", async () => {
@@ -145,7 +253,7 @@ describe("keeping a build", () => {
     one.asked.length = 0;
     expect(await keepBuild(deps(caches, one.serve, { now: () => 3_000 }))).toBe("already");
     expect(one.asked).toEqual(["/build.json"]);
-    expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 19, at: 3_000 });
+    expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 175, at: 3_000, packs: one.packs });
     // With the server gone, the store answers with the build the site serves, not the one it left.
     one.down();
     const gone = deps(caches, one.serve, { now: () => 4_000 });
@@ -181,6 +289,7 @@ describe("keeping a build", () => {
     const { sets, caches } = store();
     await keepBuild(deps(caches, site(BUILD_1, H1).serve));
     sets.set("someone-else", new Map());
+    sets.set(TRIES, new Map());
     expect(await forgetAll(caches)).toBe(1);
     expect([...sets.keys()]).toEqual(["someone-else"]);
   });
@@ -213,6 +322,18 @@ describe("answering", () => {
     expect(with1.gone.until).toBeGreaterThan(0);
   });
 
+  test("a kept file named by its content is answered with no request, whatever build the server is at", async () => {
+    const { caches, one } = await kept();
+    one.asked.length = 0;
+    for (const server of [one, site(BUILD_2, H2)]) {
+      expect(await (await answer(deps(caches, server.serve), get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
+      expect(server.asked).toEqual([]);
+    }
+    // A file with a plain name may change under it: the server is asked.
+    await answer(deps(caches, one.serve), get("/build.json"), { page: false });
+    expect(one.asked).toEqual(["/build.json"]);
+  });
+
   test("a host that answers every address with an error page: the kept page and files", async () => {
     const { caches } = await kept();
     const parked = deps(caches, async () => new Response("parked", { status: 404 }));
@@ -234,7 +355,7 @@ describe("answering", () => {
     one.down();
     await answer(with1, get("/thank"), { page: true });
     one.asked.length = 0;
-    await answer(with1, get("/assets/app-1.js"), { page: false });
+    await answer(with1, get("/build.json"), { page: false });
     expect(one.asked).toEqual([]);
     one.back();
     expect(await (await answer(with1, get("/thank"), { page: true })).text()).toBe("<p>one</p>");

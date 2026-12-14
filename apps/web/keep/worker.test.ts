@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
-import { KEEP_NOW } from "./logic";
+import { KEEP_NOW, KEEP_STOP } from "./logic";
 
 /**
  * The worker's own wiring (worker.ts), run against a stand-in worker scope. Activation must wait
@@ -21,7 +21,7 @@ const scope = {
   clients: { claim: async () => void claimed++ },
   registration: { unregister: async () => true },
   location: { origin: "https://site.test" },
-  caches: { keys: async () => [], open: async () => ({ match: async () => undefined, put: async () => undefined }), delete: async () => true },
+  caches: { keys: async () => [], match: async () => undefined, open: async () => ({ match: async () => undefined, put: async () => undefined }), delete: async () => true },
   // The server takes its time: /build.json and every file of the build stay unanswered.
   fetch: (input: Request | string) => {
     asked.push(new URL(typeof input === "string" ? input : input.url, "https://site.test").pathname);
@@ -32,18 +32,19 @@ const scope = {
 };
 
 const globals = globalThis as Record<string, unknown>;
-const before = { self: globals.self, keep: globals.__AHAND_KEEP__ };
+/** What the build sets in the worker (vite.keep.config.ts). */
+const built: Record<string, unknown> = { __AHAND_KEEP__: true, __AHAND_PACKS__: "", __AHAND_HEADERS__: { app: {}, exit: "" } };
+const before = { self: globals.self };
 
 beforeAll(async () => {
   globals.self = scope;
-  globals.__AHAND_KEEP__ = true;
+  Object.assign(globals, built);
   await import("./worker");
 });
 
 afterAll(() => {
   globals.self = before.self;
-  if (before.keep === undefined) delete globals.__AHAND_KEEP__;
-  else globals.__AHAND_KEEP__ = before.keep;
+  for (const name of Object.keys(built)) delete globals[name];
 });
 
 test("activation waits for the claim alone, never for keeping the build", async () => {
@@ -63,7 +64,17 @@ test("keeping starts when the page asks, under the message's own waitUntil", asy
   expect(kept).toHaveLength(1);
 });
 
-test("a file is answered without starting a keep of its own", () => {
+test("a person who stops keeping while the keeper waits is kept nothing, and no look at the record is made", async () => {
+  const work: Promise<unknown>[] = [];
+  const tell = (data: unknown) => listeners.get("message")!({ data, waitUntil: (done) => void work.push(done) });
+  tell(KEEP_NOW);
+  tell(KEEP_STOP);
+  await Promise.all(work);
+  expect(work).toHaveLength(1);
+  expect(asked).toEqual([]);
+});
+
+test("a file is answered without starting a keep of its own", async () => {
   const kept: Promise<unknown>[] = [];
   let answered: Promise<Response> | undefined;
   listeners.get("fetch")!({
@@ -73,5 +84,6 @@ test("a file is answered without starting a keep of its own", () => {
   });
   expect(answered).toBeDefined();
   expect(kept).toHaveLength(0);
+  await new Promise((done) => setTimeout(done, 0));
   expect(asked).toEqual(["/assets/app.js"]);
 });

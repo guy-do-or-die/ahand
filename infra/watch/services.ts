@@ -8,7 +8,7 @@ import { newBlobAuthor, newChatKey, sealBlob, storeBlobs } from "@ahand/deliver"
 import { CIRCLE_PAYMASTER_ABI, findBlockAt, readCirclePrice } from "@ahand/sdk";
 import { getAbiItem, isAddressEqual, type Address, type PublicClient } from "viem";
 
-import { inlineScriptHashes } from "../../apps/web/deploy.ts";
+import { inlineScriptHashes } from "../../apps/web/csp.ts";
 import type { AppConfig } from "../../apps/web/src/config/schema.ts";
 import { PATIENCE, checked, need, type Found, type Patience } from "./found.ts";
 import { HEAD_AGE } from "./marks.ts";

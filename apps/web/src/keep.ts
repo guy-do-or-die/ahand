@@ -1,7 +1,7 @@
 /**
  * The site keeps itself, the page's side. A build whose configuration says `keep` registers the
  * site's own worker (/sw.js, apps/web/keep): it stores the build's files in this browser, each
- * checked against /build.json, and answers from them only when the server does not. The page
+ * checked against /build.json, and answers from them when the server does not. The page
  * reads the same store to say what this device keeps (/core), and a person can ask this browser
  * not to keep the site: one line in localStorage under the literal key "ahand-keep" (no secret),
  * read before the worker is registered.
@@ -9,8 +9,8 @@
  * A build without `keep` registers nothing. Its /sw.js is the remover, which a browser that still
  * has a keeper fetches on its own.
  */
-import { forgetAll, newestKept } from "../keep/keeper";
-import { KEEP_NOW, type KeptMark } from "../keep/logic";
+import { forgetAll, forgetTries, newestKept } from "../keep/keeper";
+import { KEEP_NOW, KEEP_STOP, type KeptMark } from "../keep/logic";
 
 import { config } from "./config";
 
@@ -35,6 +35,8 @@ export function keepingOff(): boolean {
 }
 
 async function forget(): Promise<void> {
+  navigator.serviceWorker.oncontrollerchange = null;
+  navigator.serviceWorker.controller?.postMessage(KEEP_STOP);
   const registrations = await navigator.serviceWorker.getRegistrations();
   await Promise.all(registrations.map((registration) => registration.unregister()));
   await forgetAll(caches);
@@ -43,8 +45,10 @@ async function forget(): Promise<void> {
 /**
  * Registers the worker and, once it is active, asks it to keep the build. The worker never keeps
  * while it activates: Safari would hold this page's requests until it was done (keep/worker.ts).
+ * A later build brings its own worker, which takes over while the page is open and is asked too.
  */
 async function register(): Promise<void> {
+  navigator.serviceWorker.oncontrollerchange = () => navigator.serviceWorker.controller?.postMessage(KEEP_NOW);
   await navigator.serviceWorker.register("/sw.js");
   (await navigator.serviceWorker.ready).active?.postMessage(KEEP_NOW);
 }
@@ -85,5 +89,7 @@ export async function resumeKeeping(): Promise<void> {
   } catch {
     // storage is closed: nothing said no in the first place
   }
+  // A person who asks is not made to wait out an earlier try that did not end well.
+  await forgetTries(caches).catch(() => undefined);
   await register().catch(() => undefined);
 }

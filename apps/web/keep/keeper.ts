@@ -2,26 +2,34 @@
  * The site keeps itself: what the worker does, with the browser handed in (so tests run it with
  * stand-ins).
  *
- * The server is always asked first. While it answers, a visitor gets exactly what they get with no
- * worker: the newest build, never an older one from the store. The store answers only when the
+ * The server is asked first. While it answers, a visitor gets exactly what they get with no
+ * worker: the newest build, never an older one from the store. The store answers when the
  * server does not: the request fails, takes longer than `limitMs`, or comes back as an error
  * (a host that is gone, parked or broken). Then a page address gets the kept index.html and a
- * file gets its kept copy.
+ * file gets its kept copy. The files under /assets/ are the exception: each is named by its
+ * content and never changes under its name, so a kept one is the very file the server would send,
+ * and it is answered from the store without a request.
  *
- * Keeping: after a page was served, or when the page asks for it, the worker reads /build.json and, for a build it does not
- * hold whole yet, fetches every file the record names, hashes it and stores it only when the hash
- * is the record's. One wrong file and the set stays unfinished: it answers no page. The record
- * is stored beside them as it was read. A file an
- * earlier set already holds under the same hash is taken from there, not fetched again. The set
- * before the newest stays too, so a tab that still runs the build before finds its files. A build
- * held whole that the server serves again after a later one (a rollback) is the current set
- * again: the store answers with it, and the later one is the set before.
+ * Keeping: after a page was served, or when the page asks for it, the worker compares the packs it
+ * was built with (the browser itself looks for a new worker at each visit) with those of the newest
+ * whole set. The same: nothing is asked. Others: it reads /build.json, takes every file an earlier
+ * set holds under the same hash from there, and fetches packs, the smallest first, until no file
+ * is missing. A later build mostly changes the app's own files, which are the small pack. Each
+ * file out of a pack is hashed and stored only when the hash is the record's. One wrong file and
+ * the set stays unfinished: it answers no page. The record is stored beside them as it was read.
+ * The set before the newest stays too, so a tab that still runs the build before finds its files.
+ * A build held whole that the server serves again after a later one (a rollback) is the current
+ * set again: the store answers with it, and the later one is the set before.
+ *
+ * A try that does not end well is not repeated at once: it is noted before a pack is fetched, and
+ * each one waits four times longer than the one before it, up to a week. A store that can't take
+ * the note can't take a build either, and then no pack is fetched at all.
  *
  * What the worker sees: same-site GET requests, their paths and query strings. A link's fragment
  * never leaves the page, so it never reaches the worker. It stores build files alone, under their
  * paths: no address a person opened, nothing they typed.
  */
-import { MARK_PATH, SHA_HEADER, hexOf, isPagePath, isSet, keptHeaders, readMark, readRecord, setName, type KeptMark } from "./logic";
+import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, hexOf, isPagePath, isSet, keptHeaders, packsName, readIndex, readMark, readRecord, setName, type KeptFile, type KeptMark, type SiteHeaders } from "./logic";
 
 export interface KeepDeps {
   caches: CacheStorage;
@@ -31,16 +39,26 @@ export interface KeepDeps {
   now: () => number;
   /** The device asks sites to use less data. */
   savingData: () => boolean;
+  /** The packs of the build this worker came with (`packsName`). */
+  packs: string;
+  /** What the site sends with its files. */
+  headers: SiteHeaders;
   /** Until when the server is taken as gone, so files skip the wait: set and cleared by `answer`. */
   gone: { until: number };
 }
 
-export type KeepOutcome = "kept" | "already" | "saving-data" | "no-record" | "mismatch" | "failed";
+export type KeepOutcome = "kept" | "already" | "later" | "saving-data" | "no-record" | "mismatch" | "failed";
 
 /** How long a request waits for the server before the store answers. */
 export const LIMIT_MS = 6_000;
 /** After the server failed to answer, how long files are taken from the store first. */
 export const GONE_MS = 30_000;
+/** How long after a first try that did not end well the next one may start. Each later wait is four times longer. */
+export const RETRY_MS = 60_000;
+const RETRY_MOST_MS = 7 * 24 * 3_600_000;
+/** The store that holds the note of tries, apart from the sets. */
+export const TRIES = "ahand-keep-tries";
+const TRIES_PATH = "/.ahand-tries";
 
 interface KeptSet {
   name: string;
@@ -96,10 +114,99 @@ async function keepOnly(caches: CacheStorage, sets: KeptSet[], current: string, 
   for (const old of sets) if (old.name !== current && old.name !== before) await caches.delete(old.name);
 }
 
+interface Tries {
+  count: number;
+  at: number;
+}
+
+async function readTries(caches: CacheStorage): Promise<Tries | undefined> {
+  if (!(await caches.keys()).includes(TRIES)) return undefined;
+  const note = await (await caches.open(TRIES)).match(TRIES_PATH, LOOK);
+  return note?.json() as Promise<Tries> | undefined;
+}
+
+/** Forgets the tries that did not end well, so the next one need not wait. */
+export const forgetTries = (caches: CacheStorage): Promise<boolean> => caches.delete(TRIES);
+
+/** Whether the last try that did not end well is too recent for another. */
+const tooSoon = (last: Tries | undefined, now: number): boolean => last !== undefined && now >= last.at && now < last.at + Math.min(RETRY_MS * 4 ** (last.count - 1), RETRY_MOST_MS);
+
+/** The bytes of a stream, taken in pieces of a given length; undefined when it ends before that. */
+function pieces(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  let chunks: Uint8Array[] = [];
+  let held = 0;
+  return {
+    async take(length: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+      while (held < length) {
+        const { done, value } = await reader.read();
+        if (done) return undefined;
+        chunks.push(value);
+        held += value.length;
+      }
+      const piece = new Uint8Array(length);
+      let at = 0;
+      while (at < length) {
+        const chunk = chunks[0]!;
+        const part = chunk.subarray(0, length - at);
+        piece.set(part, at);
+        at += part.length;
+        if (part.length === chunk.length) chunks = chunks.slice(1);
+        else chunks[0] = chunk.subarray(part.length);
+      }
+      held -= length;
+      return piece;
+    },
+    /** Takes no more of it. */
+    stop: () => reader.cancel().catch(() => undefined),
+  };
+}
+
+/**
+ * Fetches a pack and stores the files of it that are `missing`, one by one as their bytes arrive, so
+ * no more than one file is held in memory. A pack that carries none of them is let go after its index.
+ */
+async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: ReadonlyMap<string, KeptFile>, missing: Set<string>): Promise<"done" | "mismatch" | "failed"> {
+  const live = await deps.fetch(`/${pack.path}`, { cache: "no-store" });
+  if (!live.ok || !live.body) return "failed";
+  const from = pieces(live.body);
+  const text = new TextDecoder();
+  try {
+    const digits = await from.take(INDEX_DIGITS);
+    if (!digits) return "failed";
+    const length = Number(text.decode(digits));
+    if (!Number.isInteger(length) || length <= 0 || length > pack.bytes) return "mismatch";
+    const index = await from.take(length);
+    if (!index) return "failed";
+    const files = readIndex(text.decode(index), known);
+    if (!files) return "mismatch";
+    let left = files.filter((file) => missing.has(file.path)).length;
+    for (const file of files) {
+      if (left === 0) break;
+      const body = await from.take(file.bytes);
+      if (!body) return "failed";
+      if (!missing.has(file.path)) continue;
+      if (hexOf(await deps.digest(body.buffer)) !== file.sha256) return "mismatch";
+      await set.put(`/${file.path}`, new Response(body, { status: 200, headers: keptHeaders(file.path, file.sha256, deps.headers) }));
+      missing.delete(file.path);
+      left--;
+    }
+    return "done";
+  } finally {
+    await from.stop();
+  }
+}
+
 /** Stores the build the server serves now, each file checked against /build.json. */
 export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
   if (deps.savingData()) return "saving-data";
   try {
+    const before = await keptSets(deps.caches);
+    const newest = before[0]?.mark;
+    if (newest?.packs === deps.packs) return "already";
+    const last = await readTries(deps.caches);
+    if (tooSoon(last, deps.now())) return "later";
+
     const answer = await deps.fetch("/build.json", { cache: "no-store" });
     if (!answer.ok) return "no-record";
     const text = await answer.text();
@@ -107,48 +214,51 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
     if (!record) return "no-record";
 
     const name = setName(record.hash);
-    const before = await keptSets(deps.caches);
-    const whole = before.filter((set) => set.mark);
-    const held = whole.find((set) => set.name === name);
+    const held = before.find((set) => set.mark && set.name === name);
     if (held) {
       // The server went back to a build this device still holds (a rollback, or a revert that
       // builds the same bytes): it is the current one again, and the store answers with it.
-      if (whole[0] !== held) {
+      if (before[0] !== held) {
         await held.cache.put(MARK_PATH, markEntry({ ...held.mark!, at: deps.now() }));
-        await keepOnly(deps.caches, before, name, whole[0]!.name);
+        await keepOnly(deps.caches, before, name, before[0]!.name);
       }
+      await forgetTries(deps.caches);
       return "already";
     }
+
+    const note = await deps.caches.open(TRIES);
+    await note.put(TRIES_PATH, new Response(JSON.stringify({ count: (last?.count ?? 0) + 1, at: deps.now() } satisfies Tries)));
     const set = await deps.caches.open(name);
 
-    let bytes = 0;
+    // What this set or an earlier one holds already, unfinished ones too: each file was checked when it was stored.
+    const missing = new Set<string>();
     for (const file of record.files) {
       const key = `/${file.path}`;
-      const held = await set.match(key, LOOK);
-      if (held?.headers.get(SHA_HEADER) !== file.sha256) {
-        let same: Response | undefined;
-        for (const earlier of whole) {
-          const kept = await earlier.cache.match(key, LOOK);
-          if (kept?.headers.get(SHA_HEADER) !== file.sha256) continue;
-          same = kept;
-          break;
-        }
-        if (same) await set.put(key, same);
-        else {
-          const live = await deps.fetch(key, { cache: "no-cache" });
-          if (!live.ok) return "failed";
-          const body = await live.arrayBuffer();
-          if (hexOf(await deps.digest(body)) !== file.sha256) return "mismatch";
-          await set.put(key, new Response(body, { status: 200, headers: keptHeaders(live.headers, file.sha256) }));
-        }
+      if ((await set.match(key, LOOK))?.headers.get(SHA_HEADER) === file.sha256) continue;
+      let same: Response | undefined;
+      for (const earlier of before) {
+        const kept = await earlier.cache.match(key, LOOK);
+        if (kept?.headers.get(SHA_HEADER) !== file.sha256) continue;
+        same = kept;
+        break;
       }
-      bytes += file.bytes;
+      if (same) await set.put(key, same);
+      else missing.add(file.path);
     }
+    const known = new Map(record.files.map((file) => [file.path, file]));
+    for (const pack of record.packs) {
+      if (missing.size === 0) break;
+      const outcome = await unpack(deps, set, pack, known, missing);
+      if (outcome !== "done") return outcome;
+    }
+    if (missing.size > 0) return "mismatch";
 
     // The record itself, as it was read: the one file no record can name. /core reads it from here when the server is gone.
-    await set.put("/build.json", new Response(text, { status: 200, headers: keptHeaders(answer.headers, record.hash) }));
-    await set.put(MARK_PATH, markEntry({ hash: record.hash, files: record.files.length, bytes, at: deps.now() }));
-    await keepOnly(deps.caches, before, name, whole[0]?.name);
+    await set.put("/build.json", new Response(text, { status: 200, headers: keptHeaders("build.json", record.hash, deps.headers) }));
+    const bytes = record.files.reduce((sum, file) => sum + file.bytes, 0);
+    await set.put(MARK_PATH, markEntry({ hash: record.hash, files: record.files.length, bytes, at: deps.now(), packs: packsName(record.packs) }));
+    await keepOnly(deps.caches, before, name, newest && before[0]!.name);
+    await forgetTries(deps.caches);
     return "kept";
   } catch {
     // No network, no room, a store that refuses: nothing is kept this time.
@@ -156,10 +266,11 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
   }
 }
 
-/** Removes every set. */
+/** Removes every set, and the note of tries. */
 export async function forgetAll(caches: CacheStorage): Promise<number> {
   const names = (await caches.keys()).filter(isSet);
   for (const name of names) await caches.delete(name);
+  await forgetTries(caches);
   return names.length;
 }
 
@@ -167,12 +278,17 @@ export async function forgetAll(caches: CacheStorage): Promise<number> {
 const stands = (answer: Response): boolean => answer.ok || answer.type === "opaqueredirect" || (answer.status >= 300 && answer.status < 400);
 
 /**
- * The answer to a same-site GET: the server's when it stands, else the kept one, else whatever
- * the server said (or its failure).
+ * The answer to a same-site GET: a kept file named by its content at once, anything else the
+ * server's when it stands, else the kept one, else whatever the server said (or its failure).
  */
 export async function answer(deps: KeepDeps, request: Request, options: { page: boolean; limitMs?: number }): Promise<Response> {
   const { pathname } = new URL(request.url);
   const kept = () => fromKept(deps.caches, pathname, options.page).catch(() => undefined);
+
+  if (pathname.startsWith("/assets/")) {
+    const same = await deps.caches.match(request, LOOK).catch(() => undefined);
+    if (same) return same;
+  }
 
   // A page always asks the server first. Its files skip the wait while the server is taken as gone.
   if (!options.page && deps.now() < deps.gone.until) {

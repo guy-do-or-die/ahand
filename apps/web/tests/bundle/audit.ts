@@ -7,7 +7,8 @@
  *  - anvil's public test mnemonic or any of its ten keys, when the configuration is not local;
  *  - the gallery (gallery.html, assets/gallery-*) or the dev wallet's chunk (assets/dev-*), when
  *    the configuration is not local;
- *  - an HTML page of the main build without the CSP `<meta>` tag.
+ *  - an HTML page of the main build without the CSP `<meta>` tag;
+ *  - a pack of the build's files (keep/packs.ts) that carries anything but the files beside it.
  *
  * Privy's SDK (email, wallet/privy-host.tsx) is the one third-party library whose text names many
  * other services (wallet apps, WalletConnect, explorers). When the configuration has `privy`, the
@@ -28,6 +29,8 @@ import { mnemonicToAccount } from "viem/accounts";
 
 import { KNOWN_CHAINS } from "../../src/config/chains.ts";
 import { PRIVY_CSP } from "../../csp.ts";
+import { isPack } from "../../keep/logic.ts";
+import { readPack } from "../../keep/packs.ts";
 
 /** anvil's public test mnemonic (the dev wallet's, local builds only). */
 export const ANVIL_MNEMONIC = "test test test test test test test test test test test junk";
@@ -94,7 +97,7 @@ export const READING_LINKS: Readonly<Record<string, string>> = {
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */
 const EXIT_LOCAL_HINT = "http://127.0.0.1:";
-/** The copy people keep, ahand.html: its policy lets it read a network on this machine (csp.ts COPY_CONNECT). */
+/** The copy people keep, ahand.html: its policy lets it read a network on this machine (csp.ts COPY_CONNECT). The worker answers with exit.html's policy, which says the same. */
 const COPY_LOCAL = ["http://127.0.0.1:", "http://localhost:"];
 
 export interface AuditConfig {
@@ -179,6 +182,13 @@ export function audit(folder: string, config: AuditConfig): { findings: Finding[
       findings.push({ file, what: "a source map would ship" });
       continue;
     }
+    if (isPack(file)) {
+      // The files of the folder again: each is audited where it stands.
+      for (const { path: inside, bytes } of readPack(readFileSync(path))) {
+        if (!existsSync(join(folder, inside)) || !readFileSync(join(folder, inside)).equals(bytes)) findings.push({ file, what: `carries ${inside}, not as the folder has it` });
+      }
+      continue;
+    }
     if (!TEXT.test(file)) continue;
     const text = readFileSync(path, "utf8");
     if (/[#@]\s*sourceMappingURL=/.test(text)) findings.push({ file, what: "a sourceMappingURL comment" });
@@ -191,7 +201,7 @@ export function audit(folder: string, config: AuditConfig): { findings: Finding[
       // The domain's Farcaster manifest names the site it was signed for; Farcaster clients read it, the app never fetches it.
       if (file === ".well-known/farcaster.json") continue;
       if (file === "exit.html" && `${origin}:`.startsWith(EXIT_LOCAL_HINT)) continue;
-      if (file === "ahand.html" && COPY_LOCAL.some((local) => `${origin}:`.startsWith(local))) continue;
+      if ((file === "ahand.html" || file === "sw.js") && COPY_LOCAL.some((local) => `${origin}:`.startsWith(local))) continue;
       findings.push({ file, what: `an address that is not the configured RPC, relay or site: ${origin}` });
     }
     if (!config.chain.local) {

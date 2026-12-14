@@ -29,6 +29,7 @@
  * but this site: Privy's code is bundled with the app, and its wallet keys live inside its own
  * frame on auth.privy.io.
  */
+import { createHash } from "node:crypto";
 
 /**
  * What logging in through Privy needs beyond the app's own policy, as Privy's "Content Security
@@ -128,4 +129,30 @@ export function appHeaders(sources: CspSources): Record<string, string> {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   };
+}
+
+/** The sha256 sources of the inline scripts of an HTML file, as CSP writes them (the view server and static.ts compute the same). */
+export function inlineScriptHashes(html: string): string[] {
+  const hashes: string[] = [];
+  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (/\bsrc\s*=/i.test(match[1]!)) continue;
+    const body = match[2]!;
+    if (body === "") continue;
+    hashes.push(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
+  }
+  return hashes;
+}
+
+/**
+ * exit.html's CSP, as the view server's `cspFor(…, { inline, anyRpc: true })` writes it: the app's policy with
+ * its inline script named by hash, any https RPC or this machine, and the fonts it carries as data:.
+ * Never Privy's sources: exit.html carries no sign-in, only the reader's own wallet. No frame may show it.
+ */
+export function exitCsp(sources: CspSources, exitHtml: string): string {
+  const inline = inlineScriptHashes(exitHtml);
+  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}), ...(sources.names ? { names: sources.names } : {}) }, "header")
+    .replace("script-src 'self'", ["script-src 'self'", ...inline].join(" "))
+    .replace("font-src 'self'", "font-src 'self' data:")
+    .replace(/frame-ancestors [^;]*/, "frame-ancestors 'none'")
+    .replace(/connect-src ([^;]*)/, (_all, list: string) => `connect-src ${[...new Set([...list.split(" "), "https:", "http://127.0.0.1:*", "http://localhost:*"])].join(" ")}`);
 }

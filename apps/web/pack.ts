@@ -26,9 +26,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { appCsp, type CspSources } from "./csp.ts";
+import { COPY_FILE } from "./keep/logic.ts";
 
-/** The copy's name beside the build. */
-export const COPY_FILE = "ahand.html";
+export { COPY_FILE };
 /** The mark in a copy's page (src/config/own-rpc.ts reads it). */
 export const COPY_MARK = '<meta name="ahand-copy" content="1" />';
 

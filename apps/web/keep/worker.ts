@@ -7,10 +7,14 @@
  * without `keep`.
  */
 import { answer, forgetAll, keepBuild, type KeepDeps } from "./keeper";
-import { KEEP_NOW } from "./logic";
+import { KEEP_NOW, KEEP_STOP, type SiteHeaders } from "./logic";
 
 /** Set by the build from the configuration's `keep` (vite.keep.config.ts). */
 declare const __AHAND_KEEP__: boolean;
+/** The packs this build's files went into (packs.ts), one line: another build's worker is another file. */
+declare const __AHAND_PACKS__: string;
+/** The headers the site sends with its files. */
+declare const __AHAND_HEADERS__: SiteHeaders;
 
 interface Waits {
   waitUntil(work: Promise<unknown>): void;
@@ -40,8 +44,6 @@ const scope = self as unknown as WorkerScope;
 
 /** After a page was served or asked for keeping, how long the keeper waits before it fetches, so the page's own requests go first. */
 const SETTLE_MS = 3_000;
-/** No more than one look at /build.json in this long. */
-const LOOK_EVERY_MS = 60_000;
 
 if (__AHAND_KEEP__) {
   const deps: KeepDeps = {
@@ -50,15 +52,17 @@ if (__AHAND_KEEP__) {
     digest: (bytes) => scope.crypto.subtle.digest("SHA-256", bytes),
     now: () => Date.now(),
     savingData: () => scope.navigator.connection?.saveData === true,
+    packs: __AHAND_PACKS__,
+    headers: __AHAND_HEADERS__,
     gone: { until: 0 },
   };
-  let looked = 0;
-  const keepSoon = async (wait: number): Promise<void> => {
-    if (Date.now() - looked < LOOK_EVERY_MS) return;
-    looked = Date.now();
-    await new Promise((done) => setTimeout(done, wait));
-    await keepBuild(deps);
-  };
+  let keeping: Promise<unknown> | undefined;
+  let stopped = false;
+  /** One keep at a time: a page opened meanwhile waits for the same one. */
+  const keepSoon = (): Promise<unknown> =>
+    (keeping ??= new Promise((done) => setTimeout(done, SETTLE_MS))
+      .then(() => (stopped ? undefined : keepBuild(deps)))
+      .finally(() => (keeping = undefined)));
 
   scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));
   // Activation waits for the claim alone. The worker stays "activating" while its activate work
@@ -69,7 +73,10 @@ if (__AHAND_KEEP__) {
   // which holds nothing back.
   scope.addEventListener("activate", (event) => event.waitUntil(scope.clients.claim()));
   scope.addEventListener("message", (event) => {
-    if (event.data === KEEP_NOW) event.waitUntil(keepSoon(SETTLE_MS));
+    if (event.data === KEEP_STOP) stopped = true;
+    if (event.data !== KEEP_NOW) return;
+    stopped = false;
+    event.waitUntil(keepSoon());
   });
   scope.addEventListener("fetch", (event) => {
     const request = event.request;
@@ -78,7 +85,7 @@ if (__AHAND_KEEP__) {
     const page = request.mode === "navigate";
     // Whatever goes wrong in here, the request still goes to the server as it would with no worker.
     event.respondWith(answer(deps, request, { page }).catch(() => scope.fetch(request)));
-    if (page) event.waitUntil(keepSoon(SETTLE_MS));
+    if (page) event.waitUntil(keepSoon());
   });
 } else {
   scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));

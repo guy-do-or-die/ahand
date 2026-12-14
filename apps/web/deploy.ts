@@ -45,7 +45,7 @@ import { parseDeployment } from "@ahand/abi";
 
 import { appTreeState, buildRecord } from "../../tools/manifest.ts";
 import { viewTokensOf } from "../view/src/config.ts";
-import { appCsp, appHeaders, type CspSources } from "./csp.ts";
+import { appHeaders, exitCsp, type CspSources } from "./csp.ts";
 import { COPY_FILE, copyRecordOf } from "./pack.ts";
 import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
 
@@ -173,32 +173,6 @@ export function keepOn(config: Pick<PublicConfig, "keep">): boolean {
 
 function sourcesOf(config: PublicConfig): CspSources {
   return { rpcUrls: config.chain.rpcUrls, relays: config.relays, ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}) };
-}
-
-/** The sha256 sources of the inline scripts of an HTML file, as CSP writes them (the view server and static.ts compute the same). */
-export function inlineScriptHashes(html: string): string[] {
-  const hashes: string[] = [];
-  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc\s*=/i.test(match[1]!)) continue;
-    const body = match[2]!;
-    if (body === "") continue;
-    hashes.push(`'sha256-${new Bun.CryptoHasher("sha256").update(body).digest("base64")}'`);
-  }
-  return hashes;
-}
-
-/**
- * exit.html's CSP, as the view server's `cspFor(…, { inline, anyRpc: true })` writes it: the app's policy with
- * its inline script named by hash, any https RPC or this machine, and the fonts it carries as data:.
- * Never Privy's sources: exit.html carries no sign-in, only the reader's own wallet. No frame may show it.
- */
-export function exitCsp(sources: CspSources, exitHtml: string): string {
-  const inline = inlineScriptHashes(exitHtml);
-  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}), ...(sources.names ? { names: sources.names } : {}) }, "header")
-    .replace("script-src 'self'", ["script-src 'self'", ...inline].join(" "))
-    .replace("font-src 'self'", "font-src 'self' data:")
-    .replace(/frame-ancestors [^;]*/, "frame-ancestors 'none'")
-    .replace(/connect-src ([^;]*)/, (_all, list: string) => `connect-src ${[...new Set([...list.split(" "), "https:", "http://127.0.0.1:*", "http://localhost:*"])].join(" ")}`);
 }
 
 type Header = { key: string; value: string };

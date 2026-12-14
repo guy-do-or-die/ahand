@@ -40,7 +40,7 @@ const en = {
   "core.build.copy": "This page is the copy itself, one file. Hash the file and compare with the sha256 the site named for it.",
   "core.build.files": "{n, plural, one {# file} other {# files}}",
   "core.keptTitle": "Kept on this device",
-  "core.kept.body": "This browser keeps every file of this build, each checked against its fingerprint. If the server stops answering, this address still opens here.",
+  "core.kept.body": "This browser keeps the pages and code of this build, each file checked against its fingerprint. If the server stops answering, this address still opens here.",
   "core.kept.none": "Nothing is kept on this device.",
   "core.kept.off": "Keeping is switched off in this browser.",
   "core.kept.stop": "Don't keep it here",
