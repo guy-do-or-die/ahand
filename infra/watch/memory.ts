@@ -34,14 +34,14 @@ export interface Memory {
 
 export const emptyMemory = (): Memory => ({ version: 1, flows: [], troubles: {} });
 
-/** The memory in `file`; an absent or unreadable one is an empty one. */
-export function readMemory(file: string): Memory {
-  if (!existsSync(file)) return emptyMemory();
+/** The memory in `file`; undefined when it is absent or unreadable. */
+export function readMemory(file: string): Memory | undefined {
+  if (!existsSync(file)) return undefined;
   try {
     const memory = JSON.parse(readFileSync(file, "utf8")) as Memory;
-    return memory.version === 1 && Array.isArray(memory.flows) && typeof memory.troubles === "object" ? memory : emptyMemory();
+    return memory.version === 1 && Array.isArray(memory.flows) && typeof memory.troubles === "object" ? memory : undefined;
   } catch {
-    return emptyMemory();
+    return undefined;
   }
 }
 

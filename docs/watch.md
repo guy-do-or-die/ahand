@@ -59,6 +59,7 @@ The site gets five requests a look, seven when a build is new or a day has passe
 - The issue is closed, with a word, when the check holds again.
 - Every answer is asked for again before it counts as wrong. Money then rings at the first look, a service at the second in a row, one relay and `core-payees` after two hours.
 - When the memory is lost, an open issue says that its trouble was told. Money that is still wrong then rings once more in the same issue: how far it had gone is lost too.
+- A look that finds no memory rings as `memory`, which is over at the next look that finds one. Without this a check that must fail twice in a row could never ring if the memory never came back. The very first look rings so, and means nothing more.
 - What could not be looked at neither rings nor ends. If the money cannot be read, because the nodes are away or no two say the same, `chain-nodes` is what rings.
 - The repository is public and so is its log. Of the money it says which check failed, and no more. `bun run watch money` in a clone shows the rest.
 

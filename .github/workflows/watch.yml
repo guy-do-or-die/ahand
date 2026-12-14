@@ -56,7 +56,7 @@ jobs:
         with:
           contracts: "false"
 
-      # What the look before left. When it is gone, the Hands are counted again from Hand 1.
+      # What the look before left. When it is gone, the Hands are counted again from Hand 1, and the look says so.
       - uses: actions/cache/restore@v4
         with:
           path: .watch

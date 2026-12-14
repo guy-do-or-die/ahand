@@ -72,6 +72,15 @@ const git = (...args: string[]) => {
   return run.status === 0 ? run.stdout : undefined;
 };
 
+/**
+ * The memory a look carries on from. With none there it begins anew and says so: what rings only
+ * after several looks in a row could never ring if no memory ever came back.
+ */
+export function beginFrom(file: string): { memory: Memory; found: Found } {
+  const memory = readMemory(file);
+  return { memory: memory ?? emptyMemory(), found: { check: "memory", what: "what the look before left is there to carry on from", holds: memory !== undefined } };
+}
+
 /** The head of main as the repository has it now, and vercel.json at a commit this clone holds. */
 function expectedOfMain(): Expected {
   const head = git("ls-remote", "origin", "refs/heads/main")?.slice(0, 40) ?? git("rev-parse", "origin/main")?.trim();
@@ -168,10 +177,12 @@ async function main(argv: string[]): Promise<number> {
   const isPublic = env.GITHUB_ACTIONS === "true";
   const settings = settingsOf();
   const { config } = settings;
-  const memory = file ? readMemory(file) : emptyMemory();
+  const begun = file ? beginFrom(file) : undefined;
+  const memory = begun?.memory ?? emptyMemory();
   console.log(`aHand's watcher: ${config.chain.name}, ${config.site}, ${new Date().toISOString()}`);
 
-  const found: Found[] = [];
+  // The day and the round ring at their first failure, with a memory or without.
+  const found: Found[] = begun && command === "look" ? [begun.found] : [];
   /** A part that breaks is a check that does not hold, not a run without it. */
   const part = async (name: string, look: () => Promise<Found[]>) => {
     try {
@@ -186,7 +197,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "day") {
     await part("day", () =>
-      lookAtDay(settings, lookFile ? readMemory(lookFile).books : undefined, words[1], (text) => {
+      lookAtDay(settings, lookFile ? readMemory(lookFile)?.books : undefined, words[1], (text) => {
         console.log(`\n${text}\n`);
         if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n`);
       }),

@@ -79,6 +79,7 @@ export const LOOKS: Readonly<Record<string, number>> = {
   "core-waiting": 1,
   "tip-balance": 1,
   "signals-settings": 1,
+  memory: 1,
   day: 1,
   robot: 1,
   relay: 8,

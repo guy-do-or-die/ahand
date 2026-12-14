@@ -12,7 +12,7 @@ import type { Found } from "../found.ts";
 import { githubIssues } from "../issues.ts";
 import { looksOf } from "../marks.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "../memory.ts";
-import { issueText, line, tell } from "../watch.ts";
+import { beginFrom, issueText, line, tell } from "../watch.ts";
 
 const found = (check: string, holds: boolean | undefined, more: Partial<Found> = {}): Found => ({ check, what: "it holds", holds, ...more });
 const NONE: ReadonlySet<string> = new Set();
@@ -87,17 +87,17 @@ afterEach(() => {
 });
 
 describe("the memory", () => {
-  test("is read back as written; an absent, cut short or other file is an empty one", () => {
+  test("is read back as written; an absent, cut short or other file is none", () => {
     const dir = mkdtempSync(join(tmpdir(), "ahand-watch-"));
     ends.push(() => rmSync(dir, { recursive: true }));
     const file = join(dir, "deeper/memory.json");
-    expect(readMemory(file)).toEqual(emptyMemory());
+    expect(readMemory(file)).toBeUndefined();
     const memory: Memory = { ...emptyMemory(), troubles: { privy: { since: "now", bad: 1, good: 0, rung: false, marks: {} } } };
     writeMemory(file, memory);
     expect(readMemory(file)).toEqual(memory);
     for (const text of ['{"version":1,"flo', "[]", "null", '{"version":2}']) {
       writeFileSync(file, text);
-      expect(readMemory(file)).toEqual(emptyMemory());
+      expect(readMemory(file)).toBeUndefined();
     }
   });
 });
@@ -154,6 +154,25 @@ describe("tell", () => {
   test("rings without GitHub, and when GitHub refuses", async () => {
     expect(await look(emptyMemory(), undefined, found("core-balance", false))).toHaveLength(1);
     expect(await look(emptyMemory(), github({ refuses: true }).issues, found("core-balance", false))).toHaveLength(1);
+  });
+});
+
+describe("a look with no memory to carry on from", () => {
+  test("is told: what must fail twice in a row could never ring otherwise; with a memory again it is over", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ahand-watch-"));
+    ends.push(() => rmSync(dir, { recursive: true }));
+    const file = join(dir, "look.json");
+    const look = async () => {
+      const { memory, found: begun } = beginFrom(file);
+      const said: string[] = [];
+      await tell([begun, found("chain-nodes", false)], memory, undefined, { at: "now", print: (text) => void said.push(text) });
+      return { memory, said };
+    };
+    expect((await look()).said).toEqual(["RINGS memory"]);
+    const { memory, said } = await look();
+    expect(said).toEqual(["RINGS memory"]);
+    writeMemory(file, memory);
+    expect((await look()).said).toEqual(["RINGS chain-nodes", "OVER  memory"]);
   });
 });
 
