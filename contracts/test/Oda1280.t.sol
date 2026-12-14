@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.35;
 
-import {Test, stdError} from "forge-std/Test.sol";
+import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandCore, Shake, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
@@ -26,6 +26,15 @@ contract YesAccount {
 /// A token of any balance, for a Hand whose reward is beyond what any real token holds.
 contract HugeToken is BasicToken {
     uint8 public constant decimals = 18;
+}
+
+/// A router that takes the whole amount it is given and pays 8 whole tokens of the measure for it.
+contract EightRouter {
+    function exactInput(ISwapRouter02.ExactInputParams calldata params) external returns (uint256) {
+        BasicToken(address(bytes20(params.path[:20]))).transferFrom(msg.sender, address(this), params.amountIn);
+        BasicToken(address(bytes20(params.path[params.path.length - 20:]))).mint(params.recipient, 8e6);
+        return 8e6;
+    }
 }
 
 /// Claims of an outside review of AHandSignals, each checked against the code: a test that fails
@@ -224,7 +233,7 @@ contract Oda1280Test is Test {
     /// this.
     function test_oda1280_L3_theAuthorIsRecordedFirst_pinned() public {
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
-        uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
+        uint256 id = _raise(alice, address(usd), 800e6, _dataHashOf(names, values));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
         bytes memory consent = _consent(id);
 
@@ -233,12 +242,12 @@ contract Oda1280Test is Test {
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.expectRevert(AHandSignals.NotAsker.selector);
         signals.downGiver(id, give, false, 1, TEXT);
         vm.stopPrank();
         vm.prank(dave);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
 
         assertEq(signals.counted(dave), 4e6);
         assertEq(signals.counted(alice), 0);
@@ -316,10 +325,10 @@ contract Oda1280Test is Test {
     /// measure; alice, the raiser of a Hand of 100 whole tokens in it, downs its giver
     /// out of counted: the Down costs 1 whole new token and is paid with her 1 whole old one.
     function test_oda1280_L7_oldCountedPaysANewMeasureObjection_pinned() public {
-        uint256 first = _raise(alice, address(usd), 0, bytes32(0));
+        uint256 first = _raise(alice, address(usd), 200e6, bytes32(0));
         Give memory firstGive = _thank(alice, first, carol, carolKey, carol);
         vm.prank(alice);
-        signals.donate(first, firstGive, 1, 2e6);
+        signals.donate(first, firstGive, 1);
         assertEq(signals.counted(alice), 1e6);
 
         MockDollar18 dollar = new MockDollar18();
@@ -405,7 +414,7 @@ contract Oda1280Test is Test {
         Give memory give = _thank(alice, id, carol, carolKey, carol);
 
         vm.prank(alice);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
 
         assertEq(usd.balanceOf(address(signals)), 5e6);
     }
@@ -435,12 +444,12 @@ contract Oda1280Test is Test {
         vm.prank(owner);
         uint256 daves = signals.addDonee(dave);
         (bytes32[] memory names, bytes32[] memory values) = _list(dave, vm.addr(REPLY_PK));
-        uint256 id = _raise(alice, address(usd), REWARD, _dataHashOf(names, values));
+        uint256 id = _raise(alice, address(usd), 800e6, _dataHashOf(names, values));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
         uint256 daveBefore = usd.balanceOf(dave);
 
         vm.prank(carol);
-        signals.donate(id, give, daves, 8e6);
+        signals.donate(id, give, daves);
         vm.prank(dave);
         signals.mintThankByAuthor(id, give, names, values, "");
 
@@ -453,10 +462,10 @@ contract Oda1280Test is Test {
     /// I7: an account that counted 120 whole tokens pays a 20-token Down out of counted and
     /// keeps all its 10 👍, while the giver gets 4 👎.
     function test_oda1280_I7_squareRootSteps_pinned() public {
-        uint256 first = _raise(alice, address(usd), 0, bytes32(0));
+        uint256 first = _raise(alice, address(usd), 24_000e6, bytes32(0));
         Give memory firstGive = _thank(alice, first, carol, carolKey, carol);
         vm.prank(alice);
-        signals.donate(first, firstGive, 1, 240e6);
+        signals.donate(first, firstGive, 1);
         assertEq(signals.balanceOf(alice, 5), 10);
 
         (address frank, uint256 frankKey) = makeAddrAndKey("frank");
@@ -470,36 +479,45 @@ contract Oda1280Test is Test {
         assertEq(signals.balanceOf(frank, 6), 4);
     }
 
-    /// I10 (a) (1278 I2): a Hand whose reward is beyond 2^256 / 100, possible only in a token
-    /// with no real supply behind it, panics in the 1 % floor instead of `BelowMinDonation`. It
-    /// takes no donation; nothing else is touched.
-    function test_oda1280_I10_aHugeRewardPanicsInTheFloor_pinned() public {
+    /// I10 (a) (1278 I2): the largest reward there can be, possible only in a token with no real
+    /// supply behind it, does not overflow the 1 %: a swapped donation takes it, rounded up.
+    function test_oda1280_I10_theLargestRewardDoesNotOverflowThePercent() public {
+        vm.etch(address(swapRouter), address(new EightRouter()).code);
         HugeToken huge = new HugeToken();
-        uint256 reward = type(uint256).max / 50;
+        uint256 reward = type(uint256).max;
         huge.mint(alice, reward);
         vm.prank(alice);
-        huge.approve(address(core), type(uint256).max);
+        huge.approve(address(core), reward);
         uint256 id = _raise(alice, address(huge), reward, bytes32(0));
-        Give memory give = _thank(alice, id, carol, carolKey, carol);
+        Give memory give = _thank(alice, id, carol, carolKey, carol); // the whole reward is carol's now
+        vm.prank(carol);
+        huge.approve(address(signals), reward);
 
-        vm.prank(alice);
-        vm.expectRevert(stdError.arithmeticError);
-        signals.donateV3(id, give, 1, 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(usd)));
+        vm.prank(carol);
+        signals.donateV3(id, give, 1, AHandSignals.V3Path(500, address(0), 0), 8e6, IERC20(address(usd)));
+
+        assertEq(huge.balanceOf(address(swapRouter)), reward / 100 + 1);
+        assertEq(signals.counted(carol), 4e6);
     }
 
     /// I10 (b): a Hand with no reward never touches its token, so its token may be an address
-    /// with no code. Every donation path for it reverts at the first call to the token.
+    /// with no code. It takes no donation: by v3 and v4 alike both sides are refused `NoReward`,
+    /// before the token is called.
     function test_oda1280_I10_aRewardlessHandInNoTokenTakesNoDonation_pinned() public {
         address nothing = makeAddr("no token");
         uint256 id = _raise(alice, nothing, 0, bytes32(0));
         Give memory give = _thank(alice, id, carol, carolKey, carol);
+        AHandSignals.V4Path memory v4Path;
 
-        vm.prank(alice);
-        vm.expectRevert();
-        signals.donateV3(id, give, 1, 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(usd)));
-        vm.prank(carol);
-        vm.expectRevert();
-        signals.donateV3(id, give, 1, 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(usd)));
+        address[2] memory sides = [alice, carol];
+        for (uint256 index; index < sides.length; ++index) {
+            vm.startPrank(sides[index]);
+            vm.expectRevert(AHandSignals.NoReward.selector);
+            signals.donateV3(id, give, 1, AHandSignals.V3Path(500, address(0), 0), 0, IERC20(address(usd)));
+            vm.expectRevert(AHandSignals.NoReward.selector);
+            signals.donateV4(id, give, 1, v4Path, 0, IERC20(address(usd)));
+            vm.stopPrank();
+        }
     }
 
     /// 1278 I5: when the only listed donee is a party of a Hand, that Hand takes no donation
@@ -519,7 +537,7 @@ contract Oda1280Test is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
-        lone.donate(id, give, 1, 1e6);
+        lone.donate(id, give, 1);
     }
 
     /// 1278 I10: in a measure of more than six decimals, a room left under one millionth of a

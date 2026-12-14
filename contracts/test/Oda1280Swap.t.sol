@@ -74,7 +74,7 @@ contract Recycler {
         (uint256 handId, Give memory give, uint256 doneeId, uint256 amount) =
             abi.decode(data, (uint256, Give, uint256, uint256));
         manager.sync(usdc);
-        signals.donate(handId, give, doneeId, amount);
+        signals.donate(handId, give, doneeId);
         manager.settle();
         manager.take(usdc, address(this), amount);
         return "";
@@ -220,7 +220,7 @@ contract Oda1280SwapTest is Test {
 
     /// The raiser opens a v4 pool of WETH and USDC that nobody else uses, at the price of `tick`,
     /// with liquidity `amount` of its own below it, and tries to donate 1 % of the reward through
-    /// it with `minOut` zero: the 1 % floor holds on what goes in, and what would reach the donee
+    /// it with `minOut` zero: the 1 % holds for what goes in, and what would reach the donee
     /// is what the raiser's pool lets out. Dave is recorded as the one who asked, so the raiser
     /// is refused `NotADonor` and the asking side's one donation stays open.
     function _raiserTriesItsOwnPool(uint256 id, Give memory give, int24 tick, int256 amount) internal {
@@ -232,7 +232,7 @@ contract Oda1280SwapTest is Test {
 
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donateV4(id, give, 1, 0.01 ether, _v4Path(4321, 200), 0, USDC);
+        signals.donateV4(id, give, 1, _v4Path(4321, 200), 0, USDC);
 
         (uint64 doneeId,) = signals.donations(id);
         assertEq(doneeId, 0, "the asking side stays open");
@@ -241,7 +241,7 @@ contract Oda1280SwapTest is Test {
 
     function _daveDonates(uint256 id, Give memory give) internal {
         vm.prank(dave);
-        signals.donateV4(id, give, 1, 0.01 ether, _v4Path(3000, 60), 0, USDC);
+        signals.donateV4(id, give, 1, _v4Path(3000, 60), 0, USDC);
         assertGt(signals.counted(dave), 0, "the one who asked donates and is counted");
     }
 
@@ -291,7 +291,7 @@ contract Oda1280SwapTest is Test {
 
         uint256 snapshot = vm.snapshotState();
         vm.prank(raiser);
-        signals.donateV3(id, give, 1, 10e18, AHandSignals.V3Path(10_000, address(0), 0), 0, USDC);
+        signals.donateV3(id, give, 1, AHandSignals.V3Path(10_000, address(0), 0), 0, USDC);
         uint256 quote = USDC.balanceOf(donee);
         vm.revertToState(snapshot);
 
@@ -299,7 +299,7 @@ contract Oda1280SwapTest is Test {
         token.approve(address(ROUTER), type(uint256).max);
         ROUTER.exactInput(ISwapRouter02.ExactInputParams(path, address(this), 15e18, 0));
         vm.prank(raiser);
-        signals.donateV3(id, give, 1, 10e18, AHandSignals.V3Path(10_000, address(0), 0), quote * 95 / 100, USDC);
+        signals.donateV3(id, give, 1, AHandSignals.V3Path(10_000, address(0), 0), quote * 95 / 100, USDC);
 
         (, uint128 counted) = signals.donations(id);
         assertLt(counted, quote);
@@ -324,7 +324,7 @@ contract Oda1280SwapTest is Test {
         Recycler recycler = new Recycler(MANAGER, signals, address(USDC));
         vm.prank(owner);
         uint256 managers = signals.addDonee(address(POOL_MANAGER));
-        (uint256 id, Give memory give) = _thanked(address(recycler), address(USDC), 100e6, bytes32(0));
+        (uint256 id, Give memory give) = _thanked(address(recycler), address(USDC), 100_000e6, bytes32(0));
         deal(address(USDC), address(recycler), 1_000e6);
         vm.prank(address(recycler));
         USDC.approve(address(signals), type(uint256).max);
@@ -357,7 +357,7 @@ contract Oda1280SwapTest is Test {
         _modify(-887_200, 887_200, 1e21);
         vm.prank(owner);
         signals.setMeasure(IERC20(address(measure)));
-        (uint256 id, Give memory give) = _thanked(raiser, address(hand), 0, bytes32(0));
+        (uint256 id, Give memory give) = _thanked(raiser, address(hand), 1_000e18, bytes32(0));
         hand.mint(raiser, 10e18);
         vm.prank(raiser);
         hand.approve(address(signals), type(uint256).max);
@@ -365,7 +365,7 @@ contract Oda1280SwapTest is Test {
 
         uint256 snapshot = vm.snapshotState();
         vm.prank(raiser);
-        signals.donateV4(id, give, 1, 10e18, _v4Path(10_000, 200), 0, IERC20(address(measure)));
+        signals.donateV4(id, give, 1, _v4Path(10_000, 200), 0, IERC20(address(measure)));
 
         uint256 reached = measure.balanceOf(donee);
         (, uint128 counted) = signals.donations(id);
@@ -375,7 +375,7 @@ contract Oda1280SwapTest is Test {
         vm.revertToState(snapshot);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.BelowMinOut.selector);
-        signals.donateV4(id, give, 1, 10e18, _v4Path(10_000, 200), reached + 1, IERC20(address(measure)));
+        signals.donateV4(id, give, 1, _v4Path(10_000, 200), reached + 1, IERC20(address(measure)));
     }
 
     // ---------------------------------------------------------------------------------------

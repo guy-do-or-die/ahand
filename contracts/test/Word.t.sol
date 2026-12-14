@@ -946,18 +946,20 @@ contract WordTest is Test {
         signals.downRaiser(id, _reply(id, bob), false, alices, TEXT);
     }
 
-    /// `who` raises a Hand of `donation` in USD, thanks carol and donates `donation` to the donee:
-    /// half of it, with the extra unit of an odd count, is counted to `who`.
+    /// `who` raises a Hand of a hundred times `donation` in USD, thanks carol and donates its 1 %,
+    /// `donation`, to the donee: half of it, with the extra unit of an odd count, is counted to
+    /// `who`.
     function _counts(address who, uint256 donation) internal {
+        usd.mint(who, 100 * donation);
         vm.startPrank(who);
         usd.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(usd), donation, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        uint256 id = core.raise(address(usd), 100 * donation, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         SignedGive memory carols = _signedGive(id, carolKey, "carol's answer");
         vm.prank(who);
         core.thank(id, _noShakes(), carols, bytes32(0));
         vm.prank(who);
-        signals.donate(id, carols.give, 1, donation);
+        signals.donate(id, carols.give, 1);
     }
 
     /// A giver may pay out of what it counted instead of in fresh units, one unit for one: bob
@@ -1660,14 +1662,14 @@ contract WordTest is Test {
     }
 
     /// A donation and a Down are kept apart. A donation by the asking side does not stop
-    /// the Down against it and adds nothing to what is downed: on a Hand whose raiser gave
-    /// a listed donee the whole reward again, a giver puts a Down, and the Down adds nothing to
-    /// what the raiser counted nor to its `SIGNAL_UP`.
+    /// the Down against it and adds nothing to what is downed: on a Hand whose raiser
+    /// donated, a giver puts a Down, and the Down adds nothing to what the raiser counted nor to
+    /// its `SIGNAL_UP`.
     function test_downRaiser_aDonationAndAnObjectionAreKeptApart() public {
         uint256 id = _raise();
         Give memory give = _thankAsked(id);
         vm.prank(alice);
-        signals.donate(id, give, 1, REWARD);
+        signals.donate(id, give, 1);
 
         uint256 countedBefore = signals.counted(alice);
         uint256 upsBefore = signals.balanceOf(alice, 5);

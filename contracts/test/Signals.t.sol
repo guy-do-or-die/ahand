@@ -20,7 +20,7 @@ import {Forwarder} from "./mocks/Forwarder.sol";
 import {shakeStructHash, giveStructHash, digestOf, handOf, HandView} from "./Helpers.sol";
 
 contract SignalsTest is Test {
-    uint256 constant REWARD = 100e6;
+    uint256 constant REWARD = 800e6; // 1 % of it is 8 whole tokens: 4 counted to a side, two 👍
     bytes32 constant ANSWER = keccak256("the salted answer");
     bytes32 constant ASK = keccak256("what the raiser asks for");
     uint16 constant GAS_K = 200; // payout gas, thousands
@@ -123,10 +123,10 @@ contract SignalsTest is Test {
         IERC20(token).approve(address(signals), type(uint256).max);
     }
 
-    /// Alice donates `amount` of her thanked Hand `id` to donee 1, bringing carol's Give.
-    function _donate(uint256 id, Give memory give, uint256 amount) internal {
+    /// Alice donates 1 % of the reward of her thanked Hand `id` to donee 1, bringing carol's Give.
+    function _donate(uint256 id, Give memory give) internal {
         vm.prank(alice);
-        signals.donate(id, give, 1, amount);
+        signals.donate(id, give, 1);
     }
 
     /// `mintThank` refuses `give` for the Hand as not the Give its raiser thanked.
@@ -135,18 +135,18 @@ contract SignalsTest is Test {
         signals.mintThank(id, give, none, none);
     }
 
-    /// The raiser of a thanked Hand in the measure donates to a listed donee: the amount goes from
+    /// The raiser of a thanked Hand in the measure donates to a listed donee: the 1 % goes from
     /// the raiser straight to the donee, Signals keeps nothing, the Hand remembers its donee and
     /// what was counted, and the count is shared, half to the raiser and half to the Give's
     /// signer, the extra unit of an odd count to the raiser. Signals says so by `Donated`.
     function test_donate_paysTheDoneeAndCountsHalfEach() public {
-        uint256 id = _raise();
+        uint256 id = _raiseIn(usd, 100e6 + 1);
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
         uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.recordLogs();
-        _donate(id, give, 1_000_001);
+        _donate(id, give);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(usd.balanceOf(donee), 1_000_001);
@@ -171,32 +171,32 @@ contract SignalsTest is Test {
     /// What is counted adds up over Hands: a second Hand of alice's with another giver adds to
     /// alice's count and gives that giver its half.
     function test_donate_countsAddUpOverHands() public {
-        uint256 first = _raise();
+        uint256 first = _raiseIn(usd, 200e6);
         Give memory firstGive = _thankAlongTwoShakes(first);
         _listDoneeAndApprove(address(usd));
-        _donate(first, firstGive, 2e6);
-        uint256 second = _raise();
+        _donate(first, firstGive);
+        uint256 second = _raiseIn(usd, 400e6);
         Give memory secondGive = _thankAlongTwoShakes(second);
-        _donate(second, secondGive, 4e6);
+        _donate(second, secondGive);
 
         assertEq(signals.counted(alice), 3e6);
         assertEq(signals.counted(carol), 3e6);
     }
 
-    /// A Hand takes one donation: a second one is refused, whatever its amount or donee.
+    /// A side of a Hand donates once: a second donation is refused, whatever its donee.
     function test_donate_onceForEachHand() public {
         uint256 id = _raise();
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
-        _donate(id, give, 1e6);
+        _donate(id, give);
         vm.prank(owner);
         signals.addDonee(makeAddr("another donee"));
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, give, 2, 50e6);
+        signals.donate(id, give, 2);
         vm.stopPrank();
     }
 
@@ -210,12 +210,12 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.donate(id, changed, 1, 1e6);
+        signals.donate(id, changed, 1);
 
         uint256 open = _raise();
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.donate(open, give, 1, 1e6);
+        signals.donate(open, give, 1);
     }
 
     /// `donate` takes only a Hand whose token is the measure: a Hand in another token is refused,
@@ -231,13 +231,13 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.donate(inOther, otherGive, 1, 1e6);
+        signals.donate(inOther, otherGive, 1);
 
         vm.prank(owner);
         signals.setMeasure(IERC20(address(other)));
         vm.prank(alice);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.donate(inUsd, usdGive, 1, 1e6);
+        signals.donate(inUsd, usdGive, 1);
     }
 
     /// While nobody else asked, only the Hand's raiser or its giver donates: the payee and anyone
@@ -253,7 +253,7 @@ contract SignalsTest is Test {
 
         vm.prank(caller);
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
     }
 
     /// A donation goes only to a listed donee: number 0, a number nobody was listed under, and a
@@ -264,9 +264,9 @@ contract SignalsTest is Test {
         _listDoneeAndApprove(address(usd));
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.donate(id, give, 0, 1e6);
+        signals.donate(id, give, 0);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.donate(id, give, 2, 1e6);
+        signals.donate(id, give, 2);
         vm.stopPrank();
 
         vm.startPrank(owner);
@@ -275,51 +275,75 @@ contract SignalsTest is Test {
         vm.stopPrank();
         vm.prank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
     }
 
-    /// No donation is zero, not even for a Hand with no reward, where 1 % of nothing is nothing.
-    function test_donate_neverZero() public {
-        uint256 id = _raise();
+    /// A Hand with no reward takes no donation, 1 % of nothing being nothing: both sides are
+    /// refused `NoReward`, and nothing is counted or recorded. Its thank's Signals are minted as any.
+    function test_donate_noneForAHandWithNoReward() public {
+        uint256 id = _raiseIn(usd, 0);
         Give memory give = _thankAlongTwoShakes(id);
-        uint256 unrewarded = _raiseIn(usd, 0);
-        Give memory unrewardedGive = _thankAlongTwoShakes(unrewarded);
-        _listDoneeAndApprove(address(usd));
+        _giverCanPay();
 
-        vm.startPrank(alice);
-        vm.expectRevert(AHandSignals.ZeroDonation.selector);
-        signals.donate(id, give, 1, 0);
-        vm.expectRevert(AHandSignals.ZeroDonation.selector);
-        signals.donate(unrewarded, unrewardedGive, 1, 0);
-        signals.donate(unrewarded, unrewardedGive, 1, 1);
-        vm.stopPrank();
+        address[2] memory sides = [alice, carol];
+        for (uint256 index; index < sides.length; ++index) {
+            vm.prank(sides[index]);
+            vm.expectRevert(AHandSignals.NoReward.selector);
+            signals.donate(id, give, 1);
+            assertEq(signals.counted(sides[index]), 0);
+        }
+        assertEq(usd.balanceOf(donee), 0);
+        (address asker, bool giveMinted) = signals.minted(id);
+        assertEq(asker, address(0));
+        assertFalse(giveMinted);
 
-        assertEq(signals.counted(alice), 1);
-        assertEq(signals.counted(carol), 0);
+        signals.mintThank(id, give, none, none);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
+        assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
     }
 
-    /// A donation is at least 1 % of the Hand's reward: exactly 1 % of a round reward is taken,
-    /// one unit less is refused; for a reward that is not a multiple of 100 units, 1 % is
-    /// rounded up.
-    function test_donate_atLeastOnePercentOfTheReward() public {
-        uint256 round = _raise();
-        Give memory roundGive = _thankAlongTwoShakes(round);
-        uint256 odd = _raiseIn(usd, REWARD + 1);
-        Give memory oddGive = _thankAlongTwoShakes(odd);
-        _listDoneeAndApprove(address(usd));
-        assertEq(signals.MIN_DONATION_BPS(), 100);
+    /// A donation is 1 % of the Hand's reward, whichever side makes it. When the reward is not a
+    /// multiple of 100 units, the 1 % is rounded up, so the least donation is one unit.
+    function test_donate_onePercentOfTheRewardRoundedUp() public {
+        _giverCanPay();
+        uint256[5] memory rewards = [REWARD, REWARD + 1, REWARD + 99, 101, 1];
+        uint256[5] memory taken = [REWARD / 100, REWARD / 100 + 1, REWARD / 100 + 1, 2, 1];
 
-        vm.startPrank(alice);
-        vm.expectRevert(AHandSignals.BelowMinDonation.selector);
-        signals.donate(round, roundGive, 1, REWARD / 100 - 1);
-        signals.donate(round, roundGive, 1, REWARD / 100);
-        vm.expectRevert(AHandSignals.BelowMinDonation.selector);
-        signals.donate(odd, oddGive, 1, REWARD / 100);
-        signals.donate(odd, oddGive, 1, REWARD / 100 + 1);
-        vm.stopPrank();
+        for (uint256 index; index < rewards.length; ++index) {
+            uint256 id = _raiseIn(usd, rewards[index]);
+            Give memory give = _thankAlongTwoShakes(id);
+
+            uint256 aliceBefore = usd.balanceOf(alice);
+            _donate(id, give);
+            assertEq(aliceBefore - usd.balanceOf(alice), taken[index]);
+
+            uint256 carolBefore = usd.balanceOf(carol);
+            vm.prank(carol);
+            signals.donate(id, give, 1);
+            assertEq(carolBefore - usd.balanceOf(carol), taken[index]);
+        }
     }
 
-    /// Of several wrong things, the first in the order of the checks is named: the Hand's
+    /// Whatever the reward, what each side pays is the least whole number of units that is not
+    /// under 1 % of it, all of it reaches the donee, and both sides pay the same.
+    function testFuzz_donate_onePercentOfAnyReward(uint256 reward) public {
+        reward = bound(reward, 1, type(uint128).max);
+        uint256 id = _raiseIn(usd, reward);
+        Give memory give = _thankAlongTwoShakes(id);
+        _giverCanPay();
+        usd.mint(alice, reward);
+        usd.mint(carol, reward);
+
+        _donate(id, give);
+        uint256 taken = usd.balanceOf(donee);
+        assertGe(taken * 100, reward);
+        assertLt((taken - 1) * 100, reward);
+
+        vm.prank(carol);
+        signals.donate(id, give, 1);
+        assertEq(usd.balanceOf(donee), 2 * taken);
+    }
+
     /// The token is checked before the caller: a passer-by bringing a Hand not in the measure to
     /// `donate` is told so first.
     function test_donate_theTokenIsCheckedBeforeTheCaller() public {
@@ -329,30 +353,33 @@ contract SignalsTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
     }
 
-    /// state, its token, the caller, then the arguments in their order.
+    /// Of several wrong things, the first in the order of the checks is named: the Hand's
+    /// state, its token, the caller, the donee, then that the Hand has no reward.
     function test_donate_firstWrongThingIsNamed() public {
-        uint256 id = _raise();
+        uint256 id = _raiseIn(usd, 0);
         Give memory give = _thankAlongTwoShakes(id);
+        uint256 rewarded = _raise();
+        Give memory rewardedGive = _thankAlongTwoShakes(rewarded);
         _listDoneeAndApprove(address(usd));
         Give memory changed = Give(give.signer, give.payee, give.claimBps, give.routeHash, bytes32(0));
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.InvalidGive.selector);
-        signals.donate(id, changed, 0, 0);
+        signals.donate(id, changed, 0);
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donate(id, give, 0, 0);
+        signals.donate(id, give, 0);
         vm.stopPrank();
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.donate(id, give, 0, 0);
-        vm.expectRevert(AHandSignals.ZeroDonation.selector);
-        signals.donate(id, give, 1, 0);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 0);
+        vm.expectRevert(AHandSignals.NoReward.selector);
+        signals.donate(id, give, 1);
+        signals.donate(rewarded, rewardedGive, 1);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, changed, 0, 0);
+        signals.donate(rewarded, changed, 0);
         vm.stopPrank();
     }
 
@@ -378,13 +405,13 @@ contract SignalsTest is Test {
         signals.setMeasure(IERC20(address(receiverFee)));
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.donate(first, firstGive, 1, 1e6);
+        signals.donate(first, firstGive, 1);
 
         vm.prank(owner);
         signals.setMeasure(IERC20(address(senderFee)));
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.donate(second, secondGive, 1, 1e6);
+        signals.donate(second, secondGive, 1);
 
         assertEq(signals.counted(alice), 0);
     }
@@ -401,11 +428,9 @@ contract SignalsTest is Test {
         vm.prank(owner);
         signals.setMeasure(IERC20(address(hooked)));
         _listDoneeAndApprove(address(hooked));
-        hooked.setReentry(
-            address(signals), abi.encodeCall(signals.donate, (second, secondGive, 1, 1e6)), true, false, false
-        );
+        hooked.setReentry(address(signals), abi.encodeCall(signals.donate, (second, secondGive, 1)), true, false, false);
 
-        _donate(first, firstGive, 1e6);
+        _donate(first, firstGive);
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
@@ -426,9 +451,8 @@ contract SignalsTest is Test {
         _listDoneeAndApprove(address(usd));
         vm.etch(alice, address(new Forwarder()).code);
         Forwarder.Call3[] memory calls = new Forwarder.Call3[](2);
-        calls[0] = Forwarder.Call3(address(signals), false, abi.encodeCall(signals.donate, (first, firstGive, 1, 1e6)));
-        calls[1] =
-            Forwarder.Call3(address(signals), false, abi.encodeCall(signals.donate, (second, secondGive, 1, 1e6)));
+        calls[0] = Forwarder.Call3(address(signals), false, abi.encodeCall(signals.donate, (first, firstGive, 1)));
+        calls[1] = Forwarder.Call3(address(signals), false, abi.encodeCall(signals.donate, (second, secondGive, 1)));
 
         Forwarder(alice).aggregate3(calls);
 
@@ -436,7 +460,7 @@ contract SignalsTest is Test {
         assertEq(doneeId, 1);
         (doneeId,) = signals.donations(second);
         assertEq(doneeId, 1);
-        assertEq(usd.balanceOf(donee), 2e6);
+        assertEq(usd.balanceOf(donee), 2 * REWARD / 100);
     }
 
     /// A Hand's one donation stands even when it counted nothing: one unit of an
@@ -446,21 +470,21 @@ contract SignalsTest is Test {
         dollar.mint(alice, 10e18);
         vm.startPrank(alice);
         dollar.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(dollar), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        uint256 id = core.raise(address(dollar), 100, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         Give memory give = _thankAlongTwoShakes(id);
         vm.prank(owner);
         signals.setMeasure(IERC20(address(dollar)));
         _listDoneeAndApprove(address(dollar));
 
-        _donate(id, give, 1);
+        _donate(id, give);
         (uint64 doneeId, uint128 counted) = signals.donations(id);
         assertEq(doneeId, 1);
         assertEq(counted, 0);
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, give, 1, 1e18);
+        signals.donate(id, give, 1);
     }
 
     /// A token that credits the donee more than it was asked to move is refused too: the
@@ -476,7 +500,7 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
     }
 
     /// A raiser listed as a donee cannot donate to itself: money that comes back to the one who
@@ -491,7 +515,7 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
-        signals.donate(id, give, 1, 1e6);
+        signals.donate(id, give, 1);
     }
 
     /// Nor to the one recorded as having asked: the asking half would be counted to the account
@@ -503,7 +527,7 @@ contract SignalsTest is Test {
 
         vm.prank(dave);
         vm.expectRevert(AHandSignals.DoneeIsAsker.selector);
-        signals.donate(id, give, daveAsDonee, 8e6);
+        signals.donate(id, give, daveAsDonee);
     }
 
     /// Nor does the giver's donation go to the raiser, who paid the reward, whether or not the
@@ -517,12 +541,12 @@ contract SignalsTest is Test {
 
         vm.prank(carol);
         vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
-        signals.donate(id, give, aliceAsDonee, 8e6);
+        signals.donate(id, give, aliceAsDonee);
 
         signals.mintThank(id, give, new bytes32[](0), new bytes32[](0));
         vm.prank(carol);
         vm.expectRevert(AHandSignals.DoneeIsRaiser.selector);
-        signals.donate(id, give, aliceAsDonee, 8e6);
+        signals.donate(id, give, aliceAsDonee);
     }
 
     /// The giver's donation may go to the one recorded as having asked: it is counted to the
@@ -540,7 +564,7 @@ contract SignalsTest is Test {
         uint256 daveCounted = signals.counted(dave);
 
         vm.prank(carol);
-        signals.donate(id, give, daveAsDonee, 8e6);
+        signals.donate(id, give, daveAsDonee);
 
         assertEq(usd.balanceOf(dave) - daveHeld, 8e6);
         assertEq(signals.counted(carol), 4e6);
@@ -560,10 +584,10 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.DoneeIsGiver.selector);
-        signals.donate(id, give, carolAsDonee, 8e6);
+        signals.donate(id, give, carolAsDonee);
         vm.prank(carol);
         vm.expectRevert(AHandSignals.DoneeIsGiver.selector);
-        signals.donate(id, give, carolAsDonee, 8e6);
+        signals.donate(id, give, carolAsDonee);
     }
 
     /// What is counted is in millionths of one whole token of the measure, whatever its
@@ -574,7 +598,7 @@ contract SignalsTest is Test {
         dollar.mint(alice, 1_000e18);
         vm.startPrank(alice);
         dollar.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(dollar), 100e18, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        uint256 id = core.raise(address(dollar), 100e18 + 1, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         Give memory give = _thankAlongTwoShakes(id);
         vm.prank(owner);
@@ -582,7 +606,7 @@ contract SignalsTest is Test {
         _listDoneeAndApprove(address(dollar));
 
         vm.recordLogs();
-        _donate(id, give, 1e18 + 1);
+        _donate(id, give);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs[logs.length - 1].topics[0], keccak256("Donated(uint256,uint256,uint256,uint256,address)"));
@@ -604,7 +628,7 @@ contract SignalsTest is Test {
         assertEq(signals.SIGNAL_UP(), 5);
 
         vm.recordLogs();
-        _donate(id, give, 8e6);
+        _donate(id, give);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(alice, 5), 2);
@@ -628,10 +652,10 @@ contract SignalsTest is Test {
         uint256 first = _raise();
         Give memory firstGive = _thankAlongTwoShakes(first);
         _listDoneeAndApprove(address(usd));
-        _donate(first, firstGive, 8e6);
-        uint256 second = _raise();
+        _donate(first, firstGive);
+        uint256 second = _raiseIn(usd, 1_000e6);
         Give memory secondGive = _thankAlongTwoShakes(second);
-        _donate(second, secondGive, 10e6);
+        _donate(second, secondGive);
 
         assertEq(signals.counted(alice), 9e6);
         assertEq(signals.balanceOf(alice, 5), 3);
@@ -641,21 +665,21 @@ contract SignalsTest is Test {
     /// Below one whole token counted, an account has no 👍 yet, and no 👍 is announced; the
     /// count stays and gives 👍 once it reaches a whole one.
     function test_donate_noUpBelowOneWholeToken() public {
-        uint256 first = _raise();
+        uint256 first = _raiseIn(usd, 100e6 + 1);
         Give memory firstGive = _thankAlongTwoShakes(first);
         _listDoneeAndApprove(address(usd));
 
         vm.recordLogs();
-        _donate(first, firstGive, 1e6 + 1);
+        _donate(first, firstGive);
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 position; position < logs.length; ++position) {
             assertFalse(_isMint(logs[position], 5));
         }
         assertEq(signals.balanceOf(alice, 5), 0);
 
-        uint256 second = _raise();
+        uint256 second = _raiseIn(usd, 100e6);
         Give memory secondGive = _thankAlongTwoShakes(second);
-        _donate(second, secondGive, 1e6);
+        _donate(second, secondGive);
 
         assertEq(signals.counted(alice), 1e6 + 1);
         assertEq(signals.counted(carol), 1e6);
@@ -666,10 +690,10 @@ contract SignalsTest is Test {
     /// 👍 are read like any Signal, in one call with the others, here with the `SIGNAL_THANK`
     /// the same donation minted.
     function test_donate_upsAreReadInABatch() public {
-        uint256 id = _raise();
+        uint256 id = _raiseIn(usd, 5_000e6);
         Give memory give = _thankAlongTwoShakes(id);
         _listDoneeAndApprove(address(usd));
-        _donate(id, give, 50e6);
+        _donate(id, give);
 
         address[] memory accounts = new address[](3);
         uint256[] memory ids = new uint256[](3);
@@ -683,14 +707,14 @@ contract SignalsTest is Test {
     }
 
     /// What a Hand's donation counted must fit its record: a measure with no decimals and an
-    /// amount so large that it counts more than 2^128 millionths is refused, not cut short.
+    /// reward so large that 1 % of it counts more than 2^128 millionths is refused, not cut short.
     function test_donate_refusesACountTooLargeForTheRecord() public {
         WholeUnitToken whole = new WholeUnitToken();
         uint256 amount = (uint256(1) << 128) / 1e6 + 1;
-        whole.mint(alice, amount);
+        whole.mint(alice, 101 * amount);
         vm.startPrank(alice);
         whole.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(whole), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        uint256 id = core.raise(address(whole), 100 * amount, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         vm.stopPrank();
         Give memory give = _thankAlongTwoShakes(id);
         vm.prank(owner);
@@ -699,7 +723,7 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(bytes4(keccak256("SafeCastOverflow()")));
-        signals.donate(id, give, 1, amount);
+        signals.donate(id, give, 1);
     }
 
     /// A donation mints the two Signals of the thank too, as `mintThank` mints them, with the
@@ -711,7 +735,7 @@ contract SignalsTest is Test {
         _listDoneeAndApprove(address(usd));
 
         vm.recordLogs();
-        _donate(id, give, 1e6);
+        _donate(id, give);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         (address asker, bool giveMinted) = signals.minted(id);
@@ -749,12 +773,12 @@ contract SignalsTest is Test {
         signals.mintThank(id, give, none, none);
 
         vm.recordLogs();
-        _donate(id, give, 4e6);
+        _donate(id, give);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 1);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
-        assertEq(signals.balanceOf(alice, signals.SIGNAL_UP()), 1);
+        assertEq(signals.balanceOf(alice, signals.SIGNAL_UP()), 2);
         for (uint256 position; position < logs.length; ++position) {
             assertFalse(_isMint(logs[position], 3));
             assertFalse(_isMint(logs[position], 4));
@@ -782,7 +806,7 @@ contract SignalsTest is Test {
         uint256 aliceHeld = usd.balanceOf(alice);
 
         vm.prank(dave);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
 
         assertEq(usd.balanceOf(donee), 8e6);
         assertEq(usd.balanceOf(dave), 992e6);
@@ -802,13 +826,13 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         assertEq(usd.balanceOf(alice), aliceHeld);
         (uint64 doneeId,) = signals.donations(id);
         assertEq(doneeId, 0);
 
         vm.prank(dave);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         assertEq(signals.counted(dave), 4e6);
         assertEq(signals.counted(alice), 0);
     }
@@ -830,16 +854,16 @@ contract SignalsTest is Test {
         for (uint256 index; index < callers.length; ++index) {
             vm.prank(callers[index]);
             vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
-            signals.donate(id, give, 1, 8e6);
+            signals.donate(id, give, 1);
         }
         vm.prank(carol);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         (address asker,) = signals.minted(id);
         assertEq(asker, address(0));
 
         vm.startPrank(dave);
         signals.mintThankByAuthor(id, give, names, values, "");
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.stopPrank();
         assertEq(signals.counted(dave), 4e6);
         assertEq(signals.counted(alice), 0);
@@ -854,10 +878,10 @@ contract SignalsTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
 
         signals.mintThank(id, give, names, values);
-        _donate(id, give, 8e6);
+        _donate(id, give);
         assertEq(signals.counted(alice), 4e6);
         assertEq(signals.counted(carol), 4e6);
     }
@@ -867,7 +891,7 @@ contract SignalsTest is Test {
         (uint256 id, Give memory give,) = _askedByDave();
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotADonor.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
     }
 
     /// Carol, the giver, holds USD and lets Signals move it; donee 1 is listed.
@@ -884,14 +908,14 @@ contract SignalsTest is Test {
     /// giver's `SIGNAL_GIVE` is minted, the raiser's `SIGNAL_THANK` is not, and nobody is
     /// recorded as having asked. `Donated` names the giver as the one who paid.
     function test_donate_theGiverDonatesForItself() public {
-        uint256 id = _raise();
+        uint256 id = _raiseIn(usd, REWARD + 1);
         Give memory give = _thankAlongTwoShakes(id);
         _giverCanPay();
         uint256 aliceHeld = usd.balanceOf(alice);
 
         vm.recordLogs();
         vm.prank(carol);
-        signals.donate(id, give, 1, 8e6 + 1);
+        signals.donate(id, give, 1);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(usd.balanceOf(donee), 8e6 + 1);
@@ -923,8 +947,8 @@ contract SignalsTest is Test {
         _giverCanPay();
 
         vm.prank(carol);
-        signals.donate(id, give, 1, 8e6);
-        _donate(id, give, 8e6);
+        signals.donate(id, give, 1);
+        _donate(id, give);
 
         assertEq(signals.counted(carol), 8e6);
         assertEq(signals.counted(alice), 4e6);
@@ -937,31 +961,34 @@ contract SignalsTest is Test {
 
         vm.prank(carol);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
     }
 
-    /// A donation of dust closes only its own side: on a Hand with no reward, one unit from the
-    /// giver leaves the raiser free to donate, and one unit from the raiser leaves the giver free.
+    /// A donation of dust closes only its own side, whichever side makes its own first: on a Hand
+    /// of one unit, the giver's unit, which counts nothing to it, leaves the raiser free to
+    /// donate, and the raiser's leaves the giver free.
     function test_donate_dustClosesOnlyItsOwnSide() public {
-        vm.prank(alice);
-        uint256 id = core.raise(address(usd), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
-        Give memory give = _thankAlongTwoShakes(id);
         _giverCanPay();
-        vm.prank(carol);
-        signals.donate(id, give, 1, 1);
-        _donate(id, give, 8e6);
-        assertEq(signals.counted(alice), 4e6);
+        address[2] memory sides = [carol, alice];
+        for (uint256 first; first < sides.length; ++first) {
+            uint256 id = _raiseIn(usd, 1);
+            Give memory give = _thankAlongTwoShakes(id);
 
-        vm.prank(alice);
-        uint256 other = core.raise(address(usd), 0, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
-        Give memory otherGive = _thankAlongTwoShakes(other);
-        _donate(other, otherGive, 1);
-        vm.prank(carol);
-        signals.donate(other, otherGive, 1, 8e6);
-        assertEq(signals.counted(carol), 4e6 + 4e6);
+            vm.prank(sides[first]);
+            signals.donate(id, give, 1);
+            vm.prank(sides[1 - first]);
+            signals.donate(id, give, 1);
+
+            (, uint128 asking) = signals.donations(id);
+            (, uint128 giving) = signals.giverDonations(id);
+            assertEq(asking, 1);
+            assertEq(giving, 1);
+        }
+        assertEq(signals.counted(alice), 2);
+        assertEq(signals.counted(carol), 0);
     }
 
     /// When the giver's Signal was minted before, the giver's donation mints no second one.
@@ -974,7 +1001,7 @@ contract SignalsTest is Test {
 
         vm.recordLogs();
         vm.prank(carol);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 1);
@@ -990,7 +1017,7 @@ contract SignalsTest is Test {
 
         vm.recordLogs();
         vm.prank(dave);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(logs[logs.length - 1].data, abi.encode(uint256(8e6), uint256(8e6), dave));
@@ -1028,7 +1055,7 @@ contract SignalsTest is Test {
             token.setReentry(address(signals), mint, true, false, false);
 
             vm.recordLogs();
-            _donate(id, give, 4e6);
+            _donate(id, give);
             Vm.Log[] memory logs = vm.getRecordedLogs();
 
             assertFalse(token.lastReentryOk());
@@ -1064,7 +1091,7 @@ contract SignalsTest is Test {
         );
 
         vm.prank(carol);
-        signals.donate(id, give, 1, 4e6);
+        signals.donate(id, give, 1);
 
         assertFalse(token.lastReentryOk());
         assertEq(token.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
@@ -1329,7 +1356,7 @@ contract SignalsTest is Test {
         for (uint256 day; day < 30; day += 14) {
             vm.startPrank(alice);
             vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
-            signals.donate(id, give, 1, 8e6);
+            signals.donate(id, give, 1);
             vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
             signals.downGiver(id, give, false, 1, bytes32(0));
             vm.stopPrank();
@@ -1758,15 +1785,15 @@ contract SignalsTest is Test {
 
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.expectRevert(AHandSignals.AskerNotRecorded.selector);
         signals.downGiver(id, give, false, 1, bytes32(0));
         vm.stopPrank();
 
         vm.startPrank(carol);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.expectRevert(AHandSignals.AlreadyDonated.selector);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.stopPrank();
         (address asker,) = signals.minted(id);
         assertEq(asker, address(0));
@@ -1878,7 +1905,7 @@ contract SignalsTest is Test {
         Give memory otherGive = _thankAlongTwoShakes(other);
         signals.mintGive(other, otherGive);
         _listDoneeAndApprove(address(usd));
-        _donate(other, otherGive, 1e6);
+        _donate(other, otherGive);
 
         assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), 2);
         assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), 2);

@@ -15,7 +15,7 @@ import {giveStructHash, authorStructHash, digestOf} from "./Helpers.sol";
 /// and the call shows that list: 388 bytes of calldata whatever the length of the route. A Hand
 /// donated for is raised with no data, so the raiser's donation records it as the one who asked.
 contract SignalsGasTest is Test {
-    uint256 constant REWARD = 100e6;
+    uint256 constant REWARD = 1_000e6;
     uint256 constant ROOT_PK = 0xA0A0; // the link's root key
     uint256 constant GIVER_PK = 0xCA401;
     uint256 constant NEW_GIVER_PK = 0xCA402;
@@ -184,9 +184,9 @@ contract SignalsGasTest is Test {
         address donee = _listDonee();
         (uint256 id, Give memory give) = _thank(GIVER_PK);
         vm.prank(raiser);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.snapshotValue("donate_first", vm.lastFrameGas().gasTotalUsed);
-        assertEq(usd.balanceOf(donee), 8e6);
+        assertEq(usd.balanceOf(donee), REWARD / 100);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_UP()), 2);
     }
 
@@ -202,9 +202,9 @@ contract SignalsGasTest is Test {
         usd.approve(address(signals), type(uint256).max);
 
         vm.prank(giver);
-        signals.donate(id, give, 1, 8e6);
+        signals.donate(id, give, 1);
         vm.snapshotValue("donate_byGiver_first", vm.lastFrameGas().gasTotalUsed);
-        assertEq(usd.balanceOf(donee), 8e6);
+        assertEq(usd.balanceOf(donee), REWARD / 100);
         assertEq(signals.balanceOf(giver, signals.SIGNAL_UP()), 2);
     }
 
@@ -214,10 +214,10 @@ contract SignalsGasTest is Test {
         _listDonee();
         (uint256 first, Give memory firstGive) = _thank(GIVER_PK);
         vm.prank(raiser);
-        signals.donate(first, firstGive, 1, 8e6);
+        signals.donate(first, firstGive, 1);
         (uint256 id, Give memory give) = _thank(GIVER_PK);
         vm.prank(raiser);
-        signals.donate(id, give, 1, 10e6);
+        signals.donate(id, give, 1);
         vm.snapshotValue("donate_next", vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_UP()), 3);
     }

@@ -113,19 +113,19 @@ contract WordGasTest is Test {
         return AHandSignals.Reply(REWARD, _signTyped(REPLY_PK, structHash), names, values);
     }
 
-    /// `who` raises a Hand of `donation` in USD, thanks the giver's Give and donates `donation`
-    /// to the donee: half of it is counted to `who`.
+    /// `who` raises a Hand of a hundred times `donation` in USD, thanks the giver's Give and donates
+    /// its 1 %, `donation`, to the donee: half of it is counted to `who`.
     function _counts(address who, uint256 donation) internal {
-        usd.mint(who, 2 * donation);
+        usd.mint(who, 101 * donation);
         vm.startPrank(who);
         usd.approve(address(core), type(uint256).max);
-        uint256 id = core.raise(address(usd), donation, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        uint256 id = core.raise(address(usd), 100 * donation, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
         Give memory give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, bytes32(0), keccak256("answer"));
         bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
         core.thank(
             id, new SignedShake[](0), SignedGive(give, _sign(ROOT_PK, digest), _sign(GIVER_PK, digest)), bytes32(0)
         );
-        signals.donate(id, give, 1, donation);
+        signals.donate(id, give, 1);
         vm.stopPrank();
     }
 
