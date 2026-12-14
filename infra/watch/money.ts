@@ -195,8 +195,8 @@ export function freshness(books: Books | undefined, now: number): Found {
   return { check: "chain-fresh", what: "the block the money is read at is recent", holds: age === undefined ? undefined : age <= BOOKS_AGE, ...(age === undefined ? {} : { detail: `${Math.max(0, Math.round(age / 60))} min old` }) };
 }
 
-const NODES = "two nodes of the chain answer";
-const AGREE = "the nodes say the same at one block";
+const NODES = "two nodes of the chain give the same answer";
+const AGREE = "no other node says otherwise at that block";
 
 /**
  * A snapshot two nodes agree on, or what stands in the way.
@@ -223,10 +223,13 @@ export async function readTogether(nodes: readonly Node[], spec: MoneySpec, befo
     );
   }
   const why = [...silent.values()];
-  const unread = (): { found: Found[] } => ({
+  const odd: string[] = [];
+  const agree = (): Found => ({ check: "chain-agree", what: AGREE, holds: odd.length === 0, ...(odd.length ? { detail: odd.join("; "), quiet: true } : {}) });
+  /** The money was not read: said by `chain-nodes` whatever the reason, so that an odd node told before does not hide it. */
+  const unread = (reason?: string): { found: Found[] } => ({
     found: [
-      { check: "chain-nodes", what: NODES, holds: false, detail: [...new Set(why)].join("; ") || "fewer than two nodes are named" },
-      { check: "chain-agree", what: AGREE, holds: undefined },
+      { check: "chain-nodes", what: NODES, holds: false, detail: [...(reason ? [reason] : []), ...new Set(why)].join("; ") || "fewer than two nodes are named" },
+      odd.length ? agree() : { check: "chain-agree", what: AGREE, holds: undefined },
     ],
   });
   if (safe.size < 2) return unread();
@@ -242,17 +245,13 @@ export async function readTogether(nodes: readonly Node[], spec: MoneySpec, befo
   // One whose safe block is behind may still have this one among its newest.
   const asked = [...up.filter((node) => safe.get(node)! >= at), ...up.filter((node) => safe.get(node)! < at)];
 
-  const odd: string[] = [];
-  const answered = (by: readonly Node[]): Found[] => [
-    { check: "chain-nodes", what: NODES, holds: true, detail: [`${by.map(hostOf).join(" and ")} at block ${at}`, ...new Set(why)].join("; ") },
-    { check: "chain-agree", what: AGREE, holds: odd.length === 0, ...(odd.length ? { detail: odd.join("; "), quiet: true } : {}) },
-  ];
+  const differ = () => unread(`no two of ${asked.map(hostOf).join(", ")} say the same at block ${at}`);
   const first = await sharedAnswer(asked, (client) => readHands(client, spec, at, kept), patience);
   why.push(...first.silent);
   odd.push(...first.odd);
   if (first.told < 2) return unread();
   const hands = first.value;
-  if (!hands) return { found: answered(asked) };
+  if (!hands) return differ();
 
   // The two that agreed are asked first from here on.
   const order = [...first.by, ...asked.filter((node) => !first.by.includes(node))];
@@ -264,7 +263,7 @@ export async function readTogether(nodes: readonly Node[], spec: MoneySpec, befo
   why.push(...second.silent);
   odd.push(...second.odd);
   if (second.told < 2) return unread();
-  if (!second.value || second.value.hash !== hands.hash) return { found: answered(order) };
+  if (!second.value || second.value.hash !== hands.hash) return differ();
 
   const { pending, balance, tip, code, signals } = second.value;
   const left = Object.entries(balance).map(([token, held]) => {
@@ -286,7 +285,8 @@ export async function readTogether(nodes: readonly Node[], spec: MoneySpec, befo
     balance,
     ...(hands.carried ? { left: Object.fromEntries(left) } : {}),
   };
-  return { snapshot: { books, tip, code, signals }, found: answered(second.by) };
+  const read: Found = { check: "chain-nodes", what: NODES, holds: true, detail: [`${second.by.map(hostOf).join(" and ")} at block ${at}`, ...new Set(why)].join("; ") };
+  return { snapshot: { books, tip, code, signals }, found: [read, agree()] };
 }
 
 /** The flows of the last 24 hours with this look's own. A second look at the same block adds nothing. */

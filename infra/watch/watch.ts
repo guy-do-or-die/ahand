@@ -86,7 +86,7 @@ export async function lookAtDay(settings: Settings, books: Books | undefined, da
   const { nodes, money, config } = settings;
   const day = { check: "day", what: "two nodes say the same of the day's numbers" };
   const { snapshot, found } = await readTogether(nodes, money, books, { patience });
-  if (!snapshot) return [{ ...day, holds: false, detail: found.find((each) => each.holds === false && !each.quiet)?.detail ?? "the nodes do not say the same of the money" }];
+  if (!snapshot) return [{ ...day, holds: false, detail: found.find((each) => each.check === "chain-nodes")!.detail }];
   const which = date ?? dateOf(snapshot.books.time - 86_400);
   // The marks' nodes first: they give more blocks of logs at once than the app's own.
   const order = [...nodes].sort((a, b) => Number(config.chain.rpcUrls.includes(a.url)) - Number(config.chain.rpcUrls.includes(b.url)));

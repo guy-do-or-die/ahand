@@ -25,7 +25,7 @@ Read at one block on two nodes that must give the same answer. The block is one 
 | `core-code` | Core, Tip, Signals and its metadata contract have the recorded code |
 | `tip-balance` | Tip holds nothing |
 | `signals-settings` | Signals' owner, pending owner, measure and metadata contract are the recorded ones, and its donees are the configuration's `funds` |
-| `chain-nodes`, `chain-agree`, `chain-fresh` | Two nodes answered, said the same, and the block is under an hour old |
+| `chain-nodes`, `chain-agree`, `chain-fresh` | Two nodes gave the same answer, no other node gave another one, and the block is under an hour old |
 
 Nothing is summed from events. Rewards are read from `hands`, and a closed Hand never opens again, so a look reads the open Hands and the new ones. `pending` cannot be listed, but a payout can start to wait only in the transaction that closes a Hand: the payee is the raiser of a refund, or is named by the logs of the thank. The amount is then read from `pending` itself. The logs of thanks are read by windows, many Hands at once, for four minutes a look at most. A Hand counts as read when its payouts add up to its reward, so a node that leaves logs out is not believed.
 
@@ -59,7 +59,7 @@ The site gets five requests a look, seven when a build is new or a day has passe
 - The issue is closed, with a word, when the check holds again.
 - Every answer is asked for again before it counts as wrong. Money then rings at the first look, a service at the second in a row, one relay and `core-payees` after two hours.
 - When the memory is lost, an open issue says that its trouble was told, with all that is wrong at that look.
-- What could not be looked at neither rings nor ends. If the nodes cannot be read, `chain-nodes` is what rings.
+- What could not be looked at neither rings nor ends. If the money cannot be read, because the nodes are away or no two say the same, `chain-nodes` is what rings.
 - The repository is public and so is its log. Of the money it says which check failed, and no more. `bun run watch money` in a clone shows the rest.
 
 Nobody watches the watcher. GitHub switches the schedules of a public repository off after 60 days with nothing happening in it.

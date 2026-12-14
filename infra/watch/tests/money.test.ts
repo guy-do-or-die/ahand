@@ -14,7 +14,7 @@ import type { Found } from "../found.ts";
 import { BOOKS_AGE, TIP_CODE, type Marks } from "../marks.ts";
 import { decide, emptyMemory, type Memory } from "../memory.ts";
 import { flowsWith, freshness, judge, readTogether, type Books, type Flow } from "../money.ts";
-import { lookAtMoney } from "../watch.ts";
+import { lookAtMoney, tell } from "../watch.ts";
 import { HASTY, UNITS, nodeWith, signalsCall, startTown, transferData, type StandIn, type Town } from "./town.ts";
 
 let town: Town;
@@ -339,7 +339,9 @@ describe("the two nodes", () => {
     standIns.push(liar);
     const { found } = await look(undefined, { urls: [town.chain.rpc, liar.url] });
     expect(of(found, "chain-agree")).toMatchObject({ holds: false, quiet: true });
-    expect(of(found, "chain-nodes").holds).toBe(true);
+    // This one is said in public: that they differ, and not in what.
+    expect(of(found, "chain-nodes").holds).toBe(false);
+    expect(of(found, "chain-nodes").detail).toMatch(/^no two of [\d.:, ]+ say the same at block \d+$/);
     expect(judged.map((check) => of(found, check).holds)).toEqual(judged.map(() => undefined));
   });
 
@@ -390,6 +392,39 @@ describe("the two nodes", () => {
     const { found } = await look(undefined, { urls: [town.chain.rpc, liar.url, `${town.chain.rpc}/`] });
     expect(failing(found)).toEqual(["chain-agree", "core-balance"]);
     expect(of(found, "chain-agree")).toMatchObject({ quiet: true, detail: expect.stringContaining(`${new URL(liar.url).host}: code.Core`) });
+  });
+
+  test("an odd one already told does not hide that later no two agree and the money is not read", async () => {
+    let away = false;
+    const liar = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getCode" ? "0x6001" : result));
+    const spare = nodeWith(town.chain.rpc, (_method, _params, result) => {
+      if (away) throw new Error("no");
+      return result;
+    });
+    standIns.push(liar, spare);
+    const memory = emptyMemory();
+    const rings = async () => {
+      await town.settle();
+      const found = await lookAtMoney(town.settings([town.chain.rpc, liar.url, spare.url]), memory, HASTY);
+      return (await tell(found, memory, undefined, { at: "now", print: () => {} })).map((each) => each.check);
+    };
+    // The local chain's clock is its own: how old its block is says nothing here.
+    expect((await rings()).filter((check) => check !== "chain-fresh")).toEqual(["chain-agree"]);
+    away = true;
+    expect([...(await rings()), ...(await rings()), ...(await rings())]).toEqual(["chain-nodes"]);
+  }, 60_000);
+
+  test("two reads at one height that found different blocks are no reading of the money", async () => {
+    // Every second block asked for at a height has another hash, the same on both nodes: the first read's, then the second's.
+    const turn = () => {
+      let reads = 0;
+      const node = nodeWith(town.chain.rpc, (method, params, result) => (method === "eth_getBlockByNumber" && params[0] !== "safe" && ++reads % 2 === 0 ? { ...(result as object), hash: `0x${"1".repeat(64)}` } : result));
+      standIns.push(node);
+      return node.url;
+    };
+    const { found } = await look(undefined, { urls: [turn(), turn()] });
+    expect(of(found, "chain-nodes").holds).toBe(false);
+    expect(judged.map((check) => of(found, check).holds)).toEqual(judged.map(() => undefined));
   });
 
   test("one that stumbles once is not told as a liar", async () => {
