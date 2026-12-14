@@ -285,8 +285,8 @@ contract CoreSymbolic is Test {
         }
     }
 
-    /// A closed Hand takes no extend, fund, thank or refund, from anyone, at any later time, and
-    /// keeps its fields.
+    /// A closed Hand takes no extend, fund, thank or refund, from anyone, at any later time: each is
+    /// refused as `NotOpen`, whatever else is wrong with the call, and the Hand keeps its fields.
     function _assertClosedForGood(
         uint256 id,
         uint8 which,
@@ -298,30 +298,44 @@ contract CoreSymbolic is Test {
         HandView memory before = handOf(core, id);
         vm.assume(later >= block.timestamp);
         vm.warp(later);
+        // Built before the prank: hashing the Give asks Core, and that call would spend it.
+        SignedShake[] memory none;
+        SignedGive memory signedGive = _directGive(id);
 
         vm.prank(caller);
         if (which == 0) {
             try core.extend(id, newExpiry) {
                 assert(false);
-            } catch {}
+            } catch (bytes memory why) {
+                _assertNotOpen(why);
+            }
         } else if (which == 1) {
             try core.fund(id, amount) {
                 assert(false);
-            } catch {}
+            } catch (bytes memory why) {
+                _assertNotOpen(why);
+            }
         } else if (which == 2) {
-            SignedShake[] memory none;
-            try core.thank(id, none, _directGive(id), bytes32(0)) {
+            try core.thank(id, none, signedGive, bytes32(0)) {
                 assert(false);
-            } catch {}
+            } catch (bytes memory why) {
+                _assertNotOpen(why);
+            }
         } else {
             try core.refund(id) {
                 assert(false);
-            } catch {}
+            } catch (bytes memory why) {
+                _assertNotOpen(why);
+            }
         }
 
         HandView memory afterwards = handOf(core, id);
         assert(afterwards.closedAt == before.closedAt && afterwards.expiry == before.expiry);
         assert(afterwards.reward == before.reward);
+    }
+
+    function _assertNotOpen(bytes memory why) internal pure {
+        assert(why.length == 4 && bytes4(why) == AHandCore.NotOpen.selector);
     }
 
     function check_thankedHandIsClosedForGood(
