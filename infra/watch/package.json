@@ -1,0 +1,23 @@
+{
+  "name": "@ahand/watch",
+  "version": "0.1.0",
+  "description": "The watcher: reads the chain and the services the public site stands on, and says when something does not hold",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "start": "bun watch.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@ahand/abi": "workspace:*",
+    "@ahand/deliver": "workspace:*",
+    "@ahand/sdk": "workspace:*",
+    "viem": "2.58.4"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "5.9.3"
+  }
+}

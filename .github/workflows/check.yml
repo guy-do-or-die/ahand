@@ -217,7 +217,8 @@ jobs:
           echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict
           git diff --exit-code -- contracts/src/AHandCore.sol
 
-  # The delivery package, the preview card, the test relay, the view server and the command-line tool.
+  # The delivery package, the preview card, the test relay, the view server, the command-line tool
+  # and the watcher.
   services:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -256,6 +257,11 @@ jobs:
       # The command-line tool against local chains: inspect, pass, thank-calldata, verify, find, recover.
       - name: Command-line tool tests
         run: bun run test:tools
+
+      # The watcher (watch.yml): each check against a local chain or a stand-in server that breaks
+      # exactly what the check is for, what rings and when it is over, and the robot person's round.
+      - name: Watcher tests
+        run: bun run test:watch
 
       - name: Core is still unchanged
         run: |

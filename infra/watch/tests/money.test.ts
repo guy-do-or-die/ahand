@@ -1,0 +1,254 @@
+/**
+ * The money checks against Core on a local chain. Each is broken by exactly the thing it is for:
+ * money taken out of Core, a stranded payout, a large thank, other code, money in Tip, a changed
+ * owner, donee or measure, a node that lies, and one that is gone.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import type { Address, Hex } from "viem";
+
+import { withdrawCall } from "@ahand/sdk";
+
+import { ROLE, type RaiseSpec } from "../../stand/seed.ts";
+import type { Found } from "../found.ts";
+import { TIP_CODE, type Marks } from "../marks.ts";
+import { flowsWith, judge, readBooks, readTogether, type Books, type Flow } from "../money.ts";
+import { HASTY, UNITS, nodeWith, signalsCall, startTown, transferData, type StandIn, type Town } from "./town.ts";
+
+let town: Town;
+let clean: Hex;
+const standIns: StandIn[] = [];
+beforeAll(async () => {
+  town = await startTown();
+}, 60_000);
+afterAll(() => town?.stop());
+beforeEach(async () => {
+  clean = await town.world.test.snapshot();
+});
+afterEach(async () => {
+  for (const standIn of standIns.splice(0)) standIn.stop();
+  await town.world.test.revert({ id: clean });
+});
+
+const raise = (spec: Partial<RaiseSpec> = {}) => town.world.raise({ mode: "unlisted", title: "Who can tune a piano?", reward: 10n * UNITS, ...spec });
+
+/** One look as the watcher takes it, with what the look before left. */
+async function look(before?: { books: Books; flows: Flow[] }, options: { urls?: string[]; marks?: Partial<Marks>; raw?: Record<string, unknown> } = {}) {
+  await town.settle();
+  const settings = town.settings(options.urls, options.marks, options.raw);
+  const { snapshot, found } = await readTogether(settings.nodes, settings.money, before?.books, HASTY);
+  const flows = snapshot ? flowsWith(before?.flows ?? [], snapshot.books) : [];
+  return { found: [...found, ...judge(snapshot, settings.money, settings.marks, flows)], books: snapshot?.books as Books, flows };
+}
+const of = (found: Found[], check: string) => found.find((each) => each.check === check)!;
+const failing = (found: Found[]) => found.filter((each) => !each.holds).map((each) => each.check);
+
+/** A whole life of Core: open, thanked with two payees, refunded, in both tokens, and a stranded payout. */
+async function strand() {
+  await town.world.send(ROLE.anyone, town.world.blockCall(town.blacklist, town.world.address(ROLE.shakerA), true));
+  const raised = await raise({ token: "blacklist", reward: 50n * UNITS });
+  const passed = await town.world.shake(raised.address, { payee: town.world.address(ROLE.shakerA), marginBps: 1_000 });
+  await town.world.thank((await town.world.giveAs(passed.address, ROLE.giver)).address);
+}
+
+describe("what holds", () => {
+  test("Core with open, thanked, refunded and stranded Hands owes exactly what it holds, and every check says so", async () => {
+    await raise();
+    await raise({ token: "blacklist", reward: 7n * UNITS });
+    await raise({ reward: 0n });
+    const thanked = await raise({ reward: 3n * UNITS });
+    await town.world.thank((await town.world.giveAs(thanked.address, ROLE.giver)).address);
+    await strand();
+    const short = await raise({ reward: 2n * UNITS, expirySeconds: 60 });
+    await town.world.jumpTo(short.coreHand.expiry);
+    await town.world.refund(short.handId);
+
+    const { found, books } = await look();
+    expect(failing(found)).toEqual([]);
+    expect(books.hands).toBe(6);
+    expect(Object.keys(books.open)).toEqual(["1", "2", "3"]);
+    expect(books.waiting).toMatchObject([{ payee: town.world.address(ROLE.shakerA).toLowerCase(), amount: String(5n * UNITS) }]);
+    expect(of(found, "core-balance").detail).toContain("10 mUSD held, 10 mUSD in open rewards, 0 mUSD waiting");
+    expect(of(found, "core-balance").detail).toMatch(/12 (\S+) held, 7 \1 in open rewards, 5 \1 waiting/);
+  });
+
+  test("carried on from the look before, the books are what counting from Hand 1 gives", async () => {
+    const first = await raise();
+    await raise();
+    const before = await look();
+    await strand();
+    await raise({ reward: 4n * UNITS });
+    await town.world.thank((await town.world.giveAs(first.address, ROLE.giver)).address);
+    const carried = await look(before);
+    const { left, ...books } = carried.books;
+    expect(await readBooks(town.settings().nodes[0]!.client, town.settings().money, BigInt(books.block))).toEqual(books);
+    // 10 thanked, and of the 50 raised and thanked since, 45 paid.
+    expect(left).toEqual({ [town.usd.toLowerCase()]: String(10n * UNITS), [town.blacklist.toLowerCase()]: String(45n * UNITS) });
+  });
+
+  test("only the open Hands and the new ones are read again", async () => {
+    for (let i = 0; i < 3; i++) await raise();
+    const before = await look();
+    const node = nodeWith(town.chain.rpc, (_method, _params, result) => result);
+    standIns.push(node);
+    const again = await look(before, { urls: [node.url, town.chain.rpc] });
+    expect(again.books.hands).toBe(3);
+    expect(node.asked.filter((method) => method === "eth_getLogs")).toEqual([]);
+    expect(node.asked.length).toBeLessThan(20);
+  });
+
+  test("a payout taken out is waiting no more", async () => {
+    await strand();
+    const before = await look();
+    const payee = town.world.address(ROLE.shakerA);
+    await town.world.send(ROLE.anyone, town.world.blockCall(town.blacklist, payee, false));
+    await town.world.send(ROLE.anyone, withdrawCall(town.chain.core, town.blacklist, payee, payee, 2n * UNITS));
+    const partly = await look(before);
+    expect(partly.books.waiting).toMatchObject([{ amount: String(3n * UNITS), since: before.books.waiting[0]!.since }]);
+    await town.world.send(ROLE.anyone, withdrawCall(town.chain.core, town.blacklist, payee, payee, 3n * UNITS));
+    const after = await look(partly);
+    expect(after.books.waiting).toEqual([]);
+    expect(failing(after.found)).toEqual([]);
+  });
+
+  test("a chain that no longer has the block of the look before is counted from Hand 1", async () => {
+    await raise();
+    const before = await look();
+    await town.world.test.revert({ id: clean });
+    clean = await town.world.test.snapshot();
+    await raise({ reward: 3n * UNITS });
+    await town.world.test.mine({ blocks: 10, interval: 7 });
+    const after = await look(before);
+    expect(after.books.open).toMatchObject({ 1: { reward: String(3n * UNITS) } });
+    expect(after.books.left).toBeUndefined();
+    expect(failing(after.found)).toEqual([]);
+  });
+
+  test("a Hand in a token the app does not list is counted and not summed", async () => {
+    await raise({ token: "blacklist" });
+    const { found, books } = await look(undefined, { raw: { tokens: town.raw.tokens.filter((token) => token.kind === "usd") } });
+    expect(books.strange).toEqual(["1"]);
+    expect(failing(found)).toEqual([]);
+    expect(of(found, "core-balance").detail).toContain("1 more in tokens the app does not list");
+  });
+
+  test("Tip's recorded code is the code this tree builds over the canonical Core", async () => {
+    expect(of((await look()).found, "core-code").holds).toBe(true);
+    expect(town.settings().money.code.find((each) => each.name === "Tip")!.hash).toBe(TIP_CODE);
+  });
+});
+
+describe("what breaks each check, and it alone", () => {
+  test("core-balance: one unit less in Core than it owes", async () => {
+    await raise();
+    const before = await look();
+    await town.sendAs(town.chain.core, town.usd, transferData(town.owner, 1n));
+    expect(failing((await look()).found)).toEqual(["core-balance"]);
+    // Seen on the way out too, by the look that carries on.
+    const after = await look(before);
+    expect(failing(after.found)).toEqual(["core-balance"]);
+    expect(after.books.left![town.usd.toLowerCase() as Address]).toBe("1");
+  });
+
+  test("core-balance: waiting payouts count, not the rewards alone", async () => {
+    await strand();
+    await town.sendAs(town.chain.core, town.blacklist, transferData(town.owner, 1n));
+    expect(failing((await look()).found)).toEqual(["core-balance"]);
+  });
+
+  test("core-waiting: a payout that waits a day, and a second one is a trouble of its own", async () => {
+    await strand();
+    const soon = await look();
+    expect(of(soon.found, "core-waiting")).toMatchObject({ holds: true });
+    await town.world.jumpTo(soon.books.time + 25 * 3_600);
+    const late = await look();
+    expect(failing(late.found)).toEqual(["core-waiting"]);
+    expect(of(late.found, "core-waiting").marks).toHaveLength(1);
+    expect(of(late.found, "core-waiting").detail).toContain("25 h");
+  });
+
+  test("core-flow: more in one look than the hour's mark, or over the day than the day's", async () => {
+    const big = await raise({ reward: 101n * UNITS });
+    const small = [await raise({ reward: 80n * UNITS }), await raise({ reward: 80n * UNITS })];
+    const before = await look();
+    expect(of(before.found, "core-flow").holds).toBe(true);
+    const start = await town.world.test.snapshot();
+    await town.world.thank((await town.world.giveAs(big.address, ROLE.giver)).address);
+    expect(failing((await look(before)).found)).toEqual(["core-flow"]);
+    await town.world.test.revert({ id: start });
+
+    let last = before;
+    const verdicts: boolean[] = [];
+    for (const hand of small) {
+      await town.world.thank((await town.world.giveAs(hand.address, ROLE.giver)).address);
+      last = await look(last);
+      verdicts.push(of(last.found, "core-flow").holds!);
+      await town.world.jumpTo(last.books.time + 2 * 3_600);
+    }
+    expect(verdicts).toEqual([true, false]);
+    // A day later it is over.
+    await town.world.jumpTo(last.books.time + 25 * 3_600);
+    expect(failing((await look(last)).found)).toEqual([]);
+  });
+
+  test("core-code: another contract in Tip's place", async () => {
+    await town.world.test.setCode({ address: town.tip, bytecode: "0x6001" });
+    const { found } = await look();
+    expect(failing(found)).toEqual(["core-code"]);
+    expect(of(found, "core-code").detail).toContain("Tip");
+  });
+
+  test("tip-balance: one unit in Tip, until it is named as known", async () => {
+    await town.sendAs(town.world.address(ROLE.raiser), town.usd, transferData(town.tip, 1n));
+    expect(failing((await look()).found)).toEqual(["tip-balance"]);
+    // Both test tokens go by one symbol: the one it is about is listed alone.
+    const raw = { tokens: town.raw.tokens.filter((token) => token.kind === "usd") };
+    expect(failing((await look(undefined, { raw, marks: { tipHolds: { mUSD: "0.000001" } } })).found)).toEqual([]);
+  });
+
+  const stranger = "0x00000000000000000000000000000000000000AA" as Address;
+  for (const call of ["transferOwnership", "setMeasure", "setMeta", "addDonee"] as const) {
+    test(`signals-settings: ${call}, until it is named as expected`, async () => {
+      await town.sendAs(town.owner, town.signals, signalsCall(call, stranger));
+      expect(failing((await look()).found)).toEqual(["signals-settings"]);
+      const key = { transferOwnership: "pendingOwner", setMeasure: "measure", setMeta: "meta" } as const;
+      const known = call === "addDonee" ? { raw: { funds: [{ address: stranger, name: "A fund" }] } } : { marks: { signals: { [key[call]]: stranger } } };
+      expect(failing((await look(undefined, known)).found)).toEqual([]);
+    });
+  }
+
+  test("signals-settings: an expected donee that is not listed", async () => {
+    expect(failing((await look(undefined, { raw: { funds: [{ address: stranger, name: "A fund" }] } })).found)).toEqual(["signals-settings"]);
+  });
+});
+
+describe("the two nodes", () => {
+  const judged = ["core-balance", "core-waiting", "core-flow", "core-code", "tip-balance", "signals-settings"];
+
+  test("one that lies: the two differ, and nothing is said of the money", async () => {
+    const liar = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getCode" ? "0x6001" : result));
+    standIns.push(liar);
+    const { found } = await look(undefined, { urls: [town.chain.rpc, liar.url] });
+    expect(of(found, "chain-agree")).toMatchObject({ holds: false, quiet: true });
+    expect(of(found, "chain-nodes").holds).toBe(true);
+    expect(judged.map((check) => of(found, check).holds)).toEqual(judged.map(() => undefined));
+  });
+
+  test("one that is gone: the third takes its place; with no third the money was not read", async () => {
+    const gone = nodeWith(town.chain.rpc, () => {
+      throw new Error("no");
+    });
+    standIns.push(gone);
+    expect(failing((await look(undefined, { urls: [gone.url, town.chain.rpc, `${town.chain.rpc}/`] })).found)).toEqual([]);
+    const { found } = await look(undefined, { urls: [gone.url, town.chain.rpc] });
+    expect(of(found, "chain-nodes").holds).toBe(false);
+    expect([...judged, "chain-agree"].map((check) => of(found, check).holds)).toEqual([...judged, "chain-agree"].map(() => undefined));
+  }, 60_000);
+
+  test("one that does not serve a closed Hand's logs is not believed", async () => {
+    await strand();
+    const forgetful = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getLogs" ? [] : result));
+    standIns.push(forgetful);
+    const { found } = await look(undefined, { urls: [forgetful.url, town.chain.rpc] });
+    expect(of(found, "chain-nodes")).toMatchObject({ holds: false, detail: expect.stringContaining("does not serve the logs") });
+  }, 30_000);
+});

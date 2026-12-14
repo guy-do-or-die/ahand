@@ -118,6 +118,20 @@
         "typescript": "5.9.3",
       },
     },
+    "infra/watch": {
+      "name": "@ahand/watch",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ahand/abi": "workspace:*",
+        "@ahand/deliver": "workspace:*",
+        "@ahand/sdk": "workspace:*",
+        "viem": "2.58.4",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "5.9.3",
+      },
+    },
     "packages/abi": {
       "name": "@ahand/abi",
       "version": "0.1.0",
@@ -206,6 +220,8 @@
     "@ahand/tools": ["@ahand/tools@workspace:tools"],
 
     "@ahand/view": ["@ahand/view@workspace:apps/view"],
+
+    "@ahand/watch": ["@ahand/watch@workspace:infra/watch"],
 
     "@ahand/web": ["@ahand/web@workspace:apps/web"],
 

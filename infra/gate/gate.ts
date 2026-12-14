@@ -44,6 +44,7 @@ export const PROJECTS = [
   "packages/deliver",
   "packages/card",
   "infra/relay",
+  "infra/watch",
   "infra/gate",
 ] as const;
 
@@ -59,7 +60,7 @@ export const LANES: readonly (readonly string[])[] = [
   ["test:view", "test:notify"],
   ["test:web", "build"],
   ["test:stand"],
-  ["test:tools"],
+  ["test:tools", "test:watch"],
   ["check:catalogue", "check:atlas", "test:gate", "test:docs", "test:records"],
 ];
 
