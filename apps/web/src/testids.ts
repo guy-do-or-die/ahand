@@ -302,7 +302,6 @@ export const TID = {
     unknown: "thank-unknown",
     fund: "thank-fund", // money to a fund from a thanked Hand's side (Donate.tsx)
     fundRow: "thank-fund-row",
-    fundAmount: "thank-fund-amount",
     fundPick: "thank-fund-pick", // a fund to choose, only when more than one is listed; under the lens "thank-fund-pick-address"
     fundMarks: "thank-fund-marks", // data-value: the donor's marks | the helper's
     fundCost: "thank-fund-cost",

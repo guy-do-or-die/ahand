@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { nameOf, type Donee, type Give, type SignalsList } from "@ahand/sdk";
+import { donationCounts, leastDonation, nameOf, type Donee, type Give, type SignalsList } from "@ahand/sdk";
 import { getAddress, pad, zeroHash, type Address } from "viem";
 
-import { donorOf, firstAmount, fundsFor, marksOf, marksText, type DonatedHand } from "./donation";
+import { exactMoney } from "../raise/exact";
+import { donorOf, fundsFor, marksOf, marksText, type DonatedHand } from "./donation";
 
 const at = (n: number): Address => getAddress(pad(`0x${n.toString(16)}`, { size: 20 }));
 const RAISER = at(0xa1);
@@ -39,12 +40,14 @@ describe("who gives on a side of a thanked hand", () => {
   });
 });
 
-describe("the amount offered first", () => {
-  test("is two whole dollars, or the least Signals takes when that is more, in whole dollars", () => {
-    expect(firstAmount(5_000_000n, 6)).toBe(2_000_000n);
-    expect(firstAmount(0n, 6)).toBe(2_000_000n);
-    expect(firstAmount(200_000_000n, 6)).toBe(2_000_000n);
-    expect(firstAmount(250_000_000n, 6)).toBe(3_000_000n);
+describe("the sums under a cent", () => {
+  test("what leaves and what is counted to each side are said to the last digit, in both languages", () => {
+    const small = leastDonation(5_000_000n);
+    const { asking, giving } = donationCounts(small, 6, "asking");
+    expect([small, asking, giving].map((sum) => exactMoney(sum, 6, "en"))).toEqual(["$0.05", "$0.025", "$0.025"]);
+    expect([small, asking, giving].map((sum) => exactMoney(sum, 6, "ru"))).toEqual(["$0,05", "$0,025", "$0,025"]);
+    // 1 % of $1.50, and half of it.
+    expect([15_000n, 7_500n].map((sum) => exactMoney(sum, 6, "en"))).toEqual(["$0.015", "$0.0075"]);
   });
 });
 
@@ -56,8 +59,10 @@ describe("the marks that appear", () => {
     return [marksText(asking), marksText(giving)].map((text) => text.replaceAll("\u00a0", " "));
   };
 
-  test("two dollars from the raiser leave 🙏 and 👍 on one card, 🙌 and 👍 on the other", () => {
-    expect(marks({})).toEqual(["🙏 +1, 👍 +1", "🙌 +1, 👍 +1"]);
+  test("1 % of $5 from the raiser leaves 🙏 on one card and 🙌 on the other, 1 % of $200 a 👍 on each as well", () => {
+    expect(marks({ amount: leastDonation(5_000_000n) })).toEqual(["🙏 +1", "🙌 +1"]);
+    expect(marks({ amount: leastDonation(199_000_000n) })).toEqual(["🙏 +1", "🙌 +1"]);
+    expect(marks({ amount: leastDonation(200_000_000n) })).toEqual(["🙏 +1, 👍 +1", "🙌 +1, 👍 +1"]);
   });
 
   test("a mark minted before is not promised again, by this hand's own raiser or by anyone else", () => {

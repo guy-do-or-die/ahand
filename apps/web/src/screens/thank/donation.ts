@@ -1,9 +1,9 @@
-import { askingSideOf, donationCounts, leastDonation, namesAuthor, readDonation, readDonees, rootOf, SIGNALS_ABI, type Donation, type DonationSide, type Donee, type Give, type SignalsList } from "@ahand/sdk";
+import { askingSideOf, donationCounts, namesAuthor, readDonation, readDonees, rootOf, SIGNALS_ABI, type Donation, type DonationSide, type Donee, type Give, type SignalsList } from "@ahand/sdk";
 import { isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
 
 /**
  * A donation from either side of a thanked Hand (AHandSignals `donate`), without React: who makes
- * it, which funds it can go to, how much is offered first, and which marks appear with it.
+ * it, which funds it can go to, and which marks appear with it.
  */
 
 /** What a Hand in Core says of itself that a donation reads. */
@@ -52,13 +52,6 @@ export function donorOf(side: DonationSide, hand: DonatedHand, give: Give, asker
 /** The funds this side can give to: never the raiser, the thanked giver or the donor itself (Signals refuses them). */
 export function fundsFor(donees: readonly Donee[], hand: DonatedHand, give: Give, donor: Address): Donee[] {
   return donees.filter(({ account }) => ![hand.raiser, give.signer, donor].some((one) => isAddressEqual(one, account)));
-}
-
-/** The amount the field starts with: two whole dollars, the least that counts one to each side, or the least Signals takes, in whole dollars, when that is more. */
-export function firstAmount(reward: bigint, decimals: number): bigint {
-  const whole = 10n ** BigInt(decimals);
-  const least = (leastDonation(reward) + whole - 1n) / whole;
-  return (least > 2n ? least : 2n) * whole;
 }
 
 /** How many of each mark one card gets. */
