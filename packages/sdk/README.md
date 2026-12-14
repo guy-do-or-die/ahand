@@ -19,7 +19,7 @@ the [repository's README](../../README.md) says (Bun, Foundry, the contract libr
 `bun install --frozen-lockfile`), then:
 
 ```sh
-bun run build:contracts
+bun run build:contracts             # its lint warnings are no failure
 bun run --cwd packages/sdk pack     # the last line is the tarball's path, in packages/sdk/.pack/
 ```
 
@@ -31,7 +31,8 @@ bun add /path/to/ahand-sdk-0.1.0.tgz viem    # or: npm install /path/to/ahand-sd
 
 The package is ES modules only, so the project is one too (`"type": "module"` in its `package.json`).
 TypeScript finds it with `"moduleResolution": "bundler"` or `"nodenext"` and `"target": "es2022"` or
-later.
+later. Node runs `.ts` files that import each other by their `.ts` names, which TypeScript takes with
+`"allowImportingTsExtensions": true`.
 
 ## A whole round
 
@@ -237,7 +238,7 @@ giver    +36 mUSD
 
 ### Who may see the words
 
-`describeHand` takes one of three modes. The mode decides what stands before `#`, where a site, a
+`describeHand` takes a `title`, a `content` that may be left out, and one of three modes. The mode decides what stands before `#`, where a site, a
 proxy and a messenger's preview robot can read it; the rest rides inside the link.
 
 | `mode` | Before `#` | `publicPart` | `shape` of the address |
@@ -254,7 +255,8 @@ The reward, the raiser and the dates are on the chain for anyone in every mode.
   equal to `received.end.claimBps`. With the zero address a margin is refused (`AnonymousMargin`).
 - **An answer paid elsewhere:** `signer` is whoever signs, `payee` is any address they choose. Both
   signatures cover it.
-- **Nobody helped:** from the expiry on, anyone may send the whole reward back to the raiser.
+- **Nobody helped:** from the expiry on, anyone may send the refund, and the whole reward goes to the
+  raiser.
 
 ```ts
 import { chainNow, readHand, refundCall, simulate } from "@ahand/sdk";
@@ -279,8 +281,10 @@ export async function refundAfterExpiry({ client, core, rpc }: Chain, handId: bi
 }
 ```
 
-`startChain` starts anvil with its clock 40 days ahead of yours, so a program that reads the
-machine's clock instead of the chain's fails there at once.
+`startChain` returns the chain's `client`, `rpc`, `chainId`, `core` and `tokens`, and `stop`. Of
+anvil's accounts, `ANVIL_KEYS[0]` deploys, and `ANVIL_KEYS[1]` to `ANVIL_KEYS[5]` hold a million of
+each test token. The chain's clock runs 40 days ahead of yours, so a program that reads the machine's
+clock instead of the chain's fails there at once.
 
 ## Your own chain
 
@@ -314,21 +318,23 @@ say it in what they return instead: `readDescription` (`status` is `"lost"` when
 |---|---|---|---|
 | `LinkError` | everything that opens or writes a link or an address | `code`; `refusal` where Core would refuse too | the link is damaged, of another Hand, or not valid (the codes are below) |
 | `UntrustedCore` | `getHandFor`, so also `openAddress` | `chainId`, `core` | the link names a chain or a Core that is not in your list |
-| `CoreRefused` | `getHandFor` (`NotRaised`), `checkRouteOnChain`, `checkGiveOnChain` | `name`, `position` | Core was asked and says no, by its own error's name |
+| `CoreRefused` | `getHandFor`, `checkRouteOnChain`, `checkGiveOnChain` | `name`, `position` | Core was asked and says no, by its own error's name. From `getHandFor` it is `NotRaised`: this chain has no such Hand, as with a link made on another local chain |
 | `Refusal` | `checkRoute`, `checkGive` | `error`, `position` | Core was not asked, and would say no |
 | `DescriptionTooLarge` | `describeHand`, when given `publicPartMaxChars` | `chars`, `max` | the public words are longer than your site allows in an address |
 | `NotAKeySignatureError` | `masterOf` | the message | the signature is not the raiser's own key's, so no keys are made from it |
 | `TypeError`, `RangeError`, `Error` | any | the message | a mistake in the call, or a network that did not answer (viem's own errors pass through unchanged) |
 
-`simulate` returns `{ ok: false, refusal }`, with Core's error in `refusal.name`. Ask it before every transaction, with the account that will send it. An error that came from viem
+`simulate` returns `{ ok: false, refusal }`, with Core's error in `refusal.name`. Ask it before every transaction, and name as `from` the account that will send it: a thank from
+anyone but the raiser answers `NotRaiser`, a second thank `NotOpen`, a refund before its time
+`NotExpired`. An error that came from viem
 says only that the transaction failed: `decodeCoreError(error)?.name` finds Core's error inside it,
 and is `undefined` when it is not Core's. Core's errors, one by one:
 [docs/core.md](../../docs/core.md).
 
 | `LinkError.code` | The link or the address |
 |---|---|
-| `malformed` | is damaged: cut short, or no link at all |
-| `non-canonical` | can be read, but nothing writes it this way; a cut link can end up here too |
+| `malformed` | is damaged or cut short, or is no link at all; also an address with nothing after `#` |
+| `non-canonical` | is not written the one way it can be: most often a link cut short, like the row above |
 | `unsupported` | is of a newer format |
 | `not-this-hand` | was not made for the Hand Core keeps under this number |
 | `another-hand` | names one Hand before `#` and another after it |
