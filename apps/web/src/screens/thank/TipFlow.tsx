@@ -99,7 +99,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     const failure = sendFailure(result);
     if (failure) return setOutcome({ kind: "failed", ...failure, ...(!result.ok && result.reason === "unknown" ? { held: true } : {}) });
     if (!result.ok) return;
-    setOutcome(tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token }) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
+    setOutcome(tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token, routeHash: signedGive.give.routeHash, giveHash: checked.giveHash }) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
   };
 
   const sendTip = async () => {

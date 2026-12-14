@@ -74,16 +74,20 @@ export function predictTip(amount: bigint, signedShakes: readonly SignedShake[],
 
 /**
  * Whether the transaction's own Tip logs moved what the screen said: one tip of this Hand by this
- * payer in its token, every row predicted to a payee, of that amount, and nothing else. Every log
+ * payer in its token, along this route and to this Give, every row predicted to a payee, of that
+ * amount, and nothing else. Tip names the route in `Tipped` and the Give in `GiverTipped`, which is
+ * not logged when nothing moved to the giver: the route alone says it then. Every log
  * of Tip names its Hand and its payer, so other tips in the same transaction (one that a bundler
  * sends for several people) are not taken for it. Read from the receipt, so it needs no second read.
  */
-export function tippedAsPredicted(receipt: { logs: readonly Log[] }, payouts: readonly Payout[], at: { tip: Address; handId: bigint; tipper: Address; token: Address }): boolean {
+export function tippedAsPredicted(receipt: { logs: readonly Log[] }, payouts: readonly Payout[], at: { tip: Address; handId: bigint; tipper: Address; token: Address; routeHash: Hex; giveHash: Hex }): boolean {
   const logs = parseEventLogs({ abi: TIP_ABI, logs: receipt.logs.filter((log) => isAddressEqual(log.address, at.tip)), args: { handId: at.handId, tipper: at.tipper } });
   const tipped = logs.filter((log) => log.eventName === "Tipped");
   const moved = logs.flatMap((log) => (log.eventName === "Tipped" ? [] : [`${log.args.payee.toLowerCase()}:${log.args.amount}`]));
   const expected = payouts.filter((row) => row.amount > 0n).map((row) => `${row.payee.toLowerCase()}:${row.amount}`);
-  return tipped.length === 1 && isAddressEqual(tipped[0]!.args.token, at.token) && moved.length === expected.length && expected.every((row, index) => moved[index] === row);
+  const same = (one: Hex, other: Hex) => one.toLowerCase() === other.toLowerCase();
+  const named = logs.every((log) => (log.eventName === "Tipped" ? isAddressEqual(log.args.token, at.token) && same(log.args.routeHash, at.routeHash) : log.eventName !== "GiverTipped" || same(log.args.giveHash, at.giveHash)));
+  return tipped.length === 1 && named && moved.length === expected.length && expected.every((row, index) => moved[index] === row);
 }
 
 /** A payee the screen must speak about: refused (Core's, Tip's or Signals' own address) or flagged (the raiser, the token). */

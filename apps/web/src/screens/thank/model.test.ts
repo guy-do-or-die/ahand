@@ -218,15 +218,17 @@ describe("predictTip: AHandTip's arithmetic", () => {
 
 describe("tippedAsPredicted: the tip's own record in the receipt", () => {
   const TIP: Address = "0x00000000000000000000000000000000000071b0";
-  const at = { tip: TIP, handId: 7n, tipper: RAISER, token: TOKEN };
+  const ROUTE: Hex = `0x${"33".repeat(32)}`;
+  const GIVE: Hex = `0x${"44".repeat(32)}`;
+  const at = { tip: TIP, handId: 7n, tipper: RAISER, token: TOKEN, routeHash: ROUTE, giveHash: GIVE };
   const payouts = predictTip(10_000_000n, [shake(A, 10_000, 9_000)], give(9_000), { tipper: RAISER, tip: TIP, core: CORE });
   const logOf = (topics: unknown, types: string[], values: unknown[]) => ({ address: TIP, topics: topics as Hex[], data: encodeAbiParameters(types.map((type) => ({ type })), values) });
   /** What AHandTip logs for one tip: Tipped, then each payout. */
-  const tipLogs = (handId: bigint, tipper: Address, [shaken, helped]: [bigint, bigint] = [1_000_000n, 9_000_000n], token = TOKEN) =>
+  const tipLogs = (handId: bigint, tipper: Address, [shaken, helped]: [bigint, bigint] = [1_000_000n, 9_000_000n], token = TOKEN, routeHash = ROUTE, giveHash = GIVE) =>
     [
-      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "Tipped", args: { handId, tipper, token } }), ["uint256", "bytes32"], [shaken + helped, zeroHash]),
+      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "Tipped", args: { handId, tipper, token } }), ["uint256", "bytes32"], [shaken + helped, routeHash]),
       logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "ShakerTipped", args: { handId, payee: A, tipper } }), ["uint256", "uint256"], [0n, shaken]),
-      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "GiverTipped", args: { handId, signer: GIVER, tipper } }), ["address", "uint256", "bytes32"], [GIVER, helped, zeroHash]),
+      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "GiverTipped", args: { handId, signer: GIVER, tipper } }), ["address", "uint256", "bytes32"], [GIVER, helped, giveHash]),
     ] as never[];
   const told = (...logs: never[][]) => tippedAsPredicted({ logs: logs.flat() }, payouts, at);
 
@@ -240,6 +242,11 @@ describe("tippedAsPredicted: the tip's own record in the receipt", () => {
     expect(told(tipLogs(8n, RAISER))).toBe(false);
     expect(told(tipLogs(7n, B))).toBe(false);
     expect(told(tipLogs(7n, RAISER, undefined, B))).toBe(false);
+  });
+
+  test("the same amounts along another route, or to another Give, are not it", () => {
+    expect(told(tipLogs(7n, RAISER, undefined, undefined, zeroHash))).toBe(false);
+    expect(told(tipLogs(7n, RAISER, undefined, undefined, undefined, zeroHash))).toBe(false);
   });
 
   test("other tips in the same transaction do not hide it", () => {
