@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { chunkGroups } from "./chunks.ts";
 import { libraryPack } from "./keep/packs.ts";
 import { ahandConfig, buildMark, cacheDir, conditions, countsItself, cspMeta, cssTarget, handyProxy, hasPrivy, isLocalChain, keepsItself, outDir, previewHeaders, siteCard, workspaceAlias } from "./vite.shared.ts";
 
@@ -33,6 +34,7 @@ export default defineConfig({
         index: resolve(import.meta.dirname, "index.html"),
         ...(local ? { gallery: resolve(import.meta.dirname, "gallery.html") } : {}),
       },
+      output: { codeSplitting: { groups: chunkGroups() } },
     },
   },
 });

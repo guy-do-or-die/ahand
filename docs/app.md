@@ -220,6 +220,10 @@ A give counts as delivered by the outbox's own rule (`acksNeeded` of `@ahand/del
 
 ## Headers
 
+### The app's files
+
+A host counts requests, and a phone waits for each, so the build puts the app's code into few files (`apps/web/chunks.ts`): `libs`, the libraries the page starts with, `app`, the app's own code it starts with, and `shared`, what two or more screens need. A screen's own code stays in its own file and loads with the screen. The start page draws from six scripts and a Hand's page from seven, the words of one language among them, and neither loads what only logging in through Privy needs.
+
 ### The copy people keep
 
 Every build writes the whole app again as one file, `ahand.html`, beside itself (`apps/web/pack.ts`, the fourth build, `vite.copy.config.ts`). `/without-us` hands it over with one button. It opens from any folder of any address, with no rule for unknown paths and no headers, and from disk. With a wallet from the browser and no site, relay or view server it thanks, sends back and takes out: `tests/e2e/smoke/copy.spec.ts` sends back from the file on disk, and thanks and takes out from a folder of a bare file server.
