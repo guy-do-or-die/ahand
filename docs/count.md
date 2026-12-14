@@ -1,6 +1,6 @@
 # Counts
 
-What leaves a person's device for whoever keeps the site: numbers. Which screen was opened, which step was taken, which of the app's own reasons stopped an action, where its code broke, how fast it was. Nobody learns who it was or which Hand. The app's side is `apps/web/src/count.ts`, the server is `@ahand/count` (`apps/count`), one function over one small store, and what both sides may say is one file, `apps/count/src/shape.ts`.
+What leaves a person's device for whoever keeps the site: numbers. Which screen was opened, which step was taken, which of the app's own reasons stopped an action, where its code broke, how fast it was. No number names a person or a Hand. The app's side is `apps/web/src/count.ts`, the server is `@ahand/count` (`apps/count`), one function over one small store, and what both sides may say is one file, `apps/count/src/shape.ts`.
 
 ## One event
 
@@ -50,6 +50,8 @@ One counter a day for each combination, `name|detail|place|screen|build`, in one
 
 Anybody can send an event, so the numbers can be inflated and are no proof of anything. What they cannot do is grow without end: a day takes 5 000 events (`MAX_EVENTS`) and the rest of it is not counted. The function then answers 429, the app sends nothing more on that visit, and an instance of the function that was told the day is full does not ask the store again that day.
 
+On a day with few people the numbers can still say something of one of them. Raises and thanks stand on the chain with their account, their Hand and their day, so where a day has one raise, its one login by passkey, its one refusal and its one crash are most likely the same person's, and where one Hand is open, the day's one answer went to it. Keeping the build for crashes alone, and a login without its screen, makes them say less, not nothing.
+
 The site's host sees each request as it sees any other: an IP address, a moment and the path `/api/count`, beside the same address's other requests. It does not log bodies. The store (Upstash) sees each command as it comes, with the function's own address and never a visitor's, so whoever watches the store at that moment sees a counter move.
 
 ## The details of a crash
@@ -65,7 +67,7 @@ Chrome 143
 I pressed Thank and it stopped
 ```
 
-The error's class, up to ten places of its stack inside the build, the build, the browser's name and major version, the person's words. Links, addresses of sites and accounts are cut out of the words before they are shown (`ownWords` in `apps/web/src/count-crash.ts`). The error's message is not in it. The server takes a text of this shape alone (`readDetails`), keeps at most fifty a day (`MAX_DETAILS`) for thirty days (`KEEP_DETAILS_DAYS`), under the day and nothing finer, in no order of coming, then says no. Anybody can fill those fifty, and then a person reads that it could not be sent.
+The error's class, up to ten places of its stack inside the build, the build, the browser's name and major version, the person's words. Links, keys, accounts and hashes as `0x…`, names in `.eth` and words with `@` are cut out of the words before they are shown (`ownWords` in `apps/web/src/count-crash.ts`). The rest stays as typed, a name or a phone number too: the person reads it before it goes. The error's message is not in it. The server takes a text of this shape alone (`readDetails`), keeps at most fifty a day (`MAX_DETAILS`) for thirty days (`KEEP_DETAILS_DAYS`), under the day and nothing finer, in no order of coming, then says no. Anybody can fill those fifty, and then a person reads that it could not be sent.
 
 ## The store
 

@@ -103,7 +103,7 @@ The wish to be told is kept on the public relays, for this site's notify server 
 
 ### 22. This site counts what is done on it
 
-The app tells this site's own server which screen was opened, which step was taken, which error came and how fast the page was, as words of closed lists. The server adds one to a counter of the day and keeps nothing else: not who, not which Hand, not what was typed ([counts](count.md)). The host that runs it still sees each such request with its IP address and its moment, as it sees every page you open. A browser set not to be tracked (Global Privacy Control, Do Not Track) sends none, and neither does the copy of the app you keep. Anybody can send false numbers, so they prove nothing. The details of a crash leave only when you have read the text and pressed Send.
+The app tells this site's own server which screen was opened, which step was taken, which error came and how fast the page was, as words of closed lists. The server adds one to a counter of the day and keeps nothing else: not who, not which Hand, not what was typed ([counts](count.md)). Yet a day with few people can tell of one of them: put beside the chain, where raises and thanks stand with their accounts, a count of one login or one refusal is most likely the one person's who raised that day. The host that runs it still sees each such request with its IP address and its moment, as it sees every page you open. A browser set not to be tracked (Global Privacy Control, Do Not Track) sends none, and neither does the copy of the app you keep. Anybody can send false numbers, so they prove nothing. The details of a crash leave only when you have read the text and pressed Send.
 
 ## Signals
 
