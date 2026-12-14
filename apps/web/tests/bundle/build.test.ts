@@ -92,6 +92,8 @@ describe("the main build", () => {
       const index = readFileSync(join(out, "index.html"), "utf8");
       const first = [...index.matchAll(/(?:src|href)="\/assets\/([^"]+\.js)"/g)].map((match) => `assets/${match[1]}`);
       expect(first.filter((file) => sdk.has(file))).toEqual([]);
+      // The host counts requests: the page starts from the entry, the runtime, the libraries and the app (chunks.ts).
+      expect(first.map((file) => file.replace(/^assets\/(.*)-[\w-]{8}\.js$/, "$1")).sort()).toEqual(["app", "index", "libs", "rolldown-runtime"]);
       for (const file of first) expect({ file, privy: readFileSync(join(out, file), "utf8").includes("auth.privy.io") }).toEqual({ file, privy: false });
       expect(index).toContain("frame-src https://auth.privy.io");
       expect(audit(out, config as AuditConfig).findings).toEqual([]);

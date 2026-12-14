@@ -222,7 +222,7 @@ A give counts as delivered by the outbox's own rule (`acksNeeded` of `@ahand/del
 
 ### The app's files
 
-A host counts requests, and a phone waits for each, so the build puts the app's code into few files (`apps/web/chunks.ts`): `libs`, the libraries the page starts with, `app`, the app's own code it starts with, and `shared`, what two or more screens need. A screen's own code stays in its own file and loads with the screen. The start page draws from six scripts and a Hand's page from seven, the words of one language among them, and neither loads what only logging in through Privy needs.
+A host counts requests, and a phone waits for each, so the build puts the app's code into few files (`apps/web/chunks.ts`): `libs`, the libraries the page starts with, `app`, the app's own code it starts with, and `shared` and `shared-libs`, what two or more screens need. A screen's own code stays in its own file and loads with the screen. The start page draws from six scripts and a Hand's page from eight, the words of one language among them, and neither loads what only logging in through Privy needs.
 
 ### The copy people keep
 

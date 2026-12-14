@@ -9,8 +9,11 @@ import type { Rollup } from "vite";
  *
  * - `libs`: the libraries the page starts with. They stay from build to build.
  * - `app`: the app's own code the page starts with, and what the start page shares with other screens.
- * - `shared`: the app's own code that two or more of its other parts need, with the libraries that
- *   code uses. A part is what the app loads later: a screen, a sheet. The start page does not load it.
+ * - `shared`: the app's own code that two or more of its other parts need. A part is what the app
+ *   loads later: a screen, a sheet. The start page does not load it.
+ * - `shared-libs`: the libraries that code stands on, by name. Privy's SDK uses them too, so beside
+ *   the app's code they would change the names of its hundreds of files with every build, and each
+ *   later build would be kept for half a megabyte more (keep/packs.ts).
  *
  * Everything else stays where the bundler puts it: a screen's own code in its own file, a library
  * one screen needs beside it. Privy's SDK and the local builds' dev wallet are no parts, so nothing
@@ -55,12 +58,15 @@ export function chunksOf(entry: string, graph: Graph): (id: string) => "app" | "
   };
 }
 
+const SHARED_LIBRARIES = /[\\/]node_modules[\\/](?:wagmi|@wagmi[\\/]core|zustand|eventemitter3|nostr-tools)[\\/]/;
+
 /** The main build's groups (vite.config.ts). */
 export function chunkGroups(): { name: string | ((id: string, build: Pick<Rollup.PluginContext, "getModuleInfo">) => string | null); test?: RegExp; tags?: ["$initial"]; priority?: number }[] {
   let chunks: ReturnType<typeof chunksOf> | undefined;
   return [
-    // First, since a group takes along what its modules import.
-    { name: "libs", tags: ["$initial"], test: /[\\/]node_modules[\\/]/, priority: 1 },
+    // Libraries first, since a group takes along what its modules import.
+    { name: "libs", tags: ["$initial"], test: /[\\/]node_modules[\\/]/, priority: 2 },
+    { name: "shared-libs", test: SHARED_LIBRARIES, priority: 1 },
     { name: (id, build) => (chunks ??= chunksOf(resolve(import.meta.dirname, "src/main.tsx"), (module) => build.getModuleInfo(module)))(id) },
   ];
 }
