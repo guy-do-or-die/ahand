@@ -50,7 +50,8 @@ test("the second pack carries every kept file the first one does not, and the sa
   expect(packs).toHaveLength(2);
   const second = readFileSync(join(dist, packs[1]!.path));
   const carried = readPack(second).map((file) => file.path);
-  expect(carried).toEqual([".well-known/farcaster.json", "assets/index-a.js", "assets/привет.txt", "exit.html", "index.html"]);
+  // The small files first, those of one length by name.
+  expect(carried).toEqual([".well-known/farcaster.json", "assets/привет.txt", "assets/index-a.js", "exit.html", "index.html"]);
   expect(packs[1]!.path).toBe(packPath(createHash("sha256").update(second).digest("hex")));
   for (const { path, bytes } of readPack(second)) expect(Buffer.from(bytes).toString("utf8")).toBe(files[path]!);
   expect(writePack(dist, carried.reverse())).toBe(packs[1]!.path);

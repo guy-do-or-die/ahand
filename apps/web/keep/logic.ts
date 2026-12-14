@@ -91,7 +91,7 @@ export function readRecord(value: unknown): KeepRecord | undefined {
 /**
  * A pack is text and bytes in a row: the length of its index in `INDEX_DIGITS` decimal digits, the
  * index (`[["index.html", 7507], …]`, each file's path and length), then the files' bytes in that
- * order. Nothing in it is compressed: the host compresses it on the wire, and the same build
+ * order, the small ones first. Nothing in it is compressed: the host compresses it on the wire, and the same build
  * makes the same pack on any machine.
  */
 export const INDEX_DIGITS = 8;

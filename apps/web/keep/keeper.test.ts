@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, test } from "bun:test";
 
-import { GONE_MS, RETRY_MS, TRIES, answer, forgetAll, fromKept, keepBuild, newestKept, type KeepDeps } from "./keeper";
+import { ALONE_AFTER, ALONE_MOST, GONE_MS, RETRY_MS, TRIES, answer, forgetAll, fromKept, keepBuild, newestKept, type KeepDeps } from "./keeper";
 import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, packPath, packsName, setName } from "./logic";
 
 /** Cache Storage with what the keeper uses of it: named sets of path → answer. A lookup that passes over queries is slow in Chromium, and none is made. */
@@ -194,14 +194,39 @@ describe("keeping a build", () => {
     fail = false;
     one.asked.length = 0;
     expect(await keepBuild(at())).toBe("kept");
-    // The small pack's files stand in the unfinished set from the first try: it is let go after its index.
-    expect(one.asked).toEqual(["/build.json", one.rest, one.fonts]);
+    // The small pack's files stand in the unfinished set from the first try, and the third one asks for the last file by itself.
+    expect(one.asked).toEqual(["/build.json", "/assets/font.woff2"]);
+  });
+
+  test("visits too short for a whole pack finish a keep all the same: from the third try the largest missing files come by themselves", async () => {
+    const { caches } = store();
+    const files: Record<string, string> = { "index.html": "<p>one</p>" };
+    for (let i = 0; i < 3 * ALONE_MOST; i++) files[`assets/app-${i}.js`] = String(i).padStart(20 + i, "x");
+    const one = site(files, H1);
+    const alone = () => one.asked.filter((path) => path !== "/build.json" && path !== one.rest && path !== one.fonts);
+    // The line gives a pack's first 5000 characters in a visit.
+    const short: KeepDeps["fetch"] = async (input) => {
+      const answer = await one.serve(input);
+      return input === one.rest ? new Response((await answer.text()).slice(0, 5_000)) : answer;
+    };
+    let now = 1_000;
+    const tries: string[] = [];
+    while (tries.at(-1) !== "kept" && tries.length < 9) {
+      one.asked.length = 0;
+      tries.push(await keepBuild(deps(caches, short, { now: () => now })));
+      expect(alone().length).toBeLessThanOrEqual(tries.length > ALONE_AFTER ? ALONE_MOST : 0);
+      if (tries.length === ALONE_AFTER + 1) expect(alone()[0]).toBe(`/assets/app-${3 * ALONE_MOST - 1}.js`);
+      now += 7 * 24 * 3_600_000;
+    }
+    expect(tries.slice(0, 2)).toEqual(["failed", "failed"]);
+    expect(tries.at(-1)).toBe("kept");
+    expect(tries.length).toBeLessThan(6);
   });
 
   test("a new build does not wait for the tries of the one before it", async () => {
     const { caches } = store();
     const bad = site(BUILD_1, H1);
-    bad.files[bad.rest.slice(1)] = "<!doctype html>";
+    for (const path of [bad.rest.slice(1), "index.html"]) bad.files[path] = "<!doctype html>";
     let now = 1_000;
     for (let i = 0; i < 8; i++) {
       expect(await keepBuild(deps(caches, bad.serve, { now: () => now, packs: bad.packs }))).toBe("mismatch");

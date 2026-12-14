@@ -21,9 +21,12 @@ import type { Plugin } from "vite";
 
 import { INDEX_DIGITS, isKept, isPack, packPath } from "./logic.ts";
 
-/** Writes the named files of a built folder as one pack and returns its path in the folder. */
+/**
+ * Writes the named files of a built folder as one pack and returns its path in the folder. The small
+ * files go first: a pack cut off at a fifth of its bytes has left all but a few dozen files.
+ */
 export function writePack(dist: string, paths: readonly string[]): string {
-  const files = [...paths].sort().map((path) => ({ path, bytes: readFileSync(join(dist, path)) }));
+  const files = [...paths].sort().map((path) => ({ path, bytes: readFileSync(join(dist, path)) })).sort((a, b) => a.bytes.length - b.bytes.length);
   const index = Buffer.from(JSON.stringify(files.map((file) => [file.path, file.bytes.length])));
   const pack = Buffer.concat([Buffer.from(String(index.length).padStart(INDEX_DIGITS, "0")), index, ...files.map((file) => file.bytes)]);
   const path = packPath(createHash("sha256").update(pack).digest("hex"));

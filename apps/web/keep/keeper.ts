@@ -26,6 +26,11 @@
  * does not wait for that. A store that can't take the note can't take a build either, and then no
  * pack is fetched at all.
  *
+ * A pack that is cut off starts from its first byte the next time, so on a slow line short visits
+ * would end at the same file for ever. A pack begins with its small files, and from the third try on
+ * the largest missing files are asked for one by one before the packs: each of them stays, and few
+ * are left after a pack that was cut off.
+ *
  * What the worker sees: same-site GET requests, their paths and query strings. A link's fragment
  * never leaves the page, so it never reaches the worker. It stores build files alone, under their
  * paths: no address a person opened, nothing they typed.
@@ -57,6 +62,9 @@ export const GONE_MS = 30_000;
 /** How long after a first try that did not end well the next one may start. Each later wait is four times longer. */
 export const RETRY_MS = 60_000;
 const RETRY_MOST_MS = 7 * 24 * 3_600_000;
+/** After so many tries of one build, the next ones ask for files by themselves first, the largest ones, no more than `ALONE_MOST` in a try. */
+export const ALONE_AFTER = 2;
+export const ALONE_MOST = 30;
 /** The store that holds the note of tries, apart from the sets. */
 export const TRIES = "ahand-keep-tries";
 const TRIES_PATH = "/.ahand-tries";
@@ -214,6 +222,20 @@ async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: Readonl
   }
 }
 
+/** Fetches the largest of the `missing` files, each by itself, and stores them. */
+async function fetchAlone(deps: KeepDeps, set: Cache, known: ReadonlyMap<string, KeptFile>, missing: Set<string>): Promise<"done" | "mismatch" | "failed"> {
+  const files = [...missing].map((path) => known.get(path)!).sort((a, b) => b.bytes - a.bytes);
+  for (const file of files.slice(0, ALONE_MOST)) {
+    const live = await deps.fetch(`/${file.path}`, { cache: "no-cache" });
+    if (!live.ok) return "failed";
+    const body = await live.arrayBuffer();
+    if (!(await same(deps, body, file))) return "mismatch";
+    await set.put(`/${file.path}`, keptEntry(deps, file, body));
+    missing.delete(file.path);
+  }
+  return "done";
+}
+
 /** Stores the build the server serves now, each file checked against /build.json. */
 export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
   if (deps.savingData()) return "saving-data";
@@ -257,6 +279,10 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
       else missing.add(file.path);
     }
     const known = new Map(record.files.map((file) => [file.path, file]));
+    if (last && last.count >= ALONE_AFTER) {
+      const outcome = await fetchAlone(deps, set, known, missing);
+      if (outcome !== "done") return outcome;
+    }
     for (const pack of record.packs) {
       if (missing.size === 0) break;
       const outcome = await unpack(deps, set, pack, known, missing);
