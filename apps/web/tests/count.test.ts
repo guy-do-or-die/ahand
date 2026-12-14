@@ -188,6 +188,9 @@ describe("an error", () => {
     for (const secret of [key, "Zm9v", "62b211", "site.example", "/12", "\u0007", "\u001b"]) expect(words).not.toContain(secret);
     expect(ownWords(`I opened https://site.example/12?d=Zm9v#${key} and it fell`)).toBe("I opened … and it fell");
     expect(words).toStartWith("I opened … and");
+    expect(ownWords("write to ann@example.com or @ann, vitalik.eth, a.b.base.eth. d=Zm9v")).toBe("write to … or … …, …. …");
+    // What is no link and names no account stays as it was typed.
+    for (const plain of ["I pressed Thank.Then it fell", "упало.Потом ничего", "Node.js on example.com at 12:30", "id=7, a 50% tip"]) expect(ownWords(plain)).toBe(plain);
     for (const own of [words, ownWords(" \n "), ownWords("x".repeat(2 * MAX_WORDS)), ownWords("🙌".repeat(2 * MAX_WORDS))]) {
       const text = detailsText({ error: "TypeError", places: ["assets/a-1.js:1:2"], build: MARK, browser: "Chrome 143", words: own });
       expect(readDetails(text)?.words).toBe(own);

@@ -47,11 +47,11 @@ export function browserOf(userAgent: string): string {
 
 /**
  * What is left of an address once its key was cut out (cutKeys): with its scheme or without, a Hand's own
- * path with its words, and an account or a hash.
+ * path with its words, an account or a hash, a word with "@" (e-mail, a handle) and an account's name in ".eth".
  */
-const ADDRESSES = /(?:\S*(?::\/\/|[?&]d=)|[a-z0-9-]*(?:\.[a-z0-9-]+)+\/)[^\s#]*(?:#\[key removed\])?\S*|0x[0-9a-f]{8,}/gi;
+const ADDRESSES = /(?:\S*(?::\/\/|[?&]d=)|\bd=|[a-z0-9-]*(?:\.[a-z0-9-]+)+\/)[^\s#]*(?:#\[key removed\])?\S*|0x[0-9a-f]{8,}|\S*@\S*|\S+\.eth\b/gi;
 
-/** A person's own words as they may leave: no link, no address, no character that is not seen, and not too long. */
+/** A person's own words as they may leave: no link, no account, no character that is not seen, and not too long. */
 export function ownWords(text: string): string {
   const plain = cutKeys(text.trim()).replace(ADDRESSES, "…").replace(new RegExp(CONTROLS, "g"), " ");
   return Array.from(plain).slice(0, MAX_WORDS).join("").trim();
