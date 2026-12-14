@@ -1,0 +1,17 @@
+{
+  "name": "@ahand/count",
+  "version": "0.1.0",
+  "description": "The count server: adds one to a counter of the day for a screen, a step, an error or a speed, and keeps nothing else",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "read": "bun src/read.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "5.9.3"
+  }
+}

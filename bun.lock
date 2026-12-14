@@ -18,6 +18,14 @@
         "xstate": "5.33.4",
       },
     },
+    "apps/count": {
+      "name": "@ahand/count",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "5.9.3",
+      },
+    },
     "apps/notify": {
       "name": "@ahand/notify",
       "version": "0.1.0",
@@ -206,6 +214,8 @@
     "@ahand/abi": ["@ahand/abi@workspace:packages/abi"],
 
     "@ahand/card": ["@ahand/card@workspace:packages/card"],
+
+    "@ahand/count": ["@ahand/count@workspace:apps/count"],
 
     "@ahand/deliver": ["@ahand/deliver@workspace:packages/deliver"],
 

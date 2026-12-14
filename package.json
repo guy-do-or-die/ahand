@@ -15,6 +15,7 @@
     "infra/watch",
     "apps/view",
     "apps/notify",
+    "apps/count",
     "apps/web",
     "tools"
   ],
@@ -33,6 +34,7 @@
     "test:relay": "bun run --cwd infra/relay test",
     "test:view": "bun run --cwd apps/view test",
     "test:notify": "bun run --cwd apps/notify test",
+    "test:count": "bun run --cwd apps/count test",
     "test:web": "bun run --cwd apps/web test",
     "test:stand": "bun run --cwd infra/stand test",
     "test:watch": "bun run --cwd infra/watch test",
@@ -43,6 +45,7 @@
     "build": "bun run --cwd apps/web build",
     "stand": "bun infra/stand/stand.ts",
     "watch": "bun infra/watch/watch.ts",
+    "count": "bun apps/count/src/read.ts",
     "e2e": "playwright test tests/e2e",
     "check": "bun infra/gate/gate.ts",
     "demo": "playwright test -c playwright.demo.config.ts",
