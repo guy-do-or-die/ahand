@@ -40,7 +40,7 @@ export interface KeptMark {
   bytes: number;
   /** When the last file was stored, in milliseconds. */
   at: number;
-  /** The build's packs, as `packsName` writes them. */
+  /** The build's packs, as `packsName` writes them. Empty for a set from before builds had packs. */
   packs: string;
 }
 
@@ -119,8 +119,8 @@ export function readMark(value: unknown): KeptMark | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const mark = value as Record<string, unknown>;
   if (typeof mark.hash !== "string" || !HEX64.test(mark.hash)) return undefined;
-  if (!whole(mark.files) || !whole(mark.bytes) || !whole(mark.at) || typeof mark.packs !== "string") return undefined;
-  return { hash: mark.hash, files: mark.files, bytes: mark.bytes, at: mark.at, packs: mark.packs };
+  if (!whole(mark.files) || !whole(mark.bytes) || !whole(mark.at)) return undefined;
+  return { hash: mark.hash, files: mark.files, bytes: mark.bytes, at: mark.at, packs: typeof mark.packs === "string" ? mark.packs : "" };
 }
 
 export const setName = (hash: string): string => `${SET_PREFIX}${hash}`;

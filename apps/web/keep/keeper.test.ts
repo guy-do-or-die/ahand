@@ -235,6 +235,21 @@ describe("keeping a build", () => {
     expect(sent).toBeLessThan(two.files[two.rest.slice(1)]!.length - 10);
   });
 
+  test("a set kept before builds had packs answers until the new one is whole, and then stays as the one before", async () => {
+    const { sets, caches } = store();
+    await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 1_000 }));
+    const { packs: _packs, ...mark } = await sets.get(setName(H1))!.get(MARK_PATH)!.json();
+    sets.get(setName(H1))!.set(MARK_PATH, Response.json(mark));
+    const two = site(BUILD_2, H2);
+    let busy = true;
+    const serve: KeepDeps["fetch"] = async (input) => (busy && input === two.rest ? new Response("busy", { status: 503 }) : two.serve(input));
+    expect(await keepBuild(deps(caches, serve, { now: () => 2_000, packs: two.packs }))).toBe("failed");
+    expect(await (await fromKept(caches, "/thank", true))!.text()).toBe("<p>one</p>");
+    busy = false;
+    expect(await keepBuild(deps(caches, serve, { now: () => 2_000 + RETRY_MS, packs: two.packs }))).toBe("kept");
+    expect([...sets.keys()].sort()).toEqual([setName(H1), setName(H2)]);
+  });
+
   test("a third build drops the oldest set", async () => {
     const { sets, caches } = store();
     await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 1_000 }));

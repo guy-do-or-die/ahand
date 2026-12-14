@@ -47,7 +47,8 @@ test("a set's mark is read only when every figure is there", () => {
   expect(readMark(mark)).toEqual(mark);
   expect(readMark({ ...mark, hash: "x" })).toBeUndefined();
   expect(readMark({ ...mark, at: "now" })).toBeUndefined();
-  expect(readMark({ ...mark, packs: undefined })).toBeUndefined();
+  // A set kept before builds had packs is whole all the same.
+  expect(readMark({ ...mark, packs: undefined })).toEqual({ ...mark, packs: "" });
   expect(readMark(undefined)).toBeUndefined();
 });
 
