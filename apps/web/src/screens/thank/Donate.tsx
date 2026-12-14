@@ -163,7 +163,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   if (!signals || !place || decimals === undefined) return null;
   // The helper's page says nowhere else that its answer was thanked.
   const lead = side === "giving" ? <p className="ah-label m-0">{t("thank.fund.thanked")}</p> : null;
-  const sent = outcome?.kind === "done" ? { amount: outcome.amount, account: place.donees.find((one) => one.doneeId === outcome.doneeId)?.account ?? plan.fund?.account, hash: outcome.hash } : place.donation ? { amount: (place.donation.reached * 10n ** BigInt(decimals)) / COUNT_UNIT, account: place.donation.account } : undefined;
+  const sent = outcome?.kind === "done" ? { amount: outcome.amount, account: place.donees.find((one) => one.doneeId === outcome.doneeId)?.account ?? place.donation?.account ?? plan.fund?.account, hash: outcome.hash } : place.donation ? { amount: (place.donation.reached * 10n ** BigInt(decimals)) / COUNT_UNIT, account: place.donation.account } : undefined;
   if (sent?.account && !sending) {
     return (
       <div className="flex flex-col gap-2 py-3">
