@@ -2,7 +2,7 @@
  * What one look leaves for the next, in one small JSON file: Core's books (money.ts), the day's
  * flows, and the troubles going on, so that each rings once and its end is told. It is only a
  * saving: without it the books are counted again from the chain, and a trouble already told is
- * known by its open issue, where all that is wrong at that look counts as told.
+ * known by its open issue. How far money had gone is not known then, so that rings once more.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -72,7 +72,7 @@ export function decide(found: readonly Found[], before: Record<string, Trouble>,
   const ring: Found[] = [];
   const over: string[] = [];
   for (const each of found) {
-    const was = before[each.check] ?? (open.has(each.check) ? { since: now, bad: 0, good: 0, rung: true, marks: each.marks ?? {} } : undefined);
+    const was = before[each.check] ?? (open.has(each.check) ? { since: now, bad: 0, good: 0, rung: true, marks: {} } : undefined);
     if (each.holds === undefined) {
       if (was) troubles[each.check] = was;
     } else if (each.holds) {

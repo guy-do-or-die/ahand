@@ -65,11 +65,11 @@ describe("decide", () => {
     expect(looks([[bad], [bad], [broke], [bad], []])).toEqual([quiet, { ring: ["privy"], over: [] }, quiet, quiet, { ring: [], over: ["privy"] }]);
   });
 
-  test("with the memory lost, an open issue says that a trouble has rung, and ends it", () => {
+  test("with the memory lost, an open issue says that a trouble has rung, and ends it; money rings once more, since how far it had gone is lost too", () => {
     const open = new Set(["core-balance", "privy"]);
     const bad = (far: number) => found("core-balance", false, { marks: { a: far } });
     const { ring, troubles } = decide([bad(3), found("privy", false)], {}, open, "now");
-    expect(ring).toEqual([]);
+    expect(ring.map((each) => each.check)).toEqual(["core-balance"]);
     expect(decide([bad(3)], troubles, open, "later").ring).toEqual([]);
     expect(decide([bad(4)], troubles, open, "later").ring).toHaveLength(1);
     expect(decide([found("core-balance", true)], {}, open, "now").over).toEqual(["core-balance"]);
