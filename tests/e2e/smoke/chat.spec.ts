@@ -739,9 +739,10 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await expect(giver.getByTestId("down-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
   await giver.getByTestId("down-text").fill("Replied to me, then let the hand run out.");
   await expect(giver.getByTestId("down-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
-  // Where the money goes is said by the fund's name, and a whole dollar counted is a 👎 that shows.
+  // Where the money goes is said by the fund's name. A whole dollar counted is a 👎 that shows; on a
+  // chain where an earlier run put one on this raiser, the second and third dollar are counted under it.
   await expect(giver.getByTestId("down-goes")).toHaveText("The money goes to the Test Guild fund. It doesn't come back.");
-  await expect(giver.getByTestId("down-leaves")).toHaveText("Their 👎 will be 1, and anyone can see it.");
+  await expect(giver.getByTestId("down-leaves")).toHaveText(/^\s*(Their 👎 will be 1, and anyone can see it\.|With yours, \$[23] is counted against them\. Their 👎 stays 1 until that reaches \$4\.)$/);
   const shots = process.env.DOWN_SHOTS_DIR;
   if (shots) {
     await speak(giver, "ru");
