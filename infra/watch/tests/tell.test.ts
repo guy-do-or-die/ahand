@@ -45,8 +45,13 @@ describe("decide", () => {
   });
 
   test("a second payout that waits rings though the first one did; the same one does not", () => {
-    const waiting = (...marks: string[]) => [found("core-waiting", false, { marks })];
-    expect(looks([waiting("a"), waiting("a"), waiting("a", "b"), waiting("b"), waiting("b")]).map((each) => each.ring.length)).toEqual([1, 0, 1, 0, 0]);
+    const waiting = (marks: Record<string, number>) => [found("core-waiting", false, { marks })];
+    expect(looks([waiting({ a: 1 }), waiting({ a: 1 }), waiting({ a: 1, b: 1 }), waiting({ b: 1 }), waiting({ b: 1 }), waiting({ a: 1, b: 1 })]).map((each) => each.ring.length)).toEqual([1, 0, 1, 0, 0, 1]);
+  });
+
+  test("the same trouble rings again each time it goes further than it ever had, and not when it comes back to where it was", () => {
+    const short = (far: number) => [found("core-balance", false, { marks: { a: far } })];
+    expect(looks([0, 0, 1, 1, 4, 2, 4, 5].map(short)).map((each) => each.ring.length)).toEqual([1, 0, 1, 0, 1, 0, 0, 1]);
   });
 
   test("what could not be looked at neither rings nor ends", () => {
@@ -62,7 +67,11 @@ describe("decide", () => {
 
   test("with the memory lost, an open issue says that a trouble has rung, and ends it", () => {
     const open = new Set(["core-balance", "privy"]);
-    expect(decide([found("core-balance", false), found("privy", false)], {}, open, "now").ring).toEqual([]);
+    const bad = (far: number) => found("core-balance", false, { marks: { a: far } });
+    const { ring, troubles } = decide([bad(3), found("privy", false)], {}, open, "now");
+    expect(ring).toEqual([]);
+    expect(decide([bad(3)], troubles, open, "later").ring).toEqual([]);
+    expect(decide([bad(4)], troubles, open, "later").ring).toHaveLength(1);
     expect(decide([found("core-balance", true)], {}, open, "now").over).toEqual(["core-balance"]);
   });
 });
@@ -78,7 +87,7 @@ describe("the memory", () => {
     ends.push(() => rmSync(dir, { recursive: true }));
     const file = join(dir, "deeper/memory.json");
     expect(readMemory(file)).toEqual(emptyMemory());
-    const memory: Memory = { ...emptyMemory(), troubles: { privy: { since: "now", bad: 1, good: 0, rung: false, marks: [] } } };
+    const memory: Memory = { ...emptyMemory(), troubles: { privy: { since: "now", bad: 1, good: 0, rung: false, marks: {} } } };
     writeMemory(file, memory);
     expect(readMemory(file)).toEqual(memory);
     for (const text of ['{"version":1,"flo', "[]", "null", '{"version":2}']) {
@@ -115,7 +124,7 @@ describe("tell", () => {
   test("opens one issue for a trouble, adds a new part to it, and closes it at its end", async () => {
     const { rows, issues } = github();
     const memory = emptyMemory();
-    const waiting = (...marks: string[]) => found("core-waiting", false, { marks, quiet: true, detail: "5 USDC for 0xabc" });
+    const waiting = (...names: string[]) => found("core-waiting", false, { marks: Object.fromEntries(names.map((name) => [name, 1])), quiet: true, detail: "5 USDC for 0xabc" });
     expect(await look(memory, issues, waiting("a"))).toHaveLength(1);
     expect(await look(memory, issues, waiting("a"))).toHaveLength(0);
     expect(rows).toMatchObject([{ title: "watch: core-waiting", state: "open", assignees: ["some"] }]);

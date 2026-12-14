@@ -13,8 +13,8 @@ for (const [name, { config: file }] of Object.entries(PUBLIC_NETWORKS)) {
     const config = parseConfig(JSON.parse(readFileSync(join(WEB_DIR, "src/config", file), "utf8")));
     const marks = MARKS[config.chain.id]!;
 
-    test("every listed token has its outflow marks, and no mark is for a token that is not listed", () => {
-      expect(Object.keys(marks.outflow).sort()).toEqual(config.tokens.map((token) => token.symbol).sort());
+    test("every listed token has its outflow marks and its least amount, and none is for a token that is not listed", () => {
+      for (const named of [marks.outflow, marks.least]) expect(Object.keys(named).sort()).toEqual(config.tokens.map((token) => token.symbol).sort());
     });
 
     test("three nodes of three hosts or more: one may be away and two still agree", () => {

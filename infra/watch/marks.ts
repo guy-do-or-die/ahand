@@ -16,6 +16,12 @@ export interface Marks {
   outflow: Readonly<Record<string, { hour: string; day: string }>>;
   /** Hours a payout may wait in Core before it is told. */
   waitingHours: number;
+  /**
+   * The least amount worth a ring, in whole units of a listed token by its symbol. Smaller payouts
+   * that wait are told by their sum, and money that is wrong rings again when it reaches this and
+   * each time it doubles from there: anyone may move the smallest unit as often as they like.
+   */
+  least: Readonly<Record<string, string>>;
   /** What Tip is known to hold, in whole units by symbol: money someone sent it by mistake. Absent means nothing. */
   tipHolds?: Readonly<Record<string, string>>;
   /**
@@ -31,11 +37,13 @@ export const MARKS: Readonly<Record<number, Marks>> = {
     nodes: ["https://base-sepolia-rpc.publicnode.com", "https://base-sepolia.gateway.tenderly.co", "https://base-sepolia.drpc.org"],
     outflow: { USDC: { hour: "100", day: "300" } },
     waitingHours: 24,
+    least: { USDC: "1" },
   },
   8453: {
     nodes: ["https://base.drpc.org"],
     outflow: { USDC: { hour: "500", day: "2000" } },
     waitingHours: 24,
+    least: { USDC: "1" },
   },
 };
 

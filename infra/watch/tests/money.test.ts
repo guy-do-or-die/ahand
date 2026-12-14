@@ -12,7 +12,7 @@ import { withdrawCall } from "@ahand/sdk";
 import { ROLE, type RaiseSpec } from "../../stand/seed.ts";
 import type { Found } from "../found.ts";
 import { BOOKS_AGE, TIP_CODE, type Marks } from "../marks.ts";
-import { emptyMemory, type Memory } from "../memory.ts";
+import { decide, emptyMemory, type Memory } from "../memory.ts";
 import { flowsWith, freshness, judge, readTogether, type Books, type Flow } from "../money.ts";
 import { lookAtMoney } from "../watch.ts";
 import { HASTY, UNITS, nodeWith, signalsCall, startTown, transferData, type StandIn, type Town } from "./town.ts";
@@ -42,8 +42,16 @@ async function look(before?: { books: Books; flows: Flow[] }, options: { urls?: 
   const flows = snapshot ? flowsWith(before?.flows ?? [], snapshot.books) : [];
   return { found: [...found, ...judge(snapshot, settings.money, settings.marks, flows)], books: snapshot?.books as Books, flows };
 }
+const EMPTY = { tip: {}, code: {}, signals: null };
 const of = (found: Found[], check: string) => found.find((each) => each.check === check)!;
-const failing = (found: Found[]) => found.filter((each) => !each.holds).map((each) => each.check);
+/** What does not hold, or was not looked at; a first look has nothing to compare core-flow with. */
+const failing = (found: Found[]) => found.filter((each) => !each.holds && !(each.check === "core-flow" && each.holds === undefined)).map((each) => each.check);
+/** Whether a look rings for a check that rang at the look before. */
+const ringsAgain = (check: string, before: Found[], after: Found[]) => {
+  const first = decide([of(before, check)], {}, new Set(), "then");
+  expect(first.ring).toHaveLength(1);
+  return decide([of(after, check)], first.troubles, new Set(), "now").ring.length > 0;
+};
 
 /** A whole life of Core: open, thanked with two payees, refunded, in both tokens, and a stranded payout. */
 async function strand() {
@@ -190,15 +198,41 @@ describe("what breaks each check, and it alone", () => {
     await town.world.jumpTo(soon.books.time + 25 * 3_600);
     const late = await look();
     expect(failing(late.found)).toEqual(["core-waiting"]);
-    expect(of(late.found, "core-waiting").marks).toHaveLength(1);
+    expect(Object.keys(of(late.found, "core-waiting").marks!)).toHaveLength(1);
     expect(of(late.found, "core-waiting").detail).toContain("25 h");
+  });
+
+  test("core-waiting: payouts below the least amount ring by their sum, once, and not one by one", async () => {
+    const payees = [ROLE.shakerA, ROLE.shakerB, ROLE.giver].map((role) => town.world.address(role));
+    for (const payee of payees) await town.world.send(ROLE.anyone, town.world.blockCall(town.blacklist, payee, true));
+    // Margins of a tenth: 0.6 each.
+    const stranded = async (payee: Address) => {
+      const passed = await town.world.shake((await raise({ token: "blacklist", reward: 6n * UNITS })).address, { payee, marginBps: 1_000 });
+      await town.world.thank((await town.world.giveAs(passed.address, ROLE.giver, town.world.address(ROLE.anyone))).address);
+    };
+    const later = async () => {
+      await town.settle();
+      const { timestamp } = await town.world.now();
+      await town.world.jumpTo(timestamp + 25 * 3_600);
+      return look();
+    };
+    await stranded(payees[0]!);
+    const one = await later();
+    expect(failing(one.found)).toEqual([]);
+    expect(of(one.found, "core-waiting").detail).toContain("0.6 ");
+    await stranded(payees[1]!);
+    const two = await later();
+    expect(failing(two.found)).toEqual(["core-waiting"]);
+    expect(of(two.found, "core-waiting").detail).toContain("1.2 ");
+    await stranded(payees[2]!);
+    expect(ringsAgain("core-waiting", two.found, (await later()).found)).toBe(false);
   });
 
   test("core-flow: more in one look than the hour's mark, or over the day than the day's", async () => {
     const big = await raise({ reward: 101n * UNITS });
     const small = [await raise({ reward: 80n * UNITS }), await raise({ reward: 80n * UNITS })];
     const before = await look();
-    expect(of(before.found, "core-flow").holds).toBe(true);
+    expect(of(before.found, "core-flow").holds).toBeUndefined();
     const start = await town.world.test.snapshot();
     await town.world.thank((await town.world.giveAs(big.address, ROLE.giver)).address);
     expect(failing((await look(before)).found)).toEqual(["core-flow"]);
@@ -216,6 +250,43 @@ describe("what breaks each check, and it alone", () => {
     // A day later it is over.
     await town.world.jumpTo(last.books.time + 25 * 3_600);
     expect(failing((await look(last)).found)).toEqual([]);
+  });
+
+  test("core-flow: a much larger outflow rings though a smaller one did", async () => {
+    const hands = [await raise({ reward: 160n * UNITS }), await raise({ reward: 900n * UNITS })];
+    const before = await look();
+    const thank = async (hand: (typeof hands)[number]) => town.world.thank((await town.world.giveAs(hand.address, ROLE.giver)).address);
+    await thank(hands[0]!);
+    const small = await look(before);
+    await town.world.jumpTo(small.books.time + 3 * 3_600);
+    const calm = await look(small);
+    expect(ringsAgain("core-flow", small.found, calm.found)).toBe(false);
+    await thank(hands[1]!);
+    expect(ringsAgain("core-flow", small.found, (await look(calm)).found)).toBe(true);
+  });
+
+  test("core-flow: without the look before it is not said to hold, unless what is remembered is past a mark", async () => {
+    await raise();
+    const { found, books, flows } = await look();
+    expect(of(found, "core-flow").holds).toBeUndefined();
+    const left = (dollars: number): Flow[] => [{ block: "1", time: books.time - 60, left: { [town.usd.toLowerCase()]: String(dollars * 1_000_000) } }];
+    expect(flows).toEqual([]);
+    expect([99, 101].map((dollars) => of(judge({ ...EMPTY, books }, { ...town.settings().money, code: [] }, town.settings().marks, left(dollars)), "core-flow").holds)).toEqual([undefined, false]);
+  });
+
+  test("core-balance and tip-balance: the first unit rings, and so does a much larger part after it", async () => {
+    await raise({ reward: 100n * UNITS });
+    const move = async (amount: bigint) => {
+      await town.sendAs(town.chain.core, town.usd, transferData(town.tip, amount));
+      return (await look()).found;
+    };
+    const unit = await move(1n);
+    const two = await move(1n);
+    const many = await move(90n * UNITS);
+    for (const check of ["core-balance", "tip-balance"]) {
+      expect(of(unit, check).holds).toBe(false);
+      expect([two, many].map((found) => ringsAgain(check, unit, found))).toEqual([false, true]);
+    }
   });
 
   test("core-flow: money sent to Core outside a Hand does not hide what leaves later", async () => {

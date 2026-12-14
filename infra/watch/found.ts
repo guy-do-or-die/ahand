@@ -11,8 +11,11 @@ export interface Found {
   detail?: string;
   /** The detail is about money: it is shown in a terminal only, never in a public log. */
   quiet?: boolean;
-  /** Each separate thing that is wrong, by a name of its own: a new one rings though the check already rang. */
-  marks?: string[];
+  /**
+   * Each separate thing that is wrong, by a name of its own, with how far it has gone: a new one
+   * rings though the check already rang, and so does one that went further.
+   */
+  marks?: Record<string, number>;
 }
 
 export interface Patience {

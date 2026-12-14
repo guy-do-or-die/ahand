@@ -21,7 +21,7 @@ import { privateKeyToAddress } from "viem/accounts";
 
 import { REPO_ROOT } from "../../apps/web/deploy.ts";
 import { dateOf, dayText, readDay } from "./day.ts";
-import { checked, need, said, type Found, type Patience } from "./found.ts";
+import { need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
 import { flowsWith, freshness, isOf, judge, readTogether } from "./money.ts";
@@ -201,7 +201,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   for (const each of found) console.log(line(each, isPublic));
-  if (!file) return found.every((each) => each.holds) ? 0 : 1;
+  if (!file) return found.some((each) => each.holds === false) ? 1 : 0;
 
   const run = env.GITHUB_RUN_ID ? `https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
   const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER, api: env.GITHUB_API_URL }) : undefined;

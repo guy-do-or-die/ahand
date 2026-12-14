@@ -308,23 +308,40 @@ const WHAT = {
 /** A short name for one separate trouble, the same at every look. */
 const mark = (...parts: (string | number)[]) => keccak256(stringToBytes(parts.join(" "))).slice(2, 12);
 
+/** How far an amount has gone past `least`: 0 below it, then one more each time it doubles. */
+function steps(amount: bigint, least: bigint): number {
+  let count = 0;
+  for (let step = least > 0n ? least : 1n; amount >= step; step *= 2n) count++;
+  return count;
+}
+
 /** What the money checks say of a snapshot; without one nothing could be looked at. */
 export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Marks, flows: readonly Flow[]): Found[] {
   if (!snapshot) return Object.entries(WHAT).flatMap(([check, what]) => (check === "signals-settings" && !spec.signals ? [] : [{ check, what, holds: undefined }]));
   const { books } = snapshot;
   const found: Found[] = [];
-  /** `wrong` holds the separate troubles by name; `seen` is what is said when there is none. */
-  const add = (check: keyof typeof WHAT, wrong: Record<string, string>, seen: string) => {
+  /** `wrong` holds the separate troubles by name, each with how far it has gone; `seen` is what is said when there is none. */
+  const add = (check: keyof typeof WHAT, wrong: Wrong, seen: string) => {
     const troubles = Object.entries(wrong);
-    found.push({ check, what: WHAT[check], holds: troubles.length === 0, quiet: true, detail: troubles.map(([, text]) => text).join("; ") || seen, ...(troubles.length ? { marks: troubles.map(([name]) => mark(check, name)) } : {}) });
+    const of = { check, what: WHAT[check], quiet: true };
+    if (troubles.length === 0) return void found.push({ ...of, holds: true, detail: seen });
+    found.push({ ...of, holds: false, detail: troubles.map(([, [text]]) => text).join("; "), marks: Object.fromEntries(troubles.map(([name, [, far]]) => [mark(spec.chain, check, name), far])) });
   };
+  type Wrong = Record<string, [text: string, far: number]>;
+  const units = (amounts: Readonly<Record<string, string>> | undefined, token: MoneySpec["tokens"][number]) => parseUnits(amounts?.[token.symbol] ?? "0", token.decimals);
 
-  const short: Record<string, string> = {};
-  const gone: Record<string, string> = {};
-  const stray: Record<string, string> = {};
-  const hidden: Record<string, string> = {};
+  const short: Wrong = {};
+  const gone: Wrong = {};
+  const stray: Wrong = {};
+  const hidden: Wrong = {};
+  const late: Wrong = {};
   const held: string[] = [];
   const flown: string[] = [];
+  const hours = (since: number) => Math.floor((books.time - since) / HOUR);
+  const told = (wait: Books["waiting"][number]) => {
+    const token = spec.tokens.find((each) => lower(each.address) === wait.token)!;
+    return `${formatUnits(BigInt(wait.amount), token.decimals)} ${token.symbol} for ${wait.payee}, ${hours(wait.since)} h`;
+  };
   for (const token of spec.tokens) {
     const address = lower(token.address);
     const say = (amount: bigint) => `${formatUnits(amount, token.decimals)} ${token.symbol}`;
@@ -333,52 +350,57 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
     const balance = BigInt(books.balance[address] ?? 0);
     const line = `${say(balance)} held, ${say(rewards)} in open rewards, ${say(waiting)} waiting`;
     held.push(line);
-    if (balance < rewards + waiting) short[address] = line;
+    const least = units(marks.least, token);
+    if (balance < rewards + waiting) short[address] = [line, steps(rewards + waiting - balance, least)];
     // A thanked Hand that was not read can have left no more waiting than its reward, and no more than Core holds beyond what it is known to owe.
     const spare = balance - rewards - waiting;
     const unread = total(books.unread.filter((due) => due.token === address).map((due) => due.reward));
     const most = spare < unread ? spare : unread;
-    if (most > 0n) hidden[address] = `up to ${say(most)} may wait for someone`;
+    if (most > 0n && most >= least) hidden[address] = [`up to ${say(most)} may wait for someone`, steps(most, least)];
 
     const limit = marks.outflow[token.symbol];
     // The newest look always counts, however long ago the one before it was.
     const since = (seconds: number) => total(flows.filter((flow) => flow.time > books.time - seconds || flow.block === books.block).map((flow) => flow.left[address] ?? "0"));
     const [hour, day] = [since(HOUR), since(DAY)];
     flown.push(`${say(hour)} in an hour, ${say(day)} in a day`);
-    if (limit && hour > parseUnits(limit.hour, token.decimals)) gone[`${address} hour`] = `${say(hour)} left in an hour, the mark is ${limit.hour}`;
-    if (limit && day > parseUnits(limit.day, token.decimals)) gone[`${address} day`] = `${say(day)} left in a day, the mark is ${limit.day}`;
+    for (const [span, amount] of [["hour", hour], ["day", day]] as const) {
+      const most = limit && parseUnits(limit[span], token.decimals);
+      if (most !== undefined && amount > most) gone[`${address} ${span}`] = [`${say(amount)} left in ${span === "hour" ? "an hour" : "a day"}, the mark is ${limit![span]}`, steps(amount, most)];
+    }
 
     const tip = BigInt(snapshot.tip[address] ?? 0);
-    if (tip !== parseUnits(marks.tipHolds?.[token.symbol] ?? "0", token.decimals)) stray[address] = `Tip holds ${say(tip)}`;
+    const known = units(marks.tipHolds, token);
+    if (tip !== known) stray[address] = [`Tip holds ${say(tip)}`, steps(tip > known ? tip - known : known - tip, least)];
+
+    const old = books.waiting.filter((wait) => wait.token === address && hours(wait.since) >= marks.waitingHours);
+    const small = old.filter((wait) => BigInt(wait.amount) < least);
+    for (const wait of old) if (!small.includes(wait)) late[`${address} ${wait.payee} ${wait.since}`] = [told(wait), steps(BigInt(wait.amount), least)];
+    const dust = total(small.map((wait) => wait.amount));
+    if (small.length > 0 && dust >= least) late[`${address} small`] = [`${say(dust)} in ${small.length} smaller payouts`, steps(dust, least)];
   }
   add("core-balance", short, `${held.join("; ")}; ${Object.keys(books.open).length} open Hands${books.strange.length ? `, ${books.strange.length} more in tokens the app does not list` : ""}`);
 
   add("core-payees", hidden, books.unread.length ? "Core holds nothing beyond what it is known to owe" : "every thank was read");
   if (books.unread.length) found.at(-1)!.detail = `${books.unread.length} thanked Hands not read yet: ${found.at(-1)!.detail}`;
 
-  const late: Record<string, string> = {};
-  const hours = (since: number) => Math.floor((books.time - since) / HOUR);
-  const told = (wait: Books["waiting"][number]) => {
-    const token = spec.tokens.find((each) => lower(each.address) === wait.token)!;
-    return `${formatUnits(BigInt(wait.amount), token.decimals)} ${token.symbol} for ${wait.payee}, ${hours(wait.since)} h`;
-  };
-  for (const wait of books.waiting) if (hours(wait.since) >= marks.waitingHours) late[`${wait.token} ${wait.payee} ${wait.since}`] = told(wait);
   add("core-waiting", late, books.waiting.map(told).join("; ") || "nothing waits");
-  add("core-flow", gone, books.left ? flown.join("; ") : "a first look: nothing to compare with yet");
+  add("core-flow", gone, flown.join("; "));
+  // With no look before it, what left since is not known, unless the flows remembered are already past a mark.
+  if (!books.left && Object.keys(gone).length === 0) Object.assign(found.at(-1)!, { holds: undefined, detail: "a first look: nothing to compare with yet" });
 
-  const other: Record<string, string> = {};
-  for (const { name, address, hash } of spec.code) if (snapshot.code[name] !== hash) other[`${name} ${snapshot.code[name]}`] = `${name} ${address} has other code`;
+  const other: Wrong = {};
+  for (const { name, address, hash } of spec.code) if (snapshot.code[name] !== hash) other[`${name} ${snapshot.code[name]}`] = [`${name} ${address} has other code`, 0];
   add("core-code", other, spec.code.map(({ name }) => name).join(", "));
   add("tip-balance", stray, "nothing but that");
 
   if (spec.signals && snapshot.signals) {
-    const changed: Record<string, string> = {};
+    const changed: Wrong = {};
     const { expected } = spec.signals;
     for (const key of ["owner", "pendingOwner", "measure", "meta"] as const) {
-      if (lower(snapshot.signals[key]) !== lower(expected[key])) changed[`${key} ${snapshot.signals[key]}`] = `${key} is ${snapshot.signals[key]}, expected ${expected[key]}`;
+      if (lower(snapshot.signals[key]) !== lower(expected[key])) changed[`${key} ${snapshot.signals[key]}`] = [`${key} is ${snapshot.signals[key]}, expected ${expected[key]}`, 0];
     }
-    for (const donee of snapshot.signals.donees) if (!expected.donees.includes(donee)) changed[`donee ${donee}`] = `${donee} is listed as a donee and is not expected`;
-    for (const donee of expected.donees) if (!snapshot.signals.donees.includes(donee)) changed[`no donee ${donee}`] = `${donee} is expected among the donees and is not listed`;
+    for (const donee of snapshot.signals.donees) if (!expected.donees.includes(donee)) changed[`donee ${donee}`] = [`${donee} is listed as a donee and is not expected`, 0];
+    for (const donee of expected.donees) if (!snapshot.signals.donees.includes(donee)) changed[`no donee ${donee}`] = [`${donee} is expected among the donees and is not listed`, 0];
     add("signals-settings", changed, `owner ${snapshot.signals.owner}, ${snapshot.signals.donees.length} donees`);
   }
   return found;

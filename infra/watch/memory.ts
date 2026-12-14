@@ -2,7 +2,7 @@
  * What one look leaves for the next, in one small JSON file: Core's books (money.ts), the day's
  * flows, and the troubles going on, so that each rings once and its end is told. It is only a
  * saving: without it the books are counted again from the chain, and a trouble already told is
- * known by its open issue.
+ * known by its open issue, where all that is wrong at that look counts as told.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -20,8 +20,8 @@ export interface Trouble {
   bad: number;
   good: number;
   rung: boolean;
-  /** The separate troubles told so far (`Found.marks`). */
-  marks: string[];
+  /** The separate troubles going on and how far each has gone at most (`Found.marks`). */
+  marks: Record<string, number>;
 }
 
 export interface Memory {
@@ -54,7 +54,7 @@ export function writeMemory(file: string, memory: Memory): void {
 
 export interface Told {
   troubles: Record<string, Trouble>;
-  /** What rings now: a check that failed its looks, or a new separate trouble of one that rang. */
+  /** What rings now: a check that failed its looks, or one that rang and has a new separate trouble or an old one gone further. */
   ring: Found[];
   /** What rang and holds again, or is no longer looked at. */
   over: string[];
@@ -72,7 +72,7 @@ export function decide(found: readonly Found[], before: Record<string, Trouble>,
   const ring: Found[] = [];
   const over: string[] = [];
   for (const each of found) {
-    const was = before[each.check] ?? (open.has(each.check) ? { since: now, bad: 0, good: 0, rung: true, marks: [] } : undefined);
+    const was = before[each.check] ?? (open.has(each.check) ? { since: now, bad: 0, good: 0, rung: true, marks: each.marks ?? {} } : undefined);
     if (each.holds === undefined) {
       if (was) troubles[each.check] = was;
     } else if (each.holds) {
@@ -81,14 +81,15 @@ export function decide(found: readonly Found[], before: Record<string, Trouble>,
       if (good >= Math.min(GOOD_LOOKS, looksOf(each.check))) over.push(each.check);
       else troubles[each.check] = { ...was, good };
     } else {
-      const trouble: Trouble = { ...(was ?? { since: now, bad: 0, rung: false, marks: [] }), good: 0 };
-      const fresh = (each.marks ?? []).filter((mark) => !trouble.marks.includes(mark));
+      const trouble: Trouble = { ...(was ?? { since: now, bad: 0, rung: false, marks: {} }), good: 0 };
+      const marks = Object.entries(each.marks ?? {});
       if (!trouble.rung) trouble.bad += 1;
-      if ((!trouble.rung && trouble.bad >= looksOf(each.check)) || (trouble.rung && fresh.length > 0)) {
+      if (trouble.rung ? marks.some(([mark, far]) => far > (trouble.marks[mark] ?? -1)) : trouble.bad >= looksOf(each.check)) {
         ring.push(each);
         trouble.rung = true;
-        trouble.marks = each.marks ?? [];
       }
+      // One that is gone rings anew when it comes back; one that shrank, only past where it had been.
+      trouble.marks = Object.fromEntries(marks.map(([mark, far]) => [mark, Math.max(far, trouble.marks[mark] ?? 0)]));
       troubles[each.check] = trouble;
     }
   }
