@@ -38,6 +38,7 @@ describe("why a send did not go", () => {
 
   test("what refused it is named beside the sentence: Signals' own error, checked ahead or found after a revert", () => {
     expect(sendFailure({ ...base, reason: "failed-check", message: "TokenNotMeasure" })).toEqual({ what: "Something went wrong. Nothing was sent.", code: "TokenNotMeasure" });
+    expect(sendFailure({ ok: false, step: 2, sent: [HASH, HASH], reason: "failed-check", message: "UnlistedDonee" })).toEqual({ what: "The first step went through, the second did not. Next time only the second is asked.", code: "UnlistedDonee" });
     expect(sendFailure({ ...base, reason: "reverted", hash: HASH, named: "UnlistedDonee" })?.code).toBe("UnlistedDonee");
     expect(sendFailure({ ...base, reason: "reverted", hash: HASH })?.code).toBe("REVERTED");
   });

@@ -26,7 +26,7 @@ const TELLS_ITSELF = new Set(["stopped", "unknown", "dropped", "refused", "rever
 
 function common(result: Exclude<SendResult, { ok: true }>): { what: string; code?: string } | undefined {
   const said = result.said ? { code: result.said } : {};
-  if (result.step > 0 && result.sent.length > 0 && !TELLS_ITSELF.has(result.reason)) return { what: t("common.send.firstStep"), code: result.reason.toUpperCase(), ...said };
+  if (result.step > 0 && result.sent.length > 0 && !TELLS_ITSELF.has(result.reason)) return { what: t("common.send.firstStep"), code: result.reason === "failed-check" ? result.message : result.reason.toUpperCase(), ...said };
   switch (result.reason) {
     case "stopped":
       return undefined;
