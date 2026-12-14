@@ -8,11 +8,16 @@
  * account 1 with a $20 reward, passed once by a shaker who keeps 10% for account 2, and answered by
  * account 4. Account 3 tips: it raised nothing and stands nowhere on the route.
  */
+import { readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
-import type { Address } from "viem";
+import { createWalletClient, erc20Abi, http, type Address } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { devicePut, handKey } from "../lib/feat-my/store";
+import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
 import { shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { balanceOf, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
@@ -32,6 +37,11 @@ test.beforeAll(() => {
   usd = tokenOf(stand, "usd").address;
   made = shakenAndGiven({ reward: "20", marginBps: 1_000, payeeAccount: 2, title: "An Armenian translator for a weekend" });
 });
+
+/** AHandTip's address on this stand. */
+function tipAddress(): Address {
+  return (JSON.parse(readFileSync((stand as StandInfo & { deploymentFile: string }).deploymentFile, "utf8")) as { tip: Address }).tip;
+}
 
 /** Opens the answer on /tip as account 3 and types the amount. */
 async function tipScreen(page: Page, amount: string): Promise<void> {
@@ -113,4 +123,33 @@ test("the tips a place got stand on its row: the shaker's in Shaken, the helper'
   await page.goto("/my/given");
   // The rest of the $10, $9, to the helper.
   await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(9n * USD), { timeout: 20_000 });
+});
+
+test("a wallet that takes the permission and the tip as one batch: the tip is said to be done, and nothing is offered a second time", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: stand.site! });
+  const wallet = await injectBatchWallet(context, stand.rpc, account(2).privateKey);
+  const page = await context.newPage();
+  // No permission is left from before, so the tip is two calls and goes as one batch.
+  const payer = createWalletClient({ account: privateKeyToAccount(account(2).privateKey), chain: foundry, transport: http(stand.rpc) });
+  await chain.client.waitForTransactionReceipt({ hash: await payer.writeContract({ address: usd, abi: erc20Abi, functionName: "approve", args: [tipAddress(), 0n] }) });
+  const before = await balanceOf(chain, usd, made.given.payee);
+
+  await page.goto("/tip");
+  await page.getByTestId("thank-input").fill(made.given.address);
+  await page.getByTestId("thank-open").click();
+  await page.getByTestId("thank-tip-swipe").click();
+  await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
+  await page.getByTestId("thank-tip-amount").locator("input").fill("10");
+  await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  wallet.report("landed");
+  await page.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
+
+  await expect.poll(() => wallet.batches().length, { timeout: 20_000 }).toBe(1);
+  expect(wallet.batches()[0]!.hashes).toHaveLength(2);
+  await expect(page.getByTestId("thank-tip-done").or(page.getByTestId("thank-error"))).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByTestId("thank-error")).toHaveCount(0);
+  await expect(page.getByTestId("thank-tip-done")).toBeVisible();
+  await expect(page.getByTestId("thank-tip-swipe")).toHaveCount(0);
+  expect(await balanceOf(chain, usd, made.given.payee)).toBe(before + 9n * USD);
+  await context.close();
 });
