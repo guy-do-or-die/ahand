@@ -12,6 +12,7 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a giver's answer
 > reaches the raiser over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
 > [Notifications](notify.md) describes how a person in a Farcaster client is told of an answer, a reply or a thanks (`apps/notify`).
+> [Counts](count.md) describes the numbers the app sends to its own site and what is kept of them (`apps/count`).
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
 > [The web app](app.md) describes `apps/web`, the static app on the current Core, and
 > [the public test deployment](public-test-deployment.md) how it is served on Base Sepolia.

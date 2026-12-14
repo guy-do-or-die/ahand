@@ -93,6 +93,8 @@ bun install --frozen-lockfile && bun apps/web/deploy.ts build
 diff <(jq -S '{hash, files}' apps/web/dist/build.json) <(curl -s https://<the site>/build.json | jq -S '{hash, files}')
 ```
 
+`index.html` names the commit it was built from ([counts](count.md)). Git says which it is; in a folder without `.git` give it as `VERCEL_GIT_COMMIT_SHA`, forty characters, or that one file differs.
+
 ## Genesis on Base
 
 Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.

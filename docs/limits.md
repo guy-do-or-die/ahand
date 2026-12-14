@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, seven of this site, and two of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and two of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
 
 ## Core
 
@@ -101,12 +101,16 @@ Inside a Farcaster client you can be told that something came to your Hand. The 
 
 The wish to be told is kept on the public relays, for this site's notify server alone to read. A relay may lose it, and then nothing rings until you open the app there again. Anyone who reads the relays may see which keys are waited on. A public Hand's key is known, so they can see that its raiser wants to be told. The server reads, when something comes, the client's token for you together with the key, and for a giver also the Hand and the address that signed the answer, and forgets them. Every page tells it which sealed answer or message it sent and to which key, and which transaction thanked whose answer. So its host sees the sender's IP address with them, and can tell which chat key belongs to the address that was thanked. Whoever steals the server's key can read those tokens from the relays and send you notifications in aHand's name until you switch them off ([notifications](notify.md#limits)).
 
+### 22. This site counts what is done on it
+
+The app tells this site's own server which screen was opened, which step was taken, which error came and how fast the page was, as words of closed lists. The server adds one to a counter of the day and keeps nothing else: not who, not which Hand, not what was typed ([counts](count.md)). The host that runs it still sees each such request with its IP address and its moment, as it sees every page you open. A browser set not to be tracked (Global Privacy Control, Do Not Track) sends none, and neither does the copy of the app you keep. Anybody can send false numbers, so they prove nothing. The details of a crash leave only when you have read the text and pressed Send.
+
 ## Signals
 
-### 22. Only the one recorded as having asked speaks for the asking side
+### 23. Only the one recorded as having asked speaks for the asking side
 
 Signals records one account as the one who asked through a thanked Hand, and only that account donates on the Hand's asking side and puts a 👎 on its giver. On a Hand without data it is the raiser. On a Hand with data nobody is recorded until someone shows the Hand's whole root list: `mintThank` records the raiser of a list that names no author, `mintThankByAuthor` the author a list names, with that author's consent. Until then nobody donates on that side and nobody puts a 👎 on the giver (`AskerNotRecorded`), so the raiser sends the mint first. A Hand whose root list is lost, or whose list names an author that is not an account or is the giver, has nobody on its asking side, for good. Showing the list puts it on the chain for good. The words of a hidden Hand, and an unlisted Hand's details, stand there behind a salt ([links](links.md#the-description)), so no guess can be checked against them. An unlisted title stands there as a bare hash: until then only those who had the link, and the servers that draw its preview, saw it in `d`, and from then on anyone who reads the chain can check a guess of it. The app says so under the lens before the raiser sends the list.
 
-### 23. The donees are the owner's word
+### 24. The donees are the owner's word
 
 Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. Signals refuses only addresses a payment can never reach. A donee that can hand a donation back, such as a Uniswap pool or the PoolManager, a router or any contract a donor can draw from, makes 👍 cheap or free (`test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned` in `contracts/test/Oda1280Swap.t.sol`). The owner lists only plain accounts of known recipients, or a recipient's own wallet that many people have confirmed, never a pool or a router, nor Core or the measure: a payment to either reaches nobody. Signals keeps a donee's address alone. The name the app shows for it is this site's word: its configuration names the address (`funds`), and an address it does not name is shown as it is. A donee may also be an account somebody else holds for the fund. Then that one gets the money, takes its fee and passes the rest on, and neither Signals nor this site can see that it did. The app names both wherever it names the fund.

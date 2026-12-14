@@ -108,7 +108,7 @@ Chromium only; the first time, `bunx playwright install chromium`.
 
 ```sh
 STAND_SLOT=3 bunx playwright test tests/e2e/smoke                # one file per screen and flow
-STAND_SLOT=3 bunx playwright test tests/e2e/guards               # a11y, fail-closed, hygiene, Russian, the wall clock
+STAND_SLOT=3 bunx playwright test tests/e2e/guards               # a11y, fail-closed, hygiene, counts, Russian, the wall clock
 STAND_BASE_URL=http://127.0.0.1:18330 bunx playwright test ...   # any served build instead of a slot
 STAND_SLOTS=3,4 bunx playwright test tests/e2e                     # the whole suite, one worker per stand
 ```
@@ -135,6 +135,7 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/sdk.md](docs/sdk.md): the SDK, `packages/sdk`.
 - [docs/links.md](docs/links.md): the link format, and the command-line tool `tools/ahand.ts`.
 - [docs/delivery.md](docs/delivery.md): how an answer reaches the raiser over Nostr relays.
+- [docs/count.md](docs/count.md): the numbers the app sends to its own site, `apps/count`.
 - [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
 - [docs/public-test-deployment.md](docs/public-test-deployment.md): the build served on Base Sepolia.
 - [docs/watch.md](docs/watch.md): the watcher of the public site and of the money in Core, `infra/watch`.
@@ -154,10 +155,10 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 
 The contracts (`contracts`), the SDK (`packages/sdk`), the ABI package (`packages/abi`), the delivery
 package (`packages/deliver`) and the command-line tools (`tools`) are under the MIT licence. The web
-app (`apps/web`), the view server (`apps/view`), the preview card (`packages/card`), the local stand
-(`infra/stand`), the test relay (`infra/relay`), the watcher (`infra/watch`) and the demo engine
-(`tests/demo`) are under the GNU Affero General Public License, version 3 only (AGPL-3.0-only); each
-of them carries its `LICENSE` file.
+app (`apps/web`), the view server (`apps/view`), the notify and count servers (`apps/notify`,
+`apps/count`), the preview card (`packages/card`), the local stand (`infra/stand`), the test relay
+(`infra/relay`), the watcher (`infra/watch`) and the demo engine (`tests/demo`) are under the GNU
+Affero General Public License, version 3 only (AGPL-3.0-only); each of them carries its `LICENSE` file.
 The whitepaper (`docs/whitepaper`, its text and figures, and the copies the web app builds from them
 in `apps/web/public/paper` and `apps/web/src/screens/paper/content.*.ts`) is under Creative Commons
 Attribution 4.0 International (CC BY 4.0); the scripts in `docs/whitepaper/tools` are under the MIT licence.
