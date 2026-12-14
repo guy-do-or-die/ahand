@@ -347,7 +347,7 @@ export class World {
   readonly options: LinkOptions;
   readonly site: string;
   readonly getHand: ReturnType<typeof getHandFor>;
-  private readonly wallets = new Map<number, WalletClient>();
+  private readonly wallets = new Map<Address, WalletClient>();
   private master?: Hex;
   private nextN?: number;
   private maxExpiryPeriod?: number;
@@ -378,11 +378,11 @@ export class World {
     return this.account(index).address;
   }
 
-  private wallet(index: number): WalletClient {
-    let wallet = this.wallets.get(index);
+  private wallet(account: PrivateKeyAccount): WalletClient {
+    let wallet = this.wallets.get(account.address);
     if (!wallet) {
-      wallet = createWalletClient({ account: this.account(index), chain: this.chain, transport: http(this.stand.rpc) });
-      this.wallets.set(index, wallet);
+      wallet = createWalletClient({ account, chain: this.chain, transport: http(this.stand.rpc) });
+      this.wallets.set(account.address, wallet);
     }
     return wallet;
   }
@@ -404,13 +404,13 @@ export class World {
 
   /**
    * Simulates the call through the SDK (a refusal by Core throws `CoreRefused`), sends it from
-   * test account `from`, mines a block at once and returns the successful receipt.
+   * test account `from` (or an account of the caller's own), mines a block at once and returns the successful receipt.
    */
-  async send(from: number, call: Call): Promise<TransactionReceipt> {
-    const account = this.account(from);
+  async send(from: number | PrivateKeyAccount, call: Call): Promise<TransactionReceipt> {
+    const account = typeof from === "number" ? this.account(from) : from;
     const simulated = await simulate(this.client, call, account.address);
     if (!simulated.ok) throw new CoreRefused(simulated.refusal);
-    const hash = await this.wallet(from).sendTransaction({
+    const hash = await this.wallet(account).sendTransaction({
       account,
       chain: this.chain,
       to: call.to,
