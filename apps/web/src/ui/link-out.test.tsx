@@ -25,7 +25,7 @@ plugin({
 });
 
 const { Ambient } = await import("./ambient");
-const { castingOf, shareMode } = await import("./CopyRow");
+const { castingOf, linkWays } = await import("./CopyRow");
 const { LinkOut } = await import("./LinkOut");
 const { Row } = await import("./Rows");
 const { WORDS } = await import("./words.data");
@@ -194,19 +194,32 @@ describe("LinkOut with a short link", () => {
   });
 });
 
-describe("Share inside a Farcaster client", () => {
-  test("casts a public Hand's link first and an unlisted one's beside the copy, and never a hidden one's or an answer's", () => {
-    expect(["public", "unlisted", "hidden"].map((mode) => castingOf(mode as never))).toEqual(["first", "beside", "never"]);
-    expect(shareMode(true, true, "first", false)).toBe("cast");
-    expect(shareMode(true, true, "beside", false)).toBe("cast");
-    expect(shareMode(true, true, "never", true)).toBe("none");
-    expect(shareMode(true, false, "never", true)).toBe("web");
-    expect(shareMode(true, false, "never", false)).toBe("none");
-    expect(shareMode(false, true, "first", true)).toBe("none");
+describe("the ways a link has, the ink button first", () => {
+  const FARCASTER = { post: true, message: true };
+  const OTHER = { post: true, message: false };
+  const NO_COMPOSER = { post: false, message: true };
 
-    // Outside a client an unlisted Hand's link says nothing of a feed.
-    expect(draw(<LinkOut address={LONG} casting="beside" />)).not.toContain(esc(WORDS.en.copy.castSeen));
-    const html = draw(<LinkOut address={LONG} casting="never" />);
-    expect(html).toContain('data-testid="kit-copy-button"');
+  test("outside a client: Copy link, and Share where the browser has a share sheet, whoever may see the Hand", () => {
+    for (const casting of ["first", "beside", "never"] as const) {
+      expect(linkWays(casting, undefined, true)).toEqual(["copy", "share"]);
+      expect(linkWays(casting, undefined, false)).toEqual(["copy"]);
+    }
+  });
+
+  test("inside Farcaster's own client: by who its raiser let see the Hand", () => {
+    expect(["public", "unlisted", "hidden"].map((mode) => castingOf(mode as never))).toEqual(["first", "beside", "never"]);
+    expect(linkWays("first", FARCASTER, true)).toEqual(["post", "message", "copy", "more"]);
+    expect(linkWays("first", FARCASTER, false)).toEqual(["post", "message", "copy"]);
+    expect(linkWays("beside", FARCASTER, true)).toEqual(["copy", "message", "post", "more"]);
+    expect(linkWays("beside", FARCASTER, false)).toEqual(["copy", "message", "post"]);
+    expect(linkWays("never", FARCASTER, true)).toEqual(["copy", "more"]);
+    expect(linkWays("never", FARCASTER, false)).toEqual(["copy"]);
+  });
+
+  test("in another client no messages, and where the client has no composer a public Hand's link is copied first", () => {
+    expect(linkWays("first", OTHER, false)).toEqual(["post", "copy"]);
+    expect(linkWays("beside", OTHER, true)).toEqual(["copy", "post", "more"]);
+    expect(linkWays("never", OTHER, false)).toEqual(["copy"]);
+    expect(linkWays("first", NO_COMPOSER, true)).toEqual(["copy", "message", "more"]);
   });
 });

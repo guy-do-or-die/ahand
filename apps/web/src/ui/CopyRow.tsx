@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { clsx } from "../lib/clsx";
-import { castLink, useInMiniApp } from "../miniapp";
+import { castLink, openMessages, useClientSends, type ClientSends } from "../miniapp";
 import { TID } from "../testids";
 import { ActButton } from "./ActButton";
 import { useLens } from "./ambient";
@@ -18,17 +18,16 @@ export interface CopyRowProps {
   onCopied?: () => void;
   className?: string;
   /**
-   * Whether the value is a link, which gets the full-width "Copy link" and "Share" buttons with
+   * Whether the value is a link, which gets a full-width button and the ways to hand it on, with
    * the row under them as the text itself. By default, a value that starts with http(s)://.
    */
   link?: boolean;
-  /** What "Share" hands to the system's share sheet; by default the value itself. */
+  /** What "Share" (inside a Farcaster client "More…") hands to the system's share sheet; by default the value itself. */
   shareText?: string;
   /**
-   * What "Share" is inside a Farcaster client, where it can only open the composer of a public
-   * cast: `first`, the ink button, for a public Hand's link; `beside`, under "Copy link" with a
-   * line saying that everyone in the feed will see it, for an unlisted Hand's; `never` for a hidden
-   * Hand's link and for an answer's. Outside a client it changes nothing. Default `first`.
+   * Who may see the link where a Farcaster client can send it (`linkWays`): `first` for a public
+   * Hand's, `beside` for an unlisted one's, `never` for a hidden Hand's, for an answer's and for
+   * whatever does not say. Outside a client it changes nothing.
    */
   casting?: Casting;
 }
@@ -40,24 +39,35 @@ export function castingOf(mode: "public" | "unlisted" | "hidden"): Casting {
   return mode === "public" ? "first" : mode === "unlisted" ? "beside" : "never";
 }
 
-export function shareMode(isLink: boolean, inMiniApp: boolean, casting: Casting, hasWebShare: boolean): "cast" | "web" | "none" {
-  if (!isLink) return "none";
-  if (inMiniApp) return casting === "never" ? "none" : "cast";
-  return hasWebShare ? "web" : "none";
+/** One way to hand a link on, named by where the link goes. */
+export type LinkWay = "copy" | "share" | "message" | "post" | "more";
+
+/**
+ * The ways a link has, the ink button first. Outside a client: "Copy link", and "Share" where the
+ * browser has a share sheet. Inside a Farcaster client (`sends`: what it can do) each way says
+ * where the link goes: into a message, into a public post, or "More…", the system's share sheet. A
+ * public Hand is posted first. An unlisted one is copied first. A hidden Hand's link and an
+ * answer's go to neither messages nor a post. A way that cannot work is not among them.
+ */
+export function linkWays(casting: Casting, sends: ClientSends | undefined, shares: boolean): LinkWay[] {
+  if (!sends) return shares ? ["copy", "share"] : ["copy"];
+  const open = casting !== "never";
+  const all: [LinkWay, boolean][] =
+    casting === "first" && sends.post
+      ? [["post", true], ["message", sends.message], ["copy", true], ["more", shares]]
+      : [["copy", true], ["message", open && sends.message], ["post", open && sends.post], ["more", shares]];
+  return all.filter(([, works]) => works).map(([way]) => way);
 }
 
 /**
- * A row that copies its value when pressed. The value is never logged and never leaves the
- * page except through the clipboard (or the system's share sheet, when the person presses
- * Share). Where the clipboard is closed, the row says so and the text can be selected by hand.
- *
- * A link is what a done screen is for: it gets a full-width ink "Copy link", "Share"
- * where the browser can share, and under the lens (or once copying failed) the dashed row under
- * them shows the link itself, to read or to select by hand. Any other value (a command, a code) is the row alone, as before.
- *
- * Inside a Farcaster client (src/miniapp.ts) "Share" opens the client's own composer with the link
- * as the cast's card and the share text as its words: passing a Hand on there is a cast.
+ * Whether the system's share sheet opens from here with this text. A frame its page gives no
+ * web-share, as Farcaster's web client's, still has `navigator.share`: `canShare` says no there.
  */
+function sharesFromClient(text: string): boolean {
+  if (typeof navigator === "undefined" || typeof navigator.share !== "function") return false;
+  return typeof navigator.canShare !== "function" || navigator.canShare({ text });
+}
+
 /**
  * Puts `text` on the clipboard: the Clipboard API first, then, where it refuses (a page inside
  * another's frame, such as a Farcaster client's, or an app's own browser), the older way of
@@ -90,22 +100,30 @@ export async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText, casting = "first" }: CopyRowProps) {
+/**
+ * A row that copies its value when pressed. The value is never logged and never leaves the
+ * page except through the clipboard, or where the person sends a link by a button that says so.
+ * Where the clipboard is closed, the row says so and the text can be selected by hand.
+ *
+ * A link is what a done screen is for: it gets one full-width ink button and the other ways it has
+ * (`linkWays`) under it, and under the lens (or once copying failed) the dashed row under them
+ * shows the link itself, to read or to select by hand. Any other value (a command, a code) is the
+ * row alone.
+ *
+ * Inside a Farcaster client (src/miniapp.ts) the other ways are one row of quiet buttons. "Message"
+ * copies the link and opens the client's own messages, where the person picks a chat and pastes:
+ * Farcaster has no address for a message to nobody yet. "Post" opens the composer of a public cast
+ * with the link as its card and no words of ours. A way that did not open says so.
+ */
+export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText, casting = "never" }: CopyRowProps) {
   const words = useWords();
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "copied" | "failed" | "unopened">("idle");
+  // The system's share sheet refused to open from this page: it is not offered again.
+  const [refused, setRefused] = useState(false);
   const isLink = link ?? /^https?:\/\//i.test(value);
-  const inMiniApp = useInMiniApp();
+  const sends = useClientSends();
   const lens = useLens();
-  const mode = shareMode(isLink, inMiniApp, casting, typeof navigator !== "undefined" && typeof navigator.share === "function");
-  const canShare = mode !== "none";
-  const castPrimary = mode === "cast" && casting === "first";
-  const share = () => {
-    if (mode === "none") return;
-    const text = shareText ?? value;
-    // A cast starts with no words of ours: the card carries the hand, and the words are the person's own.
-    if (mode === "cast") void castLink("", value);
-    else void navigator.share({ text }).catch(() => undefined);
-  };
+  const text = shareText ?? value;
 
   useEffect(() => {
     if (state !== "copied") return;
@@ -113,19 +131,17 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     return () => clearTimeout(timer);
   }, [state]);
 
-  const copy = async () => {
-    if (await writeClipboard(value)) {
-      setState("copied");
-      onCopied?.();
-    } else {
-      setState("failed");
-    }
+  const copy = async (): Promise<boolean> => {
+    const copied = await writeClipboard(value);
+    setState(copied ? "copied" : "failed");
+    if (copied) onCopied?.();
+    return copied;
   };
 
   const failed =
-    state === "failed" ? (
+    state === "failed" || state === "unopened" ? (
       <p className="ah-label" role="status">
-        {words.copy.failed}
+        {state === "failed" ? words.copy.failed : words.copy.unopened}
       </p>
     ) : null;
 
@@ -143,32 +159,45 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
     );
   }
 
-  // Inside a Farcaster client passing a public link on is a cast: "Share" comes first and is the ink button.
-  const copyWords = <span aria-live="polite">{state === "copied" ? words.copy.copied : words.copy.link}</span>;
-  const copyButton = castPrimary ? (
-    <QuietButton onClick={copy} className="ah-copyrow__share" data-testid={TID.kit.copyButton} data-state={state}>
-      {copyWords}
-    </QuietButton>
-  ) : (
-    <ActButton onClick={copy} data-testid={TID.kit.copyButton} data-state={state}>
-      {copyWords}
-    </ActButton>
-  );
-  const shareButton = !canShare ? null : castPrimary ? (
-    <ActButton data-testid={TID.kit.shareButton} onClick={share}>
-      {words.copy.share}
-    </ActButton>
-  ) : (
-    <QuietButton className="ah-copyrow__share" data-testid={TID.kit.shareButton} onClick={share}>
-      {words.copy.share}
-    </QuietButton>
-  );
+  const shares = sends ? !refused && sharesFromClient(text) : typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const [first, ...rest] = linkWays(casting, sends, shares);
+  const does: Record<LinkWay, () => void> = {
+    copy: () => void copy(),
+    share: () => void navigator.share({ text }).catch(() => undefined),
+    message: async () => {
+      if ((await copy()) && !(await openMessages())) setState("unopened");
+    },
+    // A cast starts with no words of ours: the card carries the hand, and the words are the person's own.
+    post: async () => setState((await castLink("", value)) ? "idle" : "unopened"),
+    more: () =>
+      void navigator.share({ text }).then(
+        () => setState("idle"),
+        (error: unknown) => {
+          // Closed by the person, or pressed again while it stands: no failure.
+          const name = (error as { name?: string } | undefined)?.name;
+          if (name === "AbortError" || name === "InvalidStateError") return;
+          setRefused(true);
+          setState("unopened");
+        },
+      ),
+  };
+  const testId: Record<LinkWay, string> = { copy: TID.kit.copyButton, share: TID.kit.shareButton, message: TID.kit.messageButton, post: TID.kit.postButton, more: TID.kit.moreButton };
+  const says = (way: LinkWay) =>
+    way === "copy" ? <span aria-live="polite">{state === "copied" ? words.copy.copied : first === "copy" ? words.copy.link : words.copy.linkShort}</span> : words.copy[way];
+  const pressed = (way: LinkWay) => ({ onClick: does[way], "data-testid": testId[way], ...(way === "copy" ? { "data-state": state } : {}) });
   return (
     // The link stands in `data-value` too, so a test reads it whether or not the lens shows it as text.
     <div className="ah-stack ah-copyrow" data-testid={TID.kit.copyRow} data-value={value}>
-      {castPrimary ? shareButton : copyButton}
-      {castPrimary ? copyButton : shareButton}
-      {mode === "cast" && !castPrimary ? <p className="ah-label m-0">{words.copy.castSeen}</p> : null}
+      <ActButton {...pressed(first!)}>{says(first!)}</ActButton>
+      {rest.length > 0 ? (
+        <div className="ah-copyrow__ways">
+          {rest.map((way) => (
+            <QuietButton key={way} compact={sends !== undefined} {...pressed(way)}>
+              {says(way)}
+            </QuietButton>
+          ))}
+        </div>
+      ) : null}
       {/* The link itself, to read or select by hand: exact data, so the lens's, and in the calm view
           too once copying has failed and selecting it is the way left. */}
       {lens || state === "failed" ? (

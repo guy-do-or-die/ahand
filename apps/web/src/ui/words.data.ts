@@ -28,9 +28,15 @@ const EN = {
     copied: "Copied",
     failed: "Couldn't copy. Select the text and copy it by hand.",
     link: "Copy link",
+    /** "Copy link" where it is one of a row of buttons. */
+    linkShort: "Copy",
     share: "Share",
-    /** Under "Share" of an unlisted Hand inside a Farcaster client, where sharing is a public cast. */
-    castSeen: "Share puts it in the feed, for everyone to see.",
+    /** Inside a Farcaster client a link's buttons say where it goes: a message, a public post, the system's share sheet. */
+    message: "Message",
+    post: "Post",
+    more: "More…",
+    /** One of those three did not open. */
+    unopened: "That didn't open. Copy the link and paste it yourself.",
   },
   /** A conversation (ui/Chat.tsx): the reader's own name for a screen reader, the button that sends, and what each mark on a message says. */
   chat: { you: "You", send: "Send", waiting: "Not sent yet", sent: "Sent", seen: "They have it: they wrote after it", writing: "Writing" },
@@ -274,8 +280,12 @@ const RU: Words = {
     copied: "Скопировано",
     failed: "Не получилось скопировать. Выделите текст и скопируйте вручную.",
     link: "Скопировать ссылку",
+    linkShort: "Скопировать",
     share: "Поделиться",
-    castSeen: "«Поделиться» покажет руку всем в ленте.",
+    message: "В личку",
+    post: "В ленту",
+    more: "Ещё…",
+    unopened: "Не открылось. Скопируйте ссылку и вставьте сами.",
   },
   chat: { you: "Вы", send: "Отправить", waiting: "Ещё не отправлено", sent: "Отправлено", seen: "Дошло: после него вам ответили", writing: "Пишет" },
   routeProofs: {

@@ -1,8 +1,8 @@
 /**
  * The bundle audit (harden-app): reads a built app folder and fails on
  *  - any http(s)/ws(s) address that is not the configured RPC, relay or site, a markup namespace,
- *    one of the library texts listed below (strings that are never fetched), or a page the app's
- *    own words link a reader to (`READING_LINKS`);
+ *    one of the library texts listed below (strings that are never fetched), or a place a
+ *    person's own press leads to (`READING_LINKS`);
  *  - a source map, or a `sourceMappingURL` comment, that would ship;
  *  - anvil's public test mnemonic or any of its ten keys, when the configuration is not local;
  *  - the gallery (gallery.html, assets/gallery-*) or the dev wallet's chunk (assets/dev-*), when
@@ -81,13 +81,15 @@ export const CHAIN_TEXT: Readonly<Record<string, string>> = Object.freeze(
 );
 
 /**
- * Origins the app's own words lead a reader to: a link on a page that the reader presses to read
- * more, opened in a tab of its own. The app never requests them, and the CSP's connect-src would
- * refuse it if it did. Each entry says which words carry the link; a new one is added here by hand.
+ * Origins a person's own press leads to: a link on a page that the reader presses to read more,
+ * opened in a tab of its own, or a place in the client around the page. The app never requests
+ * them, and the CSP's connect-src would refuse it if it did. Each entry says which words lead
+ * there; a new one is added here by hand.
  */
 export const READING_LINKS: Readonly<Record<string, string>> = {
   "https://en.wikipedia.org": "the landing's three habits (screens/landing, WHY_HREF): the article on each",
   "https://creativecommons.org": "the whitepaper's licence, CC BY 4.0 (screens/paper, LICENCE_HREF)",
+  "https://farcaster.xyz": "\"Message\" under a link inside Farcaster's own client (miniapp.ts, MESSAGES): the client is asked to open its messages",
 };
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */

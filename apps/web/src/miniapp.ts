@@ -14,7 +14,8 @@ import { placeNow } from "./router";
  *     connects in place of Privy's window, or beside it in the web client (wallet/config.ts). It
  *     pays gas in ETH: the client's account has no paymaster, and its batches run one call after another;
  *   - the link the page was opened for, when a cast's card opened it (`launchedLink`);
- *   - casting a link from the client's own composer (`castLink`), which "Share" does inside a client;
+ *   - sending a link from the client: its composer (`castLink`, "Post") and its messages (`openMessages`,
+ *     "Message"), each only where the client can (`useClientSends`);
  *   - a phone's own Back (`miniAppBack`), which a phone app hands over when asked.
  *
  * Nothing of the SDK loads on a page that is neither framed nor in a phone app's webview: `framed`
@@ -39,10 +40,26 @@ const ASK_AGAIN_MAX_MS = 1_000;
 /** How long a webview has to answer before the page goes on as outside a client. */
 const WEBVIEW_ANSWER_MS = 1_000;
 
+/** Farcaster's own client, the web one and the phone apps, by the number it gives of itself (miniapps.farcaster.xyz, `context.client.clientFid`). */
+const FARCASTER_FID = 9152;
+/** Where Farcaster's own client keeps a person's messages. It has no address for a message to nobody yet: the person picks the chat. */
+const MESSAGES = "https://farcaster.xyz/~/inbox";
+
+/** Where the client around the page can send a link: its public composer, its own messages. */
+export interface ClientSends {
+  post: boolean;
+  message: boolean;
+}
+
 let client: Sdk | undefined;
+let sends: ClientSends | undefined;
 let asking: Promise<Sdk> | undefined;
 let outside: Promise<undefined> | undefined;
 const listeners = new Set<() => void>();
+
+const tell = () => {
+  for (const listener of [...listeners]) listener();
+};
 
 const load = async () => (await import("@farcaster/miniapp-sdk")).sdk;
 
@@ -61,11 +78,17 @@ export function miniAppAtLast(): Promise<Sdk | undefined> {
       try {
         const sdk = await load();
         // Each read of `context` is a request of its own.
-        if (!(await sdk.context) || client) return;
+        const context = await sdk.context;
+        if (!context || client) return;
         client = sdk;
+        // Every client casts, so "Post" stands until the client's own list leaves it out. Messages wait for that list.
+        sends = { post: true, message: false };
         // No style of the page depends on the client: a screen inside it is the screen any phone shows (docs/phone.md).
-        for (const listener of [...listeners]) listener();
+        tell();
         resolve(sdk);
+        const can = await sdk.getCapabilities();
+        sends = { post: can.includes("actions.composeCast"), message: context.client?.clientFid === FARCASTER_FID && can.includes("actions.openUrl") };
+        tell();
       } catch {
         // The code did not load, or the client could not say: the next request may do better.
       }
@@ -112,6 +135,11 @@ function subscribe(listener: () => void): () => void {
 /** Whether this page runs inside a Farcaster client; re-renders once the client answers. */
 export function useInMiniApp(): boolean {
   return useSyncExternalStore(subscribe, inMiniApp, () => false);
+}
+
+/** Where the client can send a link, undefined outside one; re-renders once the client answers and once it says what it can do. */
+export function useClientSends(): ClientSends | undefined {
+  return useSyncExternalStore(subscribe, () => sends, () => undefined);
 }
 
 let readied = false;
@@ -237,6 +265,18 @@ export async function castLink(text: string, link: string): Promise<boolean> {
   if (!sdk) return false;
   try {
     await sdk.actions.composeCast(castOf(text, link));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the messages of Farcaster's own client, over the app. True when the client took the request. */
+export async function openMessages(): Promise<boolean> {
+  const sdk = await miniApp();
+  if (!sdk) return false;
+  try {
+    await sdk.actions.openUrl(MESSAGES);
     return true;
   } catch {
     return false;

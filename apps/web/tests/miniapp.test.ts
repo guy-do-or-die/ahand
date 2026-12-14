@@ -51,11 +51,12 @@ describe("outside a client", () => {
     expect(await miniapp.miniAppProvider()).toBeUndefined();
     expect(await miniapp.launchedLink()).toBeUndefined();
     expect(await miniapp.castLink("words", "https://www.ahand.in/1#k")).toBe(false);
+    expect(await miniapp.openMessages()).toBe(false);
   });
 });
 
 describe("inside a client", () => {
-  test.each(["miniapp-client.tsx", "web-client.tsx", "phone-client.tsx"])("the tests with a client around the page pass, in a process of their own (%s)", (file) => {
+  test.each(["miniapp-client.tsx", "web-client.tsx", "phone-client.tsx", "sending-client.tsx"])("the tests with a client around the page pass, in a process of their own (%s)", (file) => {
     const run = Bun.spawnSync([process.execPath, "test", `./tests/${file}`], { cwd: join(import.meta.dir, ".."), stdout: "pipe", stderr: "pipe" });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
   }, 60_000);

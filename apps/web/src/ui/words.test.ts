@@ -66,6 +66,11 @@ test("the raiser's words, the amount note and the copy buttons are said in both 
   expect(WORDS.ru.hand.amountFlag("$5 000", "$1")).toBe("В тексте написано $5 000. Награда в контракте — $1.");
   expect([WORDS.en.hand.readAll, WORDS.ru.hand.readAll]).toEqual(["Read all", "Читать целиком"]);
   expect([WORDS.en.copy.link, WORDS.ru.copy.link, WORDS.en.copy.share, WORDS.ru.copy.share]).toEqual(["Copy link", "Скопировать ссылку", "Share", "Поделиться"]);
+  // Inside a Farcaster client each button says where the link goes.
+  expect([WORDS.en.copy, WORDS.ru.copy].map((say) => [say.message, say.linkShort, say.post, say.more])).toEqual([
+    ["Message", "Copy", "Post", "More…"],
+    ["В личку", "Скопировать", "В ленту", "Ещё…"],
+  ]);
   expect(WORDS.en.money.thousands("1000")).toBe("Is that a thousand or more? Write it without a comma: 1000.");
   expect(WORDS.ru.money.thousands("1000")).toBe("Это тысяча или больше? Напишите без запятой: 1000.");
 });

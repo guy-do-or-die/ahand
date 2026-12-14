@@ -603,7 +603,10 @@ export const TID = {
     copyRow: "kit-copy-row",
     copyButton: "kit-copy-button",
     linkMore: "kit-link-more", // "Other ways" under a ready link: opens the code, the long link and the screen's own rows in a sheet
-    shareButton: "kit-share-button",
+    shareButton: "kit-share-button", // the system's share sheet, outside a Farcaster client
+    messageButton: "kit-message-button", // these three stand inside a Farcaster client: its messages, a public post,
+    postButton: "kit-post-button",
+    moreButton: "kit-more-button", // and the system's share sheet
     qr: "kit-qr",
     mark: "kit-mark", // data-value: checked | on-chain | waiting
     disclose: "kit-disclose",

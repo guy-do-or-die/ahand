@@ -39,11 +39,16 @@ interface Behaviour {
   wallet: (method: string) => unknown;
   /** What it says it can do. */
   can: string[];
+  /** The number it gives of itself: Farcaster's own client's, unless said otherwise. */
+  fid: number;
+  /** What it answers with an error, by the name of the call. */
+  fails: string[];
 }
 
 /** The client: how it behaves now, and what it was asked. */
-export const client = { hears: () => true, answersIn: 0, wallet: () => null, can: ["wallet.getEthereumProvider"], contexts: 0, ready: 0, told: [] } as Behaviour & { contexts: number; ready: number; /** What it was told, in order. */ told: string[] };
-export const behave = (now: Partial<Behaviour>) => Object.assign(client, { hears: () => true, answersIn: 0, wallet: () => null, can: ["wallet.getEthereumProvider"], contexts: 0, ready: 0, told: [] }, now);
+const usual = () => ({ hears: () => true, answersIn: 0, wallet: () => null, can: ["wallet.getEthereumProvider"], fid: 9152, fails: [], contexts: 0, ready: 0, told: [] });
+export const client = usual() as Behaviour & { contexts: number; ready: number; /** What it was told, in order. */ told: string[] };
+export const behave = (now: Partial<Behaviour>) => Object.assign(client, usual(), now);
 
 async function take(message: Message): Promise<void> {
   const asked = message.path.join(".");
@@ -52,12 +57,14 @@ async function take(message: Message): Promise<void> {
   let value: unknown;
   if (asked === "context") {
     await wait(client.answersIn);
-    value = { client: { clientFid: 9152, added: false }, user: { fid: 1 } };
+    value = { client: { clientFid: client.fid, added: false }, user: { fid: 1 } };
   } else if (asked === "ready") {
     client.ready++;
     client.told.push("ready");
   } else if (asked === "updateBackState") client.told.push(`back ${(message.argumentList![0]!.value as { visible: boolean }).visible}`);
   else if (asked === "close") client.told.push("close");
+  else if (asked === "openUrl") client.told.push(`open ${message.argumentList![0]!.value}`);
+  else if (asked === "composeCast") client.told.push(`cast ${JSON.stringify(message.argumentList![0]!.value)}`);
   else if (asked === "getCapabilities") value = client.can;
   else if (asked === "ethProviderRequestV2") {
     const request = message.argumentList![0]!.value as { id: number; method: string };
@@ -67,7 +74,8 @@ async function take(message: Message): Promise<void> {
     );
     value = { jsonrpc: "2.0", id: request.id, ...answer };
   }
-  const data = { id: message.id, type: "RAW", value };
+  const error = { isError: true, value: { name: "Error", message: "no" } };
+  const data = client.fails.includes(asked) ? { id: message.id, type: "HANDLER", name: "throw", value: error } : { id: message.id, type: "RAW", value };
   window.dispatchEvent(new MessageEvent("message", { data }));
   document.dispatchEvent(new MessageEvent("FarcasterFrameCallback", { data }));
 }

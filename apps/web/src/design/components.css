@@ -1072,8 +1072,16 @@
 .ah-act--amber:not(:disabled):active {
   background: var(--amber-press);
 }
-.ah-copyrow__share {
-  width: 100%;
+/* A link's other ways (ui/CopyRow.tsx): one row, equal parts. Where a part is too narrow for a
+   word, that button takes what its word needs and the others share the rest. */
+.ah-copyrow__ways {
+  display: flex;
+  gap: 8px;
+}
+.ah-copyrow__ways > .ah-quiet {
+  flex: 1 1 0;
+  min-width: max-content;
+  padding: 0 6px;
 }
 /* Held to confirm (ui/hold.ts): the fill grows from the left while the press is held and is gone
    the moment it lets go. It is the button's own words' colour, thin, so the words stay readable. A
