@@ -198,6 +198,21 @@ describe("keeping a build", () => {
     expect(one.asked).toEqual(["/build.json", one.rest, one.fonts]);
   });
 
+  test("a new build does not wait for the tries of the one before it", async () => {
+    const { caches } = store();
+    const bad = site(BUILD_1, H1);
+    bad.files[bad.rest.slice(1)] = "<!doctype html>";
+    let now = 1_000;
+    for (let i = 0; i < 8; i++) {
+      expect(await keepBuild(deps(caches, bad.serve, { now: () => now, packs: bad.packs }))).toBe("mismatch");
+      now += 7 * 24 * 3_600_000;
+    }
+    now -= 1;
+    expect(await keepBuild(deps(caches, bad.serve, { now: () => now, packs: bad.packs }))).toBe("later");
+    const two = site(BUILD_2, H2);
+    expect(await keepBuild(deps(caches, two.serve, { now: () => now, packs: two.packs }))).toBe("kept");
+  });
+
   test("a store with no room is asked for no pack", async () => {
     const { caches } = store();
     const one = site(BUILD_1, H1);

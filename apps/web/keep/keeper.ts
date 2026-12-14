@@ -22,8 +22,9 @@
  * set again: the store answers with it, and the later one is the set before.
  *
  * A try that does not end well is not repeated at once: it is noted before a pack is fetched, and
- * each one waits four times longer than the one before it, up to a week. A store that can't take
- * the note can't take a build either, and then no pack is fetched at all.
+ * each one waits four times longer than the one before it, up to a week. A worker of another build
+ * does not wait for that. A store that can't take the note can't take a build either, and then no
+ * pack is fetched at all.
  *
  * What the worker sees: same-site GET requests, their paths and query strings. A link's fragment
  * never leaves the page, so it never reaches the worker. It stores build files alone, under their
@@ -116,14 +117,17 @@ async function keepOnly(caches: CacheStorage, sets: KeptSet[], current: string, 
 }
 
 interface Tries {
+  /** The packs of the worker that tried: what one build's tries came to says nothing of the next build. */
+  packs: string;
   count: number;
   at: number;
 }
 
-async function readTries(caches: CacheStorage): Promise<Tries | undefined> {
+async function readTries({ caches, packs }: KeepDeps): Promise<Tries | undefined> {
   if (!(await caches.keys()).includes(TRIES)) return undefined;
-  const note = await (await caches.open(TRIES)).match(TRIES_PATH, LOOK);
-  return note?.json() as Promise<Tries> | undefined;
+  const entry = await (await caches.open(TRIES)).match(TRIES_PATH, LOOK);
+  const note = (await entry?.json()) as Tries | undefined;
+  return note?.packs === packs ? note : undefined;
 }
 
 /** Forgets the tries that did not end well, so the next one need not wait. */
@@ -217,7 +221,7 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
     const before = await keptSets(deps.caches);
     const newest = before[0]?.mark;
     if (newest?.packs === deps.packs) return "already";
-    const last = await readTries(deps.caches);
+    const last = await readTries(deps);
     if (tooSoon(last, deps.now())) return "later";
 
     const answer = await deps.fetch("/build.json", { cache: "no-store" });
@@ -240,7 +244,7 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
     }
 
     const note = await deps.caches.open(TRIES);
-    await note.put(TRIES_PATH, new Response(JSON.stringify({ count: (last?.count ?? 0) + 1, at: deps.now() } satisfies Tries)));
+    await note.put(TRIES_PATH, new Response(JSON.stringify({ packs: deps.packs, count: (last?.count ?? 0) + 1, at: deps.now() } satisfies Tries)));
     const set = await deps.caches.open(name);
 
     // What this set or an earlier one holds already, unfinished ones too.
