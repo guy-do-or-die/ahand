@@ -1,0 +1,117 @@
+# NOTE: this workflow has not run on GitHub yet; the same commands were run by hand.
+#
+# The watcher (infra/watch, docs/watch.md): every quarter of an hour it reads the money in Core and
+# asks each service the public site stands on, and once a day it counts the day before and sends
+# the robot person through a whole round on the test network.
+#
+# A run fails when a trouble rings, not while it goes on, and GitHub then writes to whoever last
+# changed the schedule below. Each trouble is also an issue, "watch: <check>", opened when it rings
+# and closed when it is over. This log is public, as the repository is: of the money it says which
+# check failed and no more.
+#
+# Nothing here needs a secret. The one it can use, WATCH_ROBOT_KEY, is the key of a throwaway
+# account with a little test ETH and test USDC; without it the round is skipped, and on a network
+# with real money it is never played.
+#
+# Schedules run from the default branch only, so this takes effect once it lands on main.
+name: watch
+
+on:
+  schedule:
+    # Off the round quarters, when GitHub starts late or drops what it was asked to start.
+    - cron: "7,22,37,52 * * * *"
+    - cron: "11 5 * * *"
+  workflow_dispatch:
+    inputs:
+      what:
+        description: One look at everything, or the day's numbers and the round
+        default: look
+        type: choice
+        options: [look, day]
+
+permissions:
+  contents: read
+
+# One at a time: a look carries on from the one before it.
+concurrency:
+  group: watch-${{ (github.event.schedule == '11 5 * * *' || inputs.what == 'day') && 'day' || 'look' }}
+  cancel-in-progress: false
+
+jobs:
+  look:
+    if: github.repository == 'guy-do-or-die/ahand' && github.event.schedule != '11 5 * * *' && inputs.what != 'day'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # A few commits back too: the site may still serve one while the newest is being built.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+
+      - uses: ./.github/actions/setup
+        with:
+          contracts: "false"
+
+      # What the look before left. When it is gone, the chain is counted again from Hand 1.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .watch
+          key: watch-look-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watch-look-
+
+      - name: Look
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun run watch look --memory "$GITHUB_WORKSPACE/.watch/look.json"
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .watch
+          key: watch-look-${{ github.run_id }}-${{ github.run_attempt }}
+
+  day:
+    if: github.repository == 'guy-do-or-die/ahand' && (github.event.schedule == '11 5 * * *' || inputs.what == 'day')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          contracts: "false"
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .watch
+          key: watch-day-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watch-day-
+
+      # The numbers are in this step's log and on the run's summary page.
+      - name: The day before in numbers
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WATCH_ROBOT_KEY: ${{ secrets.WATCH_ROBOT_KEY }}
+        run: bun run watch day --memory "$GITHUB_WORKSPACE/.watch/day.json"
+
+      - name: The robot person's round
+        if: success() || failure()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WATCH_ROBOT_KEY: ${{ secrets.WATCH_ROBOT_KEY }}
+        run: bun run watch robot --memory "$GITHUB_WORKSPACE/.watch/robot.json"
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .watch
+          key: watch-day-${{ github.run_id }}-${{ github.run_attempt }}

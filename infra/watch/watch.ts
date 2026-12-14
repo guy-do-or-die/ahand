@@ -96,8 +96,8 @@ export function line(found: Found, isPublic: boolean): string {
 /** What an issue says: the check, what should hold, and where to see more. */
 export function issueText(found: Found, run: string | undefined): string {
   return [
-    `The check \`${found.check}\` did not hold: ${found.what}.`,
-    found.quiet ? "What it saw is not written here. In a clone, `bun run watch` shows it." : `Seen: ${found.detail ?? "nothing more"}.`,
+    `The check \`${found.check}\` failed. What should hold: ${found.what}.`,
+    found.quiet ? "What it saw is not written here. In a clone, `bun run watch` shows it." : `Seen: ${found.detail ?? "nothing more"}`,
     ...(run ? [`Run: ${run}`] : []),
     "The watcher closes this issue when the check holds again.",
   ].join("\n\n");
@@ -196,7 +196,7 @@ async function main(argv: string[]): Promise<number> {
   if (!file) return found.every((each) => each.holds) ? 0 : 1;
 
   const run = env.GITHUB_RUN_ID ? `https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
-  const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER }) : undefined;
+  const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER, api: env.GITHUB_API_URL }) : undefined;
   const ring = await tell(found, memory, issues, { at: new Date().toISOString(), run, print: console.log });
   const going = Object.entries(memory.troubles).filter(([check, trouble]) => trouble.rung && !ring.some((each) => each.check === check));
   for (const [check, trouble] of going) console.log(`going on since ${trouble.since}: ${check}`);
