@@ -1,6 +1,6 @@
-import { approveCall, readDescription, readThank, setupCall, TIP_ABI, tipCall, type Call } from "@ahand/sdk";
+import { approveCall, BPS, readDescription, readThank, setupCall, tipCall, type Call } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type TransactionReceipt } from "viem";
+import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
@@ -11,7 +11,7 @@ import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWa
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { payeeFindings, predictPayouts, predictTip, type Payout } from "./model";
+import { payeeFindings, predictPayouts, predictTip, tippedAsPredicted, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
@@ -63,10 +63,11 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     ]);
     return { allowance, balance };
   }, chainId);
-  const needsApprove = amount !== undefined && funds.data !== undefined && funds.data.allowance < amount;
-
   const payouts = useMemo<Payout[]>(() => predictTip(amount ?? 0n, signedShakes, signedGive.give, { tipper: account, tip, core }), [amount, signedShakes, signedGive, account, tip, core]);
+  // What leaves the account, and so what it must hold and let Tip move: a share that stays is never pulled (AHandTip `tip`).
   const paid = payouts.reduce((sum, row) => sum + row.amount, 0n);
+  const keepsShare = useMemo(() => predictTip(BigInt(BPS), signedShakes, signedGive.give, { tipper: account, tip, core }).some((row) => row.stays), [signedShakes, signedGive, account, tip, core]);
+  const needsApprove = paid > 0n && funds.data !== undefined && funds.data.allowance < paid;
   // Tip keeps back a share for itself, Core or the tipper; one for Signals it sends there, where
   // nothing can send it on. A route that pays Signals is not tipped.
   const toSignals = useMemo(
@@ -76,18 +77,18 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
 
   const calls = useMemo<Call[] | undefined>(() => {
     if (amount === undefined || !view || !funds.data) return undefined;
-    return [...(setup ? [setupCall(setup)] : []), ...(needsApprove ? [approveCall(view.token, tip, amount)] : []), tipCall(tip, hand.handId, signedShakes, signedGive, amount)];
+    return [...(setup ? [setupCall(setup)] : []), ...(needsApprove ? [approveCall(view.token, tip, paid)] : []), tipCall(tip, hand.handId, signedShakes, signedGive, amount)];
     // `funds.data` is read anew on every block: only whether it arrived, and `needsApprove`, change the calls.
-  }, [amount, needsApprove, funds.data === undefined, view?.token, tip, hand.handId, signedShakes, signedGive, setup]);
+  }, [amount, paid, needsApprove, funds.data === undefined, view?.token, tip, hand.handId, signedShakes, signedGive, setup]);
   const steps = useMemo(() => {
     const list: { action: "setup" | "approve" | "tip"; label: string; why: string }[] = [];
     if (setup) list.push({ action: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") });
-    if (needsApprove && amount !== undefined && decimals !== undefined) list.push({ action: "approve", label: t("thank.tip.step.approve"), why: t("thank.tip.why.approve", { amount: exactMoney(amount, decimals, lang, listed) }) });
+    if (needsApprove && decimals !== undefined) list.push({ action: "approve", label: t("thank.tip.step.approve"), why: t("thank.tip.why.approve", { amount: exactMoney(paid, decimals, lang, listed) }) });
     list.push({ action: "tip", label: t("thank.tip.step.tip"), why: t("thank.tip.why.tip") });
     return list;
-  }, [setup, needsApprove, amount, decimals, lang, listed]);
+  }, [setup, needsApprove, paid, decimals, lang, listed]);
 
-  const short = amount !== undefined && funds.data !== undefined && funds.data.balance < amount;
+  const short = funds.data !== undefined && funds.data.balance < paid;
   const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && toSignals.length === 0 && decimals !== undefined && calls !== undefined;
   const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
   const cost = useCost(priced ? calls : undefined, ready ? account : undefined, chainId);
@@ -98,7 +99,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     const failure = sendFailure(result);
     if (failure) return setOutcome({ kind: "failed", ...failure, ...(!result.ok && result.reason === "unknown" ? { held: true } : {}) });
     if (!result.ok) return;
-    setOutcome(tippedAsPredicted(result.receipt, payouts) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
+    setOutcome(tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token }) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
   };
 
   const sendTip = async () => {
@@ -253,7 +254,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
               listed={listed}
               onReading={setReading}
               disabled={sending}
-              {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
+              // With a share that stays, more than the balance may be named: what leaves is held to it (`short`).
+              {...(funds.data ? { ...(keepsShare ? {} : { max: funds.data.balance }), hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
             />
           </div>
         ) : null}
@@ -292,17 +294,4 @@ function useThankedThis(state: string | undefined, core: Address, handId: bigint
     };
   }, [state, core, handId, giveHash]);
   return thanked;
-}
-
-/**
- * Whether the transaction's own Tip logs moved what the screen said: every row it predicted to a
- * payee, of that amount, and nothing else. Read from the receipt, so it needs no second read.
- */
-export function tippedAsPredicted(receipt: Pick<TransactionReceipt, "logs">, payouts: readonly Payout[]): boolean {
-  const tip = config.tip;
-  if (!tip) return false;
-  const logs = parseEventLogs({ abi: TIP_ABI, logs: receipt.logs.filter((log) => log.address.toLowerCase() === tip.toLowerCase()) });
-  const moved = logs.flatMap((log) => (log.eventName === "ShakerTipped" ? [`${log.args.payee.toLowerCase()}:${log.args.amount}`] : log.eventName === "GiverTipped" ? [`${log.args.payee.toLowerCase()}:${log.args.amount}`] : []));
-  const expected = payouts.filter((row) => row.amount > 0n).map((row) => `${row.payee.toLowerCase()}:${row.amount}`);
-  return logs.some((log) => log.eventName === "Tipped") && moved.length === expected.length && expected.every((row, index) => moved[index] === row);
 }

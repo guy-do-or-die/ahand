@@ -1,6 +1,7 @@
 import {
   BPS,
   CORE_ABI,
+  TIP_ABI,
   payeeProblem,
   payeeRefused,
   receiptOf,
@@ -13,7 +14,7 @@ import {
   type Receipt,
   type SignedShake,
 } from "@ahand/sdk";
-import { decodeEventLog, getAddress, isAddressEqual, zeroAddress, type Address, type Hex } from "viem";
+import { decodeEventLog, getAddress, isAddressEqual, parseEventLogs, zeroAddress, type Address, type Hex, type Log } from "viem";
 
 /**
  * The thank screen's arithmetic and judgements, without React and without the network, so each
@@ -69,6 +70,20 @@ export function predictPayouts(reward: bigint, signedShakes: readonly SignedShak
 export function predictTip(amount: bigint, signedShakes: readonly SignedShake[], give: Give, ctx: { tipper: Address | undefined; tip: Address; core: Address }): Payout[] {
   const stays = (payee: Address) => (ctx.tipper !== undefined && isAddressEqual(payee, ctx.tipper)) || isAddressEqual(payee, ctx.tip) || isAddressEqual(payee, ctx.core);
   return predictPayouts(amount, signedShakes, give).map((row) => (row.amount > 0n && stays(row.payee) ? { ...row, amount: 0n, stays: true } : row));
+}
+
+/**
+ * Whether the transaction's own Tip logs moved what the screen said: one tip of this Hand by this
+ * payer in its token, every row predicted to a payee, of that amount, and nothing else. Every log
+ * of Tip names its Hand and its payer, so other tips in the same transaction (one that a bundler
+ * sends for several people) are not taken for it. Read from the receipt, so it needs no second read.
+ */
+export function tippedAsPredicted(receipt: { logs: readonly Log[] }, payouts: readonly Payout[], at: { tip: Address; handId: bigint; tipper: Address; token: Address }): boolean {
+  const logs = parseEventLogs({ abi: TIP_ABI, logs: receipt.logs.filter((log) => isAddressEqual(log.address, at.tip)), args: { handId: at.handId, tipper: at.tipper } });
+  const tipped = logs.filter((log) => log.eventName === "Tipped");
+  const moved = logs.flatMap((log) => (log.eventName === "Tipped" ? [] : [`${log.args.payee.toLowerCase()}:${log.args.amount}`]));
+  const expected = payouts.filter((row) => row.amount > 0n).map((row) => `${row.payee.toLowerCase()}:${row.amount}`);
+  return tipped.length === 1 && isAddressEqual(tipped[0]!.args.token, at.token) && moved.length === expected.length && expected.every((row, index) => moved[index] === row);
 }
 
 /** A payee the screen must speak about: refused (Core's, Tip's or Signals' own address) or flagged (the raiser, the token). */

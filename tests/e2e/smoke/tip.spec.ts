@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
-import { createWalletClient, erc20Abi, http, type Address } from "viem";
+import { createWalletClient, erc20Abi, http, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -177,4 +177,35 @@ test("a Hand in a token the build does not list: every amount is in its units, w
   expect(await shown()).not.toContain("$");
   await page.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-tip-done")).toContainText("10 units", { timeout: 45_000 });
+});
+
+test("a tipper who stands on the route pays and allows only what leaves: their own share is asked of nobody", async ({ page }) => {
+  // Account 2 kept 10% of this route: a tip of $10 takes $9 from it, so $9 is enough to hold and to allow.
+  const tipper = account(2);
+  const wallet = createWalletClient({ account: privateKeyToAccount(tipper.privateKey), chain: foundry, transport: http(stand.rpc) });
+  const back = createWalletClient({ account: privateKeyToAccount(account(3).privateKey), chain: foundry, transport: http(stand.rpc) });
+  const landed = async (hash: Promise<Hex>) => expect((await chain.client.waitForTransactionReceipt({ hash: await hash })).status).toBe("success");
+  const aside = (await balanceOf(chain, usd, tipper.address)) - 9n * USD;
+  await landed(wallet.writeContract({ address: usd, abi: erc20Abi, functionName: "approve", args: [tipAddress(), 0n] }));
+  await landed(wallet.writeContract({ address: usd, abi: erc20Abi, functionName: "transfer", args: [account(3).address, aside] }));
+  try {
+    const before = await balanceOf(chain, usd, made.given.payee);
+    await page.goto("/tip");
+    await page.getByTestId("thank-input").fill(made.given.address);
+    await page.getByTestId("thank-open").click();
+    await pickDevAccount(page, 2);
+    const amount = page.getByTestId("thank-tip-amount");
+    await expect(amount).toContainText("You have $9");
+    // More than leaves is held: refused as before.
+    await amount.locator("input").fill("10.01");
+    await expect(page.getByText("You don't have that much.")).toBeVisible();
+    await expect(page.getByTestId("thank-tip-swipe")).toBeDisabled();
+    await amount.locator("input").fill("10");
+    await tipAndWait(page);
+    expect(await balanceOf(chain, usd, tipper.address)).toBe(0n);
+    expect(await balanceOf(chain, usd, made.given.payee)).toBe(before + 9n * USD);
+    expect(await chain.client.readContract({ address: usd, abi: erc20Abi, functionName: "allowance", args: [tipper.address, tipAddress()] })).toBe(0n);
+  } finally {
+    await landed(back.writeContract({ address: usd, abi: erc20Abi, functionName: "transfer", args: [tipper.address, aside] }));
+  }
 });

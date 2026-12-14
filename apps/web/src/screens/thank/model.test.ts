@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { CORE_ABI, type Give, type HandLog, type SignedShake } from "@ahand/sdk";
+import { CORE_ABI, TIP_ABI, type Give, type HandLog, type SignedShake } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
-import { closedTo, droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { closedTo, droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -213,6 +213,37 @@ describe("predictTip: AHandTip's arithmetic", () => {
   test("a share for Tip or Core is not moved, the giver's own included", () => {
     expect(predictTip(3n * USD, [shake(TIP, 10_000, 9_000)], give(9_000), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
     expect(predictTip(3n * USD, [], give(10_000, CORE), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
+  });
+});
+
+describe("tippedAsPredicted: the tip's own record in the receipt", () => {
+  const TIP: Address = "0x00000000000000000000000000000000000071b0";
+  const at = { tip: TIP, handId: 7n, tipper: RAISER, token: TOKEN };
+  const payouts = predictTip(10_000_000n, [shake(A, 10_000, 9_000)], give(9_000), { tipper: RAISER, tip: TIP, core: CORE });
+  const logOf = (topics: unknown, types: string[], values: unknown[]) => ({ address: TIP, topics: topics as Hex[], data: encodeAbiParameters(types.map((type) => ({ type })), values) });
+  /** What AHandTip logs for one tip: Tipped, then each payout. */
+  const tipLogs = (handId: bigint, tipper: Address, [shaken, helped]: [bigint, bigint] = [1_000_000n, 9_000_000n], token = TOKEN) =>
+    [
+      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "Tipped", args: { handId, tipper, token } }), ["uint256", "bytes32"], [shaken + helped, zeroHash]),
+      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "ShakerTipped", args: { handId, payee: A, tipper } }), ["uint256", "uint256"], [0n, shaken]),
+      logOf(encodeEventTopics({ abi: TIP_ABI, eventName: "GiverTipped", args: { handId, signer: GIVER, tipper } }), ["address", "uint256", "bytes32"], [GIVER, helped, zeroHash]),
+    ] as never[];
+  const told = (...logs: never[][]) => tippedAsPredicted({ logs: logs.flat() }, payouts, at);
+
+  test("is the tip of this Hand by this payer, of the amounts shown", () => {
+    expect(told(tipLogs(7n, RAISER))).toBe(true);
+    expect(told(tipLogs(7n, RAISER, [1_000_000n, 8_999_999n]))).toBe(false);
+    expect(told([])).toBe(false);
+  });
+
+  test("another Hand's, another payer's or another token's tip of the same amounts is not it", () => {
+    expect(told(tipLogs(8n, RAISER))).toBe(false);
+    expect(told(tipLogs(7n, B))).toBe(false);
+    expect(told(tipLogs(7n, RAISER, undefined, B))).toBe(false);
+  });
+
+  test("other tips in the same transaction do not hide it", () => {
+    expect(told(tipLogs(8n, RAISER), tipLogs(7n, RAISER), tipLogs(7n, B))).toBe(true);
   });
 });
 
