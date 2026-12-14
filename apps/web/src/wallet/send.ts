@@ -671,7 +671,8 @@ async function followLast(
     followed.stop();
     return { ok: false, reason: "reverted", step, sent: [receipt.transactionHash], hash: receipt.transactionHash };
   }
-  return { ok: true, atomic, step, of, hashes: [receipt.transactionHash], receipt, settled: followed.settled };
+  // A batch lands whole: its last call is the last step that landed.
+  return { ok: true, atomic, step: atomic ? of - 1 : step, of, hashes: [receipt.transactionHash], receipt, settled: followed.settled };
 }
 
 /**

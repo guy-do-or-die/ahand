@@ -346,6 +346,8 @@ describe("the batch path (atomic support)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.atomic).toBe(true);
+    // It landed whole, so no screen reads it as a first step that stopped there.
+    expect(result.step).toBe(result.of - 1);
     expect(double.sendBatches()).toBe(1);
     expect(double.sendTransactions()).toBe(0);
     expect(betweenCalls).toBe(0);
