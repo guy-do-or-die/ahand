@@ -14,12 +14,12 @@
  * - an answer lost after the money went, and a reload while it is on its way: found, never sent twice;
  * - a hand whose thank somebody else recorded: no mark is promised twice and no step is asked twice;
  * - a sum under a cent said whole, the contract's refusal, another account;
- * - a hand with no reward, and a hand in another token: no row;
+ * - a hand with no reward, and a hand in another token: no row, and the helper's answer still says it was thanked;
  * - more than one fund: chosen by name, or by a short address when the configuration has no name;
  *   the chosen one taken off the list, before the press and between the steps: no other takes its place;
  * - an answer confirmed by a one-time key: its helper is asked nothing, its raiser reads whose the marks are;
  * - a small phone: what was sent, and the row just opened, are in the window;
- * - a person with less money than 1 % of the reward, then with exactly that;
+ * - a person with less money than 1 % of the reward, with exactly that, and with none once the form stood open;
  * - the Hands that take no 👎: in another token, and with no reward.
  *
  * With FUND_SHOTS_DIR set, the moments are kept there at phone size, in both languages and themes.
@@ -48,6 +48,8 @@ const USD = 1_000_000n;
 /** What the row sends from a hand of $5, as most here are: 1 % of it. Half of it is counted to each side. */
 const GIFT = 50_000n;
 const RAISER = account(1);
+/** What the helper's own answer says once the hand was thanked for it. */
+const THANKED = "The raiser thanked you for this answer.";
 /** The stand's fund (infra/stand/stand.ts STAND_FUND). */
 const FUND = account(8).address;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
@@ -84,8 +86,9 @@ const marks = (who: Address) => read<bigint[]>("balanceOfBatch", [[who, who, who
 const givenBy = async (side: "donations" | "giverDonations", handId: bigint) => (await read<readonly [bigint, bigint]>(side, [handId]))[1];
 const held = (who: Address) => balanceOf(chain, usd, who);
 
-async function sendAs(index: number, request: { address: Address; abi: Abi | typeof erc20Abi; functionName: string; args: unknown[] }): Promise<void> {
-  const wallet = createWalletClient({ account: privateKeyToAccount(account(index).privateKey), chain: foundry, transport: http(stand.rpc) });
+/** One transaction of the stand's own account by its number, or of a person by their key. */
+async function sendAs(who: number | Person, request: { address: Address; abi: Abi | typeof erc20Abi; functionName: string; args: unknown[] }): Promise<void> {
+  const wallet = createWalletClient({ account: privateKeyToAccount((typeof who === "number" ? account(who) : who).privateKey), chain: foundry, transport: http(stand.rpc) });
   const receipt = await chain.client.waitForTransactionReceipt({ hash: await wallet.writeContract(request as never) });
   expect(receipt.status).toBe("success");
 }
@@ -144,7 +147,7 @@ async function shutSheet(page: Page): Promise<void> {
   await expect(page.getByTestId("shell-person")).toBeHidden();
 }
 
-/** An answer opened on /thank and thanked by account 1, with the dev wallet or the injected one. */
+/** An answer opened on /thank and thanked: by account 1 with the dev wallet, or by whoever the injected wallet in this browser belongs to. */
 async function thanks(page: Page, link: string, injectedWallet = false): Promise<void> {
   await page.goto("/thank");
   await page.getByTestId("thank-input").fill(link);
@@ -253,7 +256,7 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
 
   const before = { fund: await held(FUND), money: await held(asking.address) };
   await opens(raiser, "🙏 +1 | 🙌 +1");
-  await expect(said(raiser)).toHaveText("This is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Your Signals: 🙏 +1. With this, $0.025 is counted for you. A new 👍 comes when that reaches $1. The helper's Signals: 🙌 +1.");
+  await expect(said(raiser)).toHaveText("$0.05 is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Your Signals: 🙏 +1. Half of the money, $0.025, will be counted for you. A new 👍 comes when that reaches $1. The helper's Signals: 🙌 +1.");
   await expect(send(raiser)).toHaveText(`Send $0.05 to ${THE}`);
   // Nothing here is typed.
   await expect(raiser.getByTestId("thank-fund").locator("input")).toHaveCount(0);
@@ -299,12 +302,14 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await keep(helper, "4-helper", "thank-fund-row");
   await opens(helper, " | ");
   // Its 🙌 stands already, and the raiser's marks are not its business.
-  await expect(said(helper)).toHaveText("This is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. With this, $0.05 is counted for you. A new 👍 comes when that reaches $1.");
-  await expect(helper.getByTestId("thank-fund")).toContainText("The raiser thanked you for this answer.");
+  await expect(said(helper)).toHaveText("$0.05 is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Half of the money, $0.025, will be counted for you, $0.05 in all. A new 👍 comes when that reaches $1.");
+  await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED);
   await expect(send(helper)).toHaveText(`Send $0.05 to ${THE}`);
   await keep(helper, "5-helper-open", "thank-fund-marks");
   await send(helper).click({ delay: HOLD_PRESS_MS });
   await expect(helper.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to ${THE}.`, { timeout: 60_000 });
+  await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED);
+  await keep(helper, "19-helper-sent", "thank-fund-done");
   expect(await held(FUND)).toBe(before.fund + 2n * GIFT);
   expect(await held(helping.address)).toBe(USD + 5n * USD - GIFT);
   expect(await read<bigint>("counted", [helping.address])).toBe(GIFT);
@@ -330,7 +335,7 @@ test("1 % of $200: $2 leaves, a dollar is counted to each side, and both get a �
   await thanks(page, link, true);
   const before = { fund: await held(FUND), money: await held(asking.address) };
   await opens(page, "🙏 +1, 👍 +1 | 🙌 +1, 👍 +1");
-  await expect(said(page)).toHaveText("This is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Your Signals: 🙏 +1, 👍 +1. The helper's Signals: 🙌 +1, 👍 +1.");
+  await expect(said(page)).toHaveText("$2 is 1 % of the reward. You can send it once for this hand, and the money doesn't come back. Your Signals: 🙏 +1, 👍 +1. The helper's Signals: 🙌 +1, 👍 +1.");
   await expect(send(page)).toHaveText(`Send $2 to ${THE}`);
   await keep(page, "9-two-hundred", "thank-fund-marks");
   await send(page).click({ delay: HOLD_PRESS_MS });
@@ -555,15 +560,28 @@ test("a sum under a cent is said whole, its cost comes without moving the button
   expect(await givenBy("donations", handId)).toBe(0n);
 });
 
-test("a hand with no reward, and one in another token, have no row, under the receipt and on the raiser's page", async ({ page }) => {
+test("a hand with no reward, and one in another token, have no row, under the receipt and on the raiser's page, and the helper's answer still says it was thanked", async ({ browser, page }) => {
   for (const options of [{ reward: "0" }, { token: "blacklist" }] as const) {
-    const { handId } = await thanked(page, options);
+    const { handId, link } = await thanked(page, options);
     await page.waitForTimeout(3_000);
     await expect(page.getByTestId("thank-fund")).toHaveCount(0);
     await page.goto(`/my/raised/${handId}`);
     await expect(page.getByTestId("my-add-reward")).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(3_000);
     await expect(page.getByTestId("thank-fund")).toHaveCount(0);
+
+    // The helper's device, with nobody in: a row, where there is one, stands for such a visitor too.
+    const context = await browser.newContext(PHONE);
+    const helper = await context.newPage();
+    await helper.goto("/my/given");
+    const [own, words] = [crypto.randomUUID(), "I have one, take it on Saturday."];
+    await devicePut(helper, [{ store: "given", value: { id: own, hand: { chainId: stand.chainId, core: stand.core, handId: handId.toString() }, giveLink: link, words, answerSalt: `0x${"11".repeat(32)}`, at: Math.floor(Date.now() / 1000) } }]);
+    await helper.goto(`/my/given/${own}`);
+    await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED, { timeout: 30_000 });
+    await helper.waitForTimeout(3_000);
+    await expect(helper.getByTestId("thank-fund")).toHaveCount(0);
+    if ("reward" in options) await keep(helper, "20-helper-no-reward", "my-given-thanked");
+    await context.close();
   }
 });
 
@@ -597,6 +615,8 @@ test("two funds: one is chosen, by its name or by its short address, and under t
     await expect(funds.nth(0)).toHaveText(NAME);
     await expect(funds.nth(1)).toHaveText(short);
     await expect(page.getByTestId("thank-fund-pick-address")).toContainText(FUND);
+    // The lens adds where the other half goes and how 👍 is counted.
+    await expect(said(page)).toContainText(/(The other half will be counted for the helper|Signals counts half of the money to each side)\. 👍 is the square root of the whole dollars counted/);
     await funds.nth(1).click();
     await expect(page.getByTestId("thank-fund-pick-address")).toHaveAttribute("data-value", other);
     await expect(send(page)).toHaveText(`Send $0.05 to the fund ${short}`);
@@ -737,7 +757,8 @@ test("an answer confirmed by a one-time key: the helper is asked nothing, and th
   await helper.goto("/my/given");
   await helper.getByTestId("my-given-item").first().locator("a").click();
   await expect(helper.getByTestId("my-given-page")).toBeVisible();
-  await helper.waitForTimeout(4_000);
+  await expect(helper.getByTestId("my-given-thanked")).toHaveText(THANKED, { timeout: 30_000 });
+  await helper.waitForTimeout(3_000);
   await expect(row(helper)).toHaveCount(0);
   await pickDevAccount(helper, 5);
   await helper.waitForTimeout(2_000);
@@ -789,7 +810,7 @@ test("the row pressed while it lies partly under the strip: it opens in sight", 
   }
 });
 
-test("less money than 1 % of the reward: a sentence stands in place of the form, and with exactly that much it sends", async ({ browser }) => {
+test("less money than 1 % of the reward: a sentence stands in place of the form, with exactly that much the form comes, it goes again with the money, and then it sends", async ({ browser }) => {
   // Four cents are left once the $5 is in the hand.
   const [asking, helping] = [await newcomer(5n * USD + 40_000n), await newcomer(0n)];
   const { handId, link } = answered(asking, helping, "5");
@@ -803,6 +824,14 @@ test("less money than 1 % of the reward: a sentence stands in place of the form,
   await mint(asking.address, 10_000n);
   await expect(send(page)).toBeEnabled({ timeout: 20_000 });
   await expect(page.getByTestId("thank-fund-error")).toHaveCount(0);
+  // The money leaves the account while the form stands open with its button ready.
+  await sendAs(asking, { address: usd, abi: erc20Abi, functionName: "transfer", args: [account(0).address, GIFT] });
+  await expect(page.getByTestId("thank-fund-error")).toHaveText("You have $0, and it takes $0.05: 1 % of the reward.", { timeout: 20_000 });
+  await expect(send(page)).toHaveCount(0);
+  await expect(said(page)).toHaveCount(0);
+  await keep(page, "17-no-money", "thank-fund-error");
+  await mint(asking.address, GIFT);
+  await expect(send(page)).toBeEnabled({ timeout: 20_000 });
   await send(page).click({ delay: HOLD_PRESS_MS });
   await expect(page.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to ${THE}.`, { timeout: 60_000 });
   expect(await held(asking.address)).toBe(0n);
