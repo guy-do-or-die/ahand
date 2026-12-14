@@ -14,8 +14,8 @@ import type { Hand } from "./types.js";
  *   salt       32 random bytes: the dataHash on the chain then confirms no guess of the words
  *   private    the dataHash of a second, hidden list (unlisted and hidden Hands)
  *   inbox.n1   the Hand's inbox: a 32-byte x-only public key replies are wrapped to (NIP-17)
- *   reply.a1   the address of the Hand's reply key, which signs the raiser's receipts (reply.ts),
- *              as a 32-byte word; always in the root list, so checking a receipt opens nothing
+ *   reply.a1   the address of the Hand's reply key, which signs the raiser's replies (reply.ts),
+ *              as a 32-byte word; always in the root list, so checking a reply opens nothing
  *
  * Three ways to arrange them, by what stands before `#` (docs/links.md):
  *
