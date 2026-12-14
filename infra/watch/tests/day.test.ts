@@ -82,6 +82,16 @@ test("a day's Hands, thanks, refunds, tips and waiting payouts, and nothing of t
   const other = `${town.chain.rpc}/`;
   expect(await numbers(half.url, town.chain.rpc, other)).toMatchObject({ said: [dayText({ ...day, robot: 0 })], found: { holds: true, detail: expect.stringContaining(`${new URL(half.url).host}: raised`) } });
   expect(await numbers(half.url, town.chain.rpc)).toMatchObject({ said: [], found: { check: "day", holds: false } });
+  // Those that give the most blocks of logs at once are asked first, and one that gives few is not asked though nobody else is left.
+  const askedForLogs = async (window: number, ...others: string[]) => {
+    const node = nodeWith(town.chain.rpc, (_method, _params, result) => result);
+    const [found] = await lookAtDay(town.settings([node.url, ...others], { nodes: { [node.url]: window } }), books, dateOf(midnight), () => {}, HASTY);
+    node.stop();
+    return [node.asked.includes("eth_getLogs"), found!.holds];
+  };
+  expect(await askedForLogs(1_000, town.chain.rpc, other)).toEqual([false, true]);
+  expect(await askedForLogs(1_000, town.chain.rpc)).toEqual([true, true]);
+  expect(await askedForLogs(100, town.chain.rpc)).toEqual([false, false]);
   half.stop();
   // With no node to read the money on, the day is what could not be read.
   expect(await numbers("http://127.0.0.1:1", town.chain.rpc)).toMatchObject({ said: [], found: { check: "day", holds: false } });

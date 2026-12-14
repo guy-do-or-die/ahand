@@ -55,6 +55,12 @@ export function clientOf(url: string, chainId: number, logWindow?: number): Publ
 const json = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 const lower = (addresses: readonly Address[]) => addresses.map((address) => address.toLowerCase() as Address).sort();
 
+/** The app's own RPCs and then the marks' nodes, each asked for no more logs at once than it gives. */
+export function nodesOf({ chain }: AppConfig, marks: Marks): Settings["nodes"] {
+  const urls = [...new Set([...chain.rpcUrls, ...Object.keys(marks.nodes)])];
+  return urls.map((url) => ({ url, client: clientOf(url, chain.id, marks.nodes[url] ?? chain.logWindow) }));
+}
+
 /** The public site's settings, or those of another configuration and records (tests). */
 export function settingsOf(raw: unknown = publicConfig(), records: { core: unknown; signals?: unknown } = recordsOf(), marks?: Marks): Settings {
   const config = parseConfig(raw);
@@ -79,12 +85,11 @@ export function settingsOf(raw: unknown = publicConfig(), records: { core: unkno
   }
   if (config.signals) need(signals && isAddressEqual(signals.address, config.signals.address), "the configuration names a Signals the records do not");
 
-  const urls = [...new Set([...config.chain.rpcUrls, ...own.nodes])];
   return {
     config,
     marks: own,
     money: { chain: id, core, tip: config.tip, tokens: config.tokens, multicall: config.forwarder, code, signals },
-    nodes: urls.map((url) => ({ url, client: clientOf(url, id, config.chain.rpcUrls.includes(url) ? config.chain.logWindow : undefined) })),
+    nodes: nodesOf(config, own),
   };
 }
 

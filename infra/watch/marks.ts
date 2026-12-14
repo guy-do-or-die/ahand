@@ -6,8 +6,11 @@
 import type { Address, Hex } from "viem";
 
 export interface Marks {
-  /** Public nodes read beside the app's own RPCs: the money is read on two that must agree. */
-  nodes: readonly string[];
+  /**
+   * Public nodes read beside the app's own RPCs, each with the most blocks of logs it gives at once
+   * (2 000 is the most that is asked): the money is read on two that must agree.
+   */
+  nodes: Readonly<Record<string, number>>;
   /**
    * The most that usually leaves Core, in whole units of a listed token by its symbol: in an hour
    * (or since the last look, when that was longer ago) and in 24 hours. A token without a line
@@ -36,13 +39,13 @@ export interface Marks {
 
 export const MARKS: Readonly<Record<number, Marks>> = {
   84532: {
-    nodes: ["https://base-sepolia-rpc.publicnode.com", "https://base-sepolia.gateway.tenderly.co", "https://base-sepolia.drpc.org"],
+    nodes: { "https://base-sepolia-rpc.publicnode.com": 2_000, "https://base-sepolia.gateway.tenderly.co": 2_000, "https://base-sepolia.drpc.org": 100 },
     outflow: { USDC: { hour: "100", day: "300" } },
     waitingHours: 24,
     least: { USDC: "1" },
   },
   8453: {
-    nodes: ["https://base.drpc.org"],
+    nodes: { "https://base.public.blockpi.network/v1/rpc/public": 2_000, "https://base.drpc.org": 100 },
     outflow: { USDC: { hour: "500", day: "2000" } },
     waitingHours: 24,
     least: { USDC: "1" },
@@ -60,6 +63,9 @@ export const HEAD_AGE = 60;
 
 /** How old the block the money is read at may be, in seconds: it is one Ethereum already has, minutes behind the newest. */
 export const BOOKS_AGE = 3_600;
+
+/** A node that gives fewer blocks of logs at once is not asked for a day: at five blocks a second that is thousands of requests. */
+export const DAY_WINDOW = 200;
 
 /** How long one look reads the logs of thanks, in seconds: a longer count goes on at the next look. */
 export const LOGS_FOR = 240;

@@ -18,12 +18,14 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 import { aHandCoreAbi } from "@ahand/abi";
+import { logWindowOf } from "@ahand/sdk";
 import { privateKeyToAddress } from "viem/accounts";
 
 import { REPO_ROOT } from "../../apps/web/deploy.ts";
 import { dateOf, dayText, readDay } from "./day.ts";
 import { need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
+import { DAY_WINDOW } from "./marks.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
 import { flowsWith, freshness, isOf, judge, readTogether, type Books } from "./money.ts";
 import { hostOf, sharedAnswer } from "./nodes.ts";
@@ -92,13 +94,13 @@ function expectedOfMain(): Expected {
 export async function lookAtDay(settings: Settings, books: Books | undefined, date: string | undefined, print: (text: string) => void, patience?: Patience): Promise<Found[]> {
   const key = robotKey(process.env.WATCH_ROBOT_KEY);
   const robot = key && privateKeyToAddress(key);
-  const { nodes, money, config } = settings;
+  const { nodes, money } = settings;
   const day = { check: "day", what: "two nodes say the same of the day's numbers" };
   const { snapshot, found } = await readTogether(nodes, money, books, { patience });
   if (!snapshot) return [{ ...day, holds: false, detail: found.find((each) => each.check === "chain-nodes")!.detail }];
   const which = date ?? dateOf(snapshot.books.time - 86_400);
-  // The marks' nodes first: they give more blocks of logs at once than the app's own.
-  const order = [...nodes].sort((a, b) => Number(config.chain.rpcUrls.includes(a.url)) - Number(config.chain.rpcUrls.includes(b.url)));
+  // Those that give the most blocks of logs at once first.
+  const order = nodes.filter(({ client }) => logWindowOf(client) >= DAY_WINDOW).sort((a, b) => logWindowOf(b.client) - logWindowOf(a.client));
   const { value, by, odd, silent } = await sharedAnswer(order, (client) => readDay(client, money, snapshot.books, which, robot), patience);
   if (value) print(dayText(value));
   return [{ ...day, holds: value !== undefined, detail: [value ? `${which}, from ${by.map(hostOf).join(" and ")}` : which, ...odd, ...silent].join("; ") }];

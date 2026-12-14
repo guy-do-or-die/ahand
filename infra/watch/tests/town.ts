@@ -20,7 +20,7 @@ import { settingsOf, type Settings } from "../settings.ts";
 export const HASTY: Patience = { tries: 2, pauseMs: 10, timeoutMs: 3_000 };
 
 export const UNITS = 1_000_000n;
-export const MARKS: Marks = { nodes: [], outflow: { mUSD: { hour: "100", day: "150" } }, waitingHours: 24, least: { mUSD: "1" } };
+export const MARKS: Marks = { nodes: {}, outflow: { mUSD: { hour: "100", day: "150" } }, waitingHours: 24, least: { mUSD: "1" } };
 
 export interface Town {
   chain: Chain;
