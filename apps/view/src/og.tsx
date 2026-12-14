@@ -52,7 +52,7 @@ function fontsOnce(): FontEntry[] {
 let marks: { light: string; dark: string } | undefined;
 function marksOnce() {
   const uri = (name: string) => `data:image/svg+xml;base64,${file(name).toString("base64")}`;
-  // The canonical lockup the app's header uses (apps/web/public/ahand-mark-*.svg, the same bytes).
+  // The canonical lockup the app's header uses (apps/web/src/ui/marks/*.svg, the same bytes).
   marks ??= { light: uri("./og/ahand-mark-light.svg"), dark: uri("./og/ahand-mark-dark.svg") };
   return marks;
 }

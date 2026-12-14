@@ -13,7 +13,7 @@ const LOCKUP_RATIO = 2.05;
  * The hands render with the PLATFORM emoji font on purpose: like every other
  * emoji in the app, the logo feels native — aHand is home anywhere. The one
  * surface that can't adapt per-viewer (the OG card PNG) uses the frozen
- * outlined marks in public/ahand-mark-*.svg instead (lib/markSpec.ts says how
+ * outlined marks in ui/marks/*.svg instead (lib/markSpec.ts says how
  * they were made); keep the proportions here (hands ≈0.91em, wrists at the
  * baseline) in sync with those files.
  */

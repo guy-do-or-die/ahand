@@ -10,6 +10,8 @@ import type { Mode } from "../../store/db";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Compose, ComposeText } from "../../ui/Compose";
+import darkMark from "../../ui/marks/dark.svg";
+import lightMark from "../../ui/marks/light.svg";
 import { EXAMPLES, titleKey } from "../landing/examples";
 import { linkShape } from "./link-shape";
 
@@ -313,7 +315,7 @@ function CardPicture({ model, alt }: { model: CardModel; alt: string }) {
 }
 
 /** The lockup the header uses, the same files the service draws into its card. */
-const MARKS = { light: "/ahand-mark-light.svg", dark: "/ahand-mark-dark.svg" };
+const MARKS = { light: lightMark, dark: darkMark };
 
 /** The site's own name: the title of index.html, all a preview shows where no server writes one. */
 const SITE_NAME = "aHand";

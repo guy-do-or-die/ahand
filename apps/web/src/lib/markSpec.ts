@@ -4,7 +4,7 @@
  *
  * Consumers:
  *  - ui/Logo.tsx                → live HTML lockup (native platform emoji)
- *  - public/ahand-mark-*.svg    → frozen outlined SVGs for surfaces that
+ *  - ui/marks/*.svg            → frozen outlined SVGs for surfaces that
  *                                 can't adapt per-viewer (OG cards, print)
  *
  * The frozen SVGs are kept as files. The script that outlined them
