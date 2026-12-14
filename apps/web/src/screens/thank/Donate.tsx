@@ -39,9 +39,10 @@ import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
  *
  * Either stands only where the configuration names Signals, this side has somebody to do it
  * (donation.ts `donorOf`, `minterOf`), and that account is the one in, or nobody is in. An answer
- * confirmed by a one-time key has no account that could: its helper gets no row. What is counted
- * and whose key the helper's marks go to are the lens's. What the page says while it goes is what
- * was said at the press. The send is kept on the device (wallet/useKeptSend.ts).
+ * confirmed by a one-time key gives its helper no row: the key that could pay, and that the 🙌
+ * goes to, was thrown away. What is counted and whose key the helper's marks go to are the lens's.
+ * What the page says while it goes is what was said at the press. The send is kept on the device
+ * (wallet/useKeptSend.ts).
  */
 export function Donate({ side, chainId, core, handId, hand, give, list }: { side: DonationSide; chainId: number; core: Address; handId: bigint; hand: CoreHand; give: Give; list?: SignalsList | undefined }) {
   const lang = useLang();
@@ -83,8 +84,12 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     settle,
   );
   const send = kept.tx;
+  const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
 
-  const who = place && (pays ? donorOf(side, hand, give, place.asker, list) : minterOf(side, hand, give, place, list));
+  // Who sends is who pressed, until the end: the chain shows the marks before the receipt is read, and then nobody has any left to record.
+  const pressing = useRef<ReturnType<typeof donorOf>>(undefined);
+  if (!sending) pressing.current = place && (pays ? donorOf(side, hand, give, place.asker, list) : minterOf(side, hand, give, place, list));
+  const who = pressing.current;
   const donor = who?.donor;
   const isDonor = account !== undefined && donor !== undefined && isAddressEqual(account, donor);
   // A send from before a reload is this person's own: it is followed in the open, and its sum and fund are not this page's to name.
@@ -141,7 +146,6 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const half = pays && decimals !== undefined ? donationCounts(amount, decimals, side)[side] : 0n;
   const count = pays && counted ? { half, ...countAfter(counted[side], half) } : undefined;
 
-  const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   // While it goes the chain already shows the steps that landed, and the list of funds may change: what was said at the press stays until the end.
   const said = useRef<{ live: typeof live; marks: typeof marks; count: typeof count; fund: typeof fund; title: boolean }>(undefined);
   if (!sending || !said.current) said.current = { live, marks, count, fund, title: who?.mint === true && list !== undefined && baresTitle(list) };
@@ -189,7 +193,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     );
   }
   if (!open) {
-    // A key that confirmed one answer and was thrown away can send nothing: no account to log in with.
+    // A key that confirmed one answer and was thrown away: no account to log in with, and a 🙌 that nobody holds.
     const thrownAway = side === "giving" && !isAddressEqual(give.signer, give.payee);
     if (!who || (pays && !fund) || (!isDonor && (account !== undefined || thrownAway))) return null;
   }

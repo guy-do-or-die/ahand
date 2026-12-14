@@ -754,6 +754,51 @@ test("the marks alone, with the wallet's answer lost, and with the page left whi
   await other.close();
 });
 
+test("the marks alone, with the receipt late: the chain has them, and until the end is known the page says what it said at the press", async ({ browser }) => {
+  const [asking, helping] = [await newcomer(0n), await newcomer(0n)];
+  const given = answered(asking, helping, "0");
+  const { context, page } = await injected(browser, { as: asking });
+  await thanks(page, given.link, true);
+  const { context: other, page: helper } = await injected(browser, { as: helping });
+  await ownAnswer(helper, given);
+  await comesIn(helper);
+
+  for (const { at, who, has, line, end } of [
+    { at: helper, who: helping, has: [0n, 1n, 0n, 0n], line: "🙌 for you. No money moves.", end: "Recorded: 🙌." },
+    { at: page, who: asking, has: [1n, 0n, 0n, 0n], line: "🙏 for you. No money moves.", end: "Recorded: 🙏 and 🙌." },
+  ]) {
+    await row(at).click();
+    await says(at, line);
+    await expect(send(at)).toBeEnabled({ timeout: 20_000 });
+    let late = true;
+    let asked = 0;
+    await at.route((url) => url.href.startsWith(stand.rpc), async (route) => {
+      const question = route.request().postDataJSON() as { id: number; method: string } | { id: number; method: string }[] | null;
+      const about = [question].flat().filter((one) => one?.method === "eth_getTransactionReceipt").map((one) => one!.id);
+      if (!late || about.length === 0) return route.continue();
+      asked += 1;
+      const response = await route.fetch();
+      const body = (await response.json()) as { id: number } | { id: number }[];
+      const held = [body].flat().map((answer) => (about.includes(answer.id) ? { jsonrpc: "2.0", id: answer.id, result: null } : answer));
+      return route.fulfill({ response, json: Array.isArray(body) ? held : held[0] });
+    });
+    await send(at).click({ delay: HOLD_PRESS_MS });
+    await expect.poll(() => marks(who.address), { timeout: 20_000 }).toEqual(has);
+    // Several blocks of the stand, each read by the page.
+    await at.waitForTimeout(4_000);
+    expect(asked).toBeGreaterThan(0);
+    await expect(at.getByTestId("thank-fund-rail")).toHaveAttribute("data-phase", "watching");
+    await expect(at.getByTestId("thank-fund-error")).toHaveCount(0);
+    await says(at, line);
+    await expect(at.getByTestId("thank-fund-cost")).toContainText("$");
+    late = false;
+    await expect(at.getByTestId("thank-fund-done")).toHaveText(end, { timeout: 60_000 });
+    await at.unrouteAll({ behavior: "ignoreErrors" });
+  }
+  await context.close();
+  await other.close();
+});
+
 /** A second fund on the stand's list while `run` goes, one nobody named unless it is given; afterwards the stand lists one again. `off` takes it off earlier. */
 async function withSecondFund(run: (other: Address, off: () => Promise<void>) => Promise<void>, other: Address = privateKeyToAccount(generatePrivateKey()).address): Promise<void> {
   await sendAs(0, { address: signals, abi, functionName: "addDonee", args: [other] });
