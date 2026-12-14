@@ -191,7 +191,7 @@ export const STAND_NAMES = {
 } as const;
 
 /** The fund Signals lists on a stand (`deploySignals`): the chain's ninth account, named so in the app's configuration. */
-export const STAND_FUND = { address: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f", name: "Test fund" } as const;
+export const STAND_FUND = { address: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f", name: "Test Guild" } as const;
 
 /** The app's configuration for a slot, from its deployment file. */
 export function configOf(

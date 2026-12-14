@@ -138,8 +138,8 @@ function GivenPage({ record }: { record: GivenRecord }) {
         <LinkOut address={record.giveLink} casting="never" line={<Proof>{t("give.answer.label")}</Proof>} />
       </div>
       <Rows label={t("my.mine.one")}>
-        <HelperDonate hand={hand} giveLink={record.giveLink} />
         <Row href={handPath(hand)} label={t("my.openHand")} />
+        <HelperDonate hand={hand} giveLink={record.giveLink} />
       </Rows>
     </div>
   );
@@ -220,8 +220,8 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
       <GiverDownLine chatKey={entry.chatKey} inbox={entry.to} hand={hand} entryKey={entry.key} />
 
       <Rows label={t("my.mine.one")}>
-        <HelperDonate hand={hand} giveLink={envelope.giveLink} />
         <Row href={handPath(hand)} label={t("my.openHand")} />
+        <HelperDonate hand={hand} giveLink={envelope.giveLink} />
       </Rows>
     </div>
   );

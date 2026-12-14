@@ -201,6 +201,11 @@ html:has(.ah-sided) footer {
 .ah-sided .ah-section[data-front] {
   scroll-snap-align: start;
 }
+/* What a press opened or left inside a section, once it was brought into view (screens/thank/Donate.tsx):
+   a place to rest as well, or the page would come to rest at a section's head with it out of sight. */
+.ah-sided .ah-rests {
+  scroll-snap-align: start;
+}
 /* The last section keeps room under itself, so its head can come up into the top quarter of the
    room under the strip, where a section comes in front (ui/Sectioned.tsx). Seven tenths of that
    room is enough with the action and the page's foot under it, and leaves no screenful of empty

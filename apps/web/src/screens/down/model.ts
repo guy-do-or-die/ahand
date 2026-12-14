@@ -54,6 +54,16 @@ export function rootListOf(dataHash: Hex, ofHand: MatchedData): { names: Hex[]; 
   return { names: sorted.map((entry) => entry.name), values: sorted.map((entry) => entry.value) };
 }
 
+/**
+ * Whether showing Signals this list puts the bare hash of the Hand's title on the chain while the
+ * rest of its words stand behind a salt: an unlisted Hand's (docs/links.md). A public Hand hides
+ * nothing, and a hidden one's list names no title.
+ */
+export function baresTitle(list: { names: readonly Hex[] }): boolean {
+  const has = (name: string) => list.names.some((one) => one.toLowerCase() === nameOf(name).toLowerCase());
+  return has("title") && has("private");
+}
+
 /** What a Down's words commit to: their text, trimmed, hashed; zero when there are none. */
 export function textHashOf(text: string): Hex {
   const trimmed = text.normalize("NFC").replace(/\r\n?/g, "\n").trim();
@@ -85,16 +95,19 @@ export interface DownReads {
   downed: bigint;
   /** The listed donees. */
   donees: Donee[];
+  /** The token Signals counts in now: a Hand in another takes no Down. */
+  measure: Address;
 }
 
 /** Everything the screen reads of Signals for one Hand, the account in and the one the Down is on. */
 export async function readDownState(client: PublicClient, signals: Address, handId: bigint, account: Address | undefined, against: Address): Promise<DownReads> {
-  const [[againstRaiser, againstGiver], donees, downed, counted, raiserDownedBy] = await Promise.all([
+  const [[againstRaiser, againstGiver], donees, downed, measure, counted, raiserDownedBy] = await Promise.all([
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downs", args: [handId] }),
     readDonees(client, signals),
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downed", args: [against] }),
+    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "measure" }),
     account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "counted", args: [account] }) : Promise.resolve(0n),
     account ? client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiserDownedBy", args: [handId, account] }) : Promise.resolve(false),
   ]);
-  return { againstRaiser, againstGiver, raiserDownedBy, counted, downed, donees };
+  return { againstRaiser, againstGiver, raiserDownedBy, counted, downed, donees, measure };
 }

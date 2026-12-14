@@ -44,6 +44,7 @@ import {
 import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
+import { measureSymbol } from "../../shell/funds";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
@@ -606,12 +607,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} /> : null}
     </SectionedScreen>
   );
-}
-
-/** The symbol of the token Downs are measured in, as this build names it. */
-function measureSymbol(): string {
-  const measure = config.signals?.measure;
-  return (measure && config.tokens.find((entry) => isAddressEqual(entry.address, measure))?.symbol) || "USDC";
 }
 
 /**

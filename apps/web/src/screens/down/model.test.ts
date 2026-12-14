@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { dataHashOf, describeHand, signalsListOf } from "@ahand/sdk";
 
-import { countAfter } from "./model";
+import { baresTitle, countAfter } from "./model";
+
+describe("whether recording the thank puts the bare hash of the title on the chain", () => {
+  test("only an unlisted hand's list does: a public one hides nothing, and a hidden one's names no title", () => {
+    const bares = (mode: "public" | "unlisted" | "hidden") => {
+      const { dataHash, publicPart, linkPart } = describeHand({ mode, title: "Who can lend a ladder?", content: "For one afternoon." });
+      const root = [...(publicPart?.statements ?? []), ...(linkPart?.statements ?? [])].find((list) => dataHashOf(list) === dataHash);
+      return baresTitle(signalsListOf(root!));
+    };
+    expect([bares("public"), bares("unlisted"), bares("hidden")]).toEqual([false, true, false]);
+  });
+});
 
 describe("what a 👎 leaves", () => {
   test("under a dollar it is counted and their 👎 does not grow; the next one shows at a whole dollar", () => {
