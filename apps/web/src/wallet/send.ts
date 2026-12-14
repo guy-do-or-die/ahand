@@ -632,9 +632,12 @@ async function followBatch(
   while (!hash) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     const status = intent.id ? await wallet.getCallsStatus({ id: intent.id }).catch(() => undefined) : undefined;
-    const receipts = status?.receipts ?? [];
-    if (receipts.length > 0) hash = receipts[receipts.length - 1]!.transactionHash;
-    else if (status?.status === "failure") return { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
+    const last = status?.receipts?.at(-1)?.transactionHash;
+    if (status?.status === "failure") {
+      // A smart account's calls can fail inside a transaction that itself goes through: its receipt says nothing of them.
+      return last ? { ok: false, reason: "reverted", step: 0, sent: [last], hash: last } : { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
+    }
+    if (last) hash = last;
     else await env.tick();
   }
   const withHash = { ...intent, hash };

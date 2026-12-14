@@ -21,7 +21,11 @@ import { foundry } from "viem/chains";
 
 export const BATCH_WALLET_NAME = "Batching test wallet";
 
-export type BatchReport = "pending" | "landed" | "failed";
+/**
+ * "undone": a smart account's batch whose calls all failed inside a transaction that went through.
+ * What is sent then is one empty transaction, and the batch is reported failed with its receipt.
+ */
+export type BatchReport = "pending" | "landed" | "failed" | "undone";
 
 export interface BatchWallet {
   address: Address;
@@ -98,7 +102,8 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
         const [{ calls, atomicRequired }] = params as [{ calls: { to: Address; data?: Hex; value?: Hex }[]; atomicRequired?: boolean }];
         if (!atomicRequired) throw new Error("the app must ask for a batch that runs whole");
         const hashes: Hex[] = [];
-        for (const call of calls) {
+        if (reporting === "undone") hashes.push(await signer.sendTransaction({ to: account.address, value: 0n }));
+        else for (const call of calls) {
           hashes.push(await signer.sendTransaction({ to: call.to, ...(call.data ? { data: call.data } : {}), value: call.value ? BigInt(call.value) : 0n, gas: 3_000_000n }));
         }
         const id = numberToHex(BigInt(sent.size + 1), { size: 32 });
@@ -116,7 +121,7 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
         if (receipts.some((receipt) => !receipt)) return { ...base, status: 100 };
         return {
           ...base,
-          status: receipts.every((receipt) => receipt!.status === "success") ? 200 : 500,
+          status: reporting !== "undone" && receipts.every((receipt) => receipt!.status === "success") ? 200 : 500,
           receipts: receipts.map((receipt) => ({
             logs: [],
             status: receipt!.status === "success" ? "0x1" : "0x0",

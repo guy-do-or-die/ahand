@@ -13,6 +13,7 @@ import { expect, test } from "@playwright/test";
 
 import { account } from "../lib/accounts";
 import { DAY, MARGIN, USD, capOf, connectAs, craft, downloaded, icsSeconds, keepOnDevice, myRaise, parseIcs, shakeTimes, phone, printAddress, raise, shot } from "../lib/care-print/care";
+import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
 import { chainNow, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, seed, type StandInfo } from "../lib/stand";
 import { HOLD_PRESS_MS } from "../lib/ways";
@@ -96,6 +97,27 @@ test("an amount typed before the account changed and came back is gone from the 
   await expect(amount).toHaveValue("", { timeout: 20_000 });
   await expect(page.getByTestId("care-fund-swipe")).toHaveText(/^Add to the reward/);
   await expect(page.getByTestId("care-fund-swipe")).toBeDisabled();
+  await context.close();
+});
+
+test("a batch the wallet reports failed is told as failed, though its transaction went through: nothing is said to be added", async ({ browser }) => {
+  const made = raise("--mode", "unlisted", "--reward", "25");
+  const id = BigInt(made.handId);
+  const { context, page } = await phone(browser);
+  const wallet = await injectBatchWallet(context, stand.rpc, ASKER.privateKey);
+  wallet.report("undone");
+  await page.goto(`/care/${id}`);
+  await page.getByTestId("connect-wallet").first().click();
+  await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
+  await page.getByTestId("care-fund-input").locator("input").fill("10");
+  await expect(page.getByTestId("care-fund-swipe")).toBeEnabled({ timeout: 15_000 });
+  await page.getByTestId("care-fund-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect.poll(() => wallet.batches().length, { timeout: 20_000 }).toBe(1);
+
+  await expect(page.getByTestId("care-error").or(page.getByTestId("care-tx-rail-fund-done"))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("care-tx-rail-fund-done")).toHaveCount(0);
+  await expect(page.getByTestId("care-error")).toContainText("The network refused it. Only the cost of trying was spent.");
+  expect((await hands(chain, stand.core, id)).reward).toBe(25n * USD);
   await context.close();
 });
 

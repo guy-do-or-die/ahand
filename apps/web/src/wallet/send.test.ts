@@ -84,10 +84,11 @@ interface Double {
 
 /**
  * A wallet for tests: the account of `key`, signing with viem. `atomic` makes it report EIP-5792
- * atomic support and run `wallet_sendCalls` with all calls in one block. `beforeSend` runs inside
+ * atomic support and run `wallet_sendCalls` with all calls in one block; with `undone` the calls fail
+ * inside a transaction that goes through, as a smart account's can. `beforeSend` runs inside
  * `eth_sendTransaction` before it is signed (to change the chain under a simulated call).
  */
-function walletDouble(key: Hex, opts: { atomic?: boolean; beforeSend?: () => Promise<void>; holdMining?: boolean } = {}): Double {
+function walletDouble(key: Hex, opts: { atomic?: boolean; undone?: boolean; beforeSend?: () => Promise<void>; holdMining?: boolean } = {}): Double {
   const account = privateKeyToAccount(key);
   const signer = createWalletClient({ account, chain: foundry, transport: http(chain.rpc) });
   const asked: string[] = [];
@@ -119,7 +120,8 @@ function walletDouble(key: Hex, opts: { atomic?: boolean; beforeSend?: () => Pro
         await rpc("evm_setAutomine", [false]);
         const hashes: Hex[] = [];
         try {
-          for (const call of calls) hashes.push(await signer.sendTransaction({ to: call.to, data: call.data, gas: 3_000_000n }));
+          if (opts.undone) hashes.push(await signer.sendTransaction({ to: account.address, gas: 100_000n }));
+          else for (const call of calls) hashes.push(await signer.sendTransaction({ to: call.to, data: call.data, gas: 3_000_000n }));
           await mine();
         } finally {
           await rpc("evm_setAutomine", [true]);
@@ -136,7 +138,7 @@ function walletDouble(key: Hex, opts: { atomic?: boolean; beforeSend?: () => Pro
           id: list[0],
           chainId: numberToHex(foundry.id),
           atomic: true,
-          status: receipts.every((r) => r.status === "success") ? 200 : 500,
+          status: !opts.undone && receipts.every((r) => r.status === "success") ? 200 : 500,
           receipts: receipts.map((r) => ({
             logs: [],
             status: r.status === "success" ? "0x1" : "0x0",
@@ -360,6 +362,15 @@ describe("the batch path (atomic support)", () => {
     expect(intents[1]!.hash).toBeUndefined();
     expect(intents[2]).toMatchObject({ kind: "batch", id: (intents[1] as { id: string }).id, hash: result.receipt.transactionHash });
     expect(handIdOf(result)).toBeGreaterThan(0n);
+  });
+
+  test("a batch the wallet reports failed did not land, though the transaction that carried it went through", async () => {
+    const { terms } = await raiseTerms({ reward: 5n * USD });
+    const double = walletDouble(raiserKey, { atomic: true, undone: true });
+    const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)]);
+    expect(result).toMatchObject({ ok: false, reason: "reverted", step: 0 });
+    if (result.ok || result.reason !== "reverted") return;
+    expect((await client.getTransactionReceipt({ hash: result.hash })).status).toBe("success");
   });
 });
 

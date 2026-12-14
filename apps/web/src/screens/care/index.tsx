@@ -186,10 +186,14 @@ function landedAll(result: SendResult): result is Extract<SendResult, { ok: true
   return result.ok && result.step === result.of - 1;
 }
 
-/** The reward after a fund, from the receipt's own `Funded` log. */
-function rewardAfter(receipt: TransactionReceipt): bigint | undefined {
-  return parseEventLogs({ abi: CORE_ABI, logs: receipt.logs, eventName: "Funded" })[0]?.args.reward;
+/** What Core's own record of this Hand says the send did: the reward after a fund, the end after an extension. */
+function recorded(receipt: TransactionReceipt, handId: bigint): { reward?: bigint; expiry?: number } {
+  const logs = parseEventLogs({ abi: CORE_ABI, logs: receipt.logs, eventName: ["Funded", "Extended"] }).filter((log) => isAddressEqual(log.address, CORE) && log.args.handId === handId);
+  return logs.reduce((said, log) => ({ ...said, ...(log.eventName === "Funded" ? { reward: log.args.reward } : { expiry: Number(log.args.expiry) }) }), {});
 }
+
+/** A transaction that went through with no record of the action in it: nothing was done. */
+const notDone = () => ({ what: t("common.send.reverted"), code: "REVERTED" });
 
 function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: number; raiser: Address | undefined; handId: bigint }) {
   const lang = useLang();
@@ -204,7 +208,9 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
 
   const settled = (result: SendResult) => {
     if (landedAll(result)) {
-      setDone(rewardAfter(result.receipt) ?? view.reward);
+      const { reward } = recorded(result.receipt, handId);
+      if (reward === undefined) return setProblem(notDone());
+      setDone(reward);
       setRound((n) => n + 1);
     } else {
       const sentence = sentenceOf(result);
@@ -316,8 +322,9 @@ function Extend({ view, now, cap, raiser, handId }: { view: CoreHand; now: Now |
   const [landed, setLanded] = useState<number>();
   const settled = (result: SendResult) => {
     if (landedAll(result)) {
-      const expiry = parseEventLogs({ abi: CORE_ABI, logs: result.receipt.logs, eventName: "Extended" })[0]?.args.expiry;
-      setLanded(expiry !== undefined ? Number(expiry) : view.expiry);
+      const { expiry } = recorded(result.receipt, handId);
+      if (expiry === undefined) return setProblem(notDone());
+      setLanded(expiry);
       setChosen(undefined);
     } else {
       const sentence = sentenceOf(result);
