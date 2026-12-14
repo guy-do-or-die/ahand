@@ -16,7 +16,7 @@ import { fundName, FundPick, measureSymbol, useFund } from "../../shell/funds";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, ownWindow, useKeptSend, useWallet } from "../../wallet";
 import { useMyAnswers, useReplies } from "../give/deliver";
-import { useHeld, useSignedReplyState } from "../give/signed-reply";
+import { leavesDown, useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
@@ -74,7 +74,8 @@ function GiverDown({ entryKey }: { entryKey: string }) {
   const held = useHeld(entry?.chatKey ? publicKeyOf(entry.chatKey).toLowerCase() : undefined);
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
-  const { good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash }, "down");
+  const decimals = useDecimals(coreHand?.token, hand?.chainId);
+  const { state: checked, good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, decimals, dataHash: coreHand?.dataHash }, "down");
   const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
   const [described, setDescribed] = useState<ReturnType<typeof readDescription>>();
   useEffect(() => {
@@ -91,7 +92,7 @@ function GiverDown({ entryKey }: { entryKey: string }) {
   }, [entry?.envelope.giveLink, coreHand?.dataHash]);
 
   const prepared = useMemo<Prepared | undefined>(() => {
-    if (!hand || handId === undefined || !coreHand || !held || !signals) return undefined;
+    if (!hand || handId === undefined || !coreHand || !held || !signals || checked === "checking") return undefined;
     const signedReply = good?.signedReply;
     const reward = signedReply ? BigInt(signedReply.reward) : 0n;
     return {
@@ -102,9 +103,10 @@ function GiverDown({ entryKey }: { entryKey: string }) {
       speaker: held.giver,
       base: reward,
       callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (signedReply?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
-      ...(signedReply && list ? {} : { none: t("down.none.signedReply") }),
+      // Where the whole reward leaves no Down, no reply does: that is the reason, not a reply that is missing.
+      ...(signedReply && list ? {} : { none: t(decimals !== undefined && !leavesDown(coreHand.reward, decimals) ? "down.none.nothing" : "down.none.signedReply") }),
     };
-  }, [hand, handId, coreHand, held, signals, good, list]);
+  }, [hand, handId, coreHand, held, signals, checked, good, decimals, list]);
 
   if (!entry) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
   return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={described} />;

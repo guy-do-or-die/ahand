@@ -1,4 +1,4 @@
-import { CORE_ABI, checkReply, normalizeText, signReply, type ReplyFields } from "@ahand/sdk";
+import { CORE_ABI, checkReply, normalizeText, replyDownPrice, signReply, type ReplyFields } from "@ahand/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 
@@ -30,8 +30,8 @@ export function answerWords(hook: string, gist: string): string {
   return h && g ? `${h}\n\n${g}` : h || g;
 }
 
-/** Whether a Down for this reward takes anything: it takes 1 %, rounded down, and Signals refuses one that comes to nothing. */
-export const leavesDown = (reward: bigint): boolean => reward / 100n > 0n;
+/** Whether a Down for this reward of a token of `decimals` takes anything: it takes 1 %, and Signals refuses one that weighs less than a millionth of a whole token. */
+export const leavesDown = (reward: bigint, decimals: number): boolean => replyDownPrice(reward, decimals) !== undefined;
 
 /** Whether a Hand has a Down at all, and if not, the first reason. */
 export type DownChance = "yes" | "network" | "inbox" | "key" | "token" | "reward" | "history";
@@ -40,16 +40,18 @@ export type DownChance = "yes" | "network" | "inbox" | "key" | "token" | "reward
  * What a giver is told before writing. `reply` is the address the Hand's description names under
  * `reply.a1` (none on a Hand raised before reply keys). `history` is the raiser's own record in
  * Signals: false when it has none. It and the Hand's `reward` are undefined while unknown (not read
- * yet, or not readable), and then neither is a reason.
+ * yet, or not readable), and then neither is a reason. What a Down on a reward weighs goes by the
+ * token's `decimals`: with them unknown and no other reason, undefined, and nothing is said.
  */
-export function downChanceOf(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; token: Address; reward: bigint | undefined; history: boolean | undefined }): DownChance {
+export function downChanceOf(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; token: Address; reward: bigint | undefined; decimals: number | undefined; history: boolean | undefined }): DownChance | undefined {
   if (!input.signals) return "network";
   if (!input.inbox) return "inbox";
   if (!input.reply) return "key";
   if (!isAddressEqual(input.token, input.signals.measure)) return "token";
-  if (input.reward !== undefined && !leavesDown(input.reward)) return "reward";
+  const leaves = input.reward === undefined ? true : input.decimals === undefined ? undefined : leavesDown(input.reward, input.decimals);
+  if (leaves === false) return "reward";
   if (input.history === false) return "history";
-  return "yes";
+  return leaves ? "yes" : undefined;
 }
 
 /** Where the signed replies stand for the giver: what decides whether the gist is offered. */
@@ -65,6 +67,8 @@ export interface SignedReplyPlace {
   reply: Address;
   /** The Hand's reward in Core now. */
   reward: bigint;
+  /** The decimals of the Hand's token, which what a Down weighs goes by; while unknown no reply holds for one. The gist does not ask them. */
+  decimals: number | undefined;
   /** The Hand's dataHash in Core. */
   dataHash: Hex;
 }
@@ -91,7 +95,7 @@ export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at
   } catch {
     return false;
   }
-  if (use === "gist" ? named !== at.reward : !leavesDown(named) || named > at.reward) return false;
+  if (use === "gist" ? named !== at.reward : at.decimals === undefined || !leavesDown(named, at.decimals) || named > at.reward) return false;
   const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, giver: at.giver, reward: named, dataHash: at.dataHash };
   return checkReply(at.reply, fields, signedReply.sig);
 }
@@ -242,21 +246,21 @@ export function bestReply(holding: readonly HeardLine[]): HeardLine | undefined 
 
 /**
  * Where the raiser's signed replies stand for `use`: "waiting" with no reply; "checking" until the
- * checks and the reward have answered; "good" once any signed reply holds (`good` is the one to
+ * checks and the reward have answered, and for a Down the token's decimals; "good" once any signed reply holds (`good` is the one to
  * use, `bestReply`); else "missing" when no reply carried one and "wrong" when one did and none held.
  */
 export function useSignedReplyState(
   replies: readonly HeardLine[],
-  at: { signals: Address | undefined; chainId: number; handId: bigint; giver: Address | undefined; reply: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined },
+  at: { signals: Address | undefined; chainId: number; handId: bigint; giver: Address | undefined; reply: Address | undefined; reward: bigint | undefined; decimals: number | undefined; dataHash: Hex | undefined },
   use: SignedReplyUse,
 ): { state: SignedReplyState; good: HeardLine | undefined } {
   const carried = [...replies].filter((line) => line.signedReply).sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
-  const key = `${use}:${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.giver ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
+  const key = `${use}:${carried.map((line) => line.id).join(",")}:${at.reward ?? ""}:${at.decimals ?? ""}:${at.giver ?? ""}:${at.reply ?? ""}:${at.dataHash ?? ""}`;
   const [checked, setChecked] = useState<{ key: string; holds: string[] }>();
   useEffect(() => {
-    if (carried.length === 0 || !at.signals || !at.giver || !at.reply || at.reward === undefined || !at.dataHash) return;
+    if (carried.length === 0 || !at.signals || !at.giver || !at.reply || at.reward === undefined || !at.dataHash || (use === "down" && at.decimals === undefined)) return;
     let live = true;
-    const place: SignedReplyPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, giver: at.giver, reply: at.reply, reward: at.reward, dataHash: at.dataHash };
+    const place: SignedReplyPlace = { signals: at.signals, chainId: at.chainId, handId: at.handId, giver: at.giver, reply: at.reply, reward: at.reward, decimals: at.decimals, dataHash: at.dataHash };
     void Promise.all(carried.map(async (line) => ((await signedReplyHolds(line.signedReply, place, use)) ? line.id : undefined))).then((ids) => {
       if (live) setChecked({ key, holds: ids.filter((id): id is string => id !== undefined) });
     });

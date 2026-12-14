@@ -42,9 +42,9 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   const coreHand = read.data?.coreHand;
   const state = read.data?.state;
   const signals = config.signals;
-  const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash }, "down");
-  const thanked = useOwnThanked(state, hand, held?.giveLink);
   const decimals = useDecimals(coreHand?.token, hand.chainId);
+  const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, decimals, dataHash: coreHand?.dataHash }, "down");
+  const thanked = useOwnThanked(state, hand, held?.giveLink);
   if (!signals || !coreHand || !now || signedReply !== "good" || thanked !== null || !takesDown(coreHand, decimals)) return undefined;
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
 }

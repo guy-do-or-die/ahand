@@ -7,6 +7,7 @@ import { deviceClock } from "../../store/db";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
+import { useDecimals } from "../hand/useHeld";
 import { conversation, msOf, type HeardLine } from "./conversation";
 import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
@@ -94,9 +95,10 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const read = useHand(hand.core as Hex, handId, hand.chainId);
   const reward = read.data?.coreHand.reward;
   const dataHash = read.data?.coreHand.dataHash;
+  const decimals = useDecimals(read.data?.coreHand.token, hand.chainId);
   const signals = config.signals;
   const waits = Boolean(held.gist) && held.sent === undefined;
-  const place = { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, dataHash };
+  const place = { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, decimals, dataHash };
   // Two questions: whether the gist may go, and whether a Down can be put. On a Hand whose reward
   // leaves no Down the first holds and the second does not, so what is said of a Down asks the second alone.
   const { state } = useSignedReplyState(replies, place, "gist");

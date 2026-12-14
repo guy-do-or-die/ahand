@@ -5,7 +5,7 @@ import { answerData, checkReply, isAnswerOf, replyAddressOf } from "@ahand/sdk";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { all, configureDb } from "../../store/db";
-import { answerWords, bestReply, keepHeld, downChanceOf, signedReplyFileOf, signedReplyFor, signedReplyHolds, type SignedReplyPlace } from "./signed-reply";
+import { answerWords, bestReply, keepHeld, downChanceOf, leavesDown, signedReplyFileOf, signedReplyFor, signedReplyHolds, type SignedReplyPlace } from "./signed-reply";
 
 const measure: Address = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
 const signals = { address: "0x5160000000000000000000000000000000000001" as Address, measure };
@@ -15,8 +15,9 @@ const inbox = keccak256(stringToBytes("an inbox key"));
 const giver: Address = "0x00000000000000000000000000000000000b0b01";
 const dataHash = keccak256(stringToBytes("the Hand's dataHash"));
 const at = { chainId: 84532, handId: 7n, giver, reward: 25_000_000n, dataHash };
+const decimals = 6;
 const signing = { signals, token: measure, settled: true, ...at };
-const place: SignedReplyPlace = { signals: signals.address, reply, ...at };
+const place: SignedReplyPlace = { signals: signals.address, reply, decimals, ...at };
 
 describe("the order hook, reply, gist", () => {
   test("the Give commits to the hook and the gist together, so the salt proves the gist came first", () => {
@@ -30,7 +31,7 @@ describe("the order hook, reply, gist", () => {
   });
 
   test("a giver is told first whether the hand has a Down, and why not", () => {
-    const hand = { signals, inbox, reply, token: measure, reward: 100n };
+    const hand = { signals, inbox, reply, token: measure, reward: 100n, decimals };
     expect(downChanceOf({ ...hand, history: true })).toBe("yes");
     expect(downChanceOf({ ...hand, history: undefined })).toBe("yes");
     expect(downChanceOf({ ...hand, signals: undefined, history: true })).toBe("network");
@@ -40,6 +41,29 @@ describe("the order hook, reply, gist", () => {
     expect(downChanceOf({ ...hand, reward: 99n, history: true })).toBe("reward");
     expect(downChanceOf({ ...hand, reward: undefined, history: true })).toBe("yes");
     expect(downChanceOf({ ...hand, history: false })).toBe("history");
+  });
+
+  test("in a measure of eighteen decimals a reward leaves a 👎 from a ten-thousandth of a token, as Signals weighs it", async () => {
+    const hand = { signals, inbox, reply, token: measure, decimals: 18, history: true };
+    // 1 % of it is a millionth of a token; of one unit less, nothing that weighs.
+    const least = 10n ** 14n;
+    for (const [reward, leaves] of [[200n, false], [least - 1n, false], [least, true]] as const) {
+      expect(leavesDown(reward, 18)).toBe(leaves);
+      expect(downChanceOf({ ...hand, reward })).toBe(leaves ? "yes" : "reward");
+      const signedReply = (await signedReplyFor(replySecret, { ...signing, reward }))!;
+      expect(await signedReplyHolds(signedReply, { ...place, reward, decimals: 18 }, "down")).toBe(leaves);
+      expect(await signedReplyHolds(signedReply, { ...place, reward, decimals: 18 }, "gist")).toBe(true);
+    }
+  });
+
+  test("before the token's decimals are known no 👎 is promised and none is denied, and the gist does not wait for them", async () => {
+    const hand = { signals, inbox, reply, token: measure, reward: 25_000_000n, decimals: undefined };
+    expect(downChanceOf({ ...hand, history: true })).toBeUndefined();
+    expect(downChanceOf({ ...hand, history: false })).toBe("history");
+    expect(downChanceOf({ ...hand, reply: undefined, history: true })).toBe("key");
+    const signedReply = (await signedReplyFor(replySecret, signing))!;
+    expect(await signedReplyHolds(signedReply, { ...place, decimals: undefined }, "down")).toBe(false);
+    expect(await signedReplyHolds(signedReply, { ...place, decimals: undefined }, "gist")).toBe(true);
   });
 
   test("the raiser's signed reply is what Signals checks, and the giver checks it against Core now", async () => {

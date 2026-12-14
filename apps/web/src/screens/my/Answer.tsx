@@ -58,7 +58,7 @@ export function AnswerCard(props: {
   // Who signed the Give: Core's answer names it; until then (a kept answer asked again) the link does.
   const judgedSigner = judged?.verdict === "answer" ? judged.opened.signedGive?.give.signer : undefined;
   const giver = useSigner(read.record.giveLink, judgedSigner);
-  const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
+  const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, decimals, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   if ((!judged || judged.verdict === "offline") && read.record.accepted) {
     // Core said yes to this Give on an earlier visit and is being asked again. The conversation
@@ -215,8 +215,8 @@ function Thread({
   sealed: boolean;
   /** The lock is opening by itself (parts.tsx `useOpensItself`). */
   opening: boolean;
-  /** What a signed reply names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet. */
-  signedReplyAt: { giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
+  /** What a signed reply names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet; the token's decimals say whether it leaves a Down. */
+  signedReplyAt: { giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; decimals: number | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -246,7 +246,7 @@ function Thread({
   // before the first such reply on this device, and only while nothing has been replied to this
   // giver: once it goes, the line goes.
   const signals = config.signals;
-  const signedReplies = Boolean(signals && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, signals.measure) && signedReplyAt.reward !== undefined && leavesDown(signedReplyAt.reward));
+  const signedReplies = Boolean(signals && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, signals.measure) && signedReplyAt.reward !== undefined && signedReplyAt.decimals !== undefined && leavesDown(signedReplyAt.reward, signedReplyAt.decimals));
   const said = useSignedReplySaid();
   const [replied, setReplied] = useState(false);
   const send = () => {
