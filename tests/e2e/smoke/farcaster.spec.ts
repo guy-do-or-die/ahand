@@ -82,6 +82,37 @@ for (const [lang, theme] of [["ru", "light"], ["en", "dark"]] as const) {
   });
 }
 
+test("where the phone enlarges text, the buttons that don't fit 320 px go to the next line, and nothing passes the screen's edge", async ({ browser }) => {
+  const page = await phone(browser, "ru", "light", true);
+  const row = await raised(page, "public");
+  // As a webview does it: the words grow, the buttons' own sizes stay.
+  for (const larger of [1.15, 1.3, 2]) {
+    const lines = await row.locator("button").evaluateAll((buttons, larger) => {
+      for (const button of buttons) {
+        button.style.fontSize = "";
+        button.style.fontSize = `${parseFloat(getComputedStyle(button).fontSize) * larger}px`;
+      }
+      return new Set(buttons.slice(1).map((button) => button.getBoundingClientRect().top)).size;
+    }, larger);
+    const edges = await row.locator("button").evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        const [box, text] = [button.getBoundingClientRect(), words.getBoundingClientRect()];
+        return { spare: Math.min(text.left - box.left, box.right - text.right), right: box.right, height: box.height };
+      }),
+    );
+    for (const button of edges) {
+      expect(button.spare).toBeGreaterThanOrEqual(4);
+      expect(button.right).toBeLessThanOrEqual(edges[0]!.right + 1);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(lines).toBeGreaterThan(1);
+  }
+  await page.context().close();
+});
+
 test("Message copies the link, opens the client's messages and says to paste it there, Post casts it, More… shares it; on the Hand's own page the same buttons stand", async ({ browser }) => {
   const page = await phone(browser, "en", "light", true);
   const row = await raised(page, "unlisted");

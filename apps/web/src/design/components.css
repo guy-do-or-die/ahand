@@ -1073,9 +1073,11 @@
   background: var(--amber-press);
 }
 /* A link's other ways (ui/CopyRow.tsx): one row, equal parts. Where a part is too narrow for a
-   word, that button takes what its word needs and the others share the rest. */
+   word, that button takes what its word needs and the others share the rest. Where a phone's
+   enlarged text leaves no room for them all, the last go to the next line. */
 .ah-copyrow__ways {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .ah-copyrow__ways > .ah-quiet {
