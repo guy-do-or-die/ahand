@@ -69,7 +69,7 @@ Without it the function answers the webhook and 503 to everything else. Change i
 With `"count": true` in the configuration the page names its commit (`<meta name="ahand-build">`) and sends its numbers ([counts](count.md)), and the build bundles `apps/count` (`src/function-entry.ts`) into `apps/web/count/handler.mjs` and writes `count.json` beside it: that commit and the names of the build's scripts. `apps/web/api/count.mjs` re-exports it. To turn it on:
 
 1. Make a Redis database at Upstash (the free plan is enough), in the region the functions run in.
-2. Add a rate limit by IP address over `/api/count` in the project's firewall. The Hobby plan takes one such rule a project, so one rule holds both servers: the path starts with `/api/notify` or with `/api/count`, a hundred requests a minute.
+2. Add a rate limit by IP address over `/api/count` in the project's firewall, a rule of its own, a hundred requests a minute. The Hobby plan takes one such rule a project. Leave it to `/api/notify` then, never over both: counts would use up what notifications from the same Wi-Fi need. Without its own rule one address can fill a day's counts as fast as it sends them. The store's month is safe either way, for the server itself stops at 5 000 events a day ([why](count.md#the-store)).
 3. Put the database's two values into the project's environment, for Production alone: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, the token that may write.
 4. Deploy again: a function reads its environment as it is built. Then `bun run count` with the read-only token prints what came.
 
