@@ -45,6 +45,8 @@ export interface KeepDeps {
   now: () => number;
   /** The device asks sites to use less data. */
   savingData: () => boolean;
+  /** The person asked this browser not to keep the site, maybe since this keep began. */
+  stopped: () => boolean;
   /** The packs of the build this worker came with (`packsName`). */
   packs: string;
   /** What the site sends with its files. */
@@ -53,7 +55,7 @@ export interface KeepDeps {
   gone: { until: number };
 }
 
-export type KeepOutcome = "kept" | "already" | "later" | "saving-data" | "no-record" | "mismatch" | "failed";
+export type KeepOutcome = "kept" | "already" | "later" | "stopped" | "saving-data" | "no-record" | "mismatch" | "failed";
 
 /** How long a request waits for the server before the store answers. */
 export const LIMIT_MS = 6_000;
@@ -238,6 +240,7 @@ async function fetchAlone(deps: KeepDeps, set: Cache, known: ReadonlyMap<string,
 
 /** Stores the build the server serves now, each file checked against /build.json. */
 export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
+  if (deps.stopped()) return "stopped";
   if (deps.savingData()) return "saving-data";
   try {
     const before = await keptSets(deps.caches);
@@ -268,6 +271,11 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
     const note = await deps.caches.open(TRIES);
     await note.put(TRIES_PATH, new Response(JSON.stringify({ packs: deps.packs, count: (last?.count ?? 0) + 1, at: deps.now() } satisfies Tries)));
     const set = await deps.caches.open(name);
+    // The page that stops keeping removes the sets it finds. One opened since is removed here.
+    if (deps.stopped()) {
+      await forgetAll(deps.caches);
+      return "stopped";
+    }
 
     // What this set or an earlier one holds already, unfinished ones too.
     const missing = new Set<string>();

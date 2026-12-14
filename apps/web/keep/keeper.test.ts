@@ -68,6 +68,7 @@ function deps(caches: CacheStorage, fetch: KeepDeps["fetch"], more: Partial<Keep
     digest: async (bytes) => createHash("sha256").update(new Uint8Array(bytes)).digest().buffer as ArrayBuffer,
     now: () => clock++,
     savingData: () => false,
+    stopped: () => false,
     packs: "",
     headers: SITE,
     gone: { until: 0 },
@@ -352,6 +353,19 @@ describe("keeping a build", () => {
     expect(await keepBuild(deps(caches, async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } })))).toBe("no-record");
     one.down();
     expect(await keepBuild(deps(caches, one.serve))).toBe("failed");
+    expect(sets.size).toBe(0);
+  });
+
+  test("a person who stops keeping while the record is read is kept nothing", async () => {
+    const { sets, caches } = store();
+    const one = site(BUILD_1, H1);
+    let stopped = false;
+    const serve: KeepDeps["fetch"] = async (input) => {
+      stopped = true;
+      return one.serve(input);
+    };
+    expect(await keepBuild(deps(caches, serve, { stopped: () => stopped }))).toBe("stopped");
+    expect(one.asked).toEqual(["/build.json"]);
     expect(sets.size).toBe(0);
   });
 

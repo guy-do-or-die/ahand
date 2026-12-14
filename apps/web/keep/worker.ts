@@ -46,22 +46,23 @@ const scope = self as unknown as WorkerScope;
 const SETTLE_MS = 3_000;
 
 if (__AHAND_KEEP__) {
+  let stopped = false;
   const deps: KeepDeps = {
     caches: scope.caches,
     fetch: (input, init) => scope.fetch(input, init),
     digest: (bytes) => scope.crypto.subtle.digest("SHA-256", bytes),
     now: () => Date.now(),
     savingData: () => scope.navigator.connection?.saveData === true,
+    stopped: () => stopped,
     packs: __AHAND_PACKS__,
     headers: __AHAND_HEADERS__,
     gone: { until: 0 },
   };
   let keeping: Promise<unknown> | undefined;
-  let stopped = false;
   /** One keep at a time: a page opened meanwhile waits for the same one. */
   const keepSoon = (): Promise<unknown> =>
     (keeping ??= new Promise((done) => setTimeout(done, SETTLE_MS))
-      .then(() => (stopped ? undefined : keepBuild(deps)))
+      .then(() => keepBuild(deps))
       .finally(() => (keeping = undefined)));
 
   scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));
