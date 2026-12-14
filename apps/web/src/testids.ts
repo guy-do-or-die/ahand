@@ -37,6 +37,11 @@ export const TID = {
     notFoundHome: "shell-not-found-home",
     crash: "shell-crash",
     crashRetry: "shell-crash-retry",
+    crashDetails: "shell-crash-details", // opens the text a person may send of the crash
+    crashWords: "shell-crash-words",
+    crashText: "shell-crash-text", // that text, word for word as it leaves
+    crashSend: "shell-crash-send",
+    crashSaid: "shell-crash-said", // data-value: sent | failed
     offline: "shell-offline", // a screen whose code could not load; data-value: common.time.offline, or common.updated when the site serves another build
     offlineRetry: "shell-offline-retry",
     explorer: "shell-explorer", // a link to the chain's explorer; data-value: the tx hash or address it opens
@@ -52,6 +57,7 @@ export const TID = {
     personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames | address
     personLogIn: "shell-person-log-in",
     personLogOut: "shell-person-log-out",
+    personCounts: "shell-person-counts", // what leaves this device for the site's counts, in a build that counts
     personPasskey: "shell-person-passkey", // an account whose wallet Privy keeps; data-value: its passkeys
     personPasskeyAdd: "shell-person-passkey-add",
     personBalance: "shell-person-balance", // data-value: the token's balance in its smallest units

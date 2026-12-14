@@ -3,6 +3,7 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
 import { config, TESTNET } from "../config";
+import { counting } from "../count";
 import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { NAME_SOURCE, type NameSource } from "../names";
@@ -206,8 +207,9 @@ function Hands({ address }: { address: Address | undefined }) {
 }
 
 /**
- * This device's settings: the same three the page's edges carry, here with their names, and
- * nothing else (what the settings are and why stands at the page's foot). The theme
+ * This device's settings: the same three the page's edges carry, here with their names, and in a
+ * build that counts (count.ts) one line on what leaves this device for it; nothing
+ * else (what the settings are and why stands at the page's foot). The theme
  * and the lens are the footer's own glyphs (one glyph for one thing, wherever it is), so a person
  * who knows them there knows them here; the language is a choice of words.
  */
@@ -233,6 +235,11 @@ function Settings() {
         <span>{t("common.person.settings.lens")}</span>
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
+      {counting() ? (
+        <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
+          {t("common.person.counts")}
+        </p>
+      ) : null}
     </Section>
   );
 }

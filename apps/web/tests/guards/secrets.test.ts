@@ -29,7 +29,7 @@ import { code, filesUnder, hits } from "./files";
  *   path cannot name a screen, so its router writes the app's own address (a path and its public
  *   query, after `navigate` refused any fragment) into one parameter, `at`;
  * - /api/count is asked by count.ts alone, and what it posts is an event the closed lists passed
- *   (apps/count/src/shape.ts `readEvent`). The three modules
+ *   (apps/count/src/shape.ts `readEvent`) or the text a person read before they sent it. The three modules
  *   of the counts read no address but the site's origin, no store, no link and no error's message;
  * - in store/, the word "seed" appears only in db.ts, the one module that writes the locked copy;
  *   escrow.test.ts proves at run time that what it writes is ciphertext only.
@@ -138,9 +138,9 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(scan(/window\.open\s*\(|location\s*\.\s*assign\s*\(|location\s*=(?!=)/)).toEqual([]);
   });
 
-  test("only count.ts speaks to the count server, and it can say nothing but a checked event", () => {
+  test("only count.ts speaks to the count server, and it can say nothing but a checked event or a text shown first", () => {
     const asks = scan(/\/api\/count\b/);
-    expect(asks.map((line) => line.split(":")[0])).toEqual(["count.ts"]);
+    expect(asks.map((line) => line.split(":")[0])).toEqual(["count.ts", "count.ts"]);
     const count = code("count.ts");
     // An event's body is made in one place, from what `readEvent` gave back.
     expect(count.match(/JSON\.stringify\([^)]*\)/g)).toEqual(["JSON.stringify(event)"]);
@@ -150,6 +150,8 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
       expect(hits(file, code(file), /\.message\b|\.pathname\b|\.search\b|\bhistory\b|\bstore\/|\blink-|\brouter\b|\bwallet\b|crypto|Math\.random|Date\b/)).toEqual([]);
       expect(hits(file, code(file), /\blocation\b(?!\.origin)/)).toEqual([]);
     }
+    // Only the crash screen sends a text, and only from its second press.
+    expect(scan(/\bsendDetails\s*\(/, (f) => f === "count.ts").map((line) => line.split(":")[0])).toEqual(["shell/CrashDetails.tsx"]);
   });
 
   test("in the store, only db.ts handles a seed", () => {

@@ -1,5 +1,5 @@
-import { EVENTS, readEvent, type CountEvent, type EventName, type Screen } from "../../count/src/shape";
-import { classOf, placesOf } from "./count-crash";
+import { detailsText, EVENTS, readEvent, type CountEvent, type EventName, type Screen } from "../../count/src/shape";
+import { browserOf, classOf, ownWords, placesOf } from "./count-crash";
 import { watchSpeed } from "./count-speed";
 
 /**
@@ -144,9 +144,14 @@ export function countCrash(error: unknown): void {
   page?.crashed(error, placesOf(error, window.location.origin));
 }
 
+/** Whether numbers leave this page: its build counts, and the browser does not ask it not to. */
+export function counting(): boolean {
+  return BUILD !== undefined && !asksNotToTrack();
+}
+
 /** Called once, as the page starts: from here on an error nothing caught is counted, and the page's speed. */
 export function startCounting(): void {
-  if (!page || BUILD === undefined || asksNotToTrack()) return;
+  if (!page || !counting()) return;
   // An error with no place in this build is a browser extension's or another site's library: not the app's to count.
   const outside = (error: unknown) => {
     const places = placesOf(error, window.location.origin);
@@ -160,4 +165,19 @@ export function startCounting(): void {
     measured();
     page.leaving();
   });
+}
+
+/** The text of a crash a person may send by hand; undefined where this build counts nothing. */
+export function detailsOf(error: unknown, words: string): string | undefined {
+  if (BUILD === undefined) return undefined;
+  return detailsText({ error: classOf(error), places: placesOf(error, window.location.origin), build: BUILD, browser: browserOf(navigator.userAgent), words: ownWords(words) });
+}
+
+/** Sends that text, at the person's own press. True when the server kept it. */
+export async function sendDetails(text: string): Promise<boolean> {
+  try {
+    return (await fetch("/api/count/details", { method: "POST", headers: { "content-type": "text/plain" }, body: text, credentials: "omit" })).ok;
+  } catch {
+    return false;
+  }
 }
