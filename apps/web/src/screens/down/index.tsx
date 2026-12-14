@@ -20,7 +20,7 @@ import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
-import { baresTitle, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, type Role } from "./model";
+import { baresTitle, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, type Role } from "./model";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
 
@@ -169,19 +169,22 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint; downed: bigint; grew: boolean } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
 
   const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}:${prepared.against}` : undefined, () => readDownState(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account, prepared!.against), prepared?.chainId);
-  const decimals = useDecimals(coreHand?.token, prepared?.chainId) ?? 6;
+  const known = useDecimals(coreHand?.token, prepared?.chainId);
+  const decimals = known ?? 6;
   // Every digit: what is taken is 1 % of a reward, often less than a cent or between two.
   const sum = (value: bigint) => exactMoney(value, decimals, lang);
   const window = coreHand && now ? downWindow({ state: state as never, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp) : undefined;
   const r = reads.data;
-  const shape = prepared && coreHand && r ? (prepared.role === "raiser" ? onRaiserTakes(prepared.base, coreHand.reward, r.againstRaiser) : { price: onGiverTakes(prepared.base), takes: onGiverTakes(prepared.base), room: onGiverTakes(prepared.base) }) : undefined;
-  const takes = shape?.takes ?? 0n;
+  // Nothing is priced before the token's decimals are known: what a Down weighs goes by them.
+  const whole = prepared && known !== undefined ? onGiverTakes(prepared.base, known) : NOTHING;
+  const shape = prepared && coreHand && r && known !== undefined ? (prepared.role === "raiser" ? onRaiserTakes(prepared.base, coreHand.reward, r.againstRaiser, known) : { price: whole, takes: whole, room: whole }) : undefined;
+  // What is paid, in the token's smallest units, and what is counted, in millionths of a whole token.
+  const { amount: takes, weight } = shape?.takes ?? NOTHING;
   // Signals takes no Down on a Hand in another token than its own, nor one that weighs nothing.
-  const none = prepared?.none ?? (r && coreHand && !isAddressEqual(r.measure, coreHand.token) ? t("down.none.token", { symbol: measureSymbol() }) : shape?.price === 0n ? t("down.none.nothing") : undefined);
+  const none = prepared?.none ?? (r && coreHand && !isAddressEqual(r.measure, coreHand.token) ? t("down.none.token", { symbol: measureSymbol() }) : shape?.price.amount === 0n ? t("down.none.nothing") : undefined);
   const said = r ? (prepared?.role === "raiser" ? r.raiserDownedBy : r.againstGiver) : false;
-  // The counted sum is in millionths of a whole token; in a measure of six decimals, one unit for one.
-  const countedAfter = r ? r.counted - takes : 0n;
-  const canCount = r !== undefined && r.counted >= takes && takes > 0n;
+  const countedAfter = r ? countedAfterOf(r.counted, weight) : undefined;
+  const canCount = countedAfter !== undefined;
   const payNow = canCount ? pay : "money";
   const donees = (r?.donees ?? []).filter((one) => !prepared || (!isAddressEqual(one.account, prepared.against) && !isAddressEqual(one.account, prepared.speaker)));
   const listed = useFund(donees);
@@ -205,7 +208,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   // The contract's own refusal, found before the press: Core's name for it, Signals' or a token's.
   const refusedAhead = cost.status === "refused" ? cost.refusal.name : cost.status === "failed" ? cost.message : undefined;
   // What this 👎 leaves on them, said before it is put: a small one is counted and does not show yet.
-  const leaves = r && takes > 0n ? countAfter(r.downed, takes) : undefined;
+  const leaves = r && weight > 0n ? countAfter(r.downed, weight) : undefined;
   // A count is in millionths of a dollar, whatever the token's decimals.
   const counted = (value: bigint) => exactMoney(value, 6, lang);
   const asked = [
@@ -237,8 +240,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
       clientOf(prepared!.chainId).readContract({ ...at, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] }),
       clientOf(prepared!.chainId).readContract({ ...at, functionName: "downed", args: [prepared!.against] }),
     ]);
-    const weight = downs.at(-1)?.args.weight ?? 0n;
-    setOutcome(downs.length > 0 ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - weight) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
+    const put = downs.at(-1)?.args.weight ?? 0n;
+    setOutcome(downs.length > 0 ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
   };
 
   // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
@@ -294,8 +297,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
             </Compose>
           </label>
 
-          {shape && shape.room === 0n ? <p className="ah-note m-0">{t("down.noRoom")}</p> : null}
-          {shape && shape.room > 0n && shape.takes < shape.price ? <p className="ah-label m-0">{t("down.roomLeft", { amount: sum(shape.takes) })}</p> : null}
+          {shape && shape.room.amount === 0n ? <p className="ah-note m-0">{t("down.noRoom")}</p> : null}
+          {shape && shape.room.amount > 0n && shape.takes.amount < shape.price.amount ? <p className="ah-label m-0">{t("down.roomLeft", { amount: sum(takes) })}</p> : null}
 
           {canCount ? (
             <ChipRow
@@ -309,8 +312,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
               ]}
             />
           ) : null}
-          {payNow === "counted" && r ? (
-            <p className="ah-label m-0">{t("down.counted", { have: sum(r.counted), up: rootOf(r.counted).toString(), after: sum(countedAfter), upAfter: rootOf(countedAfter).toString() })}</p>
+          {payNow === "counted" && r && countedAfter !== undefined ? (
+            <p className="ah-label m-0">{t("down.counted", { have: counted(r.counted), up: rootOf(r.counted).toString(), after: counted(countedAfter), upAfter: rootOf(countedAfter).toString() })}</p>
           ) : takes === 0n && !sending ? null : donees.length > 0 ? (
             <>
               <FundPick

@@ -1,5 +1,5 @@
 import { aHandSignalsAbi } from "@ahand/abi";
-import { COUNT_UNIT, dataHashOf, nameOf, readDonees, rootOf, type Donee, type MatchedData, type Statement } from "@ahand/sdk";
+import { COUNT_UNIT, dataHashOf, giverDownPrice, measuredPrice, nameOf, raiserDownTakes, readDonees, replyDownPrice, roomOf, rootOf, type Donee, type DownPrice, type MatchedData, type Statement } from "@ahand/sdk";
 import { encodeFunctionData, getAbiItem, keccak256, stringToBytes, type Address, type Hex, type AbiEvent, type PublicClient } from "viem";
 
 import type { Probe } from "../../chain/finality";
@@ -9,28 +9,38 @@ import { probeOf } from "../../wallet/effects";
  * The Down's arithmetic and calls (AHandSignals `downRaiser`, `downGiver`), without React.
  * The price is 1 % of a base, rounded down: the reward a giver's signed reply names, or the Hand's
  * whole reward for an asker. A giver's Down takes no more than the room left on the Hand,
- * 1 % of its reward less what the Downs on its raiser took. What is taken is also the
- * weight, in millionths of a whole token: one unit for one in a measure of six decimals.
+ * 1 % of its reward less what the Downs on its raiser took. What is taken has two sizes, and the
+ * SDK works both out as Signals does (`DownPrice`): the amount, in the token's smallest units, is
+ * what is paid and allowed; the weight, in millionths of a whole token, is what is counted. They are
+ * one number only in a measure of six decimals.
  */
 export const SIGNALS_ABI = aHandSignalsAbi;
-const PERCENT = 100n;
+/** A Down that comes to nothing: Signals refuses it. */
+export const NOTHING: DownPrice = { amount: 0n, weight: 0n };
 /** The 👎 and 👍 ids of AHandSignals. */
 export const SIGNAL_UP = 5n;
 export const SIGNAL_DOWN = 6n;
 
 export type Role = "raiser" | "giver";
 
-/** What a giver's Down would take: its price, or the room left when that is less; zero when none is left. */
-export function onRaiserTakes(replyReward: bigint, handReward: bigint, takenAgainstRaiser: bigint): { price: bigint; takes: bigint; room: bigint } {
-  const price = replyReward / PERCENT;
-  const room = handReward / PERCENT - takenAgainstRaiser;
-  const left = room > 0n ? room : 0n;
-  return { price, takes: price < left ? price : left, room: left };
+/** What a giver's Down would take of a token of `decimals`: its price, or the room left when that is less; nothing when none is left. */
+export function onRaiserTakes(replyReward: bigint, handReward: bigint, takenAgainstRaiser: bigint, decimals: number): { price: DownPrice; takes: DownPrice; room: DownPrice } {
+  const room = roomOf(handReward, takenAgainstRaiser);
+  return {
+    price: replyDownPrice(replyReward, decimals) ?? NOTHING,
+    takes: raiserDownTakes(replyReward, room, decimals) ?? NOTHING,
+    room: measuredPrice(room, decimals) ?? NOTHING,
+  };
 }
 
 /** What an asker's Down takes: 1 % of the Hand's whole reward. */
-export function onGiverTakes(handReward: bigint): bigint {
-  return handReward / PERCENT;
+export function onGiverTakes(handReward: bigint, decimals: number): DownPrice {
+  return giverDownPrice(handReward, decimals) ?? NOTHING;
+}
+
+/** What an account's counted sum is after a Down of this weight paid out of it (both in millionths); undefined when the sum does not hold it or there is nothing to pay. */
+export function countedAfterOf(counted: bigint, weight: bigint): bigint | undefined {
+  return weight > 0n && counted >= weight ? counted - weight : undefined;
 }
 
 /** The count a Down leaves on whom it is put: their 👎 before and after, what is counted against them then, and the sum the next 👎 takes (sums in millionths). */
