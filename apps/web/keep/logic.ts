@@ -54,10 +54,15 @@ const FILE_PATH = /^(\.well-known\/)?[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][
 
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-/** A pack of a build's files (packs.ts): among the hash-named files, so it is cached for good, and named by its own sha256. */
-const PACK = /^assets\/kept-[0-9a-f]{64}\.txt$/;
+/**
+ * A pack of a build's files (packs.ts): among the hash-named files, so it is cached for good, and
+ * named by its own sha256. The `~` is for the workers of builds without packs: they fetch each file
+ * of a record by itself, some 250 requests, and refuse a whole record with this sign in a path. So a
+ * browser that has one leaves the keeping to this build's worker.
+ */
+const PACK = /^assets\/kept~[0-9a-f]{64}\.txt$/;
 export const isPack = (path: string): boolean => PACK.test(path);
-export const packPath = (sha256: string): string => `assets/kept-${sha256}.txt`;
+export const packPath = (sha256: string): string => `assets/kept~${sha256}.txt`;
 
 /** A build's packs in one line: what the worker is built with, and what a whole set's mark names. */
 export const packsName = (packs: readonly { path: string }[]): string => packs.map((pack) => pack.path).sort().join(" ");
@@ -79,7 +84,7 @@ export function readRecord(value: unknown): KeepRecord | undefined {
   for (const entry of record.files as unknown[]) {
     if (typeof entry !== "object" || entry === null) return undefined;
     const file = entry as Record<string, unknown>;
-    if (typeof file.path !== "string" || !FILE_PATH.test(file.path)) return undefined;
+    if (typeof file.path !== "string" || !(isPack(file.path) || FILE_PATH.test(file.path))) return undefined;
     if (typeof file.sha256 !== "string" || !HEX64.test(file.sha256) || !whole(file.bytes)) return undefined;
     if (isPack(file.path)) packs.push({ path: file.path, sha256: file.sha256, bytes: file.bytes });
     else if (isKept(file.path)) files.push({ path: file.path, sha256: file.sha256, bytes: file.bytes });

@@ -42,7 +42,7 @@ let site: string;
 /** Every path the front was asked for, in order. */
 const asked: string[] = [];
 /** A pack of the build's files (apps/web/keep/packs.ts). */
-const PACK = /^\/assets\/kept-[0-9a-f]{64}\.txt$/;
+const PACK = /^\/assets\/kept~[0-9a-f]{64}\.txt$/;
 
 function listen(handler: Parameters<typeof createServer>[1], at = 0): Promise<Server> {
   const server = createServer(handler);

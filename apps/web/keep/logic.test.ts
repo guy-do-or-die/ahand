@@ -58,6 +58,12 @@ test("a pack's index is read only when every file in it is the record's, at its 
   for (const text of ['[["index.html",8]]', '[["other.html",7]]', '[["index.html"]]', '["index.html"]', "{}", "[[", ""]) expect(readIndex(text, known), text).toBeUndefined();
 });
 
+test("a worker from before builds had packs refuses a record that names one, so it does not fetch the build file by file", () => {
+  const thatWorkersFile = /^(\.well-known\/)?[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/;
+  expect(thatWorkersFile.test("assets/app-1.js")).toBe(true);
+  expect(thatWorkersFile.test(packPath(A))).toBe(false);
+});
+
 test("a build's packs read the same in any order", () => {
   expect(packsName([{ path: packPath(B) }, { path: packPath(A) }])).toBe(packsName([{ path: packPath(A) }, { path: packPath(B) }]));
 });
