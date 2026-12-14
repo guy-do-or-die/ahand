@@ -740,8 +740,8 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await giver.getByTestId("down-text").fill("Replied to me, then let the hand run out.");
   await expect(giver.getByTestId("down-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
   // Where the money goes is said by the fund's name, and a whole dollar counted is a 👎 that shows.
-  await expect(giver.getByTestId("down-goes")).toContainText("Test fund");
-  await expect(giver.getByTestId("down-leaves")).toHaveText("Their 👎 will be 1. Anyone who opens their card sees it.");
+  await expect(giver.getByTestId("down-goes")).toHaveText("The money goes to the Test Guild fund. It doesn't come back.");
+  await expect(giver.getByTestId("down-leaves")).toHaveText("Their 👎 will be 1, and anyone can see it.");
   const shots = process.env.DOWN_SHOTS_DIR;
   if (shots) {
     await speak(giver, "ru");
