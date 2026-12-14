@@ -56,7 +56,7 @@ jobs:
         with:
           contracts: "false"
 
-      # What the look before left. When it is gone, the chain is counted again from Hand 1.
+      # What the look before left. When it is gone, the Hands are counted again from Hand 1.
       - uses: actions/cache/restore@v4
         with:
           path: .watch
@@ -96,12 +96,19 @@ jobs:
           key: watch-day-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: watch-day-
 
+      # The newest look's books, so that nothing old has to be counted again: nodes drop old blocks.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .watch
+          key: watch-look-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watch-look-
+
       # The numbers are in this step's log and on the run's summary page.
       - name: The day before in numbers
         env:
           GITHUB_TOKEN: ${{ github.token }}
           WATCH_ROBOT_KEY: ${{ secrets.WATCH_ROBOT_KEY }}
-        run: bun run watch day --memory "$GITHUB_WORKSPACE/.watch/day.json"
+        run: bun run watch day --memory "$GITHUB_WORKSPACE/.watch/day.json" --look "$GITHUB_WORKSPACE/.watch/look.json"
 
       - name: The robot person's round
         if: success() || failure()

@@ -8,10 +8,11 @@
  *   bun infra/watch/watch.ts day [date]      yesterday (UTC), or a date, in numbers
  *   bun infra/watch/watch.ts robot           a whole round on the test network, with WATCH_ROBOT_KEY
  *
- * `--memory FILE` (with look, day and robot) keeps what a look learnt for the next one. A trouble then fails the run (exit 1)
- * when it rings, not at every look. With GITHUB_TOKEN and GITHUB_REPOSITORY each trouble is also an
- * issue, opened when it rings and closed when it is over. This is how .github/workflows/watch.yml
- * runs it. In a public log (GITHUB_ACTIONS) the money checks say which of them failed and no more.
+ * `--memory FILE` (with look, day and robot) keeps what a look learnt for the next one. A trouble
+ * then fails the run (exit 1) when it rings, not at every look. `day --look FILE` carries the books
+ * on from a look's memory. With GITHUB_TOKEN and GITHUB_REPOSITORY each trouble is also an issue,
+ * opened when it rings and closed when it is over. This is how .github/workflows/watch.yml runs it.
+ * In a public log (GITHUB_ACTIONS) the money checks say which of them failed and no more.
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -24,7 +25,8 @@ import { dateOf, dayText, readDay } from "./day.ts";
 import { need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
-import { flowsWith, freshness, isOf, judge, readTogether } from "./money.ts";
+import { flowsWith, freshness, isOf, judge, readTogether, type Books } from "./money.ts";
+import { hostOf, sharedAnswer } from "./nodes.ts";
 import { noRound, robotFound, robotKey } from "./robot.ts";
 import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite, type Expected } from "./services.ts";
 import { settingsOf, type Settings } from "./settings.ts";
@@ -77,25 +79,20 @@ function expectedOfMain(): Expected {
   return { commit: head, vercelJson: (commit) => (/^[0-9a-f]{40}$/.test(commit) ? git("show", `${commit}:apps/web/vercel.json`) : undefined) };
 }
 
-/** Yesterday, or `date`, on the first node that serves it whole; the books behind its last two lines are counted anew. */
-async function lookAtDay(settings: Settings, date: string | undefined, print: (text: string) => void): Promise<Found[]> {
+/** Yesterday, or `date`, as two nodes say it, with the books carried on from those of the last look. */
+export async function lookAtDay(settings: Settings, books: Books | undefined, date: string | undefined, print: (text: string) => void, patience?: Patience): Promise<Found[]> {
   const key = robotKey(process.env.WATCH_ROBOT_KEY);
   const robot = key && privateKeyToAddress(key);
-  const { snapshot, found } = await readTogether(settings.nodes, settings.money);
-  if (!snapshot) return found;
+  const { nodes, money, config } = settings;
+  const day = { check: "day", what: "two nodes say the same of the day's numbers" };
+  const { snapshot, found } = await readTogether(nodes, money, books, { patience });
+  if (!snapshot) return [{ ...day, holds: false, detail: found.find((each) => each.holds === false && !each.quiet)?.detail ?? "the nodes do not say the same of the money" }];
   const which = date ?? dateOf(snapshot.books.time - 86_400);
   // The marks' nodes first: they give more blocks of logs at once than the app's own.
-  const nodes = [...settings.nodes].sort((a, b) => Number(settings.config.chain.rpcUrls.includes(a.url)) - Number(settings.config.chain.rpcUrls.includes(b.url)));
-  const troubles: string[] = [];
-  for (const { url, client } of nodes) {
-    try {
-      print(dayText(await readDay(client, settings.money, snapshot.books, which, robot)));
-      return [...found, { check: "day", what: "the day's numbers could be read", holds: true, detail: `${which}, from ${new URL(url).host}` }];
-    } catch (error) {
-      troubles.push(`${new URL(url).host}: ${said(error)}`);
-    }
-  }
-  return [...found, { check: "day", what: "the day's numbers could be read", holds: false, detail: troubles.join("; ") }];
+  const order = [...nodes].sort((a, b) => Number(config.chain.rpcUrls.includes(a.url)) - Number(config.chain.rpcUrls.includes(b.url)));
+  const { value, by, odd, silent } = await sharedAnswer(order, (client) => readDay(client, money, snapshot.books, which, robot), patience);
+  if (value) print(dayText(value));
+  return [{ ...day, holds: value !== undefined, detail: [value ? `${which}, from ${by.map(hostOf).join(" and ")}` : which, ...odd, ...silent].join("; ") }];
 }
 
 /** One line a check: what should hold, whether it does, and what was seen, unless it is money in a public log. */
@@ -154,12 +151,17 @@ export async function tell(found: readonly Found[], memory: Memory, issues: Issu
 }
 
 async function main(argv: string[]): Promise<number> {
-  const flag = argv.indexOf("--memory");
-  const file = flag < 0 ? undefined : argv[flag + 1];
-  const words = argv.filter((_, i) => flag < 0 || (i !== flag && i !== flag + 1));
+  const words = [...argv];
+  /** The file after a flag, taken out of `words`; "" when none follows. */
+  const fileAfter = (flag: string) => {
+    const at = words.indexOf(flag);
+    return at < 0 ? undefined : (words.splice(at, 2)[1] ?? "");
+  };
+  const [file, lookFile] = [fileAfter("--memory"), fileAfter("--look")];
   const command = (words[0] ?? "look") as Command;
-  if (!COMMANDS.includes(command) || words.length > (command === "day" ? 2 : 1) || (flag >= 0 && (!file || command === "money" || command === "services")) || (words[1] && !/^\d{4}-\d{2}-\d{2}$/.test(words[1]))) {
-    console.error("usage: bun infra/watch/watch.ts [money | services] | [look | day [YYYY-MM-DD] | robot] [--memory FILE]");
+  const wrong = file === "" || lookFile === "" || (file && (command === "money" || command === "services")) || (lookFile && command !== "day");
+  if (!COMMANDS.includes(command) || words.length > (command === "day" ? 2 : 1) || wrong || (words[1] && !/^\d{4}-\d{2}-\d{2}$/.test(words[1]))) {
+    console.error("usage: bun infra/watch/watch.ts [money | services] | [look | day [YYYY-MM-DD] [--look FILE] | robot] [--memory FILE]");
     return 2;
   }
   const { env } = process;
@@ -184,7 +186,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "day") {
     await part("day", () =>
-      lookAtDay(settings, words[1], (text) => {
+      lookAtDay(settings, lookFile ? readMemory(lookFile).books : undefined, words[1], (text) => {
         console.log(`\n${text}\n`);
         if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n`);
       }),

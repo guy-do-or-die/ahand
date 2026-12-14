@@ -12,7 +12,7 @@ interface Workflow {
   on: { schedule: { cron: string }[] };
   permissions: Record<string, string>;
   concurrency: { group: string };
-  jobs: Record<string, { if: string; permissions: Record<string, string>; steps: { run?: string; env?: Record<string, string> }[] }>;
+  jobs: Record<string, { if: string; permissions: Record<string, string>; steps: { run?: string; with?: Record<string, string>; env?: Record<string, string> }[] }>;
 }
 const workflow = Bun.YAML.parse(readFileSync(join(REPO_ROOT, ".github/workflows/watch.yml"), "utf8")) as Workflow;
 const { look, day } = workflow.jobs as Record<"look" | "day", Workflow["jobs"][string]>;
@@ -34,4 +34,11 @@ test("it may read the repository and write issues, and only the round and the nu
   const text = JSON.stringify(workflow);
   expect([...text.matchAll(/secrets\.(\w+)/g)].map((match) => match[1])).toEqual(["WATCH_ROBOT_KEY", "WATCH_ROBOT_KEY"]);
   expect(JSON.stringify(look)).not.toContain("secrets.");
+});
+
+test("the day carries on from the newest look's books, restored after its own so that no older copy stays", () => {
+  const restored = day.steps.flatMap((step) => step.with?.["restore-keys"] ?? []);
+  expect(restored).toEqual(["watch-day-", "watch-look-"]);
+  const file = (job: typeof day, flag: string) => new RegExp(`${flag} "([^"]+)"`).exec(job.steps.map((step) => step.run ?? "").join("\n"))?.[1];
+  expect(file(day, "--look")).toBe(file(look, "--memory")!);
 });

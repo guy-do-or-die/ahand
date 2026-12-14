@@ -6,7 +6,8 @@ import { approveCall, openAddress, tipCall } from "@ahand/sdk";
 import { ROLE } from "../../stand/seed.ts";
 import { dateOf, dayText, readDay, span } from "../day.ts";
 import { readTogether } from "../money.ts";
-import { HASTY, UNITS, startTown, type Town } from "./town.ts";
+import { lookAtDay } from "../watch.ts";
+import { HASTY, UNITS, nodeWith, startTown, type Town } from "./town.ts";
 
 const DAY = 86_400;
 let town: Town;
@@ -68,7 +69,23 @@ test("a day's Hands, thanks, refunds, tips and waiting payouts, and nothing of t
   expect(text).toContain("| Hands thanked | 4 |");
   expect(text).toContain("| Shakes on them | 3, on 2 of 4 |");
   expect(text).not.toMatch(/0x[0-9a-fA-F]/);
+  expect(text).toContain("| waiting payouts now | 0 mUSD, 2 mUSD |");
+  expect(dayText({ ...day, unread: 3 })).toContain("2 mUSD, with 3 thanked Hands not read yet |");
   expect(dayText({ ...day, thanked: 0, waits: [], shakes: [] })).toContain("| from raise to thanks | - |");
+  // Read by nodes: one that leaves logs out is outvoted, and two that differ say nothing.
+  const numbers = async (...urls: string[]) => {
+    const said: string[] = [];
+    const [found] = await lookAtDay(town.settings(urls), books, dateOf(midnight), (text) => void said.push(text), HASTY);
+    return { said, found };
+  };
+  const half = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getLogs" ? (result as unknown[]).filter((_, i) => i % 2) : result));
+  const other = `${town.chain.rpc}/`;
+  expect(await numbers(half.url, town.chain.rpc, other)).toMatchObject({ said: [dayText({ ...day, robot: 0 })], found: { holds: true, detail: expect.stringContaining(`${new URL(half.url).host}: raised`) } });
+  expect(await numbers(half.url, town.chain.rpc)).toMatchObject({ said: [], found: { check: "day", holds: false } });
+  half.stop();
+  // With no node to read the money on, the day is what could not be read.
+  expect(await numbers("http://127.0.0.1:1", town.chain.rpc)).toMatchObject({ said: [], found: { check: "day", holds: false } });
+
   await expect(readDay(client, money, books, dateOf(midnight + DAY))).rejects.toThrow("is not a day that has ended");
 }, 30_000);
 

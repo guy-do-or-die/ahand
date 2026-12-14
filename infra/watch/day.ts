@@ -1,6 +1,7 @@
 /**
- * One day of the chain in numbers, from 00:00 to 24:00 UTC: what Core and Tip logged, read on one
- * node, with the closed Hands' own times from Core's views. Numbers only, never an address.
+ * One day of the chain in numbers, from 00:00 to 24:00 UTC: what Core and Tip logged, with the
+ * closed Hands' own times from Core's views. Numbers only, never an address. A node may leave logs
+ * out and say nothing, so the caller believes the numbers two nodes share (nodes.ts).
  */
 import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
 import { findBlockAt, readLogWindows } from "@ahand/sdk";
@@ -40,6 +41,8 @@ export interface Day {
   /** Shakes on the route of each Hand thanked that day. */
   shakes: number[];
   openHands: number;
+  /** Thanked Hands whose payouts are not read yet: what they left waiting is not in `waitingNow`. */
+  unread: number;
   sums: Sums[];
 }
 
@@ -70,7 +73,7 @@ export async function readDay(client: PublicClient, spec: MoneySpec, books: Book
       return [token.address.toLowerCase(), { symbol: token.symbol, decimals: token.decimals, raised: 0n, thanked: 0n, refunded: 0n, tipped: 0n, pending: 0n, openNow, waitingNow: of(books.waiting) } as Sums];
     }),
   );
-  const day: Day = { date, raised: 0, robot: 0, thanked: 0, refunded: 0, tips: 0, pending: 0, waits: [], shakes: [], openHands: Object.keys(books.open).length + books.strange.length, sums: [...sums.values()] };
+  const day: Day = { date, raised: 0, robot: 0, thanked: 0, refunded: 0, tips: 0, pending: 0, waits: [], shakes: [], openHands: Object.keys(books.open).length + books.strange.length, unread: books.unread.length, sums: [...sums.values()] };
   const thanked: bigint[] = [];
   for (const log of logs) {
     const { eventName, args } = decodeEventLog({ abi: same(log.address, spec.core) ? aHandCoreAbi : aHandTipAbi, data: log.data, topics: log.topics }) as { eventName: string; args: Record<string, unknown> };
@@ -134,7 +137,7 @@ export function dayText(day: Day): string {
     ["tips", `${day.tips}, ${money((s) => s.tipped)}`],
     ["payouts that began to wait", `${day.pending}, ${money((s) => s.pending)}`],
     ["open Hands now", `${day.openHands}, ${money((s) => s.openNow)}`],
-    ["waiting payouts now", money((s) => s.waitingNow)],
+    ["waiting payouts now", `${money((s) => s.waitingNow)}${day.unread ? `, with ${day.unread} thanked Hands not read yet` : ""}`],
   ];
   return [`| ${day.date} (UTC) | |`, "|---|---|", ...rows.map(([name, value]) => `| ${name} | ${value} |`)].join("\n");
 }
