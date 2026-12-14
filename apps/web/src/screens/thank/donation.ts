@@ -2,11 +2,12 @@ import { askingSideOf, donationCounts, namesAuthor, readDonation, readDonees, ro
 import { isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
 
 /**
- * A donation from either side of a thanked Hand (AHandSignals `donate`), without React: who makes
- * it, which funds it can go to, and which marks appear with it.
+ * What either side of a thanked Hand can still leave in AHandSignals, without React: money to a
+ * fund (`donate`), or the marks alone (`mintThank`, `mintGive`). Who does it, which funds the money
+ * can go to, and which marks appear.
  */
 
-/** What a Hand in Core says of itself that a donation reads. */
+/** What a Hand in Core says of itself that is read here. */
 export interface DonatedHand {
   raiser: Address;
   token: Address;
@@ -49,6 +50,17 @@ export function donorOf(side: DonationSide, hand: DonatedHand, give: Give, asker
   return list && !namesAuthor(list) ? { donor: hand.raiser, mint: true } : undefined;
 }
 
+/**
+ * The account that records this side's marks with no money, while some are left: the raiser its 🙏,
+ * with the 🙌 not minted yet, under the same rules as `donorOf`, and the helper its own 🙌. Both
+ * cost only gas, and neither comes twice.
+ */
+export function minterOf(side: DonationSide, hand: DonatedHand, give: Give, place: Pick<DonationPlace, "asker" | "giveMinted">, list: SignalsList | undefined): { donor: Address; mint: true } | undefined {
+  if (side === "giving" ? place.giveMinted : place.asker) return undefined;
+  const who = donorOf(side, hand, give, place.asker, list);
+  return who && { donor: who.donor, mint: true };
+}
+
 /** The funds this side can give to: never the raiser, the thanked giver or the donor itself (Signals refuses them). */
 export function fundsFor(donees: readonly Donee[], hand: DonatedHand, give: Give, donor: Address): Donee[] {
   return donees.filter(({ account }) => ![hand.raiser, give.signer, donor].some((one) => isAddressEqual(one, account)));
@@ -62,7 +74,7 @@ export interface Marks {
 }
 
 /**
- * The marks that appear with the donation, on the donor's card and on the other side's: the 🙏 and
+ * The marks that appear with a donation, or with a mint (an `amount` of zero), on the donor's card and on the other side's: the 🙏 and
  * the 🙌 not minted yet, and each side's growth of 👍 (`counted` is what each counted so far). A
  * giver's donation mints and counts for the giver alone.
  */
@@ -76,7 +88,7 @@ export function marksOf(input: { side: DonationSide; amount: bigint; decimals: n
   };
 }
 
-/** A card's marks as a sentence names them: "🙏 +1, 👍 +1", each kept on one line with its number. Empty when there are none. */
+/** A card's marks as a sentence names them, kept on one line: "🙏 👍", with a number only where more than one 👍 comes, "🙏 👍 +3". Empty when there are none. */
 export function marksText({ thank, give, up }: Marks): string {
-  return [thank > 0 ? `🙏\u00a0+${thank}` : "", give > 0 ? `🙌\u00a0+${give}` : "", up > 0n ? `👍\u00a0+${up}` : ""].filter(Boolean).join(", ");
+  return [thank > 0 ? "🙏" : "", give > 0 ? "🙌" : "", up > 0n ? "👍" : "", up > 1n ? `+${up}` : ""].filter(Boolean).join("\u00a0");
 }

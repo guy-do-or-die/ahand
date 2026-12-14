@@ -3,7 +3,7 @@ import { donationCounts, leastDonation, nameOf, type Donee, type Give, type Sign
 import { getAddress, pad, zeroHash, type Address } from "viem";
 
 import { exactMoney } from "../raise/exact";
-import { donorOf, fundsFor, marksOf, marksText, type DonatedHand } from "./donation";
+import { donorOf, fundsFor, marksOf, marksText, minterOf, type DonatedHand } from "./donation";
 
 const at = (n: number): Address => getAddress(pad(`0x${n.toString(16)}`, { size: 20 }));
 const RAISER = at(0xa1);
@@ -33,6 +33,19 @@ describe("who gives on a side of a thanked hand", () => {
     expect(donorOf("giving", hand(), give, undefined, undefined)).toEqual({ donor: HELPER, mint: false });
   });
 
+  test("the marks alone are recorded by each side for itself, while some are left, and the raiser's need the hand's list", () => {
+    const left = { asker: undefined, giveMinted: false };
+    expect(minterOf("asking", hand(), give, left, list)).toEqual({ donor: RAISER, mint: true });
+    expect(minterOf("asking", hand(zeroHash), give, left, undefined)).toEqual({ donor: RAISER, mint: true });
+    expect(minterOf("asking", hand(), give, { asker: undefined, giveMinted: true }, list)).toEqual({ donor: RAISER, mint: true });
+    expect(minterOf("giving", hand(), give, left, undefined)).toEqual({ donor: HELPER, mint: true });
+    // Nothing left, a list that names an author, a list that is not here.
+    expect(minterOf("asking", hand(), give, { asker: RAISER, giveMinted: true }, list)).toBeUndefined();
+    expect(minterOf("giving", hand(), give, { asker: undefined, giveMinted: true }, undefined)).toBeUndefined();
+    expect(minterOf("asking", hand(), give, left, authored)).toBeUndefined();
+    expect(minterOf("asking", hand(), give, left, undefined)).toBeUndefined();
+  });
+
   test("never to the raiser, the helper or the giver itself, as Signals refuses them", () => {
     const funds: Donee[] = [RAISER, HELPER, AUTHOR, FUND].map((account, index) => ({ doneeId: BigInt(index + 1), account }));
     expect(fundsFor(funds, hand(), give, RAISER).map((fund) => fund.account)).toEqual([AUTHOR, FUND]);
@@ -60,25 +73,31 @@ describe("the marks that appear", () => {
   };
 
   test("1 % of $5 from the raiser leaves 🙏 on one card and 🙌 on the other, 1 % of $200 a 👍 on each as well", () => {
-    expect(marks({ amount: leastDonation(5_000_000n) })).toEqual(["🙏 +1", "🙌 +1"]);
-    expect(marks({ amount: leastDonation(199_000_000n) })).toEqual(["🙏 +1", "🙌 +1"]);
-    expect(marks({ amount: leastDonation(200_000_000n) })).toEqual(["🙏 +1, 👍 +1", "🙌 +1, 👍 +1"]);
+    expect(marks({ amount: leastDonation(5_000_000n) })).toEqual(["🙏", "🙌"]);
+    expect(marks({ amount: leastDonation(199_000_000n) })).toEqual(["🙏", "🙌"]);
+    expect(marks({ amount: leastDonation(200_000_000n) })).toEqual(["🙏 👍", "🙌 👍"]);
   });
 
   test("a mark minted before is not promised again, by this hand's own raiser or by anyone else", () => {
-    expect(marks({ place: { asker: RAISER, giveMinted: true } })).toEqual(["👍 +1", "👍 +1"]);
-    expect(marks({ place: { asker: undefined, giveMinted: true } })).toEqual(["🙏 +1, 👍 +1", "👍 +1"]);
+    expect(marks({ place: { asker: RAISER, giveMinted: true } })).toEqual(["👍", "👍"]);
+    expect(marks({ place: { asker: undefined, giveMinted: true } })).toEqual(["🙏 👍", "👍"]);
   });
 
   test("👍 is the root of the whole dollars counted: less than two dollars adds none, and what was counted before matters", () => {
-    expect(marks({ amount: 1_990_000n })).toEqual(["🙏 +1", "🙌 +1"]);
+    expect(marks({ amount: 1_990_000n })).toEqual(["🙏", "🙌"]);
     expect(marks({ amount: 1_990_000n, place: { asker: RAISER, giveMinted: true } })).toEqual(["", ""]);
     // Three counted: a dollar more makes four, and a second 👍.
-    expect(marks({ counted: { asking: 3_000_000n, giving: 1_000_000n }, place: { asker: RAISER, giveMinted: true } })).toEqual(["👍 +1", ""]);
-    expect(marks({ amount: 18_000_000n })).toEqual(["🙏 +1, 👍 +3", "🙌 +1, 👍 +3"]);
+    expect(marks({ counted: { asking: 3_000_000n, giving: 1_000_000n }, place: { asker: RAISER, giveMinted: true } })).toEqual(["👍", ""]);
+    expect(marks({ amount: 18_000_000n })).toEqual(["🙏 👍 +3", "🙌 👍 +3"]);
+  });
+
+  test("a mint with no money leaves what is not there yet, and never a 👍", () => {
+    expect(marks({ amount: 0n, counted: { asking: 3_999_999n, giving: 3_999_999n } })).toEqual(["🙏", "🙌"]);
+    expect(marks({ amount: 0n, place: { asker: undefined, giveMinted: true } })).toEqual(["🙏", ""]);
+    expect(marks({ amount: 0n, side: "giving" })).toEqual(["", "🙌"]);
   });
 
   test("a helper's own adds to the helper's card alone", () => {
-    expect(marks({ side: "giving" })).toEqual(["", "🙌 +1, 👍 +1"]);
+    expect(marks({ side: "giving" })).toEqual(["", "🙌 👍"]);
   });
 });

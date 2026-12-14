@@ -301,16 +301,17 @@ export const TID = {
     spentTx: "thank-spent-tx", // data-hash, data-from, data-block, data-gas-used, data-fee
     onWay: "thank-on-way", // data-value: the inbox record's id
     unknown: "thank-unknown",
-    fund: "thank-fund", // money to a fund from a thanked Hand's side (Donate.tsx)
+    fund: "thank-fund", // what a thanked Hand's side can still leave in Signals (Donate.tsx); data-value: money | signals
     fundRow: "thank-fund-row",
     fundPick: "thank-fund-pick", // a fund to choose, only when more than one is listed; under the lens "thank-fund-pick-address"
-    fundMarks: "thank-fund-marks", // data-value: the donor's marks | the helper's
+    fundMarks: "thank-fund-marks", // what the press does; data-value: the marks of the one in | the helper's
+    fundLens: "thank-fund-lens", // under the lens: what is counted, the next 👍, whose the helper's marks are
     fundCost: "thank-fund-cost",
     fundSend: "thank-fund-send",
     fundRail: "thank-fund-rail", // data-phase, data-step, data-of, data-atomic
     fundError: "thank-fund-error", // data-value: the reason
     fundUnknown: "thank-fund-unknown", // data-value: lost | on-its-way
-    fundDone: "thank-fund-done", // data-value: what was sent, in the token's smallest units
+    fundDone: "thank-fund-done", // data-value: what was sent, in the token's smallest units; empty when only the marks were recorded
   },
 
   /** Hand view `/#…`, `/<chain>/<hand>`. */

@@ -1,11 +1,11 @@
-import { COUNT_UNIT, donationCalls, donationCounts, leastDonation, mintThankCall, SIGNALS_ABI, type Call, type CoreHand, type DonationSide, type Give, type SignalsList } from "@ahand/sdk";
+import { COUNT_UNIT, donationCalls, donationCounts, leastDonation, mintGiveCall, mintThankCall, SIGNALS_ABI, type Call, type CoreHand, type DonationSide, type DonationStep, type Give, type SignalsList } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Hex } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useChainStatus, useCost, useHand } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
-import { fundName, fundNamed, FundPick, useFund } from "../../shell/funds";
+import { fundName, FundPick, useFund } from "../../shell/funds";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
@@ -17,43 +17,47 @@ import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useK
 import { baresTitle, countAfter } from "../down/model";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
-import { donorOf, fundsFor, marksOf, marksText, readDonationPlace } from "./donation";
+import { donorOf, fundsFor, marksOf, marksText, minterOf, readDonationPlace } from "./donation";
 import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
 
 /**
- * Money to a fund from either side of a thanked Hand (AHandSignals `donate`): a quiet row that
- * opens under itself, never by itself. It stands under the raiser's receipt on /thank and last on
- * the raiser's page of the Hand, and last on the page of the helper's own thanked answer, under the
- * line that says it was thanked (`HelperDonate`). Nothing is asked of a person who leaves it shut.
+ * What either side of a thanked Hand can still leave in Signals: a quiet row that opens under
+ * itself, never by itself. It stands under the raiser's receipt on /thank and last on the raiser's
+ * page of the Hand, and last on the page of the helper's own thanked answer, under the line that
+ * says it was thanked (`HelperDonate`). Nothing is asked of a person who leaves it shut.
  *
- * It stands only where the Hand has a reward, the configuration names Signals, Signals has a fund
- * listed that this side may give to, the Hand is in the token Signals counts in, and the account
- * that may give is the one in, or nobody is in. An answer confirmed by a one-time key has no
- * account that could: its helper gets no row, and its raiser reads that the helper's Signals go to
- * that key. Once this side gave, which Signals takes once, the row is a line that says so.
+ * Where the Hand has a reward in the token Signals counts in, the row is money to a fund (Signals
+ * `donate`), with the marks that appear with it. The sum is always 1 % of the reward, the least
+ * Signals takes: nothing is typed, and the button names it. A Hand with data is refused until its
+ * list was shown, so the send is up to three calls, the mint, the approval of exactly the amount
+ * and the donation: one batch where the wallet takes one, else one by one, and after a stop only
+ * what is left. Once this side gave, which Signals takes once, the row is a line that says so.
  *
- * The sum is always 1 % of the reward, the least Signals takes: nothing is typed, and the button
- * names it. Open, the row says what the sum is, where to when there is a choice, that it is done
- * once and the money does not come back, and what is added to each side's Signals, worked out from
- * what Signals holds now. A Hand with data is refused until its list was shown, so the send is up
- * to three calls, the mint, the approval of exactly the amount and the donation: one batch where
- * the wallet takes one, else one by one, and after a stop only what is left. What the page says
- * while it goes is what was said at the press. The send is kept on the device
- * (wallet/useKeptSend.ts).
+ * Anywhere else no money can be sent by that rule, and the same row records the marks alone, for
+ * gas: the raiser its 🙏 and the helper's 🙌 (`mintThank`), the helper its own 🙌 (`mintGive`).
+ * There is no such row once nothing is left to record.
+ *
+ * Either stands only where the configuration names Signals, this side has somebody to do it
+ * (donation.ts `donorOf`, `minterOf`), and that account is the one in, or nobody is in. An answer
+ * confirmed by a one-time key has no account that could: its helper gets no row. What is counted
+ * and whose key the helper's marks go to are the lens's. What the page says while it goes is what
+ * was said at the press. The send is kept on the device (wallet/useKeptSend.ts).
  */
 export function Donate({ side, chainId, core, handId, hand, give, list }: { side: DonationSide; chainId: number; core: Address; handId: bigint; hand: CoreHand; give: Give; list?: SignalsList | undefined }) {
   const lang = useLang();
-  // 1 % of no reward is nothing, which Signals refuses, and Signals reads one Core, the build's own.
-  const signals = hand.reward > 0n && chainId === config.chain.id && CANONICAL_CORE && isAddressEqual(core, CANONICAL_CORE) ? config.signals?.address : undefined;
+  // Signals reads one Core, the build's own.
+  const signals = chainId === config.chain.id && CANONICAL_CORE && isAddressEqual(core, CANONICAL_CORE) ? config.signals?.address : undefined;
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const status = useChainStatus(chainId);
   const decimals = useDecimals(hand.token, chainId);
   const place = useBlockRead(signals ? `donation:${handId}:${side}` : undefined, () => readDonationPlace(clientOf(chainId), signals!, handId, side), chainId).data;
+  // 1 % of no reward is nothing, which Signals refuses, and it takes a plain donation only in the token it counts in.
+  const pays = place !== undefined && hand.reward > 0n && isAddressEqual(place.measure, hand.token);
 
   const [pressed, setPressed] = useState<boolean>();
   const [asking, setAsking] = useState(false);
-  const [outcome, setOutcome] = useState<{ kind: "done"; amount: bigint; doneeId: bigint; hash: Hex } | { kind: "failed"; what: string; code?: string; /** Not offered again: it may have gone. */ held?: boolean }>();
+  const [outcome, setOutcome] = useState<{ kind: "done"; hash: Hex; /** What went, and to which fund; none when only the marks were recorded. */ money?: { amount: bigint; doneeId: bigint } } | { kind: "failed"; what: string; code?: string; /** Not offered again: it may have gone. */ held?: boolean }>();
   const busy = useRef(false);
   /** A send pressed here: only its end moves the page. */
   const own = useRef(false);
@@ -65,28 +69,33 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
     if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
     if (!result.ok) return;
+    const hash = result.receipt.transactionHash;
+    if (!pays) return setOutcome({ kind: "done", hash });
     const donated = parseEventLogs({ abi: SIGNALS_ABI, logs: result.receipt.logs, eventName: "Donated" }).find((log) => log.args.handId === handId);
-    setOutcome(donated ? { kind: "done", amount: donated.args.amount, doneeId: donated.args.doneeId, hash: result.receipt.transactionHash } : { kind: "failed", what: t("thank.fund.unconfirmed"), held: true });
+    setOutcome(donated ? { kind: "done", hash, money: donated.args } : { kind: "failed", what: t("thank.fund.unconfirmed"), held: true });
   };
+  // The only mint of a helper's own is its 🙌.
+  const minted = (at: Address) => mintedProbe(at, handId, side === "giving" ? "give" : "thank");
   const kept = useKeptSend(
-    signals ? `donate:${handKey(chainId, core, handId)}:${side}` : undefined,
-    signals ? { mint: mintedProbe(signals, handId), approve: approvalProbe(hand.token, signals), donate: { ofIntent: (intent) => (intent.from ? donatedProbe(signals, handId, intent.from) : undefined) } } : {},
+    // Followed once it is known which of the two it was.
+    signals && place ? `donate:${handKey(chainId, core, handId)}:${side}` : undefined,
+    signals ? { mint: minted(signals), approve: approvalProbe(hand.token, signals), donate: { ofIntent: (intent) => (intent.from ? donatedProbe(signals, handId, intent.from) : undefined) } } : {},
     settle,
   );
   const send = kept.tx;
 
-  const who = place ? donorOf(side, hand, give, place.asker, list) : undefined;
+  const who = place && (pays ? donorOf(side, hand, give, place.asker, list) : minterOf(side, hand, give, place, list));
   const donor = who?.donor;
   const isDonor = account !== undefined && donor !== undefined && isAddressEqual(account, donor);
   // A send from before a reload is this person's own: it is followed in the open, and its sum and fund are not this page's to name.
   const open = pressed ?? kept.resumed;
   const followed = kept.resumed && kept.holding;
-  const funds = place && donor ? fundsFor(place.donees, hand, give, donor) : [];
+  const funds = pays && donor ? fundsFor(place.donees, hand, give, donor) : [];
   const { fund, gone, choose } = useFund(funds, open);
 
   // What is counted for each side now, and what the donor holds and lets Signals move. Read only while the row is open.
   const purse = useBlockRead(
-    open && signals && donor ? `counted:${handId}:${donor}` : undefined,
+    open && pays && signals && donor ? `counted:${handId}:${donor}` : undefined,
     async () => {
       const counted = (of: Address) => clientOf(chainId).readContract({ address: signals!, abi: SIGNALS_ABI, functionName: "counted", args: [of] });
       const [asking, giving] = await Promise.all([counted(place?.asker ?? hand.raiser), counted(give.signer)]);
@@ -95,7 +104,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     chainId,
   );
   const money = useBlockRead(
-    open && signals && isDonor ? `money:${hand.token}:${donor}` : undefined,
+    open && pays && signals && isDonor ? `money:${hand.token}:${donor}` : undefined,
     async () => {
       const token = { address: hand.token, abi: erc20Abi } as const;
       const [allowance, balance] = await Promise.all([
@@ -111,30 +120,31 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
 
   // The form comes whole, once what it says is known, and then stays while the row is open: nothing in it grows under a finger.
   const up = useRef(false);
-  up.current = open && (up.current || (counted !== undefined && (!isDonor || money.data !== undefined)));
+  up.current = open && (up.current || !pays || (counted !== undefined && (!isDonor || money.data !== undefined)));
   const formed = up.current && !followed;
 
-  const amount = leastDonation(hand.reward);
+  const amount = pays ? leastDonation(hand.reward) : 0n;
   const short = balance !== undefined && balance < amount;
   const sum = (value: bigint) => exactMoney(value, decimals ?? 6, lang);
 
-  const live = useMemo(() => {
-    if (!signals || !fund || money.data?.allowance === undefined) return undefined;
-    const mint = who?.mint ? mintThankCall(signals, handId, give, list) : undefined;
+  const live = useMemo((): { steps: { step: DonationStep; call: Call }[]; calls: Call[] } | undefined => {
+    if (!signals) return undefined;
+    const mint = who?.mint ? (side === "giving" ? mintGiveCall(signals, handId, give) : mintThankCall(signals, handId, give, list)) : undefined;
+    if (!pays) return mint && { steps: [{ step: "mint", call: mint }], calls: [mint] };
+    if (!fund || money.data?.allowance === undefined) return undefined;
     const steps = donationCalls({ measure: hand.token, signals, handId, give, doneeId: fund.doneeId, amount, allowance: money.data.allowance, ...(mint ? { mint } : {}) });
-    return { steps, calls: steps.map(({ call }): Call => call) };
+    return { steps, calls: steps.map(({ call }) => call) };
     // Read anew on every block: only whether each step is still needed changes the calls.
-  }, [signals, fund?.doneeId, amount, money.data?.allowance === undefined, money.data?.allowance !== undefined && money.data.allowance < amount, who?.mint, handId, give, list, hand.token]);
-  const known = place && counted && decimals !== undefined;
-  const marks = known ? marksOf({ side, amount, decimals, place, counted }) : undefined;
-  // What is counted for this side of a sum that adds no 👍, and what its count comes to with that.
-  const half = known ? donationCounts(amount, decimals, side)[side] : 0n;
-  const left = known ? { half, ...countAfter(counted[side], half) } : undefined;
+  }, [signals, pays, side, fund?.doneeId, amount, money.data?.allowance === undefined, money.data?.allowance !== undefined && money.data.allowance < amount, who?.mint, handId, give, list, hand.token]);
+  const marks = place && (!pays || (counted && decimals !== undefined)) ? marksOf({ side, amount, decimals: decimals ?? 6, place, counted: counted ?? { asking: 0n, giving: 0n } }) : undefined;
+  // What is counted for this side of the sum, and what its count comes to with that.
+  const half = pays && decimals !== undefined ? donationCounts(amount, decimals, side)[side] : 0n;
+  const count = pays && counted ? { half, ...countAfter(counted[side], half) } : undefined;
 
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   // While it goes the chain already shows the steps that landed, and the list of funds may change: what was said at the press stays until the end.
-  const said = useRef<{ live: typeof live; marks: typeof marks; left: typeof left; fund: typeof fund; title: boolean }>(undefined);
-  if (!sending || !said.current) said.current = { live, marks, left, fund, title: who?.mint === true && list !== undefined && baresTitle(list) };
+  const said = useRef<{ live: typeof live; marks: typeof marks; count: typeof count; fund: typeof fund; title: boolean }>(undefined);
+  if (!sending || !said.current) said.current = { live, marks, count, fund, title: who?.mint === true && list !== undefined && baresTitle(list) };
   const plan = said.current;
   const name = plan.fund ? fundName(plan.fund.account) : "";
 
@@ -151,17 +161,27 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     return () => cancelAnimationFrame(frame);
   }, [pressed, up.current, done]);
 
-  if (!signals || !place || decimals === undefined) return null;
-  const sent = outcome?.kind === "done" ? { amount: outcome.amount, account: place.donees.find((one) => one.doneeId === outcome.doneeId)?.account ?? place.donation?.account ?? plan.fund?.account, hash: outcome.hash } : place.donation ? { amount: (place.donation.reached * 10n ** BigInt(decimals)) / COUNT_UNIT, account: place.donation.account } : undefined;
-  if (sent?.account && !sending) {
+  if (!signals || !place || (pays && decimals === undefined)) return null;
+  const given = outcome?.kind === "done" ? outcome.money : undefined;
+  const sent = given ? { amount: given.amount, account: place.donees.find((one) => one.doneeId === given.doneeId)?.account ?? place.donation?.account ?? plan.fund?.account } : place.donation ? { amount: (place.donation.reached * 10n ** BigInt(decimals ?? 6)) / COUNT_UNIT, account: place.donation.account } : undefined;
+  // What this side's record comes to on the chain, whoever minted which: a thank has both, a helper its own.
+  const all = side === "giving" ? "🙌" : t("thank.signals.both");
+  // Recorded by this press, or by somebody else while the row stood open: either way nothing is left to ask.
+  const recorded = !pays && (done || (open && !kept.holding && (side === "giving" ? place.giveMinted : place.asker !== undefined)));
+  const end = sent?.account
+    ? { value: sent.amount.toString(), line: addrsIn(t("thank.fund.done", { amount: sum(sent.amount), fund: fundName(sent.account) }), [sent.account]) }
+    : recorded
+      ? { value: "", line: t("thank.signals.done", { marks: all }) }
+      : undefined;
+  if (end && !sending) {
     return (
       <div className={side === "giving" ? "pb-3 pt-2" : "py-3"}>
         {/* Just sent, it stands over the shade a section falls into: the answer to the press is read in full light. */}
-        <div ref={head} className={done ? "ah-rests relative z-[2] flex flex-col gap-1" : "flex flex-col gap-1"} {...(done ? { role: "status" } : {})} data-testid={TID.thank.fundDone} data-value={sent.amount.toString()}>
-          <p className={done ? "m-0 text-[length:var(--fs-body-lg)] font-semibold" : "ah-label m-0"}>{addrsIn(t("thank.fund.done", { amount: sum(sent.amount), fund: fundName(sent.account) }), [sent.account])}</p>
-          {sent.hash ? (
+        <div ref={head} className={done ? "ah-rests relative z-[2] flex flex-col gap-1" : "flex flex-col gap-1"} {...(done ? { role: "status" } : {})} data-testid={TID.thank.fundDone} data-value={end.value}>
+          <p className={given ? "m-0 text-[length:var(--fs-body-lg)] font-semibold" : "ah-label m-0"}>{end.line}</p>
+          {outcome?.kind === "done" ? (
             <Proof>
-              <OnExplorer tx={sent.hash} />
+              <OnExplorer tx={outcome.hash} />
             </Proof>
           ) : null}
         </div>
@@ -171,7 +191,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   if (!open) {
     // A key that confirmed one answer and was thrown away can send nothing: no account to log in with.
     const thrownAway = side === "giving" && !isAddressEqual(give.signer, give.payee);
-    if (!fund || !who || !isAddressEqual(place.measure, hand.token) || (!isDonor && (account !== undefined || thrownAway))) return null;
+    if (!who || (pays && !fund) || (!isDonor && (account !== undefined || thrownAway))) return null;
   }
 
   const toggle = () => {
@@ -195,7 +215,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     busy.current = true;
     own.current = true;
     setOutcome(undefined);
-    const probes = { mint: mintedProbe(signals, handId), approve: approvalProbe(hand.token, signals), donate: donatedProbe(signals, handId, account) };
+    const probes = { mint: minted(signals), approve: approvalProbe(hand.token, signals), donate: donatedProbe(signals, handId, account) };
     settle(await kept.send(plan.live!.calls, { steps: steps.map(({ step }) => ({ action: step, probe: probes[step] })) }));
     busy.current = false;
   };
@@ -227,25 +247,30 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
 
   const mine = plan.marks ? marksText(plan.marks[side]) : "";
   const theirs = plan.marks && side === "asking" ? marksText(plan.marks.giving) : "";
-  // The answer's signer is not its payee: what is counted for the helper goes to the key that confirmed the answer.
-  const strayed = theirs !== "" && !isAddressEqual(give.signer, give.payee);
-  // A sum that adds no 👍 is said in money, with why it is less than what leaves. What was counted before is in the total, named only when there was some.
-  const stays = plan.left !== undefined && plan.left.after === plan.left.before ? plan.left : undefined;
+  // The answer's signer is not its payee: the helper's marks go to the key that confirmed the answer, which is no helper to name.
+  const strayed = side === "asking" && !isAddressEqual(give.signer, give.payee);
+  const helper = strayed ? "" : theirs;
+  const appears = mine && helper ? t("thank.fund.marks.both", { you: mine, helper }) : mine ? t("thank.fund.marks.you", { you: mine }) : helper ? t("thank.fund.marks.helper", { helper }) : "";
   const millionths = (value: bigint) => exactMoney(value, 6, lang);
-  const follows = [
-    t("thank.fund.once", { amount: exact }),
-    mine && t("thank.fund.marks.you", { marks: mine }),
-    stays && (stays.sum > stays.half ? t("thank.fund.marks.half.more", { half: millionths(stays.half), sum: millionths(stays.sum) }) : t("thank.fund.marks.half", { half: millionths(stays.half) })),
-    stays && t("thank.fund.marks.next", { next: millionths(stays.next) }),
-    strayed ? t("thank.fund.marks.key") : theirs && t("thank.fund.marks.helper", { marks: theirs }),
-  ];
+  const { count: counts } = plan;
+  const evidence = [
+    counts &&
+      `${t(side === "asking" ? "thank.fund.lens.half" : "thank.fund.lens.halfOwn", { half: millionths(counts.half) })} ${
+        counts.sum > counts.half ? t("thank.fund.lens.next.more", { sum: millionths(counts.sum), next: millionths(counts.next) }) : t("thank.fund.lens.next", { next: millionths(counts.next) })
+      }`,
+    strayed && (pays || theirs) && t("thank.fund.lens.key"),
+    plan.title && t("common.fund.title"),
+  ].filter(Boolean);
+  const label = pays
+    ? t(funds.length === 1 && fund ? "thank.fund.row" : "thank.fund.row.any", { fund: name })
+    : t("thank.signals.row", { marks: plan.marks?.asking.thank && !plan.marks.giving.give ? mine : all });
   // Less than the sum: said in place of a form that could not be used.
   const broke = short && !sending && !busy.current && !kept.holding && outcome === undefined;
 
   return (
-    <div className="flex flex-col" data-testid={TID.thank.fund}>
+    <div className="flex flex-col" data-testid={TID.thank.fund} data-value={pays ? "money" : "signals"}>
       <div ref={head} className={pressed ? "ah-rests" : undefined}>
-        <Row label={funds.length === 1 && fund && fundNamed(fund.account) ? t("thank.fund.row", { fund: name }) : t("thank.fund.row.any")} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
+        <Row label={label} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
       </div>
       {open && formed && broke ? (
         <p className="ah-note m-0 pb-3 pt-2" data-testid={TID.thank.fundError} data-value="none">
@@ -267,25 +292,32 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
                 disabled={sending}
                 testId={TID.thank.fundPick}
               />
-              {/* What the sum is, and what follows the press: it is done once, the money is gone for good, and what is added to whose Signals. */}
-              <p className="ah-label m-0" data-testid={TID.thank.fundMarks} data-value={plan.marks ? [mine, theirs].join(" | ").replaceAll(" ", " ") : ""}>
-                {follows.filter(Boolean).join(" ")}
+              {/* What follows the press, a line each: what leaves, done once and for good, and the marks that appear. */}
+              <div className="flex flex-col gap-1" data-testid={TID.thank.fundMarks} data-value={[mine, theirs].join(" | ").replaceAll("\u00a0", " ")}>
+                {pays ? <p className="ah-label m-0">{t("thank.fund.once")}</p> : null}
+                {pays && !appears ? null : <p className="ah-label m-0">{[appears, pays ? "" : t("thank.signals.still")].filter(Boolean).join(" ")}</p>}
+              </div>
+              {evidence.length > 0 ? (
                 <Proof>
-                  {" "}
-                  {t(stays ? (side === "asking" ? "thank.fund.lens.rest" : "thank.fund.lens.restOwn") : side === "asking" ? "thank.fund.lens.counted" : "thank.fund.lens.countedOwn")} {t("thank.fund.lens.root")}
+                  <div className="flex flex-col gap-1" data-testid={TID.thank.fundLens}>
+                    {evidence.map((one, index) => (
+                      <p key={index} className="ah-label m-0">
+                        {one}
+                      </p>
+                    ))}
+                  </div>
                 </Proof>
-                {plan.title ? <Proof> {t("common.fund.title")}</Proof> : null}
-              </p>
+              ) : null}
             </>
           ) : null}
 
           {under ? (
-            <Carried busy={sending && !kept.unknown && !kept.resumed} label={t("thank.fund.working")}>
+            <Carried busy={sending && !kept.unknown && !kept.resumed} label={t(pays ? "thank.fund.working" : "thank.signals.working")}>
               <div className="flex flex-col gap-4" data-testid={TID.thank.fundRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of} data-atomic={String(send.state.atomic)}>
                 {send.state.of > 1 && !send.state.atomic && !kept.resumed && send.state.of === steps.length ? (
                   <StepList items={steps.map(({ step }) => ({ key: step, ...words[step] }))} at={send.state.step} asking={windowOpen} />
                 ) : windowOpen ? (
-                  <WindowWhy>{steps.some(({ step }) => step === "mint") ? t("thank.fund.why.batch", { fund: name }) : words.donate.why}</WindowWhy>
+                  <WindowWhy>{!pays ? words.mint.why : steps.some(({ step }) => step === "mint") ? t("thank.fund.why.batch", { fund: name }) : words.donate.why}</WindowWhy>
                 ) : null}
                 <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />
               </div>
@@ -293,7 +325,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
           ) : null}
 
           <Go pinned={false} said={why}>
-            {isDonor && !short && !refused && !followed && plan.fund && cost.status !== "offline" ? (
+            {isDonor && !short && !refused && !followed && (plan.fund || !pays) && cost.status !== "offline" ? (
               cost.status === "ok" ? (
                 <div data-testid={TID.thank.fundCost}>
                   <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
@@ -310,7 +342,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
               disabled={kept.holding || (wallet.status === "connected" && (!ready || sending || refused))}
               onClick={() => (wallet.status === "connected" ? void go() : setAsking(true))}
             >
-              {plan.fund && !followed ? t("thank.fund.send", { amount: exact, fund: name }) : t("thank.fund.send.empty")}
+              {!pays ? t("thank.signals.send") : plan.fund && !followed ? t("thank.fund.send", { amount: exact }) : t("thank.fund.send.empty")}
             </ActButton>
           </Go>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
@@ -329,7 +361,7 @@ export function RaiserDonate({ chainId, core, handId, hand, state }: { chainId: 
 /**
  * On the page of an answer this device sent, once the Hand was thanked for that very answer: the
  * line that says so, which the page says nowhere else, and under it the row. The line stands where
- * the row does not too: with no reward, in another token, with a one-time key.
+ * the row does not too: with a one-time key, with its 🙌 recorded already.
  */
 export function HelperDonate({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string | undefined }) {
   const handId = BigInt(hand.handId);
