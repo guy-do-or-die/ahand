@@ -10,8 +10,8 @@ import { withdrawCall } from "@ahand/sdk";
 
 import { ROLE, type RaiseSpec } from "../../stand/seed.ts";
 import type { Found } from "../found.ts";
-import { TIP_CODE, type Marks } from "../marks.ts";
-import { flowsWith, judge, readBooks, readTogether, type Books, type Flow } from "../money.ts";
+import { BOOKS_AGE, TIP_CODE, type Marks } from "../marks.ts";
+import { flowsWith, freshness, judge, readBooks, readTogether, type Books, type Flow } from "../money.ts";
 import { HASTY, UNITS, nodeWith, signalsCall, startTown, transferData, type StandIn, type Town } from "./town.ts";
 
 let town: Town;
@@ -243,6 +243,12 @@ describe("the two nodes", () => {
     expect(of(found, "chain-nodes").holds).toBe(false);
     expect([...judged, "chain-agree"].map((check) => of(found, check).holds)).toEqual([...judged, "chain-agree"].map(() => undefined));
   }, 60_000);
+
+  test("two that stand still agree, and the block they give is too old", async () => {
+    const { books } = await look();
+    expect([0, BOOKS_AGE, BOOKS_AGE + 1].map((age) => freshness(books, books.time + age).holds)).toEqual([true, true, false]);
+    expect(freshness(undefined, books.time).holds).toBeUndefined();
+  });
 
   test("one that does not serve a closed Hand's logs is not believed", async () => {
     await strand();

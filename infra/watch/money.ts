@@ -23,7 +23,7 @@ import { handLogsAt } from "@ahand/sdk";
 import { erc20Abi, formatUnits, keccak256, parseUnits, stringToBytes, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { PATIENCE, need, said, type Found, type Patience } from "./found.ts";
-import type { Marks } from "./marks.ts";
+import { BOOKS_AGE, type Marks } from "./marks.ts";
 import type { MoneySpec, SignalsFacts } from "./settings.ts";
 
 /** What is known of Core at one block. Amounts are decimal strings in the token's smallest units, so it keeps as JSON. */
@@ -173,6 +173,12 @@ export async function readSnapshot(client: PublicClient, spec: MoneySpec, at: bi
     facts = { owner: owner as Address, pendingOwner: pendingOwner as Address, measure: measure as Address, meta: meta as Address, donees: donees.sort() };
   }
   return { books, tip: Object.fromEntries(spec.tokens.map((token, i) => [lower(token.address), (held[i] ?? 0n).toString()])), code, signals: facts };
+}
+
+/** Whether the block the money was read at is a recent one: nodes that stand still agree with each other too. */
+export function freshness(books: Books | undefined, now: number): Found {
+  const age = books && now - books.time;
+  return { check: "chain-fresh", what: "the block the money is read at is recent", holds: age === undefined ? undefined : age <= BOOKS_AGE, ...(age === undefined ? {} : { detail: `${Math.max(0, Math.round(age / 60))} min old` }) };
 }
 
 const NODES = "two nodes of the chain answer";

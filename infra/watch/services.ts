@@ -119,8 +119,9 @@ export async function lookAtSite(
 
   if (config.notify) {
     await add("site-notify", "the notify server is ready", async () => {
-      const said = (await (await ok("/api/notify/ready")).json()) as { ok?: unknown; key?: unknown };
-      need(said.ok === true && /^(0x)?[0-9a-f]{64}$/.test(String(said.key)), "it has no key");
+      const response = await get("/api/notify/ready");
+      const { key, why } = (await response.json().catch(() => ({}))) as { key?: unknown; why?: unknown };
+      need(response.status === 200 && /^(0x)?[0-9a-f]{64}$/.test(String(key)), `it answers ${response.status}: ${why ?? "no key"}`);
       return "it has its key";
     });
   }

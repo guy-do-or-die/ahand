@@ -23,7 +23,7 @@ import { dateOf, dayText, readDay } from "./day.ts";
 import { checked, need, said, type Found } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
-import { flowsWith, judge, readTogether } from "./money.ts";
+import { flowsWith, freshness, judge, readTogether } from "./money.ts";
 import { noRound, robotFound, robotKey } from "./robot.ts";
 import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite, type Expected } from "./services.ts";
 import { settingsOf, type Settings } from "./settings.ts";
@@ -41,7 +41,7 @@ async function lookAtMoney(settings: Settings, memory: Memory): Promise<Found[]>
     memory.flows = flowsWith(memory.flows, snapshot.books);
     memory.books = snapshot.books;
   }
-  return [...found, ...judge(snapshot, money, marks, memory.flows)];
+  return [...found, freshness(snapshot?.books, now()), ...judge(snapshot, money, marks, memory.flows)];
 }
 
 async function lookAtServices(settings: Settings, memory: Memory, expected: Expected): Promise<Found[]> {

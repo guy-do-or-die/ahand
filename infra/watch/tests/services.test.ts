@@ -136,6 +136,11 @@ describe("the site", () => {
     expect(blind.found.find((each) => each.check === "site-files")!.detail).toContain("build.json only");
   });
 
+  test("what the notify server says is wrong is passed on", async () => {
+    const { found } = await look({ "/api/notify/ready": () => Response.json({ ok: false, why: "this server has no key" }, { status: 503 }) });
+    expect(found.find((each) => each.check === "site-notify")!.detail).toBe("it answers 503: this server has no key");
+  });
+
   test("a stumble is asked about once more, and is no trouble", async () => {
     let times = 0;
     const { found } = await look({ "/api/notify/ready": () => (times++ ? Response.json({ ok: true, key: "c".repeat(64) }) : new Response("", { status: 502 })) });

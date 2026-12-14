@@ -48,6 +48,9 @@ export const TIP_CODE: Hex = "0x862dd779633aa138f7ec23a593f966aea58bdaba083feb52
 /** How old an RPC's newest block may be, in seconds. */
 export const HEAD_AGE = 60;
 
+/** How old the block the money is read at may be, in seconds: it is one Ethereum already has, minutes behind the newest. */
+export const BOOKS_AGE = 3_600;
+
 /**
  * How many looks in a row a check must fail before it rings, by its name before the colon. Not
  * named here: 2, so a service that stumbles once is not an alarm. Money rings at the first look:
