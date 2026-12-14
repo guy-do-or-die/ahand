@@ -1,10 +1,11 @@
 import { marginOf, newKey, raiserShakes, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
 import { publicKeyOf, type Hex } from "@ahand/deliver";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
 
 import { clientOf, useChainStatus, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
+import { tally } from "../../count";
 import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
 import { arrivedAt, navigate } from "../../router";
@@ -210,6 +211,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const wallet = useWallet();
   const typed = useTypedSigner();
   const [text, setText] = useState("");
+  /** This answer's first word was counted (count.ts). */
+  const begun = useRef(false);
   const [gist, setGist] = useState("");
   const [payeeChoice, setPayeeChoice] = useState<PayeeChoice>();
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
@@ -233,6 +236,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
     const back = takeCarriedDraft(draftHand);
     if (!back) return;
     const { hook, gist: held } = fromDraft(back);
+    begun.current = hook !== "";
     setText((typed) => typed || hook);
     setGist((typed) => typed || held);
   }, [draftHand]);
@@ -309,6 +313,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       setPhase(outcome.reason === "no-forwarder" ? { kind: "no-forwarder" } : { kind: "failed", outcome });
       return;
     }
+    tally("answer-sent");
     const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
@@ -553,7 +558,11 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           <Poster
             title={text}
             details={gist}
-            onTitle={setText}
+            onTitle={(next) => {
+              if (next && !begun.current) tally("answer-begun");
+              begun.current ||= next !== "";
+              setText(next);
+            }}
             onDetails={setGist}
             titleMax={MAX_HOOK}
             detailsMax={MAX_WORDS}

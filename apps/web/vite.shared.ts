@@ -90,6 +90,27 @@ export function keepsItself(file: string = configFile): boolean {
   return (JSON.parse(readFileSync(file, "utf8")) as { keep?: unknown }).keep === true;
 }
 
+/** Whether numbers leave this build's pages (`count`): the main build keeps src/count.ts only then. */
+export function countsItself(file: string = configFile): boolean {
+  return (JSON.parse(readFileSync(file, "utf8")) as { count?: unknown }).count === true;
+}
+
+/**
+ * Names the build in its page, for what the page counts (src/count.ts): the first twelve characters of the
+ * commit, which whoever builds gives in AHAND_COMMIT. In the page and not in the code, so a
+ * commit that changes no code leaves every script its name. Without a commit the page names none and counts nothing.
+ */
+export function buildMark(): Plugin {
+  const commit = /^[0-9a-f]{40}$/.exec(process.env.AHAND_COMMIT ?? "")?.[0].slice(0, 12);
+  return {
+    name: "ahand-build-mark",
+    apply: "build",
+    transformIndexHtml(html) {
+      return commit && countsItself() ? html.replace(/<meta name="referrer"[^>]*>/, (found) => `${found}\n    <meta name="ahand-build" content="${commit}" />`) : html;
+    },
+  };
+}
+
 const VIRTUAL = "virtual:ahand-config";
 const RESOLVED = `\0${VIRTUAL}`;
 

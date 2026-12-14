@@ -98,6 +98,10 @@ describe("the public test network's fields", () => {
     expect(config.notify).toBe(true);
     expect(parseConfig({ ...sepolia, notify: false }).notify).toBe(false);
     expect(() => parseConfig({ ...sepolia, notify: "yes" })).toThrow("notify");
+    // Numbers leave the public build's pages; a configuration that does not say so sends none.
+    expect(config.count).toBe(true);
+    expect(parseConfig({ ...sepolia, count: false }).count).toBe(false);
+    expect(() => parseConfig({ ...sepolia, count: "yes" })).toThrow("count");
   });
 
   test("its relays are @ahand/deliver's recommended ones, in that order (the CSP's connect-src is written from them)", () => {
@@ -112,6 +116,7 @@ describe("the public test network's fields", () => {
     expect(config.previews).toBeUndefined();
     expect(config.keep).toBeUndefined();
     expect(config.notify).toBeUndefined();
+    expect(config.count).toBeUndefined();
   });
 
   test("a faucet is an https URL, and faucets belong to a test network", () => {

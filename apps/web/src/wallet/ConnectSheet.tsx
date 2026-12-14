@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 
+import type { Login } from "../../../count/src/shape";
 import { config as app } from "../config";
+import { tally } from "../count";
 import { t } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
@@ -316,9 +318,11 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: { name: s
     end(outcome.address);
   };
   /** In with Privy: the account is set up (its wallet found or made), which the screen says while it lasts. */
-  const enter = async (onAccount?: () => void) => {
+  const enter = async (kind: Login, onAccount?: () => void) => {
     onAccount?.();
-    done(await enterPrivy());
+    const outcome = await enterPrivy();
+    if (outcome.ok) tally("logged-in", kind);
+    done(outcome);
   };
   const actions: LoginActions = {
     sendCode: async (email) => {
@@ -329,29 +333,29 @@ function OwnLogin({ client, ...props }: ConnectSheetProps & { client?: { name: s
     },
     submitCode: async (code, onAccount) => {
       await (await ways()).submitCode(code);
-      await enter(onAccount);
+      await enter("email", onAccount);
     },
     social: async (provider) => (await ways()).social(provider),
     passkey: async (onAccount) => {
       await (await ways()).passkey();
       markPasskeyHere();
-      await enter(onAccount);
+      await enter("passkey", onAccount);
     },
     newPasskey: async (onAccount) => {
       await (await ways()).newPasskey();
       markPasskeyHere();
-      await enter(onAccount);
+      await enter("passkey", onAccount);
     },
     farcaster: async (onAccount) => {
       await (await ways()).farcaster();
-      await enter(onAccount);
+      await enter("farcaster", onAccount);
     },
     app: async (option, onAccount) => {
       if (client) return done(await connectMiniApp());
       // A crypto app this browser announced answers in its own window; any other comes from Privy's list.
       if (option) return done(await connectWallet(option.id));
       await (await ways()).app();
-      await enter(onAccount);
+      await enter("wallet", onAccount);
     },
   };
   return (

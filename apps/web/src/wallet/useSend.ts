@@ -2,10 +2,11 @@ import type { Call } from "@ahand/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 
+import { tally } from "../count";
 import { config as app } from "../config";
 import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
-import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
+import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
 import { usdcRoute } from "./route";
 import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain } from "./state";
 import { viemPorts, type Signing } from "./userop";
@@ -70,6 +71,17 @@ function nextBlock(): Promise<void> {
     .finally(() => clearInterval(hurry));
 }
 
+/** The steps that are counted when their action lands. */
+const COUNTED: Partial<Record<SendAction, "raised" | "thanked" | "taken-out">> = { raise: "raised", thank: "thanked", transfer: "taken-out", withdraw: "taken-out" };
+
+/** Counts how a send ended (count.ts): the step its last action stands for, or the reason it did not go. A screen that stopped following says neither. */
+function countEnd(result: SendResult, action: SendAction | undefined): void {
+  const step = action && COUNTED[action];
+  if (!result.ok) {
+    if (result.reason !== "stopped") tally("not-sent", result.reason);
+  } else if (step && result.step === result.of - 1) tally(step);
+}
+
 export function useSend(): UseSend {
   const [state, setState] = useState<SendState>(IDLE);
   const stop = useRef<AbortController | undefined>(undefined);
@@ -100,7 +112,8 @@ export function useSend(): UseSend {
     }));
   }, []);
 
-  const finish = useCallback((result: SendResult): SendResult => {
+  const finish = useCallback((result: SendResult, action?: SendAction): SendResult => {
+    countEnd(result, action);
     setOpenWindow(undefined);
     setState((before) => ({ ...before, phase: result.ok ? "done" : "failed", result }));
     if (result.ok) result.settled.catch(() => undefined);
@@ -124,7 +137,7 @@ export function useSend(): UseSend {
       const usdc = owner && route ? { route, ports: () => viemPorts(env.client, owner, route) } : undefined;
       // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
       const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
-      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }));
+      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }), options.steps?.at(-1)?.action);
     },
     [begin, finish, onProgress],
   );
@@ -134,7 +147,7 @@ export function useSend(): UseSend {
       const env = begin();
       setState({ ...IDLE, phase: "watching", step: intent.kind === "tx" ? intent.step : 0, of: intent.kind === "userop" ? 1 : intent.of, atomic: intent.kind !== "tx", usdc: intent.kind === "userop", reached: "sent", ...(intent.hash ? { hash: intent.hash } : {}) });
       const wallet = intent.kind === "batch" && !intent.hash && intent.id ? await connectedWallet() : undefined;
-      return finish(await resumeIntent(env, intent, { ...options, onProgress, ...(wallet ? { wallet } : {}) }));
+      return finish(await resumeIntent(env, intent, { ...options, onProgress, ...(wallet ? { wallet } : {}) }), intent.action);
     },
     [begin, finish, onProgress],
   );

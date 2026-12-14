@@ -149,6 +149,7 @@ export function parseConfig(input: unknown): AppConfig {
     ...(root.previews === undefined ? {} : { previews: boolean(root.previews, "previews") }),
     ...(root.keep === undefined ? {} : { keep: boolean(root.keep, "keep") }),
     ...(root.notify === undefined ? {} : { notify: boolean(root.notify, "notify") }),
+    ...(root.count === undefined ? {} : { count: boolean(root.count, "count") }),
     ...(root.attribution === undefined ? {} : { attribution: boolean(root.attribution, "attribution") }),
     ...(root.privy === undefined || root.privy === null
       ? {}

@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./app";
+import { countCrash, startCounting, tally } from "./count";
 import { initLang, preloadLang } from "./i18n";
 import { startKeeping } from "./keep";
 import { restoreCarriedLink } from "./link-carry";
@@ -28,10 +29,11 @@ declare const __AHAND_PRIVY__: boolean | undefined;
  * into memory only on the way back from Google, Apple or X), start
  * fetching the device language's words, read this device's preferences (language, lens, theme;
  * none where storage is refused), load the chosen language's words, then render. React's own error reports are silenced: an error can carry text from a link, and
- * nothing of a link may reach the console.
+ * nothing of a link may reach the console. A build that counts takes the error's class and place from it, never its text (count.ts).
  */
 async function boot(): Promise<void> {
   startIntake();
+  startCounting();
   keepFocusFromZooming();
   restoreCarriedLink();
   preloadLang();
@@ -44,11 +46,10 @@ async function boot(): Promise<void> {
   watchTheme();
   listenForLensKey();
 
-  const quiet = () => undefined;
   createRoot(document.getElementById("root")!, {
-    onCaughtError: quiet,
-    onUncaughtError: quiet,
-    onRecoverableError: quiet,
+    onCaughtError: countCrash,
+    onUncaughtError: countCrash,
+    onRecoverableError: () => undefined,
   }).render(
     <StrictMode>
       <App />
@@ -112,7 +113,8 @@ async function restoreLogin(): Promise<void> {
   if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return;
   // In a Farcaster phone app the client's own account is the way in (joinMiniApp), never Privy.
   if (framed() && (await miniApp()) && !inWebClient()) return;
-  if (!privyMarked() && !privyReturning()) return;
+  const returning = privyReturning();
+  if (!privyMarked() && !returning) return;
   // Until this ends the frame draws no "Log in": the person is logged in, and is being let back in.
   setComingBack(true);
   // What the device keeps for them opens at once; their keys still wait for the confirmation.
@@ -121,6 +123,7 @@ async function restoreLogin(): Promise<void> {
     const { restoreSession } = await import("./wallet/state");
     // In a client's frame a slow Privy does not hold "Log in": its other way in works without Privy.
     await (inWebClient() ? Promise.race([restoreSession(), pause(PRIVY_WAIT_MS)]) : restoreSession());
+    if (returning && whoNow()) tally("logged-in", "social");
   } catch {
     // The code failed to load: the person presses "Log in" again.
   } finally {

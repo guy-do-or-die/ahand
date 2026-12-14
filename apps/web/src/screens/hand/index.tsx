@@ -5,6 +5,7 @@ import { isAddressEqual, type Address } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
+import { tally } from "../../count";
 import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
@@ -194,6 +195,10 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   const left = useMemo(() => (opened ? shakesLeft(opened.hand, opened.signedShakes) : undefined), [opened]);
   const people = useRouteHands(opened);
   const giveCheck = useGiveCheck(core, opened?.head.kind === "give" ? opened : undefined);
+  const there = read.data !== undefined && read.data.state !== "missing";
+  useEffect(() => {
+    if (there) tally("hand-opened");
+  }, [there]);
 
   if (!read.data || decimals === undefined) {
     // The link opened and the Hand's own read did not come: the network's failure keeps the link

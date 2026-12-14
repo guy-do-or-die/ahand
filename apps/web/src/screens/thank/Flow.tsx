@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAddressEqual, type Hex, type TransactionReceipt } from "viem";
 
 import { config, PAYEE_CONTRACTS } from "../../config";
+import { tally } from "../../count";
 import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
@@ -248,6 +249,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const sayThanks = async () => {
     if (busy.current || !ready) return;
     busy.current = true;
+    tally("thank-begun");
     setOutcome(undefined);
     let result = await send.send(calls, {
       onIntent: keep,

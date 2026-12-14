@@ -21,6 +21,10 @@ import {
   BUN,
   bunProblem,
   copyFunction,
+  COUNT_DETAILS,
+  COUNT_DIR,
+  COUNT_ENTRY,
+  COUNT_URL,
   exitProblem,
   expectedVercelJson,
   formatJson,
@@ -36,6 +40,7 @@ import {
   NOTIFY_URL,
   PUBLIC_CONFIG,
   publicConfig,
+  stageCount,
   stageFunction,
   stageNotify,
   VERCEL_JSON,
@@ -83,7 +88,7 @@ type Route = { src?: string; dest?: string; headers?: Record<string, string>; co
  * rewrites. A rewrite to the function's URL ends there (`fn`): Vercel then calls the function with
  * the request as it came (path and query unchanged; the rewrite names no parameter to add).
  */
-function serve(path: string): { status: number; file?: string; fn?: true; notify?: true; upstream?: string; headers: Record<string, string> } {
+function serve(path: string): { status: number; file?: string; fn?: true; notify?: true; count?: true; upstream?: string; headers: Record<string, string> } {
   const { routes, error } = getTransformedRoutes(vercel) as { routes: Route[] | null; error: unknown };
   if (error || !routes) throw new Error(`Vercel refuses the routes: ${JSON.stringify(error)}`);
   const isFile = (p: string) => {
@@ -105,6 +110,7 @@ function serve(path: string): { status: number; file?: string; fn?: true; notify
     if (afterFs && route.dest) {
       if (route.dest === FUNCTION_URL) return { status: 200, fn: true, headers };
       if (route.dest === NOTIFY_URL) return { status: 200, notify: true, headers };
+      if (route.dest === COUNT_URL) return { status: 200, count: true, headers };
       // A rewrite to another site: Vercel answers with what that site sends, under this site's origin.
       if (/^https?:\/\//.test(route.dest)) return { status: 200, upstream: path.replace(new RegExp(route.src), route.dest), headers };
       const file = isFile(route.dest.split("?")[0]!);
@@ -359,7 +365,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
     expect(readFileSync(join(VERCEL_ROOT, FUNCTION_ENTRY), "utf8")).toContain(`export { default } from "../${FUNCTION_DIR}/handler.mjs";`);
     expect(JSON.parse(readFileSync(join(VERCEL_ROOT, "api/package.json"), "utf8"))).toEqual({ private: true, type: "module", engines: { node: "24.x" } });
     expect(config.previews).toBe(true);
-    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 10 } });
+    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 10 }, [COUNT_ENTRY]: { includeFiles: `${COUNT_DIR}/**`, maxDuration: 5 } });
   });
 
   test("Vercel's route compiler sends Hands' addresses and cards to the function, with the app's headers; everything else stays as before", () => {
@@ -380,16 +386,16 @@ describe("link previews: a Hand's address and its card reach the view server's V
 
   test("a static-only host (previews false) has no function and no rewrite to it", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const off = vercelJson({ ...config, previews: false, handy: null, notify: false }, exit);
+    const off = vercelJson({ ...config, previews: false, handy: null, notify: false, count: false }, exit);
     expect(off.rewrites).toEqual([{ source: APP_PATHS, destination: "/index.html" }]);
     expect("functions" in off).toBe(false);
-    const on = vercelJson({ ...config, previews: undefined, handy: null, notify: undefined }, exit);
+    const on = vercelJson({ ...config, previews: undefined, handy: null, notify: undefined, count: undefined }, exit);
     expect(on.rewrites.map((rule) => rule.destination)).toEqual([FUNCTION_URL, FUNCTION_URL, "/index.html"]);
   });
 
   test("with Handy, the site passes on only the calls the app makes, /api/handy/ask and /api/handy/rate, to Handy's /api/ask and /api/rate, before the app's own paths", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const rules = vercelJson({ ...config, previews: false, notify: false, handy: { origin: "https://handy.example/any" } }, exit).rewrites;
+    const rules = vercelJson({ ...config, previews: false, notify: false, count: false, handy: { origin: "https://handy.example/any" } }, exit).rewrites;
     expect(rules).toEqual([
       { source: "/api/handy/ask", destination: "https://handy.example/api/ask" },
       { source: "/api/handy/rate", destination: "https://handy.example/api/rate" },
@@ -607,7 +613,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     }
     for (const path of ["/api/notifyx", "/api/notified/sent", "/raise"]) expect({ path, notify: serve(path).notify }).toEqual({ path, notify: undefined });
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const off = vercelJson({ ...config, notify: false }, exit);
+    const off = vercelJson({ ...config, notify: false, count: false }, exit);
     expect(off.rewrites.some((rule) => rule.destination === NOTIFY_URL)).toBe(false);
     expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY]);
   });
@@ -641,6 +647,85 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404 });
     const key = newChatKey();
     expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404 });
+  }, 120_000);
+});
+
+describe("the count server's Vercel Function: its addresses, and the function alone under node", () => {
+  const commit = /^[0-9a-f]{12}/.exec(spawnSync("git", ["rev-parse", "HEAD"], { cwd: VERCEL_ROOT, encoding: "utf8" }).stdout)![0];
+
+  test("its second address reaches it before the app's own paths; the first is the file's own, which Vercel answers before any rewrite", () => {
+    expect(config.count).toBe(true);
+    expect(`/${COUNT_ENTRY}`).toBe(`${COUNT_URL}.mjs`);
+    expect(vercel.rewrites.find((rule: { destination: string }) => rule.destination === COUNT_URL)).toEqual({ source: COUNT_DETAILS, destination: COUNT_URL });
+    expect(serve(COUNT_DETAILS)).toEqual({ status: 200, count: true, headers: appOf() });
+    for (const path of ["/api/counted", "/api/count/other", "/raise"]) expect({ path, count: serve(path).count }).toEqual({ path, count: undefined });
+    const off = vercelJson({ ...config, count: false }, readFileSync(join(dist, "exit.html"), "utf8"));
+    expect(off.rewrites.some((rule) => rule.destination === COUNT_URL)).toBe(false);
+    expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY, NOTIFY_ENTRY]);
+  });
+
+  test("the app's page names its commit; exit.html and the copy people keep name none and hold no code that counts", () => {
+    expect(readFileSync(join(dist, "index.html"), "utf8")).toContain(`<meta name="ahand-build" content="${commit}" />`);
+    for (const page of ["exit.html", "ahand.html"]) {
+      const text = readFileSync(join(dist, page), "utf8");
+      for (const sign of ["ahand-build", COUNT_URL, "raise-begun", "globalPrivacyControl"]) expect({ page, sign, there: text.includes(sign) }).toEqual({ page, sign, there: false });
+    }
+    const scripts = readdirSync(join(dist, "assets")).filter((name) => name.endsWith(".js"));
+    expect(scripts.filter((name) => readFileSync(join(dist, "assets", name), "utf8").includes(COUNT_URL))).toHaveLength(1);
+  });
+
+  test("node answers 503 with no store, and with one adds to the counter of the day and to nothing else", async () => {
+    const repo = join(scratch, "repo-count");
+    await stageCount(dist, join(repo, "apps/web"));
+    const { traced, files } = await functionFileList(repo, join(repo, "apps/web"), COUNT_ENTRY, COUNT_DIR);
+    expect(traced).toContain(`apps/web/${COUNT_DIR}/handler.mjs`);
+    expect(files).toContain(`apps/web/${COUNT_DIR}/count.json`);
+    const own = JSON.parse(readFileSync(join(repo, "apps/web", COUNT_DIR, "count.json"), "utf8")) as { build: string; scripts: string[] };
+    expect(own.build).toBe(commit);
+    const main = /src="\/(assets\/[^"]+\.js)"/.exec(readFileSync(join(dist, "index.html"), "utf8"))![1]!;
+    expect(own.scripts).toContain(main);
+    const lambda = copyFunction(repo, files, join(scratch, "lambda-count"));
+    const script = join(scratch, "call-count.mjs");
+    // A stand-in for the store's REST address, in the same process: what it is asked is what is printed.
+    writeFileSync(script, `
+      import { createServer } from "node:http";
+      const asked = [];
+      const store = createServer((request, response) => {
+        let body = "";
+        request.on("data", (part) => (body += part)).on("end", () => {
+          asked.push({ token: request.headers.authorization, args: JSON.parse(body).slice(2) });
+          response.setHeader("content-type", "application/json").end(JSON.stringify({ result: 1 }));
+        });
+      });
+      await new Promise((ready) => store.listen(0, "127.0.0.1", ready));
+      if (process.argv[3] === "store") {
+        process.env.UPSTASH_REDIS_REST_URL = "http://127.0.0.1:" + store.address().port;
+        process.env.UPSTASH_REDIS_REST_TOKEN = "a-token";
+      }
+      const { default: handler } = await import(process.argv[2]);
+      const post = async (body, path = "") => (await handler.fetch(new Request("https://ahand.in/api/count" + path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }))).status;
+      const event = { name: "crash", screen: "hand", build: ${JSON.stringify(commit)}, detail: "TypeError", place: ${JSON.stringify(`${main}:1:2`)} };
+      const text = ["TypeError", "build " + event.build, "Chrome 143"].join("\\n");
+      const statuses = [await post(event), await post({ ...event, hand: "12" }), await post(text, "/details")];
+      store.closeAllConnections();
+      store.close();
+      console.log(JSON.stringify({ statuses, asked }));
+    `);
+    const { UPSTASH_REDIS_REST_URL: _url, UPSTASH_REDIS_REST_TOKEN: _token, ...env } = process.env;
+    const call = (...more: string[]) => {
+      const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", COUNT_ENTRY), ...more], { encoding: "utf8", cwd: lambda, timeout: 60_000, env });
+      expect(run.stderr).toBe("");
+      // The answer is the one line it prints: the function writes none.
+      return JSON.parse(run.stdout) as { statuses: number[]; asked: { token: string; args: unknown[] }[] };
+    };
+    expect(call()).toEqual({ statuses: [503, 503, 503], asked: [] });
+    const { statuses, asked } = call("store");
+    expect(statuses).toEqual([204, 400, 204]);
+    const day = expect.stringMatching(/^ahand:(?:count|details):20\d\d-\d\d-\d\d$/);
+    expect(asked).toEqual([
+      { token: "Bearer a-token", args: [1, day, `crash|TypeError|${main}:1:2|hand|${commit}`, `crash|TypeError||hand|${commit}`, 4_000, 400 * 86_400] },
+      { token: "Bearer a-token", args: [1, day, `TypeError\nbuild ${commit}\nChrome 143`, 50, 30 * 86_400] },
+    ]);
   }, 120_000);
 });
 

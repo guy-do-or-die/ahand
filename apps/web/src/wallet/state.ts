@@ -5,6 +5,7 @@ import { connect, disconnect, getConnection, getConnections, getConnectors, reco
 
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
+import { tally } from "../count";
 import { inWebClient } from "../miniapp";
 import { chainOf } from "../chain/clients";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
@@ -196,6 +197,8 @@ export async function connectWallet(id: string, privy?: PrivyAsk): Promise<Conne
   if (connector.type === PRIVY_TYPE) chooseWay("privy");
   try {
     const result = await connect(config, { connector, chainId: app.chain.id, ...(privy ? { privy: { ...privy, stands: wayStands("privy") } } : {}) } as { connector: typeof connector; chainId: number });
+    // A login through Privy is counted where its kind is known (ConnectSheet.tsx).
+    if (connector.type !== PRIVY_TYPE) tally("logged-in", "wallet");
     return { ok: true, address: result.accounts[0]! };
   } catch (error) {
     const unreachable = unreachableOf(error);
@@ -259,7 +262,8 @@ export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutc
     return now.status === "connected" ? now.address : undefined;
   };
   let failure: unknown;
-  if (!inNow()) await connect(config, { connector }).catch((error: unknown) => (failure = error));
+  const before = inNow();
+  if (!before) await connect(config, { connector }).catch((error: unknown) => (failure = error));
   if (failure && inWebClient()) {
     onAnswer?.();
     await rejoinMiniApp(GIVEN_AFTER_NO_MS);
@@ -272,6 +276,7 @@ export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutc
     if (refused && stands()) clientRefused = true;
     return { ok: false, reason: refused ? "refused" : "failed" };
   }
+  if (!before) tally("logged-in", "farcaster");
   if (getConnection(config).connector?.id === FARCASTER_ID) {
     enteredByClient();
     // The email's session, if one was coming back, will not be asked for again.

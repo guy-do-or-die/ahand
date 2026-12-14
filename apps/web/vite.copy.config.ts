@@ -40,7 +40,8 @@ export default defineConfig({
   resolve: { conditions, alias: workspaceAlias },
   // No Privy: its window works only at the addresses its dashboard lists, and a kept file is at none.
   // No worker: one file has no second file to register.
-  define: { __AHAND_LOCAL__: JSON.stringify(isLocalChain()), __AHAND_PRIVY__: "false", __AHAND_KEEP__: "false" },
+  // No numbers: a kept file answers to nobody.
+  define: { __AHAND_LOCAL__: JSON.stringify(isLocalChain()), __AHAND_PRIVY__: "false", __AHAND_KEEP__: "false", __AHAND_COUNT__: "false" },
   cacheDir,
   publicDir: false,
   build: {

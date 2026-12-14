@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
 
 import { config, PREVIEWS, TESTNET } from "../../config";
+import { tally } from "../../count";
 import { navigate, placeNow, usePlace } from "../../router";
 import { cameBack, keepInTab, keptInTab } from "../../tab-kept";
 import { clientOf, useChainStatus, useCost, useNow } from "../../chain";
@@ -154,6 +155,7 @@ export default function RaiseScreen() {
   // A new hand starts from nothing: no words, and every choice back at the one a first visit
   // gets. What was chosen for the last hand was chosen for that hand.
   const startAnew = () => {
+    begun.current = false;
     setPoster("");
     setDetails("");
     setRewardKey(FIRST_REWARD);
@@ -175,12 +177,15 @@ export default function RaiseScreen() {
   // before it comes back (kept.ts). Taken once as the screen opens; a form already typed into wins.
   const typed = useRef(false);
   typed.current = poster !== "" || details !== "";
+  /** This hand's first word was counted (count.ts): typing it again after a login is no second beginning. */
+  const begun = useRef(false);
   useEffect(() => {
     if (!LOG_IN) return;
     let open = true;
     void keptOnce().then((form) => {
       if (!open || !form || typed.current || form.used) return;
       form.used = true;
+      begun.current = true;
       const kept = splitPoster(form.poster, form.details);
       setPoster(kept.title);
       setDetails(kept.content);
@@ -692,7 +697,20 @@ export default function RaiseScreen() {
             what the raiser types. The raised hand stands on the action, not here a second time. */}
         <Section id="raise-ask" heading="h1" label={<label htmlFor="raise-what">{t("raise.what")}</label>}>
           {/* The title and the details under it are typed as one thing (parts.tsx, Poster). */}
-          <Poster title={poster} details={details} onTitle={setPoster} onDetails={setDetails} titleMax={POSTER_STOP} detailsMax={MAX_DETAILS} titleOver={titleOver} detailsOver={detailsOver} />
+          <Poster
+            title={poster}
+            details={details}
+            onTitle={(text) => {
+              if (text && !begun.current) tally("raise-begun");
+              begun.current ||= text !== "";
+              setPoster(text);
+            }}
+            onDetails={setDetails}
+            titleMax={POSTER_STOP}
+            detailsMax={MAX_DETAILS}
+            titleOver={titleOver}
+            detailsOver={detailsOver}
+          />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
             <span id="raise-what-hint">{t("raise.what.hint")}</span>
             {/* The calm view counts only near the limit; the lens always counts. */}

@@ -12,12 +12,20 @@
     "api/notify.mjs": {
       "includeFiles": "notify/**",
       "maxDuration": 10
+    },
+    "api/count.mjs": {
+      "includeFiles": "count/**",
+      "maxDuration": 5
     }
   },
   "rewrites": [
     {
       "source": "/api/notify/(.*)",
       "destination": "/api/notify"
+    },
+    {
+      "source": "/api/count/details",
+      "destination": "/api/count"
     },
     {
       "source": "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})",
@@ -76,7 +84,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-4bW9kdN/zhOcuWed2qnaDAVNxAYBVMnAdAxXTbytIaQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus https://public.pimlico.io https://api.web3.bio https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-Z22Pnr1Yi4SfpvLro3KebPuyqtxuUOVD6U3hoNWToFc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus https://public.pimlico.io https://api.web3.bio https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     },

@@ -4,6 +4,7 @@ import type { Address, TypedDataDefinition } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
+import { tally } from "../../count";
 import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { useNames } from "../../names";
@@ -201,6 +202,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       const hand = handKey(opened.head.chainId, opened.head.core, opened.hand.handId);
       await put("shaken", { id: `${hand}:${position}`, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(named ? { payee: named } : {}) }).catch(() => undefined);
       setMade(pass);
+      tally("passed");
     } catch (error) {
       setFailure(failureOf(error));
     } finally {

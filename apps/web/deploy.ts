@@ -43,7 +43,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { parseDeployment } from "@ahand/abi";
 
-import { buildRecord } from "../../tools/manifest.ts";
+import { appTreeState, buildRecord } from "../../tools/manifest.ts";
 import { viewTokensOf } from "../view/src/config.ts";
 import { appCsp, appHeaders, type CspSources } from "./csp.ts";
 import { COPY_FILE, copyRecordOf } from "./pack.ts";
@@ -107,6 +107,21 @@ export const NOTIFY_DIR = "notify";
 export const NOTIFY_MAX_SECONDS = 10;
 export const NOTIFY_SRC = join(REPO_ROOT, "apps/notify");
 
+/**
+ * The count server's Vercel Function (the configuration's `count`): apps/web/api/count.mjs re-exports
+ * apps/web/count/handler.mjs, which the build bundles from apps/count (src/function-entry.ts)
+ * beside count.json: the build's commit and its scripts' names. Vercel answers /api/count with it as a file of
+ * api/; the second address, /api/count/details, is rewritten to it. Its store's address and token are in
+ * the project's environment, never in a file here.
+ */
+export const COUNT_ENTRY = "api/count.mjs";
+export const COUNT_URL = "/api/count";
+export const COUNT_DETAILS = "/api/count/details";
+export const COUNT_DIR = "count";
+/** One call is one request to the store, given up on after 3 s. */
+export const COUNT_MAX_SECONDS = 5;
+export const COUNT_SRC = join(REPO_ROOT, "apps/count");
+
 interface PublicConfig {
   chain: { id: number; local?: boolean; rpcUrls: string[] };
   cores: { trusted: { chainId: number; core: string }[]; canonical?: string };
@@ -127,6 +142,8 @@ interface PublicConfig {
   names?: { resolver: string } | null;
   /** The notify server as a Vercel Function: a person in a Farcaster client is told of an answer, a reply or a thanks. */
   notify?: boolean;
+  /** Numbers leave the app's pages for the count server, a Vercel Function of this site. */
+  count?: boolean;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */
@@ -137,6 +154,11 @@ export function previewsOn(config: Pick<PublicConfig, "previews">): boolean {
 /** Whether this build runs the notify server (absent means no). */
 export function notifyOn(config: Pick<PublicConfig, "notify">): boolean {
   return config.notify === true;
+}
+
+/** Whether this build counts (absent means no). */
+export function countOn(config: Pick<PublicConfig, "count">): boolean {
+  return config.count === true;
 }
 
 /** Whether this build logs in through Privy. */
@@ -194,16 +216,18 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
     installCommand: `cd ../.. && npx -y bun@${BUN} install --frozen-lockfile`,
     buildCommand: `cd ../.. && npx -y bun@${BUN} apps/web/deploy.ts build`,
     outputDirectory: VERCEL_OUT,
-    ...(previewsOn(config) || notifyOn(config)
+    ...(previewsOn(config) || notifyOn(config) || countOn(config)
       ? {
           functions: {
             ...(previewsOn(config) ? { [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: FUNCTION_MAX_SECONDS } } : {}),
             ...(notifyOn(config) ? { [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: NOTIFY_MAX_SECONDS } } : {}),
+            ...(countOn(config) ? { [COUNT_ENTRY]: { includeFiles: `${COUNT_DIR}/**`, maxDuration: COUNT_MAX_SECONDS } } : {}),
           },
         }
       : {}),
     rewrites: [
       ...(notifyOn(config) ? [{ source: NOTIFY_PATHS, destination: NOTIFY_URL }] : []),
+      ...(countOn(config) ? [{ source: COUNT_DETAILS, destination: COUNT_URL }] : []),
       ...(previewsOn(config)
         ? [
             { source: HAND_PATHS, destination: FUNCTION_URL },
@@ -304,7 +328,7 @@ export function buildApp(configFile: string, outDir: string, cacheDir?: string):
     // A public build is a production build whoever starts it: under another NODE_ENV (a test
     // runner's) the libraries ship their development code, and the copy people keep would not
     // be the file the host builds.
-    env: { ...process.env, NODE_ENV: "production", AHAND_CONFIG: configFile, AHAND_OUT_DIR: outDir, ...(cacheDir ? { AHAND_VITE_CACHE: cacheDir } : {}) },
+    env: { ...process.env, NODE_ENV: "production", AHAND_CONFIG: configFile, AHAND_OUT_DIR: outDir, AHAND_COMMIT: appTreeState().commit ?? "", ...(cacheDir ? { AHAND_VITE_CACHE: cacheDir } : {}) },
     stdio: ["ignore", "inherit", "inherit"],
   });
   if (run.status !== 0) throw new Error(`the app's build failed (exit ${run.status})`);
@@ -367,9 +391,16 @@ export const NOTIFY_SOURCE = `// The Vercel Function of the public test deployme
 export { default } from "../${NOTIFY_DIR}/handler.mjs";
 `;
 
+/** apps/web/api/count.mjs: the count server's function, a thin re-export of the bundle the build makes. */
+export const COUNT_SOURCE = `// The Vercel Function of the public test deployment: the count server, which adds one to a counter of the
+// day for a screen, a step, an error or a speed (docs/count.md). Written by \`bun apps/web/deploy.ts write\`;
+// ../count/ is made by the build command (apps/web/deploy.ts buildCount) before Vercel traces this file.
+export { default } from "../${COUNT_DIR}/handler.mjs";
+`;
+
 /** The files under the Root Directory that `write` makes besides vercel.json, and what they hold. */
 export function functionFiles(): Record<string, string> {
-  return { [FUNCTION_ENTRY]: FUNCTION_SOURCE, [NOTIFY_ENTRY]: NOTIFY_SOURCE, [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE };
+  return { [FUNCTION_ENTRY]: FUNCTION_SOURCE, [NOTIFY_ENTRY]: NOTIFY_SOURCE, [COUNT_ENTRY]: COUNT_SOURCE, [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE };
 }
 
 /**
@@ -459,13 +490,39 @@ export async function buildNotify(configFile: string, outDir: string): Promise<v
   writeFileSync(join(outDir, "notify.json"), formatJson(notifySettingsOf(config)));
 }
 
-/** The notify function's part of the Root Directory, put together in `webDir`, as `stageFunction` does for the view server's. */
-export async function stageNotify(configFile: string, webDir: string): Promise<void> {
-  await buildNotify(configFile, join(webDir, NOTIFY_DIR));
+/** What the count server knows of the build in `distDir`: the commit its page names, and its scripts. */
+export function countedBuildOf(distDir: string): { build: string; scripts: string[] } {
+  const build = /<meta name="ahand-build" content="([0-9a-f]{12})" \/>/.exec(readFileSync(join(distDir, "index.html"), "utf8"))?.[1] ?? "";
+  return { build, scripts: readdirSync(join(distDir, "assets")).filter((name) => name.endsWith(".js")).sort().map((name) => `assets/${name}`) };
+}
+
+/** The count server's folder (apps/web/count on Vercel): apps/count bundled for Node.js by Bun, and count.json. */
+export async function buildCount(distDir: string, outDir: string): Promise<void> {
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  const built = await Bun.build({ entrypoints: [join(COUNT_SRC, "src/function-entry.ts")], target: "node", format: "esm", outdir: outDir, naming: { entry: "handler.mjs" } });
+  if (!built.success) throw new Error(`the count server's function did not bundle: ${built.logs.map(String).join("\n")}`);
+  writeFileSync(join(outDir, "count.json"), formatJson(countedBuildOf(distDir)));
+}
+
+/** The generated api files, written under `webDir`. */
+function writeFunctionFiles(webDir: string): void {
   for (const [path, text] of Object.entries(functionFiles())) {
     mkdirSync(dirname(join(webDir, path)), { recursive: true });
     writeFileSync(join(webDir, path), text);
   }
+}
+
+/** The notify function's part of the Root Directory, put together in `webDir`, as `stageFunction` does for the view server's. */
+export async function stageNotify(configFile: string, webDir: string): Promise<void> {
+  await buildNotify(configFile, join(webDir, NOTIFY_DIR));
+  writeFunctionFiles(webDir);
+}
+
+/** The same for the count function, of the build in `distDir`. */
+export async function stageCount(distDir: string, webDir: string): Promise<void> {
+  await buildCount(distDir, join(webDir, COUNT_DIR));
+  writeFunctionFiles(webDir);
 }
 
 /**
@@ -474,10 +531,7 @@ export async function stageNotify(configFile: string, webDir: string): Promise<v
  */
 export async function stageFunction(configFile: string, distDir: string, webDir: string): Promise<void> {
   await buildFunction(configFile, distDir, join(webDir, FUNCTION_DIR));
-  for (const [path, text] of Object.entries(functionFiles())) {
-    mkdirSync(dirname(join(webDir, path)), { recursive: true });
-    writeFileSync(join(webDir, path), text);
-  }
+  writeFunctionFiles(webDir);
 }
 
 function filesUnder(dir: string, base: string): string[] {
@@ -547,6 +601,11 @@ async function main(argv: string[]): Promise<number> {
       const notifyDir = join(VERCEL_ROOT, NOTIFY_DIR);
       await buildNotify(configFile, notifyDir);
       console.log(`vercel: the notify server's function bundled into ${notifyDir} for ${NOTIFY_ENTRY}`);
+    }
+    if (countOn(JSON.parse(readFileSync(configFile, "utf8")))) {
+      const countDir = join(VERCEL_ROOT, COUNT_DIR);
+      await buildCount(out, countDir);
+      console.log(`vercel: the count server's function bundled into ${countDir} for ${COUNT_ENTRY}`);
     }
     const want = formatJson(expectedVercelJson(out, configFile));
     rmSync(scratch, { recursive: true, force: true });

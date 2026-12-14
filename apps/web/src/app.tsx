@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { atScreen } from "./count";
 import { useLang } from "./i18n";
 import { interceptLinks, usePlace } from "./router";
 import { resolve } from "./routes";
@@ -22,6 +23,7 @@ export function App() {
 
   const { name, route, params } = resolve(place);
   const Screen = route?.screen;
+  useEffect(() => atScreen(name), [name]);
 
   return (
     <div ref={root} data-lang={lang} className="contents">

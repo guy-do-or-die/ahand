@@ -58,3 +58,6 @@ __pycache__/
 
 # The notify server bundled for its Vercel Function, made by the same build
 apps/web/notify/
+
+# The count server bundled for its Vercel Function, made by the same build
+apps/web/count/

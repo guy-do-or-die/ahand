@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { trusts } from "../../chain";
 import { config } from "../../config";
+import { tally } from "../../count";
 import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
@@ -10,6 +11,7 @@ import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
 import { hear, useHeard, useHeardReady } from "./heard";
+import { stillDelivering } from "./waiting";
 
 /**
  * The giver's side of delivery. One outbox per tab over the device's
@@ -50,8 +52,27 @@ function notify(): void {
   for (const listener of [...listeners]) listener();
 }
 
+/** An answer sent from this page has this long to reach enough relays before it is counted as late (count.ts). */
+const LATE_MS = 60_000;
+/** The answers not counted yet, each with its clock. */
+const awaited = new Map<string, ReturnType<typeof setTimeout>>();
+
+function awaitDelivery(key: string): void {
+  const late = () => {
+    awaited.delete(key);
+    tally("answer-late");
+  };
+  awaited.set(key, setTimeout(late, LATE_MS));
+}
+
 function changed(entry: OutboxEntry): void {
   entries.set(entry.key, entry);
+  const late = awaited.get(entry.key);
+  if (late !== undefined && !stillDelivering(entry)) {
+    clearTimeout(late);
+    awaited.delete(entry.key);
+    tally("answer-delivered");
+  }
   notify();
   tellTabs({ outbox: entry.key });
   // A relay took it: the site's notify server may tell the one it is for (notify.ts).
@@ -210,7 +231,11 @@ export function useNotesTo(to: Hex | undefined, hand: HandRef): OutboxEntry[] {
  */
 export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean; answerSalt?: Hex } = {}): Promise<OutboxEntry> {
   const box = await giverOutbox();
-  const entry = await box.send(inbox, envelope, chatKey, { ...options, onWritten: changed });
+  const onWritten = (entry: OutboxEntry) => {
+    if (entry.envelope.kind === "give") awaitDelivery(entry.key);
+    changed(entry);
+  };
+  const entry = await box.send(inbox, envelope, chatKey, { ...options, onWritten });
   changed(entry);
   return entry;
 }

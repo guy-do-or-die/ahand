@@ -28,6 +28,7 @@
   "previews": true,
   "keep": true,
   "notify": true,
+  "count": true,
   "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
   "names": { "resolver": "https://api.web3.bio" },
   "prices": {

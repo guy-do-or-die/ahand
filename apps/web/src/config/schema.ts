@@ -190,6 +190,12 @@ export interface AppConfig {
    * on `relays`, and every page that sends a wrap or a thanks says so there. Absent means no: a stand or a static host has no such server.
    */
   notify?: boolean;
+  /**
+   * Numbers leave the page for the site's count server at /api/count (src/count.ts, apps/count):
+   * which screen, which step, which error, how fast, and nothing of whom or of which Hand. Absent means no: a
+   * stand counts only when it is brought up to (`up --count`), and then nothing leaves this machine.
+   */
+  count?: boolean;
   /** Handy, the reference agent: a small figure on every screen that opens a chat with it in a corner. Absent means none. */
   handy?: HandyConfig;
   /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
