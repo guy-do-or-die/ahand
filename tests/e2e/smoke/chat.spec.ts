@@ -27,8 +27,10 @@
  * - hook, reply, gist: the answer's hook goes with the Give, the raiser's reply is signed by the
  *   Hand's reply key (told once what it gives), the giver's device checks it, keeps it across a
  *   reload and saves it as a file, and only then offers the gist;
- * - a Hand outside Signals' measure, or with no reward: the giver is told before answering that
- *   there is no Down, the reply is not signed, and the gist is the giver's to send anyway.
+ * - a Hand outside Signals' measure: the giver is told before answering that there is no
+ *   Down, the reply is not signed, and the gist is the giver's to send anyway;
+ * - a Hand with no reward: neither side is told there can be a Down, and the gist goes once the
+ *   raiser replies, as the giver was told.
  */
 import { approveCall, checkReply, fundCall } from "@ahand/sdk";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -669,15 +671,34 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   await close(contexts);
 });
 
-for (const { what, raise, why } of [
-  { what: "outside Signals' measure", raise: ["--token", "blacklist"], why: "token" },
-  { what: "with no reward", raise: ["--reward", "0"], why: "reward" },
-]) test(`a hand ${what}: no 👎; the reply is not signed; the gist waits for the giver's own press`, async ({ browser, baseURL }) => {
-  const raised = myRaise(...raise);
+test("a hand with no reward: the details go once the raiser replies, as the line under the answer says, and neither side is told there can be a 👎", async ({ browser, baseURL }) => {
+  const raised = myRaise("--reward", "0");
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
-  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", why, { timeout: 20_000 });
+  await expect(giver.locator("#give-words-hint")).toHaveText("This hand carries no reward: a thank-you only. The first line goes to the raiser at once, the details once they reply.");
+  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", "reward", { timeout: 20_000 });
+  await giverSends(giver, HOOK, GIST);
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(raiser.getByTestId("my-reply-input")).toBeVisible();
+  await expect(raiser.getByTestId("my-reply-down")).toHaveCount(0);
+  await raiserSays(raiser, "Which café?");
+
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
+  expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
+  await lensOn(giver);
+  await expect(giver.getByTestId("give-gist-state")).toContainText("no 👎 with weight");
+  await expect(giver.getByTestId("give-signed-reply-save")).toHaveCount(0);
+  await close(contexts);
+});
+
+test("a hand outside Signals' measure: no 👎; the reply is not signed; the gist waits for the giver's own press", async ({ browser, baseURL }) => {
+  const raised = myRaise("--token", "blacklist");
+  const { raiser, giver, contexts } = await two(browser);
+  await raiserOpens(raiser, raised);
+  await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
+  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", "token", { timeout: 20_000 });
   await giverSends(giver, HOOK, GIST);
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
 

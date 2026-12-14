@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { describe, expect, test } from "bun:test";
-import { answerData, checkReply, isAnswerOf, replyAddressOf, signReply } from "@ahand/sdk";
+import { answerData, checkReply, isAnswerOf, replyAddressOf } from "@ahand/sdk";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { all, configureDb } from "../../store/db";
@@ -57,7 +57,7 @@ describe("the order hook, reply, gist", () => {
       expect(await signedReplyHolds(undefined, place, use)).toBe(false);
       // A reward Core does not hold, and none: Signals refuses both.
       expect(await signedReplyHolds((await signedReplyFor(replySecret, { ...signing, reward: 25_000_001n }))!, place, use)).toBe(false);
-      expect(await signedReplyHolds({ sig: await signReply(replySecret, { ...at, signals: signals.address, reward: 0n }), reward: "0" }, place, use)).toBe(false);
+      expect(await signedReplyHolds((await signedReplyFor(replySecret, { ...signing, reward: 0n }))!, place, use)).toBe(false);
     }
   });
 
@@ -77,14 +77,12 @@ describe("the order hook, reply, gist", () => {
     expect(bestReply([])).toBeUndefined();
   });
 
-  test("a reward whose 1 % is nothing leaves no 👎: the reply is not signed, and one signed all the same lets no gist go", async () => {
-    for (const reward of [0n, 1n, 99n]) {
-      expect(await signedReplyFor(replySecret, { ...signing, reward })).toBeUndefined();
-      const sig = await signReply(replySecret, { ...at, signals: signals.address, reward });
-      for (const use of ["gist", "down"] as const) expect(await signedReplyHolds({ sig, reward: String(reward) }, { ...place, reward }, use)).toBe(false);
+  test("a reward whose 1 % is nothing leaves no 👎, and the gist goes for the raiser's reply as on any hand", async () => {
+    for (const reward of [0n, 1n, 99n, 100n]) {
+      const signedReply = (await signedReplyFor(replySecret, { ...signing, reward }))!;
+      expect(await signedReplyHolds(signedReply, { ...place, reward }, "gist")).toBe(true);
+      expect(await signedReplyHolds(signedReply, { ...place, reward }, "down")).toBe(reward === 100n);
     }
-    const least = (await signedReplyFor(replySecret, { ...signing, reward: 100n }))!;
-    for (const use of ["gist", "down"] as const) expect(await signedReplyHolds(least, { ...place, reward: 100n }, use)).toBe(true);
   });
 
   test("no signed reply where there is nothing to sign for, or before the raise has settled", async () => {

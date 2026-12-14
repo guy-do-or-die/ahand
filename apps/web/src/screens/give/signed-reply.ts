@@ -72,9 +72,10 @@ export interface SignedReplyPlace {
 /**
  * What a signed reply is checked for. "gist": whether the gist may go for it, so it names the Hand's
  * whole reward in Core now: a raiser could name a smaller one, which makes the Down cheaper. "down":
- * whether a Down can be put with it, so it names what Signals takes, any reward not above Core's:
- * one added to the Hand after the reply leaves that reply good. For either, a Down for the reward
- * named takes something (`leavesDown`).
+ * whether a Down can be put with it, so it names what Signals takes, a reward whose Down takes
+ * something (`leavesDown`) and not above Core's: one added to the Hand after the reply leaves that
+ * reply good. On a Hand whose reward leaves no Down the gist goes all the same, as the screen says
+ * it does once the raiser replies, and the lens says there is no Down.
  */
 export type SignedReplyUse = "gist" | "down";
 
@@ -90,7 +91,7 @@ export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at
   } catch {
     return false;
   }
-  if (!leavesDown(named) || (use === "gist" ? named !== at.reward : named > at.reward)) return false;
+  if (use === "gist" ? named !== at.reward : !leavesDown(named) || named > at.reward) return false;
   const fields: ReplyFields = { chainId: at.chainId, signals: at.signals, handId: at.handId, giver: at.giver, reward: named, dataHash: at.dataHash };
   return checkReply(at.reply, fields, signedReply.sig);
 }
@@ -98,14 +99,14 @@ export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at
 /**
  * The signature a reply carries, made by the Hand's reply secret the page holds: no wallet is
  * asked. Undefined where there is nothing to sign for: no Signals on this network, a Hand in
- * another token, not settled yet or of a reward that leaves no Down, a giver not known yet.
+ * another token or not settled yet, a giver not known yet.
  */
 export async function signedReplyFor(
   replySecret: Hex,
   at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
 ): Promise<{ sig: Hex; reward: string } | undefined> {
   if (!at.signals || !at.giver || !at.token || at.reward === undefined || !at.dataHash || !at.settled) return undefined;
-  if (!isAddressEqual(at.token, at.signals.measure) || !leavesDown(at.reward)) return undefined;
+  if (!isAddressEqual(at.token, at.signals.measure)) return undefined;
   const sig = await signReply(replySecret, { chainId: at.chainId, signals: at.signals.address, handId: at.handId, giver: at.giver, reward: at.reward, dataHash: at.dataHash });
   return { sig, reward: at.reward.toString() };
 }
