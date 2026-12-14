@@ -525,7 +525,7 @@ export function logWindowsOver(client: object, fromBlock: bigint, toBlock: bigin
 
 /** Words nodes use when an `eth_getLogs` asks for too many blocks. */
 const RANGE_WORDS =
-  /block range|range limit|limited to|too many blocks|range (?:is )?too (?:large|wide|big)|exceed(?:s|ed)?\b.*\brange|max(?:imum)? (?:block )?range/i;
+  /block range|range limit|limited to|too many blocks|range (?:is )?too (?:large|wide|big)|ranges over \d|exceed(?:s|ed)?\b.*\brange|max(?:imum)? (?:block )?range/i;
 /** Words nodes use when the blocks asked hold too many logs: a limit of the data, not of the range. */
 const RESULT_WORDS = /too many (?:results|logs)|more than \d[\d,]* (?:results|logs)|response size|returned more than/i;
 /** Words of a rate limit: not a refusal of the range, so a smaller window would not help. */
@@ -536,8 +536,8 @@ const RATE_WORDS = /rate.?limit|too many requests|requests per|capacity/i;
  * window would help, and the size must not be learnt from them.
  */
 const MISSING_WORDS = /beyond (?:the )?(?:current |latest )?(?:head|tip|chain)|header not found|unknown block|block (?:is )?not found|not (?:yet )?(?:been )?(?:synced|mined|available)/i;
-/** A limit a node names in its refusal: "limited to a 200 range", "a 2000 block range", "maximum block range of 500". */
-const NAMED_LIMITS = [/limited to (?:a )?(\d[\d,]*)/i, /(\d[\d,]*)[ -]block range/i, /max(?:imum)? (?:block )?range (?:of |is )?(\d[\d,]*)/i];
+/** A limit a node names in its refusal: "limited to a 200 range", "a 2000 block range", "maximum block range of 500", "ranges over 100 blocks". */
+const NAMED_LIMITS = [/limited to (?:a )?(\d[\d,]*)/i, /(\d[\d,]*)[ -]block range/i, /max(?:imum)? (?:block )?range (?:of |is )?(\d[\d,]*)/i, /ranges over (\d[\d,]*) blocks/i];
 
 /**
  * A node's refusal of an `eth_getLogs` for its size: "range" when the node limits how many blocks

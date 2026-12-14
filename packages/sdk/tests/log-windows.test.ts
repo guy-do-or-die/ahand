@@ -227,6 +227,8 @@ describe("logRangeRefusal: what counts as a refusal of the range", () => {
     expect(logRangeRefusal(new Error("query exceeds max block range 1000", { cause: { code: -32602 } }))).toEqual({ kind: "range", limit: 1_000 });
     expect(logRangeRefusal({ code: -32602, message: "invalid params: maximum block range of 500 exceeded" })).toEqual({ kind: "range", limit: 500 });
     expect(logRangeRefusal({ code: -32000, message: "You can make eth_getLogs requests with up to a 2,000 block range" })).toEqual({ kind: "range", limit: 2_000 });
+    // dRPC's public nodes, with HTTP 400 (2026-12-14).
+    expect(logRangeRefusal({ code: 35, message: "ranges over 100 blocks are not supported on free plan" })).toEqual({ kind: "range", limit: 100 });
     expect(logRangeRefusal({ code: -32005, message: "query returned more than 10000 results" })).toEqual({ kind: "results" });
     // A node without the blocks asked says "block range" too, but a smaller window would not help.
     expect(logRangeRefusal({ code: -32000, message: "block range extends beyond current head block" })).toBeUndefined();
