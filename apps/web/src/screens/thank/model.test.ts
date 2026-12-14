@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { CORE_ABI, TIP_ABI, type Give, type HandLog, type SignedShake } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
-import { closedTo, droppedMargins, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { readMoney } from "../../ui/judge";
+import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -213,6 +214,24 @@ describe("predictTip: AHandTip's arithmetic", () => {
   test("a share for Tip or Core is not moved, the giver's own included", () => {
     expect(predictTip(3n * USD, [shake(TIP, 10_000, 9_000)], give(9_000), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
     expect(predictTip(3n * USD, [], give(10_000, CORE), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
+  });
+});
+
+describe("mostToName: how much the field of a tip takes", () => {
+  const ctx = { tipper: RAISER, tip: "0x00000000000000000000000000000000000071b0" as Address, core: CORE };
+  const typed = (text: string, balance: bigint, route: SignedShake[], at: Give) => readMoney(text, 6, (amount) => mostToName(predictTip(amount, route, at, ctx), balance)).status;
+
+  test("with every share leaving, no more than is held", () => {
+    expect(typed("0.000002", 2n, [shake(A, 10_000, 9_000)], give(9_000))).toBe("ok");
+    expect(typed("0.000003", 2n, [shake(A, 10_000, 9_000)], give(9_000))).toBe("too-much");
+  });
+
+  test("a unit that stays by rounding is not asked for: of 3 along two halves only 2 leave a giver who tips, so 2 is enough", () => {
+    const halves = [shake(A, 10_000, 5_000), shake(B, 5_000, 0, KEY2)];
+    expect(predictTip(3n, halves, give(0, RAISER), ctx).map((row) => row.amount)).toEqual([1n, 1n, 0n]);
+    expect(typed("0.000003", 2n, halves, give(0, RAISER))).toBe("ok");
+    // Of 2 nothing stays, so 2 units are asked for in full.
+    expect(typed("0.000002", 1n, halves, give(0, RAISER))).toBe("too-much");
   });
 });
 

@@ -18,7 +18,7 @@ import { foundry } from "viem/chains";
 import { account, pickDevAccount } from "../lib/accounts";
 import { devicePut, handKey } from "../lib/feat-my/store";
 import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
-import { shakenAndGiven } from "../lib/feat-thank/fixtures";
+import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { balanceOf, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
 import { HOLD_PRESS_MS } from "../lib/ways";
@@ -205,6 +205,37 @@ test("a tipper who stands on the route pays and allows only what leaves: their o
     expect(await balanceOf(chain, usd, tipper.address)).toBe(0n);
     expect(await balanceOf(chain, usd, made.given.payee)).toBe(before + 9n * USD);
     expect(await chain.client.readContract({ address: usd, abi: erc20Abi, functionName: "allowance", args: [tipper.address, tipAddress()] })).toBe(0n);
+  } finally {
+    await landed(back.writeContract({ address: usd, abi: erc20Abi, functionName: "transfer", args: [tipper.address, aside] }));
+  }
+});
+
+test("a share that stays by rounding alone is not asked for: of 3 units along two halves 2 leave, and 2 held are enough", async ({ page }) => {
+  // The two shakers keep half each, so the helper's claim is 0: of 3 units each shaker gets 1 and
+  // the third, the dust, is the helper's. The helper tips its own answer, so that unit stays.
+  const raised = craft<{ address: string }>("raise", "--reward", "20", "--min-claim", "0", "--title", "A violin to borrow for one evening");
+  const first = craft<{ address: string }>("shake", raised.address, "--margin", "5000", "--payee-account", "2");
+  const second = craft<{ address: string }>("shake", first.address, "--margin", "5000", "--payee-account", "4");
+  const given = craft<{ address: string }>("give", second.address, "--giver", "5");
+  const tipper = account(5);
+  const wallet = createWalletClient({ account: privateKeyToAccount(tipper.privateKey), chain: foundry, transport: http(stand.rpc) });
+  const back = createWalletClient({ account: privateKeyToAccount(account(3).privateKey), chain: foundry, transport: http(stand.rpc) });
+  const landed = async (hash: Promise<Hex>) => expect((await chain.client.waitForTransactionReceipt({ hash: await hash })).status).toBe("success");
+  const aside = (await balanceOf(chain, usd, tipper.address)) - 2n;
+  await landed(wallet.writeContract({ address: usd, abi: erc20Abi, functionName: "transfer", args: [account(3).address, aside] }));
+  try {
+    await page.goto("/tip");
+    await page.getByTestId("thank-input").fill(given.address);
+    await page.getByTestId("thank-open").click();
+    await pickDevAccount(page, 5);
+    const amount = page.getByTestId("thank-tip-amount");
+    await expect(amount).toContainText("You have $0.000002");
+    await amount.locator("input").fill("0.000003");
+    await expect(page.getByTestId("thank-tip-swipe")).toContainText("0.000003");
+    await expect(amount.getByRole("alert")).toHaveCount(0);
+    expect((await predicted(page)).map((row) => row.amount)).toEqual([1n, 1n, 0n]);
+    await tipAndWait(page);
+    expect(await balanceOf(chain, usd, tipper.address)).toBe(0n);
   } finally {
     await landed(back.writeContract({ address: usd, abi: erc20Abi, functionName: "transfer", args: [tipper.address, aside] }));
   }

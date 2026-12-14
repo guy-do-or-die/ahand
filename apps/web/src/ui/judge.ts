@@ -25,13 +25,17 @@ export type MoneyReading =
  */
 const THOUSANDS = /^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]*)?$/;
 
+/** The most an amount may be: one sum for any amount, or one that goes by the amount typed; undefined is no bound. */
+export type MoneyMax = bigint | ((amount: bigint) => bigint | undefined);
+export const maxFor = (max: MoneyMax | undefined, amount: bigint): bigint | undefined => (typeof max === "function" ? max(amount) : max);
+
 /**
  * Reads an amount typed by a person: "40", "12.5", "12,5", "$1 000", ".5". Zero is an amount
  * (Core takes a reward of zero). More digits after the point than the token has is invalid:
  * nothing is rounded behind the person's back. A comma with one or two digits after it is a
  * decimal comma; one with exactly three is refused with a hint, since "1,000" was read as $1.
  */
-export function readMoney(text: string, decimals: number, max?: bigint): MoneyReading {
+export function readMoney(text: string, decimals: number, max?: MoneyMax): MoneyReading {
   const spaced = text.replace(/[\s  $_]/g, "");
   if (THOUSANDS.test(spaced)) return { status: "invalid", hint: "thousands", plain: spaced.replace(/,/g, "") };
   const cleaned = spaced.replace(",", ".");
@@ -43,7 +47,8 @@ export function readMoney(text: string, decimals: number, max?: bigint): MoneyRe
   if (whole === "" && fraction === "") return { status: "invalid" };
   if (fraction.length > decimals) return { status: "invalid" };
   const amount = BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt(fraction.padEnd(decimals, "0") || "0");
-  if (max !== undefined && amount > max) return { status: "too-much", amount };
+  const most = maxFor(max, amount);
+  if (most !== undefined && amount > most) return { status: "too-much", amount };
   return { status: "ok", amount };
 }
 

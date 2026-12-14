@@ -73,6 +73,16 @@ export function predictTip(amount: bigint, signedShakes: readonly SignedShake[],
 }
 
 /**
+ * The most the amount of a tip may name, for the rows Tip would move of that very amount: the
+ * balance, or no bound where part of it stays with the tipper, for then less leaves than is named
+ * and it is what leaves that is held to the balance. A share can stay by rounding alone, so an
+ * estimate on another amount does not say it.
+ */
+export function mostToName(payouts: readonly Payout[], balance: bigint): bigint | undefined {
+  return payouts.some((row) => row.stays) ? undefined : balance;
+}
+
+/**
  * Whether the transaction's own Tip logs moved what the screen said: one tip of this Hand by this
  * payer in its token, along this route and to this Give, every row predicted to a payee, of that
  * amount, and nothing else. Tip names the route in `Tipped` and the Give in `GiverTipped`, which is

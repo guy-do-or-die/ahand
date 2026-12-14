@@ -1,5 +1,5 @@
-import { approveCall, BPS, readDescription, readThank, setupCall, tipCall, type Call } from "@ahand/sdk";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { approveCall, readDescription, readThank, setupCall, tipCall, type Call } from "@ahand/sdk";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
@@ -11,7 +11,7 @@ import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWa
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { payeeFindings, predictPayouts, predictTip, tippedAsPredicted, type Payout } from "./model";
+import { mostToName, payeeFindings, predictPayouts, predictTip, tippedAsPredicted, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
@@ -63,10 +63,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     ]);
     return { allowance, balance };
   }, chainId);
-  const payouts = useMemo<Payout[]>(() => predictTip(amount ?? 0n, signedShakes, signedGive.give, { tipper: account, tip, core }), [amount, signedShakes, signedGive, account, tip, core]);
+  const payoutsOf = useCallback((of: bigint) => predictTip(of, signedShakes, signedGive.give, { tipper: account, tip, core }), [signedShakes, signedGive, account, tip, core]);
+  const payouts = useMemo<Payout[]>(() => payoutsOf(amount ?? 0n), [payoutsOf, amount]);
   // What leaves the account, and so what it must hold and let Tip move: a share that stays is never pulled (AHandTip `tip`).
   const paid = payouts.reduce((sum, row) => sum + row.amount, 0n);
-  const keepsShare = useMemo(() => predictTip(BigInt(BPS), signedShakes, signedGive.give, { tipper: account, tip, core }).some((row) => row.stays), [signedShakes, signedGive, account, tip, core]);
   const needsApprove = paid > 0n && funds.data !== undefined && funds.data.allowance < paid;
   // Tip keeps back a share for itself, Core or the tipper; one for Signals it sends there, where
   // nothing can send it on. A route that pays Signals is not tipped.
@@ -254,8 +254,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
               listed={listed}
               onReading={setReading}
               disabled={sending}
-              // With a share that stays, more than the balance may be named: what leaves is held to it (`short`).
-              {...(funds.data ? { ...(keepsShare ? {} : { max: funds.data.balance }), hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
+              // Where part of the amount typed stays, more than the balance may be named: what leaves is held to it (`short`).
+              {...(funds.data ? { max: (typed: bigint) => mostToName(payoutsOf(typed), funds.data!.balance), hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
             />
           </div>
         ) : null}
