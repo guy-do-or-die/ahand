@@ -116,6 +116,11 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
   const shownShort = await openedTitle(browser, short);
   expect(shownShort).toContain(title);
   expect(shownShort).toContain("$50");
+
+  // From here straight to the Hand's own page, where its answers come.
+  await page.getByTestId("raise-own").click();
+  await expect(page).toHaveURL(new RegExp(`/my/raised/(?:[0-9]+/)?${handId}$`));
+  await expect(page.locator("main")).toContainText(title);
   await context.close();
 });
 

@@ -164,8 +164,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <Mark kind="chain" />
       </Disclose>
 
-      {/* The ways on from here are not this screen's action: two plain links. */}
+      {/* The ways on from here are not this screen's action: plain links, this Hand's own page, where its answers come, first. */}
       <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <QuietButton compact variant="text" disabled={mustSave} data-testid={TID.raise.own} onClick={() => navigate(`/my/raised${handPath({ chainId, handId })}`)}>
+          {t("raise.share.own")}
+        </QuietButton>
         <QuietButton compact variant="text" disabled={mustSave} onClick={onAgain}>
           {t("raise.share.again")}
         </QuietButton>

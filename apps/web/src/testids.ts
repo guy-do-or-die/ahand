@@ -111,6 +111,7 @@ export const TID = {
     nudge: "raise-nudge",
     visibility: "raise-visibility", // data-value: public | unlisted | hidden
     unfurl: "raise-unfurl",
+    own: "raise-own", // from a Hand just raised to its own page
     unfurlCard: "raise-unfurl-card",
     unfurlTitle: "raise-unfurl-title",
     fineTune: "raise-fine-tune",
