@@ -282,11 +282,15 @@ function Actions({ token, amount, payee, offer, from, kept, why, onFailure, onDo
               { key: "elsewhere", label: t("waiting.withdraw.elsewhere"), dashed: true },
             ]}
             selectedKey={where}
-            onSelect={(key) => setWhere(key as "here" | "elsewhere")}
+            onSelect={(key) => {
+              setWhere(key as "here" | "elsewhere");
+              // The address field starts over each time it opens, so the reading starts over with it.
+              setReading({ status: "empty" });
+            }}
           />
           {where === "elsewhere" ? (
             <div data-testid={TID.waiting.withdrawTo}>
-              <AddressInput label={t("waiting.withdraw.toLabel")} ctx={{ core: CORE, raiser: zeroAddress, token: token.address, ...PAYEE_CONTRACTS }} onReading={setReading} />
+              <AddressInput label={t("waiting.withdraw.toLabel")} ctx={{ core: CORE, raiser: zeroAddress, token: token.address, ...PAYEE_CONTRACTS }} onReading={setReading} sending />
             </div>
           ) : null}
         </>

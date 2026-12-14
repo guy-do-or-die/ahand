@@ -105,3 +105,9 @@ test("half an address is incomplete; a wrong capital letter is a slip", () => {
   expect(readAddress("vitalik.eth", ctx)).toEqual({ status: "incomplete" });
   expect(readAddress(OTHER.replace("C5", "c5"), ctx)).toEqual({ status: "typo" });
 });
+
+test("where the press itself sends the money, the token's own contract is refused, and everything else reads the same", () => {
+  expect(readAddress(ctx.token, ctx, true)).toEqual({ status: "refused", problem: "token", address: ctx.token });
+  expect(payeeOf(readAddress(ctx.token, ctx, true))).toBeUndefined();
+  for (const text of [ctx.core, ctx.raiser, OTHER, "0x7099", ""]) expect(readAddress(text, ctx, true)).toEqual(readAddress(text, ctx));
+});

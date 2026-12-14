@@ -300,6 +300,17 @@ test("the payee connected takes it out to another address; the money lands there
   const to = page.getByTestId("waiting-withdraw-to").locator("textarea");
   await to.fill("0x0000000000000000000000000000000000000000");
   await expect(page.getByTestId("waiting-withdraw")).toBeDisabled(); // the zero address is refused
+  await to.fill(token);
+  await expect(page.getByTestId("waiting-withdraw-to")).toContainText("That is the dollar token's own contract. Money sent there stays there for good.");
+  await expect(page.getByTestId("waiting-withdraw")).toBeDisabled(); // and so is the token's own contract
+  // The field starts over each time it opens: an address typed before is not the destination of an empty field.
+  await to.fill(getAddress(account(8).address));
+  await expect(page.getByTestId("waiting-withdraw")).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole("radio", { name: "To my account" }).click();
+  await page.getByRole("radio", { name: "Somewhere else" }).click();
+  await expect(to).toHaveValue("");
+  await expect(page.getByTestId("waiting-withdraw")).toBeDisabled();
+  await expect(row(page, token).getByTestId("kit-without-us")).toHaveCount(0);
   await to.fill(elsewhere);
   const withdraw = page.getByTestId("waiting-withdraw");
   await expect(row(page, token).getByTestId("kit-cost-line")).toContainText("costs about");

@@ -58,14 +58,18 @@ export type AddressReading =
   | { status: "incomplete" }
   /** Mixed case whose checksum does not match: a slip while copying. */
   | { status: "typo" }
-  /** The zero address, or Core's, Tip's or Signals' own: never a payee. */
-  | { status: "refused"; problem: "zero" | "core" | "tip" | "signals"; address: Address }
+  /** The zero address, or Core's, Tip's or Signals' own: never a payee. Nor the token's own where the money is sent there now. */
+  | { status: "refused"; problem: "zero" | "core" | "tip" | "signals" | "token"; address: Address }
   /** The raiser's or the token's own address: allowed, shown with a question. */
   | { status: "flagged"; problem: "raiser" | "token"; address: Address }
   | { status: "ok"; address: Address };
 
-/** Reads a pasted address and asks the SDK's `payeeProblem` what is wrong with it as a payee. */
-export function readAddress(text: string, ctx: PayeeContext): AddressReading {
+/**
+ * Reads a pasted address and asks the SDK's `payeeProblem` what is wrong with it as a payee.
+ * `sending`: the money goes there with this very press (Take out, a withdraw elsewhere), so the
+ * token's own contract, which would keep it, is refused and not only asked about.
+ */
+export function readAddress(text: string, ctx: PayeeContext, sending = false): AddressReading {
   const value = text.trim();
   if (value === "") return { status: "empty" };
   if (!isAddress(value, { strict: false })) return { status: "incomplete" };
@@ -74,7 +78,7 @@ export function readAddress(text: string, ctx: PayeeContext): AddressReading {
   if (mixedCase && !isAddress(value, { strict: true })) return { status: "typo" };
   const address = getAddress(value);
   const problem: PayeeProblem = payeeProblem(address, ctx);
-  if (payeeRefused(problem)) return { status: "refused", problem, address };
+  if (payeeRefused(problem) || (sending && problem === "token")) return { status: "refused", problem, address };
   if (problem === "raiser" || problem === "token") return { status: "flagged", problem, address };
   return { status: "ok", address };
 }

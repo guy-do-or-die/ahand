@@ -16,7 +16,8 @@ import { useSend, type UseSend } from "./useSend";
  * record (HandRecord), and /thank its inbox record's `thank` field.
  *
  * With no `id` nothing is kept (a tip, a 👎, taking money out): a reload forgets the send,
- * and a lost answer is settled the same way for as long as the screen is open.
+ * and a lost answer is settled the same way for as long as the screen is open. A send pressed here
+ * is looked for by its own step's probe when it has one, and by the screen's `probes` otherwise.
  */
 
 export interface KeptSend {
@@ -71,8 +72,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
   };
 
   const settle = useCallback(
-    async (intent: Intent): Promise<SendResult> => {
-      const probe = probeOf(intent);
+    async (intent: Intent, sent?: Probe): Promise<SendResult> => {
+      const probe = sent ?? probeOf(intent);
       const result = await tx.resume(intent, { onIntent: keep, ...(probe ? { probe } : {}) });
       if (ends(result) && id) await remove("sends", id).catch(() => undefined);
       return result;
@@ -113,7 +114,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       const first = await tx.send(calls, { ...options, onIntent: keep });
       if (!first.ok && first.reason === "unknown") {
         setUnknown(first.said ? { said: first.said } : {});
-        const settled = await settle(first.intent);
+        // Looked for by what was sent, not by what the screen holds now: a field may have changed since.
+        const settled = await settle(first.intent, options.steps?.find((step) => step.action === first.intent.action)?.probe);
         setUnknown(undefined);
         return settled;
       }

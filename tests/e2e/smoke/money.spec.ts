@@ -12,6 +12,7 @@ import { parseUnits } from "viem";
 
 import { quiet } from "../guards/lib/guard";
 import { account, pickDevAccount } from "../lib/accounts";
+import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
 import { lensOn } from "../lib/lens";
 import { balanceOf, rpc } from "../lib/rpc";
 import { readStand } from "../lib/stand";
@@ -60,6 +61,35 @@ test("Take out sends exactly the amount typed to the pasted address, as the toke
   expect(await balanceOf(chain, token.address, FROM.address)).toBe(before.from - amount);
   expect(await balanceOf(chain, token.address, TO.address)).toBe(before.to + amount);
   await expect(sheet.getByTestId("shell-person-balance")).toHaveAttribute("data-value", (before.from - amount).toString(), { timeout: 20_000 });
+});
+
+test("a wallet whose answer is lost: the address stands as it was sent until the transfer is found, and it is sent once", async ({ page, context }) => {
+  const wallet = await injectBatchWallet(context, stand.rpc, FROM.privateKey, { oneByOne: true });
+  const before = await balanceOf(chain, token.address, TO.address);
+  await page.goto("/");
+  await page.getByTestId("shell-log-in").click();
+  await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
+  const sheet = page.getByTestId("shell-person");
+  await sheet.getByTestId("shell-person-out").click();
+  const to = sheet.getByTestId("shell-person-out-to").locator("textarea");
+  // The token's own contract is no place to send to.
+  await to.fill(token.address);
+  await expect(sheet.getByTestId("shell-person-out-to")).toContainText("Money sent there stays there for good.");
+  await expect(sheet.getByTestId("shell-person-out-send")).toBeDisabled();
+  await to.fill(TO.address);
+  await sheet.getByLabel("How much").fill("3");
+  await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
+
+  const release = wallet.hold("eth_sendTransaction");
+  wallet.lose("eth_sendTransaction", { code: -32603, message: "Internal JSON-RPC error." });
+  await sheet.getByTestId("shell-person-out-send").click({ delay: HOLD_PRESS_MS });
+  await expect.poll(() => wallet.asked("eth_sendTransaction")).toBe(1);
+  await expect(to).toBeDisabled();
+  await expect(to).toHaveValue(TO.address);
+  release();
+  await expect(sheet.getByTestId("shell-person-out-sent")).toContainText("Sent $3.00 to 0x23", { timeout: 30_000 });
+  expect(wallet.asked("eth_sendTransaction")).toBe(1);
+  expect(await balanceOf(chain, token.address, TO.address)).toBe(before + parseUnits("3", token.decimals));
 });
 
 test("an account with dollars and no ETH is told the cost needs a little ETH, and the button stays held", async ({ page }) => {

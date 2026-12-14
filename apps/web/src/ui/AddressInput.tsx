@@ -20,6 +20,9 @@ export interface AddressInputProps {
   hint?: ReactNode;
   /** What the empty field says. */
   placeholder?: string;
+  /** The money goes to this address with the press itself: the token's own contract is then refused (judge.ts `readAddress`). */
+  sending?: boolean;
+  disabled?: boolean;
 }
 
 /** An address is 42 letters; one more leaves room for the caret at its end. */
@@ -36,10 +39,11 @@ const LINE = 43;
  *
  * The field judges the address at once with the SDK's
  * `payeeProblem`: the zero address and Core's, Tip's and Signals' own are refused; the raiser's
- * and the token's are let through with a question. For any other address it says the one
+ * and the token's are let through with a question, the token's refused where the press itself
+ * sends the money there (`sending`). For any other address it says the one
  * honest thing: nobody can check whose it is.
  */
-export function AddressInput({ label, labelHidden = false, ctx, initial = "", onReading, hint, placeholder }: AddressInputProps) {
+export function AddressInput({ label, labelHidden = false, ctx, initial = "", onReading, hint, placeholder, sending, disabled }: AddressInputProps) {
   const words = useWords().address;
   const id = useId();
   const noteId = useId();
@@ -47,7 +51,7 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useFitLine(box, field, LINE);
-  const reading = readAddress(text, ctx);
+  const reading = readAddress(text, ctx, sending);
 
   let tag: { text: string; ink: boolean } | undefined;
   let sentence: ReactNode;
@@ -55,7 +59,7 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
   else if (reading.status === "typo") sentence = words.typo;
   else if (reading.status === "refused") {
     tag = { text: words.refused, ink: true };
-    sentence = words[reading.problem];
+    sentence = words[reading.problem === "token" ? "tokenKeeps" : reading.problem];
   } else if (reading.status === "flagged") {
     tag = { text: words.flagged, ink: false };
     sentence = words[reading.problem];
@@ -84,12 +88,13 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
           autoCorrect="off"
           autoComplete="off"
           value={text}
+          disabled={disabled}
           aria-invalid={refusal ? true : undefined}
           aria-describedby={sentence ? noteId : undefined}
           onChange={(event) => {
             const next = event.target.value.replace(/\s+/g, "");
             setText(next);
-            onReading(readAddress(next, ctx));
+            onReading(readAddress(next, ctx, sending));
           }}
         />
       </div>

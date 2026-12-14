@@ -158,7 +158,7 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
   const to = payeeOf(reading);
   const value = amount.status === "ok" && amount.amount > 0n ? amount.amount : undefined;
   const call = useMemo(() => (to && value !== undefined ? transferCall(token.address, to, value) : undefined), [to, value, token.address]);
-  const kept = useKeptSend(undefined, to && value !== undefined ? { transfer: transferredProbe(token.address, to, value) } : {});
+  const kept = useKeptSend(undefined, {});
   const tx = kept.tx;
   const busy = tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed";
   const broke = eth.data === 0n && !inUsdc;
@@ -176,7 +176,7 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
   async function go() {
     if (!call || !to || value === undefined || busy) return;
     setFailure(undefined);
-    const result = await kept.send([call], { steps: [{ action: "transfer" }] });
+    const result = await kept.send([call], { steps: [{ action: "transfer", probe: transferredProbe(token.address, to, value) }] });
     if (result.ok) return setSent({ amount: value, to });
     const what = outFailureOf(result);
     const extra = result.reason === "short-eth" ? ethText(result.need - result.have, lang) : result.reason === "short-gas" ? costMoney(result.gas, 6, lang) : undefined;
@@ -212,6 +212,8 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
           ctx={{ core: CANONICAL_CORE ?? zeroAddress, raiser: zeroAddress, token: token.address, ...PAYEE_CONTRACTS }}
           hint={t("common.person.money.out.toHint", { network })}
           onReading={setReading}
+          sending
+          disabled={busy}
         />
       </div>
       <MoneyInput label={t("common.person.money.out.amount")} decimals={token.decimals} max={most} {...(held > 0n ? { initial: most } : {})} onReading={setAmount} disabled={busy} />
