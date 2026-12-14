@@ -682,14 +682,25 @@ test("a hand with no reward: the details go once the raiser replies, as the line
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
   await expect(raiser.getByTestId("my-reply-input")).toBeVisible();
   await expect(raiser.getByTestId("my-reply-down")).toHaveCount(0);
+  // Under the lens, everything the gist's place says from now on is written down, however short it stands.
+  await lensOn(giver);
+  await giver.evaluate(() => {
+    const said = new Set<string>();
+    (window as unknown as { gistSaid: Set<string> }).gistSaid = said;
+    const look = () => said.add(document.querySelector<HTMLElement>('[data-testid="give-gist-state"]')?.textContent ?? "");
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
   await raiserSays(raiser, "Which café?");
 
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, "you: Which café?", `giver: ${GIST}`]);
-  await lensOn(giver);
   await expect(giver.getByTestId("give-gist-state")).toContainText("no 👎 with weight");
   await expect(giver.getByTestId("give-signed-reply-save")).toHaveCount(0);
+  // The right to a 👎, and the button that saves what proves it, stood there at no moment.
+  const said = await giver.evaluate(() => [...(window as unknown as { gistSaid: Set<string> }).gistSaid]);
+  expect(said.some((text) => text.includes("no 👎 with weight"))).toBe(true);
+  expect(said.filter((text) => text.includes("the right to a 👎") || text.includes("Save the raiser's replies"))).toEqual([]);
   await close(contexts);
 });
 
