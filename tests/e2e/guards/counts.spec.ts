@@ -2,23 +2,21 @@
  * What the site counts (docs/count.md), in the browser: when nothing is sent, and what a person is
  * shown before they send the details of a crash. What a whole life sends is hygiene.spec.ts's.
  *
- *   bun infra/stand/stand.ts up --slot 7 --count     # a stand counts nothing unless asked to
+ *   bun infra/stand/stand.ts up --slot 7 --count     # a stand counts nothing unless asked to, and fails here then
  *   STAND_SLOT=7 bunx playwright test tests/e2e/guards/counts.spec.ts tests/e2e/guards/hygiene.spec.ts
  */
 import { expect, test, type Page } from "@playwright/test";
 
 import { detailsKey } from "../../../apps/count/src/store.ts";
 import { pickDevAccount } from "../lib/accounts";
-import { countedBuild, NO_COUNTS, serveCounts } from "../lib/counts";
+import { countedBuild, serveCounts } from "../lib/counts";
 import { readStand } from "../lib/stand";
 
 const stand = readStand();
 let build: string;
 
 test.beforeAll(async () => {
-  const mark = await countedBuild(stand.site!);
-  test.skip(mark === undefined, NO_COUNTS);
-  build = mark!;
+  build = await countedBuild(stand.site!);
 });
 
 /** Long enough for an idle moment the app waits 5 s for at most, and one more. */

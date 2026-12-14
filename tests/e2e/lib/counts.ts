@@ -18,20 +18,23 @@ export interface Counts {
   store: ReturnType<typeof memoryStore>;
 }
 
-/** The build's mark in the stand's page, or undefined where the stand counts nothing. */
-export async function countedBuild(site: string): Promise<string | undefined> {
+/**
+ * The build's mark in the stand's page. A stand that counts nothing fails the guard that asks: passed
+ * over, a run would be green with no body read, while the public build does send them.
+ */
+export async function countedBuild(site: string): Promise<string> {
   const page = await fetch(`${site}/`).then((answer) => answer.text());
-  return /<meta name="ahand-build" content="([0-9a-f]{12})" \/>/.exec(page)?.[1];
+  const build = /<meta name="ahand-build" content="([0-9a-f]{12})" \/>/.exec(page)?.[1];
+  if (!build) throw new Error(`the stand in slot ${standSlot()} counts nothing, so what the app sends to be counted can't be checked: bun infra/stand/stand.ts up --slot ${standSlot()} --count`);
+  return build;
 }
 
-export const NO_COUNTS = `the stand in slot ${standSlot()} counts nothing: bun infra/stand/stand.ts up --slot ${standSlot()} --count`;
-
 /** Answers /api/count and /api/count/details for everything `context` opens. Without a store, as a host that has none. */
-export async function serveCounts(context: BrowserContext, build: string | undefined, into?: Counts, options: { store?: false } = {}): Promise<Counts> {
+export async function serveCounts(context: BrowserContext, build: string, into?: Counts, options: { store?: false } = {}): Promise<Counts> {
   const counts: Counts = into ?? { sent: [], events: () => counts.sent.filter(({ path }) => path === "/api/count").map(({ body }) => JSON.parse(body) as CountEvent), store: memoryStore() };
   const record = (await fetch(`${readStand().site}/build.json`).then((answer) => answer.json())) as { files: { path: string }[] };
   const scripts = record.files.map(({ path }) => path).filter((path) => /^assets\/.*\.js$/.test(path));
-  const handle = countFunction({ build: build ?? "", scripts, store: options.store === false ? undefined : counts.store.command });
+  const handle = countFunction({ build, scripts, store: options.store === false ? undefined : counts.store.command });
   await context.route(/\/api\/count(?:\/|$)/, async (route) => {
     const request = route.request();
     const body = request.postData() ?? "";

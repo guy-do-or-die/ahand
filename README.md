@@ -104,9 +104,12 @@ The view server's own tests (`apps/view`) take free ports. The server itself rea
 ## Browser suites
 
 The Playwright suites in `tests/e2e` run against a running stand, by hand (CI does not run them).
-Chromium only; the first time, `bunx playwright install chromium`.
+Chromium only; the first time, `bunx playwright install chromium`. For the guards and the whole suite
+bring the stand up with `--count`, so the app sends its [numbers](docs/count.md) as the public build
+does: on a stand without it the guards that read them fail.
 
 ```sh
+bun infra/stand/stand.ts up --slot 3 --count                     # and the same for each slot of STAND_SLOTS
 STAND_SLOT=3 bunx playwright test tests/e2e/smoke                # one file per screen and flow
 STAND_SLOT=3 bunx playwright test tests/e2e/guards               # a11y, fail-closed, hygiene, counts, Russian, the wall clock
 STAND_BASE_URL=http://127.0.0.1:18330 bunx playwright test ...   # any served build instead of a slot
