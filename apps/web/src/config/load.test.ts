@@ -171,15 +171,17 @@ describe("sign-in through Privy", () => {
     expect(() => parseConfig({ ...sepolia, signals: { ...signals, address: "0x12" } })).toThrow(/signals.address/);
   });
 
-  test("funds: names by address, each once; absent means none, and base.json names Protocol Guild's contract, while the test network, where that address holds nothing, names none", () => {
+  test("funds: names by address, each once; with who passes the money on when the account is not the fund's own; absent means none, and base.json names Protocol Guild and GiveDirectly through Endaoment, while the test network, where those addresses hold nothing, names none", () => {
     expect(parseConfig(example).funds).toBeUndefined();
     expect(parseConfig({ ...sepolia, funds: null }).funds).toBeUndefined();
     const guild = { address: "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", name: "Protocol Guild" } as const;
-    expect(parseConfig(JSON.parse(readFileSync(new URL("./base.json", import.meta.url), "utf8"))).funds).toEqual([guild]);
+    const direct = { address: "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", name: "GiveDirectly", via: "Endaoment" } as const;
+    expect(parseConfig(JSON.parse(readFileSync(new URL("./base.json", import.meta.url), "utf8"))).funds).toEqual([guild, direct]);
     expect(parseConfig(sepolia).funds).toBeUndefined();
-    expect(isAddress(guild.address, { strict: true })).toBe(true);
+    for (const { address } of [guild, direct]) expect(isAddress(address, { strict: true })).toBe(true);
     expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, name: " " }] })).toThrow(/funds\[0\].name/);
     expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, name: "a\nb" }] })).toThrow(/funds\[0\].name/);
+    for (const via of ["", "a\nb", 7, null]) expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, via }] })).toThrow(/funds\[0\].via/);
     expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, address: "0x12" }] })).toThrow(/funds\[0\].address/);
     expect(() => parseConfig({ ...sepolia, funds: [guild, { address: guild.address.toLowerCase(), name: "Another" }] })).toThrow(/one address twice/);
   });

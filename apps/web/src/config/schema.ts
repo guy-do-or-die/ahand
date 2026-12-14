@@ -208,10 +208,15 @@ export interface AppConfig {
   funds?: FundName[];
 }
 
-/** A fund's name, as it calls itself, and its account. */
+/**
+ * A fund's name, as it calls itself, and its account. `via` is who holds that account when it is not
+ * the fund itself: that one receives the money, takes its fee and passes the rest on, and the fund
+ * is never named without it.
+ */
 export interface FundName {
   address: Address;
   name: string;
+  via?: string;
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */

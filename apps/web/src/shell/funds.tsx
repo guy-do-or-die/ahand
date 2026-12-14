@@ -8,17 +8,26 @@ import { Addr, ChipRow, Proof, shortAddress } from "../ui";
 
 /**
  * The funds Signals' owner lists (its donees), as a person reads them: by the name the
- * configuration gives the address (`config.funds`), by its short address when it gives none. Signals
- * itself keeps addresses alone, and a number that says nothing to anyone.
+ * configuration gives the address (`config.funds`), with who passes the money on to it when that is
+ * not the fund itself (`via`), and by its short address when it gives none. Signals itself keeps
+ * addresses alone, and a number that says nothing to anyone.
  */
-export function fundNamed(account: Address): string | undefined {
-  return config.funds?.find((fund) => isAddressEqual(fund.address, account))?.name;
+function fundAt(account: Address) {
+  return config.funds?.find((fund) => isAddressEqual(fund.address, account));
 }
 
-/** The fund inside a sentence or on a button, always called a fund: a name alone does not say what it is. */
+/** The fund inside a sentence, always called a fund: a name alone does not say what it is. */
 export function fundName(account: Address): string {
-  const named = fundNamed(account);
-  return named ? t("common.fund.named", { fund: named }) : t("common.fund.unnamed", { address: shortAddress(account) });
+  const fund = fundAt(account);
+  if (!fund) return t("common.fund.unnamed", { address: shortAddress(account) });
+  return fund.via ? t("common.fund.named.via", { fund: fund.name, via: fund.via }) : t("common.fund.named", { fund: fund.name });
+}
+
+/** The fund on a chip, among others. */
+function fundChip(account: Address): string {
+  const fund = fundAt(account);
+  if (!fund) return shortAddress(account);
+  return fund.via ? t("common.fund.chip.via", { fund: fund.name, via: fund.via }) : fund.name;
 }
 
 /** The symbol of the token Signals counts in, as this build names it. */
@@ -42,10 +51,11 @@ export function useFund(funds: readonly Donee[], on = true): { fund: Donee | und
 
 /**
  * Where the money goes: a choice only when more than one fund is listed or the chosen one has
- * gone, and under the lens the whole address of the one it goes to. The sentence or the button
- * beside it says the fund's name.
+ * gone, and under the lens the whole address of the one it goes to, with what one that passes the
+ * money on does with it. The fund's name stands beside it, on the row, the chip or in the sentence.
  */
 export function FundPick({ funds, chosen, onChoose, disabled = false, testId }: { funds: readonly Donee[]; chosen: Donee | undefined; onChoose: (doneeId: bigint) => void; disabled?: boolean; testId: string }) {
+  const via = chosen && fundAt(chosen.account)?.via;
   return (
     <>
       {funds.length > 1 || (funds.length > 0 && !chosen) ? (
@@ -54,15 +64,15 @@ export function FundPick({ funds, chosen, onChoose, disabled = false, testId }: 
           testId={testId}
           selectedKey={chosen?.doneeId.toString() ?? ""}
           onSelect={(key) => onChoose(BigInt(key))}
-          options={funds.map((fund) => ({ key: fund.doneeId.toString(), label: fundNamed(fund.account) ?? shortAddress(fund.account), named: true, disabled }))}
+          options={funds.map((fund) => ({ key: fund.doneeId.toString(), label: fundChip(fund.account), named: true, disabled }))}
         />
       ) : null}
       {chosen ? (
         <Proof>
-          <span className="flex flex-wrap items-baseline gap-x-2" data-testid={`${testId}-address`} data-value={chosen.account}>
-            {fundNamed(chosen.account) ? <span className="ah-meta">{fundNamed(chosen.account)}</span> : null}
+          <div className="flex flex-col gap-1" data-testid={`${testId}-address`} data-value={chosen.account}>
             <Addr address={chosen.account} full />
-          </span>
+            {via ? <p className="ah-label m-0">{t("common.fund.lens.via", { via })}</p> : null}
+          </div>
         </Proof>
       ) : null}
     </>

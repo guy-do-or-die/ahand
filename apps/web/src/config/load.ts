@@ -187,10 +187,13 @@ export function parseConfig(input: unknown): AppConfig {
       : {
           funds: list(root.funds, "funds", (v, at) => {
             const f = object(v, at);
-            const name = string(f.name, `${at}.name`).trim();
-            // It stands in a sentence and on a button: a short name on one line.
-            if (!name || name.length > 40 || /[\r\n]/.test(name)) throw new ConfigError(`${at}.name must be a name of 1 to 40 characters on one line`);
-            return { address: address(f.address, `${at}.address`), name };
+            // It stands in a sentence and on a chip: a short name on one line.
+            const named = (value: unknown, key: string) => {
+              const name = string(value, key).trim();
+              if (!name || name.length > 40 || /[\r\n]/.test(name)) throw new ConfigError(`${key} must be a name of 1 to 40 characters on one line`);
+              return name;
+            };
+            return { address: address(f.address, `${at}.address`), name: named(f.name, `${at}.name`), ...(f.via === undefined ? {} : { via: named(f.via, `${at}.via`) }) };
           }),
         }),
   };
