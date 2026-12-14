@@ -1,0 +1,104 @@
+/**
+ * What one look leaves for the next, in one small JSON file: Core's books (money.ts), the day's
+ * flows, and the troubles going on, so that each rings once and its end is told. It is only a
+ * saving: without it the books are counted again from the chain, and a trouble already told is
+ * known by its open issue.
+ */
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+import type { Found } from "./found.ts";
+import { looksOf } from "./marks.ts";
+import type { Books, Flow } from "./money.ts";
+import type { Kept } from "./services.ts";
+
+/** A check that does not hold, or has only just begun to hold again. */
+export interface Trouble {
+  /** When it was first seen. */
+  since: string;
+  /** Looks in a row at which it did not hold, until it rang; looks in a row at which it held since. */
+  bad: number;
+  good: number;
+  rung: boolean;
+  /** The separate troubles told so far (`Found.marks`). */
+  marks: string[];
+}
+
+export interface Memory {
+  version: 1;
+  books?: Books;
+  flows: Flow[];
+  kept?: Kept;
+  troubles: Record<string, Trouble>;
+}
+
+export const emptyMemory = (): Memory => ({ version: 1, flows: [], troubles: {} });
+
+/** The memory in `file`; an absent or unreadable one is an empty one. */
+export function readMemory(file: string): Memory {
+  if (!existsSync(file)) return emptyMemory();
+  try {
+    const memory = JSON.parse(readFileSync(file, "utf8")) as Memory;
+    return memory.version === 1 && Array.isArray(memory.flows) && typeof memory.troubles === "object" ? memory : emptyMemory();
+  } catch {
+    return emptyMemory();
+  }
+}
+
+/** Written beside and moved into place, so a run that is cut short leaves the memory before it. */
+export function writeMemory(file: string, memory: Memory): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(`${file}.new`, JSON.stringify(memory));
+  renameSync(`${file}.new`, file);
+}
+
+export interface Told {
+  troubles: Record<string, Trouble>;
+  /** What rings now: a check that failed its looks, or a new separate trouble of one that rang. */
+  ring: Found[];
+  /** What rang and holds again, or is no longer looked at. */
+  over: string[];
+}
+
+/** A trouble is over after this many good looks, or after as many as it took to ring when that is fewer. */
+const GOOD_LOOKS = 2;
+
+/**
+ * What to tell, from what was found, the troubles remembered and the checks whose issue is open.
+ * A check that could not be looked at changes nothing: it neither rings nor ends.
+ */
+export function decide(found: readonly Found[], before: Record<string, Trouble>, open: ReadonlySet<string>, now: string): Told {
+  const troubles: Record<string, Trouble> = {};
+  const ring: Found[] = [];
+  const over: string[] = [];
+  for (const each of found) {
+    const was = before[each.check] ?? (open.has(each.check) ? { since: now, bad: 0, good: 0, rung: true, marks: [] } : undefined);
+    if (each.holds === undefined) {
+      if (was) troubles[each.check] = was;
+    } else if (each.holds) {
+      if (!was?.rung) continue;
+      const good = was.good + 1;
+      if (good >= Math.min(GOOD_LOOKS, looksOf(each.check))) over.push(each.check);
+      else troubles[each.check] = { ...was, good };
+    } else {
+      const trouble: Trouble = { ...(was ?? { since: now, bad: 0, rung: false, marks: [] }), good: 0 };
+      const fresh = (each.marks ?? []).filter((mark) => !trouble.marks.includes(mark));
+      if (!trouble.rung) trouble.bad += 1;
+      if ((!trouble.rung && trouble.bad >= looksOf(each.check)) || (trouble.rung && fresh.length > 0)) {
+        ring.push(each);
+        trouble.rung = true;
+        trouble.marks = each.marks ?? [];
+      }
+      troubles[each.check] = trouble;
+    }
+  }
+  const looked = new Set(found.map((each) => each.check));
+  // A part that broke made none of its checks: only a run that made them all can say one is gone.
+  const broke = found.some((each) => each.check.startsWith("watcher:"));
+  for (const [check, was] of Object.entries(before)) {
+    if (looked.has(check)) continue;
+    if (broke) troubles[check] = was;
+    else if (was.rung) over.push(check);
+  }
+  return { troubles, ring, over };
+}

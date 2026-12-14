@@ -1,0 +1,215 @@
+/**
+ * The watcher: looks at the money in Core and at the services the public site stands on, and says
+ * what does not hold. It reads public things only and takes nothing from people (docs/watch.md).
+ *
+ *   bun infra/watch/watch.ts                 every check once, with what each saw; exit 1 when one does not hold
+ *   bun infra/watch/watch.ts money           the money alone (no request to the site)
+ *   bun infra/watch/watch.ts services        the services alone
+ *   bun infra/watch/watch.ts day [date]      yesterday (UTC), or a date, in numbers
+ *   bun infra/watch/watch.ts robot           a whole round on the test network, with WATCH_ROBOT_KEY
+ *
+ * `--memory FILE` (with look, day and robot) keeps what a look learnt for the next one. A trouble then fails the run (exit 1)
+ * when it rings, not at every look. With GITHUB_TOKEN and GITHUB_REPOSITORY each trouble is also an
+ * issue, opened when it rings and closed when it is over. This is how .github/workflows/watch.yml
+ * runs it. In a public log (GITHUB_ACTIONS) the money checks say which of them failed and no more.
+ */
+import { spawnSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+
+import { privateKeyToAddress } from "viem/accounts";
+
+import { REPO_ROOT } from "../../apps/web/deploy.ts";
+import { dateOf, dayText, readDay } from "./day.ts";
+import { checked, need, said, type Found } from "./found.ts";
+import { githubIssues, type Issues } from "./issues.ts";
+import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "./memory.ts";
+import { flowsWith, judge, readTogether } from "./money.ts";
+import { noRound, robotFound, robotKey } from "./robot.ts";
+import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite, type Expected } from "./services.ts";
+import { settingsOf, type Settings } from "./settings.ts";
+
+const COMMANDS = ["look", "money", "services", "day", "robot"] as const;
+type Command = (typeof COMMANDS)[number];
+
+/** The machine's clock, in seconds: for what people's machines are compared with, never for a Hand. */
+const now = () => Math.floor(Date.now() / 1000);
+
+async function lookAtMoney(settings: Settings, memory: Memory): Promise<Found[]> {
+  const { nodes, money, marks } = settings;
+  const { snapshot, found } = await readTogether(nodes, money, memory.books);
+  if (snapshot) {
+    memory.flows = flowsWith(memory.flows, snapshot.books);
+    memory.books = snapshot.books;
+  }
+  return [...found, ...judge(snapshot, money, marks, memory.flows)];
+}
+
+async function lookAtServices(settings: Settings, memory: Memory, expected: Expected): Promise<Found[]> {
+  const { config, nodes } = settings;
+  const site = lookAtSite(config, expected, { now: now(), kept: memory.kept, hand: memory.books?.hands || undefined });
+  const others = await Promise.all([lookAtRpcs(config, nodes, { now: now() }), lookAtRelays(config), lookAtGas(config, nodes[0]!.client), lookAtPrivy(config)]);
+  const { found, kept } = await site;
+  memory.kept = kept;
+  return [...found, ...others.flat()];
+}
+
+const git = (...args: string[]) => {
+  const run = spawnSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 24 });
+  return run.status === 0 ? run.stdout : undefined;
+};
+
+/** The head of main as the repository has it now, and vercel.json at a commit this clone holds. */
+function expectedOfMain(): Expected {
+  const head = git("ls-remote", "origin", "refs/heads/main")?.slice(0, 40) ?? git("rev-parse", "origin/main")?.trim();
+  need(head, "git does not say where main is");
+  return { commit: head, vercelJson: (commit) => (/^[0-9a-f]{40}$/.test(commit) ? git("show", `${commit}:apps/web/vercel.json`) : undefined) };
+}
+
+/** Yesterday, or `date`, on the first node that serves it whole; the books behind its last two lines are counted anew. */
+async function lookAtDay(settings: Settings, date: string | undefined, print: (text: string) => void): Promise<Found[]> {
+  const key = robotKey(process.env.WATCH_ROBOT_KEY);
+  const robot = key && privateKeyToAddress(key);
+  const { snapshot, found } = await readTogether(settings.nodes, settings.money);
+  if (!snapshot) return found;
+  const which = date ?? dateOf(snapshot.books.time - 86_400);
+  // The marks' nodes first: they give more blocks of logs at once than the app's own.
+  const nodes = [...settings.nodes].sort((a, b) => Number(settings.config.chain.rpcUrls.includes(a.url)) - Number(settings.config.chain.rpcUrls.includes(b.url)));
+  const troubles: string[] = [];
+  for (const { url, client } of nodes) {
+    try {
+      print(dayText(await readDay(client, settings.money, snapshot.books, which, robot)));
+      return [...found, { check: "day", what: "the day's numbers could be read", holds: true, detail: `${which}, from ${new URL(url).host}` }];
+    } catch (error) {
+      troubles.push(`${new URL(url).host}: ${said(error)}`);
+    }
+  }
+  return [...found, { check: "day", what: "the day's numbers could be read", holds: false, detail: troubles.join("; ") }];
+}
+
+/** One line a check: what should hold, whether it does, and what was seen, unless it is money in a public log. */
+export function line(found: Found, isPublic: boolean): string {
+  const state = found.holds === undefined ? "?   " : found.holds ? "ok  " : "NO  ";
+  const detail = found.detail && !(found.quiet && isPublic) ? `  (${found.detail})` : "";
+  return `${state}${found.check.padEnd(26)} ${found.what}${detail}`;
+}
+
+/** What an issue says: the check, what should hold, and where to see more. */
+export function issueText(found: Found, run: string | undefined): string {
+  return [
+    `The check \`${found.check}\` did not hold: ${found.what}.`,
+    found.quiet ? "What it saw is not written here. In a clone, `bun run watch` shows it." : `Seen: ${found.detail ?? "nothing more"}.`,
+    ...(run ? [`Run: ${run}`] : []),
+    "The watcher closes this issue when the check holds again.",
+  ].join("\n\n");
+}
+
+/**
+ * Tells what is new against the memory: opens an issue or adds to it, closes what is over. Returns
+ * what rings. When GitHub does not take an issue the run still fails for what rings, which is the
+ * alarm itself.
+ */
+export async function tell(found: readonly Found[], memory: Memory, issues: Issues | undefined, options: { at: string; run?: string; print: (text: string) => void }): Promise<Found[]> {
+  let open = new Map<string, number>();
+  try {
+    if (issues) open = await issues.open();
+  } catch (error) {
+    options.print(`the open issues could not be read: ${said(error)}`);
+    issues = undefined;
+  }
+  const { troubles, ring, over } = decide(found, memory.troubles, new Set(open.keys()), options.at);
+  memory.troubles = troubles;
+  const tried = async (what: () => Promise<void>) => {
+    try {
+      await what();
+    } catch (error) {
+      options.print(`an issue could not be written: ${said(error)}`);
+    }
+  };
+  for (const each of ring) {
+    options.print(`RINGS ${each.check}`);
+    const issue = open.get(each.check);
+    if (issues) await tried(() => (issue === undefined ? issues!.create(each.check, issueText(each, options.run)) : issues!.comment(issue, issueText(each, options.run))));
+  }
+  for (const check of over) {
+    options.print(`OVER  ${check}`);
+    const issue = open.get(check);
+    if (issues && issue !== undefined) {
+      await tried(() => issues!.comment(issue, `It is over: the check holds again, or is no longer made.${options.run ? `\n\nRun: ${options.run}` : ""}`));
+      await tried(() => issues!.close(issue));
+    }
+  }
+  return ring;
+}
+
+async function main(argv: string[]): Promise<number> {
+  const flag = argv.indexOf("--memory");
+  const file = flag < 0 ? undefined : argv[flag + 1];
+  const words = argv.filter((_, i) => flag < 0 || (i !== flag && i !== flag + 1));
+  const command = (words[0] ?? "look") as Command;
+  if (!COMMANDS.includes(command) || words.length > (command === "day" ? 2 : 1) || (flag >= 0 && (!file || command === "money" || command === "services")) || (words[1] && !/^\d{4}-\d{2}-\d{2}$/.test(words[1]))) {
+    console.error("usage: bun infra/watch/watch.ts [money | services] | [look | day [YYYY-MM-DD] | robot] [--memory FILE]");
+    return 2;
+  }
+  const { env } = process;
+  const isPublic = env.GITHUB_ACTIONS === "true";
+  const settings = settingsOf();
+  const { config } = settings;
+  const memory = file ? readMemory(file) : emptyMemory();
+  console.log(`aHand's watcher: ${config.chain.name}, ${config.site}, ${new Date().toISOString()}`);
+
+  const found: Found[] = [];
+  /** A part that breaks is a check that does not hold, not a run without it. */
+  const part = async (name: string, look: () => Promise<Found[]>) => {
+    try {
+      found.push(...(await look()));
+    } catch (error) {
+      found.push({ check: `watcher:${name}`, what: "the watcher's own check runs to its end", holds: false, detail: said(error), quiet: name === "money" });
+    }
+  };
+  if (command === "look" || command === "money") await part("money", () => lookAtMoney(settings, memory));
+  if (command === "look" || command === "services") {
+    await part("services", async () => {
+      // A Hand to ask a card for, when the money was not read.
+      if (!memory.books) memory.books = (await readTogether(settings.nodes, settings.money)).snapshot?.books;
+      return lookAtServices(settings, memory, expectedOfMain());
+    });
+  }
+  if (command === "day") {
+    await part("day", () =>
+      lookAtDay(settings, words[1], (text) => {
+        console.log(`\n${text}\n`);
+        if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${text}\n`);
+      }),
+    );
+  }
+  if (command === "robot") {
+    const key = robotKey(env.WATCH_ROBOT_KEY);
+    const none = noRound(config, key);
+    if (none) {
+      console.log(`robot: ${none}`);
+      return 0;
+    }
+    found.push(await robotFound(config, settings.nodes[0]!.client, key!));
+  }
+
+  for (const each of found) console.log(line(each, isPublic));
+  if (!file) return found.every((each) => each.holds) ? 0 : 1;
+
+  const run = env.GITHUB_RUN_ID ? `https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
+  const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER }) : undefined;
+  const ring = await tell(found, memory, issues, { at: new Date().toISOString(), run, print: console.log });
+  const going = Object.entries(memory.troubles).filter(([check, trouble]) => trouble.rung && !ring.some((each) => each.check === check));
+  for (const [check, trouble] of going) console.log(`going on since ${trouble.since}: ${check}`);
+  writeMemory(file, memory);
+  return ring.length ? 1 : 0;
+}
+
+if (import.meta.main) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error) => {
+      console.error(`watch: ${said(error)}`);
+      process.exit(1);
+    },
+  );
+}
