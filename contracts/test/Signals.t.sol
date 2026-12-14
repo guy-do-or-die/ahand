@@ -357,13 +357,16 @@ contract SignalsTest is Test {
     }
 
     /// Of several wrong things, the first in the order of the checks is named: the Hand's
-    /// state, its token, the caller, the donee, then that the Hand has no reward.
+    /// state, its token, the caller, the donee, not listed and then the giver, and last that the
+    /// Hand has no reward.
     function test_donate_firstWrongThingIsNamed() public {
         uint256 id = _raiseIn(usd, 0);
         Give memory give = _thankAlongTwoShakes(id);
         uint256 rewarded = _raise();
         Give memory rewardedGive = _thankAlongTwoShakes(rewarded);
         _listDoneeAndApprove(address(usd));
+        vm.prank(owner);
+        uint256 carolAsDonee = signals.addDonee(carol);
         Give memory changed = Give(give.signer, give.payee, give.claimBps, give.routeHash, bytes32(0));
 
         vm.startPrank(bob);
@@ -375,6 +378,8 @@ contract SignalsTest is Test {
         vm.startPrank(alice);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
         signals.donate(id, give, 0);
+        vm.expectRevert(AHandSignals.DoneeIsGiver.selector);
+        signals.donate(id, give, carolAsDonee);
         vm.expectRevert(AHandSignals.NoReward.selector);
         signals.donate(id, give, 1);
         signals.donate(rewarded, rewardedGive, 1);
