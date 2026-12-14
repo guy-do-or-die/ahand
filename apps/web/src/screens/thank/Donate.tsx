@@ -23,8 +23,8 @@ import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
 /**
  * Money to a fund from either side of a thanked Hand (AHandSignals `donate`): a quiet row that
  * opens under itself, never by itself. It stands under the raiser's receipt on /thank and last on
- * the raiser's page of the Hand, and last on the page of the helper's own thanked answer, where
- * one line first says that the answer was thanked. Nothing is asked of a person who leaves it shut.
+ * the raiser's page of the Hand, and last on the page of the helper's own thanked answer, under the
+ * line that says it was thanked (`HelperDonate`). Nothing is asked of a person who leaves it shut.
  *
  * It stands only where the Hand has a reward, the configuration names Signals, Signals has a fund
  * listed that this side may give to, the Hand is in the token Signals counts in, and the account
@@ -151,13 +151,10 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   }, [pressed, up.current, done]);
 
   if (!signals || !place || decimals === undefined) return null;
-  // The helper's page says nowhere else that its answer was thanked.
-  const lead = side === "giving" ? <p className="ah-label m-0">{t("thank.fund.thanked")}</p> : null;
   const sent = outcome?.kind === "done" ? { amount: outcome.amount, account: place.donees.find((one) => one.doneeId === outcome.doneeId)?.account ?? place.donation?.account ?? plan.fund?.account, hash: outcome.hash } : place.donation ? { amount: (place.donation.reached * 10n ** BigInt(decimals)) / COUNT_UNIT, account: place.donation.account } : undefined;
   if (sent?.account && !sending) {
     return (
-      <div className="flex flex-col gap-2 py-3">
-        {lead}
+      <div className={side === "giving" ? "pb-3 pt-2" : "py-3"}>
         {/* Just sent, it stands over the shade a section falls into: the answer to the press is read in full light. */}
         <div ref={head} className={done ? "ah-rests relative z-[2] flex flex-col gap-1" : "flex flex-col gap-1"} {...(done ? { role: "status" } : {})} data-testid={TID.thank.fundDone} data-value={sent.amount.toString()}>
           <p className={done ? "m-0 text-[length:var(--fs-body-lg)] font-semibold" : "ah-label m-0"}>{addrsIn(t("thank.fund.done", { amount: sum(sent.amount), fund: fundName(sent.account) }), [sent.account])}</p>
@@ -242,7 +239,6 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
 
   return (
     <div className="flex flex-col" data-testid={TID.thank.fund}>
-      {lead ? <div className="pt-3">{lead}</div> : null}
       <div ref={head} className={pressed ? "ah-rests" : undefined}>
         <Row label={funds.length === 1 && fund && fundNamed(fund.account) ? t("thank.fund.row", { fund: name }) : t("thank.fund.row.any")} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
       </div>
@@ -322,10 +318,21 @@ export function RaiserDonate({ chainId, core, handId, hand, state }: { chainId: 
   return give ? <Donate side="asking" chainId={chainId} core={core} handId={handId} hand={hand} give={give} list={list} /> : null;
 }
 
-/** On the page of an answer this device sent, once the Hand was thanked for that very answer. */
+/**
+ * On the page of an answer this device sent, once the Hand was thanked for that very answer: the
+ * line that says so, which the page says nowhere else, and under it the row. The line stands where
+ * the row does not too: with no reward, in another token, with a one-time key.
+ */
 export function HelperDonate({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string | undefined }) {
   const handId = BigInt(hand.handId);
   const read = useHand(config.signals ? (hand.core as Address) : undefined, handId, hand.chainId);
   const give = useOwnThanked(config.signals ? read.data?.state : undefined, hand, giveLink);
-  return give && read.data ? <Donate side="giving" chainId={hand.chainId} core={hand.core as Address} handId={handId} hand={read.data.coreHand} give={give} /> : null;
+  return give && read.data ? (
+    <div className="flex flex-col">
+      <p className="ah-label m-0 pt-3" data-testid={TID.my.givenThanked}>
+        {t("thank.fund.thanked")}
+      </p>
+      <Donate side="giving" chainId={hand.chainId} core={hand.core as Address} handId={handId} hand={read.data.coreHand} give={give} />
+    </div>
+  ) : null;
 }

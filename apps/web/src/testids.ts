@@ -205,6 +205,7 @@ export const TID = {
     givenThread: "my-given-thread",
     givenPage: "my-given-page", // one answer this device sent, on its own page; data-value: its give link
     givenSalt: "my-given-salt", // under the lens on that page: the salt of its words; data-value: the salt
+    givenThanked: "my-given-thanked", // on that page: the line that the hand was thanked for this answer
     givenReplies: "my-given-replies", // in the list: how many messages came back; data-value: the number
     thankOnWay: "my-thank-on-way",
     raiseDropped: "my-raise-dropped",
