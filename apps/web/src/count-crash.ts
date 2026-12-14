@@ -1,5 +1,5 @@
 import { BROWSERS, CONTROLS, ERROR_CLASSES, MAX_PLACES, MAX_WORDS, PLACE, type ErrorClass } from "../../count/src/shape";
-import { cutKeys } from "./screens/landing/paste";
+import { cutKeys, INVISIBLE } from "./screens/landing/paste";
 
 /**
  * What may be said of an error: its class, from a closed list, and the places of its stack inside
@@ -47,12 +47,22 @@ export function browserOf(userAgent: string): string {
 
 /**
  * What is left of an address once its key was cut out (cutKeys): with its scheme or without, a Hand's own
- * path with its words, an account or a hash, a word with "@" (e-mail, a handle) and an account's name in ".eth".
+ * path with its words, an account or a hash, whole or short (0x71C7…976F), a word with "@" (e-mail, a handle) and an account's name in ".eth".
  */
-const ADDRESSES = /(?:\S*(?::\/\/|[?&]d=)|\bd=|[a-z0-9-]*(?:\.[a-z0-9-]+)+\/)[^\s#]*(?:#\[key removed\])?\S*|0x[0-9a-f]{8,}|\S*@\S*|\S+\.eth\b/gi;
+const ADDRESSES = /(?:\S*(?::\/\/|[?&]d=)|\bd=|[a-z0-9-]*(?:\.[a-z0-9-]+)+\/)[^\s#]*(?:#\[key removed\])?\S*|0x[0-9a-f]{8,}|0x[0-9a-f]{2,}\.{2,}[0-9a-f]{2,}|\S*@\S*|\S+\.eth\b/gi;
 
-/** A person's own words as they may leave: no link, no account, no character that is not seen, and not too long. */
+/** A word between spaces: what cutKeys left is one word, and U+FEFF is inside one, for nobody sees it. */
+const WORD = /(?:\[key removed\]|[\S\uFEFF])+/g;
+
+/** A word with its addresses cut out, read as cutKeys reads one: in NFKC, where "…" is three dots, and without what nobody sees. A word with none stays as typed. */
+function cutAddresses(word: string): string {
+  const seen = word.normalize("NFKC").replace(INVISIBLE, "");
+  const cut = seen.replace(ADDRESSES, "…");
+  return cut === seen ? word : cut;
+}
+
+/** A person's own words as they may leave: no link, no account, no control character, and not too long. */
 export function ownWords(text: string): string {
-  const plain = cutKeys(text.trim()).replace(ADDRESSES, "…").replace(new RegExp(CONTROLS, "g"), " ");
+  const plain = cutKeys(text.trim()).replace(WORD, cutAddresses).replace(new RegExp(CONTROLS, "g"), " ");
   return Array.from(plain).slice(0, MAX_WORDS).join("").trim();
 }

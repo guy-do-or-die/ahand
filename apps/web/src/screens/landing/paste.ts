@@ -60,7 +60,7 @@ function bareKey(word: string): boolean {
  * (U+200B, U+2060, U+00AD, U+FEFF…) and the rest of Unicode's default ignorables (U+034F, the
  * variation selectors, the Hangul fillers).
  */
-const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+export const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 /** `#` escaped once (`%23`) or again and again (`%2523`, `%252523`), as share addresses nest. */
 const ESCAPED_MARK = /%(?:25)*23/gi;
 /** The first word of what a cut leaves: KEY_REMOVED has a space in it. */

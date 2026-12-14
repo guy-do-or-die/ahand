@@ -7,6 +7,7 @@ import { BUILD, readDetails, readEvent, SCREENS, detailsText, MAX_PLACES, MAX_WO
 import { asksNotToTrack, counter, type CountPorts } from "../src/count.ts";
 import { browserOf, classOf, ownWords, placesOf } from "../src/count-crash.ts";
 import { bucketOf, shifts } from "../src/count-speed.ts";
+import { shortAddress } from "../src/ui/format.ts";
 
 /** The page's side of the counts (src/count.ts): what it sends, when, and when it sends nothing. */
 
@@ -189,8 +190,13 @@ describe("an error", () => {
     expect(ownWords(`I opened https://site.example/12?d=Zm9v#${key} and it fell`)).toBe("I opened … and it fell");
     expect(words).toStartWith("I opened … and");
     expect(ownWords("write to ann@example.com or @ann, vitalik.eth, a.b.base.eth. d=Zm9v")).toBe("write to … or … …, …. …");
-    // What is no link and names no account stays as it was typed.
-    for (const plain of ["I pressed Thank.Then it fell", "упало.Потом ничего", "Node.js on example.com at 12:30", "id=7, a 50% tip"]) expect(ownWords(plain)).toBe(plain);
+    // An account as this app draws it, cut by hand, in full-width letters, or with a character nobody sees inside.
+    const account = "0x62b211df8cee1b1b30e2bc0e265dd22238c78251";
+    for (const drawn of [shortAddress(account), "0x62b211...c78251", account.replace("0x", "０ｘ"), ...["\u200b", "\u00ad", "\ufeff"].map((unseen) => `0x62b2${unseen}${account.slice(6)}`)]) {
+      expect(ownWords(`my account is ${drawn}, it fell`)).toBe("my account is …, it fell");
+    }
+    // What is no link and names no account stays as it was typed, with the joiners its letters and signs need.
+    for (const plain of ["می\u200cخواهم 👩\u200d💻 ❤\ufe0f…", "0x1 of 2", "I pressed Thank.Then it fell", "упало.Потом ничего", "Node.js on example.com at 12:30", "id=7, a 50% tip"]) expect(ownWords(plain)).toBe(plain);
     for (const own of [words, ownWords(" \n "), ownWords("x".repeat(2 * MAX_WORDS)), ownWords("🙌".repeat(2 * MAX_WORDS))]) {
       const text = detailsText({ error: "TypeError", places: ["assets/a-1.js:1:2"], build: MARK, browser: "Chrome 143", words: own });
       expect(readDetails(text)?.words).toBe(own);
