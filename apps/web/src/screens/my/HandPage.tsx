@@ -211,8 +211,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
         <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
-        {view && core ? <RaiserDonate chainId={chainId} core={core} handId={handId} hand={view} state={state} /> : null}
-        {view ? <AskerDownRow hand={{ chainId, handId }} state={state} expiry={view.expiry} closedAt={view.closedAt} /> : null}
+        {view ? <AskerDownRow hand={{ chainId, handId }} state={state} token={view.token} reward={view.reward} expiry={view.expiry} closedAt={view.closedAt} /> : null}
         <Row
           href={`/care${handPath({ chainId, handId })}`}
           label={t("my.keepOpen")}
@@ -223,6 +222,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         <Proof>
           <Row href="/thank" label={t("my.paste")} testId={TID.my.pasteAnswer} />
         </Proof>
+        {/* Last, since it comes after its own reads: what already stands does not move for it. */}
+        {view && core ? <RaiserDonate chainId={chainId} core={core} handId={handId} hand={view} state={state} /> : null}
       </Rows>
 
       {lens && record ? (

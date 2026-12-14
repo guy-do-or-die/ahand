@@ -254,6 +254,7 @@ export const TID = {
     goes: "down-goes", // the fund the money goes to, by name
     price: "down-price", // data-value: what it takes, in the token's smallest units
     cost: "down-cost",
+    none: "down-none", // why no 👎 can be put here at all
     swipe: "down-swipe",
     unknown: "down-unknown", // the wallet's answer was lost: the Down is being looked for
     done: "down-done", // data-value: the 👎 the other side holds after it

@@ -1,5 +1,5 @@
 import { publicKeyOf, type HandRef } from "@ahand/deliver";
-import type { Address, Hex } from "viem";
+import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -11,6 +11,7 @@ import { handPath } from "../../chain/paths";
 import { useReplies } from "../give/deliver";
 import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { useOwnThanked } from "../thank/thanked";
+import { onGiverTakes } from "./model";
 import { downWindow } from "./window";
 
 /**
@@ -25,6 +26,11 @@ import { downWindow } from "./window";
 
 type Window = { until: number; daysLeft: number };
 
+/** Whether Signals takes a Down on this Hand at all: in the token it counts in, with a reward whose 1 % is something. */
+function takesDown(hand: { token: Address; reward: bigint }): boolean {
+  return config.signals !== undefined && isAddressEqual(hand.token, config.signals.measure) && onGiverTakes(hand.reward) > 0n;
+}
+
 /** Whether this device's giver may down the Hand's raiser now: the window, or undefined. */
 export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, hand: HandRef): Window | undefined {
   const handId = BigInt(hand.handId);
@@ -37,7 +43,7 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   const signals = config.signals;
   const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, dataHash: coreHand?.dataHash }, "down");
   const thanked = useOwnThanked(state, hand, held?.giveLink);
-  if (!signals || !coreHand || !now || signedReply !== "good" || thanked !== null) return undefined;
+  if (!signals || !coreHand || !now || signedReply !== "good" || thanked !== null || !takesDown(coreHand)) return undefined;
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
 }
 
@@ -68,9 +74,9 @@ export function GiverDownLine({ chatKey, inbox, hand, entryKey }: { chatKey: Hex
 }
 
 /** Among what else can be done with a thanked Hand: the asker's way in, with the days left. */
-export function AskerDownRow({ hand, state, expiry, closedAt }: { hand: { chainId: number; handId: bigint }; state: string | undefined; expiry: number; closedAt: number }) {
+export function AskerDownRow({ hand, state, token, reward, expiry, closedAt }: { hand: { chainId: number; handId: bigint }; state: string | undefined; token: Address; reward: bigint; expiry: number; closedAt: number }) {
   const now = useNow(hand.chainId);
-  if (!config.signals || state !== "thanked" || !now) return null;
+  if (state !== "thanked" || !now || !takesDown({ token, reward })) return null;
   const window = downWindow({ state, expiry, closedAt }, now.timestamp);
   if (!window) return null;
   return <Row href={`/down/raised${handPath(hand)}`} label={t("down.asker.row")} value={t("down.note.short", { n: window.daysLeft })} testId={TID.down.askerRow} />;
