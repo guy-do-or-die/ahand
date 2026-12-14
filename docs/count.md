@@ -46,11 +46,11 @@ An event goes when the page is idle, one at a time, or all that wait as the page
 
 ## What the server keeps
 
-One counter a day for each combination, `name|detail|place|screen|build`, in one hash a day (`ahand:count:2026-12-14`, by UTC), which the store drops after 400 days (`KEEP_COUNTS_DAYS`). No time finer than the day, no IP address, no user agent, and the function writes no log line. An event from another build than the server's own, a tab left open or a page the browser kept, is counted as `older` and without its place.
+One counter a day for each combination, `name|detail|place|screen|build`, in one sorted set a day (`ahand:count:2026-12-14`, by UTC). The build is kept for a crash alone, and a login is kept without its screen. No time finer than the day, no IP address, no user agent, and the function writes no log line. The set's order is of its numbers and the alphabet, so it does not tell what came first. Its key ends 400 days after that day's midnight (`KEEP_COUNTS_DAYS`), whenever its events came, so neither does that tell a moment. A crash of another build than the server's own, a tab left open or a page the browser kept, is counted as `older` and without its place, and a place must be in a script of this very build.
 
-Anybody can send an event, so the numbers can be inflated and are no proof of anything. What they cannot do is grow without end: a combination comes from the lists, a place must be in a script of this very build, and a day takes no new place once it holds 4 000 fields (`MAX_FIELDS`). A crash past that is counted without its place.
+Anybody can send an event, so the numbers can be inflated and are no proof of anything. What they cannot do is grow without end: a day takes 5 000 events (`MAX_EVENTS`) and the rest of it is not counted. The function then answers 429, the app sends nothing more on that visit, and an instance of the function that was told the day is full does not ask the store again that day.
 
-The site's host sees each request as it sees any other: an IP address, a moment and the path `/api/count`, beside the same address's other requests. It does not log bodies. The store (Upstash) sees the counters and the function's own address, never a visitor's.
+The site's host sees each request as it sees any other: an IP address, a moment and the path `/api/count`, beside the same address's other requests. It does not log bodies. The store (Upstash) sees each command as it comes, with the function's own address and never a visitor's, so whoever watches the store at that moment sees a counter move.
 
 ## The details of a crash
 
@@ -65,7 +65,7 @@ Chrome 143
 I pressed Thank and it stopped
 ```
 
-The error's class, up to ten places of its stack inside the build, the build, the browser's name and major version, the person's words. Links, addresses of sites and accounts are cut out of the words before they are shown (`ownWords` in `apps/web/src/count-crash.ts`). The error's message is not in it. The server takes a text of this shape alone (`readDetails`), keeps at most fifty a day (`MAX_DETAILS`) for thirty days (`KEEP_DETAILS_DAYS`), under the day and nothing finer, then says no.
+The error's class, up to ten places of its stack inside the build, the build, the browser's name and major version, the person's words. Links, addresses of sites and accounts are cut out of the words before they are shown (`ownWords` in `apps/web/src/count-crash.ts`). The error's message is not in it. The server takes a text of this shape alone (`readDetails`), keeps at most fifty a day (`MAX_DETAILS`) for thirty days (`KEEP_DETAILS_DAYS`), under the day and nothing finer, in no order of coming, then says no. Anybody can fill those fifty, and then a person reads that it could not be sent.
 
 ## The store
 
@@ -76,9 +76,9 @@ Redis over REST, as Upstash serves it: a command is a JSON array in a POST. Two 
 | `UPSTASH_REDIS_REST_URL` | the database's REST address |
 | `UPSTASH_REDIS_REST_TOKEN` | its token; the function needs the one that may write |
 
-Without either the function answers 503 and the app sends nothing more on that visit. One event is one request with one short script in it. Upstash's free plan, read on 2026-12-14, takes 500 000 commands a month and 250 MB. Its pages do not say whether the commands inside a script are counted apart: at most four are, so the plan holds at least 125 000 events a month. Past it the store refuses, the function answers 502 and the counts have a gap.
+Without either the function answers 503 and the app sends nothing more on that visit. One event is one request with one short script of two commands in it. Upstash's free plan, read on 2026-12-14, takes 500 000 commands a month and 250 MB, and its pages do not say whether the commands inside a script are counted apart. Were they, a month of full days takes about 470 000. A visit sends about ten events, so a day has room for some 500 visits; on a paid plan raise `MAX_EVENTS`. A full day of places that are all different takes about 1 MB, so most of a year of nothing else would fill the space. Past either limit the store refuses, the function answers 502 and the counts have a gap.
 
-A limit by IP address in the host's firewall goes with it, over `/api/count` and `/api/count/details`: the function has none of its own, and repeated calls can use up the store's month ([the public test deployment](public-test-deployment.md#counts-the-count-server-as-a-vercel-function)).
+A limit by IP address in the host's firewall goes with it, over `/api/count` and `/api/count/details`, as a rule of its own. At a hundred requests a minute one address needs fifty minutes to fill a day and lose its counts, and without a rule as long as it takes to send them. It must not be the rule of `/api/notify`. People on one Wi-Fi share an address, and a room of them counting would use up what their notifications need ([the public test deployment](public-test-deployment.md#counts-the-count-server-as-a-vercel-function)).
 
 ## Reading them
 
@@ -87,11 +87,11 @@ UPSTASH_REDIS_REST_URL=… UPSTASH_REDIS_REST_TOKEN=<the read-only token> bun ru
 bun run count details
 ```
 
-The first prints the last days, seven unless told otherwise: screens, steps as funnels, logins, what was not sent by screen and reason, speed, crashes by build. Each number is how many times, never how many people: a step can be higher than the one before it. The second prints the texts people sent. The tool only reads, so it is given the read-only token.
+The first prints the last days, seven unless told otherwise: screens, steps as funnels, logins, what was not sent by screen and reason, speed, crashes by build, and which days were full. Each number is how many times, never how many people: a step can be higher than the one before it. The second prints the texts people sent. The tool only reads, so it is given the read-only token.
 
 ## Checks
 
-- `apps/count/tests/count.test.ts`: every event of the lists passes and nothing else does, what is kept of a request, the bound on a day. `apps/count/tests/redis.test.ts` runs the store's two scripts on a real Redis where `redis-server` is installed.
+- `apps/count/tests/count.test.ts`: every event of the lists passes and nothing else does, what is kept of a request, the bound on a day. `apps/count/tests/redis.test.ts` runs the store's script on a real Redis where `redis-server` is installed.
 - `apps/web/tests/count.test.ts`: what the page sends and when it sends nothing, an error's class and places, the person's words.
 - `apps/web/tests/guards/secrets.test.ts`: one module speaks to the count server, with a checked event or a text shown first.
 - `apps/web/tests/vercel.test.ts`: the function alone under node, and no counting code in `ahand.html` and `exit.html`.

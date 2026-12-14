@@ -122,7 +122,7 @@ test("a crash is counted by its class and place; its details leave only after th
   expect([sent?.path, sent?.status, more.length]).toEqual(["/api/count/details", 204, 0]);
   expect(sent!.body).toBe(shown);
   expect(sent!.body).toMatch(new RegExp(`^TypeError\\n(?:assets/[\\w.-]+\\.js:\\d+:\\d+\\n)+build ${build}\\n(?:Chrome|Safari) \\d+\\n\\nI opened … and it fell$`));
-  expect([...counts.store.lists]).toEqual([[detailsKey(new Date().toISOString().slice(0, 10)), [shown]]]);
+  expect(counts.store.kept(detailsKey(new Date().toISOString().slice(0, 10)))).toEqual({ [shown!]: 1 });
   for (const { body } of counts.sent) for (const secret of ["secret", "Zm9v", "site.example"]) expect(body).not.toContain(secret);
 });
 

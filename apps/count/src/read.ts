@@ -9,7 +9,7 @@
  * UPSTASH_REDIS_REST_TOKEN, with the store's read-only token in the second: nothing here writes.
  */
 import { EVENTS, LOGINS, SCREENS, SPEEDS, type EventName } from "./shape.ts";
-import { commandOf, dayKey, detailsKey, KEEP_COUNTS_DAYS, KEEP_DETAILS_DAYS, type Command } from "./store.ts";
+import { commandOf, dayKey, detailsKey, KEEP_COUNTS_DAYS, KEEP_DETAILS_DAYS, MAX_DETAILS, MAX_EVENTS, readDay, type Command } from "./store.ts";
 
 export interface Counted {
   day: string;
@@ -26,14 +26,10 @@ export function daysBack(count: number, now: number): string[] {
   return Array.from({ length: count }, (_, i) => new Date(now - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10));
 }
 
-/** A day's hash as REST gives it, a flat list of fields and values, as rows. */
-export function rowsOf(day: string, flat: readonly string[]): Counted[] {
-  const rows: Counted[] = [];
-  for (let i = 0; i + 1 < flat.length; i += 2) {
-    const [name = "", detail = "", place = "", screen = "", build = ""] = flat[i]!.split("|");
-    rows.push({ day, name, detail, place, screen, build, count: Number(flat[i + 1]) });
-  }
-  return rows;
+/** A day as the store holds it: its counters, and the events that came in all, past a full day's too. */
+export interface Day {
+  rows: Counted[];
+  all: number;
 }
 
 const sum = (rows: readonly Counted[]) => rows.reduce((all, row) => all + row.count, 0);
@@ -75,7 +71,9 @@ const FUNNELS: Record<string, readonly { label: string; name: EventName; screen?
 const COLUMNS = 14;
 
 /** The whole report, as lines. */
-export function report(days: readonly string[], rows: readonly Counted[]): string[] {
+export function report(days: readonly string[], read: readonly Day[]): string[] {
+  const rows = read.flatMap((day) => day.rows);
+  const full = days.filter((_, i) => read[i]!.all > MAX_EVENTS);
   const shown = days.slice(-COLUMNS);
   const of = (name: EventName, more: Partial<Counted> = {}) => rows.filter((row) => row.name === name && Object.entries(more).every(([key, value]) => row[key as keyof Counted] === value));
   /** One line of days and their total; nothing where nothing was counted. */
@@ -90,6 +88,7 @@ export function report(days: readonly string[], rows: readonly Counted[]): strin
   }
   return [
     `Counts by day (UTC), ${days[0]} to ${days.at(-1)}. Each is a number of times, never of people.`,
+    ...(full.length > 0 ? [`Full, and not counted to its end (${MAX_EVENTS} events a day): ${full.map((day) => day.slice(5)).join(", ")}.`] : []),
     ...part("Screens opened", SCREENS.flatMap((screen) => line(screen, of("seen", { screen })))),
     ...Object.entries(FUNNELS).flatMap(([title, steps]) => part(title, steps.flatMap(({ label, name, screen }) => line(label, of(name, screen ? { screen } : {}))))),
     ...part("Logged in", LOGINS.flatMap((detail) => line(detail, of("logged-in", { detail })))),
@@ -99,9 +98,17 @@ export function report(days: readonly string[], rows: readonly Counted[]): strin
   ];
 }
 
-export async function readCounts(command: Command, days: readonly string[]): Promise<Counted[]> {
-  const flat = await Promise.all(days.map((day) => command("HGETALL", dayKey(day))));
-  return flat.flatMap((answer, i) => rowsOf(days[i]!, answer as string[]));
+export function readCounts(command: Command, days: readonly string[]): Promise<Day[]> {
+  return Promise.all(
+    days.map(async (day) => {
+      const { members, all } = await readDay(command, dayKey(day));
+      const rows = members.map(([member, count]) => {
+        const [name = "", detail = "", place = "", screen = "", build = ""] = member.split("|");
+        return { day, name, detail, place, screen, build, count };
+      });
+      return { rows, all };
+    }),
+  );
 }
 
 async function main(argv: readonly string[]): Promise<number> {
@@ -118,7 +125,11 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   const days = daysBack(count, Date.now());
   if (asked === "details") {
-    for (const day of days) for (const text of (await command("LRANGE", detailsKey(day), 0, -1)) as string[]) console.log(`── ${day}\n${text}\n`);
+    for (const day of days) {
+      const { members, all } = await readDay(command, detailsKey(day));
+      for (const [text, times] of members) console.log(`── ${day}${times > 1 ? `, ${times} times` : ""}\n${text}\n`);
+      if (all > MAX_DETAILS) console.log(`── ${day} was full: ${MAX_DETAILS} texts a day are kept\n`);
+    }
     return 0;
   }
   for (const line of report(days, await readCounts(command, days))) console.log(line);

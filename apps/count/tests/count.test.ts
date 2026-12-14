@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { countFunction, MAX_BODY, type CountConfig } from "../src/count.ts";
+import { countFunction, MAX_BODY, memberOf, type CountConfig } from "../src/count.ts";
 import { detailsText, ERROR_CLASSES, EVENTS, readDetails, readEvent, SCREENS, type CountEvent, type Details } from "../src/shape.ts";
-import { dayKey, detailsKey, KEEP_COUNTS_DAYS, KEEP_DETAILS_DAYS, MAX_DETAILS, MAX_FIELDS } from "../src/store.ts";
+import { ADD, dayKey, detailsKey, MAX_DETAILS, MAX_EVENTS } from "../src/store.ts";
 import { memoryStore } from "./store.ts";
 
 /** The count server: what it takes, what it keeps of it, and what it refuses. */
@@ -24,18 +24,14 @@ function server(more: Partial<CountConfig> = {}) {
 
 describe("an event", () => {
   test("every combination of the lists passes, and nothing of it is lost", () => {
-    let passed = 0;
     for (const [name, list] of Object.entries(EVENTS)) {
       for (const screen of SCREENS) {
         for (const detail of list.length > 0 ? list : [undefined]) {
           const event = { name, screen, build: BUILD, ...(detail ? { detail } : {}) } as CountEvent;
           expect(readEvent(event)).toEqual(event);
-          passed++;
         }
       }
     }
-    // The most a build can add to a day without places: these for itself and as many for "older".
-    expect(passed * 2).toBeLessThan(MAX_FIELDS);
     expect(readEvent(crash)).toEqual(crash);
   });
 
@@ -66,13 +62,21 @@ describe("an event", () => {
 
 describe("the server", () => {
   test("adds one to a counter of the day and keeps nothing else of the request", async () => {
-    const { post, hashes, lists, lives } = server();
+    const { post, days, kept, ends } = server();
     expect([await post(raised), await post(raised), await post(crash)]).toEqual([204, 204, 204]);
-    expect(Object.fromEntries([...hashes].map(([key, hash]) => [key, Object.fromEntries(hash)]))).toEqual({
-      [`ahand:count:${DAY}`]: { [`raised|||raise|${BUILD}`]: 2, [`crash|TypeError|${SCRIPT}:1:2345|hand|${BUILD}`]: 1 },
-    });
-    expect(lists.size).toBe(0);
-    expect([...lives]).toEqual([[dayKey(DAY), KEEP_COUNTS_DAYS * 86_400]]);
+    expect([...days.keys()]).toEqual([dayKey(DAY)]);
+    expect(kept(dayKey(DAY))).toEqual({ "raised|||raise|": 2, [`crash|TypeError|${SCRIPT}:1:2345|hand|${BUILD}`]: 1 });
+    expect([...ends]).toEqual([[dayKey(DAY), Date.parse("2028-01-18T00:00:00Z") / 1_000]]);
+  });
+
+  test("a counter names the build for a crash alone, and no screen for a login", () => {
+    const own = { build: BUILD, scripts: [SCRIPT] };
+    for (const [name, list] of Object.entries(EVENTS)) {
+      const event = { name, screen: "raise", build: BUILD, ...(list.length > 0 ? { detail: list[0] } : {}) } as CountEvent;
+      const member = memberOf(event, own);
+      expect({ name, build: member.includes(BUILD), screen: member.endsWith("raise|") || member.endsWith(`raise|${BUILD}`) }).toEqual({ name, build: name === "crash", screen: name !== "logged-in" });
+    }
+    expect(memberOf({ name: "logged-in", screen: "give", build: BUILD, detail: "passkey" }, own)).toBe("logged-in|passkey|||");
   });
 
   test("answers with nothing, whatever it counted", async () => {
@@ -81,34 +85,42 @@ describe("the server", () => {
     expect({ status: answer.status, body: await answer.text(), headers: answer.headers.toJSON() }).toEqual({ status: 204, body: "", headers: { "cache-control": "no-store" } });
   });
 
-  test("another build is \"older\", and its place or a script this build has not is not kept", async () => {
-    const { post, hashes } = server();
+  test("a crash of another build is \"older\", and its place or a script this build has not is not kept", async () => {
+    const { post, kept } = server();
     await post({ ...crash, build: "ffffffffffff" });
     await post({ ...crash, place: "assets/evil-1.js:1:2" });
-    expect([...hashes.get(dayKey(DAY))!.keys()]).toEqual(["crash|TypeError||hand|older", `crash|TypeError||hand|${BUILD}`]);
+    expect(kept(dayKey(DAY))).toEqual({ "crash|TypeError||hand|older": 1, [`crash|TypeError||hand|${BUILD}`]: 1 });
   });
 
-  test("whatever is sent, a day holds no more than the lists and its room for places", async () => {
-    const { post, hashes } = server();
-    for (let column = 1; column <= MAX_FIELDS + 50; column++) await post({ ...crash, place: `${SCRIPT}:1:${column}` });
-    const day = hashes.get(dayKey(DAY))!;
-    expect(day.size).toBe(MAX_FIELDS + 1);
-    expect(day.get(`crash|TypeError||hand|${BUILD}`)).toBe(50);
-    // A place it has already, and everything of the lists, still count.
-    await post({ ...crash, place: `${SCRIPT}:1:1` });
-    await post(raised);
-    expect([day.get(`crash|TypeError|${SCRIPT}:1:1|hand|${BUILD}`), day.get(`raised|||raise|${BUILD}`)]).toEqual([2, 1]);
+  test("whatever is sent, a day takes so many events, and a full one is asked of the store once", async () => {
+    let asked = 0;
+    let now = NOW;
+    const store = memoryStore();
+    const { post } = server({ now: () => now, store: (...args) => (asked++, store.command(...args)) });
+    for (let column = 1; column <= MAX_EVENTS; column++) expect(await post({ ...crash, place: `${SCRIPT}:1:${column}` })).toBe(204);
+    expect([await post(raised), await post(raised), await post(crash)]).toEqual([429, 429, 429]);
+    expect([asked, Object.keys(store.kept(dayKey(DAY))).length]).toEqual([MAX_EVENTS + 1, MAX_EVENTS]);
+    // The texts have a room of their own, and the next day has its own.
+    expect(await post(detailsText(details), "/api/count/details")).toBe(204);
+    now += 86_400_000;
+    expect(await post(raised)).toBe(204);
+  });
+
+  test("a month of full days stays inside the free plan's commands, were those inside a script counted too", () => {
+    const anEvent = 1 + (ADD.match(/'ZINCRBY'/g) ?? []).length;
+    expect(anEvent).toBe(3);
+    expect(31 * (anEvent * (MAX_EVENTS + MAX_DETAILS) + 2)).toBeLessThan(500_000);
   });
 
   test("refuses what is not an event, another method, another path and a long body", async () => {
-    const { post, handle, hashes } = server();
+    const { post, handle, days } = server();
     expect(await post({ ...raised, hand: "12" })).toBe(400);
     expect(await post("not JSON")).toBe(400);
     expect(await post("x".repeat(MAX_BODY + 1))).toBe(413);
     expect(await post(raised, "/api/count/other")).toBe(404);
     const get = await handle(new Request("https://site.example/api/count"));
     expect([get.status, get.headers.get("allow")]).toEqual([405, "POST"]);
-    expect(hashes.size).toBe(0);
+    expect(days.size).toBe(0);
   });
 
   test("with no store answers 503, with one that fails 502", async () => {
@@ -147,13 +159,13 @@ describe("the details of a crash", () => {
   });
 
   test("are kept for thirty days, so many a day, and then refused", async () => {
-    const { post, lists, lives, hashes } = server();
+    const { post, kept, ends, days } = server();
     const text = detailsText(details);
     for (let i = 0; i < MAX_DETAILS; i++) expect(await post(text, "/api/count/details")).toBe(204);
     expect(await post(text, "/api/count/details")).toBe(429);
     expect(await post("anything", "/api/count/details")).toBe(400);
-    expect(lists.get(detailsKey(DAY))).toEqual(Array.from({ length: MAX_DETAILS }, () => text));
-    expect([...lives]).toEqual([[detailsKey(DAY), KEEP_DETAILS_DAYS * 86_400]]);
-    expect(hashes.size).toBe(0);
+    expect(kept(detailsKey(DAY))).toEqual({ [text]: MAX_DETAILS });
+    expect([...ends]).toEqual([[detailsKey(DAY), Date.parse("2027-01-13T00:00:00Z") / 1_000]]);
+    expect([...days.keys()]).toEqual([detailsKey(DAY)]);
   });
 });

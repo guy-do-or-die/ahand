@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { addOne } from "../src/store.ts";
+import { addOne, ALL, dayKey, MAX_EVENTS } from "../src/store.ts";
 import { daysBack, readCounts, report } from "../src/read.ts";
 import { memoryStore } from "./store.ts";
 
@@ -11,17 +11,17 @@ const NOW = Date.parse("2026-12-14T23:59:59Z");
 test("days, steps as funnels, reasons and crashes by build, each with its total", async () => {
   const { command } = memoryStore();
   const add = async (day: string, field: string, times: number) => {
-    for (let i = 0; i < times; i++) await addOne(command, day, field, field);
+    for (let i = 0; i < times; i++) await addOne(command, day, field);
   };
-  await add("2026-12-13", "seen|||raise|aaaaaaaaaaaa", 4);
-  await add("2026-12-14", "seen|||raise|bbbbbbbbbbbb", 12);
-  await add("2026-12-14", "raise-begun|||raise|bbbbbbbbbbbb", 5);
-  await add("2026-12-14", "raised|||raise|bbbbbbbbbbbb", 2);
-  await add("2026-12-14", "not-sent|rejected||raise|bbbbbbbbbbbb", 3);
-  await add("2026-12-14", "lcp|good||landing|bbbbbbbbbbbb", 1);
+  await add("2026-12-13", "seen|||raise|", 4);
+  await add("2026-12-14", "seen|||raise|", 12);
+  await add("2026-12-14", "raise-begun|||raise|", 5);
+  await add("2026-12-14", "raised|||raise|", 2);
+  await add("2026-12-14", "not-sent|rejected||raise|", 3);
+  await add("2026-12-14", "lcp|good||landing|", 1);
   await add("2026-12-13", "crash|TypeError|assets/a.js:1:2|hand|aaaaaaaaaaaa", 1);
   await add("2026-12-14", "crash|Error||my|older", 2);
-  await add("2026-12-11", "raised|||raise|aaaaaaaaaaaa", 9);
+  await add("2026-12-11", "raised|||raise|", 9);
 
   const days = daysBack(3, NOW);
   expect(days).toEqual(["2026-12-12", "2026-12-13", "2026-12-14"]);
@@ -53,7 +53,7 @@ Crashes, by build, class, place and screen
 
 test("two weeks have a column each, and \"all\" covers every day asked for", async () => {
   const { command } = memoryStore();
-  await addOne(command, "2026-11-20", "raised|||raise|aaaaaaaaaaaa", "");
+  await addOne(command, "2026-11-20", "raised|||raise|");
   const days = daysBack(30, NOW);
   const lines = report(days, await readCounts(command, days));
   const heads = lines.find((line) => line.endsWith("12-14  all"));
@@ -63,5 +63,15 @@ test("two weeks have a column each, and \"all\" covers every day asked for", asy
 });
 
 test("a store that counted nothing is said in a line", async () => {
-  expect(report(["2026-12-13", "2026-12-14"], [])).toEqual(["Nothing was counted from 2026-12-13 to 2026-12-14 (UTC)."]);
+  expect(report(["2026-12-13", "2026-12-14"], await readCounts(memoryStore().command, ["2026-12-13", "2026-12-14"]))).toEqual(["Nothing was counted from 2026-12-13 to 2026-12-14 (UTC)."]);
+});
+
+test("a day that was full is named", async () => {
+  const { command, days } = memoryStore();
+  await addOne(command, "2026-12-14", "raised|||raise|");
+  const read = async () => report(["2026-12-13", "2026-12-14"], await readCounts(command, ["2026-12-13", "2026-12-14"]));
+  days.get(dayKey("2026-12-14"))!.set(ALL, MAX_EVENTS);
+  expect((await read())[1]).toBe("");
+  days.get(dayKey("2026-12-14"))!.set(ALL, MAX_EVENTS + 1);
+  expect((await read())[1]).toBe("Full, and not counted to its end (5000 events a day): 12-14.");
 });

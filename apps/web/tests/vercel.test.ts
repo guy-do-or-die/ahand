@@ -722,9 +722,11 @@ describe("the count server's Vercel Function: its addresses, and the function al
     const { statuses, asked } = call("store");
     expect(statuses).toEqual([204, 400, 204]);
     const day = expect.stringMatching(/^ahand:(?:count|details):20\d\d-\d\d-\d\d$/);
+    // The key's end: a midnight, the same for every event of the day.
+    for (const { args } of asked) expect((args.at(-1) as number) % 86_400).toBe(0);
     expect(asked).toEqual([
-      { token: "Bearer a-token", args: [1, day, `crash|TypeError|${main}:1:2|hand|${commit}`, `crash|TypeError||hand|${commit}`, 4_000, 400 * 86_400] },
-      { token: "Bearer a-token", args: [1, day, `TypeError\nbuild ${commit}\nChrome 143`, 50, 30 * 86_400] },
+      { token: "Bearer a-token", args: [1, day, `crash|TypeError|${main}:1:2|hand|${commit}`, 5_000, expect.any(Number)] },
+      { token: "Bearer a-token", args: [1, day, `TypeError\nbuild ${commit}\nChrome 143`, 50, expect.any(Number)] },
     ]);
   }, 120_000);
 });

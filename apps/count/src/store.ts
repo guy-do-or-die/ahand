@@ -1,37 +1,43 @@
 /**
- * Where the counts stand: one Redis hash a day, read and written over REST as Upstash serves it
+ * Where the counts stand: Redis, one key a day, read and written over REST as Upstash serves it
  * (a command is a JSON array in the body of a POST, the token a bearer). Any server that speaks the
  * same will do. The two values come from the host's environment under the names Upstash gives them:
  * UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.
  */
 
-/** A day's counts: field → how many. A field is `name|detail|place|screen|build`, an empty part where there is none. */
+/**
+ * A day is one sorted set: each member with the times it came, in the order of those numbers and then
+ * of the alphabet. So what came first is not kept, as a hash or a list would keep it.
+ * A day's counts: a member is `name|detail|place|screen|build`, an empty part where there is none.
+ */
 export const dayKey = (day: string) => `ahand:count:${day}`;
 /** A day's texts sent by hand from the crash screen. */
 export const detailsKey = (day: string) => `ahand:details:${day}`;
+/** The member every event of a day adds one to, beside its own: how full the day is. */
+export const ALL = "all";
 
 export const KEEP_COUNTS_DAYS = 400;
 export const KEEP_DETAILS_DAYS = 30;
-/** The places of crashes a day may hold, beside the fields that come from the closed lists alone. */
-export const MAX_FIELDS = 4_000;
+/**
+ * The events a day takes, and so the members it can hold. At three commands an event (the script and
+ * two in it) a month of full days stays inside the free plan's 500 000, however a script is billed.
+ */
+export const MAX_EVENTS = 5_000;
 export const MAX_DETAILS = 50;
 const STORE_MS = 3_000;
-const DAY_SECONDS = 86_400;
 
 /**
- * Adds one to a field of a day. A field the day does not have yet, when it holds `ARGV[3]` already,
- * gives way to the spare one: a crash is then counted without its place. One step, so no two
- * calls can both be the last to fit.
+ * Adds one to a member of a day unless the day is full. The key ends at a moment told from the day
+ * alone (`endOf`), never counted from now: what is left of its life says nothing of when an event came.
  */
-export const ADD = `local field = ARGV[1]
-if redis.call('HEXISTS', KEYS[1], field) == 0 and redis.call('HLEN', KEYS[1]) >= tonumber(ARGV[3]) then field = ARGV[2] end
-redis.call('HINCRBY', KEYS[1], field, 1)
-return redis.call('EXPIRE', KEYS[1], ARGV[4])`;
+export const ADD = `local n = tonumber(redis.call('ZINCRBY', KEYS[1], 1, '${ALL}'))
+if n > tonumber(ARGV[2]) then return 0 end
+if n == 1 then redis.call('EXPIREAT', KEYS[1], ARGV[3]) end
+redis.call('ZINCRBY', KEYS[1], 1, ARGV[1])
+return 1`;
 
-/** Keeps a text in a day's list unless the list is full. */
-export const KEEP = `if redis.call('LLEN', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
-redis.call('RPUSH', KEYS[1], ARGV[1])
-return redis.call('EXPIRE', KEYS[1], ARGV[3])`;
+/** The second a day's key ends: so many days after that day's midnight in UTC. */
+export const endOf = (day: string, keepDays: number) => Date.parse(`${day}T00:00:00Z`) / 1_000 + keepDays * 86_400;
 
 /** One command, its answer as Redis gives it. Throws when the store refuses or does not answer. */
 export type Command = (...args: (string | number)[]) => Promise<unknown>;
@@ -57,11 +63,19 @@ export function commandOf(env: Record<string, string | undefined>): Command | un
   return url && token ? restCommand(url, token) : undefined;
 }
 
-export async function addOne(command: Command, day: string, field: string, spare: string): Promise<void> {
-  await command("EVAL", ADD, 1, dayKey(day), field, spare, MAX_FIELDS, KEEP_COUNTS_DAYS * DAY_SECONDS);
+/** Counts one event. False when the day is full. */
+export async function addOne(command: Command, day: string, member: string): Promise<boolean> {
+  return (await command("EVAL", ADD, 1, dayKey(day), member, MAX_EVENTS, endOf(day, KEEP_COUNTS_DAYS))) === 1;
 }
 
-/** False when the day's list is full. */
+/** Keeps one text. False when the day is full. */
 export async function keepDetails(command: Command, day: string, text: string): Promise<boolean> {
-  return (await command("EVAL", KEEP, 1, detailsKey(day), text, MAX_DETAILS, KEEP_DETAILS_DAYS * DAY_SECONDS)) === 1;
+  return (await command("EVAL", ADD, 1, detailsKey(day), text, MAX_DETAILS, endOf(day, KEEP_DETAILS_DAYS))) === 1;
+}
+
+/** The members of a day with their times, the fullest first, and how many came in all. */
+export async function readDay(command: Command, key: string): Promise<{ members: [member: string, times: number][]; all: number }> {
+  const flat = (await command("ZRANGE", key, 0, -1, "REV", "WITHSCORES")) as (string | number)[];
+  const members = Array.from({ length: flat.length / 2 }, (_, i): [string, number] => [String(flat[2 * i]), Number(flat[2 * i + 1])]);
+  return { members: members.filter(([member]) => member !== ALL), all: members.find(([member]) => member === ALL)?.[1] ?? 0 };
 }
