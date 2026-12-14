@@ -48,12 +48,13 @@ const DEPLOYMENT = {
 
 describe("arguments", () => {
   test("up with every flag", () => {
-    expect(parseArgs(["up", "--slot", "9", "--dev", "--no-view", "--keep", "--ahead", "0"])).toEqual({
+    expect(parseArgs(["up", "--slot", "9", "--dev", "--no-view", "--keep", "--count", "--ahead", "0"])).toEqual({
       command: "up",
       slot: 9,
       dev: true,
       noView: true,
       keep: true,
+      count: true,
       ahead: 0,
       all: false,
       json: false,
@@ -113,6 +114,11 @@ describe("configuration and stand.json", () => {
     const kept = configOf(DEPLOYMENT, ports, "http://127.0.0.1:18390", { keep: true });
     expect(kept.keep).toBe(true);
     expect(parseConfig(kept).keep).toBe(true);
+  });
+  test("a stand counts nothing unless asked to (--count)", () => {
+    expect(config.count).toBeUndefined();
+    const counted = configOf(DEPLOYMENT, ports, "http://127.0.0.1:18390", { count: true });
+    expect(parseConfig(counted).count).toBe(true);
   });
   test("chain, Cores, deployment facts, tokens, helpers, relay, site, prices", () => {
     expect(config.chain).toEqual({ id: 31337, rpcUrls: ["http://127.0.0.1:18635"], local: true });

@@ -9,7 +9,9 @@
  * 2. One whole life through the screens, three people in three browser contexts, every one of
  *    them recorded: the raiser raises on /raise (dev account 1), a shaker with no wallet passes it
  *    on keeping 10% for a pasted address, a giver with no wallet answers to a pasted address, and
- *    the raiser thanks on /thank. Then every recording and every storage is searched.
+ *    the raiser thanks on /thank. Then every recording and every storage is searched. On a stand that
+ *    counts (`up --count`) each body sent to /api/count is one event of the closed lists and holds nothing
+ *    of a link, a Hand, an account, a transaction or a word typed; on any other nothing is sent there.
  * 3. Dev account 5, whose confirmations differ each time: between sending the raise and "I saved
  *    the link" the device's escrow store holds one locked record, and it holds none of the seed's
  *    three forms; after the tick the store is empty.
@@ -26,7 +28,9 @@ import { readStand, tokenOf } from "../lib/stand";
 import { craft, forge, quiet, secretsOf, visit } from "./lib/guard";
 import { Recorder, describeHits, linkNeedles, search, type Hay, type Needle } from "./lib/record";
 import { allowClipboard } from "../lib/clipboard";
+import { countedBuild, serveCounts, type Counts } from "../lib/counts";
 import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
+import { readEvent, type CountEvent } from "../../../apps/count/src/shape.ts";
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
@@ -47,6 +51,9 @@ async function person(browser: Browser, recorder?: Recorder, who = "someone"): P
   page.on("dialog", (dialog) => void dialog.accept());
   return { context, page };
 }
+
+/** The steps one whole life counts, once each but for the two who open the Hand. */
+const STEPS = ["hand-opened", "raise-begun", "raised", "passed", "answer-begun", "answer-sent", "answer-delivered", "thank-begun", "thanked", "logged-in"];
 
 /** Signatures outside JSON-RPC bodies: the link's own, by value, and any 65-byte hex run. */
 function signaturesOutsideRpc(hays: readonly Hay[], sigs: readonly string[]): string[] {
@@ -91,9 +98,15 @@ test("the search works: a seed planted in localStorage and printed to the consol
 test("raise, pass, give and thank: no seed and no live link anywhere; signatures only in JSON-RPC bodies", async ({ browser }) => {
   test.setTimeout(240_000);
   const recorder = new Recorder(rpcOrigin);
+  const build = await countedBuild(stand.site!);
+  let counts: Counts | undefined;
+  const counted = async (p: { context: BrowserContext; page: Page }) => {
+    counts = await serveCounts(p.context, build, counts);
+    return p;
+  };
 
   // 1. The raiser raises.
-  const raiser = await person(browser, recorder, "raiser");
+  const raiser = await counted(await person(browser, recorder, "raiser"));
   await raiser.page.goto("/raise");
   await expect(raiser.page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
   const title = `Who can lend a projector on Friday? ${Date.now() % 100_000}`;
@@ -106,7 +119,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   expect(raised).toContain("#");
 
   // 2. A shaker with no wallet keeps 10% for a pasted address and passes it on.
-  const shaker = await person(browser, recorder, "shaker");
+  const shaker = await counted(await person(browser, recorder, "shaker"));
   await visit(shaker.page, raised);
   await shaker.page.getByTestId("hand-shake").click();
   await shaker.page.locator('[data-testid="shake-margin-chip"][data-value="custom"]').click();
@@ -123,7 +136,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   expect(passedLong).toContain("#");
 
   // 3. A giver with no wallet answers to a pasted address.
-  const giver = await person(browser, recorder, "giver");
+  const giver = await counted(await person(browser, recorder, "giver"));
   await visit(giver.page, passed);
   await giver.page.getByTestId("hand-give").click();
   await expect(giver.page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
@@ -146,6 +159,7 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   await raiser.page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(raiser.page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   expect((await hands(chain, stand.core, handId)).closedAt).toBeGreaterThan(0);
+  if (build) await expect.poll(() => counts!.events().map((event) => event.name), { timeout: 30_000 }).toEqual(expect.arrayContaining(STEPS));
 
   // Everything each person's browser keeps, as of the end.
   for (const [who, p] of [["raiser", raiser.page], ["shaker", shaker.page], ["giver", giver.page]] as const) await recorder.storage(p, who);
@@ -167,6 +181,32 @@ test("raise, pass, give and thank: no seed and no live link anywhere; signatures
   expect(signaturesOutsideRpc(recorder.hays, sigs)).toEqual([]);
   // The signatures did travel, to the chain: the search for them is not empty-handed.
   expect(recorder.hays.some((hay) => hay.rpc && sigs.some((sig) => hay.text.toLowerCase().includes(sig)))).toBe(true);
+
+  // What was sent to be counted.
+  const bodies = counts!.sent;
+  const asked = recorder.hays.filter((hay) => hay.kind === "request" && hay.where.includes("/api/count"));
+  expect(asked.length).toBe(bodies.length);
+  if (!build) expect(bodies).toEqual([]);
+  else {
+    const typed = [title, "For an evening film club, ten people.", "I run a film club myself; you can borrow ours on Friday."].flatMap((text) => text.split(/[\s,.;?]+/)).filter((word) => word.length > 4);
+    const txs = recorder.hays.filter((hay) => hay.rpc).flatMap((hay) => hay.text.match(/0x[0-9a-f]{64}/gi) ?? []);
+    const secrets = [...needles.map((needle) => needle.text), ...typed, ...txs, ...sigs, ...[1, 7, 8].map((n) => account(n).address), stand.core, stand.site!, "#", "http"].map((text) => text.toLowerCase());
+    expect(txs.length).toBeGreaterThan(0);
+    for (const { path, body, status, headers } of bodies) {
+      expect({ path, status }).toEqual({ path: "/api/count", status: 204 });
+      const event = JSON.parse(body) as CountEvent;
+      expect(readEvent(event), body).toEqual(event);
+      // Written whole from the lists: nothing beside the fields, and this build's own mark.
+      expect(body).toBe(JSON.stringify(readEvent(event)));
+      expect(event.build).toBe(build);
+      expect(event.name, body).not.toBe("crash");
+      expect(secrets.filter((secret) => body.toLowerCase().includes(secret))).toEqual([]);
+      expect(Object.keys(headers).filter((name) => /cookie|authorization/i.test(name))).toEqual([]);
+    }
+    const times = (name: string) => counts!.events().filter((event) => event.name === name).length;
+    for (const step of STEPS) expect({ step, times: times(step) }).toEqual({ step, times: step === "hand-opened" ? 2 : step === "logged-in" ? times(step) : 1 });
+    expect(times("not-sent") + times("answer-late")).toBe(0);
+  }
 
   for (const p of [raiser, shaker, giver]) await p.context.close();
 });

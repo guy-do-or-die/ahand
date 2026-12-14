@@ -2,7 +2,7 @@
  * The local stand: one command brings up a whole aHand on this machine,
  * and ten can run side by side, one per slot.
  *
- *   bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS]
+ *   bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--count] [--ahead SECONDS]
  *   bun infra/stand/stand.ts down [--slot N | --all]
  *   bun infra/stand/stand.ts status [--slot N] [--json]
  *   bun infra/stand/stand.ts build --slot N
@@ -17,7 +17,9 @@
  * then builds the app and serves it (through the view server when it is there and healthy, else through
  * static.ts), or with --dev runs the Vite dev server instead. With --keep the built site keeps
  * itself in the browser, as a public build does (the configuration's `keep`); without it a stand's
- * /sw.js only removes what an earlier build kept.
+ * /sw.js only removes what an earlier build kept. With --count the built site counts as a public build
+ * does (the configuration's `count`), for the guard that reads what it sends: no server of the stand
+ * takes the numbers (tests/e2e/lib/counts.ts does), so they stay on this machine.
  *
  * Every service runs detached in its own process group, with one process id in pids.json and one
  * log in logs/; stopping a service kills its group and waits until its port is free. The slot
@@ -40,7 +42,7 @@ import { encodeFunctionData, getContractAddress } from "viem";
 import { viewTokensOf } from "../../apps/view/src/config.ts";
 import type { AppConfigInput } from "../../apps/web/src/config/schema.ts";
 import { copyRecordOf } from "../../apps/web/pack.ts";
-import { buildRecord } from "../../tools/manifest.ts";
+import { appTreeState, buildRecord } from "../../tools/manifest.ts";
 import { forge, foundryPath } from "./foundry.ts";
 import { checkSlot, pathsOf, portsOf, REPO_ROOT, slotFromEnv, SLOT_COUNT, type SlotPorts } from "./ports.ts";
 
@@ -75,6 +77,8 @@ export interface Args {
   noView: boolean;
   /** --keep: the built site keeps itself in the browser, as a public build does (the app configuration's `keep`). */
   keep: boolean;
+  /** --count: the built site sends its numbers, as a public build does (the app configuration's `count`). */
+  count: boolean;
   ahead: number;
   all: boolean;
   json: boolean;
@@ -84,7 +88,7 @@ export interface Args {
 }
 
 export const USAGE = `usage:
-  bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--ahead SECONDS]
+  bun infra/stand/stand.ts up [--slot N] [--dev] [--no-view] [--keep] [--count] [--ahead SECONDS]
   bun infra/stand/stand.ts down [--slot N | --all]
   bun infra/stand/stand.ts status [--slot N] [--json]
   bun infra/stand/stand.ts build --slot N
@@ -94,7 +98,7 @@ export const USAGE = `usage:
 export function parseArgs(argv: string[], env: Record<string, string | undefined> = process.env): Args {
   const [command, ...rest] = argv;
   if (!COMMANDS.includes(command as Command)) throw new Error(`unknown command ${command ?? "(none)"}\n${USAGE}`);
-  const args: Args = { command: command as Command, slot: 0, dev: false, noView: false, keep: false, ahead: AHEAD_SECONDS, all: false, json: false, service: undefined };
+  const args: Args = { command: command as Command, slot: 0, dev: false, noView: false, keep: false, count: false, ahead: AHEAD_SECONDS, all: false, json: false, service: undefined };
   let slot: number | undefined;
   const positional: string[] = [];
   for (let i = 0; i < rest.length; i++) {
@@ -108,6 +112,7 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     else if (word === "--dev") args.dev = true;
     else if (word === "--no-view") args.noView = true;
     else if (word === "--keep") args.keep = true;
+    else if (word === "--count") args.count = true;
     else if (word === "--all") args.all = true;
     else if (word === "--json") args.json = true;
     else if (word === "--ahead") {
@@ -200,7 +205,7 @@ export function configOf(
   deployment: DeploymentIn,
   ports: SlotPorts,
   site: string,
-  options: { keep?: boolean; signals?: Hex } = {},
+  options: { keep?: boolean; count?: boolean; signals?: Hex } = {},
 ): AppConfigInput {
   const prices: AppConfigInput["prices"] = { ...PRICES };
   const usd = deployment.tokens.find((t) => t.kind === "usd");
@@ -228,6 +233,7 @@ export function configOf(
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address }, funds: [{ ...STAND_FUND }, { ...STAND_FUND_VIA }] } : {}),
     ...(options.keep ? { keep: true } : {}),
+    ...(options.count ? { count: true } : {}),
   };
 }
 
@@ -646,7 +652,7 @@ async function build(slot: number): Promise<string> {
   const fd = openSync(log, "w");
   const child = spawn(process.execPath, ["run", "build"], {
     cwd: APP_DIR,
-    env: { ...process.env, AHAND_CONFIG: paths.config, AHAND_OUT_DIR: paths.dist, AHAND_VITE_CACHE: paths.viteCache },
+    env: { ...process.env, AHAND_CONFIG: paths.config, AHAND_OUT_DIR: paths.dist, AHAND_VITE_CACHE: paths.viteCache, AHAND_COMMIT: appTreeState().commit ?? "" },
     stdio: ["ignore", fd, fd],
   });
   closeSync(fd);
@@ -775,7 +781,8 @@ export async function up(args: Args, say: (line: string) => void = console.log):
     const mode = args.dev ? "dev" : "built";
     const site = args.dev ? devUrl(ports) : siteUrl(ports);
     if (args.keep && args.dev) throw new Error("--keep is for a built site: a dev server has no build to keep");
-    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, ...(signals ? { signals } : {}) }));
+    if (args.count && args.dev) throw new Error("--count is for a built site: a dev server has no build to count for");
+    writeJson(paths.config, configOf(deployment, ports, site, { keep: args.keep, count: args.count, ...(signals ? { signals } : {}) }));
     const record = standOf({ slot, mode, site, ports, deployment, aheadSeconds: args.ahead, server: null, serverNote: "", deploymentFile: paths.deployment, deploymentSha256: sha256 });
     writeJson(paths.stand, record);
 
