@@ -11,9 +11,10 @@
  *             a thank Core's `Pending` events of that very second name it. The amount is then
  *             `pending(token, payee)` itself, read again at every look until it is zero.
  *
- * What one look learnt (`Books`) is kept for the next. It is only a saving: without it, or when the
- * chain no longer has its block, or when the app lists other tokens, or when the open Hands do not
- * add up with Core's three counters, everything is counted again from Hand 1.
+ * What one look learnt (`Books`) is kept for the next. It is only a saving: without it, or when it
+ * is of another chain, or when the chain no longer has its block, or when the app lists other
+ * tokens, or when the open Hands do not add up with Core's three counters, everything is counted
+ * again from Hand 1.
  *
  * Only the tokens the app lists are counted. Anyone may raise a Hand in a token of their own, and
  * such a token answers whatever it likes.
@@ -24,10 +25,12 @@ import { erc20Abi, formatUnits, keccak256, parseUnits, stringToBytes, zeroHash, 
 
 import { PATIENCE, need, said, type Found, type Patience } from "./found.ts";
 import { BOOKS_AGE, type Marks } from "./marks.ts";
+import { hostOf, sharedAnswer, type Node } from "./nodes.ts";
 import type { MoneySpec, SignalsFacts } from "./settings.ts";
 
 /** What is known of Core at one block. Amounts are decimal strings in the token's smallest units, so it keeps as JSON. */
 export interface Books {
+  chain: number;
   core: Address;
   block: string;
   hash: Hex;
@@ -136,6 +139,7 @@ async function countBooks(client: PublicClient, spec: MoneySpec, block: { number
     left[address] = (gone > 0n ? gone : 0n).toString();
   });
   return {
+    chain: spec.chain,
     core: spec.core,
     block: block.number.toString(),
     hash: block.hash,
@@ -149,13 +153,17 @@ async function countBooks(client: PublicClient, spec: MoneySpec, block: { number
   };
 }
 
-/** Core's books at block `at`, carried on from `before` where the chain still has its block. */
+/** Whether `books` are of this very Core, on this very chain: Core has one address on every chain. */
+export const isOf = (books: Books, spec: MoneySpec): boolean => books.chain === spec.chain && books.core === spec.core;
+
+/** Whether `books` can be carried on from: they are of this Core and count the tokens listed now. */
+const fits = (books: Books, spec: MoneySpec) =>
+  isOf(books, spec) && JSON.stringify(Object.keys(books.balance).sort()) === JSON.stringify(spec.tokens.map((token) => lower(token.address)).sort());
+
+/** Core's books at block `at`, carried on from `before`, or counted from Hand 1 where that does not add up. */
 export async function readBooks(client: PublicClient, spec: MoneySpec, at: bigint, before?: Books): Promise<Books> {
   const block = await client.getBlock({ blockNumber: at });
-  const tokens = spec.tokens.map((token) => lower(token.address)).sort();
-  const same = before && before.core === spec.core && JSON.stringify(Object.keys(before.balance).sort()) === JSON.stringify(tokens);
-  const kept = same && (await client.getBlock({ blockNumber: BigInt(before.block) })).hash === before.hash ? before : undefined;
-  const books = (kept && (await countBooks(client, spec, block, kept))) ?? (await countBooks(client, spec, block, undefined));
+  const books = (before && (await countBooks(client, spec, block, before))) ?? (await countBooks(client, spec, block, undefined));
   need(books, "the node's answers do not add up with Core's counters");
   return books;
 }
@@ -186,73 +194,60 @@ export function freshness(books: Books | undefined, now: number): Found {
 }
 
 const NODES = "two nodes of the chain answer";
-const AGREE = "the two nodes say the same at one block";
+const AGREE = "the nodes say the same at one block";
 
-/** A snapshot two nodes agree on, or what stands in the way. */
-export async function readTogether(
-  nodes: readonly { url: string; client: PublicClient }[],
-  spec: MoneySpec,
-  before?: Books,
-  patience: Patience = PATIENCE,
-): Promise<{ snapshot?: Snapshot; found: Found[] }> {
-  let found: Found[] = [];
-  for (let left = patience.tries; left > 0; left--) {
+/**
+ * A snapshot two nodes agree on, or what stands in the way.
+ *
+ * The block is the newest that two nodes know Ethereum to have: one node standing still holds no
+ * other back, and one that runs ahead leads no other on. `before` counts only where two nodes
+ * still have its block, so the memory of another chain, or of one begun anew, is let go.
+ */
+export async function readTogether(nodes: readonly Node[], spec: MoneySpec, before?: Books, patience: Patience = PATIENCE): Promise<{ snapshot?: Snapshot; found: Found[] }> {
+  const safe = new Map<Node, bigint>();
+  const silent = new Map<Node, string>();
+  for (let left = patience.tries; left > 0 && safe.size < 2; left--) {
     if (left < patience.tries) await Bun.sleep(patience.pauseMs);
-    const troubles: string[] = [];
-    const host = (url: string) => new URL(url).host;
-    // Each node's newest block that Ethereum already has: the oldest of them is on every node.
-    const heads = await Promise.all(
-      nodes.map(async (node) => {
+    await Promise.all(
+      nodes.filter((node) => !safe.has(node)).map(async (node) => {
         try {
-          return { ...node, safe: (await node.client.getBlock({ blockTag: "safe" })).number };
+          safe.set(node, (await node.client.getBlock({ blockTag: "safe" })).number);
+          silent.delete(node);
         } catch (error) {
-          troubles.push(`${host(node.url)}: ${said(error)}`);
-          return undefined;
+          silent.set(node, `${hostOf(node)}: ${said(error)}`);
         }
       }),
     );
-    const up = heads.filter((head) => head !== undefined);
-    const told: { url: string; snapshot: Snapshot }[] = [];
-    if (up.length >= 2) {
-      let at = up.reduce((least, head) => (head.safe < least ? head.safe : least), up[0]!.safe);
-      if (before && BigInt(before.block) > at) at = BigInt(before.block);
-      // Two at once; a node that gives up is replaced by the next.
-      for (let next = 0; told.length < 2 && next < up.length; ) {
-        const asked = up.slice(next, next + 2 - told.length);
-        next += asked.length;
-        const answers = await Promise.allSettled(asked.map((node) => readSnapshot(node.client, spec, at, before)));
-        answers.forEach((answer, i) => {
-          if (answer.status === "fulfilled") told.push({ url: asked[i]!.url, snapshot: answer.value });
-          else troubles.push(`${host(asked[i]!.url)}: ${said(answer.reason)}`);
-        });
-      }
-    }
-    if (told.length < 2) {
-      found = [
-        { check: "chain-nodes", what: NODES, holds: false, detail: troubles.join("; ") || "fewer than two nodes are named" },
-        { check: "chain-agree", what: AGREE, holds: undefined },
-      ];
-      continue;
-    }
-    const [one, two] = told as [(typeof told)[0], (typeof told)[0]];
-    const same = JSON.stringify(one.snapshot) === JSON.stringify(two.snapshot);
-    found = [
-      { check: "chain-nodes", what: NODES, holds: true, detail: `${host(one.url)} and ${host(two.url)} at block ${one.snapshot.books.block}` },
-      { check: "chain-agree", what: AGREE, holds: same, ...(same ? {} : { detail: differences(one.snapshot, two.snapshot), quiet: true }) },
-    ];
-    if (same) return { snapshot: one.snapshot, found };
   }
-  return { found };
-}
+  const unread = (why: string[]): { found: Found[] } => ({
+    found: [
+      { check: "chain-nodes", what: NODES, holds: false, detail: why.join("; ") || "fewer than two nodes are named" },
+      { check: "chain-agree", what: AGREE, holds: undefined },
+    ],
+  });
+  if (safe.size < 2) return unread([...silent.values()]);
 
-/** The fields two snapshots differ in, by path. */
-function differences(a: unknown, b: unknown, path = ""): string {
-  if (JSON.stringify(a) === JSON.stringify(b)) return "";
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return `${path}: ${JSON.stringify(a)} and ${JSON.stringify(b)}`;
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
-    .map((key) => differences((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], path ? `${path}.${key}` : key))
-    .filter(Boolean)
-    .join("; ");
+  let at = [...safe.values()].sort((a, b) => (a < b ? 1 : -1))[1]!;
+  const up = nodes.filter((node) => safe.has(node));
+  const has = async (books: Books) => {
+    const same = await Promise.all(up.map(({ client }) => client.getBlock({ blockNumber: BigInt(books.block) }).then((block) => block.hash === books.hash, () => false)));
+    return same.filter(Boolean).length >= 2;
+  };
+  const kept = before && fits(before, spec) && (await has(before)) ? before : undefined;
+  if (kept && BigInt(kept.block) > at) at = BigInt(kept.block);
+  // One whose safe block is behind may still have this one among its newest.
+  const asked = [...up.filter((node) => safe.get(node)! >= at), ...up.filter((node) => safe.get(node)! < at)];
+
+  const read = await sharedAnswer(asked, (client) => readSnapshot(client, spec, at, kept), patience);
+  const why = [...silent.values(), ...read.silent];
+  if (read.told < 2) return unread(why);
+  return {
+    ...(read.value ? { snapshot: read.value } : {}),
+    found: [
+      { check: "chain-nodes", what: NODES, holds: true, detail: [`${(read.by.length ? read.by : asked).map(hostOf).join(" and ")} at block ${at}`, ...why].join("; ") },
+      { check: "chain-agree", what: AGREE, holds: read.odd.length === 0, ...(read.odd.length ? { detail: read.odd.join("; "), quiet: true } : {}) },
+    ],
+  };
 }
 
 /** The flows of the last 24 hours with this look's own. A second look at the same block adds nothing. */

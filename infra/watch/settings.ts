@@ -27,6 +27,7 @@ export interface SignalsFacts {
 
 /** What the money checks read and what they expect. */
 export interface MoneySpec {
+  chain: number;
   core: Address;
   tip: Address | null;
   tokens: readonly TokenConfig[];
@@ -82,7 +83,7 @@ export function settingsOf(raw: unknown = publicConfig(), records: { core: unkno
   return {
     config,
     marks: own,
-    money: { core, tip: config.tip, tokens: config.tokens, multicall: config.forwarder, code, signals },
+    money: { chain: id, core, tip: config.tip, tokens: config.tokens, multicall: config.forwarder, code, signals },
     nodes: urls.map((url) => ({ url, client: clientOf(url, id, config.chain.rpcUrls.includes(url) ? config.chain.logWindow : undefined) })),
   };
 }

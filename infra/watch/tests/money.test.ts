@@ -123,6 +123,19 @@ describe("what holds", () => {
     expect(failing(after.found)).toEqual([]);
   });
 
+  test("a memory no node can place is let go at once: of another chain, or with a block the chain has not reached", async () => {
+    await raise();
+    const before = await look();
+    await town.sendAs(town.chain.core, town.usd, transferData(town.owner, 1n));
+    const ahead = { block: String(BigInt(before.books.block) + 1_000_000n), hash: `0x${"1".repeat(64)}` as Hex };
+    for (const change of [{ chain: 8453 }, { chain: 8453, ...ahead }, ahead]) {
+      const after = await look({ books: { ...before.books, ...change }, flows: [] });
+      expect(failing(after.found)).toEqual(["core-balance"]);
+      expect(after.books).toMatchObject({ chain: town.raw.chain.id, hands: 1 });
+      expect(after.books.left).toBeUndefined();
+    }
+  });
+
   test("a Hand in a token the app does not list is counted and not summed", async () => {
     await raise({ token: "blacklist" });
     const { found, books } = await look(undefined, { raw: { tokens: town.raw.tokens.filter((token) => token.kind === "usd") } });
@@ -254,6 +267,54 @@ describe("the two nodes", () => {
     expect(of(found, "chain-nodes").holds).toBe(false);
     expect([...judged, "chain-agree"].map((check) => of(found, check).holds)).toEqual([...judged, "chain-agree"].map(() => undefined));
   }, 60_000);
+
+  /** A node that stood still at the block that is safe now. */
+  async function stuck() {
+    await town.settle();
+    const ask = (tag: "safe" | "latest") => town.chain.client.request({ method: "eth_getBlockByNumber", params: [tag, false] });
+    const [safe, latest] = [await ask("safe"), await ask("latest")];
+    const node = nodeWith(town.chain.rpc, (method, params, result) => {
+      const at = method === "eth_getBlockByNumber" ? params[0] : params[1];
+      if (at === "safe") return safe;
+      if (at === "latest") return latest;
+      if (typeof at === "string" && BigInt(at) > BigInt(latest!.number!)) throw new Error("header not found");
+      return result;
+    });
+    standIns.push(node);
+    return node.url;
+  }
+
+  test("one that stands still holds no other back, the first or a spare", async () => {
+    await raise();
+    const before = await look();
+    const still = await stuck();
+    await town.sendAs(town.chain.core, town.usd, transferData(town.owner, 1n));
+    for (const urls of [[town.chain.rpc, `${town.chain.rpc}/`, still], [still, town.chain.rpc, `${town.chain.rpc}/`]]) {
+      const after = await look(before, { urls });
+      expect(failing(after.found)).toEqual(["core-balance"]);
+      expect(BigInt(after.books.block)).toBeGreaterThan(BigInt(before.books.block));
+    }
+  });
+
+  test("one that lies among three: the other two are believed, and it is told", async () => {
+    await raise();
+    const liar = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getCode" ? "0x6001" : result));
+    standIns.push(liar);
+    await town.sendAs(town.chain.core, town.usd, transferData(town.owner, 1n));
+    const { found } = await look(undefined, { urls: [town.chain.rpc, liar.url, `${town.chain.rpc}/`] });
+    expect(failing(found)).toEqual(["chain-agree", "core-balance"]);
+    expect(of(found, "chain-agree")).toMatchObject({ quiet: true, detail: expect.stringContaining(`${new URL(liar.url).host}: code.Core`) });
+  });
+
+  test("one that stumbles once is not told as a liar", async () => {
+    let lies = 1;
+    const once = nodeWith(town.chain.rpc, (method, _params, result) => (method === "eth_getCode" && lies-- > 0 ? "0x6001" : result));
+    standIns.push(once);
+    for (const spare of [[], [`${town.chain.rpc}/`]]) {
+      lies = 1;
+      expect(failing((await look(undefined, { urls: [town.chain.rpc, once.url, ...spare] })).found)).toEqual([]);
+    }
+  });
 
   test("two that stand still agree, and the block they give is too old", async () => {
     const { books } = await look();
