@@ -56,6 +56,7 @@ export interface Snapshot {
 
 /** What left Core between two looks. */
 export interface Flow {
+  block: string;
   time: number;
   left: Record<Address, string>;
 }
@@ -129,7 +130,10 @@ async function countBooks(client: PublicClient, spec: MoneySpec, block: { number
   spec.tokens.forEach((token, i) => {
     const address = lower(token.address);
     balance[address] = held[i]!.toString();
-    if (before?.balance[address] !== undefined) left[address] = (BigInt(before.balance[address]) + (came[address] ?? 0n) - held[i]!).toString();
+    if (before?.balance[address] === undefined) return;
+    const gone = BigInt(before.balance[address]) + (came[address] ?? 0n) - held[i]!;
+    // Money sent to Core outside a Hand came in unseen: it must not hide what left at another look.
+    left[address] = (gone > 0n ? gone : 0n).toString();
   });
   return {
     core: spec.core,
@@ -254,7 +258,7 @@ function differences(a: unknown, b: unknown, path = ""): string {
 /** The flows of the last 24 hours with this look's own. A second look at the same block adds nothing. */
 export function flowsWith(flows: readonly Flow[], books: Books): Flow[] {
   const recent = flows.filter((flow) => flow.time > books.time - DAY);
-  return books.left && !recent.some((flow) => flow.time === books.time) ? [...recent, { time: books.time, left: books.left }] : recent;
+  return books.left && !recent.some((flow) => flow.block === books.block) ? [...recent, { block: books.block, time: books.time, left: books.left }] : recent;
 }
 
 const WHAT = {
@@ -297,7 +301,7 @@ export function judge(snapshot: Snapshot | undefined, spec: MoneySpec, marks: Ma
 
     const limit = marks.outflow[token.symbol];
     // The newest look always counts, however long ago the one before it was.
-    const since = (seconds: number) => total(flows.filter((flow) => flow.time > books.time - seconds || flow.time === books.time).map((flow) => flow.left[address] ?? "0"));
+    const since = (seconds: number) => total(flows.filter((flow) => flow.time > books.time - seconds || flow.block === books.block).map((flow) => flow.left[address] ?? "0"));
     const [hour, day] = [since(HOUR), since(DAY)];
     flown.push(`${say(hour)} in an hour, ${say(day)} in a day`);
     if (limit && hour > parseUnits(limit.hour, token.decimals)) gone[`${address} hour`] = `${say(hour)} left in an hour, the mark is ${limit.hour}`;

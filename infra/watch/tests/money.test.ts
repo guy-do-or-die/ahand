@@ -190,6 +190,17 @@ describe("what breaks each check, and it alone", () => {
     expect(failing((await look(last)).found)).toEqual([]);
   });
 
+  test("core-flow: money sent to Core outside a Hand does not hide what leaves later", async () => {
+    const hand = await raise({ reward: 120n * UNITS });
+    await town.sendAs(town.world.address(ROLE.giver), town.usd, transferData(town.chain.core, 1n));
+    const before = await look();
+    await town.sendAs(town.world.address(ROLE.giver), town.usd, transferData(town.chain.core, 100n * UNITS));
+    const sent = await look(before);
+    expect(sent.books.left![town.usd.toLowerCase() as Address]).toBe("0");
+    await town.world.thank((await town.world.giveAs(hand.address, ROLE.giver)).address);
+    expect(failing((await look(sent)).found)).toEqual(["core-flow"]);
+  });
+
   test("core-code: another contract in Tip's place", async () => {
     await town.world.test.setCode({ address: town.tip, bytecode: "0x6001" });
     const { found } = await look();

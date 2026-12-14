@@ -16,6 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
+import { aHandCoreAbi } from "@ahand/abi";
 import { privateKeyToAddress } from "viem/accounts";
 
 import { REPO_ROOT } from "../../apps/web/deploy.ts";
@@ -44,9 +45,19 @@ async function lookAtMoney(settings: Settings, memory: Memory): Promise<Found[]>
   return [...found, freshness(snapshot?.books, now()), ...judge(snapshot, money, marks, memory.flows)];
 }
 
+/** Core's newest Hand on the first node that says, when the money was not read. */
+async function newestHand({ nodes, money }: Settings): Promise<number | undefined> {
+  for (const { client } of nodes) {
+    const count = await client.readContract({ address: money.core, abi: aHandCoreAbi, functionName: "handsCount" }).catch(() => undefined);
+    if (count !== undefined) return Number(count);
+  }
+  return undefined;
+}
+
 async function lookAtServices(settings: Settings, memory: Memory, expected: Expected): Promise<Found[]> {
   const { config, nodes } = settings;
-  const site = lookAtSite(config, expected, { now: now(), kept: memory.kept, hand: memory.books?.hands || undefined });
+  const hand = memory.books?.hands ?? (await newestHand(settings));
+  const site = lookAtSite(config, expected, { now: now(), kept: memory.kept, hand });
   const others = await Promise.all([lookAtRpcs(config, nodes, { now: now() }), lookAtRelays(config), lookAtGas(config, nodes[0]!.client), lookAtPrivy(config)]);
   const { found, kept } = await site;
   memory.kept = kept;
@@ -168,11 +179,7 @@ async function main(argv: string[]): Promise<number> {
   };
   if (command === "look" || command === "money") await part("money", () => lookAtMoney(settings, memory));
   if (command === "look" || command === "services") {
-    await part("services", async () => {
-      // A Hand to ask a card for, when the money was not read.
-      if (!memory.books) memory.books = (await readTogether(settings.nodes, settings.money)).snapshot?.books;
-      return lookAtServices(settings, memory, expectedOfMain());
-    });
+    await part("services", async () => lookAtServices(settings, memory, expectedOfMain()));
   }
   if (command === "day") {
     await part("day", () =>

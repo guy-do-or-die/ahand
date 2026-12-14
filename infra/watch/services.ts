@@ -47,7 +47,7 @@ interface ServedBuild {
 export async function lookAtSite(
   config: AppConfig,
   expected: Expected,
-  options: { hand?: number; kept?: Kept; now: number; patience?: Patience },
+  options: { /** A Hand to ask a card for; 0 while there is none, absent when that could not be read. */ hand?: number; kept?: Kept; now: number; patience?: Patience },
 ): Promise<{ found: Found[]; kept?: Kept }> {
   const patience = { ...(options.patience ?? PATIENCE), tries: 2 };
   let away: string | undefined;
@@ -100,9 +100,9 @@ export async function lookAtSite(
     return `all three${policy === undefined ? "; this clone does not have the served commit, so exit.html was held to build.json only" : ", and exit.html's script is the repository's"}`;
   });
 
-  if (config.previews !== false) {
+  if (config.previews !== false && options.hand !== 0) {
     const what = "a Hand's address has a preview of its own and its card is drawn";
-    if (options.hand === undefined) found.push({ check: "site-card", what, holds: undefined, detail: "no Hand to ask about" });
+    if (options.hand === undefined) found.push({ check: "site-card", what, holds: undefined, detail: "Core's newest Hand could not be read" });
     else {
       await add("site-card", what, async () => {
         const image = /<meta property="og:image" content="([^"]+)"/.exec(await (await ok(`/${options.hand}`)).text())?.[1];

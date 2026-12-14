@@ -22,10 +22,11 @@ export interface Patience {
 }
 export const PATIENCE: Patience = { tries: 3, pauseMs: 5_000, timeoutMs: 20_000 };
 
-/** The first line of what went wrong. */
+/** The first line of what went wrong, with what the node itself said when viem keeps it apart. */
 export function said(error: unknown): string {
-  const text = error instanceof Error ? ((error as { shortMessage?: string }).shortMessage ?? error.message) : String(error);
-  return text.split("\n")[0]!.slice(0, 200);
+  if (!(error instanceof Error)) return String(error);
+  const { shortMessage, details } = error as { shortMessage?: string; details?: string };
+  return [shortMessage ?? error.message, details].filter(Boolean).map((text) => text!.split("\n")[0]!.slice(0, 200)).join(" ");
 }
 
 /** `look`, asked again after a pause when it throws; the last error is thrown. */

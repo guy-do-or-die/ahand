@@ -154,6 +154,13 @@ describe("the site", () => {
     expect(asked).toHaveLength(1);
   });
 
+  test("with no Hand yet there is no card to ask for; with Core unread that is said", async () => {
+    expect((await look(undefined, { hand: 0 })).found.map((each) => each.check)).not.toContain("site-card");
+    const site = serve(table());
+    const { found } = await lookAtSite({ ...config, site }, { commit: COMMIT, vercelJson: () => policy }, { now: NOW, patience: HASTY });
+    expect(unseen(found)).toEqual(["site-card"]);
+  });
+
   test("a site that does not answer at all", async () => {
     const { found } = await lookAtSite({ ...config, site: "http://127.0.0.1:1" }, { commit: COMMIT, vercelJson: () => policy }, { now: NOW, hand: 29, patience: HASTY });
     expect(failing(found)).toEqual(["site-commit", "site-files", "site-card", "site-notify"]);

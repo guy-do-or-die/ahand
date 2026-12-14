@@ -47,7 +47,7 @@ import { createWalletClient, erc20Abi, http, parseEventLogs, parseUnits, zeroHas
 import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { isTestnet, type AppConfig } from "../../apps/web/src/config/schema.ts";
-import { need, type Found } from "./found.ts";
+import { need, said, type Found } from "./found.ts";
 
 /** Whole units of the first listed token: a cent, which comes back with the thank. */
 const REWARD = "0.01";
@@ -176,6 +176,6 @@ export async function robotFound(config: AppConfig, client: PublicClient, key: H
   try {
     return { check: "robot", what, holds: true, detail: await playRound(config, client, key, options) };
   } catch (error) {
-    return { check: "robot", what, holds: false, detail: (error instanceof Error ? error.message : String(error)).split("\n")[0]! };
+    return { check: "robot", what, holds: false, detail: said(error) };
   }
 }

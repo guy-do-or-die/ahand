@@ -46,7 +46,7 @@ export interface Settings {
 
 /** A client of one node, which asks again when the node is busy. */
 export function clientOf(url: string, chainId: number, logWindow?: number): PublicClient {
-  const client = createPublicClient({ chain: knownChain(chainId)!, transport: http(url, { retryCount: 4, retryDelay: 500, timeout: 20_000 }) }) as PublicClient;
+  const client = createPublicClient({ chain: knownChain(chainId)!, transport: http(url, { retryCount: 2, retryDelay: 1_000, timeout: 15_000 }) }) as PublicClient;
   if (logWindow !== undefined) setLogWindow(client, logWindow);
   return client;
 }
