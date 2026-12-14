@@ -147,7 +147,7 @@ const en = {
   "common.person.settings": "This device",
   "common.person.settings.theme": "Theme",
   "common.person.settings.lens": "Details",
-  "common.person.counts": "Only numbers leave: which screen and which error. Who you are and which hand it is, we don't learn.",
+  "common.person.counts": "Only numbers leave: which screen, which step, which error. There is no name and no hand in them.",
   "common.person.address": "Address",
   "common.person.signals": "Signals",
   "common.person.signals.thank": "Asked, thanked",

@@ -92,7 +92,7 @@ test("the person's own sheet says what leaves, in one line", async ({ page, cont
   await page.goto("/");
   await pickDevAccount(page, 1);
   await page.getByTestId("shell-person-open").click();
-  await expect(page.getByTestId("shell-person-counts")).toHaveText("Only numbers leave: which screen and which error. Who you are and which hand it is, we don't learn.");
+  await expect(page.getByTestId("shell-person-counts")).toHaveText("Only numbers leave: which screen, which step, which error. There is no name and no hand in them.");
 });
 
 /** The code of /without-us replaced by one that throws as it is drawn, with a link in the error's message. */

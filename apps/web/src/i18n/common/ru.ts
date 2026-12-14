@@ -132,7 +132,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.settings": "Это устройство",
   "common.person.settings.theme": "Тема",
   "common.person.settings.lens": "Подробности",
-  "common.person.counts": "Уходят только числа: какой экран и какая ошибка. Кто вы и какая рука, мы не узнаём.",
+  "common.person.counts": "Уходят только числа: какой экран, какой шаг, какая ошибка. Ни имени, ни руки в них нет.",
   "common.person.address": "Адрес",
   "common.person.signals": "Сигналы",
   "common.person.signals.thank": "Просил, поблагодарил",
