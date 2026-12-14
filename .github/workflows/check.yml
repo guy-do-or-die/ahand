@@ -254,6 +254,10 @@ jobs:
       - name: View server tests
         run: bun run test:view
 
+      # The count server: the closed lists, what it keeps of a request, the bound on a day.
+      - name: Count server tests
+        run: bun run test:count
+
       # The command-line tool against local chains: inspect, pass, thank-calldata, verify, find, recover.
       - name: Command-line tool tests
         run: bun run test:tools
@@ -338,14 +342,15 @@ jobs:
           [ "$hash" = "$(jq -r .hash build.json)" ] || { echo "the folder hashes to $hash, build.json says $(jq -r .hash build.json)"; exit 1; }
           echo "$found files, hash $hash"
 
-      # git archive: the commit's files alone, in another folder, without .git (build.json's commit
-      # is then unknown, so only the files, their hash and the kept copy are compared).
+      # git archive: the commit's files alone, in another folder, without .git. The page names its
+      # commit, so the build is told it as Vercel's is (tools/manifest.ts `appTreeState`).
       - name: Built again elsewhere, the same files
         run: |
           again="$RUNNER_TEMP/again"
+          commit="$(git rev-parse HEAD)"
           mkdir "$again"
           git archive HEAD | tar -x -C "$again"
-          (cd "$again" && bun install --frozen-lockfile && bun apps/web/deploy.ts build)
+          (cd "$again" && bun install --frozen-lockfile && VERCEL_GIT_COMMIT_SHA="$commit" bun apps/web/deploy.ts build)
           diff -r --exclude build.json apps/web/dist "$again/apps/web/dist"
           diff <(jq -S '{hash, files, copy}' apps/web/dist/build.json) <(jq -S '{hash, files, copy}' "$again/apps/web/dist/build.json")
           echo "the second build is the first, hash $(jq -r .hash apps/web/dist/build.json)"
