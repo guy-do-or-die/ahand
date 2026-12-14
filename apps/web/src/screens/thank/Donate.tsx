@@ -127,8 +127,9 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   }, [signals, fund?.doneeId, amount, money.data?.allowance === undefined, money.data?.allowance !== undefined && money.data.allowance < amount, who?.mint, handId, give, list, hand.token]);
   const known = place && counted && decimals !== undefined;
   const marks = known ? marksOf({ side, amount, decimals, place, counted }) : undefined;
-  // What this side's count comes to, for a sum that adds no 👍.
-  const left = known ? countAfter(counted[side], donationCounts(amount, decimals, side)[side]) : undefined;
+  // What is counted for this side of a sum that adds no 👍, and what its count comes to with that.
+  const half = known ? donationCounts(amount, decimals, side)[side] : 0n;
+  const left = known ? { half, ...countAfter(counted[side], half) } : undefined;
 
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
   // While it goes the chain already shows the steps that landed, and the list of funds may change: what was said at the press stays until the end.
@@ -228,10 +229,14 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const theirs = plan.marks && side === "asking" ? marksText(plan.marks.giving) : "";
   // The answer's signer is not its payee: what is counted for the helper goes to the key that confirmed the answer.
   const strayed = theirs !== "" && !isAddressEqual(give.signer, give.payee);
+  // A sum that adds no 👍 is said in money, with why it is less than what leaves. What was counted before is in the total, named only when there was some.
+  const stays = plan.left !== undefined && plan.left.after === plan.left.before ? plan.left : undefined;
+  const millionths = (value: bigint) => exactMoney(value, 6, lang);
   const follows = [
-    t("thank.fund.once"),
+    t("thank.fund.once", { amount: exact }),
     mine && t("thank.fund.marks.you", { marks: mine }),
-    plan.left && plan.left.after === plan.left.before && t("thank.fund.marks.stays", { sum: exactMoney(plan.left.sum, 6, lang), next: exactMoney(plan.left.next, 6, lang) }),
+    stays && (stays.sum > stays.half ? t("thank.fund.marks.half.more", { half: millionths(stays.half), sum: millionths(stays.sum) }) : t("thank.fund.marks.half", { half: millionths(stays.half) })),
+    stays && t("thank.fund.marks.next", { next: millionths(stays.next) }),
     strayed ? t("thank.fund.marks.key") : theirs && t("thank.fund.marks.helper", { marks: theirs }),
   ];
   // Less than the sum: said in place of a form that could not be used.
@@ -265,7 +270,10 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
               {/* What the sum is, and what follows the press: it is done once, the money is gone for good, and what is added to whose Signals. */}
               <p className="ah-label m-0" data-testid={TID.thank.fundMarks} data-value={plan.marks ? [mine, theirs].join(" | ").replaceAll(" ", " ") : ""}>
                 {follows.filter(Boolean).join(" ")}
-                <Proof> {t(side === "asking" ? "thank.fund.lens.counted" : "thank.fund.lens.countedOwn")}</Proof>
+                <Proof>
+                  {" "}
+                  {t(stays ? (side === "asking" ? "thank.fund.lens.rest" : "thank.fund.lens.restOwn") : side === "asking" ? "thank.fund.lens.counted" : "thank.fund.lens.countedOwn")} {t("thank.fund.lens.root")}
+                </Proof>
                 {plan.title ? <Proof> {t("common.fund.title")}</Proof> : null}
               </p>
             </>
