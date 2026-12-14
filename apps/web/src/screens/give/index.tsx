@@ -247,7 +247,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token, ...PAYEE_CONTRACTS };
   const reply = said.reply;
-  const downChance = useDownChance(opened, inbox, reply);
+  const downChance = useDownChance(opened, inbox, reply, view?.reward);
   // An answer by a one-time key on a hand that leaves a Down: the key is wiped, so the right is
   // lost, unless its file is kept ("Keep this answer's key"), which can still sign the Down.
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
@@ -616,7 +616,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 /** The reasons a giver reads before writing with no lens: the hand's own, and the one-time key's. */
 const CALM_DOWN = new Set(["inbox", "key", "token", "oneTime"]);
 
-function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined): DownChance | undefined {
+function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined, reward: bigint | undefined): DownChance | undefined {
   const [history, setHistory] = useState<boolean>();
   const signals = config.signals;
   const raiser = opened.hand.raiser;
@@ -628,7 +628,7 @@ function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Add
       live = false;
     };
   }, [signals?.address, raiser, opened.domain.chainId]);
-  return downChanceOf({ signals, inbox, reply, token: opened.hand.token, history });
+  return downChanceOf({ signals, inbox, reply, token: opened.hand.token, reward, history });
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

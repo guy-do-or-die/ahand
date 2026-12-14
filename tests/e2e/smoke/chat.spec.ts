@@ -27,8 +27,8 @@
  * - hook, reply, gist: the answer's hook goes with the Give, the raiser's reply is signed by the
  *   Hand's reply key (told once what it gives), the giver's device checks it, keeps it across a
  *   reload and saves it as a file, and only then offers the gist;
- * - a Hand outside Signals' measure: the giver is told before answering that there is no
- *   Down, the reply is not signed, and the gist is the giver's to send anyway.
+ * - a Hand outside Signals' measure, or with no reward: the giver is told before answering that
+ *   there is no Down, the reply is not signed, and the gist is the giver's to send anyway.
  */
 import { approveCall, checkReply, fundCall } from "@ahand/sdk";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -669,12 +669,15 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   await close(contexts);
 });
 
-test("a hand outside Signals' measure: no 👎; the reply is not signed; the gist waits for the giver's own press", async ({ browser, baseURL }) => {
-  const raised = myRaise("--token", "blacklist");
+for (const { what, raise, why } of [
+  { what: "outside Signals' measure", raise: ["--token", "blacklist"], why: "token" },
+  { what: "with no reward", raise: ["--reward", "0"], why: "reward" },
+]) test(`a hand ${what}: no 👎; the reply is not signed; the gist waits for the giver's own press`, async ({ browser, baseURL }) => {
+  const raised = myRaise(...raise);
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
-  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", "token", { timeout: 20_000 });
+  await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", why, { timeout: 20_000 });
   await giverSends(giver, HOOK, GIST);
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
 

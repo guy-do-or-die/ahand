@@ -30,6 +30,7 @@ const en = {
   "give.down.inbox": "This hand has no chat, so you won't be able to put a 👎 here.",
   "give.down.key": "This hand's replies can't be kept for a 👎.",
   "give.down.token": "This hand's reward is not in {symbol}, so you won't be able to put a 👎 here.",
+  "give.down.reward": "A 👎 takes 1 % of the reward, and here that is nothing.",
   "give.down.oneTime": "You answer with a one-time key. It is wiped, so you won't be able to put a 👎. Log in to keep that right.",
   "give.down.history": "The raiser has no history in aHand yet, so a 👎 would weigh little.",
   "give.payee.noReward": "There is no reward now. If the raiser adds one before thanking, it lands here.",

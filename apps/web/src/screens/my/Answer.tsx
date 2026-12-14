@@ -15,7 +15,7 @@ import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
 import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
-import { signedReplyFor } from "../give/signed-reply";
+import { leavesDown, signedReplyFor } from "../give/signed-reply";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
@@ -242,10 +242,11 @@ function Thread({
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;
   // A reply to this giver is signed (give/signed-reply.ts) where Signals stands on this network and
-  // the Hand is in its measure. The raiser is told so over the field before the first such reply on
-  // this device, and only while nothing has been replied to this giver: once it goes, the line goes.
+  // the Hand is in its measure with a reward that leaves a Down. The raiser is told so over the
+  // field before the first such reply on this device, and only while nothing has been replied to
+  // this giver: once it goes, the line goes.
   const signals = config.signals;
-  const signedReplies = Boolean(signals && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, signals.measure));
+  const signedReplies = Boolean(signals && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, signals.measure) && signedReplyAt.reward !== undefined && leavesDown(signedReplyAt.reward));
   const said = useSignedReplySaid();
   const [replied, setReplied] = useState(false);
   const send = () => {
