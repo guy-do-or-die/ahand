@@ -135,7 +135,8 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/how-it-works.md](docs/how-it-works.md): one Hand from raise to thanks, step by step.
 - [docs/core.md](docs/core.md): the contract, its functions, events, errors and check order.
 - [docs/app.md](docs/app.md): the web app, `apps/web`.
-- [docs/sdk.md](docs/sdk.md): the SDK, `packages/sdk`.
+- [packages/sdk/README.md](packages/sdk/README.md): using the SDK: a whole round in one program, and every name by role.
+- [docs/sdk.md](docs/sdk.md): how the SDK, `packages/sdk`, works.
 - [docs/links.md](docs/links.md): the link format, and the command-line tool `tools/ahand.ts`.
 - [docs/delivery.md](docs/delivery.md): how an answer reaches the raiser over Nostr relays.
 - [docs/count.md](docs/count.md): the numbers the app sends to its own site, `apps/count`.

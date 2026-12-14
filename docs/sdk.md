@@ -1,5 +1,7 @@
 # The SDK
 
+How the parts of `@ahand/sdk` work, and why. To use it, start with the package's own [README](../packages/sdk/README.md): a whole round in one program, the errors, and what the SDK leaves to you. Every name with its type is in the [reference](../packages/sdk/REFERENCE.md), written from the code's comments (`bun run --cwd packages/sdk reference`) and held equal to them by `packages/sdk/tests/reference.test.ts`.
+
 ```ts
 import { chainNow, readHand, openAddress, getHandFor, shakesLeft } from "@ahand/sdk";
 
@@ -9,11 +11,11 @@ const { coreHand, stateAt } = await readHand(client, core, opened.head.handId);
 stateAt(now.timestamp);                                               // "open" | "expired" | "thanked" | "refunded" | "missing"
 ```
 
-`packages/sdk` (`@ahand/sdk`, TypeScript, viem 2.58.4). Everything protocol lives here, and applications call it. `@ahand/sdk/app` holds the choices of one application, which another may make otherwise: the dated price snapshot `PRICES`, the limit on a public address's `d`, in base64url characters (`PUBLIC_PART_MAX_CHARS`) and the message ids a screen shows (`messageIdOf`). Tests: `bun run test:sdk` (part of `bun run check`); several start their own anvil through `tests/helpers/anvil.ts`, from the contracts' build, so `forge build` in `contracts/` comes first. Exports are listed in `packages/sdk/src/index.ts` and `packages/sdk/src/app.ts`. Core's ABI is not written by hand: `CORE_ABI` is `aHandCoreAbi` of `@ahand/abi` (`packages/abi`), which [@wagmi/cli](https://wagmi.sh/cli) generates from forge's build with its foundry plugin (`bun run --cwd packages/abi generate`, after the contracts' build) and `bun run check:abi` keeps equal to it; that package also holds the deployment records of `contracts/deployments` (`DEPLOYMENTS`, written into the same generated file by the package's own wagmi plugin, which checks each record against the Core this tree builds) and each network's USDC (`NETWORKS`, `usdcOf`, `coreOf`; Base has USDC and no Core yet). React hooks are not generated there; see `packages/abi/README.md`.
+`packages/sdk` (`@ahand/sdk`, TypeScript, viem 2.58.4). Everything protocol lives here, and applications call it. `@ahand/sdk/app` holds the choices of one application, which another may make otherwise: the dated price snapshot `PRICES`, the limit on a public address's `d`, in base64url characters (`PUBLIC_PART_MAX_CHARS`) and the message ids a screen shows (`messageIdOf`). Tests: `bun run test:sdk` (part of `bun run check`); several start their own anvil through `tests/helpers/anvil.ts`, from the contracts' build, so `forge build` in `contracts/` comes first. Core's ABI is not written by hand: `CORE_ABI` is `aHandCoreAbi` of `@ahand/abi` (`packages/abi`), which [@wagmi/cli](https://wagmi.sh/cli) generates from forge's build with its foundry plugin (`bun run --cwd packages/abi generate`, after the contracts' build) and `bun run check:abi` keeps equal to it; that package also holds the deployment records of `contracts/deployments` (`DEPLOYMENTS`, written into the same generated file by the package's own wagmi plugin, which checks each record against the Core this tree builds) and each network's USDC (`NETWORKS`, `usdcOf`, `coreOf`; Base has USDC and no Core yet). React hooks are not generated there; see `packages/abi/README.md`.
 
 ## Calls per role
 
-**Raiser (raiser)**
+**Raiser**
 
 | Step | Calls |
 |---|---|
@@ -27,7 +29,7 @@ stateAt(now.timestamp);                                               // "open" 
 
 **Shaker**: `openAddress`/`openLink` (proves the route against the Hand), `readHand`, `readDescription` (and `readDescriptionOf(hand, matched)` where only a described address's `d` was matched), `shakesLeft`, `carryFor` (the `linkPart` and `publicPart` to pass on in a given shape), `shake` (signs a Shake with the link key: no wallet), `canReshape`, `toAddress`. `shakeAs` is `shake` with the shaker's account standing behind the Shake: the account signs that very Shake as typed data under a domain of its own ([below](#a-shakers-own-signature-on-a-shake)), and the proof rides on the Shake's own list of statements, with no change to Core or to the link's format. `readShaker` and `readShakers` (`shaker.ts`) judge it: `"none"`, `"proved"`, `"unchecked"` (a contract account's signature, until `askSigner` asks the chain) or `"refused"` with the reason. The payee a Shake names is written by whoever makes it and proves nothing about who held the link. Only a proof that holds puts an account on a Shake.
 
-**Giver (giver)**: `answerData(words)` → the Give's `dataHash` and the salt that stays with the giver ([below](#the-answer-under-the-gives-datahash)), `signGive` (a key's answer brought to Core's 65-byte form by `toCoreSignature`; a contract's or a wrapped one returned as it came), offline `checkGive` with `askSigner` (`wallet.ts`; ERC-1271 for a deployed account, ERC-6492 for one not deployed yet), then `checkGiveOnChain`, then `encodeGive`. Delivering the give link to the raiser is not the SDK's: the Hand's description names the key answers are wrapped to (`inbox.n1`), and `@ahand/deliver` carries them ([delivery](delivery.md)).
+**Giver**: `answerData(words)` → the Give's `dataHash` and the salt that stays with the giver ([below](#the-answer-under-the-gives-datahash)), `signGive` (a key's answer brought to Core's 65-byte form by `toCoreSignature`; a contract's or a wrapped one returned as it came), offline `checkGive` with `askSigner` (`wallet.ts`; ERC-1271 for a deployed account, ERC-6492 for one not deployed yet), then `checkGiveOnChain`, then `encodeGive`. Delivering the give link to the raiser is not the SDK's: the Hand's description names the key answers are wrapped to (`inbox.n1`), and `@ahand/deliver` carries them ([delivery](delivery.md)).
 
 **Payee**: `readPending`, `withdrawCall` with an amount, all that `readPending` reads or a part: anyone may withdraw it to the payee; only the payee sends it elsewhere. The sum read is the way to ask for all of it: when less waits by the time the call runs, Core takes all that is left, and `Withdrawn` says how much.
 
@@ -139,4 +141,4 @@ const calls = [setupCall(setup), thankCall(core, handId, shakes, give)]; // than
 
 ## Errors
 
-`decodeCoreError` reads Core's 24 errors and OpenZeppelin's three from any viem error or raw bytes; `simulate` returns only Core's refusals and rethrows anything else. A `LinkError` whose content Core itself would refuse keeps Core's error in `refusal` (`{ name, position }`). `messageIdOf` (`@ahand/sdk/app`) gives the id a screen shows (`core.InvalidClaim`, `link.malformed`, …).
+Which class each function throws, and what to read in it, is in the [README](../packages/sdk/README.md#errors). `decodeCoreError` reads Core's 24 errors and OpenZeppelin's three from any viem error or raw bytes; `simulate` returns only Core's refusals and rethrows anything else. A `LinkError` whose content Core itself would refuse keeps Core's error in `refusal` (`{ name, position }`). `messageIdOf` (`@ahand/sdk/app`) gives the id a screen shows (`core.InvalidClaim`, `link.malformed`, …).
