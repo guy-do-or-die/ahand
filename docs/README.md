@@ -17,7 +17,8 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > [the public test deployment](public-test-deployment.md) how it is served on Base Sepolia.
 > [Limits](limits.md) says what Core, the token and the site can't promise, [defaults](defaults.md)
 > the choices the app makes that Core leaves open, [deploy](deploy.md) how anyone checks that Core is
-> the Core this tree builds, and the [runbook](runbook.md) what still works when a part is down.
+> the Core this tree builds, the [runbook](runbook.md) what still works when a part is down, and
+> [the watcher](watch.md) what tells that one is, or that Core's balance does not cover what it owes.
 > [How it works](how-it-works.md) follows one Hand from raise to thanks, [core](core.md) is the
 > contract, [app duties](app-duties.md) what Core leaves to any app, [without the site](without-the-site.md)
 > the three ways to move money with no site, [evidence](evidence.md) which check shows what, and the

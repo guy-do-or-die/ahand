@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when a part is down. Core has no owner, no pause and no rescue function, so nothing on this page can stop, undo or move money other than by Core's own rules. Each entry says what still works, what to tell people, and what shows it.
+What to do when a part is down. Core has no owner, no pause and no rescue function, so nothing on this page can stop, undo or move money other than by Core's own rules. Each entry says what still works, what to tell people, and what shows it. [The watcher](watch.md) tells when a part of the public site is down: `bun run watch` asks them all at once.
 
 ```sh
 bun infra/stand/drill.ts --slot 3 --reuse    # on a stand that is up: each server off in turn, and money still moves
