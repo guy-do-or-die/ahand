@@ -1,10 +1,10 @@
 /**
- * script/deploy.sh when the deployment stops half way: no record is left that claims a Core the
- * check has not seen. forge, cast and the chain are stand-ins here; nothing is sent. Run from the
+ * script/deploy.sh and script/deploy-signals.sh when the deployment stops half way: no record is
+ * left that claims a contract the check has not seen, and one that stood there before is back. forge, cast and the chain are stand-ins here; nothing is sent. Run from the
  * root: `bun run test:records`.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -42,4 +42,41 @@ describe("deploy.sh stopped half way", () => {
     expect(run.left).toBe(placeholder);
     expect(run.said).toContain("write 777 there");
   });
+});
+
+describe("deploy-signals.sh stopped half way", () => {
+  const earlier = `{"chainId":8453,"signals":"0x${"1".repeat(40)}","deployBlock":5}`;
+  const later = `{"chainId":8453,"signals":"0x${"2".repeat(40)}","deployBlock":9}`;
+
+  /** deploy-signals.sh over `before` (no file when undefined), with a forge that writes the record and then does `then`. */
+  function deploySignals(name: string, before: string | undefined, then: string) {
+    const dir = join(scratch, `signals-${name}`);
+    mkdirSync(dir);
+    const out = join(dir, "8453-signals.json");
+    if (before !== undefined) writeFileSync(out, before);
+    writeFileSync(join(dir, "forge"), `#!/usr/bin/env bash\nprintf '%s' '${later}' >"$DEPLOY_OUT"\n${then}\n`, { mode: 0o755 });
+    writeFileSync(join(dir, "cast"), "#!/usr/bin/env bash\ncase $1 in chain-id) echo 8453;; block-number) echo 777;; *) exit 1;; esac\n", { mode: 0o755 });
+    const run = Bun.spawnSync(["bash", join(CONTRACTS, "script/deploy-signals.sh"), "http://127.0.0.1:1"], {
+      env: { ...process.env, FOUNDRY_BIN: dir, DEPLOY_OUT: out, DEPLOY_OVERWRITE: "true", SIGNALS_OWNER: `0x${"3".repeat(40)}` },
+    });
+    return { code: run.exitCode, said: run.stderr.toString(), left: existsSync(out) ? readFileSync(out, "utf8") : undefined };
+  }
+
+  for (const [how, then, code] of [
+    ["a failed broadcast", "exit 1", 1],
+    ["a check that finds nothing on the chain", "exit 0", 1],
+    ["Ctrl-C", "kill -INT $PPID; kill -INT $$; sleep 5", 130],
+  ] as const) {
+    test(`by ${how}: the earlier record is back as it was, and where there was none, none is left`, () => {
+      const over = deploySignals(`${how}-over`, earlier, then);
+      expect(over.code).toBe(code);
+      expect(over.left).toBe(earlier);
+      expect(over.said).toContain("put back what stood in");
+      expect(over.said).toContain("write 777 there");
+      const fresh = deploySignals(`${how}-fresh`, undefined, then);
+      expect(fresh.code).toBe(code);
+      expect(fresh.left).toBeUndefined();
+      expect(fresh.said).toContain("removed");
+    });
+  }
 });

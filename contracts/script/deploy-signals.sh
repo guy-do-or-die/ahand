@@ -40,16 +40,38 @@ if commit=$(git rev-parse HEAD 2>/dev/null); then
 fi
 
 # forge writes the record while it simulates, before it broadcasts. If the broadcast or the check
-# fails, a record that did not exist before is removed, so a file that claims contracts which are
-# not there is never left behind.
-existed=false
-[[ -e $DEPLOY_OUT ]] && existed=true
+# fails, or the run is stopped by Ctrl-C or a closed terminal, a record that did not exist before is
+# removed and one that stood there before is put back, so a file that claims contracts which are not
+# there is never left behind, as script/deploy.sh does. What did reach the chain stays there: the
+# same command run again sends only what is missing.
+before=
+if [[ -e $DEPLOY_OUT ]]; then
+  before=$(mktemp)
+  cp "$DEPLOY_OUT" "$before"
+fi
+undo() {
+  if [[ -n $before ]]; then
+    cat "$before" >"$DEPLOY_OUT" && rm -f "$before" && echo "put back what stood in $DEPLOY_OUT: the deployment did not complete" >&2
+  else
+    rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
+  fi
+  if [[ $chain_id != 31337 ]]; then
+    echo "run the same command again, without --resume: it sends only what is missing. If the record then says deployBlock 0, write $block there: the chain's block before this run" >&2
+  fi
+}
 # Off the local chain: no simulation, as script/deploy.sh (forge's simulated gas for a CREATE2
 # deployment runs out on Sepolia).
 extra=()
-if [[ $chain_id != 31337 ]]; then extra=(--skip-simulation --slow); fi
+block=
+if [[ $chain_id != 31337 ]]; then
+  extra=(--skip-simulation --slow)
+  block=$("$FOUNDRY_BIN/cast" block-number --rpc-url "$rpc")
+fi
+trap 'undo; exit 130' INT TERM HUP
 if ! "$FOUNDRY_BIN/forge" script script/DeploySignals.s.sol --rpc-url "$rpc" --broadcast ${extra[@]+"${extra[@]}"} "$@" ||
   ! bash script/check-signals-deployment.sh "$DEPLOY_OUT" "$rpc"; then
-  [[ $existed == false ]] && rm -f "$DEPLOY_OUT" && echo "removed $DEPLOY_OUT: the deployment did not complete" >&2
+  undo
   exit 1
 fi
+trap - INT TERM HUP
+if [[ -n $before ]]; then rm -f "$before"; fi
