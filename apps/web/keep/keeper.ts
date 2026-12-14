@@ -224,18 +224,21 @@ async function unpack(deps: KeepDeps, set: Cache, pack: KeptFile, known: Readonl
   }
 }
 
-/** Fetches the largest of the `missing` files, each by itself, and stores them. */
-async function fetchAlone(deps: KeepDeps, set: Cache, known: ReadonlyMap<string, KeptFile>, missing: Set<string>): Promise<"done" | "mismatch" | "failed"> {
+/**
+ * Fetches the largest of the `missing` files, each by itself, and stores them. One that fails or is
+ * not the record's is passed over: a host may change a page and still send the packs whole.
+ */
+async function fetchAlone(deps: KeepDeps, set: Cache, known: ReadonlyMap<string, KeptFile>, missing: Set<string>): Promise<void> {
   const files = [...missing].map((path) => known.get(path)!).sort((a, b) => b.bytes - a.bytes);
   for (const file of files.slice(0, ALONE_MOST)) {
-    const live = await deps.fetch(`/${file.path}`, { cache: "no-cache" });
-    if (!live.ok) return "failed";
-    const body = await live.arrayBuffer();
-    if (!(await same(deps, body, file))) return "mismatch";
+    const body = await deps
+      .fetch(`/${file.path}`, { cache: "no-cache" })
+      .then((live) => (live.ok ? live.arrayBuffer() : undefined))
+      .catch(() => undefined);
+    if (!body || !(await same(deps, body, file))) continue;
     await set.put(`/${file.path}`, keptEntry(deps, file, body));
     missing.delete(file.path);
   }
-  return "done";
 }
 
 /** Stores the build the server serves now, each file checked against /build.json. */
@@ -287,10 +290,7 @@ export async function keepBuild(deps: KeepDeps): Promise<KeepOutcome> {
       else missing.add(file.path);
     }
     const known = new Map(record.files.map((file) => [file.path, file]));
-    if (last && last.count >= ALONE_AFTER) {
-      const outcome = await fetchAlone(deps, set, known, missing);
-      if (outcome !== "done") return outcome;
-    }
+    if (last && last.count >= ALONE_AFTER) await fetchAlone(deps, set, known, missing);
     for (const pack of record.packs) {
       if (missing.size === 0) break;
       const outcome = await unpack(deps, set, pack, known, missing);

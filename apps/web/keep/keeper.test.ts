@@ -224,6 +224,29 @@ describe("keeping a build", () => {
     expect(tries.length).toBeLessThan(6);
   });
 
+  test("a file that comes wrong or not at all by itself stops nothing: the next ones and the packs are asked for all the same", async () => {
+    const { sets, caches } = store();
+    const one = site({ ...BUILD_1, "exit.html": "exit".repeat(50), "assets/app-2.js": "two()".repeat(5) }, H1);
+    let busy = true;
+    const serve: KeepDeps["fetch"] = async (input) => {
+      const answer = await one.serve(input);
+      if (input === "/exit.html") return new Response(`${await answer.text()}<script></script>`);
+      if (input === "/assets/font.woff2") throw new TypeError("the connection was lost");
+      if (input === "/assets/app-2.js") return new Response("busy", { status: 503 });
+      return busy && (input === one.rest || input === one.fonts) ? new Response("busy", { status: 503 }) : answer;
+    };
+    let now = 1_000;
+    for (let i = 0; i < ALONE_AFTER; i++) {
+      expect(await keepBuild(deps(caches, serve, { now: () => now }))).toBe("failed");
+      now += 7 * 24 * 3_600_000;
+    }
+    busy = false;
+    one.asked.length = 0;
+    expect(await keepBuild(deps(caches, serve, { now: () => now }))).toBe("kept");
+    expect(one.asked).toEqual(["/build.json", "/exit.html", "/assets/font.woff2", "/assets/app-2.js", "/index.html", "/assets/app-1.js", one.fonts, one.rest]);
+    expect(await sets.get(setName(H1))!.get("/exit.html")!.clone().text()).toBe("exit".repeat(50));
+  });
+
   test("a new build does not wait for the tries of the one before it", async () => {
     const { caches } = store();
     const bad = site(BUILD_1, H1);
