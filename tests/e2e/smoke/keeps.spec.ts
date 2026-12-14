@@ -7,7 +7,7 @@
  * The site is reached through a front the spec can stop: a plain server on another port that
  * passes every request on to the stand's site, headers and all.
  *
- *   bun infra/stand/stand.ts up --slot 7 --keep      # a stand keeps nothing unless asked to
+ *   bun infra/stand/stand.ts up --slot 7 --keep      # a stand keeps nothing unless asked to; --count may stand beside it
  *   STAND_SLOT=7 bunx playwright test tests/e2e/smoke/keeps.spec.ts
  */
 import { createServer, type Server, type ServerResponse } from "node:http";
@@ -131,8 +131,8 @@ test("a visit after that asks the server for the page and the worker, and for no
   await expect(page.getByTestId("core-kept")).toHaveAttribute("data-state", "kept");
   // The keeper waits three seconds before it looks whether there is anything to keep.
   await page.waitForTimeout(4_000);
-  // /core itself reads the record the server serves at this moment.
-  expect(asked.filter((path) => path !== "/sw.js")).toEqual(["/core", "/build.json"]);
+  // /core itself reads the record the server serves at this moment. A stand that counts is also sent its numbers: they are no file.
+  expect(asked.filter((path) => path !== "/sw.js" && path !== "/api/count")).toEqual(["/core", "/build.json"]);
   await page.close();
 });
 
