@@ -1,0 +1,77 @@
+/** The day's numbers against Core and Tip on a local chain whose clock is moved over two midnights. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+
+import { approveCall, openAddress, tipCall } from "@ahand/sdk";
+
+import { ROLE } from "../../stand/seed.ts";
+import { dateOf, dayText, readDay, span } from "../day.ts";
+import { readBooks } from "../money.ts";
+import { UNITS, startTown, type Town } from "./town.ts";
+
+const DAY = 86_400;
+let town: Town;
+beforeAll(async () => {
+  town = await startTown();
+}, 60_000);
+afterAll(() => town?.stop());
+
+test("a day's Hands, thanks, refunds, tips and waiting payouts, and nothing of the days beside it", async () => {
+  const { world } = town;
+  const raise = (dollars: bigint, more = {}) => world.raise({ mode: "unlisted", title: "Who can tune a piano?", reward: dollars * UNITS, ...more });
+  const thank = async (address: string) => {
+    const given = await world.giveAs(address, ROLE.giver);
+    await world.thank(given.address);
+    return given;
+  };
+  const midnight = (Math.floor((await world.now()).timestamp / DAY) + 1) * DAY;
+  const pass = (address: string, marginBps = 500) => world.shake(address, { payee: world.address(ROLE.shakerA), marginBps });
+
+  // The day before: two raises, one thank.
+  const early = await raise(1n);
+  await thank((await raise(2n)).address);
+
+  await world.jumpTo(midnight + 600);
+  const [one, two, stranded] = [await raise(10n), await raise(20n), await raise(40n, { token: "blacklist" })];
+  const ending = await raise(5n, { expirySeconds: 3_600 });
+  await world.jumpTo(midnight + 4_200);
+  const given = await thank(one.address); // an hour
+  await thank((await pass((await pass(two.address)).address)).address); // an hour, two Shakes
+  await world.send(ROLE.anyone, world.blockCall(town.blacklist, world.address(ROLE.shakerA), true));
+  await thank((await pass(stranded.address)).address); // 2 of 40 wait
+  await world.jumpTo(ending.coreHand.expiry);
+  await world.refund(ending.handId);
+  await thank(early.address);
+  const opened = await openAddress(given.address, world.getHand, world.options);
+  await world.send(ROLE.anyone, world.blockCall(town.blacklist, world.address(ROLE.shakerA), false));
+  await world.send(ROLE.shakerB, approveCall(town.usd, town.tip, 3n * UNITS));
+  await world.send(ROLE.shakerB, tipCall(town.tip, one.handId, opened.signedShakes, opened.signedGive!, 3n * UNITS));
+
+  // The day after: one more raise.
+  await world.jumpTo(midnight + DAY + 60);
+  await raise(100n);
+  await town.settle();
+
+  const { money, nodes } = town.settings();
+  const client = nodes[0]!.client;
+  const books = await readBooks(client, money, (await client.getBlock({ blockTag: "safe" })).number);
+  const day = await readDay(client, money, books, dateOf(midnight), world.address(ROLE.raiser));
+  expect(day).toMatchObject({ raised: 4, robot: 4, thanked: 4, refunded: 1, tips: 1, pending: 1, openHands: 1 });
+  expect(day.shakes.sort()).toEqual([0, 0, 1, 2]);
+  expect(day.waits[0]).toBeGreaterThanOrEqual(3_600);
+  expect(day.waits[0]).toBeLessThan(3_700);
+  expect(day.sums).toMatchObject([
+    { raised: 35n * UNITS, thanked: 31n * UNITS, refunded: 5n * UNITS, tipped: 3n * UNITS, pending: 0n, openNow: 100n * UNITS, waitingNow: 0n },
+    { raised: 40n * UNITS, thanked: 40n * UNITS, refunded: 0n, tipped: 0n, pending: 2n * UNITS, openNow: 0n, waitingNow: 2n * UNITS },
+  ]);
+
+  const text = dayText(day);
+  expect(text).toContain("| Hands thanked | 4 |");
+  expect(text).toContain("| Shakes on them | 3, on 2 of 4 |");
+  expect(text).not.toMatch(/0x[0-9a-fA-F]/);
+  expect(dayText({ ...day, thanked: 0, waits: [], shakes: [] })).toContain("| from raise to thanks | - |");
+  await expect(readDay(client, money, books, dateOf(midnight + DAY))).rejects.toThrow("is not a day that has ended");
+}, 30_000);
+
+test("spans read as a person says them", () => {
+  expect([45, 90, 120, 3_600, 7_200, 5 * 3_600, 2 * DAY].map(span)).toEqual(["45 s", "90 s", "2 min", "60 min", "2 h", "5 h", "2 days"]);
+});
