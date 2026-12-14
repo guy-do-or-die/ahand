@@ -8,10 +8,11 @@ import type { SendResult } from "../wallet";
 
 /**
  * Why a send did not go, as one sentence and, for the lens, its exact name: Core's for a refusal,
- * the wallet's own code and message when it was the wallet that failed (wallet/said.ts). Undefined
- * when it went, or when the screen only stopped following. Where the first of two steps went and the
- * second did not, that is what is said: "Nothing was sent" would be untrue. `own`: a screen's own sentence for a
- * reason it can say more about.
+ * Signals' or a token's own when one of them refused, the wallet's own code and message when it was
+ * the wallet that failed (wallet/said.ts). Undefined when it went, or when the screen only stopped
+ * following. Where the first of two steps went and the second did not, that is what is said:
+ * "Nothing was sent" would be untrue. `own`: a screen's own sentence for a reason it can say more
+ * about.
  */
 export function sendFailure(result: SendResult, own: Partial<Record<Exclude<SendResult, { ok: true }>["reason"], string>> = {}): { what: string; code?: string } | undefined {
   if (result.ok) return result.step < result.of - 1 ? { what: t("common.send.firstStep") } : undefined;
@@ -38,7 +39,10 @@ function common(result: Exclude<SendResult, { ok: true }>): { what: string; code
     case "refused":
       return { what: t(messageIdOf(result.refusal)), code: result.refusal.name };
     case "reverted":
-      return { what: result.refusal ? t(messageIdOf(result.refusal)) : t("common.send.reverted"), code: result.refusal?.name ?? "REVERTED" };
+      return { what: result.refusal ? t(messageIdOf(result.refusal)) : t("common.send.reverted"), code: result.refusal?.name ?? result.named ?? "REVERTED" };
+    case "failed-check":
+      // What refused it names its reason: Signals' own error, or a token's message.
+      return { what: t("common.error.unknown"), code: result.message };
     case "rejected":
       return { what: t("common.error.refused"), ...said };
     case "short-gas":

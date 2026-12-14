@@ -1,4 +1,4 @@
-import { refusalOfData, simulate, type Call, type CoreRefusal } from "@ahand/sdk";
+import { decodeSignalsError, refusalOfData, simulate, type Call, type CoreRefusal } from "@ahand/sdk";
 import { MethodNotFoundRpcError, MethodNotSupportedRpcError, type Address, type Hex, type PublicClient } from "viem";
 
 import { isNetworkError } from "./errors";
@@ -6,8 +6,8 @@ import { isNetworkError } from "./errors";
 /**
  * Asks the chain what a list of calls would do if `from` sent them now, one after another, before
  * anything is sent. A refusal comes back as data, never as a failed
- * send: Core's own error decoded by the SDK, or, for anything else the chain refused (a token's
- * own error), its message.
+ * send: Core's own error decoded by the SDK, or, for anything else the chain refused, the name
+ * Signals gives its refusal or the message of the error (a token's own).
  *
  * One call: the SDK's `simulate` (an `eth_call`, then a gas estimate). Several calls: later calls
  * often depend on earlier ones (an approve before a raise; an account's setup before a thank), so
@@ -50,8 +50,8 @@ export async function simulateOne(client: PublicClient, call: Call, from: Addres
     const result = await simulate(client, call, from);
     return result.ok ? { ok: true, gas: [result.gas], complete: true } : { ok: false, step, refusal: result.refusal };
   } catch (error) {
-    // `simulate` throws what is not Core's: a token's own error or a dead network.
-    if (isRevert(error)) return { ok: false, step, failure: messageOf(error) };
+    // `simulate` throws what is not Core's: Signals' error, a token's own or a dead network.
+    if (isRevert(error)) return { ok: false, step, failure: decodeSignalsError(error) ?? messageOf(error) };
     throw error;
   }
 }
@@ -91,7 +91,7 @@ export async function simulateAll(client: PublicClient, calls: readonly Call[], 
   for (const [step, result] of results.entries()) {
     if (result.status !== "success") {
       const refusal = result.data && result.data.length >= 10 ? refusalOfData(result.data) : undefined;
-      return refusal ? { ok: false, step, refusal } : { ok: false, step, failure: result.error ? messageOf(result.error) : "the call reverted" };
+      return refusal ? { ok: false, step, refusal } : { ok: false, step, failure: decodeSignalsError(result.data) ?? (result.error ? messageOf(result.error) : "the call reverted") };
     }
     gas.push(result.gasUsed);
   }

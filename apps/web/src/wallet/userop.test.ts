@@ -5,7 +5,7 @@ import { entryPoint08Abi } from "viem/account-abstraction";
 
 import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { mostToSend, transferCall } from "../shell/money";
-import { callGasFloor, delegatedTo, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
+import { callGasFloor, delegatedTo, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -418,6 +418,16 @@ describe("small readings", () => {
     const wrapped = encodeErrorResult({ abi: parseAbi(["error ExecuteError(uint256 index, bytes reason)"]), errorName: "ExecuteError", args: [1n, notOpen] });
     expect(refusalOfOp(wrapped)).toMatchObject({ name: "NotOpen" });
     expect(refusalOfOp("0x")).toBeUndefined();
+  });
+
+  test("Signals' refusal is named the same two ways, and never read as Core's", () => {
+    const unlisted = encodeErrorResult({ abi: parseAbi(["error UnlistedDonee()"]), errorName: "UnlistedDonee" });
+    const wrapped = encodeErrorResult({ abi: parseAbi(["error ExecuteError(uint256 index, bytes reason)"]), errorName: "ExecuteError", args: [2n, unlisted] });
+    for (const reason of [unlisted, wrapped]) {
+      expect(signalsRefusalOfOp(reason)).toBe("UnlistedDonee");
+      expect(refusalOfOp(reason)).toBeUndefined();
+    }
+    expect(signalsRefusalOfOp(undefined)).toBeUndefined();
   });
 
   test("the person's no and the paymaster's shortfall are told apart from other errors", () => {

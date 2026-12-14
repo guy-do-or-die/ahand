@@ -1,11 +1,11 @@
-import { TX_GAS_LIMIT, decodeCoreError, type Call, type CoreRefusal } from "@ahand/sdk";
+import { TX_GAS_LIMIT, decodeCoreError, decodeSignalsError, type Call, type CoreRefusal } from "@ahand/sdk";
 import { createWalletClient, custom, type Account, type Address, type Chain, type EIP1193Provider, type Hex, type PublicClient, type TransactionReceipt, type Transport, type WalletClient } from "viem";
 
 import { DroppedError, fateOf, follow, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { simulateAll, simulateOne } from "../chain/simulate";
 import { walletSaid } from "./said";
-import { handOver, opFateOf, prepareUserOp, refusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
+import { handOver, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 /**
  * Sending, without React. `useSend` wraps it.
@@ -132,7 +132,7 @@ export type SendResult =
   | Failed<"cannot-send">
   /** The screen stopped following (or `between` said no); a send already made may still land. */
   | (Failed<"stopped"> & { intent?: Intent })
-  | (Failed<"reverted"> & { hash: Hex; refusal?: CoreRefusal })
+  | (Failed<"reverted"> & { hash: Hex; refusal?: CoreRefusal; /** The name Signals gives its refusal, when it was Signals that refused: for the lens. */ named?: string })
   /** Not known whether the transaction left the wallet: never "nothing was sent". */
   | (Failed<"unknown"> & { intent: Intent; message: string })
   /** Its nonce went to another transaction and its effect is not on the chain: nothing from it left the account, and nothing from it ever will. */
@@ -280,8 +280,8 @@ export async function canBatch(wallet: SignedInWallet, chainId: number, waitMs =
   }
 }
 
-/** Replays a reverted call on the block before it, to name Core's error (as `ahand.sh` does). */
-async function refusalOfRevert(client: PublicClient, from: Address, call: Call, receipt: TransactionReceipt): Promise<CoreRefusal | undefined> {
+/** Replays a reverted call on the block before it, to name Core's error (as `ahand.sh` does) or Signals'. */
+async function refusalOfRevert(client: PublicClient, from: Address, call: Call, receipt: TransactionReceipt): Promise<{ refusal?: CoreRefusal; named?: string }> {
   try {
     await client.call({
       account: from,
@@ -290,9 +290,12 @@ async function refusalOfRevert(client: PublicClient, from: Address, call: Call, 
       ...(call.value ? { value: call.value } : {}),
       blockNumber: receipt.blockNumber > 0n ? receipt.blockNumber - 1n : 0n,
     });
-    return undefined; // an earlier action in the same block changed what Core saw
+    return {}; // an earlier action in the same block changed what Core saw
   } catch (error) {
-    return decodeCoreError(error);
+    const refusal = decodeCoreError(error);
+    if (refusal) return { refusal };
+    const named = decodeSignalsError(error);
+    return named ? { named } : {};
   }
 }
 
@@ -466,7 +469,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     }
     if (receipt.status === "reverted") {
       followed.stop();
-      return { ok: false, reason: "reverted", step, sent, hash: receipt.transactionHash, refusal: await refusalOfRevert(env.client, from, call, receipt) };
+      return { ok: false, reason: "reverted", step, sent, hash: receipt.transactionHash, ...(await refusalOfRevert(env.client, from, call, receipt)) };
     }
     if (step < of - 1) {
       followed.stop(); // the last step's block comes later and settles every block before it
@@ -606,7 +609,8 @@ async function settleUserOp(
       await onIntent?.(found);
       if (!fate.success) {
         const refusal = refusalOfOp(fate.reason);
-        return { ok: false, reason: "reverted", step: 0, sent: [hash], hash, ...(refusal ? { refusal } : {}) };
+        const named = refusal ? undefined : signalsRefusalOfOp(fate.reason);
+        return { ok: false, reason: "reverted", step: 0, sent: [hash], hash, ...(refusal ? { refusal } : {}), ...(named ? { named } : {}) };
       }
       return followLast(env, found, 0, 1, true, { ...options, usdc: true });
     }

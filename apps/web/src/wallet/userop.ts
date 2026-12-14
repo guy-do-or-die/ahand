@@ -10,6 +10,7 @@ import {
   circlePrefund,
   readCirclePrice,
   readLogWindows,
+  decodeSignalsError,
   refusalOfData,
   usdcGasEstimate,
   type Call,
@@ -473,13 +474,22 @@ async function landedAs(client: PublicClient, ran: OpReceipt): Promise<OpFate> {
 
 /** Core's refusal in a failed operation's revert data, when it is Core's. */
 export function refusalOfOp(reason: Hex | undefined): CoreRefusal | undefined {
+  return firstIn(reason, refusalOfData);
+}
+
+/** The name Signals gives its refusal in a failed operation's revert data, when it is Signals'. */
+export function signalsRefusalOfOp(reason: Hex | undefined): string | undefined {
+  return firstIn(reason, decodeSignalsError);
+}
+
+/** What `read` finds in a failed operation's revert data, or in the data Simple7702Account's executeBatch wraps: ExecuteError(uint256 index, bytes error). */
+function firstIn<T>(reason: Hex | undefined, read: (data: Hex) => T | undefined): T | undefined {
   if (!reason || reason === "0x") return undefined;
-  const direct = refusalOfData(reason);
+  const direct = read(reason);
   if (direct) return direct;
-  // Simple7702Account's executeBatch wraps the failing call's data: ExecuteError(uint256 index, bytes error).
   try {
     const decoded = decodeErrorResult({ abi: EXECUTE_ERROR, data: reason });
-    return refusalOfData((decoded.args as readonly [bigint, Hex])[1]);
+    return read((decoded.args as readonly [bigint, Hex])[1]);
   } catch {
     return undefined;
   }
