@@ -148,10 +148,13 @@ export async function copied(page: Page): Promise<string> {
   return text;
 }
 
-/** The short link through the clipboard, as a person gets it from the copy row. */
+/** The short link through the clipboard, as a person gets it from the copy row. The picture of the chat over it shows that very link's start, and nothing of its secret. */
 export async function copiedShort(page: Page): Promise<string> {
   const row = page.getByTestId("raise-copy").getByTestId("short-row");
   await expect(row).toHaveAttribute("data-value", "made", { timeout: 15_000 });
   await row.getByTestId("kit-copy-button").first().click();
-  return page.evaluate(() => navigator.clipboard.readText());
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const { host, pathname } = new URL(link);
+  await expect(page.getByTestId("raise-unfurl")).toContainText(`${host}${pathname.slice(0, 5)}…#…`);
+  return link;
 }

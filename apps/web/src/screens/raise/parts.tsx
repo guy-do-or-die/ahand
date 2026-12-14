@@ -11,6 +11,7 @@ import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { EXAMPLES, titleKey } from "../landing/examples";
+import { linkShape } from "./link-shape";
 
 /**
  * Small pieces of the raise screen: the visibility cards, the chat preview and the plain
@@ -225,13 +226,16 @@ export function Visibility({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) 
  * is said where the mode is chosen, so it is not said again here. Nothing is fetched: before the
  * raise the Hand has no number, and the card never needed one. A hidden
  * Hand's address says nothing before `#`, so its preview is the card that names no Hand. The
- * address line is the shape the real one takes, cut short, on this build's chain. Where no server
+ * address line is the link itself, cut short, with nothing of what stands after `#`
+ * (`linkShape`); before there is one, only the site's name. Where no server
  * writes previews (`PREVIEWS` false: a static test site) every link's preview is the site's own
  * name, and the block says so instead of promising a card it will not show.
  */
-export function Unfurl({ mode, host, title, content, reward, decimals, token, expiry }: {
+export function Unfurl({ mode, host, address, title, content, reward, decimals, token, expiry }: {
   mode: Mode;
   host: string;
+  /** The link the screen hands over; undefined until it is made. */
+  address?: string | undefined;
   title: string;
   content: string;
   /** The reward in the token's smallest units; undefined until the amount is read. */
@@ -262,7 +266,7 @@ export function Unfurl({ mode, host, title, content, reward, decimals, token, ex
     <div className="flex flex-col gap-2" data-testid={TID.raise.unfurl} data-mode={mode} data-previews={PREVIEWS ? "true" : "false"}>
       {/* One message in a chat: the link as its text, and under it what a chat adds to a link. */}
       <div className="ah-unfurl">
-        <span className="ah-unfurl__link">{hidden ? `${host}/h/#E…` : `${host}/…?d=…#E…`}</span>
+        <span className="ah-unfurl__link">{linkShape(host, address)}</span>
         {!PREVIEWS ? (
           <div className="ah-unfurl__quote">
             <span className="ah-unfurl__title">{SITE_NAME}</span>

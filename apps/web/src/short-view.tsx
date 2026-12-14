@@ -29,3 +29,8 @@ export function useShort(address: string): ShortOut {
   }, [address]);
   return state.for === address ? state.value : { status: "making" };
 }
+
+/** The address the link block hands over: the short one once made, the long one where none could be kept, nothing until that is settled. */
+export function shortOrLong(short: ShortOut, address: string): string | undefined {
+  return short.status === "made" ? short.address : short.status === "none" ? address : undefined;
+}

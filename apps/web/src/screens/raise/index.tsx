@@ -453,9 +453,10 @@ export default function RaiseScreen() {
             startAnew();
             setPhase({ kind: "compose" });
           }}
-          message={
+          message={(address) => (
             <Unfurl
               mode={phase.up.record.mode}
+              address={address}
               host={config.site.replace(/^https?:\/\//, "")}
               title={phase.up.record.title}
               content={phase.up.record.content ?? ""}
@@ -464,7 +465,7 @@ export default function RaiseScreen() {
               token={TOKEN}
               expiry={phase.up.raised.expiry}
             />
-          }
+          )}
         />
         {problem && (phase.up.written || phase.up.locked) ? <Band problem={problem} sentence={sentence(problem)} /> : null}
         {connectAsk ? <Connect ask={connectAsk} onDone={() => setConnectAsk(undefined)} /> : null}

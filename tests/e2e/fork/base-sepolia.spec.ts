@@ -197,7 +197,7 @@ test.describe("the life on the fork", () => {
       // The preview of a link leaves the site's own chain out, as its address does, and shows what the view server's function writes for it.
       const unfurl = page.getByTestId("raise-unfurl");
       await expect(unfurl).toHaveAttribute("data-previews", "true");
-      await expect(unfurl).toContainText("/…?d=…#E…");
+      await expect(unfurl).toContainText("/…");
       await expect(unfurl).not.toContainText("/31337/");
       await expect(unfurl).not.toContainText("On this test site a chat's link preview shows only the site's name.");
       await swipeWith(page, FORK_WALLET_NAME);
