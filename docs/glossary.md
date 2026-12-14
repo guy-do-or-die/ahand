@@ -21,8 +21,9 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |
 | Down | Put a 👎 | Поставить 👎 | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
 | Signals | Signals | Сигналы | `common.person.signals` | 🙏, 🙌, 👍 and 👎 of `AHandSignals`, in a person's sheet and in what is added to them |
-| Donee | fund | фонд | `thank.fund.row.any` | `Donee`, `donees`; a fund the configuration names is shown by its name |
+| Donee | fund | фонд | `thank.fund.row.any` | `Donee`, `donees`; a fund the configuration names is shown by its name, with who passes the money on to it when that is not the fund itself ("via", «через») |
 | Donation | Send money to a fund | Отправить деньги в фонд | `thank.fund.row.any` | `donate`, `Donated` |
+| Recording the marks | Record | Записать | `thank.signals.row` | `mintThank`, `mintGive`: 🙏 and 🙌 alone, with no money |
 | Refund | Send the reward back | Вернуть награду | `hand.refund.title` | `refund`, `Refunded` |
 | Expired | Time's up | Срок вышел | `common.state.expired` | `expiry` |
 | Extend | Keep it open longer | Продлить | `care.extend.title` | `extend`, `Extended` |
