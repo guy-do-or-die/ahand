@@ -3,14 +3,15 @@
  * through, thanks a give address, and thanks an account that is not set up yet in two presses.
  * Each result is asserted from Core's own views. Without any wallet the page still shows the
  * Hand's status, the calldata, the cast lines and the file-page sentence, and the refund's cast
- * line, run in a shell, refunds a second Hand. Then the /without-us screen, in both languages,
+ * line, run in a shell, refunds a second Hand. What is sent is what stands in the fields: a changed
+ * field takes the action drawn from it away. Then the /without-us screen, in both languages,
  * on the slot's site: one action in the calm view, and exit.html with the other ways under the lens.
  *
  *   bun infra/stand/stand.ts up --slot 7 --dev && bun infra/stand/stand.ts build --slot 7
  *   STAND_SLOT=7 bunx playwright test tests/e2e/smoke/exit.spec.ts
  */
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,7 +22,7 @@ import { zeroHash, type Address, type Hex } from "viem";
 import { account } from "../lib/accounts";
 import { rpcCall, injectWallet } from "../lib/exit-page/provider";
 import { lensOn } from "../lib/lens";
-import { code, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
+import { balanceOf, code, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, REPO_ROOT, seed, standSlot, type StandInfo } from "../lib/stand";
 
 test.describe.configure({ mode: "serial" });
@@ -49,8 +50,8 @@ test.beforeAll(() => {
   run = seed<Run>(standSlot(), ["expired", "give", "undeployed", "blocked"]);
 });
 
-async function openExit(page: Page, withWallet: boolean): Promise<void> {
-  if (withWallet) await injectWallet(page, stand.rpc, RAISER.address);
+async function openExit(page: Page, withWallet: boolean, as: Address = RAISER.address): Promise<void> {
+  if (withWallet) await injectWallet(page, stand.rpc, as);
   await page.goto(fileUrl);
   expect(page.url().startsWith("file://")).toBe(true);
   // The build's own RPC is the starting value; the stand's is the same address.
@@ -58,7 +59,7 @@ async function openExit(page: Page, withWallet: boolean): Promise<void> {
   await expect(page.getByTestId("exit-net-facts")).toHaveAttribute("data-chain", String(stand.chainId));
   if (withWallet) {
     await page.getByTestId("exit-wallet-connect").first().click();
-    await expect(page.getByTestId("exit-wallet-account")).toHaveAttribute("data-value", RAISER.address);
+    await expect(page.getByTestId("exit-wallet-account")).toHaveAttribute("data-value", as);
   }
 }
 
@@ -131,6 +132,118 @@ test("refund with the wallet: the expired fixture goes back to its raiser", asyn
   const row = await hands(chain, stand.core, BigInt(expired.handId));
   expect(row.closedAt).toBeGreaterThan(0);
   expect((await thanks(chain, stand.core, BigInt(expired.handId))).giveHash).toBe(zeroHash);
+});
+
+/** The payee of the waiting money, its wallet in, with its pending sum read on the page. */
+async function openWaiting(page: Page): Promise<{ token: Address; payee: Address; amount: bigint }> {
+  const { token, payee } = (run.fixtures.blocked as Fixture & { pending: { token: Address; payee: Address } }).pending;
+  const amount = await pending(chain, stand.core, token, payee);
+  expect(amount > 0n).toBe(true);
+  await openExit(page, true, payee);
+  await page.getByTestId("exit-wait-token").fill(token);
+  await page.getByTestId("exit-wait-payee").fill(payee);
+  await page.getByTestId("exit-wait-read").click();
+  await expect(page.getByTestId("exit-wait-amount")).toHaveAttribute("data-value", String(amount));
+  return { token, payee, amount };
+}
+
+test("only an empty destination is the payee: a wrong one, aHand's contracts and the token say so, and nothing can be sent", async ({ page }) => {
+  const { token, payee } = await openWaiting(page);
+  const to = page.getByTestId("exit-wait-to");
+  await expect(page.getByTestId("exit-withdraw-field-to")).toHaveText(`"${payee}"`);
+  await expect(page.getByTestId("exit-withdraw-send")).toBeEnabled();
+
+  const tip = (JSON.parse(readFileSync((stand as StandInfo & { deploymentFile: string }).deploymentFile, "utf8")) as { tip: Address }).tip;
+  const slip = `0x${payee.slice(2).replace(/[a-fA-F]/, (letter) => (letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase()))}`;
+  for (const [value, problem] of [
+    [payee.slice(0, 41), "bad"],
+    ["the same place", "bad"],
+    [slip, "bad"],
+    [`0x${"0".repeat(40)}`, "zero"],
+    [stand.core, "core"],
+    [stand.core.toLowerCase(), "core"],
+    [tip, "tip"],
+    [token, "token"],
+  ] as const) {
+    await to.fill(value);
+    await expect(page.getByTestId("exit-wait-to-error")).toHaveAttribute("data-value", problem);
+    // No way to send is left: not the button, not the cast line, not the explorer's fields.
+    for (const gone of ["exit-withdraw-send", "exit-withdraw-cast", "exit-withdraw-field-to", "exit-withdraw-calldata"]) await expect(page.getByTestId(gone)).toHaveCount(0);
+  }
+  await to.fill("  ");
+  await expect(page.getByTestId("exit-wait-to-error")).toHaveCount(0);
+  await expect(page.getByTestId("exit-withdraw-field-to")).toHaveText(`"${payee}"`);
+});
+
+test("what was read is gone as soon as a field it was read from changes, also while it is being read", async ({ page }) => {
+  const { payee } = await openWaiting(page);
+  await readHandOnPage(page, run.fixtures.give!.handId);
+  await page.getByTestId("exit-thank-input").fill(run.fixtures.give!.giveAddress!);
+  await page.getByTestId("exit-thank-open").click();
+  await expect(page.getByTestId("exit-thank-core")).toContainText("accepted");
+
+  /** Types into a field, sees the action go, and puts the field back: the same read stands again. */
+  const gone = async (field: string, action: string) => {
+    await expect(page.getByTestId(action)).toHaveCount(1);
+    const before = await page.getByTestId(field).inputValue();
+    await page.getByTestId(field).press("End");
+    await page.getByTestId(field).pressSequentially("1");
+    await expect(page.getByTestId(action)).toHaveCount(0);
+    await expect(page.getByTestId(field)).toBeFocused();
+    await page.getByTestId(field).fill(before);
+  };
+  await gone("exit-hand-number", "exit-refund-send");
+  await gone("exit-wait-token", "exit-withdraw-send");
+  await gone("exit-wait-payee", "exit-withdraw-send");
+  await gone("exit-thank-input", "exit-thank-send");
+  await gone("exit-forwarder", "exit-thank-send");
+  for (const action of ["exit-refund-send", "exit-withdraw-send", "exit-thank-send"]) {
+    await gone("exit-core", action);
+    await gone("exit-rpc", action);
+  }
+
+  // A read still on its way when the field changes is not shown under the new words.
+  let held: (() => void) | undefined;
+  await page.route(stand.rpc, async (route) => {
+    if (held === undefined) await new Promise<void>((resolve) => (held = resolve));
+    await route.continue();
+  });
+  await page.getByTestId("exit-wait-read").click();
+  await expect.poll(() => held !== undefined).toBe(true);
+  await page.getByTestId("exit-wait-payee").fill(STRANGER.address === payee ? RAISER.address : STRANGER.address);
+  const answered = page.waitForResponse(stand.rpc);
+  held!();
+  await answered;
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("exit-wait-amount")).toHaveCount(0);
+  await expect(page.getByTestId("exit-withdraw-send")).toHaveCount(0);
+});
+
+test("a destination typed after the sum was read is the one the money goes to, and a field changed unseen sends nothing", async ({ page }) => {
+  const { token, payee, amount } = await openWaiting(page);
+  const [first, second] = [account(2).address, account(3).address];
+  const before = { first: await balanceOf(chain, token, first), second: await balanceOf(chain, token, second) };
+  const to = page.getByTestId("exit-wait-to");
+  await to.fill(first);
+  await expect(page.getByTestId("exit-withdraw-field-to")).toHaveText(`"${first}"`);
+
+  // Changed with no event for the page to hear: the press finds it, sends nothing and draws the call anew.
+  await to.evaluate((input: HTMLInputElement, value) => void (input.value = value), second);
+  await page.getByTestId("exit-withdraw-send").click();
+  await expect(page.getByTestId("exit-withdraw-error")).toHaveText("What stands in the fields changed. Nothing was sent. Look at it again, then press.");
+  await expect(page.getByTestId("exit-withdraw-field-to")).toHaveText(`"${second}"`);
+  expect(await pending(chain, stand.core, token, payee)).toBe(amount);
+
+  await to.fill(first);
+  await to.fill(second);
+  expect(await codeText(page, "exit-withdraw-cast")).toContain(second.slice(2).toLowerCase());
+  await page.getByTestId("exit-withdraw-send").click();
+  await expect(page.getByTestId("exit-withdraw-done")).toBeVisible({ timeout: 30_000 });
+  expect(await pending(chain, stand.core, token, payee)).toBe(0n);
+  expect(await balanceOf(chain, token, first)).toBe(before.first);
+  expect(await balanceOf(chain, token, second)).toBe(before.second + amount);
+  // Another waiting sum for the next test.
+  run.fixtures.blocked = seed<Run>(standSlot(), ["blocked"]).fixtures.blocked!;
 });
 
 test("withdraw: the blocked payee's pending amount is delivered once the token unblocks it", async ({ page }) => {

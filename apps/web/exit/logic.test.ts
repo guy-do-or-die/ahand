@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { Give, SignedShake } from "@ahand/sdk";
 
-import { bpsText, castCall, castSend, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText } from "./logic";
+import { bpsText, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText } from "./logic";
 
 const A = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as const;
 const B = "0x90F79bf6EB2c4f870365E785982E1f101E93b906" as const;
@@ -156,5 +156,32 @@ describe("the footer's words", () => {
     expect(main).not.toContain("foot.plain");
     // `say` gives the key back when no sentence exists for it.
     for (const lang of ["en", "ru"] as const) expect(say(lang, "foot.plain" as never)).toBe("foot.plain");
+  });
+});
+
+describe("destinationOf: where waiting money goes", () => {
+  const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as const;
+  const OTHER = "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" as const;
+  const TIP = "0x1111111111111111111111111111111111111111" as const;
+  const SIGNALS = "0x2222222222222222222222222222222222222222" as const;
+  const ctx = { cores: [CORE, OTHER], token: B, tip: TIP, signals: SIGNALS };
+
+  test("only an empty field is the payee", () => {
+    for (const empty of ["", "  ", "\n"]) expect(destinationOf(empty, A, ctx)).toEqual({ to: A });
+    expect(destinationOf(` ${G} `, A, ctx)).toEqual({ to: G });
+    expect(destinationOf(G.toLowerCase(), A, ctx)).toEqual({ to: G });
+  });
+
+  test("a wrong address is a problem, never the payee", () => {
+    const slip = G.replace("34AA", "34aa");
+    for (const wrong of [G.slice(0, 41), `${G}0`, "somewhere", "0x", slip]) expect(destinationOf(wrong, A, ctx)).toEqual({ problem: "bad" });
+  });
+
+  test("the zero address, each Core, Tip, Signals and the token are refused, also as the payee itself", () => {
+    const refused = [[ZERO, "zero"], [CORE, "core"], [OTHER, "core"], [TIP, "tip"], [SIGNALS, "signals"], [B, "token"]] as const;
+    for (const [address, problem] of refused) {
+      expect(destinationOf(address.toLowerCase(), A, ctx)).toEqual({ problem });
+      expect(destinationOf("", address, ctx)).toEqual({ problem });
+    }
   });
 });

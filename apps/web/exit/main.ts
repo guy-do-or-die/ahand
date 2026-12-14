@@ -22,7 +22,7 @@ import { parseConfig } from "../src/config/load";
 import { pollMsOf } from "../src/config/schema";
 import { MARK, MARK_DESCENT_EM } from "../src/lib/markSpec";
 import { codeBlock, h, type Child } from "./dom";
-import { bpsText, castCall, castSend, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText, type ShareRow } from "./logic";
+import { addressOf, bpsText, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText, type ShareRow } from "./logic";
 import { connectWallet, discoverWallets, ensureChain, isUserRejection, sendWithWallet, WrongChain, type FoundWallet } from "./wallet";
 import { say, startLang, type Lang, type WordKey } from "./words";
 
@@ -31,6 +31,11 @@ import { say, startLang, type Lang, type WordKey } from "./words";
  * Read a Hand, send it back, deliver waiting money, thank from a give address: each with a wallet,
  * with one cast line, or field by field on a block explorer. No router, no wagmi, no request but
  * to the RPC address in the first field. Every "now" is the latest block's timestamp.
+ *
+ * What is sent is what stands in the fields and in the shown text at the press. A read is shown,
+ * and a call drawn from it, only while the fields it was made from stand as they did (`current`),
+ * so each change of a field draws the calls anew; and a press builds its call once more from the
+ * fields on the page and sends it only if it is the one drawn (`stands`).
  */
 
 const config = parseConfig(raw);
@@ -48,6 +53,8 @@ interface TokenFacts {
 }
 
 interface TxState {
+  /** The fields the send was made from (`standing`): under other ones it is not shown. */
+  from: string;
   phase: "checking" | "sent" | "mined" | "error";
   hash?: Hex;
   block?: bigint;
@@ -57,8 +64,11 @@ interface TxState {
 
 interface Net {
   client: PublicClient;
+  rpc: string;
+  core: Address;
   chainId: number;
   block: { number: bigint; timestamp: number };
+  warn: string[];
 }
 
 interface HandRead {
@@ -67,6 +77,12 @@ interface HandRead {
   stateAt: (now: number) => HandState;
   giveHash: Hex;
   token: TokenFacts;
+}
+
+interface PendingRead {
+  token: TokenFacts;
+  payee: Address;
+  amount: bigint;
 }
 
 interface ThankRead {
@@ -94,20 +110,11 @@ const S = {
   waitPayee: "",
   waitTo: "",
   thankInput: "",
-  net: undefined as Net | undefined,
-  netError: undefined as string | undefined,
-  netWarn: [] as string[],
   reading: false,
   wallets: [] as FoundWallet[],
   wallet: undefined as FoundWallet | undefined,
   account: undefined as Address | undefined,
   walletError: undefined as string | undefined,
-  hand: undefined as HandRead | undefined,
-  handError: undefined as string | undefined,
-  pending: undefined as { token: TokenFacts; payee: Address; amount: bigint; block: bigint } | undefined,
-  waitError: undefined as string | undefined,
-  thank: undefined as ThankRead | undefined,
-  thankError: undefined as string | undefined,
   tx: {} as Partial<Record<ActionKey, TxState>>,
   /** Which actions show their explorer form and calldata: kept across re-renders. */
   more: new Set<ActionKey>(),
@@ -115,6 +122,69 @@ const S = {
 
 const T = (key: WordKey | `core.${string}` | `link.${string}`, values?: Record<string, string | number>) => say(S.lang, key, values);
 const root = document.getElementById("exit")!;
+
+/* ------------------------------------------------- the fields and what was read from them */
+
+/** What the page reads, and the fields each read is made from. */
+const MADE_FROM = {
+  net: ["rpc", "core"],
+  hand: ["rpc", "core", "handInput"],
+  pending: ["rpc", "core", "waitToken", "waitPayee"],
+  thank: ["rpc", "core", "forwarder", "thankInput"],
+} as const;
+type Read = keyof typeof MADE_FROM;
+type FieldKey = (typeof MADE_FROM)[Read][number] | "waitTo";
+interface Reads {
+  net: Net;
+  hand: HandRead;
+  pending: PendingRead;
+  thank: ThankRead;
+}
+const reads: { [K in Read]?: { from: string; value?: Reads[K]; error?: string } } = {};
+
+/** The fields a read is made from, as they stand now. */
+const standing = (read: Read): string => JSON.stringify(MADE_FROM[read].map((key) => S[key].trim()));
+
+/** What was read, while the fields it was made from stand as they did then. */
+function current<K extends Read>(read: K): Reads[K] | undefined {
+  const kept = reads[read];
+  return kept?.from === standing(read) ? kept.value : undefined;
+}
+
+/** Why the last read made from the fields as they stand gave nothing. */
+function errorOf(read: Read): string | undefined {
+  const kept = reads[read];
+  return kept?.from === standing(read) ? kept.error : undefined;
+}
+
+/** Keeps the outcome of a read begun when its fields were `from`; one they have left since is dropped. */
+function keep<K extends Read>(read: K, from: string, outcome: { value?: Reads[K]; error?: string }): void {
+  if (from === standing(read)) (reads as Record<Read, unknown>)[read] = { from, ...outcome };
+}
+
+/** Takes every field as it stands on the page, whether or not its change was heard. */
+function takeFields(): void {
+  for (const input of root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-key]")) S[input.dataset.key as FieldKey] = input.value;
+}
+
+/** A field was typed into: every card is drawn anew from it, and a refusal of the words before it goes. */
+function typed(): void {
+  takeFields();
+  for (const [key, tx] of Object.entries(S.tx)) if (tx.phase === "error" && !tx.hash) delete S.tx[key as ActionKey];
+  redraw();
+}
+
+/** Clears the line of an action's last send, unless that send is still on its way. */
+function forget(key: ActionKey): void {
+  const phase = S.tx[key]?.phase;
+  if (phase !== "checking" && phase !== "sent") delete S.tx[key];
+}
+
+/** An action's send made from the fields as they stand. */
+function txOf(key: ActionKey, read: Read): TxState | undefined {
+  const tx = S.tx[key];
+  return tx?.from === standing(read) ? tx : undefined;
+}
 
 /* ------------------------------------------------------------- formatting */
 
@@ -147,6 +217,7 @@ function sentenceOf(error: unknown): string {
   if (isUserRejection(error)) return T("wallet.rejected");
   if (error instanceof LinkError) return T(messageIdOf(error) as `link.${string}`);
   if (error instanceof Untrusted) return T("link.untrusted");
+  if (error instanceof Changed) return T("tx.changed");
   const refusal = decodeCoreError(error);
   if (refusal) return `${T(`core.${refusal.name}`, { position: (refusal.position ?? 0) + 1 })} (${refusal.name})`;
   const text = error instanceof Error ? error.message : String(error);
@@ -155,42 +226,44 @@ function sentenceOf(error: unknown): string {
 }
 
 class Untrusted extends Error {}
+/** The call drawn is not the one the fields give any more. */
+class Changed extends Error {}
 
 /* ------------------------------------------------------------------ chain */
 
 function needNet(): Net {
-  if (!S.net) throw new Error(T("net.down"));
-  return S.net;
-}
-
-function coreAddress(): Address {
-  if (!isAddress(S.core, { strict: false })) throw new Error(T("net.notCore"));
-  return getAddress(S.core);
+  const net = current("net");
+  if (!net) throw new Error(T("net.down"));
+  return net;
 }
 
 async function readChain(): Promise<void> {
+  takeFields();
+  const from = standing("net");
+  const rpc = S.rpc.trim();
+  const typedCore = S.core.trim();
   S.reading = true;
-  S.netError = undefined;
-  S.netWarn = [];
+  keep("net", from, {});
   render();
   try {
-    if (!/^https?:\/\/\S+$/.test(S.rpc)) throw new Error(T("net.down"));
-    const client = createPublicClient({ transport: http(S.rpc, { retryCount: 1, timeout: 15_000 }) }) as PublicClient;
+    if (!/^https?:\/\/\S+$/.test(rpc)) throw new Error(T("net.down"));
+    const client = createPublicClient({ transport: http(rpc, { retryCount: 1, timeout: 15_000 }) }) as PublicClient;
     const chainId = await client.getChainId();
     const latest = await client.getBlock({ blockTag: "latest" });
-    const core = coreAddress();
+    if (!isAddress(typedCore, { strict: false })) throw new Error(T("net.notCore"));
+    const core = getAddress(typedCore);
     const code = await client.getCode({ address: core });
     if (!code || code === "0x") throw new Error(T("net.notCore"));
     const domain = await client.readContract({ address: core, abi: CORE_ABI, functionName: "eip712Domain" }).catch(() => undefined);
     if (!domain || domain[1] !== "aHand" || domain[2] !== "core" || Number(domain[3]) !== chainId || !isAddressEqual(domain[4], core)) {
       throw new Error(T("net.notCore"));
     }
-    if (chainId !== config.chain.id) S.netWarn.push(T("net.otherChain", { got: chainId, want: config.chain.id }));
-    if (config.cores.canonical && !isAddressEqual(core, config.cores.canonical)) S.netWarn.push(T("net.otherCore", { built: config.cores.canonical }));
-    S.net = { client, chainId, block: { number: latest.number, timestamp: Number(latest.timestamp) } };
+    const warn: string[] = [];
+    if (chainId !== config.chain.id) warn.push(T("net.otherChain", { got: chainId, want: config.chain.id }));
+    if (config.cores.canonical && !isAddressEqual(core, config.cores.canonical)) warn.push(T("net.otherCore", { built: config.cores.canonical }));
+    keep("net", from, { value: { client, rpc, core, chainId, block: { number: latest.number, timestamp: Number(latest.timestamp) }, warn } });
   } catch (error) {
-    S.net = undefined;
-    S.netError = sentenceOf(error);
+    keep("net", from, { error: sentenceOf(error) });
   }
   S.reading = false;
   render();
@@ -198,59 +271,60 @@ async function readChain(): Promise<void> {
 
 /** Keeps the network's clock fresh; a Hand whose state turns with it is shown again. */
 async function tick(): Promise<void> {
-  const net = S.net;
+  const net = current("net");
   if (!net) return;
   try {
     const latest = await net.client.getBlock({ blockTag: "latest" });
-    if (S.net !== net) return;
-    const before = S.hand?.stateAt(net.block.timestamp);
+    if (current("net") !== net) return;
+    const hand = current("hand");
+    const before = hand?.stateAt(net.block.timestamp);
     net.block = { number: latest.number, timestamp: Number(latest.timestamp) };
     const time = document.querySelector<HTMLElement>("[data-testid='exit-time']");
     if (time) time.textContent = T("net.time", { block: String(net.block.number), date: dateText(net.block.timestamp) });
-    if (S.hand && before !== S.hand.stateAt(net.block.timestamp)) render();
+    if (hand && before !== hand.stateAt(net.block.timestamp)) render();
   } catch {
     // the next tick tries again; actions say "can't reach the network" themselves
   }
 }
 
-async function readHandById(id: bigint): Promise<HandRead> {
-  const { client } = needNet();
-  const core = coreAddress();
+async function readHandById({ client, core }: Net, id: bigint): Promise<HandRead> {
   const { coreHand, stateAt } = await readHand(client, core, id);
   const giveHash = coreHand.closedAt !== 0 ? (await readThank(client, core, id)).giveHash : zeroHash;
   return { id, coreHand, stateAt, giveHash, token: await tokenFacts(client, coreHand.token) };
 }
 
 async function readHandAction(): Promise<void> {
-  S.handError = undefined;
-  S.hand = undefined;
-  delete S.tx.refund;
+  takeFields();
+  const from = standing("hand");
+  const text = S.handInput.trim();
+  keep("hand", from, {});
+  forget("refund");
   try {
-    const text = S.handInput.trim();
     if (!/^[0-9]+$/.test(text)) throw new Error(T("state.missing"));
-    if (!S.net) await readChain();
-    S.hand = await readHandById(BigInt(text));
+    if (!current("net")) await readChain();
+    keep("hand", from, { value: await readHandById(needNet(), BigInt(text)) });
     await tick();
   } catch (error) {
-    S.handError = sentenceOf(error);
+    keep("hand", from, { error: sentenceOf(error) });
   }
   render();
 }
 
 async function readWaiting(): Promise<void> {
-  S.waitError = undefined;
-  S.pending = undefined;
-  delete S.tx.withdraw;
+  takeFields();
+  const from = standing("pending");
+  const token = addressOf(S.waitToken);
+  const payee = addressOf(S.waitPayee);
+  keep("pending", from, {});
+  forget("withdraw");
   try {
-    if (!isAddress(S.waitToken, { strict: false }) || !isAddress(S.waitPayee, { strict: false })) throw new Error(T("core.ZeroDestination"));
-    if (!S.net) await readChain();
-    const { client, block } = needNet();
-    const token = getAddress(S.waitToken);
-    const payee = getAddress(S.waitPayee);
-    const amount = await readPending(client, coreAddress(), token, payee);
-    S.pending = { token: await tokenFacts(client, token), payee, amount, block: block.number };
+    if (!token || !payee) throw new Error(T("wait.bad"));
+    if (!current("net")) await readChain();
+    const { client, core } = needNet();
+    const amount = await readPending(client, core, token, payee);
+    keep("pending", from, { value: { token: await tokenFacts(client, token), payee, amount } });
   } catch (error) {
-    S.waitError = sentenceOf(error);
+    keep("pending", from, { error: sentenceOf(error) });
   }
   render();
 }
@@ -258,22 +332,24 @@ async function readWaiting(): Promise<void> {
 /* ------------------------------------------------------------------ thank */
 
 async function openGive(): Promise<void> {
-  S.thankError = undefined;
-  S.thank = undefined;
-  delete S.tx.setup;
-  delete S.tx.thank;
+  takeFields();
+  const from = standing("thank");
+  const text = S.thankInput.trim();
+  const typedForwarder = S.forwarder.trim();
+  keep("thank", from, {});
+  forget("setup");
+  forget("thank");
   render();
   try {
-    if (!S.net) await readChain();
+    if (!current("net")) await readChain();
     const net = needNet();
-    const core = coreAddress();
-    const text = S.thankInput.trim();
+    const core = net.core;
     // The site's chain is left out of an address it wrote, as the canonical Core is (packages/sdk address.ts).
     const options = { canonicalCore: config.cores.canonical ? getAddress(config.cores.canonical) : null, siteChain: config.chain.id };
     let read: HandRead | undefined;
     const getHand = async (head: LinkHead): Promise<Hand> => {
       if (head.chainId !== net.chainId || !isAddressEqual(head.core, core)) throw new Untrusted();
-      read = await readHandById(head.handId);
+      read = await readHandById(net, head.handId);
       if (read.coreHand.openedAt === 0) throw new Error(T("core.NotRaised"));
       const { raiser, token, rootKey, payoutGasK, minClaimBps, dataHash } = read.coreHand;
       return { handId: head.handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash };
@@ -290,10 +366,10 @@ async function openGive(): Promise<void> {
     const deployed = signerCode !== "0x";
     let setup: AccountSetup | undefined;
     if (wrapped) {
-      if (!isAddress(S.forwarder, { strict: false })) {
+      if (!isAddress(typedForwarder, { strict: false })) {
         if (!deployed) throw new Error(T("thank.noForwarder"));
       } else {
-        const forwarder = getAddress(S.forwarder);
+        const forwarder = getAddress(typedForwarder);
         setup = { forwarder, factory: wrapped.factory, factoryData: wrapped.factoryData };
         if (!deployed) {
           const code = await net.client.getCode({ address: forwarder });
@@ -301,9 +377,9 @@ async function openGive(): Promise<void> {
         }
       }
     }
-    S.thank = await judgeThank(opened, hand, signedGive, setup, deployed);
+    keep("thank", from, { value: await judgeThank(net, opened, hand, signedGive, setup, deployed) });
   } catch (error) {
-    S.thankError = sentenceOf(error);
+    keep("thank", from, { error: sentenceOf(error) });
   }
   render();
 }
@@ -312,9 +388,7 @@ async function openGive(): Promise<void> {
  * Asks Core's checkGive (through the forwarder after the setup call while the account has no
  * code), and prices the thank at its worst, the account's own check included.
  */
-async function judgeThank(opened: OpenedLink, hand: HandRead, signedGive: SignedGive, setup: AccountSetup | undefined, deployed: boolean): Promise<ThankRead> {
-  const { client, block } = needNet();
-  const core = coreAddress();
+async function judgeThank({ client, core, block }: Net, opened: OpenedLink, hand: HandRead, signedGive: SignedGive, setup: AccountSetup | undefined, deployed: boolean): Promise<ThankRead> {
   const inner: SignedGive = { ...signedGive, giverSig: unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig };
   const throughForwarder = !deployed && setup !== undefined;
   await checkGiveOnChain(client, core, hand.id, opened.signedShakes, throughForwarder ? signedGive : inner, throughForwarder ? setup : undefined);
@@ -349,35 +423,67 @@ async function pickWallet(wallet: FoundWallet): Promise<void> {
   render();
 }
 
+/** One of Core's calls as the fields and what was read give it: what a card draws and what a press sends. */
+interface Action {
+  key: ActionKey;
+  /** The read it is built from. */
+  read: Read;
+  net: Net;
+  call: Call;
+  label: string;
+  gesture?: string;
+  fn: string;
+  fields: [string, unknown][];
+  gasLimit?: number;
+  enabled: boolean;
+  why?: string;
+  /** Reads the chain again once the call landed; `from`: the fields it was sent from. */
+  after: (from: string) => Promise<void>;
+  doneWords: string;
+}
+
+const ACTIONS: Record<ActionKey, () => Action | undefined> = { refund: refundAction, withdraw: withdrawAction, setup: setupAction, thank: thankAction };
+
+/** Whether the fields on the page, taken now, and what was read still give the very call that was shown. */
+function stands(shown: Action): boolean {
+  takeFields();
+  const now = ACTIONS[shown.key]();
+  return now !== undefined && now.enabled && now.net.chainId === shown.net.chainId && now.call.to === shown.call.to && now.call.data === shown.call.data && now.gasLimit === shown.gasLimit;
+}
+
 /**
- * Sends one call from the connected wallet: Core is asked first by eth_call (a refusal stops here
+ * Sends a drawn call from the connected wallet, if the fields still give it, at the press and once
+ * more before the wallet is asked: Core is asked first by eth_call (a refusal stops here
  * with its sentence), then the wallet signs and sends, and the receipt is read back from the RPC
  * this page reads, never from the wallet.
  */
-async function send(key: ActionKey, call: Call, after: () => Promise<void>, gasLimit?: number): Promise<void> {
+async function send(shown: Action): Promise<void> {
   const wallet = S.wallet;
-  const from = S.account;
-  if (!wallet || !from) return;
-  S.tx[key] = { phase: "checking" };
-  render();
+  const account = S.account;
+  if (!wallet || !account) return;
+  const { call, net, gasLimit } = shown;
+  const same = stands(shown);
+  const from = standing(shown.read);
+  const tx: TxState = { from, phase: "checking" };
+  S.tx[shown.key] = tx;
   try {
-    const net = needNet();
+    if (!same) throw new Changed();
+    render();
     await ensureChain(wallet, net.chainId);
-    const simulated = await simulate(net.client, call, from);
+    const simulated = await simulate(net.client, call, account);
     if (!simulated.ok) {
-      S.tx[key] = { phase: "error", message: `${T(`core.${simulated.refusal.name}`, { position: (simulated.refusal.position ?? 0) + 1 })} (${simulated.refusal.name})` };
-      render();
-      return;
+      throw new Error(`${T(`core.${simulated.refusal.name}`, { position: (simulated.refusal.position ?? 0) + 1 })} (${simulated.refusal.name})`);
     }
-    const hash = await sendWithWallet(wallet, from, call, gasLimit === undefined ? undefined : BigInt(gasLimit));
-    S.tx[key] = { phase: "sent", hash };
+    if (!stands(shown)) throw new Changed();
+    const hash = await sendWithWallet(wallet, account, call, gasLimit === undefined ? undefined : BigInt(gasLimit));
+    Object.assign(tx, { phase: "sent", hash });
     render();
     const receipt = await net.client.waitForTransactionReceipt({ hash, pollingInterval: Math.min(1_000, pollMsOf(config.chain)), timeout: 180_000 });
-    S.tx[key] = { phase: "mined", hash, block: receipt.blockNumber, ok: receipt.status === "success" };
+    Object.assign(tx, { phase: "mined", block: receipt.blockNumber, ok: receipt.status === "success" });
     await tick();
-    if (receipt.status === "success") await after();
+    if (receipt.status === "success") await shown.after(from);
   } catch (error) {
-    S.tx[key] = { ...S.tx[key], phase: "error", message: sentenceOf(error) };
+    Object.assign(tx, { phase: "error", message: sentenceOf(error) });
   }
   render();
 }
@@ -395,7 +501,7 @@ function stateLine(hand: HandRead, now: number): string {
 
 const copyWords = () => ({ copy: T("copy"), copied: T("copied"), failed: T("copyFailed") });
 
-function field(label: string, key: "rpc" | "core" | "forwarder" | "handInput" | "waitToken" | "waitPayee" | "waitTo", testId: string, extra: Record<string, unknown> = {}): HTMLElement {
+function field(label: string, key: FieldKey, testId: string, extra: Record<string, unknown> = {}): HTMLElement {
   const input = h("input", {
     class: "x-input",
     value: S[key],
@@ -405,13 +511,18 @@ function field(label: string, key: "rpc" | "core" | "forwarder" | "handInput" | 
     autocomplete: "off",
     autocapitalize: "off",
     ...extra,
-    oninput: (event: Event) => (S[key] = (event.target as HTMLInputElement).value),
+    oninput: typed,
   });
   return h("label", { class: "x-field" }, h("span", {}, label), input);
 }
 
-function errorBox(message: string | undefined, testId: string): Child {
-  return message ? h("p", { class: "x-err", role: "alert", "data-testid": testId }, message) : null;
+function errorBox(message: string | undefined, testId: string, value?: string): Child {
+  return message ? h("p", { class: "x-err", role: "alert", "data-testid": testId, "data-value": value }, message) : null;
+}
+
+/** The part of a card drawn from the fields: typing draws it anew and leaves the fields themselves alone. */
+function drawn(card: string, ...children: Child[]): HTMLElement {
+  return h("div", { class: "x-drawn", "data-drawn": card }, ...children);
 }
 
 function lockup(): HTMLElement {
@@ -436,44 +547,35 @@ function lockup(): HTMLElement {
   );
 }
 
+/** How an action's send stands: asked, sent, in a block, or why it did not go. */
+function txLines(key: ActionKey, read: Read, doneWords: string): Child[] {
+  const tx = txOf(key, read);
+  if (tx?.phase === "checking") return [h("p", { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": "checking" }, T("tx.checking"))];
+  if (tx?.phase === "sent") return [h("p", { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": "sent" }, T("tx.sent", { hash: tx.hash! }))];
+  if (tx?.phase === "error") return [errorBox(tx.message, `exit-${key}-error`)];
+  if (tx?.phase !== "mined") return [];
+  return [
+    h(
+      "p",
+      { class: "x-tx", "data-testid": `exit-${key}-tx`, "data-value": tx.ok ? "mined" : "reverted" },
+      T("tx.sent", { hash: tx.hash! }),
+      h("br"),
+      T("tx.mined", { block: String(tx.block), status: T(tx.ok ? "tx.ok" : "tx.reverted") }),
+    ),
+    tx.ok ? h("p", { class: "x-done", role: "status", "data-testid": `exit-${key}-done` }, doneWords) : null,
+  ];
+}
+
 /**
  * The three ways one call can be made: the wallet's button, a cast line, and the fields of a block
  * explorer's Write Contract form, with the raw calldata under them.
  */
-function actionBlock(spec: {
-  key: ActionKey;
-  call: Call;
-  label: string;
-  gesture?: string;
-  fn: string;
-  fields: [string, unknown][];
-  gasLimit?: number;
-  enabled: boolean;
-  why?: string;
-  onSend: () => void;
-  doneWords: string;
-}): HTMLElement {
-  const net = S.net!;
-  const tx = S.tx[spec.key];
+function actionBlock(spec: Action): HTMLElement {
+  const { net } = spec;
+  const tx = txOf(spec.key, spec.read);
   const busy = tx?.phase === "checking" || tx?.phase === "sent";
   const canSend = spec.enabled && !!S.wallet && !!S.account && !busy;
   const why = !S.wallet ? T("wallet.needed") : spec.why;
-  const txLine: Child[] = [];
-  if (tx?.phase === "checking") txLine.push(h("p", { class: "x-tx", "data-testid": `exit-${spec.key}-tx`, "data-value": "checking" }, T("tx.checking")));
-  if (tx?.phase === "sent") txLine.push(h("p", { class: "x-tx", "data-testid": `exit-${spec.key}-tx`, "data-value": "sent" }, T("tx.sent", { hash: tx.hash! })));
-  if (tx?.phase === "mined") {
-    txLine.push(
-      h(
-        "p",
-        { class: "x-tx", "data-testid": `exit-${spec.key}-tx`, "data-value": tx.ok ? "mined" : "reverted" },
-        T("tx.sent", { hash: tx.hash! }),
-        h("br"),
-        T("tx.mined", { block: String(tx.block), status: T(tx.ok ? "tx.ok" : "tx.reverted") }),
-      ),
-    );
-    if (tx.ok) txLine.push(h("p", { class: "x-done", role: "status", "data-testid": `exit-${spec.key}-done` }, spec.doneWords));
-  }
-  if (tx?.phase === "error") txLine.push(errorBox(tx.message, `exit-${spec.key}-error`));
 
   return h(
     "div",
@@ -484,18 +586,18 @@ function actionBlock(spec: {
       h("span", { class: "x-mono" }, `① ${T("way.wallet")}`),
       h(
         "button",
-        { type: "button", class: "x-btn x-btn--amber", disabled: !canSend, "data-testid": `exit-${spec.key}-send`, onclick: spec.onSend },
+        { type: "button", class: "x-btn x-btn--amber", disabled: !canSend, "data-testid": `exit-${spec.key}-send`, onclick: () => void send(spec) },
         spec.gesture ? h("span", { class: "x-gesture", "aria-hidden": "true" }, spec.gesture) : null,
         spec.label,
       ),
       !canSend && why && !busy ? h("p", { class: "x-mono", style: "text-transform:none" }, why) : null,
-      txLine,
+      txLines(spec.key, spec.read, spec.doneWords),
     ),
     h(
       "div",
       { class: "x-way" },
       h("span", { class: "x-mono" }, `② ${T("way.cast")}`),
-      codeBlock(castSend(spec.call, S.rpc, spec.gasLimit), `exit-${spec.key}-cast`, copyWords()),
+      codeBlock(castSend(spec.call, net.rpc, spec.gasLimit), `exit-${spec.key}-cast`, copyWords()),
       h("p", { class: "x-mono", style: "text-transform:none" }, T("way.castSign")),
     ),
     // The explorer's form and the raw calldata: exhaustive, so one tap away.
@@ -554,7 +656,7 @@ function fileNote(): Child {
 }
 
 function netCard(): HTMLElement {
-  const net = S.net;
+  const net = current("net");
   const walletRow: Child[] = [];
   if (S.account && S.wallet) {
     walletRow.push(h("p", { class: "x-line x-line--ok x-exact", "data-testid": "exit-wallet-account", "data-value": S.account }, T("wallet.connected", { account: `${S.account} · ${S.wallet.name}` })));
@@ -586,17 +688,20 @@ function netCard(): HTMLElement {
     field(T("net.core"), "core", "exit-core"),
     field(T("net.forwarder"), "forwarder", "exit-forwarder"),
     h("button", { type: "button", class: "x-btn", "data-testid": "exit-read-chain", disabled: S.reading, onclick: () => void readChain() }, S.reading ? T("net.reading") : T("net.read")),
-    errorBox(S.netError, "exit-net-error"),
-    net
-      ? h(
-          "div",
-          { class: "x-facts", "data-testid": "exit-net-facts", "data-chain": net.chainId },
-          h("p", { class: "x-line x-line--ok x-mono" }, T("net.coreOk", { chain: net.chainId })),
-          S.netWarn.map((warning) => h("p", { class: "x-line x-line--warn" }, warning)),
-          h("p", { class: "x-line x-line--ok x-mono", "data-testid": "exit-time" }, T("net.time", { block: String(net.block.number), date: dateText(net.block.timestamp) })),
-          h("p", { class: "x-mono", style: "text-transform:none" }, T("net.clock")),
-        )
-      : null,
+    drawn(
+      "net",
+      errorBox(errorOf("net"), "exit-net-error"),
+      net
+        ? h(
+            "div",
+            { class: "x-facts", "data-testid": "exit-net-facts", "data-chain": net.chainId },
+            h("p", { class: "x-line x-line--ok x-mono" }, T("net.coreOk", { chain: net.chainId })),
+            net.warn.map((warning) => h("p", { class: "x-line x-line--warn" }, warning)),
+            h("p", { class: "x-line x-line--ok x-mono", "data-testid": "exit-time" }, T("net.time", { block: String(net.block.number), date: dateText(net.block.timestamp) })),
+            h("p", { class: "x-mono", style: "text-transform:none" }, T("net.clock")),
+          )
+        : null,
+    ),
     h("h3", {}, T("wallet.title")),
     walletRow,
     errorBox(S.walletError, "exit-wallet-error"),
@@ -604,8 +709,8 @@ function netCard(): HTMLElement {
 }
 
 function handCard(): HTMLElement {
-  const hand = S.hand;
-  const net = S.net;
+  const hand = current("hand");
+  const net = current("net");
   const body: Child[] = [];
   if (hand && net) {
     const state = hand.stateAt(net.block.timestamp);
@@ -638,7 +743,7 @@ function handCard(): HTMLElement {
         ),
       ),
       h("p", { class: "x-mono" }, T("hand.yourself")),
-      codeBlock(castCall(coreAddress(), HANDS_SIG, [String(hand.id)], S.rpc), "exit-hand-cast", copyWords()),
+      codeBlock(castCall(net.core, HANDS_SIG, [String(hand.id)], net.rpc), "exit-hand-cast", copyWords()),
     );
   }
   return card(
@@ -652,14 +757,40 @@ function handCard(): HTMLElement {
       field(T("hand.number"), "handInput", "exit-hand-number", { inputmode: "numeric", placeholder: "12" }),
       h("button", { type: "button", class: "x-btn", "data-testid": "exit-hand-read", onclick: () => void readHandAction() }, T("hand.read")),
     ),
-    errorBox(S.handError, "exit-hand-error"),
-    body,
+    drawn("hand", errorBox(errorOf("hand"), "exit-hand-error"), body),
   );
 }
 
+/** Whether an action's send landed and did what it was for. */
+function landed(key: ActionKey, read: Read): boolean {
+  const tx = txOf(key, read);
+  return tx?.phase === "mined" && tx.ok === true;
+}
+
+function refundAction(): Action | undefined {
+  const hand = current("hand");
+  const net = current("net");
+  if (!hand || !net) return undefined;
+  const state = hand.stateAt(net.block.timestamp);
+  if (state !== "expired" && state !== "open" && !landed("refund", "hand")) return undefined;
+  return {
+    key: "refund",
+    read: "hand",
+    net,
+    call: refundCall(net.core, hand.id),
+    label: T("refund.send"),
+    fn: "refund",
+    fields: [["handId (uint256)", hand.id]],
+    enabled: state === "expired",
+    why: state === "open" ? T("core.NotExpired") : undefined,
+    after: async (from) => keep("hand", from, { value: await readHandById(net, hand.id) }),
+    doneWords: T("refund.done"),
+  };
+}
+
 function refundCard(): HTMLElement {
-  const hand = S.hand;
-  const net = S.net;
+  const hand = current("hand");
+  const net = current("net");
   const body: Child[] = [];
   if (!hand || !net) {
     body.push(h("p", { class: "x-mono", style: "text-transform:none" }, T("refund.pick")));
@@ -671,33 +802,55 @@ function refundCard(): HTMLElement {
         : state === "open"
           ? T("refund.open", { date: dateText(hand.coreHand.expiry), left: span(hand.coreHand.expiry - net.block.timestamp) })
           : T("refund.closed");
-    const done = S.tx.refund?.phase === "mined" && S.tx.refund.ok;
-    body.push(h("p", { class: "x-say", "data-testid": "exit-refund-say" }, sentence));
-    if (state === "expired" || state === "open" || done) {
-      const call = refundCall(coreAddress(), hand.id);
-      body.push(
-        actionBlock({
-          key: "refund",
-          call,
-          label: T("refund.send"),
-          fn: "refund",
-          fields: [["handId (uint256)", hand.id]],
-          enabled: state === "expired",
-          why: state === "open" ? T("core.NotExpired") : undefined,
-          onSend: () => void send("refund", call, async () => void (S.hand = await readHandById(hand.id))),
-          doneWords: T("refund.done"),
-        }),
-      );
-    }
+    const action = refundAction();
+    body.push(h("p", { class: "x-say", "data-testid": "exit-refund-say" }, sentence), action ? actionBlock(action) : null);
   }
-  return card("03", T("refund.title"), undefined, "exit-refund", ...body);
+  return card("03", T("refund.title"), undefined, "exit-refund", drawn("refund", ...body));
+}
+
+/** Where the waiting money goes: the payee with the field empty, the address in it, or why not there. */
+function destination(net: Net, pending: PendingRead) {
+  return destinationOf(S.waitTo, pending.payee, {
+    cores: [net.core, ...config.cores.trusted.map(({ core }) => core)],
+    token: pending.token.address,
+    tip: config.tip ?? undefined,
+    signals: config.signals?.address,
+  });
+}
+
+function withdrawAction(): Action | undefined {
+  const pending = current("pending");
+  const net = current("net");
+  if (!pending || !net || (pending.amount === 0n && !landed("withdraw", "pending"))) return undefined;
+  const { to } = destination(net, pending);
+  if (!to) return undefined;
+  const elsewhere = !isAddressEqual(to, pending.payee);
+  return {
+    key: "withdraw",
+    read: "pending",
+    net,
+    // All that waits, as read: anyone may deliver that to the payee.
+    call: withdrawCall(net.core, pending.token.address, pending.payee, to, pending.amount),
+    label: T("wait.send"),
+    fn: "withdraw",
+    fields: [
+      ["token (address)", pending.token.address],
+      ["payee (address)", pending.payee],
+      ["to (address)", to],
+      ["amount (uint256)", String(pending.amount)],
+    ],
+    enabled: pending.amount > 0n && (!elsewhere || (!!S.account && isAddressEqual(S.account, pending.payee))),
+    why: elsewhere ? T("core.NotPayee") : undefined,
+    after: async (from) => keep("pending", from, { value: { ...pending, amount: await readPending(net.client, net.core, pending.token.address, pending.payee) } }),
+    doneWords: T("wait.done"),
+  };
 }
 
 function waitCard(): HTMLElement {
-  const pending = S.pending;
+  const pending = current("pending");
+  const net = current("net");
   const body: Child[] = [];
-  if (pending && S.net) {
-    const to = isAddress(S.waitTo, { strict: false }) ? getAddress(S.waitTo) : pending.payee;
+  if (pending && net) {
     const amount = amountText(pending.amount, pending.token);
     body.push(
       h(
@@ -705,37 +858,15 @@ function waitCard(): HTMLElement {
         { class: "x-say x-exact", "data-testid": "exit-wait-amount", "data-value": String(pending.amount) },
         T("wait.amount", { token: pending.token.address, payee: pending.payee, amount: `${amount} (${pending.amount})` }),
       ),
-      codeBlock(castCall(coreAddress(), PENDING_SIG, [pending.token.address, pending.payee], S.rpc), "exit-wait-cast", copyWords()),
+      codeBlock(castCall(net.core, PENDING_SIG, [pending.token.address, pending.payee], net.rpc), "exit-wait-cast", copyWords()),
     );
-    const done = S.tx.withdraw?.phase === "mined" && S.tx.withdraw.ok;
-    if (pending.amount === 0n && !done) {
-      body.push(h("p", { class: "x-mono", style: "text-transform:none" }, T("wait.nothing")));
-    } else {
-      // All that waits, as read: anyone may deliver that to the payee.
-      const call = withdrawCall(coreAddress(), pending.token.address, pending.payee, to, pending.amount);
-      const elsewhere = !isAddressEqual(to, pending.payee);
-      body.push(
-        actionBlock({
-          key: "withdraw",
-          call,
-          label: T("wait.send"),
-          fn: "withdraw",
-          fields: [
-            ["token (address)", pending.token.address],
-            ["payee (address)", pending.payee],
-            ["to (address)", to],
-            ["amount (uint256)", String(pending.amount)],
-          ],
-          enabled: pending.amount > 0n && (!elsewhere || (!!S.account && isAddressEqual(S.account, pending.payee))),
-          why: elsewhere ? T("core.NotPayee") : undefined,
-          onSend: () =>
-            void send("withdraw", call, async () => {
-              const amount = await readPending(needNet().client, coreAddress(), pending.token.address, pending.payee);
-              S.pending = { ...pending, amount, block: needNet().block.number };
-            }),
-          doneWords: T("wait.done"),
-        }),
-      );
+    const action = withdrawAction();
+    const { problem } = destination(net, pending);
+    if (action) body.push(actionBlock(action));
+    else if (pending.amount === 0n) body.push(h("p", { class: "x-mono", style: "text-transform:none" }, T("wait.nothing")));
+    else if (problem) {
+      const words = problem === "bad" ? T("wait.to.bad") : problem === "zero" ? T("core.ZeroDestination") : problem === "token" ? T("wait.to.token") : T("wait.to.locked", { contract: CONTRACT_NAME[problem] });
+      body.push(errorBox(words, "exit-wait-to-error", problem), txLines("withdraw", "pending", T("wait.done")));
     }
   }
   const tokens = h(
@@ -754,19 +885,73 @@ function waitCard(): HTMLElement {
     field(T("wait.payee"), "waitPayee", "exit-wait-payee", { placeholder: "0x…" }),
     field(T("wait.to"), "waitTo", "exit-wait-to", { placeholder: "0x…" }),
     h("button", { type: "button", class: "x-btn", "data-testid": "exit-wait-read", onclick: () => void readWaiting() }, T("wait.read")),
-    errorBox(S.waitError, "exit-wait-error"),
-    body,
+    drawn("wait", errorBox(errorOf("pending"), "exit-wait-error"), body),
   );
 }
 
 /** aHand's contracts by their own names, as this page shows them. */
 const CONTRACT_NAME = { core: "AHandCore", tip: "AHandTip", signals: "AHandSignals" } as const;
 
+function setupAction(): Action | undefined {
+  const thank = current("thank");
+  const net = current("net");
+  if (!thank?.setup || !net || thank.deployed) return undefined;
+  const { opened, hand, signedGive, setup } = thank;
+  return {
+    key: "setup",
+    read: "thank",
+    net,
+    call: setupCall(setup),
+    label: T("thank.step1.send"),
+    fn: "aggregate3",
+    fields: [["calls (tuple[])", [[setup.factory, false, setup.factoryData]]]],
+    enabled: true,
+    after: async (from) => keep("thank", from, { value: await judgeThank(net, opened, hand, signedGive, setup, true) }),
+    doneWords: T("thank.step1.done"),
+  };
+}
+
+function thankAction(): Action | undefined {
+  const thank = current("thank");
+  const net = current("net");
+  if (!thank || !net) return undefined;
+  const { opened, hand, signedGive } = thank;
+  const give = signedGive.give;
+  const ready = !thank.setup || thank.deployed;
+  const isRaiser = !!S.account && isAddressEqual(S.account, hand.coreHand.raiser);
+  const inner = unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig;
+  return {
+    key: "thank",
+    read: "thank",
+    net,
+    call: thankCall(net.core, hand.id, opened.signedShakes, signedGive),
+    label: T("thank.send"),
+    gesture: "🙏",
+    fn: "thank",
+    gasLimit: thank.gasLimit,
+    fields: [
+      ["handId (uint256)", hand.id],
+      ["signedShakes (tuple[])", opened.signedShakes.map(({ shake, keySig }) => [[shake.nextKey, shake.payee, shake.claimBps, shake.nextClaimBps, shake.dataHash], keySig])],
+      ["signedGive (tuple)", [[give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash], signedGive.keySig, inner]],
+      ["dataHash (bytes32)", zeroHash],
+    ],
+    enabled: ready && isRaiser && thank.locked.length === 0,
+    why: thank.locked.length > 0 ? T("thank.lockedWhy") : !ready ? T("thank.step2.wait") : !isRaiser ? T("wallet.notRaiser", { raiser: hand.coreHand.raiser }) : undefined,
+    // The card above, where it shows the Hand just thanked.
+    after: async () => {
+      const above = standing("hand");
+      if (current("hand")?.id === hand.id) keep("hand", above, { value: await readHandById(net, hand.id) });
+    },
+    doneWords: T("thank.done"),
+  };
+}
+
 function thankCard(): HTMLElement {
-  const thank = S.thank;
+  const thank = current("thank");
+  const net = current("net");
   const body: Child[] = [];
-  if (thank && S.net) {
-    const { hand, signedGive, opened } = thank;
+  if (thank && net) {
+    const { hand, signedGive } = thank;
     const give = signedGive.give;
     const wrapped = unwrapErc6492(signedGive.giverSig) !== undefined;
     const kind = wrapped ? T("thank.kind.wrapped") : isKeySignature(signedGive.giverSig) ? T("thank.kind.key") : T("thank.kind.code");
@@ -786,7 +971,7 @@ function thankCard(): HTMLElement {
       ),
     );
     body.push(
-      h("p", { class: `x-state x-state--open` }, `#${hand.id} · ${stateLine(hand, S.net.block.timestamp)}`),
+      h("p", { class: `x-state x-state--open` }, `#${hand.id} · ${stateLine(hand, net.block.timestamp)}`),
       h("h3", {}, T("thank.route", { reward: amountText(hand.coreHand.reward, hand.token) })),
       h("table", { class: "x-table", "data-testid": "exit-thank-route" }, h("colgroup", {}, h("col", { style: "width:26%" }), h("col"), h("col", { style: "width:30%" })), h("tbody", {}, rows)),
       h("p", { class: "x-exact" }, T("thank.signer", { signer: give.signer, kind })),
@@ -808,53 +993,14 @@ function thankCard(): HTMLElement {
         ),
       ),
     );
-    const isRaiser = !!S.account && isAddressEqual(S.account, hand.coreHand.raiser);
-    if (thank.setup && !thank.deployed) {
-      const call = setupCall(thank.setup);
-      body.push(
-        h("h3", {}, T("thank.step1")),
-        h("p", {}, T("thank.step1.body")),
-        actionBlock({
-          key: "setup",
-          call,
-          label: T("thank.step1.send"),
-          fn: "aggregate3",
-          fields: [["calls (tuple[])", [[thank.setup.factory, false, thank.setup.factoryData]]]],
-          enabled: true,
-          onSend: () =>
-            void send("setup", call, async () => {
-              S.thank = await judgeThank(opened, hand, signedGive, thank.setup, true);
-            }),
-          doneWords: T("thank.step1.done"),
-        }),
-        h("h3", {}, T("thank.step2")),
-      );
-    } else if (thank.setup && S.tx.setup?.phase === "mined") {
+    const setup = setupAction();
+    const action = thankAction();
+    if (setup) {
+      body.push(h("h3", {}, T("thank.step1")), h("p", {}, T("thank.step1.body")), actionBlock(setup), h("h3", {}, T("thank.step2")));
+    } else if (thank.setup && txOf("setup", "thank")?.phase === "mined") {
       body.push(h("h3", {}, T("thank.step1")), h("p", { class: "x-done", "data-testid": "exit-setup-done" }, T("thank.step1.done")), h("h3", {}, T("thank.step2")));
     }
-    const ready = !thank.setup || thank.deployed;
-    const call = thankCall(coreAddress(), hand.id, opened.signedShakes, signedGive);
-    const inner = unwrapErc6492(signedGive.giverSig)?.signature ?? signedGive.giverSig;
-    body.push(
-      actionBlock({
-        key: "thank",
-        call,
-        label: T("thank.send"),
-        gesture: "🙏",
-        fn: "thank",
-        gasLimit: thank.gasLimit,
-        fields: [
-          ["handId (uint256)", hand.id],
-          ["signedShakes (tuple[])", opened.signedShakes.map(({ shake, keySig }) => [[shake.nextKey, shake.payee, shake.claimBps, shake.nextClaimBps, shake.dataHash], keySig])],
-          ["signedGive (tuple)", [[give.signer, give.payee, give.claimBps, give.routeHash, give.dataHash], signedGive.keySig, inner]],
-          ["dataHash (bytes32)", zeroHash],
-        ],
-        enabled: ready && isRaiser && thank.locked.length === 0,
-        why: thank.locked.length > 0 ? T("thank.lockedWhy") : !ready ? T("thank.step2.wait") : !isRaiser ? T("wallet.notRaiser", { raiser: hand.coreHand.raiser }) : undefined,
-        onSend: () => void send("thank", call, async () => void (S.hand = S.hand && S.hand.id === hand.id ? await readHandById(hand.id) : S.hand), thank.gasLimit),
-        doneWords: T("thank.done"),
-      }),
-    );
+    if (action) body.push(actionBlock(action));
   }
   const input = h("textarea", {
     class: "x-input",
@@ -864,7 +1010,7 @@ function thankCard(): HTMLElement {
     spellcheck: "false",
     autocomplete: "off",
     placeholder: "https://…/#…",
-    oninput: (event: Event) => (S.thankInput = (event.target as HTMLTextAreaElement).value),
+    oninput: typed,
   });
   input.value = S.thankInput;
   return card(
@@ -875,8 +1021,7 @@ function thankCard(): HTMLElement {
     h("p", {}, T("thank.lead")),
     h("label", { class: "x-field" }, h("span", {}, T("thank.input")), input),
     h("button", { type: "button", class: "x-btn", "data-testid": "exit-thank-open", onclick: () => void openGive() }, T("thank.open")),
-    errorBox(S.thankError, "exit-thank-error"),
-    body,
+    drawn("thank", errorBox(errorOf("thank"), "exit-thank-error"), body),
   );
 }
 
@@ -891,14 +1036,9 @@ function footer(): HTMLElement {
   );
 }
 
-function render(): void {
-  // Keep the caret where it was: a re-render must not take a field from under the person typing.
-  const active = document.activeElement as HTMLInputElement | null;
-  const focusKey = active?.dataset?.key ?? active?.dataset?.testid;
-  const caret = active && "selectionStart" in active ? [active.selectionStart, active.selectionEnd] : undefined;
-
-  document.documentElement.lang = S.lang;
-  const page = h(
+/** The whole page as the fields, the reads and the sends give it. */
+function page(): HTMLElement {
+  return h(
     "div",
     { class: "x-page" },
     h(
@@ -923,7 +1063,22 @@ function render(): void {
     thankCard(),
     footer(),
   );
-  root.replaceChildren(page);
+}
+
+/** Draws again what depends on the fields, around the fields: the one being typed in keeps its caret and its undo. */
+function redraw(): void {
+  const next = page();
+  for (const part of root.querySelectorAll<HTMLElement>("[data-drawn]")) part.replaceWith(next.querySelector(`[data-drawn="${part.dataset.drawn}"]`)!);
+}
+
+function render(): void {
+  // Keep the caret where it was: a re-render must not take a field from under the person typing.
+  const active = document.activeElement as HTMLInputElement | null;
+  const focusKey = active?.dataset?.key ?? active?.dataset?.testid;
+  const caret = active && "selectionStart" in active ? [active.selectionStart, active.selectionEnd] : undefined;
+
+  document.documentElement.lang = S.lang;
+  root.replaceChildren(page());
 
   if (focusKey) {
     const again = root.querySelector<HTMLInputElement>(`[data-key="${focusKey}"], [data-testid="${focusKey}"]`);

@@ -197,6 +197,10 @@ body {
     padding: 22px 24px;
   }
 }
+/* What typing draws anew, laid out as if its parts stood in the card themselves. */
+.x-drawn {
+  display: contents;
+}
 .x-card--note {
   border-style: dashed;
   border-color: var(--ink-a30);

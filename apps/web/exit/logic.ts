@@ -4,7 +4,7 @@
  * No DOM, no network: everything here is tested in logic.test.ts.
  */
 import { castLine, payeeProblem, type Call, type Give, type HandState, type PayeeContext, type SignedShake } from "@ahand/sdk";
-import { formatUnits, type Address } from "viem";
+import { formatUnits, getAddress, isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 /** Core's BPS: the whole reward. */
 const BPS = 10_000n;
@@ -47,6 +47,33 @@ export function lockedShares(rows: readonly ShareRow[], ctx: PayeeContext): (Sha
     if (problem === "core" || problem === "tip" || problem === "signals") found.push({ ...row, problem });
   }
   return found;
+}
+
+/** The address typed in a field, whole and with its checksum right when it is written with one; undefined for anything else. */
+export function addressOf(text: string): Address | undefined {
+  const value = text.trim();
+  return isAddress(value) ? getAddress(value) : undefined;
+}
+
+/** Where waiting money may not go: not an address, the zero address, one of aHand's contracts, or the token's own. */
+export type DestinationProblem = "bad" | "zero" | "core" | "tip" | "signals" | "token";
+
+/**
+ * Where a withdraw sends the money: the payee when the field is empty and only then, else the
+ * address in it. A wrong address is a problem, never the payee in its place. So is an address the
+ * money could not leave: Core's (the one read here and any the build trusts), Tip's, Signals' or
+ * the token's own.
+ */
+export function destinationOf(
+  text: string,
+  payee: Address,
+  ctx: { cores: readonly Address[]; token: Address; tip?: Address | undefined; signals?: Address | undefined },
+): { to: Address; problem?: undefined } | { to?: undefined; problem: DestinationProblem } {
+  const to = text.trim() === "" ? payee : addressOf(text);
+  if (!to) return { problem: "bad" };
+  if (ctx.cores.some((core) => isAddressEqual(core, to))) return { problem: "core" };
+  const problem = payeeProblem(to, { core: ctx.cores[0] ?? zeroAddress, raiser: zeroAddress, token: ctx.token, tip: ctx.tip, signals: ctx.signals });
+  return problem === "ok" || problem === "raiser" ? { to } : { problem };
 }
 
 export function bpsText(bps: number): string {
