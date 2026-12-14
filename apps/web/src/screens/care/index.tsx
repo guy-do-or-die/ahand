@@ -205,7 +205,6 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
   const settled = (result: SendResult) => {
     if (landedAll(result)) {
       setDone(rewardAfter(result.receipt) ?? view.reward);
-      setReading({ status: "empty" });
       setRound((n) => n + 1);
     } else {
       const sentence = sentenceOf(result);

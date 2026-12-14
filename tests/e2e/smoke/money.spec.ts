@@ -8,7 +8,9 @@
  *   STAND_SLOT=0 bunx playwright test tests/e2e/smoke/money.spec.ts
  */
 import { expect, test, type Page } from "@playwright/test";
-import { parseUnits } from "viem";
+import { createWalletClient, erc20Abi, http, parseUnits } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { foundry } from "viem/chains";
 
 import { quiet } from "../guards/lib/guard";
 import { account, pickDevAccount } from "../lib/accounts";
@@ -90,6 +92,50 @@ test("a wallet whose answer is lost: the address stands as it was sent until the
   await expect(sheet.getByTestId("shell-person-out-sent")).toContainText("Sent $3.00 to 0x23", { timeout: 30_000 });
   expect(wallet.asked("eth_sendTransaction")).toBe(1);
   expect(await balanceOf(chain, token.address, TO.address)).toBe(before + parseUnits("3", token.decimals));
+});
+
+test("the money leaves and comes back while Take out is open: the form starts over, and sends what stands in its fields", async ({ page }) => {
+  const usd = (n: string) => parseUnits(n, token.decimals);
+  const move = async (from: ReturnType<typeof account>, to: ReturnType<typeof account>, amount: bigint) => {
+    const signer = createWalletClient({ account: privateKeyToAccount(from.privateKey), chain: foundry, transport: http(stand.rpc) });
+    const hash = await signer.writeContract({ address: token.address, abi: erc20Abi, functionName: "transfer", args: [to.address, amount] });
+    expect((await chain.client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
+  const all = await balanceOf(chain, token.address, FROM.address);
+  const [first, second, keeper] = [account(7), TO, account(3)];
+  let kept = 0n;
+  const sheet = await sheetAs(page, 5);
+  await sheet.getByTestId("shell-person-out").click();
+  const to = sheet.getByTestId("shell-person-out-to").locator("textarea");
+  const howMuch = sheet.getByLabel("How much");
+  const send = sheet.getByTestId("shell-person-out-send");
+  try {
+    await to.fill(first.address);
+    await howMuch.fill("50");
+    await expect(send).toBeEnabled({ timeout: 20_000 });
+    await move(FROM, keeper, all);
+    kept = all;
+    await expect(sheet.getByTestId("shell-person-out-none")).toBeVisible({ timeout: 20_000 });
+    await move(keeper, FROM, usd("80"));
+    kept -= usd("80");
+
+    // An empty address and the whole $80 stand in the fields: that is what the form goes by.
+    await expect(to).toHaveValue("", { timeout: 20_000 });
+    await expect(howMuch).toHaveValue("80");
+    await expect(sheet.getByTestId("shell-person-out-waiting")).toHaveAttribute("data-value", "to");
+    await expect(sheet.getByTestId("kit-cost-line")).toHaveCount(0);
+    await expect(send).toBeDisabled();
+
+    const before = { first: await balanceOf(chain, token.address, first.address), second: await balanceOf(chain, token.address, second.address) };
+    await to.fill(second.address);
+    await expect(send).toBeEnabled({ timeout: 20_000 });
+    await send.click({ delay: HOLD_PRESS_MS });
+    await expect(sheet.getByTestId("shell-person-out-sent")).toContainText("Sent $80.00 to 0x23", { timeout: 30_000 });
+    expect(await balanceOf(chain, token.address, first.address)).toBe(before.first);
+    expect(await balanceOf(chain, token.address, second.address)).toBe(before.second + usd("80"));
+  } finally {
+    if (kept > 0n) await move(keeper, FROM, kept);
+  }
 });
 
 test("an account with dollars and no ETH is told the cost needs a little ETH, and the button stays held", async ({ page }) => {

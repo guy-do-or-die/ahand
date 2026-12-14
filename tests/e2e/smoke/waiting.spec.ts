@@ -279,6 +279,32 @@ test("a visitor who turns out to be the payee is offered Take it out after conne
   expect(await pending(chain, stand.core, token, payee)).toBe(amount);
 });
 
+test("an address typed before the account changed and came back is no destination: the field is empty, and nothing can be sent", async ({ page }) => {
+  // The call stands under the lens whenever there is one.
+  await lensOn(page);
+  watchLogs(page);
+  const { token, payee } = own;
+  const elsewhere = getAddress(account(8).address);
+  await page.goto(`/waiting?for=${payee}`);
+  await pickDevAccount(page, 2);
+  const withdraw = row(page, token).getByTestId("waiting-withdraw");
+  const to = page.getByTestId("waiting-withdraw-to").locator("textarea");
+  await page.getByRole("radio", { name: "Somewhere else" }).click();
+  await to.fill(elsewhere);
+  await expect(withdraw).toBeEnabled({ timeout: 20_000 });
+
+  await pickDevAccount(page, 5);
+  await expect(row(page, token).getByTestId("waiting-withdraw-to-payee")).toBeVisible({ timeout: 20_000 });
+  await expect(withdraw).toHaveCount(0);
+  await pickDevAccount(page, 2);
+  await expect(withdraw).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("radio", { name: "Somewhere else" })).toBeChecked();
+  await expect(to).toHaveValue("");
+  await expect(withdraw).toBeDisabled();
+  await expect(row(page, token).getByTestId("kit-cost-line")).toHaveCount(0);
+  await expect(row(page, token).getByTestId("kit-without-us")).toHaveCount(0);
+});
+
 test("the payee connected takes it out to another address; the money lands there", async ({ page }) => {
   // The way to do it without us and the On chain marks stand under the lens.
   await lensOn(page);

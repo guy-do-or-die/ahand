@@ -79,6 +79,26 @@ test("add 10 test dollars: the reward grows by exactly that, and a link made bef
   await context.close();
 });
 
+test("an amount typed before the account changed and came back is gone from the button as from the field", async ({ browser }) => {
+  const made = raise("--mode", "unlisted", "--reward", "25");
+  const id = BigInt(made.handId);
+  const { context, page } = await phone(browser);
+  await page.goto(`/care/${id}`);
+  await connectAs(page, 1, ASKER.address);
+  const amount = page.getByTestId("care-fund-input").locator("input");
+  await amount.fill("10");
+  await expect(page.getByTestId("care-fund-swipe")).toContainText("$10", { timeout: 15_000 });
+  await expect(page.getByTestId("care-fund-swipe")).toBeEnabled();
+
+  await connectAs(page, 2, OTHER.address);
+  await expect(page.getByTestId("care-fund-input")).toHaveCount(0);
+  await connectAs(page, 1, ASKER.address);
+  await expect(amount).toHaveValue("", { timeout: 20_000 });
+  await expect(page.getByTestId("care-fund-swipe")).toHaveText(/^Add to the reward/);
+  await expect(page.getByTestId("care-fund-swipe")).toBeDisabled();
+  await context.close();
+});
+
 test("keep it open: +30 days from the end exactly, then 'up to 180 days from today' is the chain's time plus the cap less ten minutes", async ({ browser }) => {
   const made = raise("--mode", "hidden", "--reward", "5", "--title", "A sitter for a cat, two weekends");
   const id = BigInt(made.handId);

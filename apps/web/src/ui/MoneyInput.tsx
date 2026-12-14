@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useState, type ReactNode } from "react";
 
 import { useLang } from "./ambient";
 import { money, unitsText } from "./format";
@@ -14,7 +14,7 @@ export interface MoneyInputProps {
   initial?: bigint;
   /** The most the field accepts (a balance, a cap). */
   max?: bigint;
-  /** Every change, as read: empty, an amount, not an amount, or above the limit. */
+  /** What stands in the field, as read (empty, an amount, not an amount, or above the limit): told when the field appears, and at every change. */
   onReading: (reading: MoneyReading) => void;
   /** Whether the build lists the token (`money`'s `listed`): false asks in units, never in dollars. */
   listed?: boolean;
@@ -35,6 +35,8 @@ export function MoneyInput({ label, decimals, initial, max, listed = true, onRea
   const noteId = useId();
   const [text, setText] = useState(initial === undefined ? "" : unitsText(initial, decimals));
   const reading = readMoney(text, decimals, max);
+  // A field that appears again starts over, and the screen goes by what stands in it, not by what stood there before.
+  useLayoutEffect(() => void onReading(reading), []);
   const problem =
     reading.status === "invalid"
       ? reading.hint === "thousands" && reading.plain !== undefined

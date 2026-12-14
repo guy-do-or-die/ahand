@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { clsx } from "../lib/clsx";
 import { useFitLine } from "./fit";
@@ -14,7 +14,7 @@ export interface AddressInputProps {
   ctx: PayeeContext;
   /** What the field starts with (an account's address filled in by the screen). */
   initial?: string;
-  /** Every change, as read. Only "ok" and "flagged" carry an address that may be paid. */
+  /** What stands in the field, as read: told when the field appears, and at every change. Only "ok" and "flagged" carry an address that may be paid. */
   onReading: (reading: AddressReading) => void;
   /** A line under the field while it is empty. */
   hint?: ReactNode;
@@ -52,6 +52,8 @@ export function AddressInput({ label, labelHidden = false, ctx, initial = "", on
   const field = useRef<HTMLTextAreaElement>(null);
   useFitLine(box, field, LINE);
   const reading = readAddress(text, ctx, sending);
+  // A field that appears again starts over, and the screen goes by what stands in it, not by what stood there before.
+  useLayoutEffect(() => void onReading(reading), []);
 
   let tag: { text: string; ink: boolean } | undefined;
   let sentence: ReactNode;

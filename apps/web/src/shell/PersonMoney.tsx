@@ -149,7 +149,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
 function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address; token: TokenConfig; held: bigint; inUsdc: boolean; most: bigint }) {
   const lang = useLang();
   const [reading, setReading] = useState<AddressReading>({ status: "empty" });
-  const [amount, setAmount] = useState<MoneyReading>(held > 0n ? { status: "ok", amount: most } : { status: "empty" });
+  const [amount, setAmount] = useState<MoneyReading>({ status: "empty" });
   const [failure, setFailure] = useState<{ what: OutFailure; extra?: string; said?: string } | undefined>();
   const [sent, setSent] = useState<{ amount: bigint; to: Address } | undefined>();
   // What the account can pay the cost with, read on every block.
