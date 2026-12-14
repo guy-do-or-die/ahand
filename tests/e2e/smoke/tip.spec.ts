@@ -153,3 +153,28 @@ test("a wallet that takes the permission and the tip as one batch: the tip is sa
   expect(await balanceOf(chain, usd, made.given.payee)).toBe(before + 9n * USD);
   await context.close();
 });
+
+test("a Hand in a token the build does not list: every amount is in its units, with no dollar sign but the cost's", async ({ page }) => {
+  const token = tokenOf(stand, "blacklist").address;
+  const other = shakenAndGiven({ token: "blacklist", reward: "20", marginBps: 1_000, payeeAccount: 2, title: "A choir that needs one more alto" });
+  // The same build, its list without this token: anyone can raise a Hand in a token of their own.
+  await page.route("**/*.js", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll(token, `0x${"0".repeat(36)}dEaD`) });
+  });
+  await page.goto("/tip");
+  await page.getByTestId("thank-input").fill(other.given.address);
+  await page.getByTestId("thank-open").click();
+  await pickDevAccount(page, 3);
+  const amount = page.getByTestId("thank-tip-amount");
+  await expect(amount).toContainText("units");
+  await amount.locator("input").fill("10");
+  await expect(page.getByTestId("thank-tip-swipe")).toContainText("10 units");
+  await expect(page.getByTestId("thank-predicted")).toContainText("9.00 units");
+  await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  if (process.env.TIP_SHOTS_DIR) await page.screenshot({ path: `${process.env.TIP_SHOTS_DIR}/tip-units.png`, fullPage: true });
+  const shown = async () => (await page.locator('[data-screen="thank"]').innerText()).replace(await page.getByTestId("thank-cost").innerText().catch(() => ""), "");
+  expect(await shown()).not.toContain("$");
+  await page.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("thank-tip-done")).toContainText("10 units", { timeout: 45_000 });
+});

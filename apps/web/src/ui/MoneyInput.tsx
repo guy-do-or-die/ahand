@@ -16,17 +16,19 @@ export interface MoneyInputProps {
   max?: bigint;
   /** Every change, as read: empty, an amount, not an amount, or above the limit. */
   onReading: (reading: MoneyReading) => void;
+  /** Whether the build lists the token (`money`'s `listed`): false asks in units, never in dollars. */
+  listed?: boolean;
   /** A line under the field. */
   hint?: ReactNode;
   disabled?: boolean;
 }
 
 /**
- * An amount of dollars. It accepts a point or a comma, reads exactly what was typed (nothing
+ * An amount of dollars, or of units for a token the build does not list. It accepts a point or a comma, reads exactly what was typed (nothing
  * is rounded), and takes zero as a valid amount: Core takes a reward of zero. A comma before
  * exactly three digits ("1,000") is asked about, never read as a decimal comma.
  */
-export function MoneyInput({ label, decimals, initial, max, onReading, hint, disabled }: MoneyInputProps) {
+export function MoneyInput({ label, decimals, initial, max, listed = true, onReading, hint, disabled }: MoneyInputProps) {
   const words = useWords();
   const lang = useLang();
   const id = useId();
@@ -38,7 +40,7 @@ export function MoneyInput({ label, decimals, initial, max, onReading, hint, dis
       ? reading.hint === "thousands" && reading.plain !== undefined
         ? words.money.thousands(reading.plain)
         : words.money.invalid(decimals)
-      : reading.status === "too-much" && max !== undefined ? words.money.tooMuch(money(max, decimals, lang)) : undefined;
+      : reading.status === "too-much" && max !== undefined ? words.money.tooMuch(money(max, decimals, lang, { listed })) : undefined;
 
   return (
     <div className="ah-field">
@@ -46,7 +48,7 @@ export function MoneyInput({ label, decimals, initial, max, onReading, hint, dis
         {label}
       </label>
       <div className="ah-money" onClick={(event) => event.currentTarget.querySelector("input")?.focus()}>
-        <span aria-hidden="true">$</span>
+        {listed ? <span aria-hidden="true">$</span> : null}
         <input
           id={id}
           type="text"
@@ -62,6 +64,7 @@ export function MoneyInput({ label, decimals, initial, max, onReading, hint, dis
             onReading(readMoney(event.target.value, decimals, max));
           }}
         />
+        {listed ? null : <span aria-hidden="true">{words.units("").trim()}</span>}
       </div>
       {problem ? (
         <p id={noteId} className="ah-verdict" role="alert">

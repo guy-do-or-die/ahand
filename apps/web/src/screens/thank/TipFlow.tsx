@@ -40,6 +40,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const view = read.data?.coreHand;
   const state = read.data?.state;
   const decimals = useDecimals(view?.token);
+  const listed = isListed(view?.token);
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const isRaiser = account !== undefined && view !== undefined && isAddressEqual(account, view.raiser);
@@ -81,10 +82,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const steps = useMemo(() => {
     const list: { action: "setup" | "approve" | "tip"; label: string; why: string }[] = [];
     if (setup) list.push({ action: "setup", label: t("thank.step.setup"), why: t("thank.why.setup") });
-    if (needsApprove && amount !== undefined && decimals !== undefined) list.push({ action: "approve", label: t("thank.tip.step.approve"), why: t("thank.tip.why.approve", { amount: exactMoney(amount, decimals, lang) }) });
+    if (needsApprove && amount !== undefined && decimals !== undefined) list.push({ action: "approve", label: t("thank.tip.step.approve"), why: t("thank.tip.why.approve", { amount: exactMoney(amount, decimals, lang, listed) }) });
     list.push({ action: "tip", label: t("thank.tip.step.tip"), why: t("thank.tip.why.tip") });
     return list;
-  }, [setup, needsApprove, amount, decimals, lang]);
+  }, [setup, needsApprove, amount, decimals, lang, listed]);
 
   const short = amount !== undefined && funds.data !== undefined && funds.data.balance < amount;
   const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && toSignals.length === 0 && decimals !== undefined && calls !== undefined;
@@ -110,7 +111,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   };
 
   const done = outcome?.kind === "done";
-  const sum = (value: bigint) => (decimals !== undefined ? exactMoney(value, decimals, lang) : "");
+  const sum = (value: bigint) => (decimals !== undefined ? exactMoney(value, decimals, lang, listed) : "");
 
   // Why the tip did not go, over the action (ui/Sectioned.tsx `Go`).
   const why =
@@ -141,6 +142,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
               description={handDescriptionOf(readDescription(opened))}
               reward={view.reward}
               decimals={decimals}
+              listed={listed}
               expiry={view.expiry}
               {...(view.closedAt ? { closedAt: view.closedAt } : {})}
               // Anyone may tip: the card speaks to the raiser as theirs, to anyone else as a Hand someone
@@ -248,6 +250,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             <MoneyInput
               label={t("thank.tip.amount")}
               decimals={decimals}
+              listed={listed}
               onReading={setReading}
               disabled={sending}
               {...(funds.data ? { max: funds.data.balance, hint: t("thank.tip.balance", { amount: sum(funds.data.balance) }) } : {})}
@@ -257,7 +260,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
 
       </Section>
       <Section id="tip-split" label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.tip.note")}</span>} /></span>}>
-        {amount !== undefined && decimals !== undefined ? <Predicted heading={false} payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={false} gas={checked.gas} tip /> : null}
+        {amount !== undefined && decimals !== undefined ? <Predicted heading={false} payouts={payouts} decimals={decimals} listed={listed} noReward={false} gas={checked.gas} tip /> : null}
 
         {!checked.gas.fits ? (
           <p className="ah-alert m-0" data-testid={TID.thank.tooLong}>

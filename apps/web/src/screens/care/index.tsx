@@ -193,6 +193,7 @@ function rewardAfter(receipt: TransactionReceipt): bigint | undefined {
 
 function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: number; raiser: Address | undefined; handId: bigint }) {
   const lang = useLang();
+  const listed = isListed(view.token);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
   const [problem, setProblem] = useState<{ what: string; code?: string }>();
   /** The reward after the fund that landed; cleared when another amount is typed. */
@@ -251,16 +252,17 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
           key={round}
           label={t("care.fund.amount")}
           decimals={decimals}
+          listed={listed}
           onReading={(next) => {
             setReading(next);
             // Another amount typed: the last fund's line goes. (A new, empty box says nothing.)
             if (next.status !== "empty") setDone(undefined);
           }}
           disabled={busy}
-          {...(funds.data ? { max: funds.data.balance, hint: t("care.fund.balance", { amount: money(funds.data.balance, decimals, lang) }) } : {})}
+          {...(funds.data ? { max: funds.data.balance, hint: t("care.fund.balance", { amount: money(funds.data.balance, decimals, lang, { listed }) }) } : {})}
         />
       </div>
-      {amount !== undefined && funds.data ? <p className="ah-label m-0">{needsApprove ? t("care.fund.twoSteps", { amount: exactMoney(amount, decimals, lang) }) : t("care.fund.oneStep")}</p> : null}
+      {amount !== undefined && funds.data ? <p className="ah-label m-0">{needsApprove ? t("care.fund.twoSteps", { amount: exactMoney(amount, decimals, lang, listed) }) : t("care.fund.oneStep")}</p> : null}
       {raiser || kept.holding || kept.resumed ? (
         <>
           {raiser ? <Priced cost={cost} /> : null}
@@ -273,7 +275,7 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
                 disabled={!calls || busy || cost.status === "refused" || done !== undefined}
                 onClick={() => void send()}
               >
-                {amount !== undefined ? t("care.fund.swipe", { amount: exactMoney(amount, decimals, lang) }) : t("care.fund.swipeEmpty")}
+                {amount !== undefined ? t("care.fund.swipe", { amount: exactMoney(amount, decimals, lang, listed) }) : t("care.fund.swipeEmpty")}
               </ActButton>
             ) : null}
           </Go>
@@ -285,16 +287,16 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
             {...(amount !== undefined
               ? {
                   steps: [
-                    { label: t("care.fund.step.aside", { amount: exactMoney(amount, decimals, lang) }), why: t("care.why.aside", { amount: exactMoney(amount, decimals, lang) }) },
-                    { label: t("care.fund.step.add"), why: t("care.why.add", { amount: exactMoney(amount, decimals, lang) }) },
+                    { label: t("care.fund.step.aside", { amount: exactMoney(amount, decimals, lang, listed) }), why: t("care.why.aside", { amount: exactMoney(amount, decimals, lang, listed) }) },
+                    { label: t("care.fund.step.add"), why: t("care.why.add", { amount: exactMoney(amount, decimals, lang, listed) }) },
                   ],
-                  why: t("care.why.add", { amount: exactMoney(amount, decimals, lang) }),
+                  why: t("care.why.add", { amount: exactMoney(amount, decimals, lang, listed) }),
                 }
               : {})}
           />
           {done !== undefined ? (
             <p className="m-0 font-semibold" role="status" data-testid={`${TID.care.txRail}-fund-done`} data-reward={done.toString()}>
-              {t("care.fund.done", { amount: exactMoney(done, decimals, lang) })} {t("care.fund.stays")}
+              {t("care.fund.done", { amount: exactMoney(done, decimals, lang, listed) })} {t("care.fund.stays")}
             </p>
           ) : null}
         </>
