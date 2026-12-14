@@ -140,7 +140,7 @@ describe("Base mainnet's configuration", () => {
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
     const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])];
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
-    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "gas", "prices", "tokens"]);
+    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
     expect(base.cores!.canonical).toEqual(sepolia.cores!.canonical);
     expect({ ...base.deployment, deployBlock: 0 }).toEqual({ ...sepolia.deployment, deployBlock: 0 });
@@ -171,11 +171,12 @@ describe("sign-in through Privy", () => {
     expect(() => parseConfig({ ...sepolia, signals: { ...signals, address: "0x12" } })).toThrow(/signals.address/);
   });
 
-  test("funds: names by address, each once; absent means none, and base-sepolia.json names Protocol Guild's contract", () => {
+  test("funds: names by address, each once; absent means none, and base.json names Protocol Guild's contract, while the test network, where that address holds nothing, names none", () => {
     expect(parseConfig(example).funds).toBeUndefined();
     expect(parseConfig({ ...sepolia, funds: null }).funds).toBeUndefined();
     const guild = { address: "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", name: "Protocol Guild" } as const;
-    expect(parseConfig(sepolia).funds).toEqual([guild]);
+    expect(parseConfig(JSON.parse(readFileSync(new URL("./base.json", import.meta.url), "utf8"))).funds).toEqual([guild]);
+    expect(parseConfig(sepolia).funds).toBeUndefined();
     expect(isAddress(guild.address, { strict: true })).toBe(true);
     expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, name: " " }] })).toThrow(/funds\[0\].name/);
     expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, name: "a\nb" }] })).toThrow(/funds\[0\].name/);
