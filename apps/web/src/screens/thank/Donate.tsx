@@ -200,6 +200,8 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     donate: { label: t("thank.fund.step.donate", { amount: exact, fund: name }), why: t("thank.fund.why.donate", { fund: name }) },
   };
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
+  // How far it got stands only until its end is told: after a stop between the steps "It went through" would deny the line over the button, and it goes by itself once final, which moves the button.
+  const under = send.state.phase !== "idle" && send.state.phase !== "failed" && (sending || busy.current || kept.holding);
 
   const go = async () => {
     if (busy.current || !ready || !account) return;
@@ -302,7 +304,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
             </>
           ) : null}
 
-          {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
+          {under ? (
             <Carried busy={sending && !kept.unknown && !kept.resumed} label={t("thank.fund.working")}>
               <div className="flex flex-col gap-4" data-testid={TID.thank.fundRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of} data-atomic={String(send.state.atomic)}>
                 {send.state.of > 1 && !send.state.atomic && !kept.resumed && send.state.of === steps.length ? (

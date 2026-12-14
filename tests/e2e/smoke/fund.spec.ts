@@ -429,6 +429,8 @@ test("the page reloaded while a step is on its way: it is followed, the button h
   await expect(send(page)).toBeDisabled();
   await resumeBlocks(chain);
   await expect(page.getByTestId("thank-fund-error")).toContainText("Some steps went through", { timeout: 30_000 });
+  // "It went through." does not stand beside it, and cannot leave from over the button while it is held.
+  await expect(page.getByTestId("thank-fund-rail")).toHaveCount(0);
   // The injected wallet is asked in again after a reload: with nobody in, the press opens the way in and sends nothing.
   if (!(await page.getByTestId("shell-person-open").isVisible())) {
     await send(page).click();
