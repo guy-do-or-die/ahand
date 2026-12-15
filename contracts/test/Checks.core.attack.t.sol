@@ -97,7 +97,7 @@ contract ChecksCoreAttackTest is Test {
     uint16 constant BPS = 10_000;
     uint256 constant ROOT_PK = 0xA0A0;
     uint256 constant ROUTE_KEY = 0xC0DE00; // the key Shake `i` passes the Hand to is ROUTE_KEY + i + 1
-    uint256 constant RECEIPT_PK = 0x1AB0C5;
+    uint256 constant REPLY_PK = 0x1AB0C5;
     bytes32 constant REPLY = keccak256("Reply(uint256 handId,address giver,uint256 reward,bytes32 dataHash)");
     uint256 constant REWARD = 1_000_003;
 
@@ -137,7 +137,7 @@ contract ChecksCoreAttackTest is Test {
         usd.approve(address(signals), type(uint256).max);
         vm.stopPrank();
         names = [bytes32("content"), bytes32("reply.a1"), bytes32("title")];
-        values = [keccak256("the details"), bytes32(uint256(uint160(vm.addr(RECEIPT_PK)))), keccak256("a title")];
+        values = [keccak256("the details"), bytes32(uint256(uint160(vm.addr(REPLY_PK)))), keccak256("a title")];
     }
 
     /* ------------------------------------------------------------------ helpers */
@@ -221,7 +221,7 @@ contract ChecksCoreAttackTest is Test {
         );
         bytes32 dataHash = keccak256(abi.encode(keccak256("aHand.data/1"), names, values));
         bytes32 structHash = keccak256(abi.encode(REPLY, id, giver, REWARD, dataHash));
-        return _sign(RECEIPT_PK, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+        return _sign(REPLY_PK, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
     }
 
     /// What `checkReply` says of a reply to `giver` on Hand `id`: zero if `giver` could down the
@@ -395,7 +395,7 @@ contract ChecksCoreAttackTest is Test {
     /// who asked by `mintThank`, then downs it on Signals. Spent: gas and 1 % of the reward to a
     /// donee. Landed on the victim: a Give Signal it never asked for, a Down's weight, and it can no
     /// longer down the raiser with a Reply.
-    function test_attack_yesWalletSigner_strangerRecordedAsGiverAndObjectedAgainst() public {
+    function test_attack_yesWalletSigner_strangerRecordedAsGiverAndDowned() public {
         address victim = address(new YesWallet());
         uint256 id = _raise(REWARD, 200);
         (SignedShake[] memory none, SignedGive memory signedGive,) =
