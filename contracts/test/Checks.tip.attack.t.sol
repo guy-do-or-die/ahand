@@ -50,6 +50,22 @@ contract ChecksHookPayee {
     }
 }
 
+/// A smart account that sends two tips in one call, as a batching wallet does in one transaction.
+contract ChecksTwoTips {
+    function run(
+        AHandTip tip,
+        MockUSD token,
+        uint256 id,
+        SignedShake[] calldata shakes,
+        SignedGive calldata signedGive,
+        uint256 amount
+    ) external returns (bytes32 first, bytes32 second) {
+        token.approve(address(tip), type(uint256).max);
+        first = tip.tip(id, shakes, signedGive, amount);
+        second = tip.tip(id, shakes, signedGive, amount);
+    }
+}
+
 /// Attacks on AHandTip, one per test. Each test asserts what really happens: whether the tip went
 /// through, the revert data if not, what the attacker spent (tokens; the execution gas of the
 /// attempt is logged) and what landed on the victim.
@@ -770,5 +786,70 @@ contract ChecksTipAttackTest is Test {
         assertEq(usd.balanceOf(payees[99]), 0.5e6);
         assertEq(usd.balanceOf(payee), 50e6);
         assertLt(attempt.gas, 5_000_000);
+    }
+
+    // ============================================================ the lock and the returned hash
+
+    /// ATTACK: a smart account batches two tips in one transaction, hoping the lock left by the
+    /// first refuses the second (a tip that can only be sent alone).
+    /// REALLY: both go through and each pays in full: the lock is released at the end of each
+    /// tip, not only at the end of the transaction. (Kills the mutants that never release it:
+    /// a test's top-level calls each start with clear transient storage, so only a call made
+    /// from a contract sees what the lock left behind.)
+    function test_twoTipsInOneTransactionBothPay() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory signedGive = _carolsGive(id, shakes);
+        ChecksTwoTips wallet = new ChecksTwoTips();
+        usd.mint(address(wallet), 20e6);
+
+        (bytes32 first, bytes32 second) = wallet.run(tip, usd, id, shakes, signedGive, 10e6);
+
+        assertEq(first, second);
+        assertEq(usd.balanceOf(address(wallet)), 0);
+        assertEq(usd.balanceOf(firstShaker), 2e6);
+        assertEq(usd.balanceOf(secondShaker), 1e6);
+        assertEq(usd.balanceOf(payee), 17e6);
+    }
+
+    /// ATTACK: the giver's payee tips its own thanked Give, so that the giver is not paid, hoping
+    /// the returned hash (the only on-chain link to `thanks`) comes back empty or different.
+    /// REALLY: the shakers are paid and the returned hash is the Give's hash, equal to
+    /// `thanks(id).giveHash`, also when the giver's share stays with the tipper.
+    function test_theReturnedHashIsTheGivesHashAlsoWhenTheGiverIsNotPaid() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _route(id);
+        SignedGive memory signedGive = _carolsGive(id, shakes);
+        vm.prank(alice);
+        core.thank(id, shakes, signedGive, bytes32(0));
+        usd.mint(payee, 100e6);
+        vm.prank(payee);
+        usd.approve(address(tip), type(uint256).max);
+
+        vm.prank(payee);
+        bytes32 giveHash = tip.tip(id, shakes, signedGive, 100e6);
+
+        assertEq(giveHash, thankOf(core, id).giveHash);
+        assertEq(usd.balanceOf(payee), REWARD * 85 / 100 + 85e6);
+        assertEq(usd.balanceOf(firstShaker), 10e6 + 10e6);
+    }
+
+    // ============================================================ sinks Tip does not know
+
+    /// ATTACK: a shaker names as its payee a contract that can never move the token out: the
+    /// Hand's token contract itself (a sibling contract such as Signals would do the same).
+    /// REALLY: Tip excludes only the tipper, Tip and Core; this share is moved and is lost for
+    /// good, as the thank's share is. The signer chose the payee; Tip cannot know every sink.
+    /// A hole of the rule, not a bug of the code.
+    function test_aShareNamedForASinkTipDoesNotKnowIsLost() public {
+        uint256 id = _raise();
+        SignedShake[] memory shakes = _routeTo(id, address(usd), secondShaker);
+        SignedGive memory signedGive = _carolsGive(id, shakes);
+
+        Attempt memory attempt = _attempt(dave, id, shakes, signedGive, 100e6, usd);
+
+        assertTrue(attempt.ok);
+        assertEq(attempt.spent, 100e6);
+        assertEq(usd.balanceOf(address(usd)), 10e6);
     }
 }
