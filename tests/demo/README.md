@@ -200,7 +200,7 @@ only. `public-pages` needs no money and runs on a site as it is.
 `bun run show miniapp` plays the loop inside Farcaster clients: each phone is a stand-in client
 (`engine/farcaster-host.ts`, built on Farcaster's own `@farcaster/miniapp-host`) with aHand inside
 as a mini app. A persona with `wallet: { kind: "farcaster", account: n }` is in with the client's
-own account (anvil's test account n on the stand), so nobody logs in. "Share" opens the client's
+own account (anvil's test account n on the stand), so nobody logs in. "Post" opens the client's
 composer, and a step that opens a link `from` someone shows the next phone their cast in a feed;
 the persona taps its card and the client opens aHand from it, with the link in the context as a
 client does. The client's page is served on the site's origin by a route; the app's own framing

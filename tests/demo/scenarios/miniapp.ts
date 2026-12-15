@@ -7,7 +7,7 @@ const BACK = "Dr. Lee: +1 555 0187, Saturdays 10 to 2. Mine is +1 555 0162.";
 /**
  * The flagship loop inside Farcaster clients: each person's phone runs a client with aHand as a
  * mini app (engine/farcaster.ts). The app is in with the client's own account, so nobody logs in;
- * "Share" opens the client's composer, and the next person opens aHand from the cast's card.
+ * "Post" opens the client's composer, and the next person opens aHand from the cast's card.
  */
 export const miniapp = defineScenario({
   id: "miniapp",

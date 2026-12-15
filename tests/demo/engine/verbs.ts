@@ -273,11 +273,11 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         const reward = typeof root.reward === "string" ? root.reward : root.reward.custom;
         const title = LANG === "ru" ? (root.titleRu ?? root.title) : root.title;
         if (who!.persona.wallet.kind === "farcaster") {
-          // In a Farcaster client the sender shares by casting: "Share" opens the client's composer
+          // In a Farcaster client the sender shares by casting: "Post" opens the client's composer
           // with the link as the cast's card. The persona sees the cast in their feed and taps the card.
           const row = sender.page.getByTestId(TID.raise.copy).or(sender.page.getByTestId(TID.shake.copy)).first();
           const before = (await castsOf(hostOf(sender.page))).length;
-          await press(ctx, row.getByTestId(TID.kit.shareButton).first());
+          await press(ctx, row.getByTestId(TID.kit.postButton).first());
           await expect.poll(async () => (await castsOf(hostOf(sender.page))).length, { timeout: 20_000 }).toBeGreaterThan(before);
           const cast = (await castsOf(hostOf(sender.page))).at(-1)!;
           const embed = cast.embeds?.[0] ?? cast.text.match(/https?:\/\/\S+/)?.[0];
