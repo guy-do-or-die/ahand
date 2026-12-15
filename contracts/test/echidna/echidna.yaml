@@ -1,0 +1,11 @@
+# Echidna for Core's withdraw. Assertion mode: every action checks itself and the book.
+# Run from contracts/; the corpus is kept in test/echidna/corpus, which git ignores.
+testMode: assertion
+testLimit: 500000
+seqLen: 60
+shrinkLimit: 2000
+coverage: true
+corpusDir: test/echidna/corpus
+deployer: "0x10000"
+sender: ["0x10000"]
+cryticArgs: ["--foundry-compile-all"]

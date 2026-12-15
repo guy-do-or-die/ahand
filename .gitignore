@@ -15,6 +15,9 @@ contracts/lib/
 # Local development metadata
 contracts/broadcast/
 contracts/foundry.lock
+# Echidna's corpus and the build crytic-compile leaves when it runs (contracts/test/echidna)
+contracts/test/echidna/corpus/
+contracts/crytic-export/
 # Deployments to a local chain (contracts/deployments/README.md)
 contracts/deployments/31337*.json
 artifacts/
