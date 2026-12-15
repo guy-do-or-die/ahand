@@ -638,6 +638,7 @@ export const TID = {
     routeYou: "kit-route-you", // the reader's own line; data-through: the account it came through, "raiser" straight from them
     routeThrough: "kit-route-through", // the name in that line; it opens the person
     routePerson: "kit-route-person", // a Shake's name where its address is known: it opens that person
+    thankedOther: "kit-thanked-other", // the giver's own beat on a Hand thanked for another answer
     handAmountFlag: "kit-hand-amount-flag",
     handHiddenChars: "kit-hand-hidden-chars",
     txOffline: "kit-tx-offline",
