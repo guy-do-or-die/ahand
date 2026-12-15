@@ -1097,6 +1097,47 @@ contract SignalsTest is Test {
         }
     }
 
+    /// A token that insists its call back goes through gets no Signal minted twice either: its
+    /// `mintThank` or `mintGive` is refused with `Reentered` and takes the whole donation with it.
+    /// Nothing is minted, counted or recorded, and the Hand can still be donated for once the
+    /// token stops calling back.
+    function test_mints_insistedOnWhileADonationRunsRevertTheDonation() public {
+        for (uint256 index; index < 2; ++index) {
+            (uint256 id, Give memory give, HookToken token) = _hookedHand(bytes32(0));
+            bytes memory mint = index == 0
+                ? abi.encodeCall(AHandSignals.mintThank, (id, give, none, none))
+                : abi.encodeCall(AHandSignals.mintGive, (id, give));
+            token.setReentry(address(signals), mint, true, false, true);
+            uint256 countedBefore = signals.counted(alice);
+            uint256 thanksBefore = signals.balanceOf(alice, signals.SIGNAL_THANK());
+            uint256 givesBefore = signals.balanceOf(carol, signals.SIGNAL_GIVE());
+
+            vm.prank(alice);
+            vm.expectRevert(AHandSignals.Reentered.selector);
+            signals.donate(id, give, 1);
+
+            (address asker,) = signals.minted(id);
+            assertEq(asker, address(0));
+            (uint64 doneeId,) = signals.donations(id);
+            assertEq(doneeId, 0);
+            assertEq(signals.counted(alice), countedBefore);
+            assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), thanksBefore);
+            assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), givesBefore);
+            assertEq(token.balanceOf(donee), 0);
+
+            token.setReentry(address(0), "", false, false, false);
+            _donate(id, give);
+
+            (asker,) = signals.minted(id);
+            assertEq(asker, alice);
+            (doneeId,) = signals.donations(id);
+            assertEq(doneeId, 1);
+            assertEq(token.balanceOf(donee), REWARD / 100);
+            assertEq(signals.balanceOf(alice, signals.SIGNAL_THANK()), thanksBefore + 1);
+            assertEq(signals.balanceOf(carol, signals.SIGNAL_GIVE()), givesBefore + 1);
+        }
+    }
+
     /// Nor can the author be recorded while a donation runs, the giver's here: the token's call
     /// is refused `Reentered`, and the author mints its thank afterwards.
     function test_mintThankByAuthor_refusedWhileADonationRuns() public {
