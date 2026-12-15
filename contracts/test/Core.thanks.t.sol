@@ -359,3 +359,23 @@ contract CoreThanksTest is Test {
         assertEq(_refusal(id, other), bytes4(0));
     }
 }
+
+/// The Core on Base Sepolia runs this tree's code: deployed here as it was there, on chain 84532
+/// through the deterministic deployer with the recorded salt, it lands at the recorded address and
+/// its runtime, immutables and all, hashes to the recorded `runtimeHash`, which is what
+/// `cast code` of that address on Base Sepolia hashes to.
+contract CoreDeployedRuntimeTest is Test {
+    function test_deployment_baseSepoliaRuntimeIsThisTreesRuntime() public {
+        string memory record = vm.readFile("deployments/84532.json");
+        bytes32 salt = vm.parseJsonBytes32(record, ".salt");
+        address factory = vm.parseJsonAddress(record, ".factory");
+        address recorded = vm.parseJsonAddress(record, ".core");
+        vm.chainId(84532);
+        assertGt(factory.code.length, 0, "the deterministic deployer is there");
+
+        (bool ok, bytes memory ret) = factory.call(abi.encodePacked(salt, type(AHandCore).creationCode));
+        assertTrue(ok);
+        assertEq(address(bytes20(ret)), recorded);
+        assertEq(keccak256(recorded.code), vm.parseJsonBytes32(record, ".runtimeHash"));
+    }
+}
