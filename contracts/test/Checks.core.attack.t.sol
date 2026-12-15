@@ -499,6 +499,44 @@ contract ChecksCoreAttackTest is Test {
         assertEq(_refusal(id, bob), bytes4(0));
     }
 
+    /// Once kept, a Thank does not change, whatever comes after it: another Hand refunded, an open
+    /// Hand extended and funded, the thanked Hand's pending payouts withdrawn. Open Hands keep zeros.
+    function test_attack_noOtherCallTouchesAThank() public {
+        uint256 thanked = _raise(REWARD, 0); // payout gas 0: every payout stays pending
+        uint256 refunded = _raise(REWARD, 200);
+        uint256 open = _raise(REWARD, 200);
+        uint16[] memory claims = new uint16[](2);
+        (claims[0], claims[1]) = (9_000, 6_000);
+        address[] memory payees = new address[](2);
+        (payees[0], payees[1]) = (bob, bob);
+        (SignedShake[] memory shakes, SignedGive memory signedGive, bytes32 digest) =
+            _route(thanked, claims, payees, carol, carol);
+        signedGive.giverSig = _sign(carolKey, digest);
+        vm.prank(alice);
+        core.thank(thanked, shakes, signedGive, "stated");
+        ThankView memory kept = thankOf(core, thanked);
+
+        vm.startPrank(alice);
+        core.extend(open, expiry + 1 days);
+        core.fund(open, 7);
+        vm.stopPrank();
+        // withdraw takes an amount: one above what waits takes all that waits
+        core.withdraw(address(usd), carol, carol, type(uint256).max);
+        core.withdraw(address(usd), bob, bob, type(uint256).max);
+        vm.warp(expiry);
+        core.refund(refunded);
+
+        ThankView memory now_ = thankOf(core, thanked);
+        assertEq(now_.giveHash, kept.giveHash);
+        assertEq(now_.dataHash, "stated");
+        assertEq(now_.giver, carol);
+        assertEq(now_.claimBps, 6_000);
+        assertEq(now_.shakesCount, 2);
+        _assertNoThank(refunded);
+        _assertNoThank(open);
+        assertEq(usd.balanceOf(bob) + usd.balanceOf(carol), REWARD);
+    }
+
     /* ------------------------------------------------------------------ reentrancy */
 
     /// The Give's payee is called by a hooked token while the thank pays it. By then the whole Thank
