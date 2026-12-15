@@ -135,7 +135,7 @@ contract CoreWithdrawEchidna {
         _book();
     }
 
-    /// The oldest open Hand is refunded; with its raiser blocked or the cap below it, it stays pending.
+    /// The newest open Hand is refunded; with its raiser blocked or the cap below it, it stays pending.
     function refundOpen() public {
         if (openHands.length == 0) return;
         uint256 id = openHands[openHands.length - 1];
