@@ -12,11 +12,11 @@ const BACK = "Dr. Lee: +1 555 0187, Saturdays 10 to 2. Mine is +1 555 0162.";
 export const miniapp = defineScenario({
   id: "miniapp",
   title: "Inside a Farcaster client: raise, cast, shake, give, thank",
-  titleRu: "Внутри клиента Farcaster: поднять руку, кастнуть, передать, помочь, поблагодарить",
+  titleRu: "Внутри клиента Farcaster: поднять руку, выложить в ленту, передать, помочь, поблагодарить",
   story:
     "Maya, Alex and Aiko each have a Farcaster client, with aHand inside as a mini app and their own account in it. Maya raises a hand and casts it. Alex opens aHand from the cast, shakes it on with a 10% margin and casts it on. Aiko opens it from Alex's cast and answers. Maya and Aiko trade numbers in the app's chat, and Maya thanks her: one transaction pays Aiko and Alex.",
   storyRu:
-    "У Майи, Алекса и Айко есть клиент Farcaster, внутри него aHand как мини-приложение и их собственный аккаунт. Майя поднимает руку и кастит её. Алекс открывает aHand из каста, передаёт руку дальше, оставляя себе 10%, и кастит её сам. Айко открывает её из каста Алекса и отвечает. Майя и Айко обмениваются номерами в чате приложения, и Майя благодарит её: одна транзакция платит и Айко, и Алексу.",
+    "У Майи, Алекса и Айко есть клиент Farcaster, внутри него aHand как мини-приложение и их собственный аккаунт. Майя поднимает руку и выкладывает её в ленту. Алекс открывает aHand из её поста, передаёт руку дальше, оставляя себе 10%, и тоже выкладывает её в ленту. Айко открывает её из поста Алекса и отвечает. Майя и Айко обмениваются номерами в чате приложения, и Майя благодарит её: одна транзакция платит и Айко, и Алексу.",
   covers: ["uc:chain", "uc:household", "flow:raise", "flow:shake", "flow:give", "flow:thank"],
   targets: ["stand"],
   tags: ["miniapp", "farcaster", "core-loop"],
@@ -48,7 +48,7 @@ export const miniapp = defineScenario({
       link: "dentist",
       from: "nina",
       caption: "Maya casts the link; Alex sees the cast in his feed and opens aHand from its card",
-      captionRu: "Майя кастит ссылку, Алекс видит каст в ленте и открывает aHand из карточки",
+      captionRu: "Майя выкладывает ссылку в ленту, Алекс видит пост и открывает aHand из карточки",
     },
     { who: "alex", do: "shake", marginBps: 1000, payee: "wallet", as: "dentist-via-alex" },
     {
@@ -57,7 +57,7 @@ export const miniapp = defineScenario({
       link: "dentist-via-alex",
       from: "alex",
       caption: "Alex casts it on; Aiko opens aHand from his cast: two hands on the route",
-      captionRu: "Алекс кастит её дальше, Айко открывает aHand из его каста: на пути две руки",
+      captionRu: "Алекс выкладывает её дальше, Айко открывает aHand из его поста: на пути две руки",
     },
     {
       who: "gina",
