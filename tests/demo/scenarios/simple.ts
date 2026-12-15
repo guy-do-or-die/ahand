@@ -92,7 +92,7 @@ export const hiring = defineScenario({
   tags: ["margins", "route-length"],
   personas: { nina, alex: walletless("Alex"), bea: walletless("Bea"), cem: walletless("Cem"), gina },
   steps: [
-    { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", reward: "50", as: "job" },
+    { who: "nina", do: "raise", title: "Who knows a senior Rust engineer open to a move to Tbilisi?", titleRu: "Кто знает старшего Rust-инженера, готового переехать в Тбилиси?", reward: "50", as: "job" },
     { who: "alex", do: "open", link: "job" },
     { who: "alex", do: "shake", marginBps: 500, payee: { fresh: "alex-margin" }, as: "job-1" },
     { who: "bea", do: "open", link: "job-1" },
@@ -104,6 +104,7 @@ export const hiring = defineScenario({
       who: "gina",
       do: "give",
       words: "My former colleague fits; she is looking. I'll introduce you.",
+      wordsRu: "Подходит моя бывшая коллега, она как раз ищет работу. Познакомлю вас.",
       payee: "wallet",
       as: "job-give",
       expect: [
