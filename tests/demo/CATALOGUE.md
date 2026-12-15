@@ -302,7 +302,7 @@ Every persona's browser: local-only, no-errors, no-fragment-after-load.
 
 **Raise, shake with a margin, give, thank**
 
-Nina needs a ladder. She raises a hand with 20 test dollars and sends the link to Alex. Alex has no wallet; he shakes it on with a 10% margin for himself, paid to an address he pastes. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
+Nina has just moved to a new city, a tooth hurts, and she needs a dentist who speaks English. She raises a hand with 20 test dollars and sends the link to Alex. Alex has no wallet; he shakes it on with a 10% margin for himself, paid to an address he pastes. Gina opens Alex's link, answers with her wallet, and Nina thanks her: one transaction pays Gina and Alex.
 
 Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shake, flow:raise, flow:shake, flow:give, flow:thank · tags: core-loop, unlisted, walletless-shake
 
@@ -313,7 +313,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 | Gina | giver | dev account 4 |
 
 1. Three people, three phones. Nobody shares anything but a link.
-2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
+2. Nina raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
 3. Alex opens the link Nina sent him
 4. Alex shakes it on with a 10% margin
 5. Gina opens the link Alex shook on: two hands on the route
@@ -323,7 +323,7 @@ Runs on: stand, fork, site · covers: uc:chain, uc:household, uc:walletless-shak
 
 Checked on the chain at the end:
 
-- Hand "ladder" is thanked
+- Hand "dentist" is thanked
 - Alex received 2 test dollars
 - Gina received 18 test dollars
 
@@ -342,7 +342,7 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 | Gina | giver | injected key 7 |
 
 1. Three people, three phones. Nobody shares anything but a link.
-2. Nina raises a hand: “Who can lend a ladder in Batumi this weekend?”, 20 test dollars, unlisted
+2. Nina raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
 3. Alex opens the link Nina sent him
 4. Alex shakes it on with a 10% margin
 5. Gina opens the link Alex shook on: two hands on the route
@@ -352,7 +352,7 @@ Runs on: stand, fork · covers: uc:chain, uc:household, uc:walletless-shake, flo
 
 Checked on the chain at the end:
 
-- Hand "ladder" is thanked
+- Hand "dentist" is thanked
 - Alex received 2 test dollars
 - Gina received 18 test dollars
 
