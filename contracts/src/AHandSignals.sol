@@ -541,10 +541,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice Lists `account` as a donee under the next number, from 1, and returns the number.
     ///         Only the owner may call. The same address can be listed again: it gets a new
-    ///         number. Addresses 0, 1 and 2 and Signals itself are refused: a payment cannot
-    ///         reach them, or would stay in Signals.
+    ///         number. Addresses 0, 1 and 2, Signals itself and Core are refused: a payment
+    ///         cannot reach them, or would stay in Signals or in Core for good.
     function addDonee(address account) external onlyOwner returns (uint256 doneeId) {
-        if (account <= address(2) || account == address(this)) revert UnpayableDonee();
+        if (account <= address(2) || account == address(this) || account == address(core)) {
+            revert UnpayableDonee();
+        }
 
         doneeId = ++doneesCount;
         ++listedDonees;

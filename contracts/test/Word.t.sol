@@ -1738,25 +1738,6 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(carol), 0);
     }
 
-    /// Signals takes nothing out of Core, but a Down can put tokens into it: if the owner
-    /// lists Core itself as a donee, the Down's price lands in Core, pending for nobody and
-    /// part of no Hand's reward. The Hand's reward stays as it was.
-    function test_objections_aDoneeThatIsCoreKeepsThePriceInCore() public {
-        uint256 id = _raise();
-        _thank(id);
-        vm.prank(owner);
-        uint256 cores = signals.addDonee(address(core));
-        uint256 coreBefore = usd.balanceOf(address(core));
-        (,,,,,,, uint256 rewardBefore,,) = core.hands(id);
-
-        vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, cores, TEXT);
-        assertEq(usd.balanceOf(address(core)), coreBefore + REWARD / 100);
-        assertEq(core.pending(address(usd), address(core)), 0);
-        (,,,,,,, uint256 rewardAfter,,) = core.hands(id);
-        assertEq(rewardAfter, rewardBefore);
-    }
-
     /// A raiser the owner listed as a donee is a donee like any other on a Hand it takes no part
     /// in: the price of a Down on erin's Hand goes to alice, and marks erin, not her.
     function test_objections_aRaiserThatIsADoneeIsPaidForAnObjectionOnAnothersHand() public {

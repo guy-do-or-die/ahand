@@ -2277,6 +2277,17 @@ contract SignalsTest is Test {
         assertEq(signals.listedDonees(), 0);
     }
 
+    /// Core is never listed: it has no owner and nothing to sweep with, so a donation or a Down
+    /// paid to it would stay in Core for good, pending for nobody, while the donor's 👍 counted it.
+    function test_addDonee_neverCore() public {
+        vm.prank(owner);
+        vm.expectRevert(AHandSignals.UnpayableDonee.selector);
+        signals.addDonee(address(core));
+
+        assertEq(signals.doneesCount(), 0);
+        assertEq(signals.listedDonees(), 0);
+    }
+
     /// Nobody but the owner lists a donee.
     function testFuzz_addDonee_onlyTheOwner(address caller, address account) public {
         vm.assume(caller != owner);
