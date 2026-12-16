@@ -314,4 +314,39 @@ describe("my: whether a relay has answered a read of an inbox", () => {
     expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 1 });
     expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 1 });
   });
+
+  test("one subscription for several inboxes (the transport's one connection): its EOSE reads each, a drop before fails each", () => {
+    const b = book();
+    b.expect(INBOX);
+    b.expect(OTHER);
+    const askBoth = (socket: FakeSocket, sub: string) => (socket as unknown as WebSocket).send(JSON.stringify(["REQ", sub, { kinds: [1059], "#p": [INBOX.slice(2), OTHER.slice(2)] }]));
+
+    const cut = b.connect(A);
+    cut.open();
+    askBoth(cut, "sub-1");
+    cut.drop();
+    expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 1 });
+    expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 1 });
+
+    const socket = b.connect(A);
+    socket.open();
+    askBoth(socket, "sub-2");
+    socket.hear(["EOSE", "sub-2"]);
+    expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
+    expect(b.marksOf(OTHER)).toEqual({ read: 1, failed: 0 });
+  });
+
+  test("a subscription the transport closes itself, to ask again in another, is not a failed read", () => {
+    const b = book();
+    b.expect(INBOX);
+    const socket = b.connect(A);
+    socket.open();
+    b.ask(socket, "sub-1", INBOX);
+    (socket as unknown as WebSocket).send(JSON.stringify(["CLOSE", "sub-1"]));
+    b.ask(socket, "sub-2", INBOX);
+    socket.hear(["EOSE", "sub-1"]); // late, for the closed one: nothing
+    expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 0 });
+    socket.hear(["EOSE", "sub-2"]);
+    expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
+  });
 });

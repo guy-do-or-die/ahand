@@ -1,9 +1,11 @@
 /**
  * Whether each relay has answered a read of an inbox. "No answers yet" is true only after one,
  * and the transport of packages/deliver does not say, so the WebSocket it is given is watched:
- * a `REQ` it sends names the inbox key it asks for (`#p`), the relay's `EOSE` for that
- * subscription ends the stored messages (NIP-01), and a socket that closes first could not be
- * read. The watching class changes nothing the transport sends or receives.
+ * a `REQ` it sends names the inbox keys it asks for (`#p`: one connection to a relay asks for
+ * every key the tab listens on, several in one subscription), the relay's `EOSE` for that
+ * subscription ends the stored messages of all of them (NIP-01), and a socket that closes first
+ * could not be read. A subscription the transport closes itself (`CLOSE`) asks for its keys
+ * again in another. The watching class changes nothing the transport sends or receives.
  */
 
 export interface ReadMarks {
@@ -49,8 +51,8 @@ export function readBook(Base: typeof WebSocket, onChange: () => void): ReadBook
   };
 
   class Watched extends Base {
-    /** Subscription id → the inbox key it asks for, until the relay has answered it in full. */
-    readonly #asked = new Map<string, string>();
+    /** Subscription id → the inbox keys it asks for, until the relay has answered it in full. */
+    readonly #asked = new Map<string, string[]>();
     #opened = false;
 
     constructor(url: string | URL, protocols?: string | string[]) {
@@ -62,22 +64,25 @@ export function readBook(Base: typeof WebSocket, onChange: () => void): ReadBook
       this.addEventListener("message", (event) => {
         const message = frame((event as MessageEvent).data);
         if (message?.[0] !== "EOSE" || typeof message[1] !== "string") return;
-        const inbox = this.#asked.get(message[1]);
-        if (inbox === undefined) return;
+        const inboxes = this.#asked.get(message[1]);
+        if (inboxes === undefined) return;
         this.#asked.delete(message[1]);
-        mark(inbox, relay, "read");
+        for (const inbox of inboxes) mark(inbox, relay, "read");
       });
       this.addEventListener("close", () => {
         // Never opened: the relay is out of reach, for every inbox still unread there.
         // Opened: only what this socket asked and did not get answered in full.
-        for (const inbox of this.#opened ? this.#asked.values() : marks.keys()) mark(inbox, relay, "failed");
+        for (const inbox of this.#opened ? [...this.#asked.values()].flat() : [...marks.keys()]) mark(inbox, relay, "failed");
       });
     }
 
     override send(data: Parameters<WebSocket["send"]>[0]): void {
       const message = frame(data);
-      const keys = message?.[0] === "REQ" && typeof message[1] === "string" ? (message[2] as { "#p"?: unknown } | undefined)?.["#p"] : undefined;
-      if (Array.isArray(keys) && typeof keys[0] === "string") this.#asked.set(message![1] as string, bare(keys[0]));
+      const sub = message?.[1];
+      if (message?.[0] === "REQ" && typeof sub === "string") {
+        const keys = (message[2] as { "#p"?: unknown } | undefined)?.["#p"];
+        if (Array.isArray(keys)) this.#asked.set(sub, keys.filter((key): key is string => typeof key === "string").map(bare));
+      } else if (message?.[0] === "CLOSE" && typeof sub === "string") this.#asked.delete(sub);
       super.send(data);
     }
   }
