@@ -5,7 +5,7 @@ import { config as app } from "../config";
 import { clientOf } from "../chain/hooks";
 import { signTypedWith, type TypedAnswer } from "./typed";
 import { walletSaid } from "./said";
-import { connectedWallet, switchToAppChain } from "./state";
+import { connectedWallet, switchToAppChain, withClientNetworks } from "./state";
 
 /**
  * Typed-data confirmations from the connected wallet: always
@@ -37,6 +37,12 @@ export interface UseTypedSigner {
   asking: boolean;
 }
 
+/** "wrong-network", with what a Farcaster client's wallet says of networks when inside one. */
+async function wrongNetwork(): Promise<TypedOutcome> {
+  const said = await withClientNetworks(undefined);
+  return { ok: false, reason: "wrong-network", ...(said ? { said } : {}) };
+}
+
 export function useTypedSigner(): UseTypedSigner {
   const [asking, setAsking] = useState(false);
   const sign = useCallback(async (typedData: TypedDataDefinition): Promise<TypedOutcome> => {
@@ -45,13 +51,14 @@ export function useTypedSigner(): UseTypedSigner {
     setAsking(true);
     try {
       if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) {
-        if (!(await switchToAppChain())) return { ok: false, reason: "wrong-network" };
+        if (!(await switchToAppChain())) return await wrongNetwork();
         wallet = (await connectedWallet()) ?? wallet;
-        if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) return { ok: false, reason: "wrong-network" };
+        if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) return await wrongNetwork();
       }
       return { ok: true, ...(await signTypedWith(wallet, clientOf(app.chain.id), typedData)) };
     } catch (error) {
-      const answer = walletSaid(error);
+      // Inside a Farcaster client, a failure that is not a refusal carries what its wallet says of networks.
+      const answer = rejected(error) ? walletSaid(error) : await withClientNetworks(walletSaid(error));
       const said = answer ? { said: answer } : {};
       return rejected(error) ? { ok: false, reason: "rejected", ...said } : { ok: false, reason: "failed", message: error instanceof Error ? error.message.split("\n")[0] : String(error), ...said };
     } finally {

@@ -6,8 +6,9 @@ import { connect, disconnect, getConnection, getConnections, getConnectors, reco
 import { config as app, DATA_SUFFIX } from "../config";
 import { pollMsOf } from "../config/schema";
 import { tally } from "../count";
-import { inWebClient } from "../miniapp";
+import { inMiniApp, inWebClient, miniApp } from "../miniapp";
 import { chainOf } from "../chain/clients";
+import { clientNetworks } from "./client-networks";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
 import { chooseWay, clientMayEnter, enteredByClient, leaveWays, nothingChosen, wayStands } from "./last-way";
@@ -618,4 +619,15 @@ export async function optionAddress(id: string): Promise<Address | undefined> {
   if (!connector || connector.type !== "dev") return undefined;
   const provider = (await connector.getProvider()) as { address?: () => Promise<Address> };
   return provider.address?.();
+}
+
+/**
+ * `said` with what the Farcaster client's wallet says of networks after it (wallet/client-networks.ts),
+ * for the lens beside a request the wallet failed; `said` as it was outside a client.
+ */
+export async function withClientNetworks(said: string | undefined): Promise<string | undefined> {
+  const sdk = inMiniApp() ? await miniApp() : undefined;
+  const networks = sdk ? await clientNetworks(sdk, app.chain.id).catch(() => undefined) : undefined;
+  if (!networks) return said;
+  return said ? `${said} · ${networks}` : networks;
 }

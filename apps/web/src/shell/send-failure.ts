@@ -35,7 +35,7 @@ function common(result: Exclude<SendResult, { ok: true }>): { what: string; code
     case "unknown":
       return { what: t("common.send.unknown"), code: "UNKNOWN", ...said };
     case "wrong-network":
-      return { what: t("common.error.wrongNetwork", { network: chainName(config.chain) }) };
+      return { what: t("common.error.wrongNetwork", { network: chainName(config.chain) }), ...said };
     case "refused":
       return { what: t(messageIdOf(result.refusal)), code: result.refusal.name };
     case "reverted":

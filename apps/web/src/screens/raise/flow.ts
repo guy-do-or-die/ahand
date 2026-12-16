@@ -133,7 +133,7 @@ type KeysVerdict = { ok: true; master?: Hex } | { ok: false; problem: Problem };
 function typedProblem(outcome: Extract<TypedOutcome | UnlockOutcome, { ok: false }>): Problem {
   const code = outcome.said ? { code: outcome.said } : {};
   if (outcome.reason === "rejected") return { id: "common.error.refused", ...code };
-  if (outcome.reason === "wrong-network") return { id: "common.error.wrongNetwork" };
+  if (outcome.reason === "wrong-network") return { id: "common.error.wrongNetwork", ...code };
   return { id: "common.error.unknown", ...code };
 }
 

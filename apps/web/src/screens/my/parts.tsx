@@ -60,6 +60,8 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const comingBack = useComingBack();
   const { sign, asking } = useTypedSigner();
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  // What the wallet answered, under the lens beside the problem (wallet/said.ts).
+  const [said, setSaid] = useState<string | undefined>(undefined);
   // A passkey made on this screen just now: its "done" stays until the screen is left.
   const [madeNow, setMadeNow] = useState(false);
   const place = keysPlace();
@@ -68,7 +70,9 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const press = async () => {
     if (!place || !account) return;
     setProblem(undefined);
+    setSaid(undefined);
     const outcome = await unlock(place.chainId, place.core, account, sign);
+    if (!outcome.ok) setSaid(outcome.said);
     if (!outcome.ok)
       setProblem(
         outcome.reason === "rejected"
@@ -135,6 +139,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
           {problem}
         </p>
       ) : null}
+      {problem && said && lens ? <p className="ah-label ah-exact m-0">{said}</p> : null}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
 import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
 import { usdcRoute } from "./route";
-import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain } from "./state";
+import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain, withClientNetworks } from "./state";
 import { viemPorts, type Signing } from "./userop";
 import { setOpenWindow } from "./window-note";
 
@@ -71,6 +71,17 @@ function nextBlock(): Promise<void> {
     .finally(() => clearInterval(hurry));
 }
 
+/**
+ * A failure that is the wallet's own (it answered with an error, or would not move to the build's
+ * chain) and not a refusal, inside a Farcaster client, with what its wallet says of networks after
+ * the wallet's own answer (wallet/client-networks.ts): for the lens.
+ */
+async function resultWithNetworks(result: SendResult): Promise<SendResult> {
+  if (result.ok || result.reason === "rejected" || (result.reason !== "wrong-network" && !result.said)) return result;
+  const said = await withClientNetworks(result.said);
+  return said ? { ...result, said } : result;
+}
+
 /** The steps that are counted when their action lands. */
 const COUNTED: Partial<Record<SendAction, "raised" | "thanked" | "taken-out">> = { raise: "raised", thank: "thanked", transfer: "taken-out", withdraw: "taken-out" };
 
@@ -127,9 +138,9 @@ export function useSend(): UseSend {
       let wallet = await connectedWallet();
       if (!wallet) return finish({ ok: false, reason: "needs-wallet", step: 0, sent: [], message: "no wallet is connected" });
       if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) {
-        if (!(await switchToAppChain())) return finish({ ok: false, reason: "wrong-network", step: 0, sent: [] });
+        if (!(await switchToAppChain())) return finish(await resultWithNetworks({ ok: false, reason: "wrong-network", step: 0, sent: [] }));
         wallet = (await connectedWallet()) ?? wallet;
-        if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) return finish({ ok: false, reason: "wrong-network", step: 0, sent: [] });
+        if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) return finish(await resultWithNetworks({ ok: false, reason: "wrong-network", step: 0, sent: [] }));
       }
       // A wallet Privy keeps pays gas in USDC where the build says so; any other pays in ETH.
       const owner = await connectedGasOwner();
@@ -137,7 +148,7 @@ export function useSend(): UseSend {
       const usdc = owner && route ? { route, ports: () => viemPorts(env.client, owner, route) } : undefined;
       // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
       const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
-      return finish(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }), options.steps?.at(-1)?.action);
+      return finish(await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) })), options.steps?.at(-1)?.action);
     },
     [begin, finish, onProgress],
   );
