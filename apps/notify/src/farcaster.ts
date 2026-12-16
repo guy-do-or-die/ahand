@@ -42,6 +42,8 @@ export interface Sent {
   rateLimited: string[];
   /** The request itself failed (network, an answer that is not the protocol's), or the client did not take a token for a reason that may pass: worth another try. */
   failed?: string;
+  /** The request got no answer, none in time, or a failing one (5xx): the same post may go through in a moment. */
+  again?: true;
 }
 
 /**
@@ -96,7 +98,7 @@ export async function sendNote(details: { url: string; tokens: string[] }, note:
     const successful = list("successfulTokens");
     const invalid = list("invalidTokens");
     const rateLimited = list("rateLimitedTokens");
-    if (!answer.ok || !successful || !invalid || !rateLimited) return { successful: [], invalid: [], rateLimited: [], failed: `answer ${answer.status}` };
+    if (!answer.ok || !successful || !invalid || !rateLimited) return { successful: [], invalid: [], rateLimited: [], failed: `answer ${answer.status}`, ...(answer.status >= 500 ? { again: true as const } : {}) };
     const failedTokens = Array.isArray(result?.failedTokens) ? (result.failedTokens as { token?: unknown; reason?: unknown }[]) : [];
     let failed: string | undefined;
     for (const { token, reason } of failedTokens) {
@@ -106,7 +108,7 @@ export async function sendNote(details: { url: string; tokens: string[] }, note:
     }
     return { successful, invalid, rateLimited, ...(failed ? { failed } : {}) };
   } catch (error) {
-    return { successful: [], invalid: [], rateLimited: [], failed: error instanceof Error ? error.name : "error" };
+    return { successful: [], invalid: [], rateLimited: [], failed: error instanceof Error ? error.name : "error", again: true };
   }
 }
 

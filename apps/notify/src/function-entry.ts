@@ -12,16 +12,22 @@ import { notifyFunction } from "./notify.ts";
  */
 const settings = checkSettings(JSON.parse(readFileSync(fileURLToPath(new URL("./notify.json", import.meta.url)), "utf8")));
 
+const log = (line: string) => console.log(line);
+
 /**
  * The host's waitUntil, read where @vercel/functions reads it: the context of the request being
  * answered, on a global symbol. Work handed to it keeps the function running after the answer, up
  * to its maxDuration (apps/web/deploy.ts). With no such context (node alone, a test) the work runs
- * on as long as the process does.
+ * on as long as the process does, and a host may freeze it at the answer: the log says so.
  */
 const REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
 type RequestContext = { get?: () => { waitUntil?: (work: Promise<unknown>) => void } | undefined };
-const later = (work: Promise<unknown>) => (globalThis as { [REQUEST_CONTEXT]?: RequestContext })[REQUEST_CONTEXT]?.get?.()?.waitUntil?.(work);
+function later(work: Promise<unknown>) {
+  const context = (globalThis as { [REQUEST_CONTEXT]?: RequestContext })[REQUEST_CONTEXT]?.get?.();
+  if (context?.waitUntil) context.waitUntil(work);
+  else log("notify: no waitUntil, a second try lasts only as long as the function runs");
+}
 
-const handle = notifyFunction({ ...configOf(settings, process.env, (line) => console.log(line)), later });
+const handle = notifyFunction({ ...configOf(settings, process.env, log), later });
 
 export default { fetch: handle };

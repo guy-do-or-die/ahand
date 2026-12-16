@@ -29,10 +29,11 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  * It logs counts, never keys, ids or tokens. Anybody can name a wrap they saw on a relay, so the answer
  * says only what they could see there themselves: never whether someone watches, whether the message
  * was read, or what the client said. The page therefore says everything twice (apps/web notify.ts).
- * A place the client had no room for (one notification per 30 s for a token) is held in memory after
- * the answer, and tried once more half a minute later, while the function runs: the page that said it
- * may be closed by then. Before that try the watch is read anew, so what was read or taken back in
- * the meantime is not told.
+ * A place the client had no room for (one notification per 30 s for a token), or whose post got no
+ * answer or a failing one (5xx), is held in memory after the answer, and tried once more half a
+ * minute later, while the function runs: the page that said it may be closed by then. Before that
+ * try the watch is read anew, so what was read or taken back in the meantime is not told, and a try
+ * that comes much later than that, from a function the host held still, is not made at all.
  */
 
 export const API = "/api/notify";
@@ -50,6 +51,11 @@ export const MAX_TOLD = 2_000;
  * notification per 30 s for a token, and the one that filled it went out at most that long before.
  */
 export const LIMITED_AGAIN_MS = 32_000;
+/**
+ * How much later than that a second try may still be made: the relays read again take up to 2.5 s.
+ * One later still comes from a function the host held still meanwhile, and is not made.
+ */
+export const AGAIN_SLACK_MS = 5_000;
 
 export interface NotifyConfig {
   relays: readonly string[];
@@ -132,21 +138,26 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
   type Still = () => Promise<Watch | undefined>;
 
   /**
-   * Tries a place the client had no room for once more, after the answer, once there is room: the
+   * Tries a place once more, after the answer, once the client has room again or may answer: the
    * page that said it may be gone by then. Skipped when this function told it meanwhile (the page
-   * said it again), or the watch read anew no longer asks for it or for this place.
+   * said it again), when the watch read anew no longer asks for it or for this place, and when the
+   * try comes later than it should, as from a function the host held still during the pause.
    */
   function tryAgain(one: string, details: Details, note: Note, still: Still) {
     if (waiting.has(one) || waiting.size >= MAX_TOLD) return;
     waiting.add(one);
+    const from = now();
+    const late = () => now() - from > (LIMITED_AGAIN_MS + AGAIN_SLACK_MS) / 1000;
     later(
       (async () => {
         try {
           await pause(LIMITED_AGAIN_MS);
           if (taken(one)) return;
+          if (late()) return log("notify: a second try came too late, not made");
           // With no relay to ask, what was read a moment ago stands.
           const watch = await still().catch(() => "unknown" as const);
           if (watch !== "unknown" && !watch?.to.some((to) => checkDetails(to, hosts)?.token === details.token)) return;
+          if (late()) return log("notify: a second try came too late, not made");
           const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
           if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
           if (sent.successful.length > 0) remember(one);
@@ -171,7 +182,7 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const note: Note = { id: `ahand-${id}`, title, body, targetUrl: `${site}${PATHS[happened]}` };
     const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
     if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
-    if (sent.rateLimited.length > 0) tryAgain(one, details, note, still);
+    if (sent.rateLimited.length > 0 || sent.again) tryAgain(one, details, note, still);
     if (sent.successful.length === 0) return false;
     remember(one);
     return true;
@@ -212,7 +223,7 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const still: Still = async () => {
       const anew = await watchOf(key, to);
       const waits = anew?.thanks;
-      return waits && found.thanks.some((thanks) => isFor(waits, thanks)) ? anew : undefined;
+      return waits && found.thanks.some((thanks) => isFor(waits, thanks)) && found.at >= now() - THANKS_SECONDS ? anew : undefined;
     };
     return tell(watch, "thanks", await bellOf(watch, key, to, tx), still);
   }

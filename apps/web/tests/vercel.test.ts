@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { getTransformedRoutes } from "@vercel/routing-utils";
-import { newChatKey } from "@ahand/deliver";
+import { newChatKey, signWatch, storeBlobs, wrapEnvelope } from "@ahand/deliver";
 import { fromBase64Url, refundCall, toText } from "@ahand/sdk";
 import { ANVIL_KEYS, startChain, type Chain } from "@ahand/sdk/testing";
 
@@ -50,6 +50,7 @@ import {
 } from "../deploy.ts";
 import { HANDY_CALLS, handyPath } from "../src/config/schema.ts";
 import { handyProxy } from "../vite.shared.ts";
+import { LIMITED_AGAIN_MS } from "../../notify/src/notify.ts";
 
 /**
  * apps/web/vercel.json, the public test deployment's settings (apps/web/deploy.ts): Vercel reads
@@ -618,16 +619,21 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY]);
   });
 
+  const repo = join(scratch, "repo-notify");
+  /** The function as staged, traced and copied out alone, once for every test here: the folder it was copied to is `lambda(name)`. */
+  let staged: Promise<{ traced: string[]; files: string[] }> | undefined;
+  const lambda = async (name: string) => {
+    staged ??= stageNotify(configFile, join(repo, "apps/web")).then(() => functionFileList(repo, join(repo, "apps/web"), NOTIFY_ENTRY, NOTIFY_DIR));
+    return copyFunction(repo, (await staged).files, join(scratch, name));
+  };
+
   test("@vercel/nft and includeFiles carry the bundle and notify.json; node answers the webhook, says its public key, and says it has none when NOTIFY_KEY is not set", async () => {
-    const repo = join(scratch, "repo-notify");
-    const web = join(repo, "apps/web");
-    await stageNotify(configFile, web);
+    const copied = await lambda("lambda-notify");
+    const { traced, files } = await staged!;
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
-    expect(JSON.parse(readFileSync(join(web, NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted });
-    const { traced, files } = await functionFileList(repo, web, NOTIFY_ENTRY, NOTIFY_DIR);
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted });
     expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
     expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
-    const lambda = copyFunction(repo, files, join(scratch, "lambda-notify"));
     const script = join(scratch, "call-notify.mjs");
     writeFileSync(script, `
       const { default: handler } = await import(process.argv[2]);
@@ -640,13 +646,86 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     `);
     const { NOTIFY_KEY: _own, ...env } = process.env;
     const call = (more: Record<string, string>) => {
-      const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", NOTIFY_ENTRY)], { encoding: "utf8", cwd: lambda, timeout: 60_000, env: { ...env, ...more } });
+      const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(copied, "apps/web", NOTIFY_ENTRY)], { encoding: "utf8", cwd: copied, timeout: 60_000, env: { ...env, ...more } });
       expect(run.stderr).toBe("");
       return JSON.parse(run.stdout.trim().split("\n").pop()!) as unknown;
     };
     expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404 });
     const key = newChatKey();
     expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404 });
+  }, 120_000);
+
+  test("node hands the second try to the host's waitUntil, read from the request's context, and the second post goes; with no context it says so and the try runs on in the process", async () => {
+    const { startRelay } = (await import(`${import.meta.dir}/../../../infra/relay/relay.ts`)) as { startRelay(options: { port: number; log?: (line: string) => void }): { url: string; stop(): Promise<void> } };
+    const relay = startRelay({ port: 0, log: () => undefined });
+    try {
+      const copied = await lambda("lambda-notify-again");
+      const settings = join(copied, "apps/web", NOTIFY_DIR, "notify.json");
+      writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), relays: [relay.url] }));
+      const server = newChatKey();
+      const client = "https://api.farcaster.xyz/v1/frame-notifications";
+      /** Two keys each watched by a raiser, with an answer waiting for each. */
+      const ids: string[] = [];
+      const keys: string[] = [];
+      for (const token of ["tok-1", "tok-2"]) {
+        const inbox = newChatKey();
+        const watch = await signWatch(inbox.secret, server.pub, { v: 1, role: "raiser", to: [{ via: "farcaster", url: client, token, lang: "en", site: "https://ahand.in" }], read: [] }, { now: Math.floor(Date.now() / 1000) });
+        const sender = newChatKey();
+        const { wrap } = wrapEnvelope(inbox.pub, { v: 1, kind: "give", hand: { chainId: config.chain.id, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "12" }, giveLink: "https://ahand.in/12#give", replyTo: sender.pub }, sender.secret);
+        expect((await storeBlobs([relay.url], [watch, wrap])).ok).toBe(true);
+        ids.push(wrap.id);
+        keys.push(inbox.pub);
+      }
+      const script = join(scratch, "again-notify.mjs");
+      // The client has no room until told otherwise, and the half-minute pause is cut to a moment.
+      writeFileSync(script, `
+        const [entry, client, ids, keys, pauseMs] = [process.argv[2], process.argv[3], JSON.parse(process.argv[4]), JSON.parse(process.argv[5]), Number(process.argv[6])];
+        const timer = globalThis.setTimeout;
+        globalThis.setTimeout = (run, ms, ...rest) => timer(run, ms === pauseMs ? 10 : ms, ...rest);
+        let room = false;
+        const posted = [];
+        globalThis.fetch = async (url, init) => {
+          if (String(url) !== client) throw new TypeError("not the client");
+          const { tokens } = JSON.parse(init.body);
+          posted.push(tokens[0]);
+          return Response.json({ result: room ? { successfulTokens: tokens, invalidTokens: [], rateLimitedTokens: [] } : { successfulTokens: [], invalidTokens: [], rateLimitedTokens: tokens } });
+        };
+        const handed = [];
+        const context = Symbol.for("@vercel/request-context");
+        globalThis[context] = { get: () => ({ waitUntil: (work) => void handed.push(work) }) };
+        const { default: handler } = await import(entry);
+        const sent = (n) => handler.fetch(new Request("https://ahand.in/api/notify/sent", { method: "POST", body: JSON.stringify({ id: ids[n], to: keys[n], kind: "give" }) }));
+        const first = (await sent(0)).status;
+        const atAnswer = [handed.length, handed.every((work) => work instanceof Promise), posted.length];
+        room = true;
+        await Promise.all(handed);
+        const withContext = { first, atAnswer, posted: [...posted] };
+        delete globalThis[context];
+        room = false;
+        const second = (await sent(1)).status;
+        room = true;
+        for (const until = Date.now() + 10_000; posted.length < 4 && Date.now() < until; ) await new Promise((go) => timer(go, 20));
+        console.log("RESULT " + JSON.stringify({ withContext, without: { second, handed: handed.length, posted: posted.slice(2) } }));
+      `);
+      const { NOTIFY_KEY: _own, ...env } = process.env;
+      const run = Bun.spawn([process.env.NODE_BIN ?? "node", script, join(copied, "apps/web", NOTIFY_ENTRY), client, JSON.stringify(ids), JSON.stringify(keys), String(LIMITED_AGAIN_MS)], { cwd: copied, env: { ...env, NOTIFY_KEY: server.secret.slice(2) }, stdout: "pipe", stderr: "pipe" });
+      const [out, err] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text(), run.exited]);
+      expect(err).toBe("");
+      const lines = out.trim().split("\n");
+      expect(JSON.parse(lines.find((line) => line.startsWith("RESULT "))!.slice(7))).toEqual({
+        withContext: { first: 200, atAnswer: [1, true, 1], posted: ["tok-1", "tok-1"] },
+        without: { second: 200, handed: 1, posted: ["tok-2", "tok-2"] },
+      });
+      expect(lines.filter((line) => line.startsWith("notify:"))).toEqual([
+        "notify: told at 0 of 1",
+        "notify: told at 1 of 1 on a second try",
+        "notify: no waitUntil, a second try lasts only as long as the function runs",
+        "notify: told at 0 of 1",
+        "notify: told at 1 of 1 on a second try",
+      ]);
+    } finally {
+      await relay.stop();
+    }
   }, 120_000);
 });
 

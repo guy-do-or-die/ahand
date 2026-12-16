@@ -6,7 +6,7 @@ import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
 import { configOf } from "../src/config.ts";
 import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
-import { API, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
+import { AGAIN_SLACK_MS, API, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
 import { WORDS } from "../src/words.ts";
 import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
@@ -44,9 +44,16 @@ describe("farcaster", () => {
     const down = (async () => {
       throw new TypeError("fetch failed");
     }) as unknown as typeof fetch;
-    expect((await sendNote({ url: CLIENT, tokens: ["a"] }, note, down)).failed).toBe("TypeError");
+    // No answer, none in time or a failing one may pass in a moment; a refusal or a reason of the client's own is not tried so.
+    expect(await sendNote({ url: CLIENT, tokens: ["a"] }, note, down)).toEqual({ successful: [], invalid: [], rateLimited: [], failed: "TypeError", again: true });
+    const slow = (async () => {
+      throw new DOMException("timed out", "TimeoutError");
+    }) as unknown as typeof fetch;
+    expect(await sendNote({ url: CLIENT, tokens: ["a"] }, note, slow)).toMatchObject({ failed: "TimeoutError", again: true });
     const junk = (async () => new Response("<html>", { status: 500 })) as unknown as typeof fetch;
-    expect((await sendNote({ url: CLIENT, tokens: ["a"] }, note, junk)).failed).toBe("answer 500");
+    expect(await sendNote({ url: CLIENT, tokens: ["a"] }, note, junk)).toMatchObject({ failed: "answer 500", again: true });
+    const refused = (async () => new Response("{}", { status: 400 })) as unknown as typeof fetch;
+    expect((await sendNote({ url: CLIENT, tokens: ["a"] }, note, refused)).again).toBeUndefined();
   });
 
   it("follows no redirect: the post goes to the client's host or nowhere", async () => {
@@ -397,6 +404,76 @@ describe("the server", () => {
     on.room(true);
     await host.run();
     expect(client.posted.length).toBe(6);
+  });
+
+  it("makes no second try that comes later than it should, as from a function the host held still during the pause", async () => {
+    let clock = NOW;
+    const on = runningWith({ now: () => clock });
+    const { client, lines, host } = on;
+    const [late, due] = [newChatKey(), newChatKey()];
+    await ask(late);
+    await ask(due, { to: [place("tok-d")] });
+    expect(await say(on, "sent", { id: (await send(late.pub)).id, to: late.pub, kind: "give" })).toEqual([200, 1]);
+    on.room(true);
+    clock += (LIMITED_AGAIN_MS + AGAIN_SLACK_MS) / 1000 + 1;
+    await host.run();
+    expect(client.posted.length).toBe(1);
+    expect(lines.at(-1)).toBe("notify: a second try came too late, not made");
+    // On time, a few seconds after the half minute, it is made.
+    on.room(false);
+    expect(await say(on, "sent", { id: (await send(due.pub)).id, to: due.pub, kind: "give" })).toEqual([200, 1]);
+    on.room(true);
+    clock += LIMITED_AGAIN_MS / 1000 + 3;
+    await host.run();
+    expect(client.posted.map((p) => p.body.tokens)).toEqual([["tok"], ["tok-d"], ["tok-d"]]);
+  });
+
+  it("makes no second try of a thanks that grew too old to be told during the pause", async () => {
+    let clock = NOW;
+    const on = runningWith({ now: () => clock });
+    const { client, lines, thanks, host } = on;
+    const chat = newChatKey();
+    const signer = "0x1111111111111111111111111111111111111111" as Address;
+    const dataHash = `0x${"cd".repeat(32)}` as Hex;
+    await ask(chat, { role: "giver", to: [place("tok-g")], thanks: { chainId: 84532, core: CORE, handId: "12", signer, dataHash } });
+    thanks.thanks.push({ chainId: 84532, core: CORE, handId: 12n, signer, dataHash });
+    // Just young enough when it is said.
+    thanks.at = NOW - THANKS_SECONDS;
+    expect(await say(on, "thanked", { tx: `0x${"ef".repeat(32)}`, to: chat.pub })).toEqual([200, 1]);
+    on.room(true);
+    clock += LIMITED_AGAIN_MS / 1000;
+    await host.run();
+    expect(client.posted.length).toBe(1);
+    expect(lines).toEqual(["notify: told at 0 of 1"]);
+  });
+
+  it("tries once more a post the client did not answer or answered with a failure of its own (5xx), once each, and not one it refused", async () => {
+    const taken = fakeClient();
+    /** What the client does with each post in turn: no answer, a status, or, when nothing is left, takes it. */
+    const outcomes: ("none" | number)[] = [];
+    let posts = 0;
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      posts++;
+      const next = outcomes.shift();
+      if (next === "none") throw new TypeError("fetch failed");
+      return next === undefined ? taken.fetch(input, init) : new Response("", { status: next });
+    }) as typeof fetch;
+    const on = runningWith({ fetch: fetchFn });
+    const { lines, host } = on;
+    const [silent, failing, refusing] = [newChatKey(), newChatKey(), newChatKey()];
+    for (const key of [silent, failing, refusing]) await ask(key);
+    const bodies = [await send(silent.pub), await send(failing.pub), await send(refusing.pub)].map((wrap, n) => ({ id: wrap.id, to: [silent, failing, refusing][n]!.pub, kind: "give" }));
+    for (const [n, outcome] of (["none", 503, 400] as const).entries()) {
+      outcomes.push(outcome);
+      expect((await on.handle(post("sent", bodies[n]))).status).toBe(200);
+    }
+    // Said again meanwhile, and again no answer: still one try.
+    outcomes.push("none");
+    await on.handle(post("sent", bodies[0]));
+    expect([posts, host.waits.length]).toEqual([4, 2]);
+    await host.run();
+    expect([posts, taken.posted.length]).toEqual([6, 2]);
+    expect(lines.filter((line) => line.includes("second try"))).toEqual(Array(2).fill("notify: told at 1 of 1 on a second try"));
   });
 
   it("with two dead relays beside a live one a call ends when their time is up; with none alive it is said again", async () => {
