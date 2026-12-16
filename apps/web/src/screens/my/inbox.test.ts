@@ -23,11 +23,17 @@ const realNow = Date.now;
 const NOV_1 = Date.UTC(2026, 10, 1, 12, 0);
 const NOV_5 = Date.UTC(2026, 10, 5, 9, 30);
 let tab = 0;
+const { startOver } = await import("../../listening");
+/** A new tab's inbox: its own module, listening through a transport of its own. */
+function newTab(): Promise<typeof import("./inbox")> {
+  startOver();
+  return import(`./inbox.ts?inbox-tab=${++tab}`);
+}
 
 async function session(secret: `0x${string}`, now: number, n: number, read = getHand): Promise<InboxRecord[]> {
   Date.now = () => now;
   try {
-    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const inbox = await newTab();
     inbox.listenOn(key, secret, read);
     await until(async () => (await db.forHand("inbox", key)).length >= n, 5_000, `${n} inbox records`);
     await Bun.sleep(150); // anything the relay sends again, and its write
@@ -142,7 +148,7 @@ describe("my: the conversation under an answer is the device's", () => {
   }
   async function listening(secret: `0x${string}`, now: number): Promise<typeof import("./inbox")> {
     Date.now = () => now;
-    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const inbox = await newTab();
     inbox.listenOn(key, secret, getHand);
     return inbox;
   }
@@ -229,6 +235,35 @@ describe("my: the conversation under an answer is the device's", () => {
     }
   });
 
+  test("every Hand of the tab and a Give's chat key are read over one connection to the relay", async () => {
+    db.configureDb({ name: `inbox-one-connection-${process.pid}` });
+    const counted = startRelay({ port: 0, log: () => undefined }) as ReturnType<typeof startRelay> & { counts(): { clients: number; subscriptions: number } };
+    const relays = (await import("../../config")).config as unknown as { relays: string[] };
+    const before = relays.relays;
+    relays.relays = [counted.url];
+    try {
+      const inbox = await newTab();
+      const hands = [7n, 8n, 9n].map((id) => ({ key: db.handKey(CHAIN, CORE, id), box: newInbox() }));
+      for (const { key: hand, box } of hands) inbox.listenOn(hand, box.secret, getHand);
+      const { listenFor } = await import("../give/deliver");
+      const chat = newChatKey();
+      const stopChat = listenFor(chat.secret, hands[0]!.box.pub, HAND);
+      await until(() => hands.every(({ key: hand }) => inbox.readOf(hand)?.read === 1), 5_000, "every Hand read");
+      expect(counted.counts().clients).toBe(1);
+
+      // The giver's side hears the raiser's reply on that same connection.
+      const heardBefore = (await db.all("heard")).length;
+      await nostrTransport([counted.url]).send(chat.pub, { v: 1, kind: "note", hand: HAND, text: "a reply" }, hands[0]!.box.secret);
+      await until(async () => (await db.all("heard")).length > heardBefore, 5_000, "the reply heard");
+      stopChat();
+      inbox.stopListening();
+      await until(() => counted.counts().clients === 0, 3_000, "the connection closed once no one listens");
+    } finally {
+      relays.relays = before;
+      await counted.stop();
+    }
+  });
+
   test("when the account leaves, the tab stops listening: a note sent afterwards is not stored until someone is back in", async () => {
     db.configureDb({ name: `inbox-leave-${process.pid}` });
     const who = await import("../../wallet/who");
@@ -259,7 +294,7 @@ describe("my: the conversation under an answer is the device's", () => {
     const giver = await answered(box, "I know a quiet flat");
     await session(box.secret, NOV_1, 1);
 
-    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const inbox = await newTab();
     await inbox.reply(HAND, box.secret, giver.pub, "Thank you. Is it free in June?");
     const store = db.outboxStore<OutboxEntry>();
     const entries = (await Promise.all((await store.keys()).map((k) => store.get(k)))).filter((entry) => entry?.to === giver.pub);
@@ -293,7 +328,7 @@ describe("my: what lets the raiser's bell ring again", () => {
       return wrap.id;
     };
     try {
-      const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      const inbox = await newTab();
       inbox.listenOn(key, box.secret, getHand);
       await write(stranger, { kind: "give", giveLink: "junk" });
       await write(liar, { kind: "give", giveLink: Abroken });
@@ -311,7 +346,7 @@ describe("my: what lets the raiser's bell ring again", () => {
       const note = await write(giver, { kind: "note", text: "The owner answers after six." });
       await until(() => watched.mock.calls.length === 2, 5_000, "the read note");
       // A later session hears all of it again, and reads nothing new.
-      const later = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      const later = await newTab();
       later.listenOn(key, box.secret, getHand);
       await Bun.sleep(400);
       later.stopListening();
@@ -334,11 +369,11 @@ describe("my: what lets the raiser's bell ring again", () => {
     const notify = await import("../../notify");
     const watched = spyOn(notify, "watchKey").mockImplementation(async () => void kept.push((await db.get("inbox", record.id))?.accepted === true));
     try {
-      const locked = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      const locked = await newTab();
       expect(await locked.accept(record)).toBe(false);
       // That page closed with its keys never confirmed: the next one finds the answer still to be read.
       expect((await db.get("inbox", record.id))!.accepted).toBeUndefined();
-      const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+      const inbox = await newTab();
       expect(await inbox.accept(record)).toBe(false);
       inbox.listenOn(key, box.secret, getHand);
       await until(async () => (await db.get("inbox", record.id))!.accepted === true, 5_000, "the answer read");
@@ -385,7 +420,7 @@ describe("my: inbox intake drops spam and bounds provisional records", () => {
 
   test("drops LinkError, UntrustedCore, and wrong-Hand envelopes without writing to IndexedDB", async () => {
     db.configureDb({ name: `inbox-drop-spam-${process.pid}` });
-    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const inbox = await newTab();
 
     expect(await inbox.intake(key, envelope("not-a-valid-link"), came("m-bad"), getHand)).toBeUndefined();
     expect(
@@ -401,7 +436,7 @@ describe("my: inbox intake drops spam and bounds provisional records", () => {
 
   test("stores transient offline provisional records up to MAX_PROVISIONAL_PER_HAND", async () => {
     db.configureDb({ name: `inbox-provisional-cap-${process.pid}` });
-    const inbox = (await import(`./inbox.ts?inbox-tab=${++tab}`)) as typeof import("./inbox");
+    const inbox = await newTab();
 
     for (let i = 0; i < inbox.MAX_PROVISIONAL_PER_HAND; i++) {
       const kept = await inbox.intake(key, envelope(A), came(`msg-${i}`), offlineGetHand);

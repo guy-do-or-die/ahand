@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { trusts } from "../../chain";
 import { config } from "../../config";
+import { listeningWire } from "../../listening";
 import { tally } from "../../count";
 import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
@@ -261,8 +262,9 @@ function threadOf(chatKey: Hex): string {
 const hearing = new Map<string, { readers: number; stop: () => void }>();
 
 /**
- * Listens on a Give's chat key while anything on screen reads its conversation: one subscription
- * per conversation, however many places show it. No `since`: the key was made for this Give, so
+ * Listens on a Give's chat key while anything on screen reads its conversation: once per
+ * conversation, however many places show it, over the tab's one connection to each relay that the
+ * Hands' inboxes are read through too (listening.ts). No `since`: the key was made for this Give, so
  * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
  * an raiser whose clock runs behind.
  */
@@ -270,7 +272,7 @@ export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
   const thread = threadOf(chatKey);
   let entry = hearing.get(thread);
   if (!entry) {
-    const stop = transportOf().listen(chatKey, (envelope, from, meta) => {
+    const stop = listeningWire().listen(chatKey, (envelope, from, meta) => {
       // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
       if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
       void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.signedReply ? { signedReply: envelope.signedReply } : {}) }, true).then((first) => {

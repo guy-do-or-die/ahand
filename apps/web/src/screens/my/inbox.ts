@@ -1,18 +1,17 @@
-import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Meta, type SignedReply } from "@ahand/deliver";
+import { publicKeyOf, type Envelope, type HandRef, type Meta, type SignedReply } from "@ahand/deliver";
 import { fromText, getHandFor, giveHash, LinkError, openAddress, openLink, UntrustedCore, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { CLIENTS } from "../../chain";
 import { config } from "../../config";
+import { listeningWire, onReadChange, readMarks } from "../../listening";
 import { watchKey } from "../../notify";
-import { onWake } from "../../shell/wake";
 import { onWhoChange } from "../../wallet/who";
 import { deviceClock, forHand, get, markAccepted, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
 import { sendToInbox } from "../give/deliver";
 import { hear, keepHeard } from "../give/heard";
 import { OPTIONS } from "./place";
-import { readBook, type ReadBook } from "./reads";
 
 /**
  * The raiser's side of delivery: this tab listens on each unlocked Hand's
@@ -32,13 +31,12 @@ import { readBook, type ReadBook } from "./reads";
  * then moved to its giveHash with its first-seen time. When two records turn out to be one Give,
  * the earliest first-seen time stands; nothing ever writes a later one over it.
  *
- * One subscription per Hand for the life of the tab: the session that unlocked it. Whether each
- * relay has answered that subscription in full is kept too (reads.ts), because only then may the
- * screen say that nothing has arrived.
+ * Each Hand is listened on for the life of the tab: the session that unlocked it. Every Hand, and
+ * every Give's chat key, is read over the tab's one connection to each relay (listening.ts).
+ * Whether each relay has answered the read of a Hand's inbox in full is kept too (reads.ts),
+ * because only then may the screen say that nothing has arrived.
  */
 
-let transport: GiveTransport | undefined;
-let reads: ReadBook | undefined;
 /** `handKey` → the inbox key listened on, how to stop, and what to do once a genuine message is read there. */
 const listening = new Map<string, { inbox: Hex; stop: () => void; read: (wrap: string) => void }>();
 /** `handKey` → answers that arrived and are not in the store yet. */
@@ -57,16 +55,7 @@ function emit(): void {
 /** The relays this build names, each once; with none, no answer can arrive here by itself. */
 export const RELAYS = [...new Set(config.relays)];
 
-function carrier(): GiveTransport {
-  reads ??= readBook(globalThis.WebSocket, emit);
-  if (!transport) {
-    const made = nostrTransport(RELAYS, { WebSocket: reads.Socket });
-    transport = made;
-    // The network may have changed under the page: ask each connection for a sign of life.
-    onWake(() => made.check());
-  }
-  return transport;
-}
+onReadChange(emit);
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -272,11 +261,11 @@ export async function intake(hand: string, envelope: Envelope, { id: messageId, 
 export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
   if (listening.has(hand) || RELAYS.length === 0) return;
   const inbox = publicKeyOf(secret);
-  const wire = carrier();
+  const wire = listeningWire();
   const ref = handRefOf(hand);
   // What comes next may ring again (notify.ts).
   const read = (wrap: string) => void watchKey("raiser", secret, { read: wrap });
-  reads!.expect(inbox); // before the first socket opens, so its answer is counted
+  readMarks().expect(inbox); // before the first socket opens, so its answer is counted
   const stop = wire.listen(
     secret,
     (envelope: Envelope, from: Hex, meta) => {
@@ -319,7 +308,7 @@ export function stopListening(): void {
   if (listening.size === 0) return;
   for (const { inbox, stop } of listening.values()) {
     stop();
-    reads?.forget(inbox);
+    readMarks().forget(inbox);
   }
   listening.clear();
   unread.clear();
@@ -396,7 +385,7 @@ async function keepThreads(hand: string): Promise<void> {
  * until this tab listens on it.
  */
 export function readOf(hand: string): { read: number; failed: number; storing: boolean } | undefined {
-  const marks = reads?.marksOf(listening.get(hand)?.inbox ?? "");
+  const marks = readMarks().marksOf(listening.get(hand)?.inbox ?? "");
   return marks && { ...marks, storing: (storing.get(hand) ?? 0) > 0 };
 }
 
