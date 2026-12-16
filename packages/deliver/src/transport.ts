@@ -325,6 +325,8 @@ interface Sub {
   closedFor?: string;
   /** Runs while the subscription is closed and waits on authentication. */
   authWait?: ReturnType<typeof setTimeout>;
+  /** The relay asked for authentication for this subscription once already. */
+  authAsked?: boolean;
 }
 
 interface Limits {
@@ -580,7 +582,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         authing.delete(id);
         if (msg[2] !== true) return fail(`auth-required: the relay refused authentication${typeof msg[3] === "string" && msg[3] ? `: ${msg[3]}` : ""}`);
         authed.add(key);
-        for (const waiting of subs.values()) {
+        for (const waiting of [...subs.values()]) {
           if (waiting.closedFor === undefined || ![...waiting.readers].every((r) => authed.has(r.me))) continue;
           waiting.closedFor = undefined;
           clearTimeout(waiting.authWait);
@@ -588,8 +590,11 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         }
       } else if (type === "CLOSED" && sub) {
         const reason = typeof msg[2] === "string" && msg[2] ? msg[2] : "closed: the relay closed the subscription";
-        if (reasonPrefix(reason) === "auth-required" && [...sub.readers].some((r) => !tried.has(r.me))) {
-          // Once per key and connection: answer the challenge (now, or when it comes) and ask again.
+        const unproven = [...sub.readers].some((r) => !authed.has(r.me));
+        if (reasonPrefix(reason) === "auth-required" && !sub.authAsked && unproven) {
+          // Once per subscription, and once per key and connection: answer the challenge (now, or
+          // when it comes) with each key not yet sent, and ask again once the relay took them all.
+          sub.authAsked = true;
           sub.closedFor = reason;
           sub.authWait = setTimeout(() => {
             if (!dead && sub.closedFor !== undefined) authStuck(sub);

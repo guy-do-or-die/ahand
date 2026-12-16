@@ -253,4 +253,33 @@ describe("NIP-42 on a shared connection", () => {
       await relay.stop();
     }
   });
+
+  test("a relay that takes every key's AUTH and still refuses: failed with its reason, the connection closed and tried again", async () => {
+    const keys = [newChatKey(), newChatKey()];
+    const auths: number[] = [];
+    const relay = fixtureRelay({
+      onOpen(ws) {
+        ws.send(["AUTH", "challenge-xyz"]);
+      },
+      onMessage(ws: FixtureSocket, m) {
+        if (m[0] === "REQ") ws.send(["CLOSED", subIdOf(m), "auth-required: still no"]);
+        else if (m[0] === "AUTH") {
+          auths.push(relay.connections.length);
+          ws.send(["OK", (m[1] as NostrEvent).id, true, ""]);
+        }
+      },
+    });
+    try {
+      const reads: RelayRead[] = [];
+      const t = nostrTransport([relay.url], { maxBackoffMs: 500 });
+      const stops = keys.map((k) => t.listen(k.secret, () => undefined, undefined, { onRelay: (r) => reads.push(r) }));
+      await until(() => relay.connections.length >= 2, 3000, "a second connection");
+      expect(reads.slice(0, 2)).toEqual(keys.map(() => ({ url: relay.url, state: "failed", reason: "auth-required: still no" })));
+      // One AUTH per key on the first connection, not one per refusal.
+      expect(auths.filter((conn) => conn === 1)).toHaveLength(2);
+      stops.forEach((stop) => stop());
+    } finally {
+      await relay.stop();
+    }
+  });
 });
