@@ -53,10 +53,10 @@ export function browserFallback(): CreateConnectorFn {
 export const FARCASTER_ID = "farcaster";
 
 /**
- * How long the client has to answer what it tells without asking the person (`CLIENT_READS`) before
- * the request counts as failed. A phone app was seen to leave such a request unanswered as it opened
- * again: with no limit, the page would wait on it for good, and wagmi with it (a connect or a
- * reconnect still running holds every later one).
+ * How long the client has to answer what it tells without asking the person (`CLIENT_READS`) while
+ * the app asks whether it gives an account, or reconnects with one, before the request counts as
+ * failed. A phone app opening again may leave such a request unanswered: with no limit, the page
+ * would wait on it for good, and wagmi with it (a reconnect still running holds every later one).
  */
 export const CLIENT_READ_MS = 5_000;
 /** The requests the client answers without a window of its own: the account it gives, and its network. */
@@ -66,10 +66,13 @@ const CLIENT_READS = new Set(["eth_accounts", "eth_chainId"]);
  * The client's provider, with a log out kept to this app: wagmi's disconnect asks a wallet to take
  * its permission back (`wallet_revokePermissions`), and the client's web frame hands that on to the
  * browser's extension, where the permission is farcaster.xyz's own and not aHand's. What the client
- * tells without asking fails after `CLIENT_READ_MS` of silence. Every other request passes as it is,
- * with no limit: it may be answered in the client's own window, as late as the person likes.
+ * tells without asking fails after `CLIENT_READ_MS` of silence, but only while `joining` runs (the
+ * connector's check for an account and its reconnect). Every other request passes as it is, with no
+ * limit: the request for an account may be answered in the client's own window, as late as the
+ * person likes, and a send or a signature reads the network as any wallet's, however slow it is.
  */
-function keptPermission(provider: EIP1193Provider): EIP1193Provider {
+function keptPermission(provider: EIP1193Provider): EIP1193Provider & { joining: <T>(run: () => Promise<T>) => Promise<T> } {
+  let joins = 0;
   const read = (args: { method: string }) =>
     new Promise<unknown>((resolve, reject) => {
       const silent = setTimeout(() => reject(Object.assign(new Error(`the client did not answer ${args.method}`), { code: 4900 })), CLIENT_READ_MS);
@@ -77,9 +80,17 @@ function keptPermission(provider: EIP1193Provider): EIP1193Provider {
     });
   return {
     request: (async (args: { method: string }) =>
-      args.method === "wallet_revokePermissions" ? null : CLIENT_READS.has(args.method) ? read(args) : provider.request(args as never)) as EIP1193Provider["request"],
+      args.method === "wallet_revokePermissions" ? null : joins > 0 && CLIENT_READS.has(args.method) ? read(args) : provider.request(args as never)) as EIP1193Provider["request"],
     on: ((event: string, listener: never) => provider.on(event as never, listener)) as EIP1193Provider["on"],
     removeListener: ((event: string, listener: never) => provider.removeListener(event as never, listener)) as EIP1193Provider["removeListener"],
+    joining: async (run) => {
+      joins++;
+      try {
+        return await run();
+      } finally {
+        joins--;
+      }
+    },
   };
 }
 
@@ -98,9 +109,13 @@ export function farcasterConnector(provider: EIP1193Provider): CreateConnectorFn
       ...account,
       async connect(parameters) {
         const stands = wayStands("client");
-        const found = await account.connect.call(this, parameters);
+        const join = () => account.connect.call(this, parameters);
+        const found = await (parameters?.isReconnecting ? kept.joining(join) : join());
         if (!stands()) throw new UserRejectedRequestError(new Error("another way in was chosen, or the person logged out"));
         return found as never;
+      },
+      isAuthorized() {
+        return kept.joining(() => account.isAuthorized.call(this));
       },
       async onConnect(info) {
         if (clientMayEnter()) await account.onConnect?.call(this, info);

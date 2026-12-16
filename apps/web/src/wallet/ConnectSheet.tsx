@@ -473,7 +473,8 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
   const clients = found.length > 0 && found.every((o) => o.id === FARCASTER_ID);
 
   // In a phone app the client's request that has gone unanswered for a while is said to be (`silent`):
-  // the sheet comes with one (`asked`), and a press while it is open asks no second time.
+  // the sheet comes with one (`asked`), and a press while it is open asks no second time. The while
+  // is counted from the press that sent the request, whatever presses follow, until it is answered.
   const phone = inMiniApp() && !inWebClient();
   const [silent, setSilent] = useState(asked !== undefined && phone);
   const quiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -490,7 +491,7 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
     if (client && !given && !still) {
       setSilent(false);
       clearTimeout(quiet.current);
-      quiet.current = setTimeout(() => last.current === answer && setSilent(true), MINIAPP_CONNECT_MS);
+      quiet.current = setTimeout(() => miniAppAsking() && setSilent(true), MINIAPP_CONNECT_MS);
     }
     const outcome = await answer;
     // Asked again meanwhile: only the last request can say it failed. Once in, the sheet has ended.

@@ -470,6 +470,24 @@ describe("the screen", () => {
     await page.done();
   });
 
+  test("after a refusal the client asked again since the page opened still lets them in once it gives the account, with no window and no refusal left", async () => {
+    let given: string[] = [];
+    let asked = 0;
+    clientGives(() => given, () => (asked++, no()));
+    // As the page opens: no account then, so the client is asked again, more and more rarely.
+    expect(await act(() => state.watchMiniApp(0))).toBeUndefined();
+    const page = await pressed();
+    await page.refused();
+    expect(page.says()).toContain("No account came from Farcaster.");
+    expect(state.miniAppRefused()).toBe(true);
+    given = [ACCOUNT];
+    for (let waited = 0; !who.whoNow() && waited < 10_000; waited += 100) await page.does(() => undefined, 100);
+    expect(who.whoNow()).toBe(ACCOUNT);
+    expect([asked, state.miniAppRefused(), mark()]).toEqual([1, false, null]);
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    await page.done();
+  }, 20_000);
+
   test("a code from the email lets them in, as the account Privy keeps for it", async () => {
     const page = await afterNo();
     await page.email("name@example.com");

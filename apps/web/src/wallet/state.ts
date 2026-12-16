@@ -276,8 +276,9 @@ function askAccount(config: Config, connector: Connector): Promise<unknown> {
  *
  * In a phone app the request is sent once: pressed again while it is open, the client is asked
  * only whether it gives an account by now. Meanwhile it is asked so, more and more rarely
- * (`keepAsking`), since a phone app was seen to leave the request unanswered while it gave the
- * account without asking a moment later. Whichever lets the person in ends this.
+ * (`keepAsking`), in case a phone app leaves the request unanswered while it gives the account
+ * without asking. Whichever lets the person in ends this, and only the call that sent the request
+ * counts the login and settles what follows it: a press that shared it is told the same outcome.
  */
 export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutcome> {
   chooseWay("client");
@@ -290,15 +291,17 @@ export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutc
     return now.status === "connected" ? now.address : undefined;
   };
   let failure: unknown;
+  let shared = false;
   const before = inNow();
   if (!before && inWebClient()) failure = await askAccount(config, connector);
   else if (!before) {
-    const again = openAsk !== undefined;
+    shared = openAsk !== undefined;
     const asking = openAsk ?? askAccount(config, connector);
     let settled = false;
     void asking.then(() => (settled = true));
     const came = cameIn(config);
-    void keepAsking(stands, () => !settled, again);
+    keepAsking(stands, () => !settled);
+    if (shared) void rejoinMiniApp(0, stands);
     failure = await Promise.race([asking, came.promise.then(() => undefined)]);
     came.stop();
   }
@@ -314,6 +317,7 @@ export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutc
     if (refused && stands()) clientRefused = true;
     return { ok: false, reason: refused ? "refused" : "failed" };
   }
+  if (shared) return { ok: true, address };
   if (!before) tally("logged-in", "farcaster");
   if (getConnection(config).connector?.id === FARCASTER_ID) {
     enteredByClient();
@@ -344,7 +348,7 @@ const GIVEN_AGAIN_MS = 500;
 const GIVEN_AFTER_NO_MS = 2_000;
 /** The longest wait between two asks of `keepAsking`, which starts at `GIVEN_AGAIN_MS` and doubles. */
 const ASKED_AT_MOST_EVERY_MS = 8_000;
-/** How long `keepAsking` goes on. */
+/** How long `keepAsking` goes on after the last call that started or joined it, by a timer of its own. */
 const KEEP_ASKING_MS = 120_000;
 
 /**
@@ -353,9 +357,11 @@ const KEEP_ASKING_MS = 120_000;
  * client's. Farcaster's web client answers a request for an account in a browser it has not seen
  * with its own "continue in the app" code; that waits for "Log in" or an action (`connectMiniApp`).
  * It also says "no accounts" until it has connected the wallet the person chose there before, so
- * it is asked again for `waitMs`. Nobody is let in where the person's last way in was another, or out (last-way.ts).
+ * it is asked again for `waitMs`. Nobody is let in where the person's last way in was another, or out (last-way.ts),
+ * nor once `stands` says no: it is asked again right before the reconnect, since the person may
+ * have logged out while the client was being asked.
  */
-export async function rejoinMiniApp(waitMs = 0): Promise<Address | undefined> {
+export async function rejoinMiniApp(waitMs = 0, stands: () => boolean = () => true): Promise<Address | undefined> {
   if (!clientMayEnter()) return undefined;
   const config = await start();
   const connector = await farcasterOf(config);
@@ -367,7 +373,7 @@ export async function rejoinMiniApp(waitMs = 0): Promise<Address | undefined> {
   let more = Math.ceil(waitMs / GIVEN_AGAIN_MS);
   const gives = await new Promise<boolean>((resolve) => {
     const ask = async () => {
-      if (inNow() || !clientMayEnter()) return resolve(false);
+      if (inNow() || !clientMayEnter() || !stands()) return resolve(false);
       const again = more-- > 0;
       if (again) setTimeout(() => void ask(), GIVEN_AGAIN_MS);
       const given = await connector.isAuthorized();
@@ -375,7 +381,7 @@ export async function rejoinMiniApp(waitMs = 0): Promise<Address | undefined> {
     };
     void ask();
   });
-  if (inNow() || !gives) return inNow();
+  if (inNow() || !gives || !clientMayEnter() || !stands()) return inNow();
   const found = await Promise.race([
     reconnect(config, { connectors: [connector] }).catch(() => []),
     new Promise<[]>((resolve) => setTimeout(() => resolve([]), MINIAPP_CONNECT_MS)),
@@ -387,39 +393,70 @@ export async function rejoinMiniApp(waitMs = 0): Promise<Address | undefined> {
 
 /**
  * Inside a Farcaster client, as the page opens: `rejoinMiniApp` for `firstMs`, and after that the
- * client is asked again, more and more rarely, for two minutes, and once more each time the app is
- * shown again (`keepAsking`). A phone app opened afresh was seen to give no account at first: the
- * person then comes in whenever it does, with no press. Nobody comes in this way once the person
- * chose another way in, or logged out.
+ * client is asked again, more and more rarely (`keepAsking`), and once more each time the app is
+ * shown again, in case a phone app opened afresh gives no account at first: the person then comes
+ * in whenever it does, with no press. Nobody comes in this way once the person chose another way
+ * in, or logged out.
  */
 export async function watchMiniApp(firstMs: number): Promise<Address | undefined> {
   const stands = wayStands("client");
-  const found = await rejoinMiniApp(firstMs);
+  const found = await rejoinMiniApp(firstMs, stands);
   if (!found) {
-    void keepAsking(stands, () => true);
+    keepAsking(stands);
     whenShown(stands);
   }
   return found;
 }
 
+/** What keeps the one `keepAsking` loop of this page going: each caller's own reason, and the way it began for. */
+const askedFor = new Set<{ going: () => boolean; stands: () => boolean }>();
+let askLoop = false;
+let askGap = GIVEN_AGAIN_MS;
+let askOver = false;
+let askTimer: ReturnType<typeof setTimeout> | undefined;
+/** Ends the loop's wait under way, if any. */
+let askWake: (() => void) | undefined;
+
 /**
- * Asks the client whether it gives an account by now while `going` says so, with a wait that
- * starts at `GIVEN_AGAIN_MS` and doubles up to `ASKED_AT_MOST_EVERY_MS`, for `KEEP_ASKING_MS` at
- * most; `now` asks once at once. It stops once someone is in, or the way it began for no longer stands.
+ * Asks the client whether it gives an account by now while `going` and `stands` both hold, with a
+ * wait that starts at `GIVEN_AGAIN_MS` and doubles up to `ASKED_AT_MOST_EVERY_MS`, for
+ * `KEEP_ASKING_MS` (a timer's, so the device's clock is not read). One loop runs on a page: a call
+ * while it runs joins it, starts the waits from the shortest again and gives it its full time
+ * anew. It stops once someone is in, once no caller's reason holds, or once its time is over.
  */
-async function keepAsking(stands: () => boolean, going: () => boolean, now = false): Promise<void> {
-  const config = await start();
-  const goes = () => going() && stands() && getConnection(config).status !== "connected";
-  let gap = GIVEN_AGAIN_MS;
-  if (now && goes()) await rejoinMiniApp();
-  // Counted in the waits alone (the device's clock is not read here): the asks add a little to it.
-  for (let waited = 0; waited < KEEP_ASKING_MS; ) {
-    await new Promise((resolve) => setTimeout(resolve, gap));
-    waited += gap;
-    if (!goes()) return;
-    await rejoinMiniApp();
-    gap = Math.min(gap * 2, ASKED_AT_MOST_EVERY_MS);
+function keepAsking(stands: () => boolean, going: () => boolean = () => true): void {
+  askedFor.add({ going, stands });
+  askGap = GIVEN_AGAIN_MS;
+  askOver = false;
+  clearTimeout(askTimer);
+  askTimer = setTimeout(() => (askOver = true), KEEP_ASKING_MS);
+  if (askLoop) {
+    const wake = askWake;
+    if (wake) setTimeout(wake, GIVEN_AGAIN_MS);
+    return;
   }
+  askLoop = true;
+  void (async () => {
+    const config = await start();
+    for (;;) {
+      await new Promise<void>((resolve) => {
+        askWake = resolve;
+        setTimeout(resolve, askGap);
+      });
+      askWake = undefined;
+      for (const one of askedFor) if (!one.going() || !one.stands()) askedFor.delete(one);
+      // Ended in the same step as it is checked, so a call that comes just after starts a loop of its own.
+      if (askOver || askedFor.size === 0 || getConnection(config).status === "connected") {
+        askLoop = false;
+        askedFor.clear();
+        clearTimeout(askTimer);
+        return;
+      }
+      const ways = [...askedFor].map((one) => one.stands);
+      askGap = Math.min(askGap * 2, ASKED_AT_MOST_EVERY_MS);
+      await rejoinMiniApp(0, () => ways.some((way) => way()));
+    }
+  })();
 }
 
 /** Asks the client once more whenever the app is shown again, until someone is in or the way no longer stands. */
@@ -429,7 +466,7 @@ function whenShown(stands: () => boolean): void {
     if (document.visibilityState !== "visible") return;
     const config = await start();
     if (!stands() || getConnection(config).status === "connected") return document.removeEventListener("visibilitychange", shown);
-    await rejoinMiniApp();
+    await rejoinMiniApp(0, stands);
   };
   document.addEventListener("visibilitychange", shown);
 }

@@ -221,6 +221,36 @@ describe("a phone app that is slow to give its account, or leaves a request unan
     await page.done();
   });
 
+  test("two presses while the client says nothing: the sheet says it has not answered once the first is long unanswered, whatever the second did", async () => {
+    let asked = 0;
+    const choosing = open();
+    const page = await pressed("en", (method) => (method === "eth_requestAccounts" ? (asked++ ? choosing.ask() : Promise.reject({ code: 4001 })) : method === "eth_accounts" ? [] : method === "eth_chainId" ? "0x14a34" : null));
+    expect(page.says()).toContain("You said no. You're not logged in.");
+    const row = () => document.querySelector<HTMLButtonElement>('button[data-value="farcaster"]')!;
+    await page.does(() => row().click());
+    await page.does(() => row().click());
+    expect(asked).toBe(2);
+    expect(page.says()).toContain("Waiting for your answer in Farcaster…");
+    await page.outlast();
+    expect(page.says()).toContain(SILENT);
+    await page.does(() => choosing.give([ACCOUNT]));
+    expect(page.told).toEqual([ACCOUNT, "closed"]);
+    await act(() => state.disconnectWallet());
+    await page.done();
+  });
+
+  test("once in, a send and a move to the network wait for the client's network as long as it takes: only letting in has a time limit", async () => {
+    behave({ wallet: (method) => (method === "eth_accounts" ? [ACCOUNT] : method === "eth_chainId" ? "0x14a34" : null) });
+    expect(await act(() => state.rejoinMiniApp())).toBe(ACCOUNT);
+    const sent = `0x${"ab".repeat(32)}` as const;
+    // Slower than the limit on what the client tells as it lets someone in (made short here).
+    behave({ wallet: (method) => (method === "eth_accounts" ? [ACCOUNT] : method === "eth_chainId" ? wait(200).then(() => "0x14a34") : method === "eth_sendTransaction" ? sent : null) });
+    const wallet = (await state.connectedWallet())!;
+    expect(await act(() => wallet.sendTransaction({ to: ACCOUNT, value: 0n }))).toBe(sent);
+    expect(await act(() => state.switchToAppChain())).toBe(true);
+    await act(() => state.disconnectWallet());
+  });
+
   test("a read the client never answers fails after a while: the person is let in by the next one, and nothing is left stuck", async () => {
     const lost = { eth_accounts: 1, eth_chainId: 1 } as Record<string, number>;
     behave({ wallet: (method) => (lost[method]! > 0 ? (lost[method]!--, new Promise(() => undefined)) : method === "eth_accounts" ? [ACCOUNT] : method === "eth_chainId" ? "0x14a34" : null) });
@@ -232,3 +262,35 @@ describe("a phone app that is slow to give its account, or leaves a request unan
     await act(() => state.disconnectWallet());
   });
 });
+
+test("a log out stops the client being asked: an account it gives after that, even to an ask under way, lets nobody back in, nor does the app shown again", async () => {
+  const state = await import("../src/wallet/state");
+  const { whoNow } = await import("../src/wallet/who");
+  const { act } = await import("react");
+  await act(() => state.disconnectWallet());
+  let given: string[] = [];
+  let hold = false;
+  const held: (() => void)[] = [];
+  behave({ wallet: (method) => (method === "eth_accounts" ? (hold ? new Promise((resolve) => held.push(() => resolve(given))) : given) : method === "eth_chainId" ? "0x14a34" : null) });
+  expect(await act(() => state.watchMiniApp(0))).toBeUndefined();
+  hold = true;
+  await act(async () => {
+    for (let waited = 0; held.length === 0 && waited < 3_000; waited += 50) await wait(50);
+  });
+  expect(held.length).toBe(1);
+  // Logged out while the client is still answering whether it gives an account: then it gives one.
+  await act(() => state.disconnectWallet());
+  given = [ACCOUNT];
+  hold = false;
+  await act(async () => {
+    held.splice(0).forEach((answer) => answer());
+    await wait(1_500);
+  });
+  expect(whoNow()).toBeUndefined();
+  expect(document.visibilityState).toBe("visible");
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait(300);
+  });
+  expect(whoNow()).toBeUndefined();
+}, 10_000);
