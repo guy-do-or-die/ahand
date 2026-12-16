@@ -11,7 +11,7 @@
     },
     "api/notify.mjs": {
       "includeFiles": "notify/**",
-      "maxDuration": 10
+      "maxDuration": 60
     },
     "api/count.mjs": {
       "includeFiles": "count/**",

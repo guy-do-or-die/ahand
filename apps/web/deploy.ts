@@ -103,8 +103,12 @@ export const NOTIFY_ENTRY = "api/notify.mjs";
 export const NOTIFY_URL = "/api/notify";
 export const NOTIFY_PATHS = "/api/notify/(.*)";
 export const NOTIFY_DIR = "notify";
-/** One call reads the relays (up to 2.5 s) and, at the same time, a receipt and its block (6.5 s at worst), then posts to a client (3 s). */
-export const NOTIFY_MAX_SECONDS = 10;
+/**
+ * One call reads the relays (up to 2.5 s) and, at the same time, a receipt and its block (6.5 s at
+ * worst), then posts to a client (3 s). A place the client had no room for is tried once more after
+ * the answer, 32 s on, reading the relays and posting again: about 50 s in all.
+ */
+export const NOTIFY_MAX_SECONDS = 60;
 export const NOTIFY_SRC = join(REPO_ROOT, "apps/notify");
 
 /**

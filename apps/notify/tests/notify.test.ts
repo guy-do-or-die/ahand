@@ -6,7 +6,7 @@ import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
 import { configOf } from "../src/config.ts";
 import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
-import { API, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
+import { API, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
 import { WORDS } from "../src/words.ts";
 import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
@@ -133,13 +133,53 @@ describe("the server", () => {
     await relay?.stop();
   });
 
+  /**
+   * The host's side of what runs past the answer: it holds the work, and each pause lasts until
+   * `run` lets it go, as half a minute passing would.
+   */
+  const hostOf = () => {
+    const work: Promise<unknown>[] = [];
+    const waits: { ms: number; go: () => void }[] = [];
+    return {
+      work,
+      waits,
+      later: (job: Promise<unknown>) => void work.push(job),
+      pause: (ms: number) => new Promise<void>((go) => void waits.push({ ms, go })),
+      /** Lets every pause go and waits for all the work. */
+      async run() {
+        for (const { go } of waits.splice(0)) go();
+        await Promise.all(work.splice(0));
+      },
+    };
+  };
+
   /** A server as each call meets it on the host: made anew, with nothing but its configuration. The client alone remembers. */
   const serverWith = (over: Partial<NotifyConfig> = {}, client = fakeClient()) => {
     const lines: string[] = [];
     const thanks: { thanks: Thanks[]; at: number } = { thanks: [], at: NOW };
+    const host = hostOf();
     const handle = (request: Request) =>
-      notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), ...over })(request);
-    return { handle, client, lines, thanks };
+      notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), later: host.later, pause: host.pause, ...over })(request);
+    return { handle, client, lines, thanks, host };
+  };
+
+  /** A function that stays, as the host runs one for a while: one handler for every call. */
+  const runningWith = (over: Partial<NotifyConfig> = {}) => {
+    let room = false;
+    const client = fakeClient((tokens) => ({ successfulTokens: room ? tokens : [], invalidTokens: [], rateLimitedTokens: room ? [] : tokens }));
+    const lines: string[] = [];
+    const thanks: { thanks: Thanks[]; at: number } = { thanks: [], at: NOW };
+    const host = hostOf();
+    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), later: host.later, pause: host.pause, ...over });
+    return {
+      handle,
+      client,
+      lines,
+      thanks,
+      host,
+      /** Whether the client takes a notification now, or has had one for the token within 30 s. */
+      room: (value: boolean) => void (room = value),
+    };
   };
 
   const place = (token: string, over: Partial<NotifyTo> = {}): NotifyTo => ({ via: "farcaster", url: CLIENT, token, lang: "en", site: SITE, ...over });
@@ -267,7 +307,8 @@ describe("the server", () => {
     let clock = NOW;
     let room = false;
     const client = fakeClient((tokens) => ({ successfulTokens: room ? tokens : [], invalidTokens: [], rateLimitedTokens: room ? [] : tokens }));
-    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => undefined, fetch: client.fetch, now: () => clock });
+    // The function ends before any second try is due.
+    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => undefined, fetch: client.fetch, now: () => clock, pause: () => new Promise<void>(() => undefined) });
     const inbox = newChatKey();
     await ask(inbox);
     const on = { handle, client };
@@ -282,6 +323,80 @@ describe("the server", () => {
     expect(client.posted.at(-1)!.body.notificationId).toBe(`ahand-${await bellOf(watch, server.secret, inbox.pub)}`);
     clock += 24 * 3600 + 1;
     expect(await say(on, "sent", body)).toEqual([200, 1]);
+  });
+
+  it("tries a thanks the client had no room for once more after it answered, half a minute on, when the page that said it may be closed", async () => {
+    const on = runningWith();
+    const { client, lines, thanks, host } = on;
+    const chat = newChatKey();
+    const signer = "0x1111111111111111111111111111111111111111" as Address;
+    const dataHash = `0x${"cd".repeat(32)}` as Hex;
+    const tx = `0x${"ef".repeat(32)}`;
+    await ask(chat, { role: "giver", to: [place("tok-g")], thanks: { chainId: 84532, core: CORE, handId: "12", signer, dataHash } });
+    thanks.thanks.push({ chainId: 84532, core: CORE, handId: 12n, signer, dataHash });
+    // The raiser wrote back a moment ago, so the client has no room for the thanks: the answer is the usual one, and nothing more is posted yet.
+    expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 1]);
+    expect([client.posted.length, host.waits.map((wait) => wait.ms)]).toEqual([1, [LIMITED_AGAIN_MS]]);
+    on.room(true);
+    await host.run();
+    expect(client.posted.length).toBe(2);
+    expect(client.posted[1]).toEqual(client.posted[0]!);
+    expect(lines).toEqual(["notify: told at 0 of 1", "notify: told at 1 of 1 on a second try"]);
+    // Taken now: said again by the page, it is not posted again.
+    expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 0]);
+    for (const line of lines) expect(line.includes(chat.pub.slice(2)) || line.includes(tx.slice(2)) || line.includes("tok")).toBe(false);
+  });
+
+  it("posts nothing on the second try that the page's own repeat told first, and tries once however often it is said meanwhile", async () => {
+    const on = runningWith();
+    const { client, lines, host } = on;
+    const inbox = newChatKey();
+    await ask(inbox);
+    const body = { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" };
+    for (let time = 0; time < 5; time++) expect(await say(on, "sent", body)).toEqual([200, 1]);
+    expect(host.waits.length).toBe(1);
+    on.room(true);
+    expect(await say(on, "sent", body)).toEqual([200, 1]);
+    await host.run();
+    expect(client.posted.length).toBe(6);
+    expect(lines.filter((line) => line.includes("second try"))).toEqual([]);
+  });
+
+  it("tries a second time only: a client still without room then is not posted to a third time", async () => {
+    const on = runningWith();
+    const { client, lines, host } = on;
+    const inbox = newChatKey();
+    await ask(inbox);
+    expect(await say(on, "sent", { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" })).toEqual([200, 1]);
+    await host.run();
+    expect([client.posted.length, host.waits.length, host.work.length]).toEqual([2, 0, 0]);
+    expect(lines.at(-1)).toBe("notify: told at 0 of 1 on a second try");
+  });
+
+  it("reads the watch anew before the second try: what was read or taken back meanwhile is not told; with no relay to ask, it is", async () => {
+    const relays = [relay.url];
+    const on = runningWith({ relays });
+    const { client, host } = on;
+    const [read, gone, unheard] = [newChatKey(), newChatKey(), newChatKey()];
+    const wraps = [await send(read.pub), await send(gone.pub), await send(unheard.pub)] as const;
+    for (const key of [read, gone]) await ask(key);
+    await ask(unheard, { to: [place("tok-u")] });
+    for (const [n, key] of [read, gone, unheard].entries()) expect(await say(on, "sent", { id: wraps[n]!.id, to: key.pub, kind: "give" })).toEqual([200, 1]);
+    await ask(read, { read: [readMark(wraps[0].id)] });
+    await ask(gone, { to: [place("another")] });
+    on.room(true);
+    await host.run();
+    expect(client.posted.map((p) => p.body.tokens)).toEqual([["tok"], ["tok"], ["tok-u"], ["tok-u"]]);
+    expect(await say(on, "sent", { id: wraps[2].id, to: unheard.pub, kind: "give" })).toEqual([200, 0]);
+    // The client is full again, and by the second try no relay answers.
+    on.room(false);
+    const other = newChatKey();
+    await ask(other);
+    expect(await say(on, "sent", { id: (await send(other.pub)).id, to: other.pub, kind: "give" })).toEqual([200, 1]);
+    relays.length = 0;
+    on.room(true);
+    await host.run();
+    expect(client.posted.length).toBe(6);
   });
 
   it("with two dead relays beside a live one a call ends when their time is up; with none alive it is said again", async () => {

@@ -2,7 +2,7 @@ import { bellOf, fetchWrap, newestOf, openWatch, publicKeyOf, readMark, readWatc
 import { keccak256, stringToBytes } from "viem";
 
 import type { ReadThanks, Thanks } from "./chain.ts";
-import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf } from "./farcaster.ts";
+import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf, type Details, type Note } from "./farcaster.ts";
 import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
 
 /**
@@ -29,6 +29,10 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  * It logs counts, never keys, ids or tokens. Anybody can name a wrap they saw on a relay, so the answer
  * says only what they could see there themselves: never whether someone watches, whether the message
  * was read, or what the client said. The page therefore says everything twice (apps/web notify.ts).
+ * A place the client had no room for (one notification per 30 s for a token) is held in memory after
+ * the answer, and tried once more half a minute later, while the function runs: the page that said it
+ * may be closed by then. Before that try the watch is read anew, so what was read or taken back in
+ * the meantime is not told.
  */
 
 export const API = "/api/notify";
@@ -39,8 +43,13 @@ export const THANKS_SECONDS = DEDUPE_SECONDS - 4 * 3600;
 export const MAX_BODY = 8 * 1024;
 /** How long the relays have to answer, all asked at once: a dead one is waited for this long and no longer. */
 export const RELAYS_MS = 2_500;
-/** At most this many notifications told are remembered by a running function, the latest. */
+/** At most this many notifications told are remembered by a running function, the latest; as many again may wait for a second try. */
 export const MAX_TOLD = 2_000;
+/**
+ * How long a place the client had no room for waits for its second try. A client takes one
+ * notification per 30 s for a token, and the one that filled it went out at most that long before.
+ */
+export const LIMITED_AGAIN_MS = 32_000;
 
 export interface NotifyConfig {
   relays: readonly string[];
@@ -54,6 +63,10 @@ export interface NotifyConfig {
   /** Seconds. */
   now?: () => number;
   log?: (line: string) => void;
+  /** Keeps work running past the answer: the host's waitUntil. By default the work just runs on, as it does in a process that stays. */
+  later?: (work: Promise<unknown>) => void;
+  /** Waits that long, in milliseconds. */
+  pause?: (ms: number) => Promise<void>;
 }
 
 const json = (status: number, body: Record<string, unknown>) =>
@@ -90,8 +103,19 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
   const hosts = config.hosts ?? NOTIFY_HOSTS;
   const log = config.log ?? (() => undefined);
   const fetchFn = config.fetch ?? fetch;
+  const later = config.later ?? ((work: Promise<unknown>) => void work);
+  const pause = config.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   /** Notifications a place took, by a hash of the id and the token, until a client would show the same one again. */
   const told = new Map<string, number>();
+  /** Notifications waiting for their second try, by the same hash: one try each, however often they are said. */
+  const waiting = new Set<string>();
+
+  const taken = (one: string) => (told.get(one) ?? -Infinity) > now() - DEDUPE_SECONDS;
+  function remember(one: string) {
+    told.delete(one);
+    told.set(one, now());
+    if (told.size > MAX_TOLD) told.delete(told.keys().next().value!);
+  }
 
   /** The newest watch `to` signed that this server can open; undefined where nobody asked. Throws when no relay answered. */
   async function watchOf(key: Hex, to: string): Promise<Watch | undefined> {
@@ -101,26 +125,61 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     return event && openWatch(event, key, to);
   }
 
+  /**
+   * The watch as it stands now, when it still asks for what is about to be told; undefined when it
+   * does not any more (read since, taken back). Throws when no relay answered.
+   */
+  type Still = () => Promise<Watch | undefined>;
+
+  /**
+   * Tries a place the client had no room for once more, after the answer, once there is room: the
+   * page that said it may be gone by then. Skipped when this function told it meanwhile (the page
+   * said it again), or the watch read anew no longer asks for it or for this place.
+   */
+  function tryAgain(one: string, details: Details, note: Note, still: Still) {
+    if (waiting.has(one) || waiting.size >= MAX_TOLD) return;
+    waiting.add(one);
+    later(
+      (async () => {
+        try {
+          await pause(LIMITED_AGAIN_MS);
+          if (taken(one)) return;
+          // With no relay to ask, what was read a moment ago stands.
+          const watch = await still().catch(() => "unknown" as const);
+          if (watch !== "unknown" && !watch?.to.some((to) => checkDetails(to, hosts)?.token === details.token)) return;
+          const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
+          if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
+          if (sent.successful.length > 0) remember(one);
+          log(`notify: told at ${sent.successful.length} of 1 on a second try`);
+        } catch (error) {
+          log(`notify: a second try failed (${error instanceof Error ? error.message.slice(0, 120) : "error"})`);
+        } finally {
+          waiting.delete(one);
+        }
+      })(),
+    );
+  }
+
   /** Tells one place. True when the client took it. */
-  async function tellAt(to: NotifyTo, happened: Happened, id: string): Promise<boolean> {
+  async function tellAt(to: NotifyTo, happened: Happened, id: string, still: Still): Promise<boolean> {
     const details = checkDetails(to, hosts);
     const site = siteOf(to.site);
     if (!details || !site) return false;
     const one = keccak256(stringToBytes(`${id} ${details.token}`));
-    if ((told.get(one) ?? -Infinity) > now() - DEDUPE_SECONDS) return false;
+    if (taken(one)) return false;
     const { title, body } = WORDS[LANGS.find((lang) => lang === to.lang) ?? "en"][happened];
-    const sent = await sendNote({ url: details.url, tokens: [details.token] }, { id: `ahand-${id}`, title, body, targetUrl: `${site}${PATHS[happened]}` }, fetchFn);
+    const note: Note = { id: `ahand-${id}`, title, body, targetUrl: `${site}${PATHS[happened]}` };
+    const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
     if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
+    if (sent.rateLimited.length > 0) tryAgain(one, details, note, still);
     if (sent.successful.length === 0) return false;
-    told.delete(one);
-    told.set(one, now());
-    if (told.size > MAX_TOLD) told.delete(told.keys().next().value!);
+    remember(one);
     return true;
   }
 
   /** Tells every place of a watch. Said again, whoever was told already is not: the id is the same. */
-  async function tell(watch: Watch, happened: Happened, id: string): Promise<Response> {
-    const outcomes = await Promise.all(watch.to.map((to) => tellAt(to, happened, id)));
+  async function tell(watch: Watch, happened: Happened, id: string, still: Still): Promise<Response> {
+    const outcomes = await Promise.all(watch.to.map((to) => tellAt(to, happened, id, still)));
     log(`notify: told at ${outcomes.filter(Boolean).length} of ${outcomes.length}`);
     return done();
   }
@@ -134,7 +193,12 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     if (!wrap) return json(404, { ok: false, why: "no relay has this wrap for this key" });
     // Too old, nobody asked, or the page has read it already: nothing to tell.
     if (wrap.created_at < now() - FRESH_SECONDS || !watch || watch.read.includes(readMark(id))) return done();
-    return tell(watch, watch.role === "giver" ? "reply" : kind === "give" ? "answer" : "message", await bellOf(watch, key, to));
+    const bell = await bellOf(watch, key, to);
+    const still: Still = async () => {
+      const anew = await watchOf(key, to);
+      return anew && !anew.read.includes(readMark(id)) && (await bellOf(anew, key, to)) === bell ? anew : undefined;
+    };
+    return tell(watch, watch.role === "giver" ? "reply" : kind === "give" ? "answer" : "message", bell, still);
   }
 
   async function thanked(key: Hex, body: Record<string, unknown>): Promise<Response> {
@@ -145,7 +209,12 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     if (!found) return json(404, { ok: false, why: "no such successful transaction" });
     const give = watch?.thanks;
     if (!give || !found.thanks.some((thanks) => isFor(give, thanks)) || found.at < now() - THANKS_SECONDS) return done();
-    return tell(watch, "thanks", await bellOf(watch, key, to, tx));
+    const still: Still = async () => {
+      const anew = await watchOf(key, to);
+      const waits = anew?.thanks;
+      return waits && found.thanks.some((thanks) => isFor(waits, thanks)) ? anew : undefined;
+    };
+    return tell(watch, "thanks", await bellOf(watch, key, to, tx), still);
   }
 
   return async (request) => {

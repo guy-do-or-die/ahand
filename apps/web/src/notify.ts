@@ -230,7 +230,9 @@ export function notifier(ports: NotifyPorts) {
    * Says one thing: at once, after a pause while the server has no answer to it, and whatever it
    * answered once more at the end. Its answer does not say whether anyone was told, since anybody may
    * ask, so the page cannot know that a relay was slow or the client had too many at once. Said
-   * twice it rings once: the notification's id is the same.
+   * twice it rings once: the notification's id is the same. A client that had too many at once is
+   * tried again by the server itself after it answered, so a page closed before the last saying
+   * loses nothing of that.
    */
   async function say(id: string, path: "/api/notify/sent" | "/api/notify/thanked", body: unknown): Promise<void> {
     told.add(id);
