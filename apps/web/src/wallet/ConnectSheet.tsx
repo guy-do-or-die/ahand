@@ -14,7 +14,7 @@ import { FARCASTER_ID, PRIVY } from "./config";
 import { chooseWay } from "./last-way";
 import { privyPhase, unreachableOf, watchPrivyPhase, type PrivyUnreachable } from "./privy";
 import { cameBackFromSocial, privyMarked } from "./privy-mark";
-import { askMiniAppAgain, connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, miniAppRefused, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
+import { askMiniAppAgain, connectMiniApp, connectWallet, enterPrivy, foundOptions, logIn, MINIAPP_CONNECT_MS, miniAppAsking, miniAppRefused, optionAddress, privyWays, useWallet, useWalletOptions, type ConnectOutcome, type WalletOption } from "./state";
 import { LoginWays, type FoundApp, type LoginActions, type LoginStep } from "./LoginWays";
 import { markPasskeyHere, passkeyHere } from "./passkeys";
 import type { PrivyWays } from "./privy";
@@ -206,7 +206,10 @@ function askClient(): void {
  * app's (the client shows its own window, if any). When it refuses, the app's
  * sheet says so at once, with the client's account to try again. When it has not answered for a while
  * the sheet says it is being waited for: the person may still be choosing a wallet in the client's
- * window, and a client that never answers must not hold "Log in". However the person gets in, this closes.
+ * window, and a client that never answers must not hold "Log in". In a phone app it says instead that
+ * the client has not answered, and that closing aHand and opening it again is the way on, while the
+ * request and the client's account given without asking can both still let the person in
+ * (`connectMiniApp`). However the person gets in, this closes.
  *
  * In a phone app that account is the one way in. Farcaster's web client has no wallet of its own
  * and may have none to give, so there the sheet also offers the email, as the spare way (`OwnLogin`
@@ -469,19 +472,37 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
   // A client's own account was not found in this browser, and its name is the app's word, not its own.
   const clients = found.length > 0 && found.every((o) => o.id === FARCASTER_ID);
 
+  // In a phone app the client's request that has gone unanswered for a while is said to be (`silent`):
+  // the sheet comes with one (`asked`), and a press while it is open asks no second time.
+  const phone = inMiniApp() && !inWebClient();
+  const [silent, setSilent] = useState(asked !== undefined && phone);
+  const quiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(quiet.current), []);
+  const ended = useRef(false);
   const last = useRef<Promise<ConnectOutcome> | undefined>(undefined);
-  async function pick(option: WalletOption, answer = connectWallet(option.id)) {
+  async function pick(option: WalletOption, given?: Promise<ConnectOutcome>) {
+    const client = phone && option.id === FARCASTER_ID;
+    const still = client && !given && miniAppAsking();
+    const answer = given ?? connectWallet(option.id);
     last.current = answer;
     setBusy(option);
     setProblem(undefined);
+    if (client && !given && !still) {
+      setSilent(false);
+      clearTimeout(quiet.current);
+      quiet.current = setTimeout(() => last.current === answer && setSilent(true), MINIAPP_CONNECT_MS);
+    }
     const outcome = await answer;
-    // Asked again meanwhile: only the last request can say it failed.
-    if (!outcome.ok && last.current !== answer) return;
+    // Asked again meanwhile: only the last request can say it failed. Once in, the sheet has ended.
+    if ((!outcome.ok && last.current !== answer) || ended.current) return;
+    clearTimeout(quiet.current);
+    setSilent(false);
     setBusy(undefined);
     if (!outcome.ok) {
       setProblem(outcome.reason);
       return;
     }
+    ended.current = true;
     onConnected?.(outcome.address);
     onClose();
   }
@@ -526,7 +547,11 @@ function WalletSheet({ onClose, onConnected, problem: initial, unreachable, onRe
           </section>
         ) : null}
 
-        {busy ? (
+        {busy && silent && busy.id === FARCASTER_ID ? (
+          <p role="status" className="ah-label m-0">
+            {words.silent(busy.name)}
+          </p>
+        ) : busy ? (
           <p role="status" className="ah-label m-0">
             {words.waiting(busy.kind === "dev" ? (busy.devWho === "not-set-up" ? words.dev.unset : words.dev.account(busy.devWho as number)) : busy.fallback ? words.browser : busy.name)}
           </p>

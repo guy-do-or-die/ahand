@@ -13,6 +13,8 @@ const EN = {
   browser: "The crypto app in this browser",
   selfNamed: "Each name and icon comes from the app itself. This site can't check them.",
   waiting: (name: string) => `Waiting for your answer in ${name}…`,
+  /** A phone app's client that has said nothing for a while: the request still stands, and its answer still lets the person in. */
+  silent: (name: string) => `${name} hasn't answered. If nothing opened, close aHand and open it again.`,
   refused: "You said no. You're not logged in.",
   failed: "Couldn't log in. Nothing was sent.",
   connected: "Logged in",
@@ -105,6 +107,7 @@ const RU: WalletWords = {
   browser: "Криптоприложение в этом браузере",
   selfNamed: "Название и значок каждое приложение задаёт само. Этот сайт их не проверяет.",
   waiting: (name) => `Ждём вашего ответа в ${name}…`,
+  silent: (name) => `${name} не ответил. Если ничего не открылось, закройте aHand и откройте снова.`,
   refused: "Вы отказались. Вход не выполнен.",
   failed: "Не получилось войти. Ничего не отправлено.",
   connected: "Вход выполнен",

@@ -53,13 +53,31 @@ export function browserFallback(): CreateConnectorFn {
 export const FARCASTER_ID = "farcaster";
 
 /**
+ * How long the client has to answer what it tells without asking the person (`CLIENT_READS`) before
+ * the request counts as failed. A phone app was seen to leave such a request unanswered as it opened
+ * again: with no limit, the page would wait on it for good, and wagmi with it (a connect or a
+ * reconnect still running holds every later one).
+ */
+export const CLIENT_READ_MS = 5_000;
+/** The requests the client answers without a window of its own: the account it gives, and its network. */
+const CLIENT_READS = new Set(["eth_accounts", "eth_chainId"]);
+
+/**
  * The client's provider, with a log out kept to this app: wagmi's disconnect asks a wallet to take
  * its permission back (`wallet_revokePermissions`), and the client's web frame hands that on to the
- * browser's extension, where the permission is farcaster.xyz's own and not aHand's. Every other request passes as it is.
+ * browser's extension, where the permission is farcaster.xyz's own and not aHand's. What the client
+ * tells without asking fails after `CLIENT_READ_MS` of silence. Every other request passes as it is,
+ * with no limit: it may be answered in the client's own window, as late as the person likes.
  */
 function keptPermission(provider: EIP1193Provider): EIP1193Provider {
+  const read = (args: { method: string }) =>
+    new Promise<unknown>((resolve, reject) => {
+      const silent = setTimeout(() => reject(Object.assign(new Error(`the client did not answer ${args.method}`), { code: 4900 })), CLIENT_READ_MS);
+      (provider.request(args as never) as Promise<unknown>).then(resolve, reject).finally(() => clearTimeout(silent));
+    });
   return {
-    request: (async (args: { method: string }) => (args.method === "wallet_revokePermissions" ? null : provider.request(args as never))) as EIP1193Provider["request"],
+    request: (async (args: { method: string }) =>
+      args.method === "wallet_revokePermissions" ? null : CLIENT_READS.has(args.method) ? read(args) : provider.request(args as never)) as EIP1193Provider["request"],
     on: ((event: string, listener: never) => provider.on(event as never, listener)) as EIP1193Provider["on"],
     removeListener: ((event: string, listener: never) => provider.removeListener(event as never, listener)) as EIP1193Provider["removeListener"],
   };

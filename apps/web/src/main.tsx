@@ -63,7 +63,7 @@ async function boot(): Promise<void> {
   startKeeping();
 }
 
-/** How long the frame waits, with no "Log in", for a client to let the person in with its own account. */
+/** How long the frame waits, with no "Log in", for a client to let the person in with its own account (it is asked after that too). */
 const MINIAPP_WAIT_MS = 4_000;
 /** The same in Farcaster's web client for Privy to let back in who logged in by email: its code loads first. */
 const PRIVY_WAIT_MS = 10_000;
@@ -90,10 +90,12 @@ async function joinMiniApp(): Promise<void> {
   // Until this ends the frame draws no "Log in": the person is being let in. A client may first ask
   // the person which account its mini apps use (Farcaster's web client does, once) and never answer
   // while that is open: after a while "Log in" comes back, and the connection lands whenever it does.
+  // A phone app opened afresh may give no account at first: it is asked again after that, more and
+  // more rarely, and whenever the app is shown again (`watchMiniApp`), so its "Log in" goes by itself.
   setComingBack(true);
   try {
-    const { rejoinMiniApp } = await import("./wallet/state");
-    await Promise.race([rejoinMiniApp(MINIAPP_WAIT_MS), pause(MINIAPP_WAIT_MS)]);
+    const { watchMiniApp } = await import("./wallet/state");
+    await Promise.race([watchMiniApp(MINIAPP_WAIT_MS), pause(MINIAPP_WAIT_MS)]);
   } catch {
     // The code failed to load: "Log in" offers the client's account.
   } finally {
