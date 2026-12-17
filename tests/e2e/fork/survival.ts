@@ -38,7 +38,7 @@ import { createPublicClient, createWalletClient, encodeAbiParameters, http, kecc
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { aHandCoreAbi } from "@ahand/abi";
-import { approveCall, describeHand, domain, encodeLive, keyOfSeed, newSeed, packAttachments, raiseCall, readHand, toAddress, type Call } from "@ahand/sdk";
+import { approveCall, describeHand, domain, encodeLive, keyOfSeed, newSeed, newShortKey, packAttachments, raiseCall, readHand, toAddress, toShortAddress, type Call } from "@ahand/sdk";
 import { ANVIL_KEYS } from "@ahand/sdk/testing";
 
 import { buildApp, WEB_DIR } from "../../../apps/web/deploy.ts";
@@ -152,7 +152,9 @@ async function main(): Promise<void> {
   buildApp(CONFIG_FILE, dist, join(WORK, "vite"));
   for (const file of ["exit.html", "ahand.html"]) if (!existsSync(join(dist, file))) throw new Error(`the build made no ${file}`);
 
-  const fixtures: Record<string, unknown> = { mode: MODE, chainId: CHAIN_ID, core: CORE, usdc: USDC, alias: ALIAS, site: config.site, ownRpc: config.chain.rpcUrls, ours: oursOf(config), dist };
+  // A short link of the shape the app copies by default. Never published: with the relays cut off it makes no difference.
+  const shortLink = toShortAddress({ site: config.site, author: crypto.getRandomValues(new Uint8Array(32)), key: newShortKey() });
+  const fixtures: Record<string, unknown> = { mode: MODE, chainId: CHAIN_ID, core: CORE, usdc: USDC, alias: ALIAS, site: config.site, ownRpc: config.chain.rpcUrls, ours: oursOf(config), dist, shortLink };
   let walletKeyFile: string;
 
   if (!LIVE) {

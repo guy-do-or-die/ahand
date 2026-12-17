@@ -22,6 +22,15 @@ bash contracts/exit/ahand.sh thank thank.hex -- --gas-limit <worst gas it printe
 
 `exit.html`, saved from the site and opened as a file, does the same three with any EIP-1193 wallet once its RPC field names that other RPC. At load it reads the chain with the RPC built into it; with that one down, change the field and press "Read the chain".
 
+The browser half repeats as one script, with Chromium resolving none of aHand's names (the site and every name under it, `*.vercel.app`, the build's RPC, its relays) and refusing every request but the file and one other public RPC:
+
+```sh
+bun tests/e2e/fork/survival.ts                                   # a fork of Base Sepolia, its clock moved on: nothing is sent to the network
+SURVIVAL_KEY_FILE=<a funded test key> bun tests/e2e/fork/survival.ts --live   # Base Sepolia itself: 0.1 test USDC, four transactions
+```
+
+It builds the app from `apps/web/src/config/base-sepolia.json` as the site does and opens `dist/exit.html` and `dist/ahand.html` from disk. `exit.html` reads a Hand by its hidden link alone and sends it back, sends back a Hand whose payout gas is zero and delivers what then waits, and, on the fork, sends back a Hand raised on Base Sepolia before the fork by its number. The kept copy opens a hidden link once its network address is typed under the lens on `/without-us`, and sends that Hand back. Every transaction and every request the pages made are in `tests/e2e/test-results/survival-<fork|live>/results.json`.
+
 ## The relays are down
 
 Answers are not delivered in the app. Raise, open, pass, give, thank from a pasted link, refund and withdraw still work.

@@ -21,7 +21,6 @@ import { createPublicClient, erc20Abi, http, type Address, type Hex } from "viem
 
 import { injectForkWallet } from "../lib/fork/key-wallet";
 import { cutOff, resolverRules, type Asked } from "../lib/fork/survival";
-import { lensOn } from "../lib/lens";
 import { coreAbi } from "../lib/rpc";
 import { HOLD_PRESS_MS } from "../lib/ways";
 
@@ -45,6 +44,7 @@ interface Fixtures {
   ownRpc: string[];
   ours: string[];
   dist: string;
+  shortLink: string;
   forkRpc?: string;
   sender: Address;
   real?: { handId: string; raiser: Address; reward: string };
@@ -142,6 +142,11 @@ test("exit.html from disk: the build's RPC is cut off, another public RPC is typ
   const { context, page, asked } = await person(browser);
   const said = await openExit(page);
   record("exit.ownRpcCutOff", { said });
+  // A short link names no Hand by itself: the page says where it is kept and what to type instead.
+  await page.getByTestId("exit-hand-number").fill(F.shortLink);
+  await page.getByTestId("exit-hand-read").click();
+  await expect(page.getByTestId("exit-hand-error")).toBeVisible({ timeout: 15_000 });
+  record("exit.shortLink", { said: (await page.getByTestId("exit-hand-error").textContent()) ?? "" });
   if (LIVE) {
     await readHandIn(page, hand.address, "open");
     await shot(page, "live-exit-read-by-link-open");
@@ -156,7 +161,9 @@ test("exit.html from disk: the build's RPC is cut off, another public RPC is typ
   await expect(page.getByTestId("exit-refund-tx")).toHaveAttribute("data-value", "mined", { timeout: 120_000 });
   const tx = await txOf(page, "refund");
   await expect(page.getByTestId("exit-hand-state")).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
-  const refundSaid = (await page.getByTestId("exit-refund").textContent()) ?? "";
+  // The page says what the receipt says: delivered, or waiting in Core for the raiser.
+  await expect(page.getByTestId(hand.payoutGasK === 0 ? "exit-refund-waits" : "exit-refund-done")).toBeVisible();
+  const refundSaid = (await page.getByTestId(hand.payoutGasK === 0 ? "exit-refund-waits" : "exit-refund-done").textContent()) ?? "";
   await shot(page, `${F.mode}-exit-refunded`);
   expect((await hands(hand.handId)).closedAt).toBeGreaterThan(0);
   const got = (await balance(hand.raiser)) - raiserBefore;
@@ -177,7 +184,11 @@ test("exit.html: a Hand whose payout gas is zero is sent back, and the money tha
     await readHandIn(page, hand.address, "expired");
     await page.getByTestId("exit-refund-send").click();
     await expect(page.getByTestId("exit-refund-tx")).toHaveAttribute("data-value", "mined", { timeout: 60_000 });
-    record(`exit.refundWaits.${hand.handId}`, { tx: await txOf(page, "refund"), said: (await page.getByTestId("exit-refund").textContent()) ?? "" });
+    await expect(page.getByTestId("exit-refund-waits")).toBeVisible();
+    await expect(page.getByTestId("exit-refund-done")).toHaveCount(0);
+    // The waiting card takes the token and the payee the receipt named.
+    await expect(page.getByTestId("exit-wait-payee")).toHaveValue(hand.raiser);
+    record(`exit.refundWaits.${hand.handId}`, { tx: await txOf(page, "refund"), said: (await page.getByTestId("exit-refund-waits").textContent()) ?? "" });
     await shot(page, "fork-exit-refund-waits");
   }
   const waiting = await pendingOf(hand.raiser);
@@ -234,7 +245,9 @@ test("ahand.html from disk: a hidden link opens once another public RPC is typed
 
   // The copy's network address, under the lens on /without-us.
   await page.goto(`${copyFile()}?at=${encodeURIComponent("/without-us")}`);
-  await lensOn(page);
+  // The lens by its own switch: a page from disk has no start page to be taken to.
+  await page.getByTestId("shell-lens").click();
+  await expect(page.locator("html")).toHaveAttribute("data-lens", "on");
   await page.getByTestId("without-us-rpc-input").fill(F.alias);
   await page.getByTestId("without-us-rpc-use").click();
   await expect(page.getByTestId("without-us-rpc")).toHaveAttribute("data-value", F.alias, { timeout: 20_000 });
@@ -253,7 +266,9 @@ test("ahand.html from disk: a hidden link opens once another public RPC is typed
     await page.getByTestId("shell-log-in").click();
     await page.locator('[data-testid="kit-connect-option"][data-value="test.ahand.fork"]').click();
     await expect(page.getByTestId("shell-person-open").first()).toHaveAttribute("data-value", F.sender, { timeout: 20_000 });
+    await expect(page.getByTestId("shell-person")).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("shell-person")).toBeHidden();
     const raiserBefore = await balance(hand.raiser);
     await page.getByTestId("hand-refund").click({ delay: HOLD_PRESS_MS });
     await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "refunded", { timeout: 60_000 });
