@@ -38,8 +38,8 @@ const HAND_RULES = { chain: CHAIN, hand: HAND };
 const CORE_RULES = { chain: CHAIN, core: CORE, hand: HAND };
 const OWN_RULES = { hand: HAND };
 const OWN_CORE_RULES = { core: CORE, hand: HAND };
-/** A short link's open key: 43 characters of base64url, never digits only (the SDK's short.ts). */
-const OPEN = /^(?![0-9]+$)[A-Za-z0-9_-]{43}$/;
+/** A short link's path: an open key (12 characters of base64url) or a card key (16), never digits only (the SDK's short.ts). */
+const OPEN = /^(?![0-9]+$)(?:[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})$/;
 
 /** The four paths of a Hand under `prefix` and before `suffix`: on the site's chain or another, on the canonical Core or another. */
 function handRoutes(name: string, prefix: string, suffix: string, screen: LazyExoticComponent<Screen>): Route[] {
@@ -71,7 +71,7 @@ export const ROUTES: readonly Route[] = [
   // A bare link: the site learns that it is a Hand, not which.
   { name: "hand", pattern: "/h", screen: hand },
   ...handRoutes("hand", "", "", hand),
-  // A short link with a card: the Hand view opens it into its long address (short.ts).
+  // A short link with a card, or an open one: the Hand view opens it into its long address (short.ts).
   { name: "hand", pattern: "/:open", rules: { open: OPEN }, screen: hand },
   ...handRoutes("proof", "", "/proof", proof),
   { name: "shake", pattern: "/shake", screen: screen(() => import("./screens/shake/index.tsx")) },

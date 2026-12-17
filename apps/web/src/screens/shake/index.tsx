@@ -239,6 +239,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           decimals={decimals}
           reward={view.reward}
           casting={castingOf(seenAs(opened))}
+          open={seenAs(opened) === "public" && made.shape === "described"}
           // The link as a chat will show it: the same picture the screen a Hand goes up on shows.
           message={token ? (address) => <Unfurl mode={seenAs(opened)} address={address} host={config.site.replace(/^https?:\/\//, "")} title={said.title ?? ""} content={said.content ?? ""} reward={view.reward} decimals={decimals} token={token} expiry={view.expiry} /> : undefined}
         />
@@ -424,11 +425,11 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
  * The new link: the copy row, Share, a QR on request, and what the written link says, read back
  * from its own bytes and marked "checked here".
  */
-function MadeView({ made, decimals, reward, casting, message }: { made: Made; decimals: number; reward: bigint; casting: Casting; message?: ((address: string | undefined) => ReactNode) | undefined }) {
+function MadeView({ made, decimals, reward, casting, open, message }: { made: Made; decimals: number; reward: bigint; casting: Casting; open: boolean; message?: ((address: string | undefined) => ReactNode) | undefined }) {
   const lang = useLang();
   const { readBack } = made;
-  // The short link of the new address, made once it is on screen (short-view.tsx).
-  const short = useShort(made.address);
+  // The short link of the new address, made once it is on screen (short-view.tsx): open for a public Hand passed on as it came.
+  const short = useShort(made.address, open);
   const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">

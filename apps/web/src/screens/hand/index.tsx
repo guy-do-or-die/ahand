@@ -11,7 +11,8 @@ import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
-import { addressOf, useOpened } from "../../store/memory";
+import { openOpenShort } from "../../short";
+import { addressOf, remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
@@ -56,6 +57,7 @@ export default function HandViewScreen({ params }: ScreenProps) {
   return (
     <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="hand" data-arrival={arrival.kind}>
       {arrival.kind === "link" ? <LinkView held={arrival.held} /> : null}
+      {arrival.kind === "short" ? <OpenShortView openKey={arrival.openKey} path={place.path} /> : null}
       {arrival.kind === "public" ? <PublicView chainId={arrival.chainId} core={arrival.core} handId={arrival.handId} path={place.path} search={arrival.search} /> : null}
       {arrival.kind === "nothing" ? (
         <div className="mx-auto flex max-w-[620px] flex-col gap-4">
@@ -68,6 +70,34 @@ export default function HandViewScreen({ params }: ScreenProps) {
       ) : null}
     </section>
   );
+}
+
+/**
+ * An open short link (`/<open key>`): its long address is read from the relays, held in this tab
+ * as any link that arrived, and the page moves to that address, which opens as always. A relay
+ * that has nothing is said as for any short link that was not found, with "Try again".
+ */
+function OpenShortView({ openKey, path }: { openKey: Uint8Array; path: string }) {
+  const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailure(undefined);
+    openOpenShort(openKey, originHere(), config.relays, config.firstRelays ? { first: config.firstRelays } : {}).then(
+      (long) => {
+        if (!live) return;
+        remember({ ...long, via: "address" });
+        const url = new URL(long.before);
+        navigate(url.pathname + url.search, { replace: true });
+      },
+      (error: unknown) => live && setFailure(failureOf(error)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [path, attempt]); // `path` carries the open key
+  if (failure) return <Refused failure={failure} onRetry={() => setAttempt((n) => n + 1)} />;
+  return <Checking />;
 }
 
 /** The Hand card's place while the link is being checked: its outline and one mono line. */

@@ -18,7 +18,7 @@ export type Paste =
   | { kind: "link"; fragment: string }
   /** An address with its link; `before` is rebuilt on this site, `to` is where the router goes. */
   | { kind: "address"; before: string; fragment: string; to: string; host: string; foreign: boolean }
-  /** A numbered or described address with no link: the Hand's public view. */
+  /** A numbered or described address with no link, the Hand's public view; or an open short link, which needs none. */
   | { kind: "public"; to: string; host: string; foreign: boolean };
 
 /** A link written alone: base64url, or the decimal digits a QR code carries. */
@@ -28,8 +28,10 @@ const BARE = /^[A-Za-z0-9_-]+$/;
  * and after the Core when that is not the canonical one (packages/sdk address.ts).
  */
 const HAND_PATH = /\/(?:[0-9]+\/)?(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/;
-/** A short link's open key, its path's last segment: 43 characters of base64url, never digits only. */
-const OPEN_KEY_PATH = /\/(?![0-9]+$)[A-Za-z0-9_-]{43}$/;
+/** A short link's path, its last segment: an open key (12 characters of base64url) or a card key (16), never digits only. */
+const OPEN_KEY_PATH = /\/(?![0-9]+$)(?:[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})$/;
+/** An open short link's path: its open key, 12 characters of base64url, with nothing after `#`. */
+const OPEN_SHORT_PATH = /^\/(?![0-9]+$)[A-Za-z0-9_-]{12}$/;
 /** A bracket or a quote a sentence opens right before an address. */
 const LEADING = /^[(\[«"'“‘]+/u;
 /** Punctuation a sentence puts right after an address. */
@@ -200,7 +202,7 @@ export function readPaste(text: string, here: string): Paste {
   const host = url.host;
   const foreign = url.origin !== site.origin;
 
-  if (fragment === "") return numbered ? { kind: "public", to, host, foreign } : { kind: "bad" };
+  if (fragment === "") return numbered || OPEN_SHORT_PATH.test(to) ? { kind: "public", to, host, foreign } : { kind: "bad" };
   if (!BARE.test(fragment)) return { kind: "bad" };
   return { kind: "address", before: `${site.origin}${to}`, fragment, to, host, foreign };
 }

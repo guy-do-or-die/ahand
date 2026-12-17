@@ -95,7 +95,7 @@ export function useOpening(held: Held | undefined): Opening | undefined {
       if (!short) return openHeld(held, getHand, LINK_OPTIONS, trusts);
       // A short link: fetch the long address it points at and hold that instead. The screen then
       // opens the long one as always (this effect runs again with it), at the long address's own path.
-      const long = await openShort(short, held.before, config.site, config.relays);
+      const long = await openShort(short, held.before, config.site, config.relays, config.firstRelays ? { first: config.firstRelays } : {});
       if (!live) return undefined;
       remember({ ...long, via: openedLink()?.via ?? "address" });
       const url = new URL(long.before);
