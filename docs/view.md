@@ -11,7 +11,7 @@ The card itself (its words, its model and its drawing) is `@ahand/card` (`packag
 | Request | Answer |
 |---|---|
 | `GET /<hand>[?d=…]`, with another chain (`/<chain>/<hand>`) and another Core (`/<core>/<hand>`) as an address writes them ([links](links.md)) | the app's `index.html` with the preview tags added before `</head>`; when `d` matched, the Hand's title as `<title>` too. `Cache-Control: no-cache`, `Vary: Accept-Language` |
-| `GET /<open key>` | the same for a short link with a card: its open part read from the relays |
+| `GET /<card key>`, `GET /<open key>` | the same for a short link ([links](links.md#short-links)): what stood before `#` in the long address, read from the relays and taken only when its record hashes to the key in the path |
 | `GET /h/` | a bare link's page: `index.html` with the generic card's tags |
 | `GET /og/<the Hand's path>.png[?d=…&th=d&l=ru]` | the card as a PNG; `th=d` for dark, `l=ru` or `Accept-Language` for Russian. `public, max-age=300`, or `no-store` when the reading failed or took too long |
 | `GET /og/generic.png`, `GET /og/site.png` | the generic card ("Someone raised a hand. Open to see."), the site's card ("Raise a hand. Your people take it from there.") |

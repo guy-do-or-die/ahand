@@ -100,3 +100,21 @@ From `packages/sdk/tests/sizes.test.ts`: canonical Core, Hand 1, a 68-byte title
 The test asserts the link bytes at 0 Shakes (37, 319, 471) and the hidden QR digits (1 134); address lengths depend on the site and the Hand number and are printed, not asserted.
 
 How far a link can go: `shakesLeft` counts the passes that still fit one thank at the worst gas: 66 at `payoutGasK` 200, 55 at 250 (`packages/sdk/tests/gas.test.ts`); reading stops past 369 Shakes (`LONGEST_ROUTE` in `packages/sdk/src/gas.ts`) and past 128 KiB (`MAX_LINK_BYTES` in `packages/sdk/src/link.ts`).
+
+## Short links
+
+A short link points at a whole address kept on relays (`packages/sdk/src/short.ts` for the format, `packages/deliver/src/short.ts` for the relays, `apps/web/src/short.ts` in the app). The long address is always shown beside it: it works without relays.
+
+| Mode | Short link | On `https://ahand.in` | QR |
+|---|---|---|---|
+| public | `<site>/<open key>`, nothing after `#` | 29 characters | the link itself |
+| unlisted (and any numbered address) | `<site>/<card key>#<0x22 ‖ K>` | 57 | `<site>/h/#` and K as 41 digits |
+| hidden | `<site>/h/#<0x22 ‖ K>` | 43 | the same, 41 digits |
+
+**What is stored.** A record's text is 16 random bytes of salt (22 characters) and then the address without its site. K, after `#`, is the first 16 bytes of a labelled SHA-256 of that salt and that address. So the key itself says what it points at: a reader takes only the record whose text hashes to it, and nobody, not even someone who holds the link, can put another record in its place. The card key (12 bytes, 16 characters) is the same hash of what stood before `#`, under a salt derived from the record's; it finds a second record that holds only that, for a site and a preview robot. A public Hand's open key (9 bytes, 12 characters) is the same hash of the whole address: a public Hand hides nothing, and its first live link is meant to be open, so the key only finds the record and checks it.
+
+**On a relay.** A record is a gift wrap (kind 1059) with one `p` tag: the public half of a secret derived from the key alone. It is sealed with a NIP-44 conversation key derived from the key too, and signed by a key used once and thrown away. A relay, and anyone who lists it, sees a wrap like anyone's private message: no class of aHand records, nothing that names the Hand, no key that could ask the relay to delete it. Each record is padded to a size bucket.
+
+**Others' events under the same tag.** Anyone who reads a relay sees the `p` tag and may send other events to it. They never open as the link's record: the reader decrypts each with the conversation key, a hash and no curve multiplication, checks it against the key, and checks a signature only for the one it takes. It reads 500 events a page, page after page (`fetchBlob`). Measured on a laptop against the stand's relay, with every event sealed by someone who holds the link: 1 000 others' events before the record cost 0.19 s, 9 000 cost 0.59 s. A relay that keeps only the first event under one tag ([infra/short-relay](../infra/short-relay/README.md), the configuration's `firstRelays`) gets a link's records before any other relay shows them, so there nobody's events can come before them: read with it, the same link opened in 0.02 s.
+
+**How long a key holds.** Records can be listed, so a guess at a key is checked offline against the tags, with no relay asked. K's 128 bits are out of reach; a card key's 96 bits cost about $300 million for any one of a million links at a rented GPU's speed (SHA-256, about 22 billion a second for $0.30 an hour), and forging a record for a given card key's path costs about $3·10¹⁴. An open key's 72 bits hold only against forging (about $18 million for one): what it finds is public by its mode.

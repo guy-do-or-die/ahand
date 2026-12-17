@@ -104,6 +104,8 @@ Each accepted the gift wrap from anyone, asked for no authentication, and gave i
 
 **A lost short link is given back.** `tendBlobs(relays, events)` asks each relay for a link's signed events by id, gives back only those it no longer serves, and reads them again on a new connection before it counts the relay. Measured on 2026-12-13 with test events 17 and 18 days old: all five relays asked took them again and served them back. How long a relay keeps what it was given back is not measured. The app does this as [app](app.md#what-the-device-stores) says.
 
+**A short link is read past others' events.** A short link's records are found by their `p` tag alone, which anyone who lists a relay sees, so others may send events to it; the reader passes them over at the cost of a hash and reads page after page until it finds the one that hashes to the link's key ([links](links.md#short-links)). The short-link relay ([infra/short-relay](../infra/short-relay/README.md)) keeps only the first event under a tag and is given a link's records first, so a copy there is never behind others'; delivery never writes to it, as an inbox takes many wraps to one key. It is listed apart, in the configuration's `firstRelays`, not deployed yet.
+
 Spares: `wss://relay.nostr.wirednet.jp` (one person, in Japan; keeps 300 days or more, about a second to connect), then `wss://relay.angor.io` (had lost what was older than 103 days). `wss://nostr.azzamo.net` passed on 2026-11-22 and did not answer on 2026-12-13. `wss://nostr.mom` passed too, but it has the same operator key and address as nos.lol, so it adds no second operator.
 
 Not suitable:
