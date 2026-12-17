@@ -1,4 +1,4 @@
-import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openLink, packAttachments, shake, peekLink, seenIn, shakeAs, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type ShakerSigner, type Statement } from "@ahand/sdk";
+import { BPS, LinkError, UntrustedCore, cardKeyIn, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openKeyIn, openLink, packAttachments, shake, peekLink, seenIn, shakeAs, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type ShakerSigner, type Statement } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { chainName } from "../../i18n/common/chain";
 import { BaseError, ContractFunctionRevertedError, isAddressEqual, zeroAddress, type Address } from "viem";
@@ -34,6 +34,8 @@ export type Arrival =
   | { kind: "link"; held: Held }
   /** A numbered or described address with no link: the public view. */
   | { kind: "public"; chainId: number; core?: Address; handId: bigint; search: string }
+  /** An open short link (`/<open key>`, nothing after `#`): its long address is read from the relays and opened. */
+  | { kind: "short"; openKey: Uint8Array }
   /** Nothing to show: no link held, no Hand in the path. */
   | { kind: "nothing" };
 
@@ -56,11 +58,14 @@ export function pathOf(before: string): string | undefined {
 export function arrivalOf(place: PlaceOf, held: Held | undefined, peek?: (fragment: string) => LinkHead | undefined): Arrival {
   const { chain, core, hand } = place.params;
   const numbered = chain !== undefined && hand !== undefined;
+  // An open short link holds nothing after `#`: its whole address is read from the relays, whatever this tab held before.
+  const openKey = numbered ? undefined : openKeyIn(place.path);
+  if (openKey) return { kind: "short", openKey };
   if (held && held.fragment !== "") {
     const path = pathOf(held.before);
     if (!numbered && (held.before === "" || path === "/h/")) return { kind: "link", held };
-    // A short link with a card (/<open key>) belongs to the path it arrived on, until it is opened into its long address.
-    if (!numbered && path !== undefined && path === place.path && /^\/[A-Za-z0-9_-]{43}$/.test(path)) return { kind: "link", held };
+    // A short link with a card (/<card key>) belongs to the path it arrived on, until it is opened into its long address.
+    if (!numbered && path !== undefined && path === place.path && cardKeyIn(path)) return { kind: "link", held };
     if (numbered && path === place.path) return { kind: "link", held };
     if (numbered && held.before === "" && peek) {
       const head = peek(held.fragment);

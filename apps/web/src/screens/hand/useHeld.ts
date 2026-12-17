@@ -112,7 +112,7 @@ export function useOpening(held: Held | undefined): Opening | undefined {
       // A short link carries no number, so the relays are asked for its record by its own key
       // before a Hand the site does not show can be known; that Hand's `d` is then kept out of the
       // address bar, and the long address is refused as above, before it is opened.
-      const long = await openShort(short, held.before, config.site, config.relays);
+      const long = await openShort(short, held.before, config.site, config.relays, config.firstRelays ? { first: config.firstRelays } : {});
       if (!live) return undefined;
       remember({ ...long, via: openedLink()?.via ?? "address" });
       const url = new URL(long.before);

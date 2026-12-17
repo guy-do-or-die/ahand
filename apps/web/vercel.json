@@ -28,11 +28,11 @@
       "destination": "/api/count"
     },
     {
-      "source": "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})",
+      "source": "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})",
       "destination": "/api/view"
     },
     {
-      "source": "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})\\.png",
+      "source": "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})\\.png",
       "destination": "/api/view"
     },
     {

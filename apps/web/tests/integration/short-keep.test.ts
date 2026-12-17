@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { IDBFactory } from "fake-indexeddb";
-import { fullBlobReader, openBlobReader, seenShort } from "@ahand/sdk";
+import { cardReader, seenShort, shortReader } from "@ahand/sdk";
 import { fetchBlob } from "@ahand/deliver";
 
 import { startRelay, type RunningRelay } from "../../../../infra/relay/relay";
@@ -44,7 +44,7 @@ async function until(check: () => Promise<boolean> | boolean): Promise<void> {
 /** Whether a relay serves both the link's record and its card's. */
 const whole = async (url: string, address: string) => {
   const { seen } = seenOf(address);
-  const [full, card] = await Promise.all([fetchBlob([url], fullBlobReader(seen.author, seen.key), { timeoutMs: 500 }), fetchBlob([url], openBlobReader(seen.author), { timeoutMs: 500 })]);
+  const [full, card] = await Promise.all([fetchBlob([url], shortReader(seen.key), { timeoutMs: 500 }), fetchBlob([url], cardReader(seen.cardKey!), { timeoutMs: 500 })]);
   return full !== undefined && card !== undefined;
 };
 
@@ -60,7 +60,7 @@ afterEach(async () => {
 
 test("the device that made a link keeps its records locked, and gives them to a relay that lost them, once a day", async () => {
   const first = [relay(), relay()];
-  const short = (await makeShort(LONG, SITE, first.map((each) => each.url), NEVER))!;
+  const short = (await makeShort(LONG, SITE, first.map((each) => each.url), { tend: NEVER }))!;
   await until(async () => (await linkStamps()).length === 1);
   const [stamp] = await linkStamps();
   expect(stamp!.until * 1000).toBeGreaterThan(deviceClock() + 179 * TEND_EVERY);
@@ -81,7 +81,7 @@ test("the device that made a link keeps its records locked, and gives them to a 
 });
 
 test("nothing of the link can be read from what the device keeps", async () => {
-  const short = (await makeShort(LONG, SITE, [relay().url], NEVER))!;
+  const short = (await makeShort(LONG, SITE, [relay().url], { tend: NEVER }))!;
   await until(async () => (await linkStamps()).length === 1);
   const { before, fragment } = split(short.link);
   const db: IDBDatabase = await new Promise((resolve) => {
@@ -95,8 +95,8 @@ test("nothing of the link can be read from what the device keeps", async () => {
   db.close();
   expect(Object.keys(records[0]!).sort()).toEqual(["ct", "id", "iv", "tended", "until"]);
   const text = JSON.stringify(records, (_, value: unknown) => (value instanceof Uint8Array ? Buffer.from(value).toString("latin1") : value));
-  const author = Buffer.from(seenOf(short.link).seen.author).toString("hex");
-  for (const secret of [fragment, before.slice(SITE.length + 1), LINK, author, "pubkey", "expiration"]) expect(text).not.toContain(secret);
+  const key = Buffer.from(seenOf(short.link).seen.key).toString("hex");
+  for (const secret of [fragment, before.slice(SITE.length + 1), LINK, key, "pubkey", "expiration"]) expect(text).not.toContain(secret);
 });
 
 test("the page that made a link goes on until a relay that was away holds it too", async () => {
@@ -104,7 +104,7 @@ test("the page that made a link goes on until a relay that was away holds it too
   const away = startRelay({ port: 0, log: () => {} });
   const { port, url } = away;
   await away.stop();
-  const short = (await makeShort(LONG, SITE, [relay().url, relay().url, url], [300, 300, 300]))!;
+  const short = (await makeShort(LONG, SITE, [relay().url, relay().url, url], { tend: [300, 300, 300] }))!;
   expect(short).toBeDefined();
   relays.push(startRelay({ port, log: () => {} }));
   expect(await whole(url, short.link)).toBe(false);
@@ -114,19 +114,19 @@ test("the page that made a link goes on until a relay that was away holds it too
 
 test("whoever opens a link gives it to the relays that had lost it, and their device keeps nothing about it", async () => {
   const held = relay();
-  const short = (await makeShort(LONG, SITE, [held.url], NEVER))!;
+  const short = (await makeShort(LONG, SITE, [held.url], { tend: NEVER }))!;
   await until(async () => (await linkStamps()).length === 1);
 
   configureDb({ factory: new IDBFactory() }); // another person's device
   const lost = relay();
   const { before, seen } = seenOf(short.link);
-  const back = await openShort(seen, before, SITE, [held.url, lost.url], NOW);
+  const back = await openShort(seen, before, SITE, [held.url, lost.url], { tend: NOW });
   expect(`${back.before}#${back.fragment}`).toBe(LONG);
   await until(() => whole(lost.url, short.link));
   expect(await linkStamps()).toEqual([]);
   // Opened again in the same tab it is not seen to a second time.
   const other = relay();
-  await openShort(seen, before, SITE, [held.url, other.url], NOW);
+  await openShort(seen, before, SITE, [held.url, other.url], { tend: NOW });
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(other.counts().accepted).toBe(0);
 });

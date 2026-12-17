@@ -151,6 +151,13 @@ export interface AppConfig {
   tip: Address | null;
   /** Relay URLs for delivering a Give; none by default. */
   relays: string[];
+  /**
+   * Relays that keep only the first event sent to one key (`infra/short-relay`): a short link's
+   * records are given to them before any other relay shows them, and read from them as well as
+   * from `relays`, so nobody's events sent to the same key can come before them there. Absent
+   * means none, and a short link lives on `relays` alone.
+   */
+  firstRelays?: string[];
   /** The site's own origin, e.g. "https://ahand.example". */
   site: string;
   prices: PriceSnapshot;

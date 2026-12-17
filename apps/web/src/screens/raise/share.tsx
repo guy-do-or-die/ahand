@@ -48,8 +48,8 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   const [dropFailed, setDropFailed] = useState(false);
   const mustSave = locked && !gone;
   const now = useNow(chainId);
-  // The short link of the written address, made once it is on screen (short-view.tsx).
-  const short = useShort(written?.address ?? "");
+  // The short link of the written address, made once it is on screen (short-view.tsx): open for a public Hand.
+  const short = useShort(written?.address ?? "", up.record.mode === "public");
 
   // The first time the link is on screen, by the chain's clock: the sweep deletes the locked copy
   // a day later at the latest, ticked or not (sweep.ts).

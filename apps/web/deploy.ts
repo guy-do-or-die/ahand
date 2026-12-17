@@ -110,14 +110,14 @@ const deploymentFileOf = (network: Network) => join(REPO_ROOT, "contracts/deploy
 export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
 
 /**
- * A Hand's address, a short link's `/<open key>` and a bare link's `/h/` as the view server reads
+ * A Hand's address, a short link's `/<card key>` or `/<open key>` and a bare link's `/h/` as the view server reads
  * them (apps/view/src/preview.ts HAND_PATH, SHORT_PATH, BARE_PATH), and their cards (server.ts
  * OG_PATH, generic.png and site.png too). Every other page is index.html as built, which carries
  * the site's own card (vite.shared.ts `siteCard`). Unnamed groups, so Vercel adds nothing to the
  * query: `d` arrives as written.
  */
-export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})";
-export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{43})\\.png";
+export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})";
+export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})\\.png";
 
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */
 export const FUNCTION_ENTRY = "api/view.mjs";
@@ -168,6 +168,8 @@ interface PublicConfig {
   chain: { id: number; local?: boolean; rpcUrls: string[] };
   cores: { trusted: { chainId: number; core: string }[]; canonical?: string };
   relays: string[];
+  /** Relays that keep only the first event sent to one key: a short link's records go there first (infra/short-relay). */
+  firstRelays?: string[];
   site: string;
   /** The tokens the app lists; the view server writes an amount only in one of them. */
   tokens: { address: string; decimals: number; symbol: string; kind: string }[];
@@ -215,8 +217,13 @@ export function keepOn(config: Pick<PublicConfig, "keep">): boolean {
   return config.keep === true;
 }
 
+/** Every relay a page may talk to: the delivery relays, then those that keep only the first event sent to one key. */
+export function allRelaysOf(config: Pick<PublicConfig, "relays" | "firstRelays">): string[] {
+  return [...new Set([...config.relays, ...(config.firstRelays ?? [])])];
+}
+
 function sourcesOf(config: PublicConfig): CspSources {
-  return { rpcUrls: config.chain.rpcUrls, relays: config.relays, ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}) };
+  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}) };
 }
 
 type Header = { key: string; value: string };
@@ -432,7 +439,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     VIEW_CHAIN: String(config.chain.id),
     VIEW_CORES: cores.join(","),
     VIEW_CANONICAL: config.cores.canonical ?? "",
-    VIEW_RELAYS: config.relays.join(","),
+    VIEW_RELAYS: allRelaysOf(config).join(","),
     VIEW_SITE: config.site,
     VIEW_TOKENS: viewTokensOf(config.tokens),
     ...(privyOn(config) ? { VIEW_PRIVY: "1" } : {}),

@@ -173,6 +173,7 @@ export function parseExitConfig(input: unknown): AppConfig {
     accountFactory: maybeAddress(root.accountFactory, "accountFactory"),
     tip: maybeAddress(root.tip, "tip"),
     relays: list(root.relays, "relays", (v, at) => url(v, at, ["ws:", "wss:"])),
+    ...(root.firstRelays === undefined ? {} : { firstRelays: list(root.firstRelays, "firstRelays", (v, at) => url(v, at, ["ws:", "wss:"])) }),
     site: url(root.site, "site", ["http:", "https:"]),
     prices: {
       date: string(prices.date, "prices.date"),

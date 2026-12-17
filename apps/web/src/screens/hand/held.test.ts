@@ -68,12 +68,22 @@ describe("arrivalOf: which link a place shows", () => {
     expect(arrivalOf({ path: "/31337/7", search: "?d=x", params: { chain: "31337", hand: "7" } }, held).kind).toBe("link");
   });
 
-  test("a short link with a card belongs to the open key's path it arrived on, and to no other", () => {
-    const openA = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
-    const openB = "BBECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
-    const held = { before: `https://ahand.in/${openA}`, fragment: "IQECAwQFBgcICQoLDA0ODxA" };
-    expect(arrivalOf({ path: `/${openA}`, search: "", params: { open: openA } }, held).kind).toBe("link");
-    expect(arrivalOf({ path: `/${openB}`, search: "", params: { open: openB } }, held).kind).toBe("nothing");
+  test("a short link with a card belongs to the card key's path it arrived on, and to no other", () => {
+    const cardA = "AAECAwQFBgcICQoL";
+    const cardB = "BBECAwQFBgcICQoL";
+    const held = { before: `https://ahand.in/${cardA}`, fragment: "IgECAwQFBgcICQoLDA0ODxA" };
+    expect(arrivalOf({ path: `/${cardA}`, search: "", params: { open: cardA } }, held).kind).toBe("link");
+    expect(arrivalOf({ path: `/${cardB}`, search: "", params: { open: cardB } }, held).kind).toBe("nothing");
+  });
+
+  test("an open short link is read from the relays whatever this tab held before", () => {
+    const open = "AAECAwQFBgcI";
+    const held = { before: "https://ahand.in/h/", fragment: "IgECAwQFBgcICQoLDA0ODxA" };
+    for (const tabHeld of [undefined, held]) {
+      const arrival = arrivalOf({ path: `/${open}`, search: "", params: { open } }, tabHeld);
+      expect(arrival.kind).toBe("short");
+      expect(arrival.kind === "short" && Array.from(arrival.openKey)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    }
   });
 
   test("a short link no relay gave is its own sentence, and may be tried again", () => {

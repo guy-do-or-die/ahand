@@ -12,21 +12,25 @@ import type { ShortOut } from "./ui";
  * finger. When two relays did not keep it, the long address is the one shown.
  */
 
-/** Stores `address` once and gives its short form; `none` when it could not be kept. */
-export function useShort(address: string): ShortOut {
+/**
+ * Stores `address` once and gives its short form; `none` when it could not be kept. `open`: the
+ * address hides nothing (a public Hand passed on as it came), so its short link is open, with
+ * nothing after `#`.
+ */
+export function useShort(address: string, open = false): ShortOut {
   const [state, setState] = useState<{ for: string; value: ShortOut }>({ for: address, value: { status: "making" } });
   useEffect(() => {
     if (address === "") return;
     let live = true;
     setState({ for: address, value: { status: "making" } });
-    makeShort(address, config.site, config.relays).then(
+    makeShort(address, config.site, config.relays, { open, ...(config.firstRelays ? { first: config.firstRelays } : {}) }).then(
       (short) => live && setState({ for: address, value: short ? { status: "made", address: short.link, qr: short.qr } : { status: "none" } }),
       () => live && setState({ for: address, value: { status: "none" } }),
     );
     return () => {
       live = false;
     };
-  }, [address]);
+  }, [address, open]);
   return state.for === address ? state.value : { status: "making" };
 }
 
