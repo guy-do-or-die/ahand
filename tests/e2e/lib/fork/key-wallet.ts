@@ -6,11 +6,14 @@
  * Like the dev wallet it says "atomic: unsupported", so the app sends one call at a time.
  *
  * It refuses any RPC that is not on this machine: it exists for an anvil fork only, and anvil's
- * test keys must never sign for a public network.
+ * test keys must never sign for a public network. The one way past that is `testnet`, for the
+ * survival drill's live part: Base Sepolia only, and never with one of anvil's public keys.
  */
 import type { BrowserContext } from "@playwright/test";
 import { createPublicClient, createWalletClient, defineChain, http, numberToHex, type Address, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+
+import { ANVIL_KEYS } from "@ahand/sdk/testing";
 
 export const FORK_WALLET_NAME = "Fork test wallet";
 
@@ -25,9 +28,14 @@ interface Answer {
   error?: { message: string; code: number };
 }
 
-export async function injectForkWallet(context: BrowserContext, rpcUrl: string, chainId: number, key: Hex): Promise<ForkWallet> {
+const BASE_SEPOLIA = 84532;
+
+export async function injectForkWallet(context: BrowserContext, rpcUrl: string, chainId: number, key: Hex, options: { testnet?: boolean } = {}): Promise<ForkWallet> {
   const host = new URL(rpcUrl).hostname;
-  if (host !== "127.0.0.1" && host !== "localhost") throw new Error(`the fork test wallet signs for a local fork only, not ${rpcUrl}`);
+  if (options.testnet) {
+    if (chainId !== BASE_SEPOLIA) throw new Error(`the test wallet signs for Base Sepolia only, not chain ${chainId}`);
+    if ((ANVIL_KEYS as readonly string[]).some((known) => known.toLowerCase() === key.toLowerCase())) throw new Error("anvil's public keys never sign for a public network");
+  } else if (host !== "127.0.0.1" && host !== "localhost") throw new Error(`the fork test wallet signs for a local fork only, not ${rpcUrl}`);
   const chain = defineChain({ id: chainId, name: `fork of ${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } });
   const account = privateKeyToAccount(key);
   const reader = createPublicClient({ chain, transport: http(rpcUrl) });
