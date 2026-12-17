@@ -120,8 +120,12 @@ function splitPoster(poster: string, details: string): { title: string; content:
   return { title: first.trim(), content };
 }
 
-/** The reward a new form starts with. On a public test network the faucets hand out a few dollars at a time: the smallest chip first. */
-const FIRST_REWARD = TESTNET && !config.chain.local ? "5" : "20";
+/**
+ * The reward a new form starts with: the smallest chip on every public network. On a test network the
+ * faucets hand out a few dollars at a time, and on a real one the contract is unaudited. A local stand
+ * keeps $20, which its tests count on.
+ */
+const FIRST_REWARD = config.chain.local ? "20" : "5";
 
 export default function RaiseScreen() {
   const lang = useLang();
