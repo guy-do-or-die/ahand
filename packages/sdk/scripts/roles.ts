@@ -27,7 +27,7 @@ export const SECTIONS: readonly Section[] = [
     names: [
       "describeHand", "expiryAfter", "readLimits", "newSeed", "keyOfSeed", "approveCall", "raiseCall", "simulate",
       "packAttachments", "encodeLive", "fundCall", "extendCall", "castLine", "findLaterHands", "keysTypedData",
-      "masterOf", "rootSeedOf", "inboxSecretOf", "replySecretOf", "storeKeyOf", "keysMarkOf", "masterOfOwnSecret",
+      "masterOf", "rootSeedOf", "inboxSecretOf", "replySecretOf", "postSecretOf", "storeKeyOf", "keysMarkOf", "masterOfOwnSecret",
       "newOwnSecret", "passkeySaltOf", "passkeyUserOf", "passkeyIsFor", "keyFileLine", "readKeyFile", "newBook",
       "rootKeyOf", "matchRoot", "DescriptionTooLarge", "NotAKeySignatureError", "EXPIRY_MARGIN",
       "LATER_HANDS_BATCH", "LATER_HANDS_CAP", "CORE_ABI", "STATEMENT", "KEYS_DOMAIN_NAME", "KEYS_DOMAIN_VERSION",

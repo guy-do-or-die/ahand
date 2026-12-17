@@ -11,6 +11,7 @@ import { toCoreSignature } from "./sign.js";
  *   master                         = HKDF-Extract(salt = "aHand.keys/1", signature)
  *   rootSeedOf(master, book, n)    = HKDF-Expand(master, "aHand.root/1"  ‖ book ‖ n, 16)
  *   inboxSecretOf(master, book, n) = HKDF-Expand(master, "aHand.inbox/1" ‖ book ‖ n, 32)
+ *   postSecretOf(master, book, n)  = HKDF-Expand(master, "aHand.post/1"  ‖ book ‖ n, 32)
  *   storeKeyOf(master)             = HKDF-Expand(master, "aHand.store/1", 32)
  *
  * HKDF-SHA256 as RFC 5869 defines it, computed with WebCrypto's HMAC-SHA256 so that the master can
@@ -61,6 +62,7 @@ const EXTRACT_SALT = "aHand.keys/1";
 const ROOT_INFO = "aHand.root/1";
 const INBOX_INFO = "aHand.inbox/1";
 const REPLY_INFO = "aHand.reply/1";
+const POST_INFO = "aHand.post/1";
 const STORE_INFO = "aHand.store/1";
 const MARK_INFO = "aHand.mark/1";
 const OWN_SALT = "aHand.keys.own/1";
@@ -168,6 +170,16 @@ export async function inboxSecretOf(master: Hex, book: Hex, n: number): Promise<
  */
 export async function replySecretOf(master: Hex, book: Hex, n: number): Promise<Hex> {
   return expand(master, infoOf(REPLY_INFO, book, n), 32);
+}
+
+/**
+ * The post secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It is the
+ * ed25519 seed of the key that signs the Hand's post in a Bitsocial community, so the raiser is the
+ * post's author and the community's node only checks and passes it on. One key per Hand: two posts
+ * of one raiser do not share an author. It signs nothing else, and no other key follows from it.
+ */
+export async function postSecretOf(master: Hex, book: Hex, n: number): Promise<Hex> {
+  return expand(master, infoOf(POST_INFO, book, n), 32);
 }
 
 /**

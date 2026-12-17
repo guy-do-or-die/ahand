@@ -14,6 +14,7 @@ import {
   readKeyFile,
   NotAKeySignatureError,
   inboxSecretOf,
+  postSecretOf,
   keysMarkOf,
   storeKeyOf,
   keysTypedData,
@@ -119,6 +120,17 @@ describe("master, root seed and inbox secret", () => {
     expect(await keysMarkOf(await masterOf(await signatureOf(other), message(other)))).not.toBe(mark);
     expect(await keysMarkOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)))).not.toBe(mark);
     await expect(keysMarkOf("0x1234")).rejects.toThrow(/32 bytes/);
+  });
+
+  it("postSecretOf is HKDF-SHA256 with its own info, 32 bytes, and no other key of the Hand", async () => {
+    const signature = await signatureOf();
+    const master = await masterOf(signature, message());
+    for (const n of [0, 1, 300]) {
+      const secret = await postSecretOf(master, book, n);
+      expect(secret).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", infoOf("aHand.post/1", n), 32));
+      expect(secret).not.toBe(await inboxSecretOf(master, book, n));
+      expect(secret).not.toBe(await postSecretOf(master, book, n + 1));
+    }
   });
 
   it("rootSeedOf and inboxSecretOf differ, and the inbox secret is 32 bytes", async () => {

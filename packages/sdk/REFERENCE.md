@@ -480,6 +480,14 @@ replySecretOf(master: Hex, book: Hex, n: number): Promise<Hex>
 
 The reply secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It signs the raiser's replies (reply.ts) and nothing else; its address stands in the Hand's description as `reply.a1`. Kept apart from the inbox secret, which reads and signs the conversation, so a leak of one is not a leak of the other. (`src/keys.ts`)
 
+### `postSecretOf`
+
+```ts
+postSecretOf(master: Hex, book: Hex, n: number): Promise<Hex>
+```
+
+The post secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It is the ed25519 seed of the key that signs the Hand's post in a Bitsocial community, so the raiser is the post's author and the community's node only checks and passes it on. One key per Hand: two posts of one raiser do not share an author. It signs nothing else, and no other key follows from it. (`src/keys.ts`)
+
 ### `storeKeyOf`
 
 ```ts
