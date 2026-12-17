@@ -20,10 +20,14 @@
  * Sepolia is picked too. The fork's clock is then moved two hours on. Account 2, a stranger, sends
  * every refund and delivery. Nothing is sent to the network itself.
  *
- * Live: one Hand of 0.1 test USDC with payout gas zero and a two-minute expiry, raised by the key in
- * SURVIVAL_KEY_FILE (a funded Base Sepolia test key; it is read here and never printed or put on a
- * command line). The browser reads it by its link through PublicNode, sends it back once the chain's
- * clock passes the expiry, and delivers the payout that waits. Four transactions in all.
+ * A fourth Hand, open for a day, gets an answer from a one-time giver key as a give address, the
+ * way an answer travels when no relay carried it; the raiser thanks from it in exit.html.
+ *
+ * Live: two Hands of 0.1 test USDC raised by the key in SURVIVAL_KEY_FILE (a funded Base Sepolia
+ * test key; it is read here and never printed or put on a command line). One has payout gas zero
+ * and a two-minute expiry: the browser reads it by its link through PublicNode, sends it back once
+ * the chain's clock passes the expiry, and delivers the payout that waits. The other is thanked
+ * from a give address whose payee is the raiser. Seven transactions in all.
  *
  * Results: tests/e2e/test-results/survival-<fork|live>/ (fixtures.json without keys, results.json
  * with every transaction and every request the pages made, logs, screenshots).
@@ -34,11 +38,11 @@ import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, numberToHex, pad, parseEventLogs, type Address, type Hex, type PublicClient } from "viem";
+import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, numberToHex, pad, parseEventLogs, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import { aHandCoreAbi } from "@ahand/abi";
-import { approveCall, describeHand, domain, encodeLive, keyOfSeed, newSeed, newShortKey, packAttachments, raiseCall, readHand, toAddress, toShortAddress, type Call } from "@ahand/sdk";
+import { approveCall, describeHand, domain, encodeGive, encodeLive, keyOfSeed, newKey, newSeed, newShortKey, packAttachments, raiseCall, readHand, signGiveWithKey, toAddress, toShortAddress, type Call } from "@ahand/sdk";
 import { ANVIL_KEYS } from "@ahand/sdk/testing";
 
 import { buildApp, WEB_DIR } from "../../../apps/web/deploy.ts";
@@ -101,10 +105,13 @@ interface Raised {
   expiry: number;
   approveTx: Hex;
   raiseTx: Hex;
+  /** A giver's answer to the Hand, as a give address: what the raiser thanks from when no relay carried it. */
+  giveAddress?: string;
+  payee?: Address;
 }
 
 /** Raises a Hand as the app does, with a hidden link (the address carries no number), and returns its address on the site. */
-async function raise(key: Hex, title: string, reward: bigint, payoutGasK: number, seconds: number): Promise<Raised> {
+async function raise(key: Hex, title: string, reward: bigint, payoutGasK: number, seconds: number, answerTo?: Address): Promise<Raised> {
   const described = describeHand({ mode: "hidden", title, content: "Raised by the survival drill (tests/e2e/fork/survival.ts)." });
   const seed = newSeed();
   const approveTx = await send(key, approveCall(USDC, CORE, reward));
@@ -112,15 +119,26 @@ async function raise(key: Hex, title: string, reward: bigint, payoutGasK: number
   const expiry = now + seconds;
   const raiseHash = await send(key, raiseCall(CORE, { token: USDC, reward, expiry, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK, minClaimBps: 7_000, dataHash: described.dataHash }));
   const receipt = await client.getTransactionReceipt({ hash: raiseHash });
-  const [raised] = parseEventLogs({ abi: aHandCoreAbi, logs: receipt.logs, eventName: "Raised" });
-  const handId = raised!.args.handId;
+  const [event] = parseEventLogs({ abi: aHandCoreAbi, logs: receipt.logs, eventName: "Raised" });
+  const handId = event!.args.handId;
   const { hand } = await readHand(client, CORE, handId);
   const options = { canonicalCore: CORE, siteChain: CHAIN_ID };
   const publicPart = described.publicPart && packAttachments(described.publicPart);
   const link = await encodeLive({ domain: domain(CHAIN_ID, CORE), hand, signedShakes: [], seed, attachments: described.linkPart }, { ...options, publicPart });
   const address = toAddress({ site: config.site, link, shape: described.shape, publicPart: described.publicPart }, options);
   say(`Hand ${handId} raised: ${Number(reward) / 1e6} USDC, payout gas ${payoutGasK}k, expiry in ${seconds} s (${raiseHash})`);
-  return { handId: String(handId), address, raiser: privateKeyToAddress(key), reward: String(reward), payoutGasK, expiry, approveTx, raiseTx: raiseHash };
+  const raised: Raised = { handId: String(handId), address, raiser: privateKeyToAddress(key), reward: String(reward), payoutGasK, expiry, approveTx, raiseTx: raiseHash };
+  if (answerTo) {
+    // A one-time giver key answers with the whole reward to `answerTo`, as the app's "An address I have" does.
+    const giver = newKey();
+    const give = { signer: giver.address, payee: answerTo, claimBps: 10_000, routeHash: zeroHash, dataHash: zeroHash };
+    const dom = domain(CHAIN_ID, CORE);
+    const signedGive = { give, keySig: await signGiveWithKey(keyOfSeed(seed), dom, hand, give), giverSig: await signGiveWithKey(giver.privateKey, dom, hand, give) };
+    const bytes = await encodeGive({ domain: dom, hand, signedShakes: [], signedGive }, options);
+    raised.giveAddress = toAddress({ site: config.site, link: bytes, shape: "bare" }, options);
+    raised.payee = answerTo;
+  }
+  return raised;
 }
 
 /** The newest Hand on the forked chain that is open and past its expiry, raised by someone else before the fork. */
@@ -156,6 +174,7 @@ async function main(): Promise<void> {
   const shortLink = toShortAddress({ site: config.site, author: crypto.getRandomValues(new Uint8Array(32)), key: newShortKey() });
   const fixtures: Record<string, unknown> = { mode: MODE, chainId: CHAIN_ID, core: CORE, usdc: USDC, alias: ALIAS, site: config.site, ownRpc: config.chain.rpcUrls, ours: oursOf(config), dist, shortLink };
   let walletKeyFile: string;
+  let raiserKeyFile: string;
 
   if (!LIVE) {
     // 2. The fork.
@@ -183,6 +202,8 @@ async function main(): Promise<void> {
     fixtures.byLink = await raise(raiserKey, "Survival drill: sent back by its link alone", 1_000_000n, 250, HOUR);
     fixtures.waits = await raise(raiserKey, "Survival drill: payout gas zero, so the refund waits", 500_000n, 0, HOUR);
     fixtures.copy = await raise(raiserKey, "Survival drill: sent back from the kept copy", 1_000_000n, 250, HOUR);
+    // Still open after the clock moves on: a thank comes before the expiry.
+    fixtures.thanks = await raise(raiserKey, "Survival drill: thanked from a give address", 1_000_000n, 250, 24 * HOUR, privateKeyToAddress(ANVIL_KEYS[3]!));
 
     // 5. Two hours on by the chain's clock.
     await call("evm_increaseTime", [2 * HOUR]);
@@ -190,7 +211,9 @@ async function main(): Promise<void> {
     fixtures.forkRpc = FORK_RPC;
     fixtures.sender = privateKeyToAddress(ANVIL_KEYS[2]!);
     walletKeyFile = join(WORK, "wallet.key");
-    writeFileSync(walletKeyFile, ANVIL_KEYS[2]!, { mode: 0o600 }); // a public anvil key: it signs for the fork only
+    writeFileSync(walletKeyFile, ANVIL_KEYS[2]!, { mode: 0o600 }); // public anvil keys: they sign for the fork only
+    raiserKeyFile = join(WORK, "raiser.key");
+    writeFileSync(raiserKeyFile, raiserKey, { mode: 0o600 });
   } else {
     const keyFile = process.env.SURVIVAL_KEY_FILE;
     if (!keyFile) throw new Error("--live needs SURVIVAL_KEY_FILE: a funded Base Sepolia test key");
@@ -203,8 +226,11 @@ async function main(): Promise<void> {
     say(`test key ${raiser}: ${Number(usdc) / 1e6} USDC, ${Number(eth) / 1e18} ETH`);
     if (usdc < 100_000n || eth < 50_000_000_000_000n) throw new Error("the test key needs 0.1 USDC and 0.00005 ETH");
     fixtures.live = await raise(key, "Survival drill (live): payout gas zero, sent back and delivered by the exit file", 100_000n, 0, 120);
+    // The payee is the raiser itself: the test dollars come back.
+    fixtures.thanks = await raise(key, "Survival drill (live): thanked from a give address by the exit file", 100_000n, 250, 24 * HOUR, raiser);
     fixtures.sender = raiser;
     walletKeyFile = keyFile;
+    raiserKeyFile = keyFile;
   }
 
   const fixturesFile = join(WORK, "fixtures.json");
@@ -215,7 +241,7 @@ async function main(): Promise<void> {
   say("browser: tests/e2e/fork/survival.spec.ts");
   const run = spawnSync(process.execPath, ["x", "playwright", "test", "tests/e2e/fork/survival.spec.ts", "--project", "phone", "--reporter", "list"], {
     cwd: REPO,
-    env: { ...process.env, SURVIVAL_WORK: WORK, SURVIVAL_WALLET_KEY_FILE: walletKeyFile, STAND_BASE_URL: "http://127.0.0.1:9" },
+    env: { ...process.env, SURVIVAL_WORK: WORK, SURVIVAL_WALLET_KEY_FILE: walletKeyFile, SURVIVAL_RAISER_KEY_FILE: raiserKeyFile, STAND_BASE_URL: "http://127.0.0.1:9" },
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });

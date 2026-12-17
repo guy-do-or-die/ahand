@@ -26,10 +26,10 @@ The browser half repeats as one script, with Chromium resolving none of aHand's 
 
 ```sh
 bun tests/e2e/fork/survival.ts                                   # a fork of Base Sepolia, its clock moved on: nothing is sent to the network
-SURVIVAL_KEY_FILE=<a funded test key> bun tests/e2e/fork/survival.ts --live   # Base Sepolia itself: 0.1 test USDC, four transactions
+SURVIVAL_KEY_FILE=<a funded test key> bun tests/e2e/fork/survival.ts --live   # Base Sepolia itself: two Hands of 0.1 test USDC, seven transactions
 ```
 
-It builds the app from `apps/web/src/config/base-sepolia.json` as the site does and opens `dist/exit.html` and `dist/ahand.html` from disk. `exit.html` reads a Hand by its hidden link alone and sends it back, sends back a Hand whose payout gas is zero and delivers what then waits, and, on the fork, sends back a Hand raised on Base Sepolia before the fork by its number. The kept copy opens a hidden link once its network address is typed under the lens on `/without-us`, and sends that Hand back. Every transaction and every request the pages made are in `tests/e2e/test-results/survival-<fork|live>/results.json`.
+It builds the app from `apps/web/src/config/base-sepolia.json` as the site does and opens `dist/exit.html` and `dist/ahand.html` from disk. `exit.html` reads a Hand by its hidden link alone and sends it back, sends back a Hand whose payout gas is zero and delivers what then waits, thanks from a give address, and, on the fork, sends back a Hand raised on Base Sepolia before the fork by its number. The kept copy opens a hidden link once its network address is typed under the lens on `/without-us`, and sends that Hand back. Every transaction and every request the pages made are in `tests/e2e/test-results/survival-<fork|live>/results.json`.
 
 ## The relays are down
 

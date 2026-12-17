@@ -34,6 +34,8 @@ interface Raised {
   reward: string;
   payoutGasK: number;
   expiry: number;
+  giveAddress?: string;
+  payee?: Address;
 }
 interface Fixtures {
   mode: "fork" | "live";
@@ -51,6 +53,7 @@ interface Fixtures {
   byLink?: Raised;
   waits?: Raised;
   copy?: Raised;
+  thanks?: Raised;
   live?: Raised;
 }
 
@@ -84,10 +87,10 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 /** A person with nothing but a browser, a wallet and the files: aHand's names resolve nowhere. */
-async function person(browser: Browser): Promise<{ context: BrowserContext; page: Page; asked: Asked[] }> {
+async function person(browser: Browser, keyFile = process.env.SURVIVAL_WALLET_KEY_FILE!): Promise<{ context: BrowserContext; page: Page; asked: Asked[] }> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const asked = await cutOff(context, F.ours, F.alias, F.forkRpc);
-  const key = readFileSync(process.env.SURVIVAL_WALLET_KEY_FILE!, "utf8").trim() as Hex;
+  const key = readFileSync(keyFile, "utf8").trim() as Hex;
   await injectForkWallet(context, LIVE ? F.alias : F.forkRpc!, F.chainId, key, { testnet: LIVE });
   const page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());
@@ -223,6 +226,29 @@ test("exit.html: a Hand raised on Base Sepolia before the fork, read by its numb
   expect((await hands(real.handId)).closedAt).toBeGreaterThan(0);
   expect((await balance(real.raiser)) + (await pendingOf(real.raiser)) - before).toBe(BigInt(real.reward));
   record(`exit.refundReal.${real.handId}`, { tx, raiser: real.raiser, reward: real.reward });
+  await context.close();
+});
+
+test("exit.html: the raiser thanks from a give address, the answer that came by hand while the relays were gone", async ({ browser }) => {
+  test.setTimeout(180_000);
+  test.skip(!F.thanks, "a run that raised no Hand to thank");
+  const hand = F.thanks!;
+  const { context, page, asked } = await person(browser, process.env.SURVIVAL_RAISER_KEY_FILE!);
+  await openExit(page);
+  const before = await balance(hand.payee!);
+  await page.getByTestId("exit-thank-input").fill(hand.giveAddress!);
+  await page.getByTestId("exit-thank-open").click();
+  await expect(page.getByTestId("exit-thank-core")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("exit-thank-share")).toHaveAttribute("data-amount", hand.reward);
+  await page.getByTestId("exit-thank-send").click();
+  await expect(page.getByTestId("exit-thank-tx")).toHaveAttribute("data-value", "mined", { timeout: 120_000 });
+  await expect(page.getByTestId("exit-thank-done")).toBeVisible();
+  const tx = await txOf(page, "thank");
+  await shot(page, `${F.mode}-exit-thanked`);
+  expect((await hands(hand.handId)).closedAt).toBeGreaterThan(0);
+  expect((await balance(hand.payee!)) - before).toBe(BigInt(hand.reward));
+  record(`exit.thank.${hand.handId}`, { tx, payee: hand.payee, amount: hand.reward });
+  record("exit.asked.thank", asked);
   await context.close();
 });
 
