@@ -47,4 +47,4 @@ What shows each property of the system, and what that does not show. Every row n
 
 - A real wallet's atomic batch of setup and thank (EIP-5792). The app sends the two calls one after the other.
 - A real phone, a camera reading a printed code, a messenger's preview robot. They need a person's hands.
-- A professional audit of Core.
+- A professional audit of Core. What outside reviews read and found instead: [reviews](reviews.md).

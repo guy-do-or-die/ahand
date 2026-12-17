@@ -55,7 +55,7 @@ Anyone can `refund` after the expiry. Someone who sends it with too little gas c
 
 ### 12. Unaudited
 
-No professional audit of Core has been done.
+No professional audit of Core has been done. What was checked instead, by whom and on which commit: [reviews](reviews.md).
 
 ## The token
 

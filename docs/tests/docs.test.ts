@@ -3,10 +3,12 @@
  * the code can break without anyone touching the page: the recipe for contracts/lib, the programs,
  * test-port variables and browser suites the README names, the stand's deployment file, the links
  * between pages, the paths and test titles they name, no test counts, Core's names on docs/core.md,
- * the glossary's words, and the figures of the limits, defaults, deploy and how-it-works pages.
+ * the glossary's words, the figures of the limits, defaults, deploy and how-it-works pages, and the
+ * reviews page's hashes and test names.
  * Run from the root: `bun run test:docs`.
  */
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -25,7 +27,7 @@ const README = read("README.md");
 const PAGES = ["README.md", ...readdirSync(join(ROOT, "docs")).filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`)].sort();
 
 /** The pages that name every path from the repository's root. */
-const FROM_ROOT = ["README.md", "docs/limits.md", "docs/defaults.md", "docs/runbook.md", "docs/deploy.md", "docs/core.md", "docs/glossary.md", "docs/how-it-works.md", "docs/app-duties.md", "docs/without-the-site.md", "docs/evidence.md"];
+const FROM_ROOT = ["README.md", "docs/limits.md", "docs/defaults.md", "docs/runbook.md", "docs/deploy.md", "docs/core.md", "docs/glossary.md", "docs/how-it-works.md", "docs/app-duties.md", "docs/without-the-site.md", "docs/evidence.md", "docs/reviews.md"];
 
 /** Whether git ignores a path: a build's output (contracts/out, a dist folder) exists only after a build. */
 function ignored(path: string): boolean {
@@ -392,5 +394,22 @@ describe("how it works", () => {
     // What the SDK does: a row built on the file's events and views reads "recorded" offline, never true.
     expect(read("docs/sdk.md")).toContain('rows built on the file\'s events and views read `"recorded"`, never `true`');
     expect(read("packages/sdk/src/proof.ts")).toContain(`check.basis === "recorded" && check.verdict === true ? { ...check, verdict: "recorded" }`);
+  });
+});
+
+describe("reviews", () => {
+  const page = read("docs/reviews.md");
+
+  test("each contract's SHA-256 on the reviews page is the hash of that file in this tree", () => {
+    const rows = [...page.matchAll(/^\| `(contracts\/src\/[A-Za-z]+\.sol)` \| `([0-9a-f]{64})` \|/gm)];
+    expect(rows.map((row) => row[1])).toEqual(["contracts/src/AHandCore.sol", "contracts/src/AHandTip.sol", "contracts/src/AHandSignals.sol"]);
+    for (const [, path, hash] of rows) expect(createHash("sha256").update(readFileSync(join(ROOT, path!))).digest("hex"), path).toBe(hash!);
+  });
+
+  test("every test the reviews page names stands in contracts/test", () => {
+    const tests = walk("contracts/test", (path) => path.endsWith(".sol")).map(read).join("\n");
+    const named = [...page.matchAll(/`((?:test|testFuzz)_[A-Za-z0-9_]+)`/g)].map((m) => m[1]!);
+    expect(named.length).toBeGreaterThan(3);
+    expect(named.filter((name) => !tests.includes(`function ${name}(`))).toEqual([]);
   });
 });
