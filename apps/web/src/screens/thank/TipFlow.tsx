@@ -17,6 +17,7 @@ import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
+import { Unaudited } from "../../shell/Unaudited";
 
 type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; code?: string; held?: true };
 
@@ -190,6 +191,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           ) : null}
           {/* A tip carries this answer's route onto the chain; a thanked answer's route is there already. */}
           {!thankedThis ? <p className="ah-label m-0">{t("thank.tip.public")}</p> : null}
+          <Unaudited />
           <ActButton
             hold={wallet.status === "connected"}
             variant="amber"

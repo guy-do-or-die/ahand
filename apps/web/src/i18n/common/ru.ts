@@ -182,6 +182,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.noCore.retry": "Проверить ещё раз",
   "common.lens.cap": "Предел 180 д · минус 10 мин, чтобы не опоздать",
   "common.lens.core": "Core {core}",
+  "common.unaudited": "Настоящие доллары (USDC) в сети {network}. Контракт без аудита.",
 
   // ── Общие строки ошибок ───────────────────────────────────────────────
   "common.error.offline": "Сеть сейчас недоступна. Ничего не отправлено.",

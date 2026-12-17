@@ -39,6 +39,7 @@ import { daysForDate, expiryFor, fieldDate, MAX_BEFORE_HASH, MAX_DETAILS, MAX_TI
 import { MODE_WORD, Poster, Unfurl, Visibility } from "./parts";
 import { Share } from "./share";
 import { Faucets, OnExplorer } from "../../shell/OnExplorer";
+import { Unaudited } from "../../shell/Unaudited";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 
 /** This build logs in through Privy: the way in is "Log in", not "Connect a wallet". */
@@ -655,6 +656,7 @@ export default function RaiseScreen() {
         ) : null}
         {/* The confirmation of a decision made on the landing (docs/phone.md "Decide, then confirm"): it says
             what will happen, with no hand, and is held, since the reward put aside does not come back. */}
+        {reward !== undefined && reward > 0n ? <Unaudited /> : null}
         <ActButton hold variant="amber" data-testid={TID.raise.swipe} disabled={!canSwipe} {...(waitingFor ? { "aria-describedby": "raise-swipe-note" } : {})} onClick={() => void swipe()}>
           {reward !== undefined && reward > 0n ? t("raise.swipe.amount", { amount: exactMoney(reward, decimals, lang) }) : t("raise.swipe")}
         </ActButton>
