@@ -101,22 +101,37 @@ export function cardKeyOf(salt: Uint8Array, rest: string): Uint8Array {
   return labelled("card", cardSaltOf(salt), stringToBytes(openPartOf(rest))).slice(0, CARD_KEY_BYTES);
 }
 
-/** The secret a record of this key is sent to; its public half is what a relay is asked for. */
-export function shortReader(key: Uint8Array): Hex {
+/**
+ * What finds and opens the records of one key: the secret a record is sent to (its public half is
+ * what a relay is asked for) and the NIP-44 conversation key it is sealed with, both derived from
+ * the key alone. With the conversation key a reader tells a record from anyone else's event sent
+ * to the same key with one hash, not a curve multiplication.
+ */
+export interface ShortReader {
+  rcpt: Hex;
+  conversation: Hex;
+}
+
+function readerFor(label: string, key: Uint8Array): ShortReader {
+  return { rcpt: scalar(`${label}rcpt`, key), conversation: bytesToHex(labelled(`${label}conversation`, key)) };
+}
+
+/** What finds and opens the full record of a short link's key. */
+export function shortReader(key: Uint8Array): ShortReader {
   checkBytes(key, SHORT_KEY_BYTES, "a short link's key");
-  return scalar("rcpt", key);
+  return readerFor("", key);
 }
 
-/** The secret a card's record is sent to. */
-export function cardReader(cardKey: Uint8Array): Hex {
+/** What finds and opens a card's record. */
+export function cardReader(cardKey: Uint8Array): ShortReader {
   checkBytes(cardKey, CARD_KEY_BYTES, "a card key");
-  return scalar("card-rcpt", cardKey);
+  return readerFor("card-", cardKey);
 }
 
-/** The secret an open record is sent to. */
-export function openReader(openKey: Uint8Array): Hex {
+/** What finds and opens an open record. */
+export function openReader(openKey: Uint8Array): ShortReader {
   checkBytes(openKey, OPEN_KEY_BYTES, "an open key");
-  return scalar("open-rcpt", openKey);
+  return readerFor("open-", openKey);
 }
 
 function textOf(salt: Uint8Array, body: string): string {
@@ -138,10 +153,9 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
 
-/** One record to store: its text and the secret it is sent to. */
-export interface ShortRecord {
+/** One record to store: its text, the secret it is sent to and the conversation key it is sealed with. */
+export interface ShortRecord extends ShortReader {
   text: string;
-  rcpt: Hex;
 }
 
 /** What `makeShortRecords` gives: the records to store and the link that finds them. */
@@ -170,14 +184,14 @@ export function makeShortRecords(rest: string, form: ShortForm, salt: Uint8Array
   for (;;) {
     if (form === "open") {
       const openKey = openKeyOf(salt, rest);
-      if (!DIGITS_ONLY.test(toText(openKey))) return { form, openKey, records: [{ text: textOf(salt, rest), rcpt: openReader(openKey) }] };
+      if (!DIGITS_ONLY.test(toText(openKey))) return { form, openKey, records: [{ text: textOf(salt, rest), ...openReader(openKey) }] };
     } else {
       const key = shortKeyOf(salt, rest);
-      const full = { text: textOf(salt, rest), rcpt: shortReader(key) };
+      const full = { text: textOf(salt, rest), ...shortReader(key) };
       if (form === "bare") return { form, key, records: [full] };
       const cardKey = cardKeyOf(salt, rest);
       if (!DIGITS_ONLY.test(toText(cardKey))) {
-        return { form, key, cardKey, records: [full, { text: textOf(cardSaltOf(salt), openPartOf(rest)), rcpt: cardReader(cardKey) }] };
+        return { form, key, cardKey, records: [full, { text: textOf(cardSaltOf(salt), openPartOf(rest)), ...cardReader(cardKey) }] };
       }
     }
     salt = newSalt();

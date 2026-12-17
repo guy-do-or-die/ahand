@@ -2731,26 +2731,26 @@ The card key of the address `rest` stored after `salt`: it names its open part, 
 ### `shortReader`
 
 ```ts
-shortReader(key: Uint8Array): Hex
+shortReader(key: Uint8Array): ShortReader
 ```
 
-The secret a record of this key is sent to; its public half is what a relay is asked for. (`src/short.ts`)
+What finds and opens the full record of a short link's key. (`src/short.ts`)
 
 ### `cardReader`
 
 ```ts
-cardReader(cardKey: Uint8Array): Hex
+cardReader(cardKey: Uint8Array): ShortReader
 ```
 
-The secret a card's record is sent to. (`src/short.ts`)
+What finds and opens a card's record. (`src/short.ts`)
 
 ### `openReader`
 
 ```ts
-openReader(openKey: Uint8Array): Hex
+openReader(openKey: Uint8Array): ShortReader
 ```
 
-The secret an open record is sent to. (`src/short.ts`)
+What finds and opens an open record. (`src/short.ts`)
 
 ### `restInRecord`
 
@@ -3088,13 +3088,21 @@ type ShortForm = "bare" | "card" | "open";
 
 How a short link is written: bare (a hidden Hand, a QR code), with a card (unlisted), or open (public). (`src/short.ts`)
 
+### `ShortReader`
+
+```ts
+interface ShortReader { rcpt: Hex; conversation: Hex; }
+```
+
+What finds and opens the records of one key: the secret a record is sent to (its public half is what a relay is asked for) and the NIP-44 conversation key it is sealed with, both derived from the key alone. With the conversation key a reader tells a record from anyone else's event sent to the same key with one hash, not a curve multiplication. (`src/short.ts`)
+
 ### `ShortRecord`
 
 ```ts
-interface ShortRecord { text: string; rcpt: Hex; }
+interface ShortRecord extends ShortReader { text: string; }
 ```
 
-One record to store: its text and the secret it is sent to. (`src/short.ts`)
+One record to store: its text, the secret it is sent to and the conversation key it is sealed with. (`src/short.ts`)
 
 ### `ShortMade`
 
