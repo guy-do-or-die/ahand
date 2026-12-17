@@ -1,0 +1,21 @@
+{
+  "name": "@ahand/short-relay",
+  "version": "0.1.0",
+  "description": "aHand's short-link relay: a NIP-01 relay that keeps only the first record sent to one key, on one SQLite file",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "start": "bun relay.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "nostr-tools": "2.26.1"
+  },
+  "devDependencies": {
+    "@ahand/deliver": "workspace:*",
+    "@types/bun": "1.4.4",
+    "typescript": "5.9.3"
+  }
+}

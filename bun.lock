@@ -113,6 +113,18 @@
         "typescript": "5.9.3",
       },
     },
+    "infra/short-relay": {
+      "name": "@ahand/short-relay",
+      "version": "0.1.0",
+      "dependencies": {
+        "nostr-tools": "2.26.1",
+      },
+      "devDependencies": {
+        "@ahand/deliver": "workspace:*",
+        "@types/bun": "1.4.4",
+        "typescript": "5.9.3",
+      },
+    },
     "infra/stand": {
       "name": "@ahand/stand",
       "version": "0.1.0",
@@ -225,6 +237,8 @@
     "@ahand/relay": ["@ahand/relay@workspace:infra/relay"],
 
     "@ahand/sdk": ["@ahand/sdk@workspace:packages/sdk"],
+
+    "@ahand/short-relay": ["@ahand/short-relay@workspace:infra/short-relay"],
 
     "@ahand/stand": ["@ahand/stand@workspace:infra/stand"],
 
