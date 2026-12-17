@@ -4,7 +4,7 @@
  * one pass of a few requests, each asked at most twice: its host takes frequent asking for an attack.
  */
 import { aHandCoreAbi, usdcGasOf, usdcOf } from "@ahand/abi";
-import { newBlobAuthor, newChatKey, sealBlob, storeBlobs } from "@ahand/deliver";
+import { newBlobSigner, newChatKey, sealBlob, storeBlobs } from "@ahand/deliver";
 import { CIRCLE_PAYMASTER_ABI, findBlockAt, readCirclePrice } from "@ahand/sdk";
 import { getAbiItem, isAddressEqual, type Address, type PublicClient } from "viem";
 
@@ -203,7 +203,7 @@ export function lookAtRelays(config: AppConfig, options: { patience?: Patience }
         `relay:${host(url)}`,
         "the relay stores an event and gives it back",
         async () => {
-          const event = sealBlob({ sign: newBlobAuthor().sign, rcpt: newChatKey().secret }, "watch", { lifetime: EVENT_LIFETIME });
+          const event = sealBlob({ sign: newBlobSigner(), rcpt: newChatKey().secret }, "watch", { lifetime: EVENT_LIFETIME });
           const started = performance.now();
           const { ok, answers } = await storeBlobs([url], [event], { timeoutMs: Math.min(10_000, patience.timeoutMs) });
           const answer = answers[0]![0];
