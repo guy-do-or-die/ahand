@@ -15,6 +15,7 @@ import {
 } from "viem";
 
 import { aHandCoreAbi } from "@ahand/abi";
+import { makeShortRecords, toText } from "@ahand/sdk";
 
 import { tokensOf, type ViewConfig } from "../src/config.ts";
 import { readerFor } from "../src/preview.ts";
@@ -230,42 +231,64 @@ describe("the reader's own client", () => {
   });
 });
 
-describe("a short link's card (/<open key>)", () => {
-  const OPEN = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+describe("a short link's card (/<card key>, /<open key>)", () => {
+  const card = makeShortRecords("/7#BBBB", "card");
+  const CARD = `/${toText(card.cardKey!)}`;
+  const open = makeShortRecords("/7#CCCC", "open");
+  const OPEN = `/${toText(open.openKey!)}`;
+  /** A relay that holds `texts` (in that order) and gives the first that its reader accepts. */
+  const relayOf = (texts: string[], asked: string[][] = []): NonNullable<Parameters<typeof readerFor>[2]>["fetchOpen"] => async (relays, _rcpt, _ms, accept) => {
+    asked.push([...relays]);
+    return texts.find(accept);
+  };
 
-  it("reads the open part from the relays once, and cards the Hand it names under its own path", async () => {
+  it("reads the card's record from the relays once, and cards the Hand it names under its own path", async () => {
     node.mode = "hand";
     const asked: string[][] = [];
-    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, {
-      ttlMs: 0,
-      fetchOpen: async (relays) => {
-        asked.push([...relays]);
-        return "/7";
-      },
-    });
-    const preview = await reader.preview(`/${OPEN}`, "");
-    expect(preview).toMatchObject({ kind: "hand", handId: 7n, path: `/${OPEN}`, state: "open" });
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([card.records[1]!.text], asked) });
+    const preview = await reader.preview(CARD, "");
+    expect(preview).toMatchObject({ kind: "hand", handId: 7n, path: CARD, state: "open" });
     expect(preview.kind === "hand" && preview.d).toBeUndefined();
-    await reader.preview(`/${OPEN}`, "l=ru");
+    await reader.preview(CARD, "l=ru");
     expect(asked).toEqual([["wss://relay.test"]]);
   });
 
-  it("is the generic card, kept by nobody, when no relay gives the open part", async () => {
-    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => undefined });
-    expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+  it("cards an open short link's Hand from what stood before # in its record", async () => {
+    node.mode = "hand";
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([open.records[0]!.text]) });
+    expect(await reader.preview(OPEN, "")).toMatchObject({ kind: "hand", handId: 7n, path: OPEN, state: "open" });
   });
 
-  it("never cards what the open part names unless it is a Hand's address", async () => {
-    for (const text of ["/raise", "//evil.example/7", "/7#link", "/7 x"]) {
-      const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => text });
-      expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+  it("takes no record that does not hash to the path: another Hand under the same key is junk", async () => {
+    node.mode = "hand";
+    const salt = card.records[1]!.text.slice(0, 22);
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([`${salt}/8`, open.records[0]!.text]) });
+    expect(await reader.preview(CARD, "")).toEqual({ kind: "generic", transient: true });
+  });
+
+  it("is the generic card, kept by nobody, when no relay gives the record", async () => {
+    const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: async () => undefined });
+    expect(await reader.preview(CARD, "")).toEqual({ kind: "generic", transient: true });
+    expect(await reader.preview(OPEN, "")).toEqual({ kind: "generic", transient: true });
+  });
+
+  it("never cards what a record names unless it is a Hand's address", async () => {
+    for (const rest of ["/raise#x", "/7?x=1 y#z"]) {
+      let made: ReturnType<typeof makeShortRecords>;
+      try {
+        made = makeShortRecords(rest, "card");
+      } catch {
+        continue;
+      }
+      const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([made.records[1]!.text]) });
+      expect(await reader.preview(`/${toText(made.cardKey!)}`, "")).toEqual({ kind: "generic", transient: true });
     }
   });
 
   it("reads nothing without relays", async () => {
     let asked = false;
-    const reader = readerFor(config, undefined, { ttlMs: 0, fetchOpen: async () => ((asked = true), "/7") });
-    expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
+    const reader = readerFor(config, undefined, { ttlMs: 0, fetchOpen: async () => ((asked = true), card.records[1]!.text) });
+    expect(await reader.preview(CARD, "")).toEqual({ kind: "generic", transient: true });
     expect(asked).toBe(false);
   });
 });
