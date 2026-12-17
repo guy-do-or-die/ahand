@@ -94,9 +94,16 @@ async function payByCardAside(): Promise<void> {
   if (personShown()?.who === "me") setCard({ ...card, line: cardLineOf(outcome) });
 }
 
-/** The card window is offered for a wallet Privy keeps, on a real network, for a token Privy's providers sell. */
+/**
+ * Whether one real purchase through the card window has gone through on the site's real network. Until
+ * it has, the window is not offered: its "Paid. The money arrives here in a few minutes." was never seen
+ * with real money. Set to true by the commit that records that purchase.
+ */
+const CARD_TRIED = false;
+
+/** The card window is offered for a wallet Privy keeps, on a real network once a purchase there was tried, for a token Privy's providers sell. */
 function cardOffered(email: boolean | undefined, token: TokenConfig): boolean {
-  return config.privy !== undefined && !TESTNET && email === true && token.kind === "usdc";
+  return CARD_TRIED && config.privy !== undefined && !TESTNET && email === true && token.kind === "usdc";
 }
 
 function AddMoney({ address, token }: { address: Address; token: TokenConfig }) {
