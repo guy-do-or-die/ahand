@@ -109,10 +109,9 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
   expect(shown).toContain(title);
   expect(shown).toContain("$50");
 
-  // The short link that is copied first: the open key before # for a card, K after it; it opens the same Hand.
+  // The short link that is copied first: the card key before # (16 characters), K after it; it opens the same Hand.
   const short = await copiedShort(page);
-  // The open key is a 32-byte author key since short v2.
-  expect(short).toMatch(/\/[A-Za-z0-9_-]{43}#[A-Za-z0-9_-]{23}$/);
+  expect(short).toMatch(/\/[A-Za-z0-9_-]{16}#[A-Za-z0-9_-]{23}$/);
   const shownShort = await openedTitle(browser, short);
   expect(shownShort).toContain(title);
   expect(shownShort).toContain("$50");
@@ -154,6 +153,10 @@ test("hidden at 180 days, public, and one with no reward (no approve); each hold
   const pub = craft<{ shape: string; description: { content: string } }>("open", await copied(page));
   expect(pub.shape).toBe("described");
   expect(pub.description.content).toBe("Jazz standards, two sets.");
+  // Its short link is open: the open key alone, nothing after #, and it opens the same Hand elsewhere.
+  const pubShort = await copiedShort(page);
+  expect(pubShort).toMatch(/\/[A-Za-z0-9_-]{12}$/);
+  expect(await openedTitle(browser, pubShort)).toContain("A bass player for Saturday");
 
   // No reward: "your call" at zero; exactly one action leaves the account (no approve).
   await page.getByRole("button", { name: /Raise another hand/ }).click();

@@ -101,10 +101,9 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   expect(kept.map((record) => [record.handId, record.position])).toEqual([[String(unlisted.handId), 0]]); // the first place on the route after the raiser
   // The read-back is said in words; its "checked here" mark is the lens's.
   await expect(readBack).not.toContainText("checked here", { ignoreCase: true });
-  // What is copied is the short link, with the open key before # for the card; the long one is a press away.
+  // What is copied is the short link, with the card key before # for the card; the long one is a press away.
   const next = await newAddress(page);
-  // The open key is a 32-byte author key since short v2.
-  expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{43}#`));
+  expect(next).toMatch(new RegExp(`^${stand.site}/[A-Za-z0-9_-]{16}#[A-Za-z0-9_-]{23}$`));
   await way(page, "short-long");
   const long = (await linkIn(page.getByTestId("short-long-row")));
   expect(long.startsWith(`${stand.site}/${unlisted.handId}?d=`)).toBe(true);
@@ -118,7 +117,7 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   // Only when the stand serves through the view server (stand.json "server"), not static.ts.
   if ((stand as unknown as { server?: string }).server === "view") {
     expect(meta("og:title")).toContain(unlisted.title);
-    expect(meta("og:image")).toMatch(/\/og\/[A-Za-z0-9_-]{43}\.png/);
+    expect(meta("og:image")).toMatch(/\/og\/[A-Za-z0-9_-]{16}\.png/);
     const image = await page.request.get(meta("og:image").replaceAll("&amp;", "&"), { headers: robot });
     expect(image.headers()["content-type"]).toBe("image/png");
   }

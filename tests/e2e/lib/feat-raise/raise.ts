@@ -154,7 +154,8 @@ export async function copiedShort(page: Page): Promise<string> {
   await expect(row).toHaveAttribute("data-value", "made", { timeout: 15_000 });
   await row.getByTestId("kit-copy-button").first().click();
   const link = await page.evaluate(() => navigator.clipboard.readText());
-  const { host, pathname } = new URL(link);
-  await expect(page.getByTestId("raise-unfurl")).toContainText(`${host}${pathname.slice(0, 5)}…#…`);
+  const { host, pathname, hash } = new URL(link);
+  // An open short link (a public Hand) has nothing after #, and the picture of the message says so.
+  await expect(page.getByTestId("raise-unfurl")).toContainText(`${host}${pathname.slice(0, 5)}…${hash ? "#…" : ""}`);
   return link;
 }
