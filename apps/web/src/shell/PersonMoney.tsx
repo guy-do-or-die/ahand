@@ -130,7 +130,7 @@ function AddMoney({ address, token }: { address: Address; token: TokenConfig }) 
         <Faucets />
       )}
       <p className="ah-label m-0" data-testid={TID.shell.personOtherApp}>
-        {t("common.person.money.otherApp", { network })}
+        {t("common.person.money.otherApp", { network, symbol: token.symbol })}
       </p>
       {lens ? (
         <div className="flex flex-col gap-2">

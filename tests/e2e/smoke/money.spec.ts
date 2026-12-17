@@ -152,11 +152,11 @@ test("an account with dollars and no ETH is told the cost needs a little ETH, an
   }
 });
 
-test("Add money names the network to send dollars on from another app, with no token symbol, no QR in the calm view and no card window on a local build", async ({ page }) => {
+test("Add money names the token and the network to send it on from another app, with no QR in the calm view and no card window on a local build", async ({ page }) => {
   const sheet = await sheetAs(page, 5);
   await sheet.getByTestId("shell-person-add").click();
   const ways = sheet.getByTestId("shell-person-add-ways");
-  await expect(ways.getByTestId("shell-person-other-app")).toContainText("send dollars on");
+  await expect(ways.getByTestId("shell-person-other-app")).toContainText(`send ${token.symbol} on`);
   await expect(ways.getByTestId("shell-person-card")).toHaveCount(0);
   await expect(ways.locator(".ah-qr")).toHaveCount(0);
   // One way open at a time: Take out closes Add money.
