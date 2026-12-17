@@ -106,15 +106,15 @@ describe("short link (v3: keys checked against what they point at)", () => {
     }
   });
 
-  it("sends each record to a secret of its own, derived from the key alone", () => {
+  it("sends each record to a secret of its own and seals it with a conversation key of its own, both derived from the key alone", () => {
     const card = makeShortRecords(UNLISTED, "card", SALT);
     const open = makeShortRecords(PUBLIC, "open", SALT);
-    expect(card.records[0].rcpt).toBe(shortReader(card.key!));
-    expect(card.records[1].rcpt).toBe(cardReader(card.cardKey!));
-    expect(open.records[0].rcpt).toBe(openReader(open.openKey!));
-    const all = [card.records[0].rcpt, card.records[1].rcpt, open.records[0].rcpt];
-    expect(new Set(all).size).toBe(3);
-    for (const rcpt of all) expect(rcpt).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(card.records[0]).toMatchObject(shortReader(card.key!));
+    expect(card.records[1]).toMatchObject(cardReader(card.cardKey!));
+    expect(open.records[0]).toMatchObject(openReader(open.openKey!));
+    const all = [card.records[0], card.records[1], open.records[0]].flatMap((record) => [record.rcpt, record.conversation]);
+    expect(new Set(all).size).toBe(6);
+    for (const secret of all) expect(secret).toMatch(/^0x[0-9a-f]{64}$/);
   });
 
   it("takes each form only for the address it fits", () => {

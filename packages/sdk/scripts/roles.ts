@@ -128,7 +128,7 @@ export const SECTIONS: readonly Section[] = [
       "DELEGATION_GAS", "SHORT_KIND", "SHORT_KEY_BYTES", "CARD_KEY_BYTES", "CARD_KEY_CHARS", "OPEN_KEY_BYTES",
       "OPEN_KEY_CHARS", "SALT_BYTES", "SALT_CHARS", "MAX_RECORD_CHARS", "MAX_STORED_CHARS",
       "PUBLIC_PART_MAX_CHARS", "PRICES", "PriceSnapshot", "Cost", "Attribution", "Action", "ActionCalls",
-      "CirclePrice", "OpLimits", "ShortForm", "ShortRecord", "ShortMade", "SeenShort",
+      "CirclePrice", "OpLimits", "ShortForm", "ShortReader", "ShortRecord", "ShortMade", "SeenShort",
     ],
   },
   {
