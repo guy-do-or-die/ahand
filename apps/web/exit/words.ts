@@ -41,7 +41,9 @@ const en = {
   "wallet.notRaiser": "Only the raiser's account can send the thank: {raiser}.",
 
   "hand.title": "A hand",
-  "hand.number": "Hand number",
+  "hand.number": "Hand number or link",
+  "hand.notHand": "Neither a Hand's number nor its link.",
+  "hand.short": "This is a short link. The Hand it points to is kept on Nostr relays, and this page asks only the RPC. Type the Hand's number or its long link.",
   "hand.read": "Read",
   "hand.fields": "hands({id}) by block {block}",
   "hand.yourself": "Read it yourself",
@@ -173,7 +175,9 @@ const ru: Record<WordKey, string> = {
   "wallet.notRaiser": "Поблагодарить может только учётная запись поднявшего руку: {raiser}.",
 
   "hand.title": "Рука",
-  "hand.number": "Номер руки",
+  "hand.number": "Номер руки или ссылка",
+  "hand.notHand": "Это не номер руки и не ссылка на неё.",
+  "hand.short": "Это короткая ссылка. Рука, на которую она ведёт, хранится на реле Nostr, а эта страница спрашивает только RPC. Введите номер руки или её длинную ссылку.",
   "hand.read": "Прочитать",
   "hand.fields": "hands({id}) на блоке {block}",
   "hand.yourself": "Прочитать самому",

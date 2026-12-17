@@ -3,7 +3,7 @@
  * strings a block explorer's form and a terminal take, and the one line that serves this file.
  * No DOM, no network: everything here is tested in logic.test.ts.
  */
-import { castLine, payeeProblem, type Call, type Give, type HandState, type PayeeContext, type SignedShake } from "@ahand/sdk";
+import { castLine, fromText, payeeProblem, peekLink, seenIn, shortKeyIn, type Call, type Give, type HandState, type LinkOptions, type PayeeContext, type SignedShake } from "@ahand/sdk";
 import { formatUnits, getAddress, isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 /** Core's BPS: the whole reward. */
@@ -145,4 +145,31 @@ export function fileServe(href: string, port: number): { folder: string; command
     command: `cd ${shellWord(folder)} && python3 -m http.server ${port} --bind 127.0.0.1`,
     open: `http://127.0.0.1:${port}/${encodeURIComponent(file)}`,
   };
+}
+
+/** What the hand field names: a Hand on a chain's Core, a short link (kept on relays, read by the app), or nothing. */
+export type HandAsked = { handId: bigint; chainId?: number; core?: Address } | { short: true } | undefined;
+
+/**
+ * Reads the hand field without the network: a Hand's number, or whatever of its address a person
+ * holds — the whole address with its link, the link alone after `#`, or a numbered address. A link
+ * is only peeked at for its number, its chain and its Core; the Hand's terms are read from Core.
+ * A short link names no Hand by itself: its address is kept on relays.
+ */
+export function handAsked(text: string, options: LinkOptions): HandAsked {
+  const value = text.trim();
+  if (value === "") return undefined;
+  // A Hand's number is a uint256 (78 digits); a link written in digits is longer.
+  if (/^[0-9]{1,78}$/.test(value)) return { handId: BigInt(value) };
+  const mark = value.indexOf("#");
+  const before = mark < 0 ? value : value.slice(0, mark);
+  const fragment = mark < 0 ? (/^https?:/.test(value) ? "" : value) : value.slice(mark + 1);
+  if (fragment !== "") {
+    if (shortKeyIn(fragment)) return { short: true };
+    const head = peekLink(fromText(fragment, options), options);
+    return { handId: head.handId, chainId: head.chainId, core: head.core };
+  }
+  const seen = seenIn(before, options);
+  if (seen.handId === undefined) return undefined;
+  return { handId: seen.handId, chainId: seen.chainId, core: seen.core };
 }

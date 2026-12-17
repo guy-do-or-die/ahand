@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Give, SignedShake } from "@ahand/sdk";
+import { domain, encodeLive, keyOfSeed, newSeed, newShortKey, toAddress, toShortAddress, toText, type Give, type Hand, type SignedShake } from "@ahand/sdk";
+import { privateKeyToAddress } from "viem/accounts";
 
-import { bpsText, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText } from "./logic";
+import { handAsked, bpsText, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText } from "./logic";
 
 const A = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as const;
 const B = "0x90F79bf6EB2c4f870365E785982E1f101E93b906" as const;
@@ -183,5 +184,47 @@ describe("destinationOf: where waiting money goes", () => {
       expect(destinationOf(address.toLowerCase(), A, ctx)).toEqual({ problem });
       expect(destinationOf("", address, ctx)).toEqual({ problem });
     }
+  });
+});
+
+describe("handAsked: the hand field takes a number or whatever of the Hand's address a person holds", () => {
+  const CORE = "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" as const;
+  const OTHER = "0x5FbDB2315678afecb367f032d93F642f64180aa3" as const;
+  const SITE = "https://ahand.in";
+  const options = { canonicalCore: CORE, siteChain: 84532 };
+  const seed = newSeed();
+  const hand: Hand = { handId: 46n, raiser: A, token: B, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK: 250, minClaimBps: 7_000, dataHash: H0 };
+  const linkOf = (core: `0x${string}`) => encodeLive({ domain: domain(84532, core), hand, signedShakes: [], seed }, options);
+
+  test("a number, with or without spaces around it", () => {
+    expect(handAsked(" 12 ", options)).toEqual({ handId: 12n });
+    expect(handAsked("", options)).toBeUndefined();
+  });
+
+  test("a hidden address, its link alone, and a numbered address all name the Hand, its chain and its Core", async () => {
+    const link = await linkOf(CORE);
+    const hidden = toAddress({ site: SITE, link, shape: "bare" }, options);
+    expect(hidden).toMatch(/\/h\/#/);
+    const named = { handId: 46n, chainId: 84532, core: CORE };
+    expect(handAsked(hidden, options)).toEqual(named);
+    expect(handAsked(toText(link), options)).toEqual(named);
+    expect(handAsked(toAddress({ site: SITE, link, shape: "numbered" }, options), options)).toEqual(named);
+    expect(handAsked(`${SITE}/h/46`, options)).toEqual(named);
+  });
+
+  test("a link for another Core says so, so the page can refuse it", async () => {
+    const asked = handAsked(toAddress({ site: SITE, link: await linkOf(OTHER), shape: "bare" }, options), options);
+    expect(asked).toEqual({ handId: 46n, chainId: 84532, core: OTHER });
+  });
+
+  test("a short link is told apart: its address is kept on relays", () => {
+    const author = new Uint8Array(32).fill(7);
+    expect(handAsked(toShortAddress({ site: SITE, author, key: newShortKey() }), options)).toEqual({ short: true });
+    expect(handAsked(toShortAddress({ site: SITE, author, key: newShortKey(), card: true }), options)).toEqual({ short: true });
+  });
+
+  test("text that is neither throws the link's own error, or names nothing", () => {
+    expect(() => handAsked("not a hand", options)).toThrow();
+    expect(handAsked(`${SITE}/h/`, options)).toBeUndefined();
   });
 });

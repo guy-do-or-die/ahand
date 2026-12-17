@@ -22,7 +22,7 @@ import { parseConfig } from "../src/config/load";
 import { pollMsOf } from "../src/config/schema";
 import { MARK, MARK_DESCENT_EM } from "../src/lib/markSpec";
 import { codeBlock, h, type Child } from "./dom";
-import { addressOf, bpsText, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText, type ShareRow } from "./logic";
+import { addressOf, bpsText, handAsked, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText, type ShareRow } from "./logic";
 import { connectWallet, discoverWallets, ensureChain, isUserRejection, sendWithWallet, WrongChain, type FoundWallet } from "./wallet";
 import { say, startLang, type Lang, type WordKey } from "./words";
 
@@ -228,6 +228,11 @@ function sentenceOf(error: unknown): string {
 }
 
 class Untrusted extends Error {}
+
+/** The site's chain is left out of an address it wrote, as the canonical Core is (packages/sdk address.ts). */
+function linkOptions() {
+  return { canonicalCore: config.cores.canonical ? getAddress(config.cores.canonical) : null, siteChain: config.chain.id };
+}
 /** The call drawn is not the one the fields give any more. */
 class Changed extends Error {}
 
@@ -308,10 +313,13 @@ async function readHandAction(): Promise<void> {
   keep("hand", from, {});
   forget("refund");
   try {
-    if (!/^[0-9]+$/.test(text)) throw new Error(T("state.missing"));
+    const asked = handAsked(text, linkOptions());
+    if (!asked) throw new Error(T("hand.notHand"));
+    if ("short" in asked) throw new Error(T("hand.short"));
     const net = await netFor("hand", from);
     if (!net) return;
-    keep("hand", from, { value: await readHandById(net, BigInt(text)) });
+    if ((asked.chainId !== undefined && asked.chainId !== net.chainId) || (asked.core && !isAddressEqual(asked.core, net.core))) throw new Untrusted();
+    keep("hand", from, { value: await readHandById(net, asked.handId) });
     await tick();
   } catch (error) {
     keep("hand", from, { error: sentenceOf(error) });
@@ -354,8 +362,7 @@ async function openGive(): Promise<void> {
     const net = await netFor("thank", from);
     if (!net) return;
     const core = net.core;
-    // The site's chain is left out of an address it wrote, as the canonical Core is (packages/sdk address.ts).
-    const options = { canonicalCore: config.cores.canonical ? getAddress(config.cores.canonical) : null, siteChain: config.chain.id };
+    const options = linkOptions();
     let read: HandRead | undefined;
     const getHand = async (head: LinkHead): Promise<Hand> => {
       if (head.chainId !== net.chainId || !isAddressEqual(head.core, core)) throw new Untrusted();
@@ -768,7 +775,7 @@ function handCard(): HTMLElement {
     h(
       "div",
       { class: "x-row" },
-      field(T("hand.number"), "handInput", "exit-hand-number", { inputmode: "numeric", placeholder: "12" }),
+      field(T("hand.number"), "handInput", "exit-hand-number", { placeholder: "12" }),
       h("button", { type: "button", class: "x-btn", "data-testid": "exit-hand-read", onclick: () => void readHandAction() }, T("hand.read")),
     ),
     drawn("hand", errorBox(errorOf("hand"), "exit-hand-error"), body),
