@@ -8,3 +8,6 @@
   `bun run check` typechecks and tests it.
 - **`own-relay`**: aHand's own Nostr relay (nostr-rs-relay on Fly.io): its configuration and the steps
   to deploy it. Not deployed; not a workspace, so `bun run check` has nothing to run there.
+- **`short-relay`**: aHand's short-link relay: keeps the first record sent to one key and refuses
+  every other, so nobody's events can come before a short link's there; its program, image and the
+  steps to deploy it on Fly.io. Not deployed. A workspace; `bun run check` typechecks and tests it.
