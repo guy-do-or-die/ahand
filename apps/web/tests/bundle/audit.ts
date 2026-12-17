@@ -92,6 +92,7 @@ export const CHAIN_TEXT: Readonly<Record<string, string>> = Object.freeze(
 export const READING_LINKS: Readonly<Record<string, string>> = {
   "https://en.wikipedia.org": "the landing's three habits (screens/landing, WHY_HREF): the article on each",
   "https://creativecommons.org": "the whitepaper's licence, CC BY 4.0 (screens/paper, LICENCE_HREF)",
+  "https://github.com": "\"What was checked, and what it found →\" under \"Unaudited\" on /core (screens/core, REVIEWS_HREF): the repository's reviews page",
   "https://farcaster.xyz": "\"Message\" under a link inside Farcaster's own client (miniapp.ts, MESSAGES): the client is asked to open its messages",
 };
 

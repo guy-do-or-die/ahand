@@ -23,8 +23,11 @@ import { OnExplorer } from "../../shell/OnExplorer";
  * by this site" (a development server has none and says so). A build that keeps itself in the
  * browser (keep.ts) then says what this device holds of it, read from the browser's own store, with
  * the one switch that stops it here. Then the command that rebuilds the code hash from a clone,
- * the twelve accepted limits, and the unaudited sentence.
+ * the twelve accepted limits, the unaudited sentence, and the link to what was checked.
  */
+
+/** Every outside review with its commit, findings and outcome: the repository's docs/reviews.md on GitHub. */
+const REVIEWS_HREF = "https://github.com/guy-do-or-die/ahand/blob/main/docs/reviews.md";
 
 /** The accepted limit that speaks of a route's length (the fourth). */
 const ROUTE_LENGTH_LIMIT = 4;
@@ -333,6 +336,11 @@ function CoreScreenBody() {
 
       <p className="core-unaudited" data-testid={TID.core.unaudited}>
         {t("core.unaudited")}
+      </p>
+      <p className="m-0">
+        <a href={REVIEWS_HREF} target="_blank" rel="noopener noreferrer" data-testid={TID.core.reviews}>
+          {t("core.reviews")}
+        </a>
       </p>
     </section>
   );

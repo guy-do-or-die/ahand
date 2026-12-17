@@ -52,6 +52,7 @@ const en = {
 
   "core.limitsTitle": "What it accepts it can't do",
   "core.limits.body": "The twelve limits Core accepts by design.",
+  "core.reviews": "What was checked, and what it found →",
   "core.unaudited": "Unaudited: no professional audit has been done. AI reviews found a defect in Core: waiting money could not be taken out in parts. It was fixed before this contract was put on the network.",
 
   // The specialist layer: Core's accepted limits in its own vocabulary.

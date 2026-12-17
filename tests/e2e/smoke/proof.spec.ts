@@ -465,6 +465,9 @@ test("/core derives the Core in use, lists the twelve limits, and labels the ser
   await expect(page.getByTestId("core-unaudited")).toHaveText(
     "Unaudited: no professional audit has been done. AI reviews found a defect in Core: waiting money could not be taken out in parts. It was fixed before this contract was put on the network.",
   );
+  // What was checked: the repository's reviews page, which the docs test holds to the tree.
+  await expect(page.getByTestId("core-reviews")).toHaveText("What was checked, and what it found →");
+  await expect(page.getByTestId("core-reviews")).toHaveAttribute("href", "https://github.com/guy-do-or-die/ahand/blob/main/docs/reviews.md");
   // A built stand serves /build.json and the page shows its hash; a dev stand serves none and says so.
   const served = await request.get("/build.json");
   const isJson = served.ok() && (served.headers()["content-type"] ?? "").includes("json");

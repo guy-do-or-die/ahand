@@ -501,6 +501,7 @@ export const TID = {
     keptValue: "core-kept-value",
     keptSwitch: "core-kept-switch", // stops keeping on this device, or resumes it
     unaudited: "core-unaudited",
+    reviews: "core-reviews", // the link to docs/reviews.md on GitHub
     limitHere: "core-limit-here", // data-value: paid passes at worst; data-gas-k
   },
 
