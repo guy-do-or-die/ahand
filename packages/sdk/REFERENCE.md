@@ -792,6 +792,78 @@ interface KeysMessage { chainId: number; core: Address; raiser: Address; }
 
 What the keys message was signed for: the arguments of `keysTypedData`. (`src/keys.ts`)
 
+### `signHandPost`
+
+```ts
+signHandPost(secret: Hex, post: HandPost): SignedHandPost
+```
+
+Signs a Hand's post with its post secret (`postSecretOf`): the publication a community's node passes on as it is. (`src/bitsocial.ts`)
+
+### `cborOf`
+
+```ts
+cborOf(value: CborValue): Uint8Array
+```
+
+Deterministic CBOR as pkc-js (cborg) writes it: map keys by length, then byte by byte; undefined fields left out. (`src/bitsocial.ts`)
+
+### `bitsocialAddressOf`
+
+```ts
+bitsocialAddressOf(publicKey: Uint8Array): string
+```
+
+The author address pkc-js shows for an ed25519 public key: the libp2p peer id (base58btc of the identity multihash of its protobuf). (`src/bitsocial.ts`)
+
+### `bitsocialAuthorOf`
+
+```ts
+bitsocialAuthorOf(secret: Hex): { publicKey: Uint8Array; address: string; }
+```
+
+The post key's public half and its author address, from a post secret. (`src/bitsocial.ts`)
+
+### `bitsocialWalletProofText`
+
+```ts
+bitsocialWalletProofText(authorAddress: string, wallet: string, timestamp: number): string
+```
+
+BSIP-22: the text a wallet signs (EIP-191) to say "this author key is mine". (`src/bitsocial.ts`)
+
+### `BITSOCIAL_PROTOCOL_VERSION`
+
+```ts
+const BITSOCIAL_PROTOCOL_VERSION: "1.0.0"
+```
+
+The pkc-js protocol version a post is written for. (`src/bitsocial.ts`)
+
+### `CborValue`
+
+```ts
+type CborValue = string | number | boolean | null | readonly CborValue[] | { readonly [key: string]: CborValue | undefined; };
+```
+
+A value a post's signed fields may hold. (`src/bitsocial.ts`)
+
+### `HandPost`
+
+```ts
+interface HandPost { communityPublicKey: string; title: string; content: string; link: string; timestamp?: number; author?: { readonly [key: string]: CborValue | undefined; }; }
+```
+
+What the raiser's post says: the Hand's own words and its link. (`src/bitsocial.ts`)
+
+### `SignedHandPost`
+
+```ts
+interface SignedHandPost { communityPublicKey: string; protocolVersion: string; timestamp: number; title: string; content: string; link: string; author?: HandPost["author"]; signature: { signature: string; publicKey: string; type: "ed25519"; signedPropertyNames: string[]; }; }
+```
+
+A post signed for a community: what a node's relay route takes as it is. (`src/bitsocial.ts`)
+
 ## Shaker
 
 Passes the link on, with or without a margin and with or without a name.

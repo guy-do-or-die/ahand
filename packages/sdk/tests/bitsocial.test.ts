@@ -1,0 +1,109 @@
+import { bytesToHex, hexToBytes } from "viem";
+import { ed25519 } from "@noble/curves/ed25519";
+import { describe, expect, it } from "vitest";
+
+import {
+  bitsocialAddressOf,
+  bitsocialAuthorOf,
+  bitsocialWalletProofText,
+  cborOf,
+  signHandPost,
+} from "../src/bitsocial.js";
+
+// A test seed (bytes 1..32) and a post: the bytes and signature below are what cborg and
+// @noble/curves gave for it in the Bitsocial spike, whose posts pkc-js 0.0.190 accepted on 2026-12-18.
+const secret = bytesToHex(Uint8Array.from({ length: 32 }, (_, i) => i + 1));
+const post = {
+  communityPublicKey: "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN",
+  title: "Who can review a one-page privacy notice?",
+  content: "About 30 minutes. Тест ✓",
+  link: "https://ahand.in/bPI2JPSPLRtKvIwL29_Vq216BZMVWA8g0tgRHBsEC88#Ia1v_JwDIVtMNYK1ACLEsRo",
+  timestamp: 1797537000,
+  author: {
+    wallets: {
+      base: {
+        address: "0xe5A171Ea420bB289E8b62897125bD07492f44Eb1",
+        timestamp: 1797536999,
+        signature: { signature: "0x" + "ab".repeat(65), type: "eip191" },
+      },
+    },
+  },
+};
+const CBOR =
+  "a7646c696e6b785468747470733a2f2f6168616e642e696e2f625049324a5053504c52744b7649774c32395f5671323136425a4d5657413867307467524842734543383823496131765f4a77444956744d4e594b3141434c4573526f657469746c65782957686f2063616e207265766965772061206f6e652d706167652070726976616379206e6f746963653f66617574686f72a16777616c6c657473a16462617365a36761646472657373782a307865354131373145613432306242323839453862363238393731323562443037343932663434456231697369676e6174757265a2647479706566656970313931697369676e617475726578843078616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626974696d657374616d701a6b243ce767636f6e74656e74781e41626f7574203330206d696e757465732e20d0a2d0b5d181d18220e29c936974696d657374616d701a6b243ce86f70726f746f636f6c56657273696f6e65312e302e3072636f6d6d756e6974795075626c69634b65797834313244334b6f6f5750536d63534370735956785a7a7754703973455863526564446f53324b5766576b686467725256346b50724e";
+
+describe("a Hand's Bitsocial post", () => {
+  it("is signed over the very CBOR pkc-js signs, with the signature pkc-js accepted", () => {
+    const signed = signHandPost(secret, post);
+    const { signature, ...fields } = signed;
+    expect(bytesToHex(cborOf(fields)).slice(2)).toBe(CBOR);
+    expect(signature).toEqual({
+      signature:
+        "IpVRBeKviIQVjs+DxQX2/Z7WGKe7vkcpuxQzv88uvdXS825VX+bF31+vpWU3ZPWzw7uc8QGE7cQnORs5BJnnBA==",
+      publicKey: "ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ=",
+      type: "ed25519",
+      signedPropertyNames: [
+        "communityPublicKey",
+        "protocolVersion",
+        "timestamp",
+        "title",
+        "content",
+        "link",
+        "author",
+      ],
+    });
+    expect(
+      ed25519.verify(
+        Uint8Array.from(atob(signature.signature), (c) => c.charCodeAt(0)),
+        hexToBytes(`0x${CBOR}`),
+        ed25519.getPublicKey(hexToBytes(secret)),
+      ),
+    ).toBe(true);
+  });
+
+  it("names its author by the key's peer id, as pkc-js shows it", () => {
+    expect(bitsocialAuthorOf(secret).address).toBe(
+      "12D3KooWJ1TsijH7H5F74hfAD5XishQz3sxrmAtVY37GtNd9CqYf",
+    );
+    expect(() => bitsocialAddressOf(new Uint8Array(31))).toThrow(/32 bytes/);
+  });
+
+  it("leaves out an author it was not given, and signs only the fields it names", () => {
+    const { author: _author, ...bare } = post;
+    const signed = signHandPost(secret, bare);
+    expect("author" in signed).toBe(false);
+    expect(signed.signature.signedPropertyNames).toEqual([
+      "communityPublicKey",
+      "protocolVersion",
+      "timestamp",
+      "title",
+      "content",
+      "link",
+    ]);
+  });
+
+  it("writes CBOR heads for every length a post can have, and refuses what a post cannot carry", () => {
+    expect(bytesToHex(cborOf(23))).toBe("0x17");
+    expect(bytesToHex(cborOf(24))).toBe("0x1818");
+    expect(bytesToHex(cborOf(256))).toBe("0x190100");
+    expect(bytesToHex(cborOf(65_536))).toBe("0x1a00010000");
+    expect(bytesToHex(cborOf(2 ** 32))).toBe("0x1b0000000100000000");
+    expect(bytesToHex(cborOf(-1))).toBe("0x20");
+    expect(bytesToHex(cborOf({ bb: 1, a: 2, c: true }))).toBe(
+      "0xa36161026163f5626262" + "01",
+    );
+    expect(() => cborOf(1.5)).toThrow(/whole numbers/);
+  });
+
+  it("gives the BSIP-22 text a wallet signs to own the post key", () => {
+    expect(
+      bitsocialWalletProofText(
+        "12D3KooWJ1Ts",
+        "0xE5A171Ea420bB289E8b62897125bD07492f44Eb1",
+        7,
+      ),
+    ).toBe(
+      '{"domainSeparator":"bitsocial-author-wallet","authorPublicKey":"12D3KooWJ1Ts","walletAddress":"0xe5a171ea420bb289e8b62897125bd07492f44eb1","timestamp":7}',
+    );
+  });
+});

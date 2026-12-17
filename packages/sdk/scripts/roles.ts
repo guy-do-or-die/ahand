@@ -33,7 +33,8 @@ export const SECTIONS: readonly Section[] = [
       "LATER_HANDS_BATCH", "LATER_HANDS_CAP", "CORE_ABI", "STATEMENT", "KEYS_DOMAIN_NAME", "KEYS_DOMAIN_VERSION",
       "KEYS_PURPOSE", "KEYS_TYPES", "KEY_FILE_TAG", "OWN_SECRET_BYTES", "BOOK_BYTES", "MATCH_ROOT_MAX_N",
       "Attachments", "LinkRoute", "LaterHand", "LaterLook", "Call", "RaiseTerms", "DescribeMode", "Description",
-      "Described", "DescribeLimits", "KeysMessage",
+      "Described", "DescribeLimits", "KeysMessage", "signHandPost", "cborOf", "bitsocialAddressOf", "bitsocialAuthorOf",
+      "bitsocialWalletProofText", "BITSOCIAL_PROTOCOL_VERSION", "CborValue", "HandPost", "SignedHandPost",
     ],
   },
   {

@@ -44,6 +44,7 @@ export * from "./tx.js";
 export * from "./errors.js";
 export * from "./describe.js";
 export * from "./keys.js";
+export * from "./bitsocial.js";
 export * from "./wallet.js";
 export * from "./payee.js";
 export * from "./resign.js";
