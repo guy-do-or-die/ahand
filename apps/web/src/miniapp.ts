@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { EIP1193Provider } from "viem";
 
 import { placeNow } from "./router";
+import { keepingClientWords } from "./wallet/client-provider";
 
 /**
  * aHand as a Farcaster mini app (miniapps.farcaster.xyz). A Farcaster client opens the app's page
@@ -217,12 +218,23 @@ export async function miniAppBack(): Promise<void> {
   }
 }
 
-/** The client's own account as an EIP-1193 provider, or undefined outside a client or where it offers none. */
+let provider: EIP1193Provider | undefined;
+
+/**
+ * The client's own account as an EIP-1193 provider, or undefined outside a client or where it
+ * offers none. Its requests go over the client's bridge so that a failure keeps the wallet's own
+ * words, which the SDK's provider drops (wallet/client-provider.ts).
+ */
 export async function miniAppProvider(): Promise<EIP1193Provider | undefined> {
+  if (provider) return provider;
   const sdk = await miniApp();
   if (!sdk) return undefined;
   try {
-    return ((await sdk.wallet.getEthereumProvider()) ?? undefined) as EIP1193Provider | undefined;
+    const own = (await sdk.wallet.getEthereumProvider()) as EIP1193Provider | undefined;
+    if (!own) return undefined;
+    const { miniAppHost } = await import("@farcaster/miniapp-sdk");
+    provider ??= keepingClientWords(own, (request) => miniAppHost.ethProviderRequestV2(request as never));
+    return provider;
   } catch {
     return undefined;
   }
