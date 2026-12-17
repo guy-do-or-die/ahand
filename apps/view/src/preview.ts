@@ -144,7 +144,7 @@ export interface ReaderOptions {
   /** How long one reading may take before it is the generic card (default PREVIEW_DEADLINE_MS). */
   deadlineMs?: number;
   /** Reads a short link's record from the relays, the first that `accept` takes; `@ahand/deliver`'s `fetchBlob` by default (tests give their own). */
-  fetchOpen?: (relays: readonly string[], rcpt: `0x${string}`, timeoutMs: number, accept: (text: string) => boolean) => Promise<string | undefined>;
+  fetchOpen?: (relays: readonly string[], reader: { rcpt: `0x${string}`; conversation: `0x${string}` }, timeoutMs: number, accept: (text: string) => boolean) => Promise<string | undefined>;
 }
 
 /**
@@ -174,7 +174,7 @@ async function shortPartsOf(config: ViewConfig, pathname: string, fetchOpen: Non
   return { pathname: url.pathname, query: url.search.slice(1) };
 }
 
-const fetchWithDeliver: NonNullable<ReaderOptions["fetchOpen"]> = async (relays, rcpt, timeoutMs, accept) => (await import("@ahand/deliver")).fetchBlob(relays, rcpt, { timeoutMs, accept });
+const fetchWithDeliver: NonNullable<ReaderOptions["fetchOpen"]> = async (relays, reader, timeoutMs, accept) => (await import("@ahand/deliver")).fetchBlob(relays, reader, { timeoutMs, accept });
 
 export function readerFor(config: ViewConfig, client?: PublicClient, options: ReaderOptions = {}): Reader {
   const hands = handReaderFor(config, client, options);

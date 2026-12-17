@@ -237,7 +237,7 @@ describe("a short link's card (/<card key>, /<open key>)", () => {
   const open = makeShortRecords("/7#CCCC", "open");
   const OPEN = `/${toText(open.openKey!)}`;
   /** A relay that holds `texts` (in that order) and gives the first that its reader accepts. */
-  const relayOf = (texts: string[], asked: string[][] = []): NonNullable<Parameters<typeof readerFor>[2]>["fetchOpen"] => async (relays, _rcpt, _ms, accept) => {
+  const relayOf = (texts: string[], asked: string[][] = []): NonNullable<Parameters<typeof readerFor>[2]>["fetchOpen"] => async (relays, _reader, _ms, accept) => {
     asked.push([...relays]);
     return texts.find(accept);
   };

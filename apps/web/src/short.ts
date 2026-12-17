@@ -74,7 +74,7 @@ export async function makeShort(address: string, site: string, relays: readonly 
   const form = openPartOf(rest) === "/h/" ? "bare" : options.open ? "open" : "card";
   const made = makeShortRecords(rest, form);
   const sign = newBlobSigner();
-  const events = made.records.map((record) => sealBlob({ sign, rcpt: record.rcpt }, record.text));
+  const events = made.records.map((record) => sealBlob({ sign, rcpt: record.rcpt, conversation: record.conversation }, record.text));
   const stored = await storeBlobs(all, events, { timeoutMs: STORE_MS, first });
   if (!stored.ok) return undefined;
   // Not waited for: the link is ready, and its copies are seen to from here on (short-keep.ts).

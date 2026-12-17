@@ -68,7 +68,8 @@ test("someone else's events sent to the same key are passed over: only the recor
   const { before, fragment } = split(short!.link);
   const seen = seenShort(before, fragment)!;
   // Anyone who reads the relay sees the tag and may send to it: here, another Hand's address, newer than the record.
-  const forged = [shortReader(seen.key), cardReader(seen.cardKey!)].map((rcpt) => sealBlob({ sign: newBlobSigner(), rcpt }, "AAAAAAAAAAAAAAAAAAAAAA/31337/8#forged"));
+  // Even sealed with the record's own conversation key, which anyone holding the link can derive.
+  const forged = [shortReader(seen.key), cardReader(seen.cardKey!)].map((reader) => sealBlob({ sign: newBlobSigner(), ...reader }, "AAAAAAAAAAAAAAAAAAAAAA/31337/8#forged"));
   await storeBlobs([relay.url], forged, { need: 1 });
   const back = await openShort(seen, before, SITE, [relay.url]);
   expect(`${back.before}#${back.fragment}`).toBe(long);
