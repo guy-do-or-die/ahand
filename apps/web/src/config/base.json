@@ -39,6 +39,7 @@
     "source": "2026-12-13, 20:00 UTC. Base and Ethereum: eth_gasPrice of PublicNode's RPCs, Ethereum's also the median of its last 24 hours; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70)"
   },
   "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
+  "gas": { "bundler": "https://public.pimlico.io/v2/8453/rpc" },
   "funds": [
     { "address": "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", "name": "Protocol Guild" },
     { "address": "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", "name": "GiveDirectly", "via": "Endaoment" }

@@ -71,7 +71,7 @@ const dist = join(scratch, "dist");
 const configFile = writePublicConfig(join(scratch, "config"));
 const config = JSON.parse(readFileSync(configFile, "utf8"));
 const vercel = JSON.parse(readFileSync(VERCEL_JSON, "utf8"));
-/** The configuration's bundler, when it pays gas in USDC: on Base mainnet it does not. */
+/** The configuration's bundler: both networks pay gas in USDC. */
 const bundlerOf = (): { bundler?: string } => (config.gas ? { bundler: config.gas.bundler } : {});
 /** The app's headers for the public configuration: its RPCs, relays, bundler if it names one, and Privy (email), which it has. */
 const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver });
@@ -229,8 +229,8 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   });
 
   test("gas in USDC: every page names the configuration's bundler, and only its origin", () => {
-    // Without one the gas is paid in ETH, and no page may reach a bundler.
-    expect(config.gas).toEqual(config.chain.id === 84532 ? { bundler: "https://public.pimlico.io/v2/84532/rpc" } : undefined);
+    // Both networks pay gas in USDC, each through its own chain's bundler.
+    expect(config.gas).toEqual({ bundler: `https://public.pimlico.io/v2/${config.chain.id}/rpc` });
     for (const path of ["/raise", "/84532/12", "/exit.html"]) expect(serve(path).headers["Content-Security-Policy"]!.includes(" https://public.pimlico.io ")).toBe(config.gas !== undefined);
     expect(appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays }, "header")).not.toContain("pimlico");
   });
@@ -820,7 +820,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
     // What is the network's own, written out for each the public build can be made for.
     const network = {
       84532: { VIEW_RPC: "https://sepolia.base.org", VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/84532/rpc" },
-      8453: { VIEW_RPC: "https://base-rpc.publicnode.com,https://base.gateway.tenderly.co,https://mainnet.base.org", VIEW_TOKENS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913:6:USDC:$" },
+      8453: { VIEW_RPC: "https://base-rpc.publicnode.com,https://base.gateway.tenderly.co,https://mainnet.base.org", VIEW_TOKENS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/8453/rpc" },
     }[config.chain.id as 84532 | 8453];
     expect(JSON.parse(readFileSync(join(web, FUNCTION_DIR, "view.json"), "utf8"))).toEqual({
       // The one token the public configuration lists, as a dollar token, its RPCs in order, and its bundler if it has one.

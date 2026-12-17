@@ -133,12 +133,12 @@ describe("Base mainnet's configuration", () => {
   const base = read("./base.json");
   const sepolia = read("./base-sepolia.json");
 
-  test("base.json is Base itself: real USDC, no faucets, gas in ETH only, and the recommended relays", () => {
+  test("base.json is Base itself: real USDC, no faucets, gas in USDC through Base's own bundler, and the recommended relays", () => {
     const config = parseConfig(base);
     expect(config.chain).toMatchObject({ id: 8453, testnet: false, local: false, explorer: "https://basescan.org" });
     expect(config.tokens).toEqual([{ address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", decimals: 6, kind: "usdc", label: "USDC" }]);
     expect(config.faucets).toBeUndefined();
-    expect(config.gas).toBeUndefined();
+    expect(config.gas).toEqual({ bundler: "https://public.pimlico.io/v2/8453/rpc" });
     expect(config.relays).toEqual(RECOMMENDED_RELAYS.map((relay) => relay.url));
   });
 
