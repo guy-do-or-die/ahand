@@ -7,6 +7,7 @@ import raw from "virtual:ahand-config";
 import {
   createPublicClient,
   erc20Abi,
+  parseEventLogs,
   getAddress,
   http,
   isAddress,
@@ -62,6 +63,8 @@ interface TxState {
   block?: bigint;
   ok?: boolean;
   message?: string;
+  /** Payouts of this transaction that the token did not take: they wait in Core (`Pending`). */
+  waits?: { token: TokenFacts; payee: Address; amount: bigint }[];
 }
 
 interface Net {
@@ -498,7 +501,16 @@ async function send(shown: Action): Promise<void> {
     Object.assign(tx, { phase: "sent", hash });
     render();
     const receipt = await net.client.waitForTransactionReceipt({ hash, pollingInterval: Math.min(1_000, pollMsOf(config.chain)), timeout: 180_000 });
-    Object.assign(tx, { phase: "mined", block: receipt.blockNumber, ok: receipt.status === "success" });
+    const waits = parseEventLogs({ abi: CORE_ABI, eventName: "Pending", logs: receipt.logs }).filter((log) => isAddressEqual(log.address, net.core));
+    Object.assign(tx, {
+      phase: "mined",
+      block: receipt.blockNumber,
+      ok: receipt.status === "success",
+      waits: await Promise.all(waits.map(async ({ args }) => ({ token: await tokenFacts(net.client, args.token), payee: args.payee, amount: args.amount }))),
+    });
+    // What waits is what to deliver next: the waiting card takes it while no payee stands in it yet.
+    const first = tx.waits?.[0];
+    if (first && S.waitPayee.trim() === "") Object.assign(S, { waitToken: first.token.address, waitPayee: first.payee });
     await tick();
     if (receipt.status === "success") await shown.after(from);
   } catch (error) {
@@ -583,7 +595,14 @@ function txLines(key: ActionKey, read: Read, doneWords: string): Child[] {
       h("br"),
       T("tx.mined", { block: String(tx.block), status: T(tx.ok ? "tx.ok" : "tx.reverted") }),
     ),
-    tx.ok ? h("p", { class: "x-done", role: "status", "data-testid": `exit-${key}-done` }, doneWords) : null,
+    tx.ok && !tx.waits?.length ? h("p", { class: "x-done", role: "status", "data-testid": `exit-${key}-done` }, doneWords) : null,
+    tx.ok && tx.waits?.length
+      ? h(
+          "p",
+          { class: "x-line x-line--warn", role: "status", "data-testid": `exit-${key}-waits` },
+          tx.waits.map((one) => T("tx.waits", { amount: amountText(one.amount, one.token), payee: one.payee })).join(" "),
+        )
+      : null,
   ];
 }
 

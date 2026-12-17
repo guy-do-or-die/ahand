@@ -129,6 +129,7 @@ const en = {
   "copyFailed": "Select and copy it by hand.",
 
   "tx.sent": "Sent · {hash}",
+  "tx.waits": "On chain, but {amount} did not reach {payee}. It waits in Core: deliver it under Waiting money.",
   "tx.mined": "In a block · {block} · {status}",
   "tx.ok": "success",
   "tx.reverted": "reverted: nothing changed on Core",
@@ -263,6 +264,7 @@ const ru: Record<WordKey, string> = {
   "copyFailed": "Выделите и скопируйте вручную.",
 
   "tx.sent": "Отправлено · {hash}",
+  "tx.waits": "В сети, но {amount} не дошли до {payee}. Они ждут в Core: доставьте их в разделе «Ждущие деньги».",
   "tx.mined": "В блоке · {block} · {status}",
   "tx.ok": "успешно",
   "tx.reverted": "откат: в Core ничего не изменилось",
