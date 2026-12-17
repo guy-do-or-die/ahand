@@ -1,6 +1,6 @@
 import { createPublicClient, fallback, http, isAddressEqual, type Address, type PublicClient } from "viem";
 
-import { LinkError, addressFromRest, chainNow, openBlobReader, openKeyIn, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
+import { LinkError, addressFromRest, cardKeyIn, cardReader, chainNow, openKeyIn, openPartInCard, openPartOf, openReader, readDescriptionOf, readHand, restInOpenRecord, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
 
 import { notShownKey, type ViewConfig, type ListedToken } from "./config.ts";
 import { Lru } from "./lru.ts";
@@ -67,12 +67,12 @@ export function isTransient(preview: Preview): boolean {
 export const HAND_PATH = /^\/(?:([0-9]+)\/)?(?:(0x[0-9a-fA-F]{40})\/)?([0-9]+)$/;
 
 /**
- * A short link's path with a card (`@ahand/sdk` short.ts): `/<open key>`, 43 characters of
- * base64url, never digits only. The open part it names (what stood before `#` in the long
- * address: the Hand's path and `d`) is read from the relays (VIEW_RELAYS), and the card is that
- * address's, under this path.
+ * A short link's path (`@ahand/sdk` short.ts): `/<card key>`, 16 characters of base64url, or an
+ * open short link's `/<open key>`, 12, never digits only. The open part it names (what stood
+ * before `#` in the long address: the Hand's path and `d`) is read from the relays (VIEW_RELAYS)
+ * and checked against the key, and the card is that address's, under this path.
  */
-export const SHORT_PATH = /^\/(?![0-9]+$)[A-Za-z0-9_-]{43}$/;
+export const SHORT_PATH = /^\/(?![0-9]+$)(?:[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})$/;
 
 /** A bare link's path, `/h/`: an address that says it is a Hand and not which. Its card is the generic one. */
 export const BARE_PATH = /^\/h\/?$/;
@@ -143,25 +143,38 @@ export interface ReaderOptions {
   now?: () => number;
   /** How long one reading may take before it is the generic card (default PREVIEW_DEADLINE_MS). */
   deadlineMs?: number;
-  /** Reads a short link's open part from the relays; `@ahand/deliver`'s `fetchBlob` by default (tests give their own). */
-  fetchOpen?: (relays: readonly string[], keys: { author: `0x${string}`; rcpt: `0x${string}` }, timeoutMs: number) => Promise<string | undefined>;
+  /** Reads a short link's record from the relays, the first that `accept` takes; `@ahand/deliver`'s `fetchBlob` by default (tests give their own). */
+  fetchOpen?: (relays: readonly string[], rcpt: `0x${string}`, timeoutMs: number, accept: (text: string) => boolean) => Promise<string | undefined>;
 }
 
 /**
- * The Hand's address a short link's open key names: its path and query, read from the relays and
- * checked to be a Hand's address. Undefined when no relay gave it, or it is not one.
+ * The Hand's address a short link's path names: its path and query, read from the relays, checked
+ * against the card key or the open key, and checked to be a Hand's address. Undefined when no
+ * relay gave it, or it is not one. Of an open short link's record only what stood before `#` is
+ * used: the link in it is never in a card.
  */
-async function openPartOf(config: ViewConfig, pathname: string, fetchOpen: NonNullable<ReaderOptions["fetchOpen"]>): Promise<{ pathname: string; query: string } | undefined> {
-  const open = openKeyIn(pathname);
-  if (!open || config.relays.length === 0) return undefined;
-  const text = await fetchOpen(config.relays, openBlobReader(open), SHORT_DEADLINE_MS);
-  if (text === undefined) return undefined;
-  const url = new URL(addressFromRest(config.site, text, { withLink: false }));
+async function shortPartsOf(config: ViewConfig, pathname: string, fetchOpen: NonNullable<ReaderOptions["fetchOpen"]>): Promise<{ pathname: string; query: string } | undefined> {
+  if (config.relays.length === 0) return undefined;
+  const cardKey = cardKeyIn(pathname);
+  const openKey = openKeyIn(pathname);
+  let open: string | undefined;
+  if (cardKey) {
+    const accept = (text: string) => openPartInCard(cardKey, text) !== undefined;
+    const text = await fetchOpen(config.relays, cardReader(cardKey), SHORT_DEADLINE_MS, accept);
+    open = text === undefined ? undefined : openPartInCard(cardKey, text);
+  } else if (openKey) {
+    const accept = (text: string) => restInOpenRecord(openKey, text) !== undefined;
+    const text = await fetchOpen(config.relays, openReader(openKey), SHORT_DEADLINE_MS, accept);
+    const rest = text === undefined ? undefined : restInOpenRecord(openKey, text);
+    open = rest === undefined ? undefined : openPartOf(rest);
+  }
+  if (open === undefined) return undefined;
+  const url = new URL(addressFromRest(config.site, open, { withLink: false }));
   if (!HAND_PATH.test(url.pathname)) return undefined;
   return { pathname: url.pathname, query: url.search.slice(1) };
 }
 
-const fetchWithDeliver: NonNullable<ReaderOptions["fetchOpen"]> = async (relays, keys, timeoutMs) => (await import("@ahand/deliver")).fetchBlob(relays, keys, { timeoutMs });
+const fetchWithDeliver: NonNullable<ReaderOptions["fetchOpen"]> = async (relays, rcpt, timeoutMs, accept) => (await import("@ahand/deliver")).fetchBlob(relays, rcpt, { timeoutMs, accept });
 
 export function readerFor(config: ViewConfig, client?: PublicClient, options: ReaderOptions = {}): Reader {
   const hands = handReaderFor(config, client, options);
@@ -172,7 +185,7 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
   async function shortPreview(pathname: string): Promise<Preview> {
     let found = opens.get(pathname);
     if (!found || found.until <= now()) {
-      found = { until: now() + 60_000, parts: openPartOf(config, pathname, fetchOpen).catch(() => undefined) };
+      found = { until: now() + 60_000, parts: shortPartsOf(config, pathname, fetchOpen).catch(() => undefined) };
       opens.set(pathname, found);
     }
     const parts = await found.parts;
