@@ -192,6 +192,13 @@ export interface AppConfig {
    */
   names?: NamesConfig;
   /**
+   * A Bitsocial community that lists open Hands (src/bitsocial.ts): after a Public Hand is raised
+   * and its short link made, the app signs the Hand's post with the Hand's own post key (the raiser
+   * is its author) and hands it to the community's node, which checks it against Core and passes it
+   * on. Absent means no post is offered anywhere.
+   */
+  bitsocial?: BitsocialConfig;
+  /**
    * The site runs the notify server at /api/notify (apps/notify): inside a Farcaster client a
    * raiser and a giver can be told of an answer, a reply or a thanks, from a watch their page keeps
    * on `relays`, and every page that sends a wrap or a thanks says so there. Absent means no: a stand or a static host has no such server.
@@ -262,6 +269,14 @@ export interface ElsewhereConfig {
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */
+/** The community a Public Hand is posted to, and the node that takes the post. */
+export interface BitsocialConfig {
+  /** The node's origin: it takes a signed post at `POST /relay`. */
+  node: string;
+  /** The community's public key, its `12D3KooW…` address. */
+  community: string;
+}
+
 export interface NamesConfig {
   resolver: string;
 }

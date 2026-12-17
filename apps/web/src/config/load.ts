@@ -224,6 +224,14 @@ export function parseExitConfig(input: unknown): AppConfig {
           if (origin.startsWith("http:") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new ConfigError("handy.origin must be https, or http on this machine");
           return { handy: { origin } };
         })()),
+    ...(root.bitsocial === undefined || root.bitsocial === null
+      ? {}
+      : (() => {
+          const b = object(root.bitsocial, "bitsocial");
+          const node = new URL(url(b.node, "bitsocial.node", ["https:", ...(chain.local === true ? ["http:"] : [])])).origin;
+          if (typeof b.community !== "string" || !/^12D3KooW[1-9A-HJ-NP-Za-km-z]{44}$/.test(b.community)) throw new ConfigError("bitsocial.community must be a community's public key (12D3KooW…)");
+          return { bitsocial: { node, community: b.community } };
+        })()),
     ...(root.names === undefined || root.names === null ? {} : { names: { resolver: new URL(url(object(root.names, "names").resolver, "names.resolver", ["https:", ...(chain.local === true ? ["http:"] : [])])).origin } }),
     ...(root.gas === undefined || root.gas === null ? {} : { gas: { bundler: url(object(root.gas, "gas").bundler, "gas.bundler", ["https:"]) } }),
     ...(root.signals === undefined || root.signals === null

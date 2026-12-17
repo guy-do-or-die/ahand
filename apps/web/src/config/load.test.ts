@@ -219,6 +219,16 @@ describe("sign-in through Privy", () => {
     expect(() => parseConfig(elsewhere)).toThrow(/no EntryPoint and paymaster for chain 11155111/);
   });
 
+  test("bitsocial: the node's origin (https off this machine) and the community's public key; absent means no post is offered", () => {
+    const community = "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN";
+    expect(parseConfig({ ...sepolia, bitsocial: { node: "https://node.example/relay/", community } }).bitsocial).toEqual({ node: "https://node.example", community });
+    expect(parseConfig(sepolia).bitsocial).toBeUndefined();
+    expect(parseConfig({ ...sepolia, bitsocial: null }).bitsocial).toBeUndefined();
+    expect(parseConfig({ ...example, bitsocial: { node: "http://127.0.0.1:18500", community } }).bitsocial).toEqual({ node: "http://127.0.0.1:18500", community });
+    expect(() => parseConfig({ ...sepolia, bitsocial: { node: "http://node.example", community } })).toThrow(/bitsocial.node/);
+    expect(() => parseConfig({ ...sepolia, bitsocial: { node: "https://node.example", community: "ahand.bso" } })).toThrow(/bitsocial.community/);
+  });
+
   test("an app id is letters and digits only, and a local chain cannot have Privy", () => {
     expect(() => parseConfig({ ...sepolia, privy: { appId: "x" } })).toThrow(/privy.appId/);
     expect(() => parseConfig({ ...sepolia, privy: { appId: "clt69jwp204btq1o3q72cupji\"; script-src *" } })).toThrow(/privy.appId/);

@@ -92,8 +92,14 @@ export function securityHeaders(connect: readonly string[], page: PageSources = 
 }
 
 /** The RPC and relay URLs of an app configuration (apps/web/src/config/schema.ts), its bundler's origin when it pays gas in USDC, and its index of names. */
-export function connectSourcesOf(config: { chain: { rpcUrls: string[] }; relays: string[]; gas?: { bundler: string } | null; names?: { resolver: string } | null }): string[] {
-  return [...config.chain.rpcUrls, ...config.relays, ...(config.gas?.bundler ? [new URL(config.gas.bundler).origin] : []), ...(config.names?.resolver ? [new URL(config.names.resolver).origin] : [])].map((url) => url.replace(/\/$/, ""));
+export function connectSourcesOf(config: { chain: { rpcUrls: string[] }; relays: string[]; gas?: { bundler: string } | null; names?: { resolver: string } | null; bitsocial?: { node: string } | null }): string[] {
+  return [
+    ...config.chain.rpcUrls,
+    ...config.relays,
+    ...(config.gas?.bundler ? [new URL(config.gas.bundler).origin] : []),
+    ...(config.names?.resolver ? [new URL(config.names.resolver).origin] : []),
+    ...(config.bitsocial?.node ? [new URL(config.bitsocial.node).origin] : []),
+  ].map((url) => url.replace(/\/$/, ""));
 }
 
 export type Resolution = { file: string; fallback: boolean } | { status: 400 | 404 };
