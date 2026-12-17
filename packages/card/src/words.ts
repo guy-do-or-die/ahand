@@ -130,7 +130,7 @@ export const WORDS: Record<Lang, CardWords> = {
     site: {
       heading: "Raise a hand.",
       line: "Your people take it from there.",
-      about: "Ask for what you need and put a reward on it. The link goes from person to person until it reaches someone who can help.",
+      about: "Ask for what you need and put a reward on it. Whoever passes the link on can keep a share, and the one who helps gets the rest.",
     },
     invite: "Open it to help or pass it on.",
     open: { hand: "Help or pass it on", site: "Raise a hand" },
@@ -154,7 +154,7 @@ export const WORDS: Record<Lang, CardWords> = {
     site: {
       heading: "Поднимите руку.",
       line: "Дальше — ваши люди.",
-      about: "Попросите о том, что нужно, и предложите награду. Ссылка идёт от человека к человеку, пока не дойдёт до того, кто может помочь.",
+      about: "Попросите о том, что нужно, и предложите награду. Кто передаст ссылку, может взять долю, остальное получит тот, кто поможет.",
     },
     invite: "Откройте, чтобы помочь или передать дальше.",
     open: { hand: "Помочь или передать дальше", site: "Поднять руку" },

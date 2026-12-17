@@ -4,7 +4,7 @@
 const en = {
   "landing.hero.lead": "Raise a hand.",
   "landing.hero.line": "*Your people* take it from there.",
-  "landing.lead": "Ask for what you need and put a reward on it. The link goes from person to person until it reaches someone who can help.",
+  "landing.lead": "Ask for what you need and put a reward on it. Whoever passes the link on can keep a share, and the one who helps gets the rest.",
   "landing.sample.label": "What your people see",
   "landing.sample.next": "Another example",
   "landing.sample.pause": "Pause the examples",
