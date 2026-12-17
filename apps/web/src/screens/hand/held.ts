@@ -1,5 +1,6 @@
 import { BPS, LinkError, UntrustedCore, carryFor, encodeLive, fromText, isCoreRefusal, isDataOf, openAddress, openLink, packAttachments, shake, peekLink, seenIn, shakeAs, toAddress, type AddressShape, type Hand, type LinkHead, type LinkOptions, type OpenedAddress, type ShakerSigner, type Statement } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
+import { chainName } from "../../i18n/common/chain";
 import { BaseError, ContractFunctionRevertedError, isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { routeHandsOf, type RouteHand } from "../../ui/route-hands";
@@ -116,6 +117,8 @@ export async function openHeld(held: Held, getHand: (head: LinkHead) => Promise<
  */
 export interface Failure {
   id: string;
+  /** What the sentence under `id` fills in: the networks' names, for a link to another network. */
+  values?: Record<string, string>;
   /**
    * The label in mono, as written in English: Core's own names (`CORE · NotRaised`) or the app's
    * (`LINK · NOT-THIS-HAND`, `NETWORK`). Tests and the lens read it.
@@ -165,7 +168,11 @@ const INTERNAL_RPC_CODE = -32603;
  * with viem's class name kept for the lens only. Anything else is said as
  * unknown, never as a verdict on the link.
  */
-export function failureOf(error: unknown, { held = true }: { held?: boolean } = {}): Failure {
+/**
+ * `site`: this site's own network. A link to a trusted Core on another network is then said as that:
+ * the hand is on another network, which is what an old test link is once the site moved.
+ */
+export function failureOf(error: unknown, { held = true, site }: { held?: boolean; site?: { id: number; name: string } } = {}): Failure {
   if (error instanceof Error && error.name === "ShortNotFound") {
     return { id: "hand.short.lost", code: "LINK · SHORT-LOST", label: { id: "hand.code.link.short-lost" } };
   }
@@ -174,7 +181,12 @@ export function failureOf(error: unknown, { held = true }: { held?: boolean } = 
   }
   if (error instanceof UntrustedCore) {
     const values = { chain: String(error.chainId), core: error.core };
-    return { id: messageIdOf(error), code: `UNTRUSTED · CHAIN ${values.chain} · CORE ${values.core}`, label: { id: "hand.code.untrusted", values } };
+    const code = `UNTRUSTED · CHAIN ${values.chain} · CORE ${values.core}`;
+    if (site && error.chainId !== site.id) {
+      const sentence = { chain: chainName({ id: error.chainId, name: `chain ${error.chainId}` }), network: chainName(site) };
+      return { id: "link.otherChain", values: sentence, code, label: { id: "hand.code.untrusted", values } };
+    }
+    return { id: messageIdOf(error), code, label: { id: "hand.code.untrusted", values } };
   }
   if (error instanceof LinkError) {
     if (error.code === "invalid" && /less than the Hand's minimum/.test(error.message)) {

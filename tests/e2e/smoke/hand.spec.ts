@@ -320,7 +320,7 @@ test("a lost description still passes; a damaged link, another Core and a newer 
   const misplaced: [string, string, string, string][] = [
     ["another Hand's address", `${twoShakes.address.split("#")[0]}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
     ["another number", `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoShakes.handId}#${link}`, "link.another-hand", "The address shows one hand and the link is for another."],
-    ["another chain", `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`, "link.untrusted", "This link names a contract this site doesn't read. Nothing was opened."],
+    ["another chain", `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`, "link.otherChain", "This hand is on another network, Base. This site works on"],
   ];
   for (const [what, address, id, sentence] of misplaced) {
     await page.goto("about:blank");

@@ -107,7 +107,7 @@ export function useOpening(held: Held | undefined): Opening | undefined {
         if (opened) settle({ status: "open", opened });
       },
       (error: unknown) => {
-        const failure = failureOf(error);
+        const failure = failureOf(error, { site: config.chain });
         settle(failure.network ? { status: "unreachable", failure } : { status: "failed", failure });
       },
     );

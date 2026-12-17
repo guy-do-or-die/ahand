@@ -90,9 +90,9 @@ test("3b. the part before # is another Hand's own, or names a chain this site do
   // A numbered path with another number and no ?d=.
   await visit(page, `${numbered.slice(0, numbered.lastIndexOf("/"))}/${twoShakes.handId}#${link}`);
   await refused(page, "link.another-hand", SENTENCE.anotherHand);
-  // The path's chain replaced by Base (8453), which this build does not read.
+  // The path's chain replaced by Base (8453), which this build does not read: said as another network.
   await visit(page, `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`);
-  await refused(page, "link.untrusted", SENTENCE.untrusted);
+  await refused(page, "link.otherChain", "This hand is on another network, Base. This site works on");
 });
 
 test("4 and 5. another Core reads 'doesn't read'; a newer version reads 'newer app'; the two sentences differ", async ({ page }) => {

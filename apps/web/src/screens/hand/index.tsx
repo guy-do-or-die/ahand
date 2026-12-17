@@ -103,7 +103,7 @@ function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () => void 
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-5" data-testid={TID.hand.error} data-value={failure.id} data-code={failure.code}>
       <h1 className="sr-only">{t("hand.title")}</h1>
-      <ErrorBand what={t(failure.id)} code={codeText(failure)} />
+      <ErrorBand what={t(failure.id, failure.values)} code={codeText(failure)} />
       {lens && failure.detail ? <p className="ah-meta ah-meta--exact m-0">{failure.detail}</p> : null}
       {again ? (
         <ActButton data-testid={TID.hand.retry} onClick={onRetry}>
@@ -157,7 +157,7 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
       return { status: "ok", hand, description };
     })()
       .catch((error: unknown): PublicRead => {
-        const failure = failureOf(error, { held: false });
+        const failure = failureOf(error, { held: false, site: config.chain });
         return failure.network ? { status: "unreachable" } : { status: "failed", failure };
       })
       .then((value) => {
@@ -203,7 +203,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
   if (!read.data || decimals === undefined) {
     // The link opened and the Hand's own read did not come: the network's failure keeps the link
     // and is tried again; anything else is said as it is, with "Try again" when that could help.
-    const failure = read.error && !read.data ? failureOf(read.error, { held: opened !== undefined }) : undefined;
+    const failure = read.error && !read.data ? failureOf(read.error, { held: opened !== undefined, site: config.chain }) : undefined;
     if (failure && !failure.network) return <Refused failure={failure} onRetry={onRetry} />;
     if (failure || (!read.data && chain.offline)) return <Unreachable retry={onRetry} auto={pollNow} held={opened !== undefined} />;
     return <Checking />;

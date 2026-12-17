@@ -120,7 +120,7 @@ function Failed({ failure }: { failure: Failure }) {
   return (
     <div className="mx-auto flex max-w-[620px] flex-col gap-4" data-testid={TID.shake.error} data-value={failure.id}>
       <Title>{t("shake.title")}</Title>
-      <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
+      <ErrorBand what={t(failure.id, failure.values)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
     </div>
   );
 }
@@ -154,7 +154,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const [failure, setFailure] = useState<Failure>();
 
   if (!read.data || decimals === undefined) {
-    const failure = read.error && !read.data ? failureOf(read.error) : undefined;
+    const failure = read.error && !read.data ? failureOf(read.error, { site: config.chain }) : undefined;
     let body = <Checking />;
     if (failure && !failure.network) body = <Failed failure={failure} />;
     else if (failure || (!read.data && chain.offline)) body = <Unreachable retry={onRetry} auto={pollNow} held heading={t("shake.title")} />;
@@ -204,7 +204,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       setMade(pass);
       tally("passed");
     } catch (error) {
-      setFailure(failureOf(error));
+      setFailure(failureOf(error, { site: config.chain }));
     } finally {
       setMaking(false);
     }
@@ -280,7 +280,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         said={
           failure ? (
             <div data-testid={TID.shake.error} data-value={failure.id}>
-              <ErrorBand what={t(failure.id)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
+              <ErrorBand what={t(failure.id, failure.values)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
             </div>
           ) : undefined
         }

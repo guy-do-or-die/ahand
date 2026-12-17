@@ -24,6 +24,7 @@ import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import en from "./en";
 import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, readBackOf, retryWhileVisible, routeHands, shareOf, ShakeNotConfirmed } from "./held";
+import { chainName } from "../../i18n/common/chain";
 import ru from "./ru";
 
 /**
@@ -273,6 +274,11 @@ describe("openHeld: what stands before # must be the link's own Hand, said befor
     expect(failureOf(wrongChain).id).toBe("link.untrusted");
     const wrongCore = await openHeld({ before: before.replace("/31337/", `/31337/${OTHER}/`), fragment }, never, OPTIONS, trusts).catch((e: unknown) => e);
     expect(failureOf(wrongCore).id).toBe("link.untrusted");
+    // Told the site's own network, another network is said as that, and another Core on this one is not.
+    const site = { id: 31337, name: "Local" };
+    const names = { chain: chainName({ id: 8453, name: "chain 8453" }), network: chainName(site) };
+    expect(failureOf(wrongChain, { site })).toMatchObject({ id: "link.otherChain", values: names, label: { id: "hand.code.untrusted" } });
+    expect(failureOf(wrongCore, { site }).id).toBe("link.untrusted");
   });
 
   test("the right Hand with a public part that is not its own stays 'part of this address doesn't match'", async () => {
