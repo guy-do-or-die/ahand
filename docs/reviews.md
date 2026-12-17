@@ -52,8 +52,8 @@ clone; [evidence](evidence.md) says what each shows and what it does not.
 | A second fuzzer on `withdraw` | `contracts/test/echidna/CoreWithdraw.echidna.sol` | by hand with [Echidna](https://github.com/crytic/echidna) ([evidence](evidence.md)) |
 | Static analysis | the contracts | by hand with [Slither](https://github.com/crytic/slither), in `contracts`: `slither . --filter-paths 'lib\|test\|script'` |
 
-Slither 0.11.6 on 2026-12-18, on the sources in the table above: its results are the classes read
-before as meant. Its three "high" results, in Signals' swaps, flag that the fund's balance is read
+Slither 0.11.6 on 2026-12-18, on the sources in the table above: no result is a defect. The high and
+medium ones were read one by one. Its three "high" results, in Signals' swaps, flag that the fund's balance is read
 before and after a call out: that is how Signals counts what reached the fund, every entry of
 Signals takes its lock, and the count is the less of what the swap paid and what the balance grew by.
 
