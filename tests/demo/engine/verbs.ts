@@ -76,7 +76,49 @@ function raiseOf(world: World, link: string): Extract<Action, { do: "raise" }> {
 /** Presses a button as a person does; `hold` keeps the press down as a button held to confirm wants (apps/web/src/ui/hold.ts). */
 async function press(ctx: Ctx, locator: Locator, hold = false): Promise<void> {
   await ctx.director.point(locator);
+  await atRest(locator);
   await locator.click(hold ? { delay: HOLD_PRESS_MS } : undefined);
+}
+
+/** How long the page and the element must stand still before a press. */
+const REST_MS = 200;
+
+/**
+ * Waits until nothing on the page has scrolled and the element has not moved for REST_MS (at most
+ * three seconds). A press can start a smooth scroll that ends in a jump to where the page comes to
+ * rest (ui/Sectioned.tsx brings a pressed section under the strip, design/sections.css snaps): a
+ * person presses next when the page is still, a script within the same quarter second. Playwright's
+ * own check does not see it for the screen's action, which is sticky and so stands still while the
+ * page scrolls under it, then moves at once when the page reaches its end: the press lands beside
+ * it, or a hold leaves it and comes to nothing. The page keeps the time of its last scroll from the
+ * first press on, so a press on a page at rest does not wait.
+ */
+async function atRest(locator: Locator): Promise<void> {
+  await locator.evaluate(
+    (element, quiet) =>
+      new Promise<void>((done) => {
+        const view = element.ownerDocument.defaultView ?? window;
+        const kept = view as Window & { __demoScrolled?: number };
+        const start = performance.now();
+        // Scroll events do not bubble, but a listener on the window in the capture phase hears every scroller's.
+        if (kept.__demoScrolled === undefined) {
+          kept.__demoScrolled = start;
+          view.addEventListener("scroll", () => (kept.__demoScrolled = performance.now()), { capture: true, passive: true });
+        }
+        const top = () => element.getBoundingClientRect().top;
+        let seen = top();
+        let moved = 0;
+        const look = () => {
+          const now = performance.now();
+          const at = top();
+          if (at !== seen) [seen, moved] = [at, now];
+          if (now - Math.max(moved, kept.__demoScrolled!) >= quiet || now - start > 3_000) done();
+          else view.setTimeout(look, 16);
+        };
+        view.setTimeout(look, 16);
+      }),
+    REST_MS,
+  );
 }
 
 async function type(ctx: Ctx, locator: Locator, text: string): Promise<void> {
