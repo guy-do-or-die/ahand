@@ -15,7 +15,7 @@
  * Prints each step's time in ms (publish and read, as RECOMMENDED_RELAYS records them) and exits 1
  * when the relay cannot carry delivery or short links.
  */
-import { fetchBlob, fetchWrap, newBlobAuthor, newChatKey, nostrTransport, sealBlob, storeBlobs, unwrapEnvelope, wrapEnvelope } from "../src/index.ts";
+import { fetchBlob, fetchWrap, newBlobSigner, newChatKey, nostrTransport, sealBlob, storeBlobs, unwrapEnvelope, wrapEnvelope } from "../src/index.ts";
 import { finalizeEvent, generateSecretKey } from "nostr-tools/pure";
 
 const url = process.argv[2];
@@ -65,15 +65,15 @@ if (byId) {
 }
 
 // 2. A short link's blob.
-const { sign, author } = newBlobAuthor();
+const sign = newBlobSigner();
 const rcpt = newChatKey().secret;
 const text = `/84532/1?d=${crypto.randomUUID()}#${crypto.randomUUID()}`;
 const [stored, storeMs] = await time(() => storeBlobs([url], [sealBlob({ sign, rcpt }, text)], { need: 1, timeoutMs: 8000 }));
 say(`blob stored and read back by id: ${stored.ok ? "yes" : "no"}, ${storeMs} ms`);
 if (!stored.ok) failures.push("the blob was not stored");
-const read = await fetchBlob([url], { author: `0x${Buffer.from(author).toString("hex")}`, rcpt }, { timeoutMs: 8000 });
-say(`blob read by author and #p: ${read === text ? "yes" : "no"}`);
-if (read !== text) failures.push("the blob was not given back to its author and #p filter");
+const read = await fetchBlob([url], rcpt, { timeoutMs: 8000 });
+say(`blob read by #p: ${read === text ? "yes" : "no"}`);
+if (read !== text) failures.push("the blob was not given back to its #p filter");
 
 // 3. What aHand's own relay refuses.
 const own = process.argv.includes("--own");

@@ -8,21 +8,19 @@ import {
   fetchBlob,
   fetchBlobEvent,
   fetchWrap,
-  newBlobAuthor,
+  newBlobSigner,
   openBlob,
   sealBlob,
   storeBlobs,
   tendBlobs,
-  type BlobReadKeys,
   type BlobWriteKeys,
   wrapEnvelope,
 } from "../src/index.ts";
 import { HAND, fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
-const pairOf = (): { write: BlobWriteKeys; read: BlobReadKeys } => {
-  const { sign, author } = newBlobAuthor();
+const pairOf = (): { write: BlobWriteKeys; read: `0x${string}` } => {
   const rcpt = `0x${bytesToHex(generateSecretKey())}` as const;
-  return { write: { sign, rcpt }, read: { author: `0x${bytesToHex(author)}`, rcpt } };
+  return { write: { sign: newBlobSigner(), rcpt }, read: rcpt };
 };
 const TEXT = "/8453/12?d=AAAA#BBBBBBBB";
 
@@ -33,17 +31,21 @@ describe("blob", () => {
     expect(event.kind).toBe(1059);
     expect(openBlob(pair.read, event)).toBe(TEXT);
     expect(openBlob(pairOf().read, event)).toBeUndefined();
-    expect(openBlob({ author: pair.read.author, rcpt: pairOf().read.rcpt }, event)).toBeUndefined();
   });
 
-  it("refuses forged events signed with another key even when an attacker holds full BlobReadKeys", () => {
+  it("opens whatever anyone sent to the same key: telling it from the short link's record is its reader's check", () => {
     const pair = pairOf();
-    const attacker = generateSecretKey();
-    // Attacker knows author pubkey + rcpt secret (everything in the URL) and encrypts a hijacked route to rcpt
-    const forged = sealBlob({ sign: `0x${bytesToHex(attacker)}`, rcpt: pair.read.rcpt }, "/8453/99#HIJACKED");
-    expect(openBlob(pair.read, forged)).toBeUndefined();
-    // Even spoofing event.pubkey without re-signing (invalid sig) or changing id fails verifyEvent
-    expect(openBlob(pair.read, { ...forged, pubkey: pair.read.author.slice(2) })).toBeUndefined();
+    const other = sealBlob({ sign: `0x${bytesToHex(generateSecretKey())}`, rcpt: pair.read }, "/8453/99#OTHER");
+    expect(openBlob(pair.read, other)).toBe("/8453/99#OTHER");
+    // A copy whose signer was changed without signing again does not verify.
+    const event = sealBlob(pair.write, TEXT);
+    expect(openBlob(pair.read, { ...event, pubkey: other.pubkey })).toBeUndefined();
+  });
+
+  it("signs each blob with a key of its own, which no reader learns", () => {
+    const pair = pairOf();
+    expect(sealBlob(pair.write, TEXT).pubkey).toBe(getPublicKey(Buffer.from(pair.write.sign.slice(2), "hex")));
+    expect(newBlobSigner()).not.toBe(newBlobSigner());
   });
 
   it("names its recipient, expires in 180 days, and is back-dated as a gift wrap", () => {
@@ -51,14 +53,13 @@ describe("blob", () => {
     const now = 1_800_000_000;
     const event = sealBlob(pair.write, TEXT, { now });
     expect(BLOB_LIFETIME).toBe(180 * 24 * 60 * 60);
-    expect(event.tags).toContainEqual(["p", getPublicKey(Buffer.from(pair.read.rcpt.slice(2), "hex"))]);
+    expect(event.tags).toContainEqual(["p", getPublicKey(Buffer.from(pair.read.slice(2), "hex"))]);
     expect(event.tags).toContainEqual(["expiration", String(now + BLOB_LIFETIME)]);
     expect(event.created_at).toBeLessThanOrEqual(now);
     expect(event.created_at).toBeGreaterThan(now - 2 * 24 * 3600 - 1);
     expect(blobFilter(pair.read)).toEqual({
       kinds: [1059],
-      authors: [event.pubkey],
-      "#p": [getPublicKey(Buffer.from(pair.read.rcpt.slice(2), "hex"))],
+      "#p": [getPublicKey(Buffer.from(pair.read.slice(2), "hex"))],
     });
   });
 
@@ -135,18 +136,53 @@ describe("on relays", () => {
     const junk = fixtureRelay({
       onMessage(ws, message) {
         if (message[0] !== "REQ") return;
-        const forged = { ...sealBlob(pairOf().write, "/#junk"), pubkey: (message[2] as { authors: string[] }).authors[0] };
-        ws.send(["EVENT", message[1], forged]);
+        ws.send(["EVENT", message[1], sealBlob({ sign: newBlobSigner(), rcpt: pair.read }, "/#junk")]);
         ws.send(["EOSE", message[1]]);
       },
     });
     try {
       const started = Date.now();
-      const text = await fetchBlob([`ws://127.0.0.1:${freePort()}`, silent.url, junk.url, one.url], pair.read, { timeoutMs: 5000 });
+      const text = await fetchBlob([`ws://127.0.0.1:${freePort()}`, silent.url, junk.url, one.url], pair.read, { timeoutMs: 5000, accept: (text) => text === TEXT });
       expect(text).toBe(TEXT);
       expect(Date.now() - started).toBeLessThan(2000);
     } finally {
       await Promise.all([silent.stop(), junk.stop()]);
+    }
+  });
+
+  it("reads page after page past others' events sent to the same key, newer than the blob", async () => {
+    const pair = pairOf();
+    const now = Math.floor(Date.now() / 1000);
+    // Back-dated by two days at most: everything after it is newer.
+    await storeBlobs([one.url], [sealBlob(pair.write, TEXT, { now: now - 3 * 24 * 3600 })], { need: 1 });
+    const junk = Array.from({ length: 250 }, () => sealBlob({ sign: newBlobSigner(), rcpt: pair.read }, "/#junk", { now }));
+    for (let i = 0; i < junk.length; i += 25) await storeBlobs([one.url], junk.slice(i, i + 25), { need: 1, timeoutMs: 10_000 });
+    const accept = (text: string) => text === TEXT;
+    expect(await fetchBlob([one.url], pair.read, { accept, page: 100, timeoutMs: 10_000 })).toBe(TEXT);
+    // Read a page only, it is not found: the pages are what finds it.
+    expect(await fetchBlob([one.url], pair.read, { accept, page: 100, pages: 1, timeoutMs: 10_000 })).toBeUndefined();
+  });
+
+  it("gives the blobs to the relays named first before any other", async () => {
+    const order: string[] = [];
+    const watch = (name: string) =>
+      fixtureRelay({
+        onMessage(ws, message) {
+          if (message[0] === "EVENT") {
+            order.push(name);
+            ws.send(["OK", (message[1] as { id: string }).id, true, ""]);
+          }
+          if (message[0] === "REQ") ws.send(["EOSE", message[1]]);
+        },
+      });
+    const own = watch("own");
+    const other = watch("other");
+    try {
+      await storeBlobs([other.url, own.url], [sealBlob(pairOf().write, TEXT)], { first: [own.url], need: 1, timeoutMs: 1000 });
+      expect(order[0]).toBe("own");
+      expect(order.indexOf("other")).toBeGreaterThan(0);
+    } finally {
+      await Promise.all([own.stop(), other.stop()]);
     }
   });
 

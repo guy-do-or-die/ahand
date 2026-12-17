@@ -7,7 +7,14 @@
  * `rcpt` key's public half), signed by `sign`, `created_at` back-dated at random up to two days as
  * NIP-59 asks of every wrap, and a NIP-40 `expiration`. Inside is not a seal but the stored text,
  * padded with spaces to a bucket (512, 1 024, … 16 384 characters), so the size says little about
- * the address. Both keys come from the short link's key: only its holder can find or open it.
+ * the address. `rcpt` comes from the short link's key, so only its holder can find or open it;
+ * `sign` is a key used once and thrown away (`newBlobSigner`), so nobody can ask a relay to delete
+ * the blob or write another under its name.
+ *
+ * A relay is asked for the blobs sent to `rcpt`, and anyone who reads a relay sees that `p` tag:
+ * someone may send other events to it. They never open as the short link's record (the reader
+ * checks what it opens against the link's key, `@ahand/sdk` short.ts), but they may come first.
+ * `fetchBlob` therefore reads every event under the tag, a page at a time, until one is taken.
  *
  * A relay's OK is not taken as storage: a relay past its rate limit was measured answering OK and
  * keeping nothing (2026-11-27). `storeBlobs` counts a relay only when it serves the blobs back, by
@@ -21,7 +28,7 @@
  */
 import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type NostrEvent } from "nostr-tools/pure";
-import { bytesToHex, hexToBytes } from "nostr-tools/utils";
+import { bytesToHex } from "nostr-tools/utils";
 
 import { bare, secretBytes, type Hex } from "./envelope.ts";
 import { DELIVERED_ACKS, acksNeeded } from "./relays.ts";
@@ -34,24 +41,9 @@ export interface BlobWriteKeys {
   rcpt: Hex;
 }
 
-/** The public author pubkey and recipient decryption secret needed to query, verify, and decrypt a blob. */
-export interface BlobReadKeys {
-  author: Hex;
-  rcpt: Hex;
-}
-
-/**
- * Generates an ephemeral secp256k1 keypair for signing short-link blobs once.
- * `sign` is discarded after publishing; `author` (32-byte x-only pubkey) travels in the link.
- */
-export function newBlobAuthor(): { sign: Hex; author: Uint8Array } {
-  for (;;) {
-    const sk = generateSecretKey();
-    const pubHex = getPublicKey(sk);
-    const author = hexToBytes(pubHex);
-    const b64 = btoa(String.fromCharCode(...author)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    if (!/^[0-9]+$/.test(b64)) return { sign: `0x${bytesToHex(sk)}`, author };
-  }
+/** A fresh key that signs blobs once and is then thrown away: nothing keeps it, and no link names its public half. */
+export function newBlobSigner(): Hex {
+  return `0x${bytesToHex(generateSecretKey())}`;
 }
 
 /** How long a blob is kept at most: matches Core's 180-day MAX_EXPIRY_PERIOD. */
@@ -67,9 +59,9 @@ function bucketOf(length: number): number {
   return bucket;
 }
 
-/** The relay filter that finds a blob: by its author's public key and its recipient. */
-export function blobFilter(keys: BlobReadKeys): { kinds: number[]; authors: string[]; "#p": string[] } {
-  return { kinds: [GIFT_WRAP_KIND], authors: [bare(keys.author, "author")], "#p": [getPublicKey(secretBytes(keys.rcpt))] };
+/** The relay filter that finds a blob: by the public half of the secret it is sent to. */
+export function blobFilter(rcpt: Hex): { kinds: number[]; "#p": string[] } {
+  return { kinds: [GIFT_WRAP_KIND], "#p": [getPublicKey(secretBytes(rcpt))] };
 }
 
 /** Seals `text` (printable ASCII: an address, without white space) into a blob that expires `lifetime` seconds from `now`. */
@@ -96,22 +88,22 @@ export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: num
 }
 
 /**
- * The text in `raw` if it is a blob of these read keys: kind 1059, signed by `author`, to the `rcpt`
- * key, a valid signature, content that decrypts, and printable text in its bucket. Otherwise
- * undefined: junk under the same tag, a forged copy or a stranger's wrap never opens.
+ * The text in `raw` if it is a blob sent to `rcpt`: kind 1059, to the `rcpt` key, a valid
+ * signature, content that decrypts from its signer, and printable text in its bucket. Otherwise
+ * undefined. Anyone can send such an event to the same key: what opens here is still checked
+ * against the short link's key by its reader.
  */
-export function openBlob(keys: BlobReadKeys, raw: unknown): string | undefined {
+export function openBlob(rcpt: Hex, raw: unknown): string | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const e = raw as Record<string, unknown>;
   if (typeof e.content !== "string" || e.content.length > 4 * MAX_BLOB_TEXT) return undefined;
   const event = { id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, tags: e.tags, content: e.content, sig: e.sig } as NostrEvent;
-  const author = bare(keys.author, "author");
-  const to = getPublicKey(secretBytes(keys.rcpt));
-  if (event.kind !== GIFT_WRAP_KIND || event.pubkey !== author) return undefined;
+  const to = getPublicKey(secretBytes(rcpt));
+  if (event.kind !== GIFT_WRAP_KIND || typeof event.pubkey !== "string" || !/^[0-9a-f]{64}$/.test(event.pubkey)) return undefined;
   if (!Array.isArray(event.tags) || !event.tags.some((tag) => Array.isArray(tag) && tag[0] === "p" && tag[1] === to)) return undefined;
   try {
     if (!verifyEvent(event)) return undefined;
-    const padded = decrypt(event.content, getConversationKey(secretBytes(keys.rcpt), author));
+    const padded = decrypt(event.content, getConversationKey(secretBytes(rcpt), event.pubkey));
     if (!BUCKETS.includes(padded.length as (typeof BUCKETS)[number])) return undefined;
     const text = padded.trimEnd();
     return text !== "" && PRINTABLE.test(text) && padded.slice(text.length).trim() === "" ? text : undefined;
@@ -202,46 +194,86 @@ export function readFrom(
   });
 }
 
+/** What a read of a blob takes besides the relays and the key. */
+export interface BlobReadOptions extends ShortRelayOptions {
+  /** How long the whole read may take, in ms (default 8 000). */
+  timeoutMs?: number;
+  /** Whether an opened text is the one wanted (a short link checks it against its key); any text by default. */
+  accept?: (text: string) => boolean;
+  /** Events asked for at once (default 100). */
+  page?: number;
+  /** Pages asked of one relay at most (default 20). */
+  pages?: number;
+}
+
 /**
- * Reads a blob: asks every relay at once and settles with the first copy that opens, or with
- * undefined once every relay has answered without one or `timeoutMs` (default 8 000) has passed.
- * Relays that are slow or dead do not hold the answer back while another one has it.
+ * Reads a blob: asks every relay at once and settles with the first copy that opens and is
+ * accepted, or with undefined once every relay has answered without one or `timeoutMs` has
+ * passed. Relays that are slow or dead do not hold the answer back while another one has it.
+ * Others' events under the same tag do not hide the blob: a relay that sent a full page with
+ * none accepted is asked for the page before it, up to `pages` of them.
  */
-export function fetchBlob(relays: readonly string[], keys: BlobReadKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<string | undefined> {
-  return fetchBlobEvent(relays, keys, options).then((found) => found?.text);
+export function fetchBlob(relays: readonly string[], rcpt: Hex, options: BlobReadOptions = {}): Promise<string | undefined> {
+  return fetchBlobEvent(relays, rcpt, options).then((found) => found?.text);
 }
 
 /** `fetchBlob` with the signed event the text came in, for a reader that tends it afterwards (`tendBlobs`). */
-export function fetchBlobEvent(relays: readonly string[], keys: BlobReadKeys, options: ShortRelayOptions & { timeoutMs?: number } = {}): Promise<{ text: string; event: NostrEvent } | undefined> {
+export function fetchBlobEvent(relays: readonly string[], rcpt: Hex, options: BlobReadOptions = {}): Promise<{ text: string; event: NostrEvent } | undefined> {
   const WS = options.WebSocket ?? globalThis.WebSocket;
   const timeoutMs = options.timeoutMs ?? 8000;
-  const filter = { ...blobFilter(keys), limit: 2 };
+  const page = options.page ?? 100;
+  const pages = options.pages ?? 20;
+  const accept = options.accept ?? (() => true);
+  const base = blobFilter(rcpt);
   const signal = { stopped: false, stops: [] as (() => void)[] };
+  const urls = [...new Set(relays)];
   return new Promise((resolve) => {
-    let left = relays.length;
+    let left = urls.length;
     let settled = false;
     const settle = (found: { text: string; event: NostrEvent } | undefined) => {
       if (settled) return;
       settled = true;
+      clearTimeout(deadline);
       signal.stopped = true;
       for (const stop of signal.stops.splice(0)) stop();
       resolve(found);
     };
+    const deadline = setTimeout(() => settle(undefined), timeoutMs);
     if (left === 0) return settle(undefined);
-    for (const url of new Set(relays)) {
-      void readFrom(
-        WS,
-        url,
-        filter,
-        timeoutMs,
-        (raw) => {
-          const text = openBlob(keys, raw);
-          if (text === undefined) return false;
-          settle({ text, event: bareEvent(raw as NostrEvent) });
-          return true;
-        },
-        signal,
-      ).then(() => {
+    for (const url of urls) {
+      void (async () => {
+        const seen = new Set<string>();
+        let until: number | undefined;
+        for (let n = 0; n < pages && !signal.stopped; n++) {
+          let count = 0;
+          let fresh = 0;
+          let oldest = Infinity;
+          const how = await readFrom(
+            WS,
+            url,
+            { ...base, limit: page, ...(until === undefined ? {} : { until }) },
+            timeoutMs,
+            (raw) => {
+              count += 1;
+              const event = raw as Partial<NostrEvent> | null;
+              if (typeof event?.id === "string") {
+                if (seen.has(event.id)) return false;
+                seen.add(event.id);
+              }
+              fresh += 1;
+              if (typeof event?.created_at === "number") oldest = Math.min(oldest, event.created_at);
+              const text = openBlob(rcpt, raw);
+              if (text === undefined || !accept(text)) return false;
+              settle({ text, event: bareEvent(raw as NostrEvent) });
+              return true;
+            },
+            signal,
+          );
+          // The page before this one starts at the oldest time seen here, that second included: events already seen are skipped.
+          if (how !== "eose" || count < page || fresh === 0 || !Number.isFinite(oldest)) break;
+          until = oldest;
+        }
+      })().then(() => {
         left -= 1;
         if (left === 0) settle(undefined);
       });
@@ -360,14 +392,18 @@ export interface Stored {
 
 /**
  * Publishes `events` to every relay, then reads them back by id from each relay that answered OK
- * to all of them, on a new connection. `ok` once `need` relays (default `DELIVERED_ACKS`, or all
+ * to all of them, on a new connection. Relays named in `first` are given the events, and answer,
+ * before any other is. `ok` once `need` relays (default `DELIVERED_ACKS`, or all
  * when fewer are configured) served every one back. Settles as soon as that is known, or at
  * `timeoutMs` (default 3 000) for each of the two steps.
  */
-export async function storeBlobs(relays: readonly string[], events: readonly NostrEvent[], options: ShortRelayOptions & { timeoutMs?: number; need?: number } = {}): Promise<Stored> {
+export async function storeBlobs(relays: readonly string[], events: readonly NostrEvent[], options: ShortRelayOptions & { timeoutMs?: number; need?: number; first?: readonly string[] } = {}): Promise<Stored> {
   const WS = options.WebSocket ?? globalThis.WebSocket;
   const timeoutMs = options.timeoutMs ?? 3000;
   const urls = [...new Set(relays)];
+  // A relay that keeps only the first event under a tag gets the blobs before any other relay shows them to anyone.
+  const first = (options.first ?? []).filter((url) => urls.includes(url));
+  if (first.length > 0) await Promise.all(first.map((url) => Promise.all(events.map((event) => publishTo(WS, url, event, timeoutMs)))));
   const need = acksNeeded(urls.length, options.need ?? DELIVERED_ACKS);
   const ids = events.map((event) => event.id);
   const answers: RelayAnswer[][] = events.map(() => []);
