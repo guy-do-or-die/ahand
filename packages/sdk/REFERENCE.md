@@ -2672,45 +2672,125 @@ circlePaymasterData(usdc: Address, permit?: { value: bigint; signature: Hex; }):
 
 The paymaster's data after its address and gas limits: mode 0, then, with a permit, the token, the permit's value and its signature (`encodePacked(uint8 0, USDC, value, signature)`). Without one the paymaster takes the gas from the allowance it already has. (`src/usdcgas.ts`)
 
-### `newShortKey`
+### `newSalt`
 
 ```ts
-newShortKey(): Uint8Array
+newSalt(): Uint8Array
 ```
 
-A fresh random 16-byte short key K. (`src/short.ts`)
+Fresh random salt for a record. (`src/short.ts`)
 
-### `openBlobReader`
+### `makeShortRecords`
 
 ```ts
-openBlobReader(author: Uint8Array): { author: Hex; rcpt: Hex; }
+makeShortRecords(rest: string, form: ShortForm, salt?: Uint8Array): ShortMade
 ```
 
-Reader keys (`author` pubkey + `rcpt` decryption secret) for the open preview blob (`openPartOf`). (`src/short.ts`)
+The records of a short link for `rest` (an address without its site, `restOf`) in `form`: bare for an address that shows nothing before `#` (`/h/`), with a card or open for one that does. A salt whose card or open key would be digits only (a path a reader takes for a Hand's number) is drawn again. (`src/short.ts`)
 
-### `fullBlobReader`
+### `shortKeyOf`
 
 ```ts
-fullBlobReader(author: Uint8Array, key: Uint8Array): { author: Hex; rcpt: Hex; }
+shortKeyOf(salt: Uint8Array, rest: string): Uint8Array
 ```
 
-Reader keys (`author` pubkey + `rcpt` decryption secret) for the full address blob (`restOf`). (`src/short.ts`)
+The key after `#` of the record that holds `rest` after `salt`. (`src/short.ts`)
 
-### `toShortAddress`
+### `openKeyOf`
 
 ```ts
-toShortAddress(parts: ShortParts): string
+openKeyOf(salt: Uint8Array, rest: string): Uint8Array
 ```
 
-Writes a short address. (`src/short.ts`)
+The open key of the record that holds `rest` after `salt`. (`src/short.ts`)
+
+### `cardKeyOf`
+
+```ts
+cardKeyOf(salt: Uint8Array, rest: string): Uint8Array
+```
+
+The card key of the address `rest` stored after `salt`: it names its open part, what stood before `#`. (`src/short.ts`)
+
+### `shortReader`
+
+```ts
+shortReader(key: Uint8Array): Hex
+```
+
+The secret a record of this key is sent to; its public half is what a relay is asked for. (`src/short.ts`)
+
+### `cardReader`
+
+```ts
+cardReader(cardKey: Uint8Array): Hex
+```
+
+The secret a card's record is sent to. (`src/short.ts`)
+
+### `openReader`
+
+```ts
+openReader(openKey: Uint8Array): Hex
+```
+
+The secret an open record is sent to. (`src/short.ts`)
+
+### `restInRecord`
+
+```ts
+restInRecord(key: Uint8Array, text: string): string | undefined
+```
+
+The address a full record of `key` holds, or undefined when `text` does not hash to that key. (`src/short.ts`)
+
+### `restInOpenRecord`
+
+```ts
+restInOpenRecord(openKey: Uint8Array, text: string): string | undefined
+```
+
+The address an open record of `openKey` holds, or undefined when `text` does not hash to that key. (`src/short.ts`)
+
+### `openPartInCard`
+
+```ts
+openPartInCard(cardKey: Uint8Array, text: string): string | undefined
+```
+
+What stood before `#` that a card's record holds, or undefined when `text` does not hash to `cardKey`. (`src/short.ts`)
+
+### `cardNames`
+
+```ts
+cardNames(cardKey: Uint8Array, text: string): boolean
+```
+
+Whether the full record's text (`restInRecord` already took it) is the one a card key names. (`src/short.ts`)
+
+### `shortAddressOf`
+
+```ts
+shortAddressOf(site: string, made: ShortMade): { link: string; qr: string; }
+```
+
+The short link and the QR code's text for `made` on `site`. (`src/short.ts`)
 
 ### `shortKeyIn`
 
 ```ts
-shortKeyIn(fragment: string): { author?: Uint8Array; key: Uint8Array; } | undefined
+shortKeyIn(fragment: string): Uint8Array | undefined
 ```
 
-Parsed fragment payload for a v2 short link, or undefined for anything else (including v1). (`src/short.ts`)
+The key K a fragment carries when it is a short link's, or undefined for anything else (any other link). (`src/short.ts`)
+
+### `cardKeyIn`
+
+```ts
+cardKeyIn(path: string): Uint8Array | undefined
+```
+
+The card key a path is (`/<card key>`), or undefined. (`src/short.ts`)
 
 ### `openKeyIn`
 
@@ -2718,7 +2798,7 @@ Parsed fragment payload for a v2 short link, or undefined for anything else (inc
 openKeyIn(path: string): Uint8Array | undefined
 ```
 
-The open key a path carries (`/<open key>`, its last segment), or undefined. (`src/short.ts`)
+The open key a path is (`/<open key>`), or undefined. (`src/short.ts`)
 
 ### `seenShort`
 
@@ -2726,7 +2806,7 @@ The open key a path carries (`/<open key>`, its last segment), or undefined. (`s
 seenShort(before: string, fragment: string): SeenShort | undefined
 ```
 
-Reads a short address: what stood before `#` (empty when a bare short link was pasted alone) and the fragment. Undefined when the fragment is not a v2 short link. (`src/short.ts`)
+Reads a short address with a key after `#`: what stood before `#` (empty when the key was pasted alone) and the fragment. Undefined when the fragment is not a short link's key; throws when it is, under a path no short link stands at. (`src/short.ts`)
 
 ### `restOf`
 
@@ -2835,10 +2915,10 @@ What the delegation adds to the first operation of an address. (`src/usdcgas.ts`
 ### `SHORT_KIND`
 
 ```ts
-const SHORT_KIND: 33
+const SHORT_KIND: 34
 ```
 
-The first byte of a short link, which no version 1 link starts with. (`src/short.ts`)
+The first byte of a short link's key after `#`, which no aHand link of another kind starts with. (`src/short.ts`)
 
 ### `SHORT_KEY_BYTES`
 
@@ -2846,31 +2926,71 @@ The first byte of a short link, which no version 1 link starts with. (`src/short
 const SHORT_KEY_BYTES: 16
 ```
 
-The bytes of a short link's random key. (`src/short.ts`)
+The bytes of a short link's key K, after `#`. (`src/short.ts`)
 
-### `SHORT_AUTHOR_BYTES`
+### `CARD_KEY_BYTES`
 
 ```ts
-const SHORT_AUTHOR_BYTES: 32
+const CARD_KEY_BYTES: 12
 ```
 
-The bytes of the public key that signed what a short link points to. (`src/short.ts`)
+The bytes of a card key, the path of a short link with a card. (`src/short.ts`)
+
+### `CARD_KEY_CHARS`
+
+```ts
+const CARD_KEY_CHARS: 16
+```
+
+Characters of a card key in a path: 12 bytes in base64url. (`src/short.ts`)
+
+### `OPEN_KEY_BYTES`
+
+```ts
+const OPEN_KEY_BYTES: 9
+```
+
+The bytes of an open key, the path of an open short link. (`src/short.ts`)
 
 ### `OPEN_KEY_CHARS`
 
 ```ts
-const OPEN_KEY_CHARS: 43
+const OPEN_KEY_CHARS: 12
 ```
 
-Characters of the open key (32-byte x-only Nostr author pubkey) in a path: 32 bytes in base64url. (`src/short.ts`)
+Characters of an open key in a path: 9 bytes in base64url. (`src/short.ts`)
+
+### `SALT_BYTES`
+
+```ts
+const SALT_BYTES: 16
+```
+
+The bytes of a record's salt. (`src/short.ts`)
+
+### `SALT_CHARS`
+
+```ts
+const SALT_CHARS: 22
+```
+
+Characters of a record's salt, at the start of its text: 16 bytes in base64url. (`src/short.ts`)
+
+### `MAX_RECORD_CHARS`
+
+```ts
+const MAX_RECORD_CHARS: 16384
+```
+
+The longest text a record holds, salt included (`@ahand/deliver`'s largest bucket). (`src/short.ts`)
 
 ### `MAX_STORED_CHARS`
 
 ```ts
-const MAX_STORED_CHARS: 16384
+const MAX_STORED_CHARS: number
 ```
 
-The longest address a short link stores, in characters. (`src/short.ts`)
+The longest address a short link stores, in characters: what a record holds after its salt. (`src/short.ts`)
 
 ### `PUBLIC_PART_MAX_CHARS`
 
@@ -2944,21 +3064,37 @@ interface OpLimits { callGasLimit: bigint; verificationGasLimit: bigint; preVeri
 
 A user operation's gas limits, as the bundler fills them. (`src/usdcgas.ts`)
 
-### `ShortParts`
+### `ShortForm`
 
 ```ts
-interface ShortParts { site: string; author: Uint8Array; key: Uint8Array; card?: boolean; form?: "text" | "digits"; }
+type ShortForm = "bare" | "card" | "open";
 ```
 
-What `toShortAddress` writes a short address from. (`src/short.ts`)
+How a short link is written: bare (a hidden Hand, a QR code), with a card (unlisted), or open (public). (`src/short.ts`)
+
+### `ShortRecord`
+
+```ts
+interface ShortRecord { text: string; rcpt: Hex; }
+```
+
+One record to store: its text and the secret it is sent to. (`src/short.ts`)
+
+### `ShortMade`
+
+```ts
+interface ShortMade { form: ShortForm; records: ShortRecord[]; key?: Uint8Array; cardKey?: Uint8Array; openKey?: Uint8Array; }
+```
+
+What `makeShortRecords` gives: the records to store and the link that finds them. (`src/short.ts`)
 
 ### `SeenShort`
 
 ```ts
-interface SeenShort { author: Uint8Array; key: Uint8Array; card: boolean; }
+interface SeenShort { key: Uint8Array; cardKey?: Uint8Array; }
 ```
 
-What `seenShort` reads out of a short address. (`src/short.ts`)
+What `seenShort` reads out of a short address with a key after `#`. (`src/short.ts`)
 
 ## The format itself
 
