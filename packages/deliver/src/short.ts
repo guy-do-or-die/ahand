@@ -39,6 +39,23 @@ import { GIFT_WRAP_KIND, WRAP_BACKDATE, verifiedWrap } from "./wrap.ts";
 export interface BlobWriteKeys {
   sign: Hex;
   rcpt: Hex;
+  /**
+   * The NIP-44 conversation key itself, when writer and reader share it (a short link's, derived
+   * from its key): a reader then opens an event with one hash, not a curve multiplication, and
+   * passes over others' events sent to the same key at that cost. Absent: the key `sign` and
+   * `rcpt` agree on.
+   */
+  conversation?: Hex;
+}
+
+/** What reads a blob: the secret it is sent to and, where the writer used one, the shared conversation key. */
+export interface BlobReader {
+  rcpt: Hex;
+  conversation?: Hex;
+}
+
+function readerOf(reader: Hex | BlobReader): BlobReader {
+  return typeof reader === "string" ? { rcpt: reader } : reader;
 }
 
 /** A fresh key that signs blobs once and is then thrown away: nothing keeps it, and no link names its public half. */
@@ -60,8 +77,8 @@ function bucketOf(length: number): number {
 }
 
 /** The relay filter that finds a blob: by the public half of the secret it is sent to. */
-export function blobFilter(rcpt: Hex): { kinds: number[]; "#p": string[] } {
-  return { kinds: [GIFT_WRAP_KIND], "#p": [getPublicKey(secretBytes(rcpt))] };
+export function blobFilter(reader: Hex | BlobReader): { kinds: number[]; "#p": string[] } {
+  return { kinds: [GIFT_WRAP_KIND], "#p": [getPublicKey(secretBytes(readerOf(reader).rcpt))] };
 }
 
 /** Seals `text` (printable ASCII: an address, without white space) into a blob that expires `lifetime` seconds from `now`. */
@@ -80,7 +97,7 @@ export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: num
         ["p", to],
         ["expiration", String(now + (options.lifetime ?? BLOB_LIFETIME))],
       ],
-      content: encrypt(padded, getConversationKey(sign, to)),
+      content: encrypt(padded, keys.conversation ? secretBytes(keys.conversation) : getConversationKey(sign, to)),
     },
     sign,
   );
@@ -88,12 +105,14 @@ export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: num
 }
 
 /**
- * The text in `raw` if it is a blob sent to `rcpt`: kind 1059, to the `rcpt` key, a valid
- * signature, content that decrypts from its signer, and printable text in its bucket. Otherwise
+ * The text in `raw` if it is a blob sent to `reader`: kind 1059, to its `rcpt` key, content that
+ * decrypts (with the shared conversation key, or from its signer), printable text in its bucket,
+ * that `accept` takes, and a valid signature, checked last as it costs the most. Otherwise
  * undefined. Anyone can send such an event to the same key: what opens here is still checked
- * against the short link's key by its reader.
+ * against the short link's key by its reader (`accept`).
  */
-export function openBlob(rcpt: Hex, raw: unknown): string | undefined {
+export function openBlob(reader: Hex | BlobReader, raw: unknown, accept: (text: string) => boolean = () => true): string | undefined {
+  const { rcpt, conversation } = readerOf(reader);
   if (typeof raw !== "object" || raw === null) return undefined;
   const e = raw as Record<string, unknown>;
   if (typeof e.content !== "string" || e.content.length > 4 * MAX_BLOB_TEXT) return undefined;
@@ -102,11 +121,11 @@ export function openBlob(rcpt: Hex, raw: unknown): string | undefined {
   if (event.kind !== GIFT_WRAP_KIND || typeof event.pubkey !== "string" || !/^[0-9a-f]{64}$/.test(event.pubkey)) return undefined;
   if (!Array.isArray(event.tags) || !event.tags.some((tag) => Array.isArray(tag) && tag[0] === "p" && tag[1] === to)) return undefined;
   try {
-    if (!verifyEvent(event)) return undefined;
-    const padded = decrypt(event.content, getConversationKey(secretBytes(rcpt), event.pubkey));
+    const padded = decrypt(event.content, conversation ? secretBytes(conversation) : getConversationKey(secretBytes(rcpt), event.pubkey));
     if (!BUCKETS.includes(padded.length as (typeof BUCKETS)[number])) return undefined;
     const text = padded.trimEnd();
-    return text !== "" && PRINTABLE.test(text) && padded.slice(text.length).trim() === "" ? text : undefined;
+    if (text === "" || !PRINTABLE.test(text) || padded.slice(text.length).trim() !== "" || !accept(text)) return undefined;
+    return verifyEvent(event) ? text : undefined;
   } catch {
     return undefined;
   }
@@ -200,7 +219,7 @@ export interface BlobReadOptions extends ShortRelayOptions {
   timeoutMs?: number;
   /** Whether an opened text is the one wanted (a short link checks it against its key); any text by default. */
   accept?: (text: string) => boolean;
-  /** Events asked for at once (default 100). */
+  /** Events asked for at once (default 500, the most a strfry relay gives to one filter). */
   page?: number;
   /** Pages asked of one relay at most (default 20). */
   pages?: number;
@@ -213,18 +232,18 @@ export interface BlobReadOptions extends ShortRelayOptions {
  * Others' events under the same tag do not hide the blob: a relay that sent a full page with
  * none accepted is asked for the page before it, up to `pages` of them.
  */
-export function fetchBlob(relays: readonly string[], rcpt: Hex, options: BlobReadOptions = {}): Promise<string | undefined> {
-  return fetchBlobEvent(relays, rcpt, options).then((found) => found?.text);
+export function fetchBlob(relays: readonly string[], reader: Hex | BlobReader, options: BlobReadOptions = {}): Promise<string | undefined> {
+  return fetchBlobEvent(relays, reader, options).then((found) => found?.text);
 }
 
 /** `fetchBlob` with the signed event the text came in, for a reader that tends it afterwards (`tendBlobs`). */
-export function fetchBlobEvent(relays: readonly string[], rcpt: Hex, options: BlobReadOptions = {}): Promise<{ text: string; event: NostrEvent } | undefined> {
+export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobReader, options: BlobReadOptions = {}): Promise<{ text: string; event: NostrEvent } | undefined> {
   const WS = options.WebSocket ?? globalThis.WebSocket;
   const timeoutMs = options.timeoutMs ?? 8000;
-  const page = options.page ?? 100;
+  const page = options.page ?? 500;
   const pages = options.pages ?? 20;
   const accept = options.accept ?? (() => true);
-  const base = blobFilter(rcpt);
+  const base = blobFilter(reader);
   const signal = { stopped: false, stops: [] as (() => void)[] };
   const urls = [...new Set(relays)];
   return new Promise((resolve) => {
@@ -262,8 +281,8 @@ export function fetchBlobEvent(relays: readonly string[], rcpt: Hex, options: Bl
               }
               fresh += 1;
               if (typeof event?.created_at === "number") oldest = Math.min(oldest, event.created_at);
-              const text = openBlob(rcpt, raw);
-              if (text === undefined || !accept(text)) return false;
+              const text = openBlob(reader, raw, accept);
+              if (text === undefined) return false;
               settle({ text, event: bareEvent(raw as NostrEvent) });
               return true;
             },

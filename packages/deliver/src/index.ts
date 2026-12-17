@@ -24,7 +24,7 @@ export { DELIVERED_ACKS, RECOMMENDED_RELAYS, UNSUITABLE_RELAYS, acksNeeded } fro
 export type { Outbox, OutboxEntry, OutboxOptions, OutboxStore, RelayMark } from "./outbox.ts";
 export { openOutbox } from "./outbox.ts";
 export type { NostrEvent } from "nostr-tools/pure";
-export type { BlobReadOptions, BlobWriteKeys, ShortRelayOptions, Stored, Tended } from "./short.ts";
+export type { BlobReadOptions, BlobReader, BlobWriteKeys, ShortRelayOptions, Stored, Tended } from "./short.ts";
 export { BLOB_LIFETIME, MAX_BLOB_TEXT, blobFilter, blobUntil, fetchBlob, fetchBlobEvent, fetchWrap, newBlobSigner, openBlob, sealBlob, storeBlobs, tendBlobs } from "./short.ts";
 export type { NotifyRole, NotifyTo, ThanksWatch, Watch, WatchTime } from "./notify.ts";
 export { MAX_PLACES, MAX_READ, WATCH_KIND, WATCH_SECONDS, WATCH_SPREAD, bellOf, joinedMarks, newestOf, openWatch, readMark, readWatch, signDeletion, signWatch, wouldBeSeen } from "./notify.ts";

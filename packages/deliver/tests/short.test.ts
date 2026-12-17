@@ -42,6 +42,17 @@ describe("blob", () => {
     expect(openBlob(pair.read, { ...event, pubkey: other.pubkey })).toBeUndefined();
   });
 
+  it("seals with a shared conversation key when given one, and opens only with it", () => {
+    const rcpt = `0x${bytesToHex(generateSecretKey())}` as const;
+    const conversation = `0x${bytesToHex(generateSecretKey())}` as const;
+    const event = sealBlob({ sign: newBlobSigner(), rcpt, conversation }, TEXT);
+    expect(openBlob({ rcpt, conversation }, event)).toBe(TEXT);
+    expect(openBlob(rcpt, event)).toBeUndefined();
+    expect(openBlob({ rcpt, conversation: `0x${bytesToHex(generateSecretKey())}` }, event)).toBeUndefined();
+    // What `accept` refuses is not opened, and its signature is never checked.
+    expect(openBlob({ rcpt, conversation }, event, () => false)).toBeUndefined();
+  });
+
   it("signs each blob with a key of its own, which no reader learns", () => {
     const pair = pairOf();
     expect(sealBlob(pair.write, TEXT).pubkey).toBe(getPublicKey(Buffer.from(pair.write.sign.slice(2), "hex")));
