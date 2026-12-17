@@ -10,13 +10,14 @@ them is needed to get money out.
 
 ## State
 
-- Core is on Base Sepolia, a test network: its address and block are in
-  [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check that
-  the code there is the Core this tree builds ([deploy](docs/deploy.md)). It is on no main network.
+- Core and Tip are on Base and on Base Sepolia, a test network, at the same addresses: their
+  addresses and blocks are in [`contracts/deployments/8453.json`](contracts/deployments/8453.json)
+  and [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check
+  that the code there is the Core this tree builds ([deploy](docs/deploy.md)).
 - Core is unaudited. What was checked: [reviews](docs/reviews.md). What it can't promise, by design:
   [limits](docs/limits.md).
-- The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
-  Its rewards are in test USDC, which is worth nothing.
+- The app at `https://ahand.in` is served against Base, and its rewards are in real USDC
+  ([`apps/web/src/config/base.json`](apps/web/src/config/base.json)).
 - To try aHand or to build on it, use `https://test.ahand.in`: the same commit as `https://ahand.in`, and always on
   Base Sepolia. Test USDC comes from [Circle's faucet](https://faucet.circle.com). Links, the SDK and the
   addresses of Core and Tip are the same on both networks; only the chain differs.
@@ -145,7 +146,7 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 - [docs/delivery.md](docs/delivery.md): how an answer reaches the raiser over Nostr relays.
 - [docs/count.md](docs/count.md): the numbers the app sends to its own site, `apps/count`.
 - [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
-- [docs/public-test-deployment.md](docs/public-test-deployment.md): the build served on Base Sepolia.
+- [docs/public-test-deployment.md](docs/public-test-deployment.md): how the site is served, and the build against Base Sepolia.
 - [docs/watch.md](docs/watch.md): the watcher of the public site and of the money in Core, `infra/watch`.
 - [docs/limits.md](docs/limits.md): what Core, the token and this site can't promise.
 - [docs/defaults.md](docs/defaults.md): the choices the app makes that Core leaves open.
