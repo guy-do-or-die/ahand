@@ -13,7 +13,8 @@ them is needed to get money out.
 - Core is on Base Sepolia, a test network: its address and block are in
   [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check that
   the code there is the Core this tree builds ([deploy](docs/deploy.md)). It is on no main network.
-- Core is unaudited. What it can't promise, by design: [limits](docs/limits.md).
+- Core is unaudited. What was checked: [reviews](docs/reviews.md). What it can't promise, by design:
+  [limits](docs/limits.md).
 - The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
   Its rewards are in test USDC, which is worth nothing.
 
