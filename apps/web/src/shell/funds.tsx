@@ -2,8 +2,10 @@ import type { Donee } from "@ahand/sdk";
 import { useEffect, useState } from "react";
 import { isAddressEqual, type Address } from "viem";
 
+import { clientOf } from "../chain";
 import { config } from "../config";
 import { t } from "../i18n";
+import { readMeasure } from "../screens/give/signed-reply";
 import { Addr, ChipRow, Proof, shortAddress } from "../ui";
 
 /**
@@ -30,10 +32,39 @@ function fundChip(account: Address): string {
   return fund.via ? t("common.fund.chip.via", { fund: fund.name, via: fund.via }) : fund.name;
 }
 
-/** The symbol of the token Signals counts in, as this build names it. */
-export function measureSymbol(): string {
-  const measure = config.signals?.measure;
-  return (measure && config.tokens.find((entry) => isAddressEqual(entry.address, measure))?.symbol) || "USDC";
+/**
+ * The symbol of the token Signals counts in, as this build names it: of `measure`, read from the
+ * chain, where it is given, else of the build's own. A measure the owner set after the build that
+ * the build does not list is named by its short address, as a fund with no name is.
+ */
+export function measureSymbol(measure: Address | undefined = config.signals?.measure): string {
+  const listed = measure && config.tokens.find((entry) => isAddressEqual(entry.address, measure))?.symbol;
+  if (listed) return listed;
+  const built = config.signals?.measure;
+  return measure && built && !isAddressEqual(measure, built) ? shortAddress(measure) : "USDC";
+}
+
+/**
+ * The token Signals counts in now on this chain (give/signed-reply.ts `readMeasure`), read once
+ * while the screen stands: undefined while it is read and where it cannot be, and then nothing that
+ * rests on it is promised.
+ */
+export function useMeasure(signals: Address | undefined, chainId: number): Address | undefined {
+  const [read, setRead] = useState<{ key: string; measure: Address | undefined }>();
+  const key = signals ? `${chainId}:${signals.toLowerCase()}` : undefined;
+  useEffect(() => {
+    if (!signals || !key) return;
+    let live = true;
+    // A chain this build has no client for reads as Signals that cannot be read.
+    void Promise.resolve()
+      .then(() => readMeasure(clientOf(chainId), signals))
+      .catch(() => undefined)
+      .then((measure) => live && setRead({ key, measure }));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return read && read.key === key ? read.measure : undefined;
 }
 
 /**

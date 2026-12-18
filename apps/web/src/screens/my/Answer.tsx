@@ -16,6 +16,7 @@ import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliv
 import { awaitsDelivery } from "../give/flow";
 import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
 import { leavesDown, signedReplyFor } from "../give/signed-reply";
+import { useMeasure } from "../../shell/funds";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
@@ -244,9 +245,11 @@ function Thread({
   // A reply to this giver is signed (give/signed-reply.ts) where Signals stands on this network and
   // the Hand is in its measure. Where its reward leaves a Down the raiser is told so over the field
   // before the first such reply on this device, and only while nothing has been replied to this
-  // giver: once it goes, the line goes.
+  // giver: once it goes, the line goes. The measure is the one Signals counts in on the chain now:
+  // until it is read, or where it cannot be, the raiser is told nothing.
   const signals = config.signals;
-  const signedReplies = Boolean(signals && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, signals.measure) && signedReplyAt.reward !== undefined && signedReplyAt.decimals !== undefined && leavesDown(signedReplyAt.reward, signedReplyAt.decimals));
+  const measure = useMeasure(signals?.address, ref_.chainId);
+  const signedReplies = Boolean(signals && measure && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, measure) && signedReplyAt.reward !== undefined && signedReplyAt.decimals !== undefined && leavesDown(signedReplyAt.reward, signedReplyAt.decimals));
   const said = useSignedReplySaid();
   const [replied, setReplied] = useState(false);
   const send = () => {
@@ -257,7 +260,7 @@ function Thread({
     setText("");
     const handId = BigInt(ref_.handId);
     const { replySecret, ...at } = signedReplyAt;
-    (replySecret ? signedReplyFor(replySecret, { signals, chainId: ref_.chainId, handId, ...at }) : Promise.resolve(undefined))
+    (replySecret ? signedReplyFor(replySecret, { signals, measure, chainId: ref_.chainId, handId, ...at }) : Promise.resolve(undefined))
       .catch(() => undefined) // a signed reply that could not be made leaves the reply as it was
       .then(async (signedReply) => {
         await reply(ref_, secret, peer, words, signedReply);

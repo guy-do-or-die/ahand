@@ -45,7 +45,7 @@ import {
 import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
-import { measureSymbol } from "../../shell/funds";
+import { measureSymbol, useMeasure } from "../../shell/funds";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
@@ -251,7 +251,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const answeredBefore = mine.some((entry) => isThis(entry.envelope.hand)) || byHand.some((record) => isThis(record.hand));
   const ctx = { core, raiser: opened.hand.raiser, token: opened.hand.token, ...PAYEE_CONTRACTS };
   const reply = said.reply;
-  const downChance = useDownChance(opened, inbox, reply, view?.reward, decimals);
+  const { chance: downChance, measure } = useDownChance(opened, inbox, reply, view?.reward, decimals);
   // An answer by a one-time key on a hand that leaves a Down: the key is wiped, so the right is
   // lost, unless its file is kept ("Keep this answer's key"), which can still sign the Down.
   const oneTime = payeeChoice?.signing.kind === "one-time" && !payeeChoice.signing.keep;
@@ -546,10 +546,10 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               what is the network's or the weight's is the lens's. */}
           <div className="empty:hidden" data-testid={TID.give.down} data-value={downSaid}>
             {downSaid && CALM_DOWN.has(downSaid) ? (
-              <p className="ah-label m-0">{t(`give.down.${downSaid}`, { symbol: measureSymbol() })}</p>
+              <p className="ah-label m-0">{t(`give.down.${downSaid}`, { symbol: measureSymbol(measure) })}</p>
             ) : downSaid ? (
               <Proof>
-                <p className="ah-label m-0">{t(`give.down.${downSaid}`, { symbol: measureSymbol() })}</p>
+                <p className="ah-label m-0">{t(`give.down.${downSaid}`, { symbol: measureSymbol(measure) })}</p>
               </Proof>
             ) : null}
           </div>
@@ -620,15 +620,18 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 }
 
 /**
- * Whether this hand leaves the giver a Down (signed-reply.ts `downChanceOf`). The raiser's record
- * in Signals is read once; until it answers, or where it cannot, it is not a reason.
+ * Whether this hand leaves the giver a Down (signed-reply.ts `downChanceOf`), with the token
+ * Signals counts in on the chain now, which the giver is told the reward is not in. The raiser's
+ * record and the measure are read once; until the record answers, or where it cannot, it is not a
+ * reason, and until the measure does, or where it cannot, nothing that rests on it is said.
  */
 /** The reasons a giver reads before writing with no lens: the hand's own, and the one-time key's. */
 const CALM_DOWN = new Set(["inbox", "key", "token", "oneTime"]);
 
-function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined, reward: bigint | undefined, decimals: number | undefined): DownChance | undefined {
+function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Address | undefined, reward: bigint | undefined, decimals: number | undefined): { chance: DownChance | undefined; measure: Address | undefined } {
   const [history, setHistory] = useState<boolean>();
   const signals = config.signals;
+  const measure = useMeasure(signals?.address, opened.domain.chainId);
   const raiser = opened.hand.raiser;
   useEffect(() => {
     if (!signals) return;
@@ -638,7 +641,7 @@ function useDownChance(opened: OpenedAddress, inbox: Hex | undefined, reply: Add
       live = false;
     };
   }, [signals?.address, raiser, opened.domain.chainId]);
-  return downChanceOf({ signals, inbox, reply, token: opened.hand.token, reward, decimals, history });
+  return { chance: downChanceOf({ signals, inbox, reply, measure, token: opened.hand.token, reward, decimals, history }), measure };
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

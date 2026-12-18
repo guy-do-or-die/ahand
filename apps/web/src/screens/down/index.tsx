@@ -186,7 +186,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   // What is paid, in the token's smallest units, and what is counted, in millionths of a whole token.
   const { amount: takes, weight } = shape?.takes ?? NOTHING;
   // Signals takes no Down on a Hand in another token than its own, nor one that weighs nothing.
-  const none = prepared?.none ?? (r && coreHand && !isAddressEqual(r.measure, coreHand.token) ? t("down.none.token", { symbol: measureSymbol() }) : shape?.price.amount === 0n ? t("down.none.nothing") : undefined);
+  const none = prepared?.none ?? (r && coreHand && !isAddressEqual(r.measure, coreHand.token) ? t("down.none.token", { symbol: measureSymbol(r.measure) }) : shape?.price.amount === 0n ? t("down.none.nothing") : undefined);
   // The card shows the reward in Core now: a price that is 1 % of another reward names that one (model.ts `priceLineOf`).
   const priceLine = prepared && coreHand ? priceLineOf(prepared.role, prepared.base, coreHand.reward, shape?.takes.amount ?? 0n, shape?.price.amount ?? 0n) : "giver";
   const said = r ? (prepared?.role === "raiser" ? r.raiserDownedBy : r.againstGiver) : false;

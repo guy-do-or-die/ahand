@@ -1,4 +1,4 @@
-import { CORE_ABI, checkReply, normalizeText, replyDownPrice, signReply, type ReplyFields } from "@ahand/sdk";
+import { CORE_ABI, checkReply, normalizeText, replyDownPrice, signReply, SIGNALS_ABI, type ReplyFields } from "@ahand/sdk";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 
@@ -38,16 +38,20 @@ export type DownChance = "yes" | "network" | "inbox" | "key" | "token" | "reward
 
 /**
  * What a giver is told before writing. `reply` is the address the Hand's description names under
- * `reply.a1` (none on a Hand raised before reply keys). `history` is the raiser's own record in
- * Signals: false when it has none. It and the Hand's `reward` are undefined while unknown (not read
- * yet, or not readable), and then neither is a reason. What a Down on a reward weighs goes by the
+ * `reply.a1` (none on a Hand raised before reply keys). `measure` is the token Signals counts in,
+ * read from the chain (`readMeasure`): the owner can change it after the build, so the
+ * configuration's is never taken for it. `history` is the raiser's own record in Signals: false
+ * when it has none. It and the Hand's `reward` are undefined while unknown (not read yet, or not
+ * readable), and then neither is a reason. With the measure unknown nothing that rests on it is
+ * said, neither the token nor any reason after it. What a Down on a reward weighs goes by the
  * token's `decimals`: with them unknown and no other reason, undefined, and nothing is said.
  */
-export function downChanceOf(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; token: Address; reward: bigint | undefined; decimals: number | undefined; history: boolean | undefined }): DownChance | undefined {
+export function downChanceOf(input: { signals: SignalsConfig | undefined; inbox: Hex | undefined; reply: Address | undefined; measure: Address | undefined; token: Address; reward: bigint | undefined; decimals: number | undefined; history: boolean | undefined }): DownChance | undefined {
   if (!input.signals) return "network";
   if (!input.inbox) return "inbox";
   if (!input.reply) return "key";
-  if (!isAddressEqual(input.token, input.signals.measure)) return "token";
+  if (!input.measure) return undefined;
+  if (!isAddressEqual(input.token, input.measure)) return "token";
   const leaves = input.reward === undefined ? true : input.decimals === undefined ? undefined : leavesDown(input.reward, input.decimals);
   if (leaves === false) return "reward";
   if (input.history === false) return "history";
@@ -103,14 +107,17 @@ export async function signedReplyHolds(signedReply: HeardLine["signedReply"], at
 /**
  * The signature a reply carries, made by the Hand's reply secret the page holds: no wallet is
  * asked. Undefined where there is nothing to sign for: no Signals on this network, a Hand in
- * another token or not settled yet, a giver not known yet.
+ * another token than the one Signals counts in or not settled yet, a giver not known yet. That
+ * token is `measure`, read from the chain; where it could not be read the configuration's stands
+ * in. A signature says nothing to anybody by itself, and one Signals later refuses costs nobody
+ * anything, while one not made would cost the giver the 👎.
  */
 export async function signedReplyFor(
   replySecret: Hex,
-  at: { signals: SignalsConfig | undefined; chainId: number; handId: bigint; giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
+  at: { signals: SignalsConfig | undefined; measure?: Address | undefined; chainId: number; handId: bigint; giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; dataHash: Hex | undefined; settled: boolean },
 ): Promise<{ sig: Hex; reward: string } | undefined> {
   if (!at.signals || !at.giver || !at.token || at.reward === undefined || !at.dataHash || !at.settled) return undefined;
-  if (!isAddressEqual(at.token, at.signals.measure)) return undefined;
+  if (!isAddressEqual(at.token, at.measure ?? at.signals.measure)) return undefined;
   const sig = await signReply(replySecret, { chainId: at.chainId, signals: at.signals.address, handId: at.handId, giver: at.giver, reward: at.reward, dataHash: at.dataHash });
   return { sig, reward: at.reward.toString() };
 }
@@ -127,6 +134,19 @@ export async function raiseSettled(client: PublicClient, core: Address, handId: 
     return openedAt !== 0 && kept.toLowerCase() === dataHash.toLowerCase();
   } catch {
     return false;
+  }
+}
+
+/**
+ * The token Signals counts in now (`measure()`). Its owner can change it (`setMeasure`), and the
+ * build's configuration names only the one it was built with, so what is promised about a 👎 goes
+ * by this. Undefined when Signals cannot be read.
+ */
+export async function readMeasure(client: PublicClient, signals: Address): Promise<Address | undefined> {
+  try {
+    return await client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "measure" });
+  } catch {
+    return undefined;
   }
 }
 

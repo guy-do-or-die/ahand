@@ -2,10 +2,10 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, test } from "bun:test";
 import { answerData, checkReply, isAnswerOf, replyAddressOf } from "@ahand/sdk";
-import { keccak256, stringToBytes, type Address, type Hex } from "viem";
+import { keccak256, stringToBytes, type Address, type Hex, type PublicClient } from "viem";
 
 import { all, configureDb } from "../../store/db";
-import { answerWords, bestReply, keepHeld, downChanceOf, leavesDown, signedReplyFileOf, signedReplyFor, signedReplyHolds, type SignedReplyPlace } from "./signed-reply";
+import { answerWords, bestReply, keepHeld, downChanceOf, leavesDown, readMeasure, signedReplyFileOf, signedReplyFor, signedReplyHolds, type SignedReplyPlace } from "./signed-reply";
 
 const measure: Address = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
 const signals = { address: "0x5160000000000000000000000000000000000001" as Address, measure };
@@ -31,7 +31,7 @@ describe("the order hook, reply, gist", () => {
   });
 
   test("a giver is told first whether the hand has a Down, and why not", () => {
-    const hand = { signals, inbox, reply, token: measure, reward: 100n, decimals };
+    const hand = { signals, inbox, reply, measure, token: measure, reward: 100n, decimals };
     expect(downChanceOf({ ...hand, history: true })).toBe("yes");
     expect(downChanceOf({ ...hand, history: undefined })).toBe("yes");
     expect(downChanceOf({ ...hand, signals: undefined, history: true })).toBe("network");
@@ -44,7 +44,7 @@ describe("the order hook, reply, gist", () => {
   });
 
   test("in a measure of eighteen decimals a reward leaves a 👎 from a ten-thousandth of a token, as Signals weighs it", async () => {
-    const hand = { signals, inbox, reply, token: measure, decimals: 18, history: true };
+    const hand = { signals, inbox, reply, measure, token: measure, decimals: 18, history: true };
     // 1 % of it is a millionth of a token; of one unit less, nothing that weighs.
     const least = 10n ** 14n;
     for (const [reward, leaves] of [[200n, false], [least - 1n, false], [least, true]] as const) {
@@ -57,7 +57,7 @@ describe("the order hook, reply, gist", () => {
   });
 
   test("before the token's decimals are known no 👎 is promised and none is denied, and the gist does not wait for them", async () => {
-    const hand = { signals, inbox, reply, token: measure, reward: 25_000_000n, decimals: undefined };
+    const hand = { signals, inbox, reply, measure, token: measure, reward: 25_000_000n, decimals: undefined };
     expect(downChanceOf({ ...hand, history: true })).toBeUndefined();
     expect(downChanceOf({ ...hand, history: false })).toBe("history");
     expect(downChanceOf({ ...hand, reply: undefined, history: true })).toBe("key");
@@ -107,6 +107,40 @@ describe("the order hook, reply, gist", () => {
       expect(await signedReplyHolds(signedReply, { ...place, reward }, "gist")).toBe(true);
       expect(await signedReplyHolds(signedReply, { ...place, reward }, "down")).toBe(reward === 100n);
     }
+  });
+
+  test("after the owner changes the measure, the giver is promised a 👎 by the one on the chain, never by the build's", async () => {
+    const other: Address = "0x00000000000000000000000000000000000000aa";
+    // The build names `measure`; Signals counts in `other` now. A Hand in the build's measure has no 👎 any more, and one in the new measure has.
+    const hand = { signals, inbox, reply, reward: 25_000_000n, decimals, history: true };
+    expect(downChanceOf({ ...hand, measure: other, token: measure })).toBe("token");
+    expect(downChanceOf({ ...hand, measure: other, token: other })).toBe("yes");
+    // The raiser signs by the same measure: none for the Hand Signals would refuse, one for the Hand it takes.
+    expect(await signedReplyFor(replySecret, { ...signing, measure: other })).toBeUndefined();
+    expect(await signedReplyFor(replySecret, { ...signing, measure: other, token: other })).toBeDefined();
+  });
+
+  test("with the measure not read, nothing that rests on it is said, and a reply is still signed by the build's measure", async () => {
+    const hand = { signals, inbox, reply, measure: undefined, token: measure, reward: 25_000_000n, decimals, history: true };
+    expect(downChanceOf(hand)).toBeUndefined();
+    expect(downChanceOf({ ...hand, token: "0x00000000000000000000000000000000000000aa" })).toBeUndefined();
+    expect(downChanceOf({ ...hand, reward: 99n })).toBeUndefined();
+    expect(downChanceOf({ ...hand, history: false })).toBeUndefined();
+    // What does not rest on Signals' measure is said all the same.
+    expect(downChanceOf({ ...hand, signals: undefined })).toBe("network");
+    expect(downChanceOf({ ...hand, inbox: undefined })).toBe("inbox");
+    expect(downChanceOf({ ...hand, reply: undefined })).toBe("key");
+    expect(await signedReplyFor(replySecret, { ...signing, measure: undefined })).toBeDefined();
+    expect(await signedReplyFor(replySecret, { ...signing, measure: undefined, token: "0x00000000000000000000000000000000000000aa" })).toBeUndefined();
+  });
+
+  test("the measure is read from Signals itself, and a Signals that cannot be read gives none", async () => {
+    const asked: unknown[] = [];
+    const answers = { readContract: async (call: unknown) => (asked.push(call), measure) } as unknown as PublicClient;
+    expect(await readMeasure(answers, signals.address)).toBe(measure);
+    expect(asked).toMatchObject([{ address: signals.address, functionName: "measure" }]);
+    const silent = { readContract: async () => Promise.reject(new Error("HTTP request failed")) } as unknown as PublicClient;
+    expect(await readMeasure(silent, signals.address)).toBeUndefined();
   });
 
   test("no signed reply where there is nothing to sign for, or before the raise has settled", async () => {
