@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { dataHashOf, describeHand, signalsListOf } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, getAddress, pad, zeroHash, type AbiEvent, type Address, type Hex, type Log } from "viem";
 
-import { baresTitle, countAfter, countedAfterOf, downIn, onGiverTakes, onRaiserTakes, priceLineOf, SIGNALS_ABI } from "./model";
+import { baresTitle, countAfter, countedAfterOf, downIn, onGiverTakes, onRaiserTakes, priceLineOf, SIGNALS_ABI, takesDown } from "./model";
 
 describe("whether recording the thank puts the bare hash of the title on the chain", () => {
   test("only an unlisted hand's list does: a public one hides nothing, and a hidden one's names no title", () => {
@@ -12,6 +12,25 @@ describe("whether recording the thank puts the bare hash of the title on the cha
       return baresTitle(signalsListOf(root!));
     };
     expect([bares("public"), bares("unlisted"), bares("hidden")]).toEqual([false, true, false]);
+  });
+});
+
+describe("whether a Hand takes a 👎 at all", () => {
+  const built: Address = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
+  const onChain: Address = "0x00000000000000000000000000000000000000b2";
+
+  test("after the owner changes the measure, the one on the chain decides, never the build's", () => {
+    expect(takesDown({ token: built, reward: 25_000_000n }, onChain, 6)).toBe(false);
+    expect(takesDown({ token: onChain, reward: 25_000_000n }, onChain, 6)).toBe(true);
+  });
+
+  test("with the measure or the decimals not read, nothing is promised", () => {
+    expect(takesDown({ token: built, reward: 25_000_000n }, undefined, 6)).toBe(false);
+    expect(takesDown({ token: built, reward: 25_000_000n }, built, undefined)).toBe(false);
+  });
+
+  test("a reward whose 1 % weighs nothing takes none", () => {
+    expect(takesDown({ token: built, reward: 99n }, built, 6)).toBe(false);
   });
 });
 
