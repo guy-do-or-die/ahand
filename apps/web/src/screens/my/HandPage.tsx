@@ -230,11 +230,12 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
       {lens && record ? (
         <Section rule label={t("my.lens.title")}>
-          {/* The way back that needs neither relays nor this site: the Hand's number (exit.html, ahand.sh and an explorer take it)
-              and, once shown, its long link, which the raiser holds already. A short link alone names neither without relays. */}
+          {/* The way back that needs neither relays nor this site: the Hand's number and network (exit.html, ahand.sh and an
+              explorer take them; Core's address stands in the footer) and, once shown, its long link, which the raiser holds
+              already. A short link alone names neither without relays. */}
           <div className="flex flex-col gap-1" data-testid={TID.my.keep}>
             <p className="ah-meta ah-meta--exact m-0">
-              {t("my.lens.handId", { id: handId.toString(), chain: String(chainId) })} · core <Addr address={core} inline />
+              {t("my.lens.handId", { id: handId.toString(), chain: String(chainId) })}
             </p>
             {long ? (
               <p className="ah-meta ah-meta--exact m-0 break-all" data-testid={TID.my.keepLong} data-value={long}>
