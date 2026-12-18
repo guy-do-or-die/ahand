@@ -87,7 +87,7 @@ function handPathIn(value: unknown, at: string, config: AppConfig): string {
   if (!HAND_PATH.test(path)) throw wrong("a path alone: the chain, the contract and the number, each after a slash");
   let shape: string;
   try {
-    shape = seenIn(`https://site.invalid${path}`, { siteChain: config.chain.id, canonicalCore: config.cores.canonical }).shape;
+    shape = seenIn(`${config.site}${path}`, { siteChain: config.chain.id, canonicalCore: config.cores.canonical }).shape;
   } catch (error) {
     throw wrong((error as Error).message);
   }
