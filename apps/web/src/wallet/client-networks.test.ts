@@ -76,6 +76,29 @@ describe("what a Farcaster client's wallet says of networks", () => {
   test("the whole of it has about three seconds, not three for each of its asks", () => {
     expect(NETWORKS_MS).toBeLessThanOrEqual(3_000);
   });
+
+  test("a wallet slow at each ask, each shorter than the time, has the time once for all of them", async () => {
+    const within = 250;
+    const late = <T>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), within * 0.8));
+    const asked: string[] = [];
+    const slow: ClientSdk = {
+      ...client(),
+      wallet: {
+        getEthereumProvider: () =>
+          late({
+            request: ({ method }: { method: string }) => {
+              asked.push(method);
+              return late(method === "eth_chainId" ? "0x14a34" : null);
+            },
+          }),
+      },
+    };
+    const from = Date.now();
+    expect(await clientNetworks(slow, 84532, within)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · ON silent");
+    expect(Date.now() - from).toBeLessThan(within + 80);
+    await new Promise((resolve) => setTimeout(resolve, within));
+    expect(asked).toEqual(["eth_chainId"]);
+  });
 });
 
 describe("only the client's own wallet is asked of networks", () => {
