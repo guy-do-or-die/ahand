@@ -290,7 +290,10 @@ test("the same answer opened again after the thanks: the receipt and what it cos
   // The give fixture was thanked by the test above; this page sent nothing and holds no receipt.
   const { give } = run.fixtures;
   await paste(page, give.giveAddress);
-  const openedAt = await page.evaluate(() => window.scrollY);
+  // Where the page stands once the form has given way to the Hand, not while the form is still up:
+  // filling the field scrolled the form, and an engine may put the new page back at its top.
+  await expect(page.getByTestId("thank-input")).toHaveCount(0);
+  const openedAt = await settledY(page);
   const done = page.getByTestId("thank-done");
   // The Hand's own card says it was thanked; the receipt under it adds no second headline, in either view.
   await expect(done).toContainText("left the contract for", { timeout: 20_000 });
