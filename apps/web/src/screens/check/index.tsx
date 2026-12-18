@@ -1,10 +1,11 @@
-import { CoreRefused, LinkError, UntrustedCore, chainNow, checkGiveOnChain, checkRouteOnChain, decodeCoreError, fromText, getHandFor, giveHash, isKeySignature, openAddress, openLink, peekLink, readHand, readThank, runSteps, unwrapErc6492, type AccountSetup, type LinkHead, type OpenedLink, type StepResult } from "@ahand/sdk";
+import { CoreRefused, LinkError, UntrustedCore, chainNow, checkGiveOnChain, checkRouteOnChain, decodeCoreError, fromText, getHandFor, giveHash, isKeySignature, openAddress, openLink, peekLink, readHand, readThank, runSteps, seenIn, unwrapErc6492, type AccountSetup, type LinkHead, type OpenedLink, type StepResult } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PublicClient } from "viem";
 
 import { CLIENTS, clientOf, isNetworkError } from "../../chain";
 import { config } from "../../config";
+import { notShown } from "../../not-shown";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
@@ -83,6 +84,18 @@ function pinnedTo(client: PublicClient, blockNumber: bigint): PublicClient {
     readContract: ((args: Parameters<PublicClient["readContract"]>[0]) => client.readContract({ ...args, blockNumber } as never)) as PublicClient["readContract"],
     call: ((args: Parameters<PublicClient["call"]>[0]) => client.call({ ...args, blockNumber } as never)) as PublicClient["call"],
   } as PublicClient;
+}
+
+/** Whether the pasted link's first bytes, or the address before its `#`, name a Hand the site does not show (not-shown.ts). */
+function listedIn(head: LinkHead | undefined, before: string): boolean {
+  if (head && notShown(head)) return true;
+  if (!before) return false;
+  try {
+    const seen = seenIn(before, OPTIONS);
+    return seen.shape !== "bare" && seen.chainId !== undefined && seen.handId !== undefined && notShown({ chainId: seen.chainId, ...(seen.core ? { core: seen.core } : {}), handId: seen.handId });
+  } catch {
+    return false;
+  }
 }
 
 /** The browser itself says there is no network: no request is tried. (Its "online" is not trusted: that is found out by asking.) */
@@ -392,13 +405,18 @@ function CheckScreenBody() {
     }
     setMeasured({ ...(ruler ? { ruler } : {}), ...(head ? { head } : {}), outside: outsideLength(before) });
 
-    // With no network, what the bytes alone say stands in column 2 and Core is not asked.
+    // With no network, what the bytes alone say stands in column 2 and Core is not asked. The
+    // words of a Hand the site does not show, by its link or by its address, are left out of it.
     const offline = () => {
       let reading: OfflineReading | undefined;
       try {
         reading = ruler ? readOffline(bytes, ruler, before) : undefined;
       } catch {
         reading = undefined;
+      }
+      if (reading && listedIn(head, before)) {
+        const { inside: _inside, outside: _outside, ...rest } = reading;
+        reading = rest;
       }
       setHere({ state: "offline", ...(reading ? { reading } : {}) });
       setCore({ state: "offline" });
