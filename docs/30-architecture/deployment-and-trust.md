@@ -39,8 +39,8 @@ The local stand is `infra/stand` (`bun run stand`). The earlier anvil stand with
 | Raiser | Acceptance judgment — `thank` is raiser-only | Objective universal truth |
 | IPFS pinning provider (Pinata) | Availability of discovery docs after the raiser's tab is gone | Integrity — content is verified byte-for-byte against on-chain commitments |
 | IPFS gateways | Serving bytes | Integrity — same verification |
-| Bundler (Pimlico's public endpoint by default) | Carrying a user operation to the chain | Its content: the person signs it, and the bundler sees it and the person's IP before the chain does; ordinary wallet transactions bypass it entirely |
-| Circle Paymaster v0.8 | Taking gas in USDC at its oracle's price | More than its permit allows: the permit's value is 0.05 USDC; its proxy is Circle's and upgradeable, as USDC itself is |
+| Bundler (Pimlico's public endpoint by default) | Carrying a user operation to the chain, and filling its fee and gas limits within the app's ceilings | Its content: the person signs it, and the bundler sees it and the person's IP before the chain does. The fee, the limits and the prefund it fills: nothing is signed above four times the chain's gas price, three times the counted gas, or five times the shown estimate (at least 0.05 USDC) for the prefund, and the action then goes as ordinary transactions. Ordinary wallet transactions bypass it entirely |
+| Circle Paymaster v0.8 | Taking gas in USDC at its oracle's price | More than its permit allows: the permit's value is 0.05 USDC, or twice a dearer operation's prefund within the prefund's ceiling; its proxy is Circle's and upgradeable, as USDC itself is |
 | Privy | Auth and embedded-wallet key custody for social-login users | External wallets or any protocol authority |
 | XMTP | Delivering Give messages | Settlement — the proof link works from any channel |
 | Vercel | Hosting the web app and its API routes (including the pinning key) | Capability secrets — they travel in URL fragments and are never sent to the server |

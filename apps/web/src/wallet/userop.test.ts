@@ -5,7 +5,7 @@ import { entryPoint08Abi } from "viem/account-abstraction";
 
 import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { mostToSend, transferCall } from "../shell/money";
-import { callGasFloor, delegatedTo, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
+import { callGasFloor, delegatedTo, opCaps, opGas, overCap, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -87,16 +87,51 @@ describe("before the bundler is asked", () => {
     expect(f.data).toEqual(["0x00"]);
   });
 
-  test("gas dearer than the cap: a second permit for twice the prefund, and the bundler again", async () => {
+  test("gas dearer than the cap: a second permit for twice the prefund within its ceiling, and the bundler again", async () => {
     let calls = 0;
-    const f = ports(before({ usdc: 10_000_000n }), { prepare: async () => (calls++ === 0 ? op(30_000_000n) : op(30_000_000n)) });
-    const made = await prepareUserOp(f.p, route, raise, 220_537n, () => undefined);
+    // Calls the chain simulated at 1 000 000 gas: the shown estimate is 28 701, the prefund's ceiling five times that.
+    const f = ports(before({ usdc: 10_000_000n }), { prepare: async () => (calls++, op(30_000_000n)) });
+    const made = await prepareUserOp(f.p, route, raise, 1_000_000n, () => undefined);
     expect(made.ok).toBe(true);
     expect(f.permits[0]).toBe(PERMIT_CAP);
-    expect(f.permits[1]).toBeGreaterThan(PERMIT_CAP);
+    expect(f.permits[1]).toBe(made.ok ? made.prepared.prefund * 2n : 0n);
+    expect(f.permits[1]).toBeLessThanOrEqual(opCaps(raise, 1_000_000n, before(), route, gasInUsdc(1_000_000n, before(), route)).prefund);
     expect(calls).toBe(2);
     // The first permit never reached the chain: the second is signed for the same nonce, the token's.
     expect(f.permitNonces).toEqual([4n, 4n]);
+  });
+
+  test("a prefund above its ceiling signs nothing: no larger permit, no operation, the ETH way", async () => {
+    // Delegated, with room for the usual gas: no window is needed before the bundler answers.
+    const delegated = { code: `0xef0100${route.gas.account.slice(2)}` as Hex, allowance: 40_000n, usdc: 100_000_000n };
+    const usual = gasInUsdc(220_537n, before(delegated), route);
+    const ceiling = opCaps(raise, 220_537n, before(delegated), route, usual).prefund;
+    expect(ceiling).toBe(PERMIT_CAP);
+    // Within the fee's ceiling, with limits a little past the spike's: a prefund past 0.05 USDC.
+    const greedy = ports(before(delegated), { prepare: async () => ({ ...op(30_000_000n), preVerificationGas: 600_000n }) });
+    const made = await prepareUserOp(greedy.p, route, raise, 220_537n, () => undefined);
+    expect(made).toMatchObject({ ok: false, failure: { kind: "fallback", why: expect.stringContaining("prefund") } });
+    expect(greedy.signed).toEqual([]);
+    // A fresh address signs its delegation and the permit for the cap before the bundler is asked, and nothing after.
+    const fresh = ports(before({ usdc: 100_000_000n }), { prepare: async () => op(30_000_000n * 3n) });
+    expect(await prepareUserOp(fresh.p, route, raise, 220_537n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    expect(fresh.signed).toEqual(["delegation", "permit"]);
+    expect(fresh.permits).toEqual([PERMIT_CAP]);
+  });
+
+  test("a bundler's fee past four times the chain's own price, or gas limits past three times the counted gas, sign nothing", async () => {
+    const delegated = { code: `0xef0100${route.gas.account.slice(2)}` as Hex, allowance: 40_000n };
+    const dear = ports(before(delegated), { prepare: async () => op(7_700_000n * 4n + 1n) });
+    expect(await prepareUserOp(dear.p, route, raise, 220_537n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback", why: expect.stringContaining("fee") } });
+    expect(dear.signed).toEqual([]);
+    // At a hundredth of the price the prefund would fit: the limits alone say no.
+    const long = ports(before(delegated), { prepare: async () => ({ ...op(77_000n), verificationGasLimit: 5_000_000n }) });
+    expect(await prepareUserOp(long.p, route, raise, 220_537n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "fallback", why: expect.stringContaining("gas limits") } });
+    expect(long.signed).toEqual([]);
+    // The spike's own operation stays under every ceiling.
+    const caps = opCaps(raise, 220_537n, before(), route, gasInUsdc(220_537n, before(), route));
+    expect(overCap(op(), 17_496n, caps)).toBeUndefined();
+    expect(opGas(op()) * 2n).toBeLessThan(caps.gas);
   });
 
   test("short of USDC: before any window when the usual gas does not fit, after the bundler when the prefund does not", async () => {

@@ -3,7 +3,9 @@ import {
   CIRCLE_PAYMASTER_ABI,
   CIRCLE_POST_OP_GAS,
   CIRCLE_VERIFICATION_GAS,
+  DELEGATION_GAS,
   DELEGATION_MARKER,
+  OP_OVERHEAD_GAS,
   PERMIT_CAP,
   circlePaymasterData,
   circlePermit,
@@ -16,6 +18,7 @@ import {
   type Call,
   type CirclePrice,
   type CoreRefusal,
+  type OpLimits,
 } from "@ahand/sdk";
 import {
   decodeErrorResult,
@@ -57,8 +60,14 @@ import type { AppConfig } from "../config/schema";
  *
  *   1. the delegation (an EIP-7702 authorization), once per address: Privy's `useSign7702Authorization`;
  *   2. the permit, only when what the paymaster may still take falls short (its cap is the SDK's
- *      `PERMIT_CAP`, 0.05 USDC, so what an upgrade of Circle's proxy could reach stays small);
+ *      `PERMIT_CAP`, 0.05 USDC, so what an upgrade of Circle's proxy could reach stays small; a
+ *      second one, when gas costs more, names at most the prefund's ceiling, `opCaps`);
  *   3. the user operation itself (EIP-712), whose hash is known before the bundler is asked.
+ *
+ * The bundler fills the operation's fee and gas limits, and so the prefund Circle takes. Nothing it
+ * filled is signed above a ceiling counted without it (`opCaps`): the fee from the chain's own gas
+ * price, the limits from the calls' simulation and the measured overhead, the prefund from the
+ * estimate shown before the press. Above one the action goes the ETH way, never with a larger permit.
  *
  * The address does not change: Core sees the person's own address as the sender, and every way out
  * that does not use this path (`exit.html`, `ahand.sh`, a crypto app with the same key) still works.
@@ -279,6 +288,59 @@ export function gasInUsdc(callsGas: bigint, before: Pick<Before, "gasPrice" | "p
   return usdcGasEstimate(callsGas, before.gasPrice, before.price, { first: !delegatedTo(before.code, route.gas.account) });
 }
 
+/**
+ * The most a bundler's fee may be, in times the chain's own gas price as read before the press.
+ * Pimlico's "fast" quote was 1.3 to 1.5 times it on Base and Base Sepolia on 2026-12-18.
+ */
+export const FEE_CAP_TIMES = 4n;
+/**
+ * The most an operation's gas limits may add up to, in times the gas the estimate counts (the calls
+ * as the chain simulated them or as their own limits name them, plus the measured overhead), beside
+ * Circle's own two limits. The spike's operation of 2026-11-29 asked 2.2 times less than this.
+ */
+export const GAS_CAP_TIMES = 3n;
+/** The most the prefund may be, in times the estimate shown before the press, where that is above `PERMIT_CAP`. */
+export const PREFUND_CAP_TIMES = 5n;
+
+/** The ceilings a bundler's answer must stay under before anything of it is signed. */
+export interface OpCaps {
+  maxFeePerGas: bigint;
+  /** The sum of the operation's gas limits. */
+  gas: bigint;
+  /** In USDC units: also the most a second permit names. */
+  prefund: bigint;
+}
+
+/**
+ * The ceilings for calls estimated at `callsGas`: the fee from the chain's own price, the limits
+ * from the simulation (or the calls' own named limits, `callGasFloor`) and the measured overheads,
+ * the prefund from the estimate the screen shows (`usual`), never under the permit's cap.
+ */
+export function opCaps(calls: readonly Call[], callsGas: bigint, before: Pick<Before, "gasPrice" | "code">, route: Pick<UsdcRoute, "gas">, usual: bigint): OpCaps {
+  const floor = callGasFloor(calls);
+  const counted = (callsGas > floor ? callsGas : floor) + OP_OVERHEAD_GAS + (delegatedTo(before.code, route.gas.account) ? 0n : DELEGATION_GAS);
+  const prefund = usual * PREFUND_CAP_TIMES;
+  return {
+    maxFeePerGas: before.gasPrice * FEE_CAP_TIMES,
+    gas: counted * GAS_CAP_TIMES + CIRCLE_VERIFICATION_GAS + CIRCLE_POST_OP_GAS,
+    prefund: prefund > PERMIT_CAP ? prefund : PERMIT_CAP,
+  };
+}
+
+/** The sum of an operation's gas limits: what its prefund pays for. */
+export function opGas(op: OpLimits): bigint {
+  return op.callGasLimit + op.verificationGasLimit + op.preVerificationGas + (op.paymasterVerificationGasLimit ?? 0n) + (op.paymasterPostOpGasLimit ?? 0n);
+}
+
+/** Why a filled operation may not be signed, or undefined when it stays under every ceiling. */
+export function overCap(op: OpLimits, prefund: bigint, caps: OpCaps): string | undefined {
+  if (op.maxFeePerGas > caps.maxFeePerGas) return `the bundler's fee ${op.maxFeePerGas} is above ${caps.maxFeePerGas}`;
+  const gas = opGas(op);
+  if (gas > caps.gas) return `the bundler's gas limits ${gas} are above ${caps.gas}`;
+  if (prefund > caps.prefund) return `the prefund ${prefund} is above ${caps.prefund}`;
+  return undefined;
+}
+
 export interface PreparedSend {
   op: PreparedOp & { signature: Hex };
   opHash: Hex;
@@ -362,19 +424,32 @@ export async function prepareUserOp(
       return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };
     }
   };
+  // The bundler's answer alone sets the fee, the limits and so the prefund: each stays under a
+  // ceiling counted from the chain and the estimate, or nothing more is signed and the ETH way is taken.
+  const caps = opCaps(calls, callsGas, before, route, usual);
+  const priced = (op: PreparedOp): { ok: true; prefund: bigint } | { ok: false; failure: OpFailure } => {
+    const prefund = circlePrefund(op, before.price);
+    const over = overCap(op, prefund, caps);
+    if (over) return { ok: false, failure: { kind: "fallback", why: over } };
+    if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
+    return { ok: true, prefund };
+  };
   let filled = await fill();
   if (!filled.ok) return filled;
-  let prefund = circlePrefund(filled.op, before.price);
-  if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
-  if (room < prefund) {
-    // Gas costs more than the cap allows for now: a permit for twice the prefund, and the bundler again.
-    const failed = await permit(prefund * 2n > PERMIT_CAP ? prefund * 2n : PERMIT_CAP);
+  let checked = priced(filled.op);
+  if (!checked.ok) return checked;
+  if (room < checked.prefund) {
+    // Gas costs more than the room left: a permit for twice the prefund within the ceiling, and the bundler again.
+    const twice = checked.prefund * 2n < caps.prefund ? checked.prefund * 2n : caps.prefund;
+    const failed = await permit(twice > PERMIT_CAP ? twice : PERMIT_CAP);
     if (failed) return { ok: false, failure: failed };
     filled = await fill();
     if (!filled.ok) return filled;
-    prefund = circlePrefund(filled.op, before.price);
-    if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
+    checked = priced(filled.op);
+    if (!checked.ok) return checked;
+    if (room < checked.prefund) return { ok: false, failure: { kind: "fallback", why: `the prefund ${checked.prefund} is above the permit ${room}` } };
   }
+  const prefund = checked.prefund;
 
   const signed = await ask("operation", () => ports.signOp(filled.op), prefund);
   if (!signed.ok) return signed;
@@ -591,6 +666,7 @@ export async function viemPorts(client: PublicClient, owner: GasOwner, route: Us
   const raw = createBundlerClient({ client, transport });
   const fees = async () => {
     // Pimlico's bundlers say the least they take; any other bundler takes the chain's own estimate.
+    // Either is checked against the chain's own gas price before anything is signed (`overCap`).
     try {
       const quote = (await raw.request({ method: "pimlico_getUserOperationGasPrice" as never, params: [] as never })) as { fast: { maxFeePerGas: Hex; maxPriorityFeePerGas: Hex } };
       return { maxFeePerGas: BigInt(quote.fast.maxFeePerGas), maxPriorityFeePerGas: BigInt(quote.fast.maxPriorityFeePerGas) };
