@@ -139,6 +139,11 @@ contract SignalsSurfacesTest is Test {
         return _sign(key, keccak256(abi.encodePacked("\x19\x01", _domain(address(at), chainId), structHash)));
     }
 
+    /// Who is recorded as having asked through Hand `id`.
+    function _asker(uint256 id) internal view returns (address asker) {
+        (asker,) = signals.minted(id);
+    }
+
     /// No second of a Hand's life lets it both take a Down and be thanked, extended or
     /// funded. In the last second before the expiry a Down is `NotEnded` and the raiser can still
     /// act; from the expiry second on the Down passes and Core refuses all three, so nothing
@@ -262,9 +267,11 @@ contract SignalsSurfacesTest is Test {
     }
 
     /// Two smart accounts of one owner, each confirming that owner's signature of the
-    /// bare digest (no account in it). The owner's consent for the Hand that names the first
-    /// account records nobody on a Hand that names the second with all else equal: the data
-    /// hash carries the author, so the digest differs.
+    /// bare digest (no account in it). A consent for a Hand whose data names the first account
+    /// records nobody on the same Hand id whose data names the second: the two signed Hands
+    /// differ only in the data hash, and the data only in the author, so the author alone moves
+    /// the digest. The owner's consent for the first account's own Hand, another id too, is
+    /// refused there as well, and the second account's own consent passes.
     function test_consent_oneOwnerTwoAccounts() public {
         KeyAccount first = new KeyAccount(vm.addr(AUTHOR_PK));
         KeyAccount second = new KeyAccount(vm.addr(AUTHOR_PK));
@@ -274,11 +281,20 @@ contract SignalsSurfacesTest is Test {
         uint256 id2 = _raise(100e6, h2, uint40(block.timestamp + 10 days));
         Give memory g1 = _thank(id1, THANKED_PK);
         Give memory g2 = _thank(id2, THANKED_PK);
-        bytes memory consent = _consent(signals, block.chainid, AUTHOR_PK, id1, h1);
 
+        // Hand id2 as signed with the first account named: all else equal
+        bytes memory consent = _consent(signals, block.chainid, AUTHOR_PK, id2, h1);
+        vm.expectRevert(AHandSignals.NoConsent.selector);
+        signals.mintThankByAuthor(id2, g2, n2, v2, consent);
+
+        consent = _consent(signals, block.chainid, AUTHOR_PK, id1, h1);
         vm.expectRevert(AHandSignals.NoConsent.selector);
         signals.mintThankByAuthor(id2, g2, n2, v2, consent);
         signals.mintThankByAuthor(id1, g1, n1, v1, consent);
+
+        consent = _consent(signals, block.chainid, AUTHOR_PK, id2, h2);
+        signals.mintThankByAuthor(id2, g2, n2, v2, consent);
+        assertEq(_asker(id2), address(second));
     }
 
     /// A Down sent while the owner switches the measure. The call names no measure, but
