@@ -499,17 +499,22 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await expect(payeeSection).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
   await expect(page.locator("#give-swipe-note")).toHaveCount(0);
 
-  // Pressing an item moves there and gives it the focus, and writes nothing to the address.
+  // Pressing an item moves there and gives it the focus, and writes nothing to the address. The
+  // move is let finish: a press on the strip while the page still glides is preceded, in Chromium,
+  // by the test's own scroll to the pinned item, which stops the glide short.
   await payeeSection.click();
   await expect(page.locator("#give-payee")).toBeFocused();
   await expect(payeeSection).toHaveAttribute("aria-current", "true");
   expect(new URL(page.url()).hash).toBe("");
+  await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("give-payee")!.getBoundingClientRect().top))).toBeLessThan(90);
 
   // On a phone the Hand follows the sections and the strip leads to it.
   const hand = strip.locator('[data-section="give-hand"]');
-  await expect(hand).toBeVisible();
-  const narrow = await page.evaluate(() => [document.getElementById("give-payee")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
-  expect(narrow[1]).toBe(narrow[0]);
+  if (page.viewportSize()!.width < 1100) {
+    await expect(hand).toBeVisible();
+    const narrow = await page.evaluate(() => [document.getElementById("give-payee")!.getBoundingClientRect().left, document.getElementById("give-hand")!.getBoundingClientRect().left]);
+    expect(narrow[1]).toBe(narrow[0]);
+  }
 
   // From 1100 px it stands beside them and the strip has no item for it. With the last section
   // at the window's top, a short one in a short window, the side still stands whole under the strip.
