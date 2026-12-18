@@ -18,7 +18,7 @@ export { checkEnvelope, newChatKey, publicKeyOf, sameHand } from "./envelope.ts"
 export type { Opened } from "./wrap.ts";
 export { GIFT_WRAP_KIND, MAX_WRAP_CHARS, RUMOR_KIND, SEAL_KIND, WRAP_BACKDATE, unwrapEnvelope, verifiedWrap, wrapEnvelope } from "./wrap.ts";
 export type { Delivery, GiveTransport, ListenOptions, Meta, RelayAnswer, RelayRead, Sent, TransportOptions, Wrapped } from "./transport.ts";
-export { CLOCK_MARGIN, MAX_CHALLENGE_CHARS, MAX_KEYS_PER_SUBSCRIPTION, MAX_SUBSCRIPTIONS, isFinalRefusal, nostrTransport, reasonPrefix } from "./transport.ts";
+export { CLOCK_MARGIN, MAX_CHALLENGE_CHARS, MAX_FILTERS_PER_REQUEST, MAX_KEYS_PER_SUBSCRIPTION, MAX_PAGES, MAX_SUBSCRIPTIONS, PAGE_LIMIT, isFinalRefusal, nostrTransport, reasonPrefix } from "./transport.ts";
 export type { RelayNote } from "./relays.ts";
 export { DELIVERED_ACKS, RECOMMENDED_RELAYS, UNSUITABLE_RELAYS, acksNeeded } from "./relays.ts";
 export type { Outbox, OutboxEntry, OutboxOptions, OutboxStore, RelayMark } from "./outbox.ts";

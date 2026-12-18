@@ -67,10 +67,11 @@ export interface Meta {
 }
 
 /**
- * How one relay's read of an inbox stands. `read`: it sent everything it keeps (EOSE) and now
- * pushes new messages. `failed`: it could not be reached, refused the subscription (CLOSED, with
- * its reason), wanted authentication it would not accept, did not finish within the time limit, or
- * dropped the connection before finishing. The listener keeps retrying a failed relay with growing
+ * How one relay's read of an inbox stands. `read`: it sent everything it keeps (EOSE, and no
+ * answer of it was cut short by a `limit`) and now pushes new messages. `failed`: it could not be
+ * reached, refused the subscription (CLOSED, with its reason), wanted authentication it would not
+ * accept, did not finish within the time limit, dropped the connection before finishing, or keeps
+ * more for the key than `maxPages` pages (`cut:`). The listener keeps retrying a failed relay with growing
  * pauses, and reports `read` if a later attempt succeeds.
  */
 export type RelayRead = { url: string; state: "read" } | { url: string; state: "failed"; reason: string };
@@ -133,6 +134,9 @@ export interface TransportOptions {
    * socket open and carrying nothing, and no `close` ever comes. Default 25 000 ms; 0 never asks.
    */
   pingMs?: number;
+  /** The most stored events a filter asks for, and the most pages a cut answer is read in for one key. Default `PAGE_LIMIT`, `MAX_PAGES`. */
+  pageLimit?: number;
+  maxPages?: number;
   /** The WebSocket constructor; the global one by default. */
   WebSocket?: typeof WebSocket;
 }
@@ -297,6 +301,16 @@ export const MAX_SUBSCRIPTIONS = 8;
  * limit announced (131 072 bytes).
  */
 export const MAX_KEYS_PER_SUBSCRIPTION = 100;
+/**
+ * The most stored events one filter asks a relay for (`limit`). Below the smallest `max_limit` the
+ * public relays announce (200, relay.coinos.io), and ditto's `default_limit`, which a filter with no
+ * `limit` gets. An answer this long may be cut: the keys it was for are read again, page by page.
+ */
+export const PAGE_LIMIT = 100;
+/** The most pages one key is read in after a cut answer; past them its read is "cut", never "read". */
+export const MAX_PAGES = 20;
+/** The most filters one page request carries, one per key: the stand relay's own limit (infra/relay MAX_FILTERS). */
+export const MAX_FILTERS_PER_REQUEST = 10;
 /** A filter no event matches (an id nobody can make), for a sign of life. */
 const NOTHING = { ids: ["0".repeat(64)], limit: 0 };
 
@@ -315,7 +329,12 @@ interface Reader {
 interface Sub {
   id: string;
   readers: Set<Reader>;
-  filter: Record<string, unknown>;
+  filters: Record<string, unknown>[];
+  /** Stored events it sent before its EOSE, and the oldest `created_at` among them. */
+  count: number;
+  oldest?: number;
+  /** A page of a cut answer: one filter per key, and what each key got. */
+  page?: Map<Reader, { count: number; oldest?: number }>;
   /** The relay sent everything it keeps (EOSE). */
   finished: boolean;
   /** The read ran past its time limit on an open connection: it is watched like one that finished. */
@@ -334,14 +353,28 @@ interface Limits {
   maxBackoffMs: number;
   stableMs: number;
   pingMs: number;
+  pageLimit: number;
+  maxPages: number;
 }
 
-/** The filter that reads these readers' keys: one `#p` list, from the earliest `since` any of them asks. */
-function filterOf(readers: readonly Reader[]): Record<string, unknown> {
+/** The filter that reads these readers' keys: one `#p` list, from the earliest `since` any of them asks, at most `limit` events. */
+function filterOf(readers: readonly Reader[], limit: number): Record<string, unknown> {
   const filter: Record<string, unknown> = { kinds: [GIFT_WRAP_KIND], "#p": [...new Set(readers.map((r) => r.me))] };
   const sinces = readers.map((r) => r.since);
   if (sinces.every((since) => since !== undefined)) filter.since = Math.min(...(sinces as number[]));
+  filter.limit = limit;
   return filter;
+}
+
+/** One key's page of a cut answer: its own filter, events no newer than `until`. */
+function pageFilter(reader: Reader, until: number, limit: number): Record<string, unknown> {
+  return { kinds: [GIFT_WRAP_KIND], "#p": [reader.me], ...(reader.since === undefined ? {} : { since: reader.since }), until, limit };
+}
+
+/** A wrap's `created_at`, as a relay sent it (not verified yet). */
+function createdAt(event: unknown): number | undefined {
+  const at = (event as { created_at?: unknown } | null)?.created_at;
+  return typeof at === "number" && Number.isFinite(at) ? at : undefined;
 }
 
 /** The keys a gift wrap names in its `p` tags, as a relay sent it (not verified yet). */
@@ -370,13 +403,21 @@ const newId = () => Math.random().toString(36).slice(2, 10);
  * waits on an authentication that never completes, is failed, closed and retried; one that is
  * connected and serving but slow to finish is only reported, and a late EOSE reports it read.
  *
+ * A filter asks for at most `pageLimit` stored events, and relays send the newest first. An answer
+ * that long may be cut: anyone who knows a key can fill it with wraps and push older ones out, and
+ * one key's flood would hide the others of the same filter. So the keys of a cut answer are read
+ * again one filter per key, from the oldest `created_at` the answer reached back, in pages that
+ * move `until` back while a page is full. A key is reported read only once its last page was not
+ * full; past `maxPages` it is failed as cut. Pages go one request at a time, beside the
+ * subscriptions, which stay open for what comes later.
+ *
  * NIP-42: one connection authenticates once for each key it reads for, when a subscription that
  * names the key is refused with `auth-required:` (NIP-42 lets a client authenticate as several
  * keys on one connection). A subscription refused again once all its keys have authenticated
  * fails the connection.
  */
 function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(reader: Reader): void; remove(reader: Reader): void; check(): void } {
-  const { timeoutMs, maxBackoffMs, stableMs, pingMs } = limits;
+  const { timeoutMs, maxBackoffMs, stableMs, pingMs, pageLimit, maxPages } = limits;
   const readers = new Set<Reader>();
   let pause = FIRST_PAUSE_MS;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -416,6 +457,10 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
     /** Runs while a sign of life is awaited. */
     let pingWait: ReturnType<typeof setTimeout> | undefined;
     let flushing: ReturnType<typeof setTimeout> | undefined;
+    /** Readers whose answer was cut, and how far back and in how many pages they were read so far. */
+    const cut = new Map<Reader, { until: number; pages: number }>();
+    /** The page request out now, while there is one. */
+    let pager: Sub | undefined;
     const socket = (() => {
       try {
         return new WS(url);
@@ -432,6 +477,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
       clearTimeout(sub.deadline);
       clearTimeout(sub.authWait);
       subs.delete(sub.id);
+      if (sub === pager) pager = undefined;
     };
     const silence = () => {
       dead = true;
@@ -467,7 +513,8 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
     const open = (batch: Reader[], ms: number) => {
       for (let i = 0; i < batch.length; i += MAX_KEYS_PER_SUBSCRIPTION) {
         const chunk = batch.slice(i, i + MAX_KEYS_PER_SUBSCRIPTION);
-        const sub: Sub = { id: newId(), readers: new Set(chunk), filter: filterOf(chunk), finished: false, slow: false };
+        for (const reader of chunk) cut.delete(reader);
+        const sub: Sub = { id: newId(), readers: new Set(chunk), filters: [filterOf(chunk, pageLimit)], count: 0, finished: false, slow: false };
         subs.set(sub.id, sub);
         sub.deadline = setTimeout(() => {
           if (sub.finished || dead) return;
@@ -476,8 +523,73 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
           sub.slow = true;
           for (const reader of sub.readers) reader.report({ url, state: "failed", reason: `timeout: the relay did not finish its answer within ${timeoutMs} ms` });
         }, ms);
-        send(["REQ", sub.id, sub.filter]);
+        send(["REQ", sub.id, ...sub.filters]);
       }
+    };
+
+    /** Asks for the next page of the keys whose answer was cut, one request at a time. */
+    const nextPage = () => {
+      if (dead || !opened || pager !== undefined || cut.size === 0) return;
+      const batch = [...cut.keys()].slice(0, MAX_FILTERS_PER_REQUEST);
+      const sub: Sub = {
+        id: newId(),
+        readers: new Set(batch),
+        filters: batch.map((reader) => pageFilter(reader, cut.get(reader)!.until, pageLimit)),
+        count: 0,
+        page: new Map(batch.map((reader) => [reader, { count: 0 }])),
+        finished: false,
+        slow: false,
+      };
+      subs.set(sub.id, sub);
+      pager = sub;
+      sub.deadline = setTimeout(() => {
+        if (sub.finished || dead || !subs.has(sub.id)) return;
+        if (sub.closedFor !== undefined) return authStuck(sub);
+        // Too slow for this page: its keys are not read on this connection, and the others go on.
+        for (const reader of sub.readers) {
+          cut.delete(reader);
+          reader.report({ url, state: "failed", reason: `timeout: the relay did not finish a page of its answer within ${timeoutMs} ms` });
+        }
+        send(["CLOSE", sub.id]);
+        forget(sub);
+        nextPage();
+      }, timeoutMs);
+      try {
+        send(["REQ", sub.id, ...sub.filters]);
+      } catch {
+        fail("closed: the connection could not be written to");
+      }
+    };
+
+    /** A subscription's stored events are all sent: its keys are read, or read again page by page. */
+    const answered = (sub: Sub) => {
+      if (!sub.page) {
+        if (sub.count < pageLimit) {
+          for (const reader of sub.readers) reader.report({ url, state: "read" });
+          return;
+        }
+        // Possibly cut: everything newer than the oldest event it reached is in it, for every key.
+        for (const reader of sub.readers) cut.set(reader, { until: sub.oldest ?? Math.floor(Date.now() / 1000), pages: 0 });
+        return nextPage();
+      }
+      send(["CLOSE", sub.id]);
+      forget(sub);
+      for (const [reader, got] of sub.page) {
+        const state = cut.get(reader);
+        if (!state || !sub.readers.has(reader)) continue;
+        state.pages++;
+        if (got.count < pageLimit) {
+          cut.delete(reader);
+          reader.report({ url, state: "read" });
+        } else if (state.pages >= maxPages) {
+          cut.delete(reader);
+          reader.report({ url, state: "failed", reason: `cut: the relay keeps more than ${pageLimit * maxPages} events for this key, and only the newest were read` });
+        } else {
+          // Further back; a page full of one second moves past that second.
+          state.until = got.oldest !== undefined && got.oldest < state.until ? got.oldest : state.until - 1;
+        }
+      }
+      nextPage();
     };
     /** Asks for the keys that came while the connection was open. */
     const flush = () => {
@@ -485,14 +597,16 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
       if (dead || !opened || pending.size === 0) return;
       let batch = [...pending];
       pending.clear();
-      if (subs.size + Math.ceil(batch.length / MAX_KEYS_PER_SUBSCRIPTION) > MAX_SUBSCRIPTIONS) {
+      const listening = [...subs.values()].filter((sub) => !sub.page).length;
+      if (listening + Math.ceil(batch.length / MAX_KEYS_PER_SUBSCRIPTION) > MAX_SUBSCRIPTIONS) {
         // One more would pass the limit: close them all and ask for every key again, together.
         for (const sub of [...subs.values()]) {
           send(["CLOSE", sub.id]);
-          batch.push(...sub.readers);
+          if (!sub.page) batch.push(...sub.readers);
           forget(sub);
         }
-        batch = [...new Set(batch)];
+        batch = [...new Set([...batch, ...cut.keys()])];
+        cut.clear();
       }
       try {
         open(batch, timeoutMs);
@@ -527,7 +641,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
      */
     const ask = () => {
       if (dead || !opened || pingWait !== undefined) return;
-      if (pending.size > 0 || [...subs.values()].some((sub) => !sub.finished && !sub.slow)) return;
+      if (pending.size > 0 || cut.size > 0 || [...subs.values()].some((sub) => !sub.finished && !sub.slow)) return;
       try {
         send(["REQ", pingId, NOTHING]);
       } catch {
@@ -564,13 +678,24 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
       const sub = typeof id === "string" ? subs.get(id) : undefined;
       if (type === "EVENT" && sub) {
         const to = recipients(msg[2]);
-        for (const reader of sub.readers) if (to.includes(reader.me)) reader.onEvent(msg[2], sub.finished);
+        if (!sub.finished) {
+          // Counted as the relay sent it, so a page full of junk is known to be full.
+          const at = createdAt(msg[2]);
+          sub.count++;
+          if (at !== undefined && (sub.oldest === undefined || at < sub.oldest)) sub.oldest = at;
+          for (const [reader, got] of sub.page ?? []) {
+            if (!to.includes(reader.me)) continue;
+            got.count++;
+            if (at !== undefined && (got.oldest === undefined || at < got.oldest)) got.oldest = at;
+          }
+        }
+        for (const reader of sub.readers) if (to.includes(reader.me)) reader.onEvent(msg[2], sub.finished && !sub.page);
       } else if (type === "EOSE" && sub) {
         if (sub.finished) return;
         sub.finished = true;
         readAt ??= Date.now();
         clearTimeout(sub.deadline);
-        for (const reader of sub.readers) reader.report({ url, state: "read" });
+        answered(sub);
       } else if ((type === "EOSE" || type === "CLOSED") && id === pingId) {
         // The sign of life came: the subscription it took has done its work.
         if (type === "EOSE") send(["CLOSE", pingId]);
@@ -586,7 +711,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
           if (waiting.closedFor === undefined || ![...waiting.readers].every((r) => authed.has(r.me))) continue;
           waiting.closedFor = undefined;
           clearTimeout(waiting.authWait);
-          send(["REQ", waiting.id, waiting.filter]);
+          send(["REQ", waiting.id, ...waiting.filters]);
         }
       } else if (type === "CLOSED" && sub) {
         const reason = typeof msg[2] === "string" && msg[2] ? msg[2] : "closed: the relay closed the subscription";
@@ -610,7 +735,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
     };
     socket.onclose = () => {
       if (dead) return;
-      const unfinished = new Set(pending);
+      const unfinished = new Set([...pending, ...cut.keys()]);
       for (const sub of subs.values()) if (!sub.finished) for (const reader of sub.readers) unfinished.add(reader);
       for (const reader of unfinished) reader.report({ url, state: "failed", reason: "closed: the connection closed before the relay finished its answer" });
       ended();
@@ -624,11 +749,13 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
       },
       drop(reader: Reader) {
         pending.delete(reader);
+        cut.delete(reader);
         for (const sub of [...subs.values()]) {
           if (!sub.readers.delete(reader) || sub.readers.size > 0) continue;
           forget(sub);
           if (opened) send(["CLOSE", sub.id]);
         }
+        nextPage();
       },
       ask,
       shut() {
@@ -686,12 +813,14 @@ export function nostrTransport(relays: readonly string[], options: TransportOpti
   const maxBackoffMs = options.maxBackoffMs ?? 30_000;
   const stableMs = options.stableMs ?? 30_000;
   const pingMs = options.pingMs ?? 25_000;
+  const pageLimit = options.pageLimit ?? PAGE_LIMIT;
+  const maxPages = options.maxPages ?? MAX_PAGES;
   /** One connection per relay, shared by every listener of this transport. */
   const lines = new Map<string, ReturnType<typeof relayLine>>();
   const lineTo = (url: string) => {
     let line = lines.get(url);
     if (!line) {
-      line = relayLine(WS, url, { timeoutMs, maxBackoffMs, stableMs, pingMs });
+      line = relayLine(WS, url, { timeoutMs, maxBackoffMs, stableMs, pingMs, pageLimit, maxPages });
       lines.set(url, line);
     }
     return line;

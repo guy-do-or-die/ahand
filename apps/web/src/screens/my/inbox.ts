@@ -33,8 +33,9 @@ import { readBook, type ReadBook } from "./reads";
  * the earliest first-seen time stands; nothing ever writes a later one over it.
  *
  * Each Hand is listened on for the life of the tab: the session that unlocked it. Whether each
- * relay has answered the read of a Hand's inbox in full is kept too (reads.ts), because only then
- * may the screen say that nothing has arrived.
+ * relay has answered the read of a Hand's inbox in full, with nothing of it cut, is kept too
+ * (reads.ts, from the transport's own word), because only then may the screen say that nothing
+ * has arrived.
  *
  * The raiser's role has a transport of its own: all of the tab's Hands are read over one
  * connection to each relay, and a Give's chat key, the giver's role (give/deliver.ts), over
@@ -64,9 +65,9 @@ export const RELAYS = [...new Set(config.relays)];
 
 /** The raiser's transport: never the giver's (see above). */
 function carrier(): GiveTransport {
-  reads ??= readBook(globalThis.WebSocket, emit);
+  reads ??= readBook(emit);
   if (!transport) {
-    const made = nostrTransport(RELAYS, { WebSocket: reads.Socket });
+    const made = nostrTransport(RELAYS);
     transport = made;
     // The network may have changed under the page: ask each connection for a sign of life.
     onWake(() => made.check());
@@ -282,7 +283,7 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
   const ref = handRefOf(hand);
   // What comes next may ring again (notify.ts).
   const read = (wrap: string) => void watchKey("raiser", secret, { read: wrap });
-  reads!.expect(inbox); // before the first socket opens, so its answer is counted
+  reads!.expect(inbox); // before listening, so its first answer is counted
   const stop = wire.listen(
     secret,
     (envelope: Envelope, from: Hex, meta) => {
@@ -308,7 +309,7 @@ export function listenOn(hand: string, secret: Hex, getHand?: GetHand): void {
       }
     },
     undefined,
-    ref ? { hand: ref } : undefined,
+    { ...(ref ? { hand: ref } : {}), onRelay: (relayRead) => reads?.mark(inbox, relayRead) },
   );
   listening.set(hand, { inbox, stop, read });
   emit();

@@ -229,27 +229,6 @@ describe("my: what the screen may say about answers", () => {
 });
 
 describe("my: whether a relay has answered a read of an inbox", () => {
-  /** A socket that does nothing by itself: the test plays the relay. */
-  class FakeSocket extends EventTarget {
-    static made: FakeSocket[] = [];
-    sent: string[] = [];
-    constructor(public url: string) {
-      super();
-      FakeSocket.made.push(this);
-    }
-    send(data: string): void {
-      this.sent.push(data);
-    }
-    open(): void {
-      this.dispatchEvent(new Event("open"));
-    }
-    hear(message: unknown): void {
-      this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(message) }));
-    }
-    drop(): void {
-      this.dispatchEvent(new Event("close"));
-    }
-  }
   const INBOX = `0x${"ab".repeat(32)}`;
   const OTHER = `0x${"cd".repeat(32)}`;
   const A = "ws://127.0.0.1:1";
@@ -257,96 +236,44 @@ describe("my: whether a relay has answered a read of an inbox", () => {
 
   function book() {
     let changes = 0;
-    const made = readBook(FakeSocket as unknown as typeof WebSocket, () => changes++);
-    const connect = (relay: string) => new made.Socket(relay) as unknown as FakeSocket;
-    const ask = (socket: FakeSocket, sub: string, inbox: string) => (socket as unknown as WebSocket).send(JSON.stringify(["REQ", sub, { kinds: [1059], "#p": [inbox.slice(2)] }]));
-    return { ...made, connect, ask, changes: () => changes };
+    const made = readBook(() => changes++);
+    return { ...made, changes: () => changes };
   }
 
-  test("a relay has answered once it ends the stored messages of that subscription, not before", () => {
+  test("a relay has answered once the transport says it read the inbox, and stays read after a later failure", () => {
     const b = book();
     expect(b.marksOf(INBOX)).toBeUndefined();
     b.expect(INBOX);
     expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 0 });
-
-    const socket = b.connect(A);
-    socket.open();
-    b.ask(socket, "sub-1", INBOX);
-    expect(socket.sent).toHaveLength(1); // the transport's own frame went out untouched
-    expect(JSON.parse(socket.sent[0]!)[0]).toBe("REQ");
-    socket.hear(["EVENT", "sub-1", { id: "x" }]);
-    socket.hear(["EOSE", "another-sub"]);
-    socket.hear("not a frame");
-    expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 0 });
-    socket.hear(["EOSE", "sub-1"]);
+    b.mark(INBOX, { url: A, state: "read" });
     expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
     expect(b.changes()).toBe(1);
-
     // A relay that drops the connection afterwards has still been read.
-    socket.drop();
+    b.mark(INBOX, { url: A, state: "failed", reason: "closed: the connection closed before the relay finished its answer" });
     expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
     expect(b.changes()).toBe(1);
   });
 
-  test("a relay that cannot be reached, or drops before it answered in full, is not read; a later answer is", () => {
+  test("a relay that cannot be reached, drops before it answered in full, or cut its answer is not read; a later answer is", () => {
     const b = book();
     b.expect(INBOX);
     b.expect(OTHER);
-
-    // Never opened: out of reach for every inbox still unread there.
-    b.connect(A).drop();
-    expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 1 });
-    expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 1 });
-
-    // Opened, asked, dropped before the end: only what that socket asked.
-    const cut = b.connect(B);
-    cut.open();
-    b.ask(cut, "sub-2", INBOX);
-    cut.drop();
+    b.mark(INBOX, { url: A, state: "failed", reason: "unreachable: no route" });
+    b.mark(INBOX, { url: B, state: "failed", reason: "cut: the relay keeps more than 2000 events for this key, and only the newest were read" });
     expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 2 });
-    expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 1 });
-
-    // The transport connects again, and this time the relay answers.
-    const again = b.connect(A);
-    again.open();
-    b.ask(again, "sub-3", INBOX);
-    again.hear(["EOSE", "sub-3"]);
+    expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 0 });
+    b.mark(INBOX, { url: A, state: "read" });
     expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 1 });
-    expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 1 });
   });
 
-  test("one subscription for several inboxes (the transport's one connection): its EOSE reads each, a drop before fails each", () => {
+  test("marks for an inbox not expected, or forgotten, are not kept", () => {
     const b = book();
-    b.expect(INBOX);
-    b.expect(OTHER);
-    const askBoth = (socket: FakeSocket, sub: string) => (socket as unknown as WebSocket).send(JSON.stringify(["REQ", sub, { kinds: [1059], "#p": [INBOX.slice(2), OTHER.slice(2)] }]));
-
-    const cut = b.connect(A);
-    cut.open();
-    askBoth(cut, "sub-1");
-    cut.drop();
-    expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 1 });
-    expect(b.marksOf(OTHER)).toEqual({ read: 0, failed: 1 });
-
-    const socket = b.connect(A);
-    socket.open();
-    askBoth(socket, "sub-2");
-    socket.hear(["EOSE", "sub-2"]);
+    b.mark(INBOX, { url: A, state: "read" });
+    expect(b.marksOf(INBOX)).toBeUndefined();
+    b.expect(INBOX.slice(2).toUpperCase());
+    b.mark(INBOX, { url: A, state: "read" });
     expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
-    expect(b.marksOf(OTHER)).toEqual({ read: 1, failed: 0 });
-  });
-
-  test("a subscription the transport closes itself, to ask again in another, is not a failed read", () => {
-    const b = book();
-    b.expect(INBOX);
-    const socket = b.connect(A);
-    socket.open();
-    b.ask(socket, "sub-1", INBOX);
-    (socket as unknown as WebSocket).send(JSON.stringify(["CLOSE", "sub-1"]));
-    b.ask(socket, "sub-2", INBOX);
-    socket.hear(["EOSE", "sub-1"]); // late, for the closed one: nothing
-    expect(b.marksOf(INBOX)).toEqual({ read: 0, failed: 0 });
-    socket.hear(["EOSE", "sub-2"]);
-    expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
+    b.forget(INBOX);
+    expect(b.marksOf(INBOX)).toBeUndefined();
   });
 });
