@@ -53,6 +53,15 @@ export function onGiverTakes(handReward: bigint, decimals: number): DownPrice {
   return giverDownPrice(handReward, decimals) ?? NOTHING;
 }
 
+/**
+ * Whether Signals takes a Down on this Hand at all: in `measure`, the token Signals counts in on the
+ * chain now (shell/funds.tsx `useMeasure`), not the one the build names, with a reward whose 1 %
+ * weighs something. Not before the measure and the token's decimals are read.
+ */
+export function takesDown(hand: { token: Address; reward: bigint }, measure: Address | undefined, decimals: number | undefined): boolean {
+  return measure !== undefined && decimals !== undefined && isAddressEqual(hand.token, measure) && onGiverTakes(hand.reward, decimals).weight > 0n;
+}
+
 /** What an account's counted sum is after a Down of this weight paid out of it (both in millionths); undefined when the sum does not hold it or there is nothing to pay. */
 export function countedAfterOf(counted: bigint, weight: bigint): bigint | undefined {
   return weight > 0n && counted >= weight ? counted - weight : undefined;

@@ -1,10 +1,11 @@
 import { publicKeyOf, type HandRef } from "@ahand/deliver";
-import { isAddressEqual, type Address, type Hex } from "viem";
+import type { Address, Hex } from "viem";
 
 import { useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { navigate } from "../../router";
+import { useMeasure } from "../../shell/funds";
 import { TID } from "../../testids";
 import { day, QuietButton, Row } from "../../ui";
 import { handPath } from "../../chain/paths";
@@ -12,7 +13,7 @@ import { useReplies } from "../give/deliver";
 import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { useDecimals } from "../hand/useHeld";
 import { useOwnThanked } from "../thank/thanked";
-import { onGiverTakes } from "./model";
+import { takesDown } from "./model";
 import { downWindow } from "./window";
 
 /**
@@ -27,11 +28,6 @@ import { downWindow } from "./window";
 
 type Window = { until: number; daysLeft: number };
 
-/** Whether Signals takes a Down on this Hand at all: in the token it counts in, with a reward whose 1 % weighs something. Not before the token's decimals are known. */
-function takesDown(hand: { token: Address; reward: bigint }, decimals: number | undefined): boolean {
-  return config.signals !== undefined && decimals !== undefined && isAddressEqual(hand.token, config.signals.measure) && onGiverTakes(hand.reward, decimals).weight > 0n;
-}
-
 /** Whether this device's giver may down the Hand's raiser now: the window, or undefined. */
 export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, hand: HandRef): Window | undefined {
   const handId = BigInt(hand.handId);
@@ -43,9 +39,10 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   const state = read.data?.state;
   const signals = config.signals;
   const decimals = useDecimals(coreHand?.token, hand.chainId);
+  const measure = useMeasure(signals?.address, hand.chainId);
   const { state: signedReply } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand.chainId, handId, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, decimals, dataHash: coreHand?.dataHash }, "down");
   const thanked = useOwnThanked(state, hand, held?.giveLink);
-  if (!signals || !coreHand || !now || signedReply !== "good" || thanked !== null || !takesDown(coreHand, decimals)) return undefined;
+  if (!signals || !coreHand || !now || signedReply !== "good" || thanked !== null || !takesDown(coreHand, measure, decimals)) return undefined;
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
 }
 
@@ -79,7 +76,8 @@ export function GiverDownLine({ chatKey, inbox, hand, entryKey }: { chatKey: Hex
 export function AskerDownRow({ hand, state, token, reward, expiry, closedAt }: { hand: { chainId: number; handId: bigint }; state: string | undefined; token: Address; reward: bigint; expiry: number; closedAt: number }) {
   const now = useNow(hand.chainId);
   const decimals = useDecimals(token, hand.chainId);
-  if (state !== "thanked" || !now || !takesDown({ token, reward }, decimals)) return null;
+  const measure = useMeasure(config.signals?.address, hand.chainId);
+  if (state !== "thanked" || !now || !config.signals || !takesDown({ token, reward }, measure, decimals)) return null;
   const window = downWindow({ state, expiry, closedAt }, now.timestamp);
   if (!window) return null;
   return <Row href={`/down/raised${handPath(hand)}`} label={t("down.asker.row")} value={t("down.note.short", { n: window.daysLeft })} testId={TID.down.askerRow} />;
