@@ -44,6 +44,7 @@ export const TID = {
     crashSaid: "shell-crash-said", // data-value: sent | failed
     offline: "shell-offline", // a screen whose code could not load; data-value: common.time.offline, or common.updated when the site serves another build
     offlineRetry: "shell-offline-retry",
+    otherNetwork: "shell-other-network", // a kept copy, under a line that says the network does not answer: the way to /without-us's network address
     explorer: "shell-explorer", // a link to the chain's explorer; data-value: the tx hash or address it opens
     faucets: "shell-faucets", // where this test network's money comes from
     noCore: "shell-no-core", // the build's Core has no code on its chain; data-value: the Core's address
@@ -530,7 +531,7 @@ export const TID = {
     asFile: "without-us-as-file", // a copy opened from disk: a crypto app in the browser cannot see it
     serve: "without-us-serve", // a copy opened from disk, under the lens: the line that gives it an address
     copy: "without-us-copy", // under the lens: the file's facts; data-hash: its sha256
-    rpc: "without-us-rpc", // a kept copy, under the lens: the network address it reads first
+    rpc: "without-us-rpc", // a kept copy: the network address it reads first; under the lens, and without it once the network was silent; data-calm then
     rpcInput: "without-us-rpc-input",
     rpcUse: "without-us-rpc-use",
     rpcSaid: "without-us-rpc-said", // data-value: asking | bad | other | silent

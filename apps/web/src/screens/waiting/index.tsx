@@ -53,6 +53,7 @@ import {
   type WithdrawnEvent,
 } from "./logic";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { OtherNetwork } from "../../shell/OtherNetwork";
 import { SendNote } from "../../shell/SendNote";
 import { Go } from "../../ui/Sectioned";
 
@@ -623,7 +624,10 @@ export default function WaitingScreen() {
         <>
           <section className="flex flex-col gap-3">
             {waiting.data === undefined ? (
-              <p className="ah-label m-0">{waiting.error || offline ? t("common.time.offline") : t("waiting.reading")}</p>
+              <>
+                <p className="ah-label m-0">{waiting.error || offline ? t("common.time.offline") : t("waiting.reading")}</p>
+                {waiting.error || offline ? <OtherNetwork /> : null}
+              </>
             ) : (
               <>
                 {/* Every token keeps its row mounted, so a send in flight is followed to its end even once nothing waits. */}

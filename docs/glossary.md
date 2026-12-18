@@ -45,6 +45,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Keys confirmation | Unlock links and replies | Открыть ссылки и ответы | `my.unlock` | the `Keys` message |
 | Log in | Log in | Войти | `logIn` | an account |
 | Relay | relay | реле | `give.relay.what` | a NIP-17 relay |
+| Network address | network address | адрес сети | `common.otherNetwork` | an RPC URL, `chain.rpcUrls`; a kept copy takes one typed on `/without-us` |
 | Passport | passport | паспорт | `proof.title` | `verify` |
 | The lens | Show details | Показать подробности | `common.lensToggle` | the specialist layer |
 

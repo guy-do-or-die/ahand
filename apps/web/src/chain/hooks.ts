@@ -81,10 +81,11 @@ const nothingToHear = () => () => undefined;
 
 /**
  * The chain's status: its latest block (none before the first), stale and offline flags. A chain
- * this build does not read (an address or an old record may name one) stays without a block.
+ * this build does not read (an address or an old record may name one) stays without a block, and
+ * so does any chain with `listen` false: nothing is asked of the network for it.
  */
-export function useChainStatus(chainId: number = app.chain.id): ChainStatus {
-  const watcher = CLIENTS[chainId] ? watcherOf(chainId) : undefined;
+export function useChainStatus(chainId: number = app.chain.id, listen = true): ChainStatus {
+  const watcher = listen && CLIENTS[chainId] ? watcherOf(chainId) : undefined;
   const status = watcher?.status ?? notRead;
   return useSyncExternalStore(watcher?.subscribe ?? nothingToHear, status, status);
 }

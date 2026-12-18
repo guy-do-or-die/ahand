@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { t } from "../../i18n";
+import { OtherNetwork } from "../../shell/OtherNetwork";
 import { TID } from "../../testids";
 import { ErrorBand, QuietButton, Title } from "../../ui";
 import { retryWhileVisible } from "./held";
@@ -15,7 +16,8 @@ import { retryWhileVisible } from "./held";
  * `retry` reads again without asking for the link: on the button, and (as `auto`, the same
  * unless another is given) every few seconds on its own while the tab is visible, and at once
  * when the tab is looked at again. The page says nothing about trying on its own: when the
- * network answers, the Hand simply appears.
+ * network answers, the Hand simply appears. In a kept copy one link under the band leads to where
+ * another network address is typed (shell/OtherNetwork.tsx).
  */
 export function Unreachable({ retry, auto = retry, held, heading }: { retry: () => void; auto?: () => void; held: boolean; heading?: string }) {
   useEffect(() => retryWhileVisible(auto, document), [auto]);
@@ -37,6 +39,7 @@ export function Unreachable({ retry, auto = retry, held, heading }: { retry: () 
           </QuietButton>
         }
       />
+      <OtherNetwork />
       {held ? <p className="ah-label ah-label--dim m-0">{t("common.tabOnly")}</p> : null}
     </div>
   );

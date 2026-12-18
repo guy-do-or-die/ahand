@@ -4,6 +4,7 @@ import type { Address } from "viem";
 import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
 import { originHere } from "../../here";
+import { OtherNetwork } from "../../shell/OtherNetwork";
 import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
@@ -120,7 +121,7 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
             ) : null}
 
             {result && !result.ok ? (
-              <div data-testid={TID.thank.error} data-value={result.failure.code ?? result.failure.messageId}>
+              <div className="flex flex-col gap-2" data-testid={TID.thank.error} data-value={result.failure.code ?? result.failure.messageId}>
               <ErrorBand
                 className="w-full"
                 what={t(result.failure.messageId)}
@@ -132,6 +133,7 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
                   </QuietButton>
                 }
               />
+              {result.failure.kind === "offline" ? <OtherNetwork /> : null}
               </div>
             ) : null}
 

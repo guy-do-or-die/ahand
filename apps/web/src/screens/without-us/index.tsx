@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
+import { useChainStatus } from "../../chain";
 import { askOwnRpc } from "../../chain/own";
 import { BUILT, config } from "../../config";
 import { isCopy, keepOwnRpc, ownRpcProblem, readOwnRpc } from "../../config/own-rpc";
@@ -26,6 +27,11 @@ import { readServedBuild, type ServedBuild } from "../core/facts";
  * A kept copy shows this screen too. It has nothing to download: it says that it is a copy, and,
  * opened from disk, that a crypto app in the browser cannot see a file. Under the lens it takes
  * the network address it reads first (config/own-rpc.ts) and gives the line that serves it.
+ * Once the network has been silent in this visit, the address stands without the lens, under
+ * the copy's own lines, and is not drawn under the lens a second time: a person who only has the
+ * copy is not made to look for the one thing that lets them act (screens' failure lines link here,
+ * shell/OtherNetwork.tsx). It stays there until the page loads again, and a field already
+ * touched under the lens stays under it: it never moves while it is being typed in.
  */
 
 const H2 = "m-0 text-[length:var(--fs-card-title-lg)] font-extrabold leading-[1.1] tracking-[-0.02em]";
@@ -122,7 +128,7 @@ type Said = { kind: "asking" } | { kind: "bad" } | { kind: "silent" } | { kind: 
  * network it is before it is kept, and the page loads again to read through it: every client is
  * made once, at start.
  */
-function OwnRpc() {
+function OwnRpc({ calm = false, onTouch }: { calm?: boolean; onTouch?: () => void }) {
   const kept = readOwnRpc();
   const [text, setText] = useState(kept ?? "");
   const [said, setSaid] = useState<Said>();
@@ -141,7 +147,7 @@ function OwnRpc() {
     window.location.reload();
   };
   return (
-    <article className={PART} data-testid={TID.about.rpc} data-value={kept ?? ""}>
+    <article className={calm ? "flex flex-col gap-3" : PART} data-testid={TID.about.rpc} data-value={kept ?? ""} data-calm={calm || undefined}>
       <h2 className={H2}>
         <label htmlFor="without-us-rpc">{t("without-us.rpc.title")}</label>
       </h2>
@@ -151,6 +157,7 @@ function OwnRpc() {
           data-testid={TID.about.rpcInput}
           className="ah-input min-h-[44px] min-w-0 flex-1 font-mono text-[length:var(--fs-mono-md)]"
           value={text}
+          onFocus={onTouch}
           onChange={(event) => {
             setText(event.target.value);
             setSaid(undefined);
@@ -190,6 +197,19 @@ function OwnRpc() {
   );
 }
 
+/**
+ * Whether the build's network has been silent at some moment of this visit while `listen` held:
+ * in a kept copy only (the site asks the network nothing here). Once true it stays true.
+ */
+function useSilentOnce(listen: boolean): boolean {
+  const { offline } = useChainStatus(config.chain.id, listen);
+  const [silent, setSilent] = useState(listen && offline);
+  useEffect(() => {
+    if (listen && offline) setSilent(true);
+  }, [listen, offline]);
+  return silent;
+}
+
 function Frame({ children }: { children: ReactNode }) {
   return (
     <section className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-10 md:px-10" data-screen="without-us">
@@ -202,6 +222,9 @@ function Frame({ children }: { children: ReactNode }) {
 export default function WithoutUsScreen() {
   const lang = useLang(); // re-render on a language switch
   const own = isCopy();
+  // A field already touched under the lens stays where it is: it never moves while being typed in.
+  const [touched, setTouched] = useState(false);
+  const silent = useSilentOnce(own && !touched);
   // A page opened from disk: it reads the chain, and a crypto app in the browser cannot see it.
   const asFile = own && typeof window !== "undefined" && window.location.protocol === "file:";
   const build = useServedBuild(!own);
@@ -221,6 +244,7 @@ export default function WithoutUsScreen() {
               {t("without-us.asFile")}
             </p>
           ) : null}
+          {silent ? <OwnRpc calm /> : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:max-w-[420px]">
@@ -240,7 +264,7 @@ export default function WithoutUsScreen() {
       )}
 
       <Proof>
-        {own ? <OwnRpc /> : <CopyFacts build={build} lang={lang} />}
+        {own ? silent ? null : <OwnRpc onTouch={() => setTouched(true)} /> : <CopyFacts build={build} lang={lang} />}
         {asFile ? (
           <article className={PART} data-testid={TID.about.serve}>
             <h2 className={H2}>{t("without-us.serve.title")}</h2>

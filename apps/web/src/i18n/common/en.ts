@@ -190,6 +190,7 @@ const en = {
 
   // ── Time ────────────────────────────────────────────────
   "common.time.offline": "Can't reach the network right now.",
+  "common.otherNetwork": "Enter another network address",
   "common.noCore.title": "This contract is not on {chain} yet",
   "common.noCore.body": "Its address is known before it is put anywhere, and on this network nothing is at that address yet. Until it is, nothing can be raised, passed or thanked here, and no money moves.",
   "common.noCore.more": "What is checked about this contract",

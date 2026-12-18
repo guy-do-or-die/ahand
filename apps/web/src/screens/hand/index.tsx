@@ -18,6 +18,7 @@ import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Ro
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, canRetry, failureOf, shakerStatements, type Failure, type Held } from "./held";
+import { OtherNetwork } from "../../shell/OtherNetwork";
 import { showPerson } from "../../shell/person";
 import { handPath } from "../../chain/paths";
 import { Refund } from "./Refund";
@@ -279,6 +280,7 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
             <Proof> {t("hand.offline.block", { n: readAt?.toString() ?? "?" })}</Proof>
           </p>
         ) : null}
+        {chain.offline && !closed ? <OtherNetwork /> : null}
         {actions ? <Actions left={left ?? 0} until={until} funded={funded} inBar={bar} off={cut} /> : null}
         {state === "open" && !opened ? (
           <p className="ah-note m-0" data-testid={TID.hand.noLink}>
