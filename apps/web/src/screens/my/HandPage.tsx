@@ -6,6 +6,7 @@ import { clientOf, useHand, useNow } from "../../chain";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
+import { notShown } from "../../not-shown";
 import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
@@ -83,7 +84,11 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   // The card speaks as the Hand, so it carries the words only once they are checked against what
   // the contract keeps (after the lock opens). Until then the device's own copy stands over the
   // card, said to be the device's; a copy that does not match is never shown as the Hand's.
-  const description: HandDescription = handDescriptionOf(words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
+  // A Hand the site does not show: its page keeps all that moves its money, and draws none of
+  // its words, not even this device's own copy of them (not-shown.ts).
+  const shown = !notShown({ chainId, ...(core ? { core } : {}), handId });
+  const title = shown ? record?.title : undefined;
+  const description: HandDescription = handDescriptionOf(shown && words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
   const care = view && wantsCare(state, left) ? daysLeft(left!) : undefined;
   // Read down into the conversation, the Hand stays a press away: one line pinned over the window's
   // top while its card is out of view, as a messenger pins a message over a chat (docs/phone.md).
@@ -103,19 +108,19 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
   return (
     <div className="flex flex-col gap-8">
-      {hand.pinned && record?.title ? (
-        <SectionStrip pinned label={t("give.nav.hand")} sections={[{ id: "hand", label: t("give.nav.hand"), value: record.title }]} current={undefined} onMove={hand.back} testId={TID.my.pinned} />
+      {hand.pinned && title ? (
+        <SectionStrip pinned label={t("give.nav.hand")} sections={[{ id: "hand", label: t("give.nav.hand"), value: title }]} current={undefined} onMove={hand.back} testId={TID.my.pinned} />
       ) : null}
       {/* 1. The Hand itself. Its card is the page's heading once its words are checked. */}
       <div ref={hand.ref} className="flex flex-col gap-3">
-        {record?.title && words !== "attached" ? (
+        {title && words !== "attached" ? (
           <div className="flex flex-col gap-2">
-            <Title>{record.title}</Title>
-            {record.content ? <p className="m-0 text-[length:var(--fs-body-lg)]">{record.content}</p> : null}
+            <Title>{title}</Title>
+            {record?.content ? <p className="m-0 text-[length:var(--fs-body-lg)]">{record.content}</p> : null}
             <p className="ah-label ah-label--dim m-0">{words === "mismatch" ? t("my.hand.wordsMismatch") : t(sight === "other" ? "my.hand.keptWords.only" : "my.hand.keptWords")}</p>
           </div>
         ) : null}
-        {!record?.title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
+        {!title ? <Title>{t("my.added", { id: handId.toString() })}</Title> : null}
         {view && read.data && decimals !== undefined ? (
           <div data-testid={TID.hand.card}>
             <HandCard
@@ -130,7 +135,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               viewer="raiser"
               raiser={view.raiser}
               handId={handId}
-              heading={words === "attached" ? "h1" : "h2"}
+              heading={description.status === "attached" ? "h1" : "h2"}
               {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
             />
           </div>

@@ -4,6 +4,7 @@ import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { clientOf, useHand, useNow, watcherOf } from "../../chain";
 import { config } from "../../config";
+import { notShown } from "../../not-shown";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { navigate } from "../../router";
@@ -169,6 +170,8 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
   const href = `/my/raised${handPath({ chainId: record.chainId, handId })}`;
   // A closed Hand has nothing left to do: its row says only how it ended.
   const closed = state === "thanked" || state === "refunded";
+  // A Hand the site does not show is named by its number, its words left out (not-shown.ts).
+  const title = notShown({ chainId: record.chainId, core, handId }) ? undefined : record.title;
 
   // One row for a Hand, and the whole row opens it: what was asked, then where it stands. What
   // the Hand pays and what can be done with it are its own page's.
@@ -178,7 +181,7 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
         <Proof>
           <span className="ah-meta ah-exact">#{handId.toString()}</span>
         </Proof>
-        <span className="ah-hand-row__title">{record.title || t("my.added", { id: handId.toString() })}</span>
+        <span className="ah-hand-row__title">{title || t("my.added", { id: handId.toString() })}</span>
         <span className="ah-hand-row__state">
           <span data-testid={TID.my.answerCount} data-value={answered} data-state={sight} data-new={answered > 0 ? "" : undefined} hidden={closed}>
             {t(count.id, count.values)}
