@@ -69,6 +69,13 @@ See [limits](limits.md#the-token).
 - A frozen **Core** or a token that stopped: nothing can move it. Say so, and promise no date.
 - A token that takes a cut: `Paid` means the amount left Core, not that the payee received it all.
 
+## Signals changes
+
+Signals' owner keeps the list of donees, the measure and the picture contract. None of them touches Core or any Hand's money.
+
+- **The measure** (`setMeasure`): goes out in one step with a build of the app whose configuration names the new measure (`signals.measure`) and lists its token, so the page names it by its symbol. The app reads the measure from the chain, so an older build promises no 👎 that Signals would refuse, but until the new build is out it names an unlisted measure by its short address. From the change on, a Hand in the old measure takes no 👎 and no plain donation (`TokenNotMeasure`), and a swap donation that names the old one is refused (`MeasureChanged`).
+- **A new Signals**: every signed reply and author's consent given for the old one is void there, and `counted` and `downed` start at nothing ([limits](limits.md#25-a-reader-names-one-signals-and-a-new-one-starts-from-nothing)). Deploy it only once every Hand's window for a 👎 has closed, and put its address in the build's configuration (`signals.address`) in the same release, with `bun apps/web/deploy.ts write` for the exit page. Readers that count Signals name the new address; the old contract keeps what it recorded.
+
 ## A lost link
 
 - **The raiser, on the same device**: `/my/raised` rebuilds the link after one keys confirmation. From a clone: `bun tools/ahand.ts recover --book <16 hex> --rpc <rpc> <handId>`, with the keys signature on standard input. The description does not come back: it is never on chain.
