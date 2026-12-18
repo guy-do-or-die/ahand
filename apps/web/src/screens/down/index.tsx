@@ -5,6 +5,7 @@ import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config } from "../../config";
+import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
@@ -87,7 +88,8 @@ function GiverDown({ entryKey }: { entryKey: string }) {
     void openAddress(entry.envelope.giveLink, GET_HAND, OPTIONS).then((opened) => {
       if (!live) return;
       setList(rootListOf(coreHand.dataHash, opened.ofHand));
-      setDescribed(readDescription(opened));
+      // A Hand the site does not show takes its 👎 as any other, and its card has no words.
+      if (!notShown(opened.head)) setDescribed(readDescription(opened));
     });
     return () => {
       live = false;
