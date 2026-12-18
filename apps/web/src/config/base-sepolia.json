@@ -1,7 +1,7 @@
 {
   "chain": {
     "id": 84532,
-    "rpcUrls": ["https://sepolia.base.org"],
+    "rpcUrls": ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com", "https://base-sepolia.gateway.tenderly.co"],
     "pollMs": 2000,
     "logWindow": 200,
     "local": false

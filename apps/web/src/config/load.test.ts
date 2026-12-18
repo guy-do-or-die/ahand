@@ -104,6 +104,15 @@ describe("the public test network's fields", () => {
     expect(() => parseConfig({ ...sepolia, count: "yes" })).toThrow("count");
   });
 
+  test("its RPC is the chain's own with two other providers behind it, each of which takes the log window in one read", () => {
+    const config = parseConfig(sepolia);
+    expect(config.chain.rpcUrls).toEqual(["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com", "https://base-sepolia.gateway.tenderly.co"]);
+    // Three providers, so one that is down or refuses leaves two (chain/clients.ts tries them in order).
+    expect(new Set(config.chain.rpcUrls.map((url) => new URL(url).hostname.split(".").slice(-2).join("."))).size).toBe(3);
+    // sepolia.base.org takes 200 blocks per eth_getLogs, the other two 2 000 (checked 2026-12-18): the window is the smallest.
+    expect(config.chain.logWindow).toBe(200);
+  });
+
   test("its relays are @ahand/deliver's recommended ones, in that order (the CSP's connect-src is written from them)", () => {
     expect(parseConfig(sepolia).relays).toEqual(RECOMMENDED_RELAYS.map((relay) => relay.url));
   });
