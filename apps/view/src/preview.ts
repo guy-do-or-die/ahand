@@ -2,14 +2,15 @@ import { createPublicClient, fallback, http, isAddressEqual, type Address, type 
 
 import { LinkError, addressFromRest, chainNow, openBlobReader, openKeyIn, readDescriptionOf, readHand, viewOf, type Hand, type MatchedData } from "@ahand/sdk";
 
-import type { ViewConfig, ListedToken } from "./config.ts";
+import { notShownKey, type ViewConfig, type ListedToken } from "./config.ts";
 import { Lru } from "./lru.ts";
 import { amountText, type CardState, type HandFacts, type Lang, type Terms } from "@ahand/card";
 
 /**
  * What the view server may say about the address a preview robot fetched: the part before `#`, nothing else.
  *
- *   generic   a bare path, a mismatched `d`, an unknown chain, Core or Hand, any error; marked
+ *   generic   a bare path, a mismatched `d`, an unknown chain, Core or Hand, a Hand the site does
+ *             not show (VIEW_NOT_SHOWN), any error; marked
  *             `transient` when it stands for a reading that failed or ran out of time rather than
  *             an answer about the address, so nobody keeps it for longer than this request
  *   hand      a Hand on a trusted Core: its terms from `hands()`, and its title only when `d`
@@ -238,6 +239,8 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
   // The site's chain is VIEW_CHAIN: an address leaves it out of its path.
   const options = { canonicalCore: config.canonical ?? null, siteChain: config.chainId };
   const listed = (token: Address) => config.tokens.find((t) => isAddressEqual(t.address, token));
+  // The Hands the site does not show (VIEW_NOT_SHOWN): refused by their number, before the chain is read.
+  const notShown = new Set(config.notShown ?? []);
 
   async function read(pathname: string, query: string): Promise<Preview> {
     const address = `${config.site}${pathname}${query ? `?${query}` : ""}`;
@@ -250,6 +253,7 @@ function chainReaderFor(config: ViewConfig, client: PublicClient | undefined, de
     const getHand = async ({ chainId, core, handId }: { chainId?: number; core?: Address; handId?: bigint }): Promise<Hand> => {
       if (chainId !== config.chainId || !core || handId === undefined) throw new Refused("not a Hand this server reads");
       if (!config.trusted.some((trusted) => isAddressEqual(trusted, core))) throw new Refused("not a Core this server trusts");
+      if (notShown.has(notShownKey(chainId, core, handId))) throw new Refused("a Hand the site does not show");
       reading = readWithClock(core, handId);
       const [{ coreHand, hand }] = await reading;
       if (coreHand.openedAt === 0) throw new Refused("no such Hand");

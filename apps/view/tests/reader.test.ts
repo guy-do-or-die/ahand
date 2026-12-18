@@ -16,7 +16,7 @@ import {
 
 import { aHandCoreAbi } from "@ahand/abi";
 
-import { tokensOf, type ViewConfig } from "../src/config.ts";
+import { notShownKey, tokensOf, type ViewConfig } from "../src/config.ts";
 import { readerFor } from "../src/preview.ts";
 
 /**
@@ -267,5 +267,22 @@ describe("a short link's card (/<open key>)", () => {
     const reader = readerFor(config, undefined, { ttlMs: 0, fetchOpen: async () => ((asked = true), "/7") });
     expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic", transient: true });
     expect(asked).toBe(false);
+  });
+});
+
+describe("a Hand the site does not show (VIEW_NOT_SHOWN)", () => {
+  const OPEN = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+
+  it("is the generic card by its number, with d and by its short link, an answer kept like any other, and the chain is never asked; the next number is carded as before", async () => {
+    node.mode = "hand";
+    node.requests.length = 0;
+    const listing: ViewConfig = { ...config, relays: ["wss://relay.test"], notShown: [notShownKey(31337, CORE, 7n)] };
+    const reader = readerFor(listing, undefined, { ttlMs: 0, fetchOpen: async () => "/7?d=AAAA" });
+    expect(await reader.preview("/7", "")).toEqual({ kind: "generic" });
+    expect(await reader.preview("/7", "d=AAAA")).toEqual({ kind: "generic" });
+    expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic" });
+    expect(node.requests).toEqual([]);
+    expect(await reader.preview("/8", "")).toMatchObject({ kind: "hand", handId: 8n, state: "open" });
+    expect(node.requests).toHaveLength(1);
   });
 });

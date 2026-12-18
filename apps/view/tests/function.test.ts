@@ -7,7 +7,7 @@ import { fromBase64Url, refundCall, toText } from "@ahand/sdk";
 import { ANVIL_KEYS, startChain, type Chain } from "@ahand/sdk/testing";
 
 import { isolate } from "@ahand/card";
-import { tokensOf, viewTokensOf } from "../src/config.ts";
+import { notShownKey, tokensOf, viewTokensOf } from "../src/config.ts";
 import { viewFunction, type FunctionConfig } from "../src/function.ts";
 import { cspFor, inlineScriptHashes } from "../src/headers.ts";
 import { metaOf, pngSize, raiseHand, send, unescape, USD, type RaiseOptions } from "./hands.ts";
@@ -52,6 +52,42 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await chain?.stop();
+});
+
+describe("a Hand the site does not show (VIEW_NOT_SHOWN)", () => {
+  test("its address, its d and its card are the generic ones, with 200, and none of its words is written; a Hand that is not listed is carded as before", async () => {
+    const title = "Words this site does not show";
+    const listed = await raise({ mode: "public", title, content: "Nor these details.", reward: 9n * USD });
+    const other = await raise({ mode: "unlisted", title: "Words this site still shows", reward: 3n * USD });
+    const fn: FunctionConfig = { ...config, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, tokens: tokensOf(viewTokensOf(chain.tokens)), notShown: [notShownKey(chain.chainId, chain.core, listed.handId)] };
+    const listing = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0 });
+    const at = async (path: string) => {
+      const response = await listing(new Request(`${SITE}${path}`));
+      return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()), response };
+    };
+    const numbered = listed.before.split("?")[0]!;
+    expect(numbered).toBe(`/${listed.handId}`);
+    for (const target of [listed.before, numbered]) {
+      const page = await at(target);
+      const text = new TextDecoder().decode(page.bytes);
+      expect(page.status).toBe(200);
+      expect(unescape(metaOf(text, "og:title"))).toBe(GENERIC_TITLE);
+      expect(metaOf(text, "og:description")).toBe("Open to see.");
+      expect(unescape(metaOf(text, "og:image"))).toBe(`${SITE}/og/generic.png`);
+      expect(text).not.toContain("Words this site");
+      expect(text).not.toContain("Nor these details");
+      expect(untagged(text)).toBe(index);
+    }
+    const generic = await at("/og/generic.png");
+    for (const card of [`/og${listed.before.replace("?", ".png?")}`, `/og${numbered}.png`]) {
+      const drawn = await at(card);
+      expect(drawn.status).toBe(200);
+      expect(Buffer.from(drawn.bytes).equals(Buffer.from(generic.bytes))).toBe(true);
+    }
+    // The next Hand, not listed, keeps its title.
+    const shown = new TextDecoder().decode((await at(other.before)).bytes);
+    expect(unescape(metaOf(shown, "og:title"))).toBe(isolate("Words this site still shows"));
+  });
 });
 
 describe("the view function, called with Requests", () => {

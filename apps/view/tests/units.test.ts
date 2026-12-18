@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { createPublicClient, custom, type PublicClient } from "viem";
 
-import { configFromEnv, viewTokensOf, tokensOf } from "../src/config.ts";
+import { configFromEnv, notShownKey, viewTokensOf, tokensOf } from "../src/config.ts";
 import { cspFor, inlineScriptHashes } from "../src/headers.ts";
 import { cardOf, escapeHtml, oneLine, withCard, withSiteCard } from "../src/meta.ts";
 import { codingFor, compressible } from "../src/compress.ts";
@@ -354,6 +354,22 @@ describe("configuration", () => {
     expect(() => tokensOf(`${usdc}:6:${"A".repeat(13)}`)).toThrow("symbol");
     expect(() => tokensOf(`${usdc}:6:<b>`)).toThrow("symbol");
     expect(() => tokensOf(`0x12:6:USDC`)).toThrow("not an address");
+  });
+
+  it("VIEW_NOT_SHOWN names the Hands the site does not show by their paths, kept by chain, Core and number; absent or empty means none; any other spelling stops the server", () => {
+    expect(configFromEnv(env).notShown).toBeUndefined();
+    expect(configFromEnv({ ...env, VIEW_NOT_SHOWN: " " }).notShown).toBeUndefined();
+    const other = "0x00000000000000000000000000000000000000ab";
+    expect(configFromEnv({ ...env, VIEW_NOT_SHOWN: `/12, /8453/12,/${other}/7` }).notShown).toEqual([
+      notShownKey(31337, env.VIEW_CANONICAL, 12n),
+      notShownKey(8453, env.VIEW_CANONICAL, 12n),
+      notShownKey(31337, other, 7n),
+    ]);
+    expect(notShownKey(31337, env.VIEW_CANONICAL, 12n)).toBe("31337:0x62b211df8cee1b1b30e2bc0e265dd22238c78251:12");
+    for (const bad of ["12", "/31337/12", `/${env.VIEW_CORES}/12`, "/012", "/12?d=AAAA", "/h/", "/my/raised/12", "https://ahand.in/12"]) {
+      expect(() => configFromEnv({ ...env, VIEW_NOT_SHOWN: bad })).toThrow("VIEW_NOT_SHOWN");
+    }
+    expect(() => configFromEnv({ ...env, VIEW_NOT_SHOWN: "/12,/12" })).toThrow("VIEW_NOT_SHOWN names one Hand twice");
   });
 
   it("VIEW_PRIVY=1 (the app logs in through Privy) puts Privy's and WalletConnect's sources into the CSP; absent or 0 leaves them out", () => {

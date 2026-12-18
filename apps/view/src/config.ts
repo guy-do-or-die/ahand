@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import { seenIn } from "@ahand/sdk";
 import { getAddress, isAddress, type Address } from "viem";
 import { DOLLAR_KINDS } from "@ahand/card";
 
@@ -36,6 +37,10 @@ export { DOLLAR_KINDS } from "@ahand/card";
  * in a listed dollar token. The view server never reads `symbol()` or `decimals()` from a token: a
  * token anyone can deploy names itself whatever it likes ("USDC") and could revert to send the
  * server to a URL of its choosing (CCIP-Read).
+ *
+ * And VIEW_NOT_SHOWN, the Hands the site does not show (the app configuration's `notShown`),
+ * comma-separated, each by its path as its address writes it (`/12`, `/84532/12`, `/0x…/12`): such a
+ * Hand gets the generic card, by its number, by `d` and by its short link, and its chain is not read.
  *
  * Nothing here is a secret: the view server holds no key.
  */
@@ -90,6 +95,34 @@ export interface ViewConfig {
   names?: string;
   /** The tokens the app lists (VIEW_TOKENS); an amount in any other token is not written. */
   tokens: ListedToken[];
+  /** The Hands the site does not show (VIEW_NOT_SHOWN), each as `notShownKey` writes it: the generic card, and no read of the chain. */
+  notShown?: string[];
+}
+
+/** One Hand, as VIEW_NOT_SHOWN's entries are kept: its chain, its Core in lower case, its number. */
+export function notShownKey(chainId: number, core: string, handId: bigint): string {
+  return `${chainId}:${core.toLowerCase()}:${handId}`;
+}
+
+/**
+ * Reads VIEW_NOT_SHOWN with the SDK's own reader of an address, so each entry has the one spelling
+ * a Hand's address has; throws a plain sentence for the first entry that is wrong.
+ */
+export function notShownOf(value: string | undefined, site: string, chainId: number, canonical: Address | undefined): string[] {
+  const keys = list(value).map((path) => {
+    const wrong = (why: string) => new Error(`VIEW_NOT_SHOWN: ${path} is not a Hand's path as its address writes it (${why})`);
+    if (!/^\/(?:[0-9]+\/)?(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/.test(path)) throw wrong("the chain, the contract and the number, each after a slash");
+    let seen: ReturnType<typeof seenIn>;
+    try {
+      seen = seenIn(`${site}${path}`, { siteChain: chainId, canonicalCore: canonical ?? null });
+    } catch (error) {
+      throw wrong((error as Error).message);
+    }
+    if (seen.shape !== "numbered") throw wrong("it names no Hand");
+    return notShownKey(seen.chainId!, seen.core!, seen.handId!);
+  });
+  if (new Set(keys).size !== keys.length) throw new Error("VIEW_NOT_SHOWN names one Hand twice");
+  return keys;
 }
 
 function list(value: string | undefined): string[] {
@@ -161,6 +194,8 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     }
     if (url.protocol !== "ws:" && url.protocol !== "wss:") throw new Error(`VIEW_RELAYS: ${relay} is not a WebSocket address`);
   }
+  const site = origin(need("VIEW_SITE"), "VIEW_SITE");
+  const notShown = notShownOf(env.VIEW_NOT_SHOWN, site, chainId, canonical);
   return {
     port,
     dist: resolve(need("VIEW_DIST")),
@@ -169,12 +204,13 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     chainId,
     trusted,
     canonical,
-    site: origin(need("VIEW_SITE"), "VIEW_SITE"),
+    site,
     relays,
     tokens: tokensOf(env.VIEW_TOKENS),
     ...(privy === "1" ? { privy: true } : {}),
     ...(keep === "1" ? { keep: true } : {}),
     ...(bundler ? { bundler } : {}),
     ...(names ? { names } : {}),
+    ...(notShown.length > 0 ? { notShown } : {}),
   };
 }
