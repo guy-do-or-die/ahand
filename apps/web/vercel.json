@@ -89,6 +89,19 @@
       ]
     },
     {
+      "source": "/api/handy/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "sandbox; default-src 'none'"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment"
+        }
+      ]
+    },
+    {
       "source": "/ahand.html",
       "headers": [
         {

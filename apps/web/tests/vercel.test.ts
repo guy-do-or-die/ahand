@@ -404,6 +404,18 @@ describe("link previews: a Hand's address and its card reach the view server's V
     ]);
   });
 
+  test("what Handy answers is never a page of the app's site: a sandbox with nothing allowed, and a file to save", () => {
+    for (const path of [...HANDY_CALLS.map(handyPath), "/api/handy/evil.html", "/api/handy/"]) {
+      const headers = serve(path).headers;
+      expect({ path, csp: headers["Content-Security-Policy"], disposition: headers["Content-Disposition"] }).toEqual({ path, csp: "sandbox; default-src 'none'", disposition: "attachment" });
+    }
+    // The app's own pages keep their policy.
+    expect(serve("/raise").headers["Content-Security-Policy"]).toContain("script-src 'self'");
+    const exit = readFileSync(join(dist, "exit.html"), "utf8");
+    const without = vercelJson({ ...config, handy: null }, exit).headers.map((rule) => rule.source);
+    expect(without).not.toContain("/api/handy/(.*)");
+  });
+
   test("nothing else of Handy's server is served from the app's site, where a page of it would run with the app's rights", () => {
     const handy = new URL(config.handy.origin).origin;
     const external = (vercel.rewrites as { source: string; destination: string }[]).filter((rule) => /^https?:\/\//.test(rule.destination));

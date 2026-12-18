@@ -184,6 +184,11 @@ type Header = { key: string; value: string };
 
 const asList = (headers: Record<string, string>): Header[] => Object.entries(headers).map(([key, value]) => ({ key, value }));
 
+/** Every path the site passes on to Handy, and any other under it. */
+export const HANDY_ANSWERS = "/api/handy/(.*)";
+/** The headers on what Handy answers: a later rule than the app's own policy, so these stand. */
+export const HANDY_HEADERS = { "Content-Security-Policy": "sandbox; default-src 'none'", "Content-Disposition": "attachment" } as const;
+
 /** apps/web/vercel.json for a configuration and the exit.html its build made. */
 export function vercelJson(config: PublicConfig, exitHtml: string) {
   if (config.chain.local) throw new Error("the public build's configuration names a local chain");
@@ -222,6 +227,10 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
       { source: "/(.*)", headers: asList(rest) },
       { source: "/((?!(?:exit|ahand)\\.html$).*)", headers: asList({ "Content-Security-Policy": csp! }) },
       { source: "/exit.html", headers: asList({ "Content-Security-Policy": exitCsp(sourcesOf(config), exitHtml) }) },
+      // What Handy's deployment answers comes under this site's origin: whatever it sends, a browser
+      // that opens it gets a sandbox with nothing allowed and a file to save, never a page of the app.
+      // The app reads it with fetch, which neither header touches.
+      ...(config.handy ? [{ source: HANDY_ANSWERS, headers: asList(HANDY_HEADERS) }] : []),
       // The copy people keep states its whole policy in its own meta tag (pack.ts), its one script's
       // sha256 among it. The header adds only what a meta tag cannot say, so this file does not
       // move each time the app's code does.
