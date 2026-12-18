@@ -66,8 +66,9 @@ import type { AppConfig } from "../config/schema";
  *
  * The bundler fills the operation's fee and gas limits, and so the prefund Circle takes. Nothing it
  * filled is signed above a ceiling counted without it (`opCaps`): the fee from the chain's own gas
- * price, the limits from the calls' simulation and the measured overhead, the prefund from the
- * estimate shown before the press. Above one the action goes the ETH way, never with a larger permit.
+ * price, the limits from the calls' simulation (or their own named limits) and the measured
+ * overhead, the prefund from the estimate of that same gas. Above one the action goes the ETH way,
+ * never with a larger permit.
  *
  * The address does not change: Core sees the person's own address as the sender, and every way out
  * that does not use this path (`exit.html`, `ahand.sh`, a crypto app with the same key) still works.
@@ -299,7 +300,11 @@ export const FEE_CAP_TIMES = 4n;
  * Circle's own two limits. The spike's operation of 2026-11-29 asked 2.2 times less than this.
  */
 export const GAS_CAP_TIMES = 3n;
-/** The most the prefund may be, in times the estimate shown before the press, where that is above `PERMIT_CAP`. */
+/**
+ * The most the prefund may be, in times the estimate of the gas the ceilings count (the estimate
+ * shown before the press, with a call's own named limit in place of its simulation where that is
+ * more), where that is above `PERMIT_CAP`.
+ */
 export const PREFUND_CAP_TIMES = 5n;
 
 /** The ceilings a bundler's answer must stay under before anything of it is signed. */
@@ -314,12 +319,14 @@ export interface OpCaps {
 /**
  * The ceilings for calls estimated at `callsGas`: the fee from the chain's own price, the limits
  * from the simulation (or the calls' own named limits, `callGasFloor`) and the measured overheads,
- * the prefund from the estimate the screen shows (`usual`), never under the permit's cap.
+ * the prefund from the estimate of that same gas, the call gas the operation is priced on (the
+ * screen's estimate when no call names a larger limit), never under the permit's cap.
  */
-export function opCaps(calls: readonly Call[], callsGas: bigint, before: Pick<Before, "gasPrice" | "code">, route: Pick<UsdcRoute, "gas">, usual: bigint): OpCaps {
+export function opCaps(calls: readonly Call[], callsGas: bigint, before: Pick<Before, "gasPrice" | "code" | "price">, route: Pick<UsdcRoute, "gas">): OpCaps {
   const floor = callGasFloor(calls);
-  const counted = (callsGas > floor ? callsGas : floor) + OP_OVERHEAD_GAS + (delegatedTo(before.code, route.gas.account) ? 0n : DELEGATION_GAS);
-  const prefund = usual * PREFUND_CAP_TIMES;
+  const callGas = callsGas > floor ? callsGas : floor;
+  const counted = callGas + OP_OVERHEAD_GAS + (delegatedTo(before.code, route.gas.account) ? 0n : DELEGATION_GAS);
+  const prefund = gasInUsdc(callGas, before, route) * PREFUND_CAP_TIMES;
   return {
     maxFeePerGas: before.gasPrice * FEE_CAP_TIMES,
     gas: counted * GAS_CAP_TIMES + CIRCLE_VERIFICATION_GAS + CIRCLE_POST_OP_GAS,
@@ -426,7 +433,7 @@ export async function prepareUserOp(
   };
   // The bundler's answer alone sets the fee, the limits and so the prefund: each stays under a
   // ceiling counted from the chain and the estimate, or nothing more is signed and the ETH way is taken.
-  const caps = opCaps(calls, callsGas, before, route, usual);
+  const caps = opCaps(calls, callsGas, before, route);
   const priced = (op: PreparedOp): { ok: true; prefund: bigint } | { ok: false; failure: OpFailure } => {
     const prefund = circlePrefund(op, before.price);
     const over = overCap(op, prefund, caps);
