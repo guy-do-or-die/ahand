@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { forHand, handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { ActButton, ErrorBand, QuietButton, useLens } from "../../ui";
+import { ActButton, ErrorBand, QuietButton, SwipeButton, useLens } from "../../ui";
 import { canRetry, NOT_SHOWN, type Failure } from "./held";
 
 /** The label over an error: the app's own words in the reader's language, Core's names as written. */
@@ -21,14 +21,16 @@ function codeText(failure: Failure): string {
  *
  * One component for every screen that opens a Hand: the Hand view, and /shake, /give and /print
  * for a Hand the site does not show, which say it in the same words. For such a Hand the lens adds
- * its number and that it stays on the network, and on the device it was raised on, "My hands"
- * leads to its own page there, where all that moves its money still is.
+ * its number and that it stays on the network, and the refusal still leads to its money: an answer
+ * (a give link) goes on to /thank with "Open the answer", as on the Hand view, and its page under
+ * /my/raised, where the reward is sent back and the raiser keeps it, is offered to anyone, as
+ * "My hands" on the device it was raised on and by its number elsewhere. Neither page draws its words.
  */
 export function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () => void }) {
   const lens = useLens();
   const again = onRetry !== undefined && canRetry(failure);
   const hand = failure.id === NOT_SHOWN ? failure.hand : undefined;
-  const mine = useRaisedHere(hand);
+  const page = usePageOf(hand);
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-5" data-testid={TID.hand.error} data-value={failure.id} data-code={failure.code}>
       <h1 className="sr-only">{t("hand.title")}</h1>
@@ -40,9 +42,14 @@ export function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () =
           {t("hand.retry")}
         </ActButton>
       ) : null}
-      {mine ? (
-        <QuietButton data-testid={TID.hand.notShownMine} onClick={() => navigate(mine)} className="self-start">
-          {t("common.word.myHands")}
+      {hand && failure.answer ? (
+        <SwipeButton gesture="thank" variant="amber" data-testid={TID.hand.toThank} onClick={() => navigate("/thank")} className="w-full">
+          {t("hand.give.toThank")}
+        </SwipeButton>
+      ) : null}
+      {hand && page ? (
+        <QuietButton data-testid={TID.hand.notShownMine} data-value={page.mine ? "mine" : "page"} onClick={() => navigate(page.to)} className="self-start">
+          {page.mine ? t("common.word.myHands") : t("my.added", { id: hand.handId.toString() })}
         </QuietButton>
       ) : null}
       <QuietButton onClick={() => navigate("/")} className="self-start">
@@ -53,25 +60,33 @@ export function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () =
 }
 
 /**
- * Where the raiser's own page of a Hand is, when it was raised on this device: its page under
- * /my/raised, or the list itself for a Hand on another contract, which has no page of its own
- * there. Undefined for anyone else, and while the device is being asked.
+ * Where a Hand's page under /my/raised is, and whether this device raised it. A Hand on the main
+ * contract has its page there for anyone, with or without a record on this device: the reward is
+ * sent back from it, by anyone once the time is up. A Hand on another contract has none, so only
+ * the device it was raised on is led to the list itself. Undefined while the device is being asked.
  */
-function useRaisedHere(hand: Failure["hand"]): string | undefined {
+function usePageOf(hand: Failure["hand"]): { to: string; mine: boolean } | undefined {
   const key = hand ? handKey(hand.chainId, hand.core, hand.handId) : undefined;
-  const [found, setFound] = useState<{ key: string; to?: string }>();
+  const [found, setFound] = useState<{ key: string; page?: { to: string; mine: boolean } }>();
   useEffect(() => {
     if (!hand || !key) return;
     let live = true;
     const main = config.cores.canonical !== null && hand.core.toLowerCase() === config.cores.canonical.toLowerCase();
-    const to = main ? `/my/raised${handPath({ chainId: hand.chainId, handId: hand.handId })}` : "/my/raised";
+    const own = `/my/raised${handPath({ chainId: hand.chainId, handId: hand.handId })}`;
+    const pageFor = (mine: boolean) => (main ? { to: own, mine } : mine ? { to: "/my/raised", mine } : undefined);
     forHand("hands", key).then(
-      (records) => live && setFound({ key, ...(records.length > 0 ? { to } : {}) }),
-      () => live && setFound({ key }),
+      (records) => {
+        const page = pageFor(records.length > 0);
+        if (live) setFound({ key, ...(page ? { page } : {}) });
+      },
+      () => {
+        const page = pageFor(false);
+        if (live) setFound({ key, ...(page ? { page } : {}) });
+      },
     );
     return () => {
       live = false;
     };
   }, [key]); // `key` carries the Hand
-  return found && found.key === key ? found.to : undefined;
+  return found && found.key === key ? found.page : undefined;
 }

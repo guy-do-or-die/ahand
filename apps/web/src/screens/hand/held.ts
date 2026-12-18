@@ -135,10 +135,12 @@ export interface Failure {
    */
   network?: true;
   /**
-   * The Hand this site does not show (`notShownFailure`): the lens names it, and on the device it
-   * was raised on the refusal leads to the raiser's own page of it.
+   * The Hand this site does not show (`notShownFailure`): the lens names it, and the refusal leads
+   * to its page under /my/raised, where what moves its money is, its words left out.
    */
   hand?: { chainId: number; core: Address; handId: bigint };
+  /** The refused link is an answer (a give link): the refusal leads on to /thank, which thanks with it. */
+  answer?: true;
 }
 
 /** The sentence of a Hand the site does not show (not-shown.ts); `{site}` is the site's host. */
@@ -147,10 +149,10 @@ export const NOT_SHOWN = "hand.notShown";
 /**
  * The refusal of a Hand the configuration lists as not shown: one line that this site does not
  * show it, nothing to try again, and nothing of the Hand read. The Hand is known from its path or
- * its link's first bytes alone.
+ * its link's first bytes alone, and so is whether the link is an answer (`kind` "give").
  */
-export function notShownFailure(hand: { chainId: number; core: Address; handId: bigint }, site: string): Failure {
-  return { id: NOT_SHOWN, values: { site }, code: "NOT SHOWN", label: { id: "hand.code.notShown" }, hand };
+export function notShownFailure(hand: { chainId: number; core: Address; handId: bigint }, site: string, kind?: LinkHead["kind"]): Failure {
+  return { id: NOT_SHOWN, values: { site }, code: "NOT SHOWN", label: { id: "hand.code.notShown" }, hand, ...(kind === "give" ? { answer: true as const } : {}) };
 }
 
 /** The label of a failure that the network caused: the reader can try again. */

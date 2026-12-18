@@ -468,6 +468,13 @@ describe("a Hand the site does not show", () => {
     expect(failure.network).toBeUndefined();
   });
 
+  test("an answer's refusal says it is one, so it leads on to /thank; any other link's does not", () => {
+    const hand = { chainId: 31337, core: CORE, handId: 12n };
+    expect(notShownFailure(hand, "ahand.in", "give").answer).toBe(true);
+    for (const kind of ["live", "addressed", undefined] as const) expect(notShownFailure(hand, "ahand.in", kind).answer).toBeUndefined();
+    expect(canRetry(notShownFailure(hand, "ahand.in", "give"))).toBe(false);
+  });
+
   test("its words: one line that the site does not show it, in both languages, with the verb of not showing and never the Hidden kind's word", () => {
     expect(en[NOT_SHOWN]).toBe("{site} doesn't show this hand.");
     expect(ru[NOT_SHOWN]).toBe("{site} не показывает эту руку.");
