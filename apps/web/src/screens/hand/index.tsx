@@ -14,14 +14,16 @@ import type { ScreenProps } from "../../routes";
 import { addressOf, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
-import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, ActButton, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
+import { notShown, SITE_NAME } from "../../not-shown";
+import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
-import { arrivalOf, canRetry, failureOf, shakerStatements, type Failure, type Held } from "./held";
+import { arrivalOf, failureOf, notShownFailure, shakerStatements, type Failure, type Held } from "./held";
 import { OtherNetwork } from "../../shell/OtherNetwork";
 import { showPerson } from "../../shell/person";
 import { handPath } from "../../chain/paths";
 import { Refund } from "./Refund";
+import { Refused } from "./Refused";
 import { Unreachable } from "./Unreachable";
 import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, useRouteHands, type GiveCheck } from "./useHeld";
 
@@ -88,36 +90,6 @@ function Checking() {
   );
 }
 
-/** The label over an error: the app's own words in the reader's language, Core's names as written. */
-function codeText(failure: Failure): string {
-  return failure.label ? t(failure.label.id, failure.label.values) : failure.code;
-}
-
-/**
- * A link or an address that does not open: the plain reason, and nothing opened behind it. When
- * trying again could change the answer (the network's failures), "Try again" opens it once more;
- * the link is still in this tab's memory. The error's own class name is lens-only.
- */
-function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () => void }) {
-  const lens = useLens();
-  const again = onRetry !== undefined && canRetry(failure);
-  return (
-    <div className="mx-auto flex w-full max-w-[620px] flex-col gap-5" data-testid={TID.hand.error} data-value={failure.id} data-code={failure.code}>
-      <h1 className="sr-only">{t("hand.title")}</h1>
-      <ErrorBand what={t(failure.id, failure.values)} code={codeText(failure)} />
-      {lens && failure.detail ? <p className="ah-meta ah-meta--exact m-0">{failure.detail}</p> : null}
-      {again ? (
-        <ActButton data-testid={TID.hand.retry} onClick={onRetry}>
-          {t("hand.retry")}
-        </ActButton>
-      ) : null}
-      <QuietButton onClick={() => navigate("/")} className="self-start">
-        {t("hand.toStart")}
-      </QuietButton>
-    </div>
-  );
-}
-
 function LinkView({ held }: { held: Held }) {
   const opening = useOpening(held);
   const [again, reread] = useReread();
@@ -150,6 +122,8 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
     (async (): Promise<PublicRead> => {
       const named = core ?? config.cores.canonical ?? undefined;
       if (!named) return { status: "failed", failure: { id: "link.no-canonical-core", code: "NO MAIN CONTRACT", label: { id: "hand.code.noCanonical" } } };
+      // A Hand the site does not show: refused by its number, before its words or its terms are read.
+      if (notShown({ chainId, core: named, handId })) return { status: "failed", failure: notShownFailure({ chainId, core: named, handId }, SITE_NAME) };
       if (!/(^\?|&)d=/.test(search)) return { status: "ok", hand: await getHand({ chainId, core: named, handId }), description: { status: "none" } };
       const { hand, publicPart } = await viewOf(`${originHere()}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
       if (!hand) return { status: "failed", failure: { id: "link.malformed", code: "LINK · MALFORMED", label: { id: "hand.code.link.malformed" } } };

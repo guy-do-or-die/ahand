@@ -23,7 +23,7 @@ import { ContractFunctionExecutionError, ContractFunctionRevertedError, HttpRequ
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import en from "./en";
-import { LINK_CODES, NETWORK, RETRY_MS, arrivalOf, canRetry, failureOf, shakerStatements, marginMax, makeShake, openHeld, pathOf, readBackOf, retryWhileVisible, routeHands, shareOf, ShakeNotConfirmed } from "./held";
+import { LINK_CODES, NETWORK, NOT_SHOWN, RETRY_MS, arrivalOf, canRetry, failureOf, notShownFailure, shakerStatements, marginMax, makeShake, openHeld, pathOf, readBackOf, retryWhileVisible, routeHands, shareOf, ShakeNotConfirmed } from "./held";
 import { chainName } from "../../i18n/common/chain";
 import ru from "./ru";
 
@@ -456,5 +456,36 @@ describe("the share and the pass", () => {
     expect(shakerStatements(opened)).toEqual([]);
     expect(routeHands(opened)).toEqual([{ role: "raiser", address: RAISER }]);
     expect(zeroAddress).toBe("0x0000000000000000000000000000000000000000");
+  });
+});
+
+describe("a Hand the site does not show", () => {
+  test("the refusal names the site and the Hand, is never tried again, and is no network failure", () => {
+    const hand = { chainId: 31337, core: CORE, handId: 12n };
+    const failure = notShownFailure(hand, "ahand.in");
+    expect(failure).toEqual({ id: NOT_SHOWN, values: { site: "ahand.in" }, code: "NOT SHOWN", label: { id: "hand.code.notShown" }, hand });
+    expect(canRetry(failure)).toBe(false);
+    expect(failure.network).toBeUndefined();
+  });
+
+  test("its words: one line that the site does not show it, in both languages, with the verb of not showing and never the Hidden kind's word", () => {
+    expect(en[NOT_SHOWN]).toBe("{site} doesn't show this hand.");
+    expect(ru[NOT_SHOWN]).toBe("{site} не показывает эту руку.");
+    expect(en["hand.code.notShown"]).toBe("NOT SHOWN");
+    expect(ru["hand.code.notShown"]).toBe("НЕ ПОКАЗЫВАЕТСЯ");
+    expect(en["hand.notShown.lens"]).toBe("Hand {n} stays on the network.");
+    expect(ru["hand.notShown.lens"]).toBe("Рука {n} остаётся в сети.");
+    for (const key of [NOT_SHOWN, "hand.code.notShown", "hand.notShown.lens"] as const) {
+      expect(en[key]).not.toMatch(/hidden|hide/i);
+      expect(ru[key]).not.toMatch(/скры/i);
+    }
+  });
+
+  test("the number is known from the link's first bytes, before it is opened: a link of the Hand names it in every shape", async () => {
+    for (const shape of ["public", "unlisted", "hidden"] as const) {
+      const { link, hand } = await made(shape, 12n);
+      const head = peekLink(fromText(toText(link)), OPTIONS);
+      expect({ chainId: head.chainId, core: head.core, handId: head.handId }).toEqual({ chainId: 31337, core: CORE, handId: hand.handId });
+    }
   });
 });

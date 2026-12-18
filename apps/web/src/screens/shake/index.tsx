@@ -17,7 +17,8 @@ import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
 import { shortOrLong, useShort } from "../../short-view";
 import { useKept } from "../../tab-kept";
-import { failureOf, marginMax, makeShake, shareOf, ShakeNotConfirmed, KEEP_STEP, type Failure, type Held, type Made } from "../hand/held";
+import { failureOf, marginMax, makeShake, shareOf, ShakeNotConfirmed, KEEP_STEP, NOT_SHOWN, type Failure, type Held, type Made } from "../hand/held";
+import { Refused } from "../hand/Refused";
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, useRouteHands } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
@@ -79,7 +80,8 @@ export default function ShakeScreen() {
   if (opening.status === "failed") {
     return (
       <Frame>
-        <Failed failure={opening.failure} />
+        {/* A Hand the site does not show is refused here in the Hand view's own words. */}
+        {opening.failure.id === NOT_SHOWN ? <Refused failure={opening.failure} /> : <Failed failure={opening.failure} />}
       </Frame>
     );
   }

@@ -356,6 +356,7 @@ export const TID = {
     networkTime: "hand-network-time",
     unreachable: "hand-unreachable", // data-held, data-code
     retry: "hand-retry",
+    notShownMine: "hand-not-shown-mine", // on a Hand the site does not show, raised on this device: "My hands"
     actionBar: "hand-action-bar",
     proofLink: "hand-proof-link",
     checkLink: "hand-check-link",

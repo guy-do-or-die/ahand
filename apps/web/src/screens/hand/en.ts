@@ -91,6 +91,9 @@ const en = {
   "hand.code.link.unmatched-data": "LINK · UNMATCHED-DATA",
   "hand.code.link.short-lost": "LINK · NOT FOUND",
   "hand.short.lost": "This link wasn't found on the relays we asked. Ask whoever sent it for the long link.",
+  "hand.code.notShown": "NOT SHOWN",
+  "hand.notShown": "{site} doesn't show this hand.",
+  "hand.notShown.lens": "Hand {n} stays on the network.",
 };
 
 export default en;

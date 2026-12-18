@@ -7,8 +7,9 @@ import { routeHandsOf, type RouteHand } from "../../ui/route-hands";
 
 /**
  * The logic of the Hand view and the Shake, kept free of React, of the configuration and of the
- * network, so it is tested offline (held.test.ts). Both screens of this package import it; no
- * other screen does.
+ * network, so it is tested offline (held.test.ts). Both screens of this package import it; /give
+ * and /print take only the refusal of a Hand the site does not show (`notShownFailure`), which they
+ * draw with the Hand view's own `Refused`.
  *
  * Nothing here writes a link anywhere: the caller holds what these functions return in memory.
  */
@@ -133,6 +134,23 @@ export interface Failure {
    * keeps the link, says so, and tries again (never set for anything the link itself got wrong).
    */
   network?: true;
+  /**
+   * The Hand this site does not show (`notShownFailure`): the lens names it, and on the device it
+   * was raised on the refusal leads to the raiser's own page of it.
+   */
+  hand?: { chainId: number; core: Address; handId: bigint };
+}
+
+/** The sentence of a Hand the site does not show (not-shown.ts); `{site}` is the site's host. */
+export const NOT_SHOWN = "hand.notShown";
+
+/**
+ * The refusal of a Hand the configuration lists as not shown: one line that this site does not
+ * show it, nothing to try again, and nothing of the Hand read. The Hand is known from its path or
+ * its link's first bytes alone.
+ */
+export function notShownFailure(hand: { chainId: number; core: Address; handId: bigint }, site: string): Failure {
+  return { id: NOT_SHOWN, values: { site }, code: "NOT SHOWN", label: { id: "hand.code.notShown" }, hand };
 }
 
 /** The label of a failure that the network caused: the reader can try again. */

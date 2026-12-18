@@ -22,13 +22,14 @@ import { CLIENTS, clientOf, trusts, useBlockRead, watcherOf } from "../../chain"
 import { config } from "../../config";
 import { LINK_OPTIONS } from "../../chain/paths";
 import { useNames } from "../../names";
+import { notShown, SITE_NAME } from "../../not-shown";
 import { navigate } from "../../router";
 import { openShort, shortHeld } from "../../short";
 import { openedLink, remember } from "../../store/memory";
 import { handDescriptionOf, type HandDescription } from "../../ui";
 import { routeHandsOf, withPeople, type RouteHand } from "../../ui/route-hands";
 import { seenAs } from "../shake/seen";
-import { failureOf, openHeld, type Failure, type Held } from "./held";
+import { failureOf, notShownFailure, openHeld, type Failure, type Held } from "./held";
 
 /**
  * The build's side of opening a link, shared by the Hand view and the Shake (both of this
@@ -90,9 +91,15 @@ export function useOpening(held: Held | undefined): Opening | undefined {
       busy.current = false;
       setState({ key, opening });
     };
-    const open = async (): Promise<OpenedAddress | undefined> => {
+    const open = async (): Promise<OpenedAddress | { refused: Failure } | undefined> => {
       const short = shortHeld(held.before, held.fragment);
-      if (!short) return openHeld(held, getHand, LINK_OPTIONS, trusts);
+      if (!short) {
+        // A Hand the site does not show is refused by the number its link names, before the link
+        // is opened and before the network is asked: its words are never read here.
+        const head = peekHeld(held.fragment);
+        if (head && notShown(head)) return { refused: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) };
+        return openHeld(held, getHand, LINK_OPTIONS, trusts);
+      }
       // A short link: fetch the long address it points at and hold that instead. The screen then
       // opens the long one as always (this effect runs again with it), at the long address's own path.
       const long = await openShort(short, held.before, config.site, config.relays);
@@ -104,7 +111,8 @@ export function useOpening(held: Held | undefined): Opening | undefined {
     };
     open().then(
       (opened) => {
-        if (opened) settle({ status: "open", opened });
+        if (opened && "refused" in opened) settle({ status: "failed", failure: opened.refused });
+        else if (opened) settle({ status: "open", opened });
       },
       (error: unknown) => {
         const failure = failureOf(error, { site: config.chain });
