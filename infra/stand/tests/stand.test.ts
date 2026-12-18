@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { parseConfig } from "../../../apps/web/src/config/load.ts";
 import { hashDir } from "../../../tools/manifest.ts";
 import { pathsOf, portsOf, REPO_ROOT } from "../ports.ts";
-import { AHEAD_SECONDS, anvilArgs, assertLocalChain, configOf, parseArgs, processIdentity, slotInUse, standOf, type StandRecord } from "../stand.ts";
+import { AHEAD_SECONDS, anvilArgs, assertLocalChain, configOf, parseArgs, processIdentity, slotInUse, STAND_NOT_SHOWN, standOf, type StandRecord } from "../stand.ts";
 import { appCsp } from "../../../apps/web/csp.ts";
 import { contentSecurityPolicy, inlineScriptHashes, resolvePath, securityHeaders, startStatic } from "../static.ts";
 
@@ -114,6 +114,10 @@ describe("configuration and stand.json", () => {
     const kept = configOf(DEPLOYMENT, ports, "http://127.0.0.1:18390", { keep: true });
     expect(kept.keep).toBe(true);
     expect(parseConfig(kept).keep).toBe(true);
+  });
+  test("a stand's site does not show one Hand, a number no stand reaches", () => {
+    expect(config.notShown).toEqual([STAND_NOT_SHOWN]);
+    expect(parseConfig(config).notShown).toEqual(["/1000000"]);
   });
   test("a stand counts nothing unless asked to (--count)", () => {
     expect(config.count).toBeUndefined();

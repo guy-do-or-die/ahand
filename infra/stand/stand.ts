@@ -200,6 +200,13 @@ export const STAND_FUND = { address: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f
 /** A fund whose money somebody else receives and passes on, named in the configuration and not listed: a test lists it (the chain's tenth account). */
 export const STAND_FUND_VIA = { address: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720", name: "Test Relief", via: "Test Desk" } as const;
 
+/**
+ * The one Hand a stand's site does not show (the configuration's `notShown`): a number no stand
+ * reaches, so the refusal can be seen on the stand (tests/e2e/smoke/not-shown.spec.ts) while every
+ * Hand a test raises is shown.
+ */
+export const STAND_NOT_SHOWN = "/1000000";
+
 /** The app's configuration for a slot, from its deployment file. */
 export function configOf(
   deployment: DeploymentIn,
@@ -234,6 +241,7 @@ export function configOf(
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address }, funds: [{ ...STAND_FUND }, { ...STAND_FUND_VIA }] } : {}),
     ...(options.keep ? { keep: true } : {}),
     ...(options.count ? { count: true } : {}),
+    notShown: [STAND_NOT_SHOWN],
   };
 }
 
@@ -705,6 +713,8 @@ async function startView(slot: number): Promise<{ ok: true } | { ok: false; why:
       VIEW_TOKENS: viewTokensOf(config?.tokens ?? stand.tokens),
       ...(config?.names?.resolver ? { VIEW_NAMES: config.names.resolver } : {}),
       ...(config?.keep === true ? { VIEW_KEEP: "1" } : {}),
+      // The Hands the site does not show: the view server draws them the generic card, as the app refuses them.
+      ...(config?.notShown?.length ? { VIEW_NOT_SHOWN: config.notShown.join(",") } : {}),
     },
   });
   try {
