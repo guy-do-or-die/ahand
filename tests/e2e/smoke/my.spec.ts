@@ -29,6 +29,7 @@ import { privateKeyToAccount } from "viem/accounts";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { deviceAll, deviceDelete, devicePut, handKey } from "../lib/feat-my/store";
+import { lensOn } from "../lib/lens";
 import { jump, rpc } from "../lib/rpc";
 import { readStand, runProgram, seed, standSlot } from "../lib/stand";
 
@@ -168,11 +169,24 @@ test("raised on this device, reloaded, unlocked: Show the link again writes an a
   await expect(page.getByTestId("my-care-band")).toHaveText(/2 days left|3 days left/);
   await expect(page.getByRole("link", { name: /All my hands/ })).toHaveCount(0);
 
+  // The way back without relays or the site is the lens's: the Hand's number, and its long link once
+  // shown, with one line to keep them. The calm view says none of it.
+  const keep = page.getByTestId("my-keep");
+  await expect(keep).toHaveCount(0);
+  await lensOn(page);
+  await expect(keep).toContainText(`handId ${mine.handId} · chain ${stand.chainId}`);
+  await expect(keep.getByTestId("my-keep-long")).toHaveCount(0);
+  await expect(keep).toContainText("Keep this number. With it you can come back to this hand without us.");
+
   await page.getByTestId("my-show-link").click();
   const row = page.getByTestId("my-link-row");
   await expect(row).toHaveAttribute("data-words", "attached");
   liveAddress = (await row.getAttribute("data-value"))!;
   expect(liveAddress.startsWith(`${stand.site}/${mine.handId}?d=`)).toBe(true);
+
+  // Once shown, the long link stands beside the number, with one line to keep both.
+  await expect(keep.getByTestId("my-keep-long")).toHaveAttribute("data-value", liveAddress);
+  await expect(keep).toContainText("Keep this number and this long link. With them you can come back to this hand without us.");
 
   const opened = craft<{ ok: boolean; handId: string; state: string; description: { status: string; title?: string; content?: string } }>("open", liveAddress);
   expect(opened.ok).toBe(true);

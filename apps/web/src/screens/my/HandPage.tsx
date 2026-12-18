@@ -70,6 +70,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const opening = useOpensItself(account);
   const sight = useInboxSight(record, account, secrets, settled, opening);
   const lens = useLens();
+  // The long link once "Show the link again" has made it: the lens's evidence keeps it beside the number.
+  const [long, setLong] = useState<string>();
 
   const view = read.data?.coreHand;
   const state = read.data?.state;
@@ -209,7 +211,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
       <Rows label={t("my.hand.more")}>
-        {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} /> : null}
+        {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} onShown={setLong} /> : null}
         <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
         {view ? <AskerDownRow hand={{ chainId, handId }} state={state} token={view.token} reward={view.reward} expiry={view.expiry} closedAt={view.closedAt} /> : null}
         <Row
@@ -228,6 +230,19 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
       {lens && record ? (
         <Section rule label={t("my.lens.title")}>
+          {/* The way back that needs neither relays nor this site: the Hand's number (exit.html, ahand.sh and an explorer take it)
+              and, once shown, its long link, which the raiser holds already. A short link alone names neither without relays. */}
+          <div className="flex flex-col gap-1" data-testid={TID.my.keep}>
+            <p className="ah-meta ah-meta--exact m-0">
+              {t("my.lens.handId", { id: handId.toString(), chain: String(chainId) })} · core <Addr address={core} inline />
+            </p>
+            {long ? (
+              <p className="ah-meta ah-meta--exact m-0 break-all" data-testid={TID.my.keepLong} data-value={long}>
+                {long}
+              </p>
+            ) : null}
+            <p className="ah-label ah-label--dim m-0">{t(long ? "my.lens.keep" : "my.lens.keepNumber")}</p>
+          </div>
           {view ? <p className="ah-meta ah-meta--exact m-0">{t("my.lens.rootKey", { key: view.rootKey })}</p> : null}
           {secrets?.inbox ? <p className="ah-meta ah-meta--exact m-0 break-all">{t("my.lens.inbox", { key: secrets.inbox.pub })}</p> : null}
           {hasBook(record) ? (
@@ -268,6 +283,7 @@ function ShowLink({
   chainId,
   core,
   handId,
+  onShown,
 }: {
   record: HandRecord;
   secrets: HandSecrets | undefined;
@@ -275,6 +291,8 @@ function ShowLink({
   chainId: number;
   core: Address;
   handId: bigint;
+  /** The long link, once it is made and checked here. */
+  onShown?: (address: string) => void;
 }) {
   const [shown, setShown] = useState<Shown>({ status: "idle" });
   const show = async () => {
@@ -303,6 +321,7 @@ function ShowLink({
       const status = readDescription(opened).status;
       // What a code carries, written the way the raise wrote it (raise/link.ts); a link is shown without one if that fails.
       const code = await codeOf(opened, { domain, hand, seed: secrets.seed, site: SITE, options: OPTIONS }).catch(() => undefined);
+      onShown?.(rebuilt.address);
       setShown({ status: "ok", address: rebuilt.address, ...(code ? { qr: code.qr } : {}), words: status === "attached" ? "attached" : rebuilt.words === "attached" ? "mismatch" : rebuilt.words });
     } catch {
       setShown({ status: "no", id: "common.time.offline" });

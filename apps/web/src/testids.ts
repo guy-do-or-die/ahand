@@ -168,6 +168,8 @@ export const TID = {
     showLink: "my-show-link",
     lockedCopy: "my-locked-copy", // the link comes from the raise's locked copy on this device
     linkRow: "my-link-row",
+    keep: "my-keep", // under the lens: the Hand's number and, once shown, its long link, to come back without the site
+    keepLong: "my-keep-long", // data-value: the long link
     answers: "my-answers",
     answer: "my-answer",
     answerRefused: "my-answer-refused",
