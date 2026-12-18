@@ -69,10 +69,10 @@ interface ISwapRouter02 {
 ///         listed donee or out of its own counted sum. Nothing is paid to the downed account, and
 ///         nothing is counted for anybody. A giver the raiser replied to and did not thank downs
 ///         the raiser, only with a reply signed by the Hand's reply key, at 1 % of the reward the
-///         reply names; all such Downs on a Hand take at most 1 % of its reward. The one who
-///         asked downs the thanked giver at 1 % of the Hand's whole reward, whatever claim the
-///         route left the giver. An account's 👎 are the whole part of the square root of the
-///         whole tokens downed on it.
+///         reply names or, as the giver chooses, of the Hand's whole reward; all such Downs on a
+///         Hand take at most 1 % of its reward. The one who asked downs the thanked giver at
+///         1 % of the Hand's whole reward, whatever claim the route left the giver. An account's
+///         👎 are the whole part of the square root of the whole tokens downed on it.
 /// @dev    Signals only reads Core; Core never calls Signals and does not know of it. Core keeps
 ///         the thanked Give's hash in `thanks`; the Give's five fields show who gave (Core checked
 ///         its route and signatures at the thank). The raiser is read from `hands`. The Give and
@@ -340,8 +340,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice `from` downed `to` on Hand `handId`, `to` being its `role` there: its raiser or the
     ///         signer of its thanked Give. `amount` is what the Down took, in the smallest units of
     ///         the measure, and `weight` what it added to `downed` of `to`, in millionths of one
-    ///         whole token. `base` is what the price is 1 % of: the reward the reply names on a
-    ///         raiser, or the Hand's whole reward on its giver. `byCounted` says that `from` paid
+    ///         whole token. `base` is what the price is 1 % of: on a raiser the reward the reply
+    ///         names or, as the one who downs chose, the Hand's whole reward; on its giver the
+    ///         Hand's whole reward. `byCounted` says that `from` paid
     ///         out of its counted sum; otherwise it paid `amount` to the donee under `doneeId`,
     ///         which is 0 when it paid out of counted. `textHash` is what the Down commits to, and
     ///         Signals never interprets it; it is not called `dataHash`, the name Signals keeps for
@@ -475,8 +476,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The signature is not the Hand's reply key's, of a reply to this giver on this
     ///         Hand that names the reply's reward and the Hand's data hash.
     error NotReplied();
-    /// @notice The reply names a reward the Hand never held: zero, or more than its reward in
-    ///         Core, which only grows.
+    /// @notice The reply names a reward the Hand never held: more than its reward in Core,
+    ///         which only grows.
     error ImpossibleReward();
     /// @notice The Downs on the Hand's raiser took all its room already, 1 % of its
     ///         reward in Core, or that 1 % rounds down to nothing.
@@ -745,10 +746,17 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         that data only, never from data it names); the Hand's reward as the reply names
     ///         it; and that key's signature of `Reply(handId, giver, reward, dataHash)` under
     ///         Signals' domain, `dataHash` being Core's; the signature is checked by `ecrecover`
-    ///         alone, no account's code is asked. The reward is not zero and not above the Hand's
-    ///         reward in Core, which only grows. The caller is not the raiser and did not sign the
-    ///         thanked Give. A reply that fails any of this, an empty one too, is refused.
-    ///         Price: 1 % of the reply's reward, rounded down. Each giver downs once; all of
+    ///         alone, no account's code is asked. The reward is not above the Hand's reward in
+    ///         Core, which only grows; it may be zero, as a Hand's reward may. The caller is not
+    ///         the raiser and did not sign the thanked Give. A reply that fails any of this, an
+    ///         empty one too, is refused.
+    ///         Price: 1 % of one of the two rewards the Hand held, as the caller chooses, rounded
+    ///         down: the reply's reward, or with `byWhole` the Hand's whole reward in Core, which
+    ///         is the reply's or more, so a reward funded after the reply takes no weight from
+    ///         the giver it was signed for, and one funded to raise the price raises it for
+    ///         nobody who does not choose it. A reply that names a reward whose 1 % is nothing,
+    ///         zero too, takes no Down by its own reward (`ZeroDown`) and one by the whole reward
+    ///         when that leaves one. Each giver downs once; all of
     ///         them together take at most 1 % of the Hand's reward in Core, rounded down: its
     ///         room. The Down takes its price or what is left of the room, whichever is less,
     ///         and is refused when nothing is left; in a measure of more than six decimals it is
@@ -766,6 +774,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     function downRaiser(
         uint256 handId,
         Reply calldata reply,
+        bool byWhole,
         bool byCounted,
         uint256 doneeId,
         bytes32 textHash
@@ -777,14 +786,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         if (refusal != 0) _refuse(refusal);
 
         raiserDownedBy[handId][msg.sender] = true;
-        // A Hand's reward is fixed from its end on, so the room never falls below what was taken.
-        Downs storage taken = downs[handId];
-        uint256 room = hand.reward / PERCENT - taken.againstRaiser;
-        if (room == 0) revert NoRoom();
-        (uint256 amount, uint256 weight) = _measured(Math.min(reply.reward / PERCENT, room));
-        taken.againstRaiser = SafeCast.toUint128(taken.againstRaiser + amount);
+        uint256 base = byWhole ? hand.reward : reply.reward;
+        (uint256 amount, uint256 weight) = _takeRoom(handId, hand.reward, base);
 
-        _down(handId, hand.raiser, Role.Raiser, amount, weight, reply.reward, byCounted, doneeId, textHash);
+        _down(handId, hand.raiser, Role.Raiser, amount, weight, base, byCounted, doneeId, textHash);
     }
 
     /// @notice The one who asked through Hand `handId`, the account recorded so or, while nobody
@@ -836,13 +841,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         makes of the reply and of the giver: `names` and `values` are the Hand's whole data
     ///         and name its reply key under `reply.a1`; `sig` is that key's
     ///         signature of `Reply(handId, giver, reward, dataHash)` under Signals' domain;
-    ///         `reward` is not zero and not above the Hand's reward in Core now; `giver` is not
+    ///         `reward` is not above the Hand's reward in Core now; `giver` is not
     ///         the zero address, not the raiser and not the signer of the Give the raiser thanked,
     ///         and has not downed this Hand's raiser yet. Returns zero if all of it
     ///         holds, else the selector of the error `downRaiser` would give for the first that
-    ///         fails. Whether the Hand has ended, its window, its token and what room is left
-    ///         against its raiser are not looked at: a giver's application can ask while the Hand
-    ///         is open, before it tells what it knows. Anyone may ask; nothing changes.
+    ///         fails. Whether the Hand has ended, its window, its token, what room is left
+    ///         against its raiser and what the Down would take by either reward are not looked
+    ///         at: a giver's application can ask while the Hand is open, before it tells what it
+    ///         knows. Anyone may ask; nothing changes.
     function checkReply(
         uint256 handId,
         address giver,
@@ -1093,7 +1099,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///      when it passes, checked in this order: `names` and `values` are the Hand's whole data
     ///      by `_isData`; the data names a reply key under `reply.a1`, an
     ///      address; `sig` is that key's signature of `Reply(handId, giver, reward, dataHash)`;
-    ///      `reward` is not zero and not above the Hand's reward; `giver` is not the zero
+    ///      `reward` is not above the Hand's reward; `giver` is not the zero
     ///      address, not the raiser and not the signer of the Give the raiser thanked, and has not
     ///      downed this Hand's raiser yet.
     function _replyRefusal(
@@ -1109,7 +1115,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         (bool found, uint256 key) = _find(names, values, REPLY_KEY);
         if (!found || key >> 160 != 0) return NoReplyKey.selector;
         if (!_replied(handId, giver, reward, hand.dataHash, address(uint160(key)), sig)) return NotReplied.selector;
-        if (reward == 0 || reward > hand.reward) return ImpossibleReward.selector;
+        if (reward > hand.reward) return ImpossibleReward.selector;
         (,, address thanked,,) = core.thanks(handId);
         if (giver == address(0) || giver == hand.raiser || giver == thanked) return CannotDownRaiser.selector;
         if (raiserDownedBy[handId][giver]) return AlreadyDowned.selector;
@@ -1129,6 +1135,19 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(REPLY_TYPEHASH, handId, giver, reward, dataHash)));
         (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecoverCalldata(digest, sig);
         return err == ECDSA.RecoverError.NoError && recovered == key;
+    }
+
+    /// @dev What a Down on the raiser of Hand `handId` priced at 1 % of `base` takes of the
+    ///      Hand's room, 1 % of `reward`, its reward in Core, less what such Downs took already,
+    ///      and what it weighs: its price or what is left of the room, whichever is less, by
+    ///      `_measured`. It is added to what was taken. No room left is refused.
+    function _takeRoom(uint256 handId, uint256 reward, uint256 base) private returns (uint256 amount, uint256 weight) {
+        // A Hand's reward is fixed from its end on, so the room never falls below what was taken.
+        Downs storage taken = downs[handId];
+        uint256 room = reward / PERCENT - taken.againstRaiser;
+        if (room == 0) revert NoRoom();
+        (amount, weight) = _measured(Math.min(base / PERCENT, room));
+        taken.againstRaiser = SafeCast.toUint128(taken.againstRaiser + amount);
     }
 
     /// @dev Reverts with the error whose selector is `refusal`, as if it were said here.

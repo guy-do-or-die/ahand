@@ -1,9 +1,10 @@
 {
-  "checkReply": "33396",
-  "downGiver_fresh": "176916",
-  "downGiver_outOfCounted": "141668",
-  "downRaiser_fresh": "204430",
-  "downRaiser_fresh_dark": "205364",
-  "downRaiser_outOfCounted": "169181",
-  "downRaiser_outOfCounted_upDrops": "176914"
+  "checkReply": "33371",
+  "downGiver_fresh": "176938",
+  "downGiver_outOfCounted": "141690",
+  "downRaiser_fresh": "204712",
+  "downRaiser_fresh_byWhole": "204720",
+  "downRaiser_fresh_dark": "205646",
+  "downRaiser_outOfCounted": "169463",
+  "downRaiser_outOfCounted_upDrops": "177196"
 }

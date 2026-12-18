@@ -251,7 +251,7 @@ contract WordTest is Test {
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.REPLY_TYPEHASH(), REPLY);
@@ -297,7 +297,7 @@ contract WordTest is Test {
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob, reward), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, reward), false, false, 1, TEXT);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         for (uint256 index; index < logs.length; ++index) {
@@ -338,7 +338,7 @@ contract WordTest is Test {
         _thank(id);
         vm.recordLogs();
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob, 12 * REWARD), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 12 * REWARD), false, false, 1, TEXT);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         uint256 mints;
@@ -363,9 +363,9 @@ contract WordTest is Test {
         vm.recordLogs();
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downRaiser(id, _none(), false, 1, TEXT);
+        signals.downRaiser(id, _none(), false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downRaiser(id, _replyWith(id, REWARD, ""), false, 1, TEXT);
+        signals.downRaiser(id, _replyWith(id, REWARD, ""), false, false, 1, TEXT);
         vm.stopPrank();
 
         assertEq(vm.getRecordedLogs().length, 0);
@@ -402,28 +402,29 @@ contract WordTest is Test {
         for (uint256 index; index < sigs.length; ++index) {
             AHandSignals.Reply memory reply = _replyWith(id, REWARD, sigs[index]);
             vm.expectRevert(AHandSignals.NotReplied.selector);
-            signals.downRaiser(id, reply, false, 1, TEXT);
+            signals.downRaiser(id, reply, false, false, 1, TEXT);
         }
         AHandSignals.Reply memory anotherReward = _replyWith(id, REWARD - 1, _replySig(id, bob, REWARD));
         vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downRaiser(id, anotherReward, false, 1, TEXT);
+        signals.downRaiser(id, anotherReward, false, false, 1, TEXT);
         vm.stopPrank();
         AHandSignals.Reply memory bobsReply = _reply(id, bob);
         vm.prank(erin);
         vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downRaiser(id, bobsReply, false, 1, TEXT);
+        signals.downRaiser(id, bobsReply, false, false, 1, TEXT);
         assertEq(vm.getRecordedLogs().length, 0);
         assertEq(signals.balanceOf(alice, 6), 0);
 
         vm.prank(bob);
-        signals.downRaiser(id, bobsReply, false, 1, TEXT);
+        signals.downRaiser(id, bobsReply, false, false, 1, TEXT);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
-    /// The reward a reply names is not zero and not more than the Hand's reward in Core: a
-    /// reward only grows, so no true reply named more than the Hand holds at its end. Zero and
-    /// one unit more are refused, though the reply key signed them. A reply that names a
-    /// quarter of the reward is taken, at the smaller price: a quarter of 1 %.
+    /// The reward a reply names is not more than the Hand's reward in Core: a reward only grows,
+    /// so no true reply named more than the Hand holds at its end. One unit more is refused,
+    /// though the reply key signed it. A reply of zero passes the checks, as a Hand of zero
+    /// could be replied to, and by its own reward takes nothing (`ZeroDown`). A reply that names
+    /// a quarter of the reward is taken, at the smaller price: a quarter of 1 %.
     function test_downRaiser_theReplyNamesARewardTheHandHeld() public {
         uint256 id = _raise();
         _thank(id);
@@ -431,10 +432,10 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.ImpossibleReward.selector);
-        signals.downRaiser(id, _reply(id, bob, REWARD + 1), false, 1, TEXT);
-        vm.expectRevert(AHandSignals.ImpossibleReward.selector);
-        signals.downRaiser(id, _reply(id, bob, 0), false, 1, TEXT);
-        signals.downRaiser(id, _reply(id, bob, REWARD / 4), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, REWARD + 1), false, false, 1, TEXT);
+        vm.expectRevert(AHandSignals.ZeroDown.selector);
+        signals.downRaiser(id, _reply(id, bob, 0), false, false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, REWARD / 4), false, false, 1, TEXT);
         vm.stopPrank();
 
         assertEq(usd.balanceOf(bob), bobBefore - REWARD / 400);
@@ -452,9 +453,9 @@ contract WordTest is Test {
         uint256 bobBefore = usd.balanceOf(bob);
 
         vm.startPrank(bob);
-        signals.downRaiser(half, _reply(half, bob, REWARD / 2), false, 1, TEXT);
+        signals.downRaiser(half, _reply(half, bob, REWARD / 2), false, false, 1, TEXT);
         assertEq(usd.balanceOf(donee), REWARD / 200);
-        signals.downRaiser(odd, _reply(odd, bob, 12_345_678), false, 1, TEXT);
+        signals.downRaiser(odd, _reply(odd, bob, 12_345_678), false, false, 1, TEXT);
         vm.stopPrank();
 
         assertEq(usd.balanceOf(donee), REWARD / 200 + 123_456);
@@ -470,8 +471,8 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.ZeroDown.selector);
-        signals.downRaiser(id, _reply(id, bob, 99), false, 1, TEXT);
-        signals.downRaiser(id, _reply(id, bob, 100), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 99), false, false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 100), false, false, 1, TEXT);
         vm.stopPrank();
 
         assertEq(usd.balanceOf(donee), 1);
@@ -492,15 +493,161 @@ contract WordTest is Test {
         _thank(id);
 
         vm.prank(bob);
-        signals.downRaiser(id, bobs, false, 1, TEXT);
+        signals.downRaiser(id, bobs, false, false, 1, TEXT);
         assertEq(usd.balanceOf(donee), REWARD / 100);
         vm.prank(dan);
-        signals.downRaiser(id, dans, false, 1, TEXT);
+        signals.downRaiser(id, dans, false, false, 1, TEXT);
 
         assertEq(usd.balanceOf(donee), 2 * REWARD / 100);
         assertEq(signals.downed(alice), 2 * WHOLE);
         (uint128 againstRaiser,) = signals.downs(id);
         assertEq(againstRaiser, 2 * REWARD / 100);
+    }
+
+    /// The raiser raises a Hand of one dollar, replies to bob while the reward stands at one
+    /// dollar, funds it up to ten thousand and thanks carol. By the reply's reward bob's Down
+    /// would weigh one cent; he chooses the Hand's whole reward and it weighs a hundred dollars,
+    /// the whole room, paid by him to the donee. The reply cannot be used twice.
+    function test_downRaiser_byWholeTheRaiserRaisesLowRepliesAndFundsLater() public {
+        uint256 id = _raiseIn(usd, WHOLE);
+        AHandSignals.Reply memory bobs = _reply(id, bob, WHOLE);
+        vm.prank(alice);
+        core.fund(id, 9_999 * WHOLE);
+        _thank(id);
+        uint256 bobBefore = usd.balanceOf(bob);
+
+        vm.expectEmit(address(signals));
+        emit AHandSignals.Down(
+            id, bob, alice, AHandSignals.Role.Raiser, 100 * WHOLE, 100 * WHOLE, 10_000 * WHOLE, false, 1, TEXT
+        );
+        vm.prank(bob);
+        signals.downRaiser(id, bobs, true, false, 1, TEXT);
+
+        assertEq(bobBefore - usd.balanceOf(bob), 100 * WHOLE);
+        assertEq(usd.balanceOf(donee), 100 * WHOLE);
+        assertEq(signals.downed(alice), 100 * WHOLE);
+        assertEq(signals.balanceOf(alice, 6), 10);
+        (uint128 againstRaiser,) = signals.downs(id);
+        assertEq(againstRaiser, 100 * WHOLE);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.AlreadyDowned.selector);
+        signals.downRaiser(id, bobs, true, false, 1, TEXT);
+    }
+
+    /// Funding raises no price the giver did not choose: on the same Hand, by the reply's
+    /// reward, bob pays one cent, not the hundred dollars the funded reward would ask.
+    function test_downRaiser_fundingRaisesNoPriceTheGiverDidNotChoose() public {
+        uint256 id = _raiseIn(usd, WHOLE);
+        AHandSignals.Reply memory bobs = _reply(id, bob, WHOLE);
+        vm.prank(alice);
+        core.fund(id, 9_999 * WHOLE);
+        _thank(id);
+        uint256 bobBefore = usd.balanceOf(bob);
+
+        vm.expectEmit(address(signals));
+        emit AHandSignals.Down(
+            id, bob, alice, AHandSignals.Role.Raiser, WHOLE / 100, WHOLE / 100, WHOLE, false, 1, TEXT
+        );
+        vm.prank(bob);
+        signals.downRaiser(id, bobs, false, false, 1, TEXT);
+
+        assertEq(bobBefore - usd.balanceOf(bob), WHOLE / 100);
+        (uint128 againstRaiser,) = signals.downs(id);
+        assertEq(againstRaiser, WHOLE / 100);
+    }
+
+    /// A Hand raised with no reward, replied to at zero, funded to a hundred dollars: by its own
+    /// reward the reply takes nothing, by the whole reward it takes one dollar. A reply whose
+    /// reward is too small to weigh anything goes the same way.
+    function test_downRaiser_byWholeAReplyOfZeroOrDustTakesTheHandsPrice() public {
+        uint256 id = _raiseIn(usd, 0);
+        address dan = makeAddr("dan");
+        _holdsAndApproves(usd, dan);
+        AHandSignals.Reply memory bobs = _reply(id, bob, 0);
+        vm.prank(alice);
+        core.fund(id, 50 * WHOLE);
+        AHandSignals.Reply memory dans = _reply(id, dan, 99);
+        vm.prank(alice);
+        core.fund(id, 50 * WHOLE);
+        _thank(id);
+
+        vm.prank(dan);
+        vm.expectRevert(AHandSignals.ZeroDown.selector);
+        signals.downRaiser(id, dans, false, false, 1, TEXT);
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.ZeroDown.selector);
+        signals.downRaiser(id, bobs, false, false, 1, TEXT);
+        signals.downRaiser(id, bobs, true, false, 1, TEXT);
+        vm.stopPrank();
+        vm.prank(dan); // bob took the whole room
+        vm.expectRevert(AHandSignals.NoRoom.selector);
+        signals.downRaiser(id, dans, true, false, 1, TEXT);
+
+        assertEq(usd.balanceOf(donee), WHOLE);
+        assertEq(signals.downed(alice), WHOLE);
+    }
+
+    /// By the whole reward a Down still needs a reply that passes every check and room. A
+    /// reply to bob is not erin's; a reply that names more than the Hand held is refused; a
+    /// puppet replied to at a hundred units takes the whole room only by paying all of it, on
+    /// the raiser; the giver after it finds no room.
+    function test_downRaiser_byWholeStillNeedsAReplyAndRoom() public {
+        uint256 id = _raiseIn(usd, WHOLE);
+        address puppet = makeAddr("puppet");
+        _holdsAndApproves(usd, puppet);
+        AHandSignals.Reply memory bobs = _reply(id, bob, WHOLE);
+        AHandSignals.Reply memory puppets = _reply(id, puppet, 100);
+        vm.prank(alice);
+        core.fund(id, 9_999 * WHOLE);
+        _thank(id);
+
+        vm.prank(erin);
+        vm.expectRevert(AHandSignals.NotReplied.selector);
+        signals.downRaiser(id, bobs, true, false, 1, TEXT);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.ImpossibleReward.selector);
+        signals.downRaiser(id, _reply(id, bob, 10_000 * WHOLE + 1), true, false, 1, TEXT);
+
+        uint256 puppetBefore = usd.balanceOf(puppet);
+        vm.prank(puppet);
+        signals.downRaiser(id, puppets, true, false, 1, TEXT);
+        assertEq(puppetBefore - usd.balanceOf(puppet), 100 * WHOLE);
+        assertEq(signals.downed(alice), 100 * WHOLE);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NoRoom.selector);
+        signals.downRaiser(id, bobs, true, false, 1, TEXT);
+    }
+
+    /// Whatever the reply names, whatever is funded after it and whichever reward the giver
+    /// chooses, the Down takes 1 % of that reward, never more than 1 % of the Hand's reward in
+    /// Core, and what it takes is what the giver pays and what the raiser is downed by.
+    function testFuzz_downRaiser_oneOfTwoRewards(uint256 raised, uint256 replied, uint256 funded, bool byWhole) public {
+        raised = bound(raised, 0, 1e15);
+        replied = bound(replied, 0, raised);
+        funded = bound(funded, 0, 1e15);
+        usd.mint(alice, raised + funded);
+        usd.mint(bob, 1e15);
+        uint256 id = _raiseIn(usd, raised);
+        AHandSignals.Reply memory bobs = _reply(id, bob, replied);
+        if (funded != 0) {
+            vm.prank(alice);
+            core.fund(id, funded);
+        }
+        _thank(id);
+        uint256 price = (byWhole ? raised + funded : replied) / 100;
+        uint256 bobBefore = usd.balanceOf(bob);
+
+        vm.prank(bob);
+        // a Hand whose 1 % is nothing leaves no room; else a price of nothing is no Down
+        if ((raised + funded) / 100 == 0) vm.expectRevert(AHandSignals.NoRoom.selector);
+        else if (price == 0) vm.expectRevert(AHandSignals.ZeroDown.selector);
+        signals.downRaiser(id, bobs, byWhole, false, 1, TEXT);
+
+        assertEq(bobBefore - usd.balanceOf(bob), price);
+        assertEq(signals.downed(alice), price);
+        (uint128 againstRaiser,) = signals.downs(id);
+        assertEq(againstRaiser, price);
+        assertLe(againstRaiser, (raised + funded) / 100);
     }
 
     /// All the Downs against a Hand's raiser together weigh at most 1 % of the Hand's
@@ -516,17 +663,17 @@ contract WordTest is Test {
         uint256 erinBefore = usd.balanceOf(erin);
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob, REWARD / 2), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, REWARD / 2), false, false, 1, TEXT);
         (uint128 againstRaiser,) = signals.downs(id);
         assertEq(againstRaiser, REWARD / 200);
         vm.prank(dan);
-        signals.downRaiser(id, _reply(id, dan), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, dan), false, false, 1, TEXT);
         (againstRaiser,) = signals.downs(id);
         assertEq(againstRaiser, REWARD / 100);
         assertEq(usd.balanceOf(dan), danBefore - REWARD / 200);
         vm.prank(erin);
         vm.expectRevert(AHandSignals.NoRoom.selector);
-        signals.downRaiser(id, _reply(id, erin), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, erin), false, false, 1, TEXT);
 
         assertEq(usd.balanceOf(erin), erinBefore);
         assertEq(usd.balanceOf(donee), REWARD / 100);
@@ -542,9 +689,9 @@ contract WordTest is Test {
         _holdsAndApproves(usd, puppet);
 
         vm.prank(puppet);
-        signals.downRaiser(id, _reply(id, puppet, 100), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, puppet, 100), false, false, 1, TEXT);
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
 
         assertEq(usd.balanceOf(donee), REWARD / 100);
         assertEq(signals.downed(alice), WHOLE);
@@ -559,7 +706,7 @@ contract WordTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NoRoom.selector);
-        signals.downRaiser(id, _reply(id, bob, 99), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 99), false, false, 1, TEXT);
     }
 
     /// The reply shows the Hand's whole list, sorted by name, as the Hand's data hash stands
@@ -583,13 +730,13 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downRaiser(id, changed, false, 1, TEXT);
+        signals.downRaiser(id, changed, false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downRaiser(id, short, false, 1, TEXT);
+        signals.downRaiser(id, short, false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downRaiser(id, unsorted, false, 1, TEXT);
+        signals.downRaiser(id, unsorted, false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downRaiser(bare, forBare, false, 1, TEXT);
+        signals.downRaiser(bare, forBare, false, false, 1, TEXT);
         vm.stopPrank();
     }
 
@@ -606,7 +753,7 @@ contract WordTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotTheData.selector);
-        signals.downRaiser(id, reply, false, 1, TEXT);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
     }
 
     /// A Hand described as a dark one is has one list too, with a salt in it: its reply shows
@@ -623,7 +770,7 @@ contract WordTest is Test {
         _thank(id);
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
@@ -645,9 +792,9 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NoReplyKey.selector);
-        signals.downRaiser(keyless, forKeyless, false, 1, TEXT);
+        signals.downRaiser(keyless, forKeyless, false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.NoReplyKey.selector);
-        signals.downRaiser(notAnAddress, forNotAnAddress, false, 1, TEXT);
+        signals.downRaiser(notAnAddress, forNotAnAddress, false, false, 1, TEXT);
         vm.stopPrank();
         assertEq(signals.balanceOf(alice, 6), 0);
     }
@@ -680,8 +827,8 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NoReplyKey.selector);
-        signals.downRaiser(hidden, forHidden, false, 1, TEXT);
-        signals.downRaiser(outer, forOuter, false, 1, TEXT);
+        signals.downRaiser(hidden, forHidden, false, false, 1, TEXT);
+        signals.downRaiser(outer, forOuter, false, false, 1, TEXT);
         vm.stopPrank();
         assertEq(signals.balanceOf(alice, 6), 1);
     }
@@ -715,7 +862,7 @@ contract WordTest is Test {
         assertEq(_refusal(id, bob, forged), AHandSignals.NotReplied.selector);
         assertEq(_refusal(id, bob, changed), AHandSignals.NotTheData.selector);
         assertEq(_refusal(id, bob, _reply(id, bob, REWARD + 1)), AHandSignals.ImpossibleReward.selector);
-        assertEq(_refusal(id, bob, _reply(id, bob, 0)), AHandSignals.ImpossibleReward.selector);
+        assertTrue(_passes(id, bob, _reply(id, bob, 0)));
         assertEq(_refusal(id, alice, _reply(id, alice)), AHandSignals.CannotDownRaiser.selector);
         assertFalse(_passes(id + 1, bob, bobs));
 
@@ -741,14 +888,14 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.NotEnded.selector);
-        signals.downRaiser(id, reply, false, 1, TEXT);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.NotEnded.selector);
-        signals.downRaiser(id + 1, reply, false, 1, TEXT);
+        signals.downRaiser(id + 1, reply, false, false, 1, TEXT);
         vm.stopPrank();
 
         _refund(id);
         vm.prank(bob);
-        signals.downRaiser(id, reply, false, 1, TEXT);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
         assertEq(signals.balanceOf(alice, 6), 1);
     }
 
@@ -764,20 +911,20 @@ contract WordTest is Test {
         vm.warp(expiry - 1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotEnded.selector);
-        signals.downRaiser(first, _reply(first, bob), false, 1, TEXT);
+        signals.downRaiser(first, _reply(first, bob), false, false, 1, TEXT);
 
         vm.warp(expiry);
         vm.prank(bob);
-        signals.downRaiser(first, _reply(first, bob), false, 1, TEXT);
+        signals.downRaiser(first, _reply(first, bob), false, false, 1, TEXT);
 
         vm.warp(expiry + 30 days);
         vm.prank(bob);
-        signals.downRaiser(second, _reply(second, bob), false, 1, TEXT);
+        signals.downRaiser(second, _reply(second, bob), false, false, 1, TEXT);
 
         vm.warp(expiry + 30 days + 1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DownTooLate.selector);
-        signals.downRaiser(third, _reply(third, bob), false, 1, TEXT);
+        signals.downRaiser(third, _reply(third, bob), false, false, 1, TEXT);
 
         (,,, uint40 closedAt,,,,,,) = core.hands(first);
         assertEq(closedAt, 0);
@@ -795,12 +942,12 @@ contract WordTest is Test {
 
         vm.warp(block.timestamp + 30 days);
         vm.prank(bob);
-        signals.downRaiser(first, _reply(first, bob), false, 1, TEXT);
+        signals.downRaiser(first, _reply(first, bob), false, false, 1, TEXT);
 
         vm.warp(block.timestamp + 1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DownTooLate.selector);
-        signals.downRaiser(second, _reply(second, bob), false, 1, TEXT);
+        signals.downRaiser(second, _reply(second, bob), false, false, 1, TEXT);
     }
 
     /// On a refunded Hand the thirty days run from its expiry, not from the refund: a Hand
@@ -815,12 +962,12 @@ contract WordTest is Test {
 
         vm.warp(expiry + 30 days);
         vm.prank(bob);
-        signals.downRaiser(first, _reply(first, bob), false, 1, TEXT);
+        signals.downRaiser(first, _reply(first, bob), false, false, 1, TEXT);
 
         vm.warp(expiry + 30 days + 1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DownTooLate.selector);
-        signals.downRaiser(second, _reply(second, bob), false, 1, TEXT);
+        signals.downRaiser(second, _reply(second, bob), false, false, 1, TEXT);
     }
 
     /// The giver the raiser thanked has no Down against the raiser, though the reply key
@@ -841,12 +988,12 @@ contract WordTest is Test {
 
         vm.startPrank(carol);
         vm.expectRevert(AHandSignals.CannotDownRaiser.selector);
-        signals.downRaiser(id, _reply(id, carol), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, carol), false, false, 1, TEXT);
         vm.expectRevert(AHandSignals.CannotDownRaiser.selector);
-        signals.downRaiser(paidToBob, _reply(paidToBob, carol), false, 1, TEXT);
+        signals.downRaiser(paidToBob, _reply(paidToBob, carol), false, false, 1, TEXT);
         vm.stopPrank();
         vm.prank(bob);
-        signals.downRaiser(paidToBob, _reply(paidToBob, bob), false, 1, TEXT);
+        signals.downRaiser(paidToBob, _reply(paidToBob, bob), false, false, 1, TEXT);
 
         assertEq(signals.balanceOf(alice, 6), 1);
     }
@@ -858,7 +1005,7 @@ contract WordTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(AHandSignals.CannotDownRaiser.selector);
-        signals.downRaiser(id, _reply(id, alice), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, alice), false, false, 1, TEXT);
     }
 
     /// Each giver downs a Hand's raiser once: bob's reply names a tenth of the
@@ -871,15 +1018,15 @@ contract WordTest is Test {
         _holdsAndApproves(usd, dan);
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob, REWARD / 10), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, REWARD / 10), false, false, 1, TEXT);
         assertTrue(signals.raiserDownedBy(id, bob));
         assertFalse(_passes(id, bob, _reply(id, bob)));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.AlreadyDowned.selector);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
 
         vm.prank(dan);
-        signals.downRaiser(id, _reply(id, dan), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, dan), false, false, 1, TEXT);
         assertEq(signals.downed(alice), WHOLE);
     }
 
@@ -904,7 +1051,7 @@ contract WordTest is Test {
         (uint256 id,, address dave) = _askedByDave();
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
 
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(signals.balanceOf(dave, 6), 0);
@@ -921,16 +1068,16 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downRaiser(id, _reply(id, bob), false, 0, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 0, TEXT);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downRaiser(id, _reply(id, bob), false, 3, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 3, TEXT);
         vm.stopPrank();
 
         vm.prank(owner);
         signals.removeDonee(1);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.UnlistedDonee.selector);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
     }
 
     /// The donee is not the account the Down is against, even when the owner listed it: the
@@ -943,7 +1090,7 @@ contract WordTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DoneeInvolved.selector);
-        signals.downRaiser(id, _reply(id, bob), false, alices, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, alices, TEXT);
     }
 
     /// `who` raises a Hand of a hundred times `donation` in USD, thanks carol and donates its 1 %,
@@ -979,7 +1126,7 @@ contract WordTest is Test {
 
         vm.recordLogs();
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), true, 7, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, true, 7, TEXT);
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(signals.counted(bob), 3e6);
@@ -1015,13 +1162,13 @@ contract WordTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NotEnoughCounted.selector);
-        signals.downRaiser(id, _reply(id, bob), true, 0, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, true, 0, TEXT);
         (uint128 againstRaiser,) = signals.downs(id);
         assertEq(againstRaiser, 0);
         assertEq(signals.counted(bob), WHOLE / 2);
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob, REWARD / 2), true, 0, TEXT);
+        signals.downRaiser(id, _reply(id, bob, REWARD / 2), false, true, 0, TEXT);
         assertEq(signals.counted(bob), 0);
         assertEq(signals.downed(alice), WHOLE / 2);
     }
@@ -1044,8 +1191,8 @@ contract WordTest is Test {
         _setMeasure(address(dollar));
 
         vm.startPrank(bob);
-        signals.downRaiser(fresh, _reply(fresh, bob, 1.5e14), false, 1, TEXT);
-        signals.downRaiser(outOfCounted, _reply(outOfCounted, bob, 1.5e14), true, 0, TEXT);
+        signals.downRaiser(fresh, _reply(fresh, bob, 1.5e14), false, false, 1, TEXT);
+        signals.downRaiser(outOfCounted, _reply(outOfCounted, bob, 1.5e14), false, true, 0, TEXT);
         vm.stopPrank();
 
         assertEq(dollar.balanceOf(donee), 1e12);
@@ -1075,13 +1222,13 @@ contract WordTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.downRaiser(inOther, _reply(inOther, bob), false, 1, TEXT);
+        signals.downRaiser(inOther, _reply(inOther, bob), false, false, 1, TEXT);
 
         _setMeasure(address(other));
         _holdsAndApproves(other, bob);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.downRaiser(inUsd, _reply(inUsd, bob), false, 1, TEXT);
+        signals.downRaiser(inUsd, _reply(inUsd, bob), false, false, 1, TEXT);
     }
 
     /// The price is counted in the measure's own smallest units, whatever its decimals, and the
@@ -1097,7 +1244,7 @@ contract WordTest is Test {
         _setMeasure(address(dollar));
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob, 100e18), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 100e18), false, false, 1, TEXT);
 
         assertEq(dollar.balanceOf(donee), 1e18);
         assertEq(dollar.balanceOf(bob), 4e18);
@@ -1118,8 +1265,8 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.ZeroDown.selector);
-        signals.downRaiser(id, _reply(id, bob, 1e14 - 1), false, 1, TEXT);
-        signals.downRaiser(id, _reply(id, bob, 1e14), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 1e14 - 1), false, false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob, 1e14), false, false, 1, TEXT);
         vm.stopPrank();
 
         assertEq(dollar.balanceOf(donee), 1e12);
@@ -1143,12 +1290,12 @@ contract WordTest is Test {
         _setMeasure(address(receiverFee));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downRaiser(first, _reply(first, bob), false, 1, TEXT);
+        signals.downRaiser(first, _reply(first, bob), false, false, 1, TEXT);
 
         _setMeasure(address(senderFee));
         vm.prank(bob);
         vm.expectRevert(AHandSignals.InexactTransfer.selector);
-        signals.downRaiser(second, _reply(second, bob), false, 1, TEXT);
+        signals.downRaiser(second, _reply(second, bob), false, false, 1, TEXT);
 
         assertEq(signals.balanceOf(alice, 6), 0);
     }
@@ -1166,14 +1313,14 @@ contract WordTest is Test {
         _setMeasure(address(hooked));
         hooked.setReentry(
             address(signals),
-            abi.encodeCall(signals.downRaiser, (second, _reply(second, bob), false, 1, TEXT)),
+            abi.encodeCall(signals.downRaiser, (second, _reply(second, bob), false, false, 1, TEXT)),
             true,
             false,
             false
         );
 
         vm.prank(bob);
-        signals.downRaiser(first, _reply(first, bob), false, 1, TEXT);
+        signals.downRaiser(first, _reply(first, bob), false, false, 1, TEXT);
 
         assertFalse(hooked.lastReentryOk());
         assertEq(hooked.lastReentryReturn(), abi.encodeWithSelector(AHandSignals.Reentered.selector));
@@ -1571,7 +1718,7 @@ contract WordTest is Test {
         assertEq(usd.balanceOf(alice), aliceAfter);
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
 
         (uint128 againstRaiser, bool againstGiver) = signals.downs(id);
         assertEq(againstRaiser, REWARD / 100);
@@ -1676,7 +1823,7 @@ contract WordTest is Test {
         assertEq(signals.downed(alice), 0);
 
         vm.prank(bob);
-        signals.downRaiser(id, _reply(id, bob), false, 1, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, 1, TEXT);
         assertEq(signals.balanceOf(alice, 6), 1);
         assertEq(signals.counted(alice), countedBefore);
         assertEq(signals.balanceOf(alice, 5), upsBefore);
@@ -1694,7 +1841,7 @@ contract WordTest is Test {
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.DoneeInvolved.selector);
-        signals.downRaiser(id, _reply(id, bob), false, bobs, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, bobs, TEXT);
         vm.prank(alice);
         vm.expectRevert(AHandSignals.DoneeInvolved.selector);
         signals.downGiver(id, give, false, alices, TEXT);
@@ -1753,7 +1900,7 @@ contract WordTest is Test {
         uint256 aliceBefore = usd.balanceOf(alice);
 
         vm.prank(bob);
-        signals.downRaiser(erins, _reply(erins, bob), false, alices, TEXT);
+        signals.downRaiser(erins, _reply(erins, bob), false, false, alices, TEXT);
 
         assertEq(signals.balanceOf(alice, 6), 0);
         assertEq(signals.balanceOf(erin, 6), 1);
@@ -1773,8 +1920,8 @@ contract WordTest is Test {
 
         vm.startPrank(bob);
         vm.expectRevert(AHandSignals.DoneeInvolved.selector);
-        signals.downRaiser(id, _reply(id, bob), false, alices, TEXT);
-        signals.downRaiser(id, _reply(id, bob), false, daves, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, alices, TEXT);
+        signals.downRaiser(id, _reply(id, bob), false, false, daves, TEXT);
         vm.stopPrank();
 
         assertEq(signals.balanceOf(alice, 6), 1);

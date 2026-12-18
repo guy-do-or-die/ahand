@@ -220,7 +220,7 @@ contract Oda1280Test is Test {
         _thank(alice, id, carol, carolKey, carol);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.ZeroDown.selector);
-        signals.downRaiser(id, reply, false, 1, TEXT);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -312,7 +312,7 @@ contract Oda1280Test is Test {
         uint256 twin = _raise(erin, address(usd), REWARD, dataHash);
         _thank(erin, twin, carol, carolKey, carol);
         vm.prank(bob);
-        signals.downRaiser(twin, reply, false, 1, TEXT);
+        signals.downRaiser(twin, reply, false, false, 1, TEXT);
 
         assertEq(signals.balanceOf(erin, 6), 1);
         assertEq(signals.downed(alice), 0);
@@ -365,10 +365,10 @@ contract Oda1280Test is Test {
         AHandSignals.Reply memory bobs = _reply(id, bob, REWARD, names, values);
 
         vm.prank(puppet);
-        signals.downRaiser(id, puppets, false, 1, TEXT);
+        signals.downRaiser(id, puppets, false, false, 1, TEXT);
         vm.prank(bob);
         vm.expectRevert(AHandSignals.NoRoom.selector);
-        signals.downRaiser(id, bobs, false, 1, TEXT);
+        signals.downRaiser(id, bobs, false, false, 1, TEXT);
 
         assertEq(signals.downed(alice), 1e6);
     }
@@ -560,12 +560,12 @@ contract Oda1280Test is Test {
         AHandSignals.Reply memory bobs = _reply(id, bob, reward, names, values);
 
         vm.prank(puppet);
-        signals.downRaiser(id, puppets, false, 1, TEXT);
+        signals.downRaiser(id, puppets, false, false, 1, TEXT);
         (uint128 againstRaiser,) = signals.downs(id);
         assertEq(reward / 100 - againstRaiser, 5);
 
         vm.prank(bob);
         vm.expectRevert(AHandSignals.ZeroDown.selector);
-        signals.downRaiser(id, bobs, false, 1, TEXT);
+        signals.downRaiser(id, bobs, false, false, 1, TEXT);
     }
 }

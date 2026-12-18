@@ -129,14 +129,20 @@ contract WordGasTest is Test {
         vm.stopPrank();
     }
 
-    /// The giver puts a Down on a fresh thanked Hand with its reply, and pays the donee in fresh
-    /// units or, when `byCounted`, out of its counted sum. The gas is written down under `name`.
+    /// The giver puts a Down on a fresh thanked Hand with its reply, priced by the reply's reward,
+    /// and pays the donee in fresh units or, when `byCounted`, out of its counted sum. The gas is
+    /// written down under `name`.
     function _helperObjects(bool byCounted, string memory name) internal {
+        _helperObjects(byCounted, false, name);
+    }
+
+    /// As above, priced by the Hand's whole reward when `byWhole`.
+    function _helperObjects(bool byCounted, bool byWhole, string memory name) internal {
         (uint256 id,) = _thanked();
         AHandSignals.Reply memory reply = _reply(id);
 
         vm.prank(giver);
-        signals.downRaiser(id, reply, byCounted, 1, TEXT);
+        signals.downRaiser(id, reply, byWhole, byCounted, 1, TEXT);
         vm.snapshotValue(name, vm.lastFrameGas().gasTotalUsed);
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_DOWN()), 1);
     }
@@ -144,6 +150,11 @@ contract WordGasTest is Test {
     /// On a Hand described as a public one is: one list of four statements.
     function test_gas_downRaiser_fresh() public {
         _helperObjects(false, "downRaiser_fresh");
+    }
+
+    /// The same Down priced by the Hand's whole reward, which here is the reply's.
+    function test_gas_downRaiser_fresh_byWhole() public {
+        _helperObjects(false, true, "downRaiser_fresh_byWhole");
     }
 
     /// On a Hand described as a dark one is: one list of five statements, the salt among them.
