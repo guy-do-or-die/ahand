@@ -68,7 +68,7 @@ export interface Meta {
 
 /**
  * How one relay's read of an inbox stands. `read`: it sent everything it keeps (EOSE, and no
- * answer of it was cut short by a `limit`) and now pushes new messages. `failed`: it could not be
+ * answer of it was cut short by a `limit` or in a NOTICE) and now pushes new messages. `failed`: it could not be
  * reached, refused the subscription (CLOSED, with its reason), wanted authentication it would not
  * accept, did not finish within the time limit, dropped the connection before finishing, or keeps
  * more for the key than `maxPages` pages (`cut:`). The listener keeps retrying a failed relay with growing
@@ -333,10 +333,16 @@ interface Sub {
   /** Stored events it sent before its EOSE, and the oldest `created_at` among them. */
   count: number;
   oldest?: number;
-  /** A page of a cut answer: one filter per key, and what each key got. */
-  page?: Map<Reader, { count: number; oldest?: number }>;
+  /**
+   * A page of a cut answer: one filter per key, the `until` it was sent with, and the `created_at`
+   * of each event that filter matches. A wrap that names two keys of the page may have come for
+   * either key's filter, so it is counted for each it matches.
+   */
+  page?: Map<Reader, { until: number; ats: number[] }>;
   /** The relay sent everything it keeps (EOSE). */
   finished: boolean;
+  /** The relay sent a NOTICE before this subscription's EOSE: its answer may have been cut short. */
+  noticed?: boolean;
   /** The read ran past its time limit on an open connection: it is watched like one that finished. */
   slow: boolean;
   deadline?: ReturnType<typeof setTimeout>;
@@ -369,6 +375,12 @@ function filterOf(readers: readonly Reader[], limit: number): Record<string, unk
 /** One key's page of a cut answer: its own filter, events no newer than `until`. */
 function pageFilter(reader: Reader, until: number, limit: number): Record<string, unknown> {
   return { kinds: [GIFT_WRAP_KIND], "#p": [reader.me], ...(reader.since === undefined ? {} : { since: reader.since }), until, limit };
+}
+
+/** Whether an event, to keys `to` at second `at`, is one this reader's page filter, sent with `until`, asks for. */
+function inPage(event: unknown, to: readonly string[], at: number, reader: Reader, until: number): boolean {
+  const kind = (event as { kind?: unknown } | null)?.kind;
+  return kind === GIFT_WRAP_KIND && to.includes(reader.me) && (reader.since === undefined || at >= reader.since) && at <= until;
 }
 
 /** A wrap's `created_at`, as a relay sent it (not verified yet). */
@@ -407,9 +419,13 @@ const newId = () => Math.random().toString(36).slice(2, 10);
  * that long may be cut: anyone who knows a key can fill it with wraps and push older ones out, and
  * one key's flood would hide the others of the same filter. So the keys of a cut answer are read
  * again one filter per key, from the oldest `created_at` the answer reached back, in pages that
- * move `until` back while a page is full. A key is reported read only once its last page was not
- * full; past `maxPages` it is failed as cut. Pages go one request at a time, beside the
- * subscriptions, which stay open for what comes later.
+ * move `until` back while a page is full. A wrap that names several keys of one page counts for
+ * each key whose own filter it matches, and `until` moves back only as far as the key's
+ * `pageLimit` newest of them: past those it may have come for another key's filter. An answer
+ * the relay sent a NOTICE during counts as full, since a relay may say there that it cut it
+ * short. A key is reported read only once its last page was not full; past `maxPages` it is
+ * failed as cut. Pages go one request at a time, beside the subscriptions, which stay open for
+ * what comes later.
  *
  * NIP-42: one connection authenticates once for each key it reads for, when a subscription that
  * names the key is refused with `auth-required:` (NIP-42 lets a client authenticate as several
@@ -536,7 +552,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         readers: new Set(batch),
         filters: batch.map((reader) => pageFilter(reader, cut.get(reader)!.until, pageLimit)),
         count: 0,
-        page: new Map(batch.map((reader) => [reader, { count: 0 }])),
+        page: new Map(batch.map((reader) => [reader, { until: cut.get(reader)!.until, ats: [] }])),
         finished: false,
         slow: false,
       };
@@ -564,7 +580,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
     /** A subscription's stored events are all sent: its keys are read, or read again page by page. */
     const answered = (sub: Sub) => {
       if (!sub.page) {
-        if (sub.count < pageLimit) {
+        if (sub.count < pageLimit && !sub.noticed) {
           for (const reader of sub.readers) reader.report({ url, state: "read" });
           return;
         }
@@ -578,18 +594,26 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         const state = cut.get(reader);
         if (!state || !sub.readers.has(reader)) continue;
         state.pages++;
-        if (got.count < pageLimit) {
+        // How far back this key's own filter was surely answered: its `pageLimit` newest are all
+        // in, but a wrap older than them may have come for another key's filter of the same page.
+        const ats = got.ats.sort((x, y) => y - x);
+        const reached = ats[Math.min(ats.length, pageLimit) - 1];
+        if (ats.length < pageLimit && !sub.noticed) {
           cut.delete(reader);
           reader.report({ url, state: "read" });
         } else if (state.pages >= maxPages) {
           cut.delete(reader);
           reader.report({ url, state: "failed", reason: `cut: the relay keeps more than ${pageLimit * maxPages} events for this key, and only the newest were read` });
-        } else if (got.oldest === undefined || got.oldest >= state.until) {
+        } else if (reached === undefined || reached >= state.until) {
           // A page full of one second: `until` cannot reach the rest of that second, so it is cut, never skipped.
           cut.delete(reader);
-          reader.report({ url, state: "failed", reason: `cut: the relay keeps more than ${pageLimit} events for this key at one second` });
+          reader.report({
+            url,
+            state: "failed",
+            reason: ats.length < pageLimit ? "cut: the relay cut a page of its answer for this key short (NOTICE), and it reached no further back" : `cut: the relay keeps more than ${pageLimit} events for this key at one second`,
+          });
         } else {
-          state.until = got.oldest;
+          state.until = reached;
         }
       }
       nextPage();
@@ -686,11 +710,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
           const at = createdAt(msg[2]);
           sub.count++;
           if (at !== undefined && (sub.oldest === undefined || at < sub.oldest)) sub.oldest = at;
-          for (const [reader, got] of sub.page ?? []) {
-            if (!to.includes(reader.me)) continue;
-            got.count++;
-            if (at !== undefined && (got.oldest === undefined || at < got.oldest)) got.oldest = at;
-          }
+          for (const [reader, got] of sub.page ?? []) if (at !== undefined && inPage(msg[2], to, at, reader, got.until)) got.ats.push(at);
         }
         for (const reader of sub.readers) if (to.includes(reader.me)) reader.onEvent(msg[2], sub.finished && !sub.page);
       } else if (type === "EOSE" && sub) {
@@ -699,6 +719,10 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         readAt ??= Date.now();
         clearTimeout(sub.deadline);
         answered(sub);
+      } else if (type === "NOTICE") {
+        // A NOTICE names no subscription, and a relay may say in one that it cut an answer short
+        // (infra/relay: `truncated:`): no answer still coming counts as whole.
+        for (const open of subs.values()) if (!open.finished) open.noticed = true;
       } else if ((type === "EOSE" || type === "CLOSED") && id === pingId) {
         // The sign of life came: the subscription it took has done its work.
         if (type === "EOSE") send(["CLOSE", pingId]);
