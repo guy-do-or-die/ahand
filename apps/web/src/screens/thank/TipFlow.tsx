@@ -264,7 +264,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
         ) : null}
 
       </Section>
-      <Section id="tip-split" label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.tip.note")}</span>} /></span>}>
+      <Section id="tip-split" lit label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.tip.note")}</span>} /></span>}>
         {amount !== undefined && decimals !== undefined ? <Predicted heading={false} payouts={payouts} decimals={decimals} listed={listed} noReward={false} gas={checked.gas} tip /> : null}
 
         {!checked.gas.fits ? (

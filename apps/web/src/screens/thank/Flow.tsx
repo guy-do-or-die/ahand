@@ -535,7 +535,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       </Section>
 
       {/* 2. Who gets what, then what the chain says once it is done. */}
-      <Section id="thank-split" label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.predicted.note")}</span>} /></span>}>
+      {/* What the action will do: in the light throughout, whichever section is in front. */}
+      <Section id="thank-split" lit label={<span className="flex flex-wrap items-center gap-2">{t("thank.predicted.title")}<Mark kind="checked" source={<span className="ah-meta">{t("thank.predicted.note")}</span>} /></span>}>
         {payouts && decimals !== undefined && !done ? <Predicted heading={false} payouts={payouts} decimals={decimals} listed={isListed(view?.token)} noReward={noReward} gas={checked.gas} /> : null}
 
         {outcome?.kind === "done" && decimals !== undefined ? (

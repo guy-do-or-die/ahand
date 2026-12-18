@@ -183,6 +183,10 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   await paste(page, give.giveAddress);
   await expect(page.getByTestId("thank-checking")).toBeHidden({ timeout: 20_000 });
   await readyToThank(page);
+  // Who gets what is what the action pays: it stands in the light even while the answer is the section in front.
+  await page.getByTestId("thank-nav").locator(".ah-strip__item").first().click();
+  await expect(page.locator("#thank-answer")).toHaveAttribute("data-front", "true");
+  await expect(page.locator("#thank-split")).toHaveAttribute("data-front", "true");
   await expectFinePrint(page, "en");
   // The worst case the lens shows is the gas the thank is sent with, not the wallet's estimate.
   const fit = (await page.getByTestId("thank-predicted").getByText(/^Worst case .* gas · /).textContent()) ?? "";
