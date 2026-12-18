@@ -130,25 +130,18 @@ contract RevertingDelegate {
     }
 }
 
-/// The smallest counterfactual factory: CREATE2 of a CoinbaseStyleWallet for an owner.
+/// The smallest counterfactual factory: CREATE2 of a CoinbaseStyleWallet for an owner. The salt
+/// is the owner, as in Coinbase's factory, so the address says who owns the wallet there.
 contract WalletFactory {
     function create(address owner) external returns (address wallet) {
-        wallet = address(new CoinbaseStyleWallet{salt: bytes32(0)}());
+        wallet = address(new CoinbaseStyleWallet{salt: keccak256(abi.encode(owner))}());
         CoinbaseStyleWallet(wallet).initialize(owner);
     }
 
-    function predict() external view returns (address) {
-        return address(
-            uint160(
-                uint256(
-                    keccak256(
-                        abi.encodePacked(
-                            bytes1(0xff), address(this), bytes32(0), keccak256(type(CoinbaseStyleWallet).creationCode)
-                        )
-                    )
-                )
-            )
-        );
+    function predict(address owner) external view returns (address) {
+        bytes32 salt = keccak256(abi.encode(owner));
+        bytes32 codeHash = keccak256(type(CoinbaseStyleWallet).creationCode);
+        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), salt, codeHash)))));
     }
 }
 
@@ -428,11 +421,12 @@ contract CoreWalletsTest is RouteSigner {
     // ---------------------------------------------------------------- ERC-6492
 
     /// An ERC-6492 wrapper from an account that is not deployed is refused with InvalidGiverSig,
-    /// and stays refused after the account exists; the inner signature then passes. So the same
-    /// Give is thankable as soon as anyone has run the factory call.
+    /// and stays refused after the account exists; the inner signature then passes. A stranger who
+    /// runs the factory first with another owner deploys elsewhere, as the salt is the owner, so
+    /// the same Give is thankable as soon as anyone has run the giver's own factory call.
     function test_erc6492_wrapperRefusedCleanly_innerPassesOnceDeployed() public {
         WalletFactory factory = new WalletFactory();
-        address wallet = factory.predict();
+        address wallet = factory.predict(vm.addr(OWNER_PK));
         assertEq(wallet.code.length, 0);
 
         uint256 id = _raise(address(usd), 100);
@@ -471,7 +465,15 @@ contract CoreWalletsTest is RouteSigner {
         vm.expectRevert(AHandCore.InvalidGiverSig.selector);
         core.thank(id, none, sg, bytes32(0));
 
-        // a stranger deploys first, with another owner: CREATE2 gives another initialisation no way in
+        // a stranger runs the factory first, with another owner: the salt is the owner, so that
+        // wallet lands at another address and the giver's stays empty
+        address strangers = factory.create(vm.addr(STRANGER_PK));
+        assertTrue(strangers != wallet, "another owner, the same address");
+        assertEq(wallet.code.length, 0);
+        sg.giverSig = inner;
+        _refused(core, id, sg);
+
+        // anyone runs the giver's own factory call
         factory.create(vm.addr(OWNER_PK));
         assertGt(wallet.code.length, 0);
 
