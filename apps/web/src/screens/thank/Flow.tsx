@@ -413,7 +413,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       ]}
       side={side}
       locked={sending}
-      {...(answered ? { bring: "thank-split" } : {})}
+      {...(answered ? { bring: "thank-done" } : {})}
     >
       {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
       <Section id="thank-answer" heading="h1" label={t("thank.answer")}>

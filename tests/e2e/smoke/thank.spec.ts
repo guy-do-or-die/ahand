@@ -117,6 +117,45 @@ async function expectFinePrint(page: Page, lang: "en" | "ru"): Promise<void> {
   await expect(page.getByTestId("thank-predicted")).not.toContainText(/owner|владел/i);
 }
 
+/** Where the page stands once it has stopped moving: the same scroll for a third of a second. */
+async function settledY(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let y = window.scrollY;
+        let since = performance.now();
+        const tick = () => {
+          if (window.scrollY !== y) {
+            y = window.scrollY;
+            since = performance.now();
+          }
+          if (performance.now() - since >= 350) resolve(y);
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+}
+
+/**
+ * Where the receipt stands in the room the page leaves it: under the strip, and over the pinned
+ * action where that lies across it (a phone). `whole`: all of it is there; `seen`: its head is.
+ */
+async function receiptInSight(page: Page): Promise<{ whole: boolean; seen: boolean; fits: boolean }> {
+  return page.getByTestId("thank-done").evaluate((receipt) => {
+    const box = receipt.getBoundingClientRect();
+    const top = document.querySelector(".ah-strip")?.getBoundingClientRect().bottom ?? 0;
+    const go = document.querySelector(".ah-go")?.getBoundingClientRect();
+    const across = go !== undefined && go.left < box.right && go.right > box.left && go.top < window.innerHeight;
+    const bottom = across ? Math.min(go.top, window.innerHeight) : window.innerHeight;
+    return {
+      whole: box.top >= top - 1 && box.bottom <= bottom + 1,
+      seen: box.top >= top - 1 && box.top < bottom,
+      fits: box.height <= bottom - top,
+    };
+  });
+}
+
 interface SpentRow {
   hash: Hex;
   from: Address;
@@ -209,7 +248,7 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
 
   await thankAndWait(page);
   await expect(page.getByTestId("thank-done")).toContainText("Thanked. Here is every payout.");
-  // The receipt answers the press: its section is the one in front, brought up into view with the focus.
+  // The receipt answers the press: its section is the one in front, with the focus, and in view.
   await expect(page.locator("#thank-split")).toHaveAttribute("data-front", "true");
   // The strip marks it too: a section that stands in the light throughout says nothing by its light alone.
   await expect(page.getByTestId("thank-nav").locator('[aria-current="true"]')).toHaveAttribute("data-section", "thank-split");
@@ -251,13 +290,16 @@ test("the same answer opened again after the thanks: the receipt and what it cos
   // The give fixture was thanked by the test above; this page sent nothing and holds no receipt.
   const { give } = run.fixtures;
   await paste(page, give.giveAddress);
+  const openedAt = await page.evaluate(() => window.scrollY);
   const done = page.getByTestId("thank-done");
   // The Hand's own card says it was thanked; the receipt under it adds no second headline, in either view.
   await expect(done).toContainText("left the contract for", { timeout: 20_000 });
   await expect(done).not.toContainText(/Thanked\.|was thanked for this answer/);
   await expect(page.getByTestId("thank-swipe")).toHaveCount(0);
-  // Nobody pressed anything on this page: a receipt read back from the chain is not brought to them.
+  // Nobody pressed anything on this page: a receipt read back from the chain is not brought to them,
+  // and the page stays where it opened.
   await expect(page.locator("#thank-split")).not.toBeFocused();
+  expect(await settledY(page)).toBe(openedAt);
 
   const cost = await spent(page);
   expect(cost.count).toBe(1);
@@ -266,6 +308,58 @@ test("the same answer opened again after the thanks: the receipt and what it cos
   expect(await expectRowsMatchReceipts(cost.rows)).toBe(cost.fee);
   // The block's time is the chain's: the line names the block the receipt names, with a time after it.
   expect(cost.rows[0]!.text).toMatch(new RegExp(`block ${grouped(cost.rows[0]!.block)} · \\d+ \\w+ \\d\\d:\\d\\d`));
+});
+
+test("the receipt is brought only as far as it takes: in sight on a laptop the page stays, on a phone it comes clear of the action, and a reload moves nothing", async ({ page }, testInfo) => {
+  // The calm view, where a person reading the page from its top finds the table under the Hand.
+  await page.getByTestId("shell-lens").click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
+  const fresh = shakenAndGiven({ reward: "12" });
+  await paste(page, fresh.given.address);
+  await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
+  await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(page, 1);
+  await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  await expect(page.getByTestId("thank-swipe")).toBeEnabled();
+  const pressedAt = await settledY(page);
+
+  await thankAndWait(page);
+  await expect(page.locator("#thank-split")).toBeFocused();
+  const answeredAt = await settledY(page);
+  const sight = await receiptInSight(page);
+  if (testInfo.project.name === "desk") {
+    // The receipt comes where the table stood, in sight beside the action: the page stays where the eyes are.
+    expect(sight.whole).toBe(true);
+    expect(answeredAt).toBe(pressedAt);
+  } else {
+    // Under a phone's action it comes up only as far as it takes to stand clear of it and of the strip.
+    expect(sight.seen).toBe(true);
+    if (sight.fits) expect(sight.whole).toBe(true);
+  }
+
+  // The same thanked Hand after a reload: what the page finds is not an answer to a press, so nothing
+  // moves. The chain's logs are held back a moment, so the page is seen at rest before the receipt
+  // read back from them arrives (on a phone that rest is the first section's head under the strip,
+  // as for any Hand opened there).
+  const rpcOrigin = new URL(stand.rpc).origin;
+  let holdLogs = true;
+  await page.route(
+    (url) => url.origin === rpcOrigin,
+    async (route) => {
+      if (holdLogs && route.request().postData()?.includes("eth_getLogs")) await new Promise((resolve) => setTimeout(resolve, 2_500));
+      await route.continue();
+    },
+  );
+  await page.reload();
+  await page.getByTestId("thank-input").fill(fresh.given.address);
+  await page.getByTestId("thank-open").click();
+  await expect(page.locator("#thank-answer")).toBeVisible({ timeout: 20_000 });
+  const drawnAt = await settledY(page);
+  await expect(page.getByTestId("thank-done")).toHaveCount(0);
+  holdLogs = false;
+  await expect(page.getByTestId("thank-spent")).toHaveAttribute("data-status", "read", { timeout: 20_000 });
+  await expect(page.locator("#thank-split")).not.toBeFocused();
+  expect(await settledY(page)).toBe(drawnAt);
 });
 
 test("the undeployed account: the set-up band, two steps, then code, a thanked hand and the giver's money", async ({ page }) => {

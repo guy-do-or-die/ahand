@@ -41,11 +41,12 @@ const Front = createContext<{ front: string | undefined; last: string | undefine
  * the field being typed in is left (a phone's keyboard goes with it), and all of them stand in
  * shade. The strip, the side (a `Section` set `beside` too) and the action stay as they are.
  *
- * `bring`: the section in which the screen answers its own action (the receipt, once a thanks has
- * gone through). When it names one, that section comes in front and up under the strip, with the
- * focus, as a press on the strip brings it. Only as the answer to a press made on this page: a
- * screen never sets it from what it found on opening or after a reload, so nothing moves a page
- * nobody pressed on.
+ * `bring`: the id of what answers the screen's own action (the receipt, once a thanks has gone
+ * through). When it names one, the section that holds it comes in front, with the focus, as a
+ * press on the strip brings it; but the page moves only when the answer is not wholly in view, and
+ * then only as far as it takes (`block: "nearest"`, as `Go` brings its own): an answer already in
+ * sight stays where the eyes are. Only as the answer to a press made on this page: a screen never
+ * sets it from what it found on opening or after a reload, so nothing moves a page nobody pressed on.
  *
  * `sections` lists every `Section` that has an `id`, in the order they stand on the screen.
  */
@@ -207,8 +208,9 @@ export function Sectioned({
 
   // A section is asked for (by the strip, or by a touch inside it): it is in front from the
   // press, and the page goes to it. The strip also sends the focus there; a touch inside leaves
-  // the focus on what was touched.
-  const move = useCallback((id: string, focus = true) => {
+  // the focus on what was touched. `answer`: the page goes only as far as that part of the
+  // section needs to be in view, and nowhere when it is (`bring`).
+  const move = useCallback((id: string, focus = true, answer?: HTMLElement) => {
     const element = document.getElementById(id);
     if (!element) return;
     const hold = { id, y: window.scrollY, moving: true };
@@ -219,8 +221,8 @@ export function Sectioned({
       hold.y = window.scrollY;
     }, MOVE_MS);
     setFront(id);
-    element.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     if (focus) element.focus({ preventScroll: true });
+    (answer ?? element).scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: answer ? "nearest" : "start" });
   }, []);
   const moveNow = useRef(move);
   moveNow.current = move;
@@ -229,8 +231,11 @@ export function Sectioned({
   const brought = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!bring || locked || brought.current === bring) return;
+    const answer = document.getElementById(bring);
+    const section = answer?.closest<HTMLElement>(".ah-section[id]");
+    if (!answer || !section) return;
     brought.current = bring;
-    move(bring);
+    move(section.id, true, answer);
   }, [bring, locked, move]);
 
   const ids = useMemo(() => sections.map((section) => section.id), [sections]);

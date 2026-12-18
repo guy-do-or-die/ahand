@@ -59,7 +59,7 @@ export function ThankReceipt({
   );
 
   return (
-    <section className="flex flex-col gap-4" data-testid={TID.thank.done} data-hash={hash}>
+    <section id="thank-done" className="flex flex-col gap-4" data-testid={TID.thank.done} data-hash={hash}>
       {/* A thanks said before this visit is said by the Hand's own card above ("Thanked on…"): the
           calm view adds no second headline. A thanks just said is the moment itself. */}
       {before ? null : (
