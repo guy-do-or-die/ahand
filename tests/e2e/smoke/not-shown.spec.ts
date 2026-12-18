@@ -13,7 +13,7 @@
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/smoke/not-shown.spec.ts --project phone --project desk
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { craft, quietDevServer } from "../lib/feat-hand/helpers";
@@ -65,6 +65,23 @@ async function listing(page: Page, handId: string): Promise<{ rewritten: number 
     await route.fulfill({ response, body: listing });
   });
   return seen;
+}
+
+/**
+ * What a page draws with nothing listed, read in a browser context of its own, so the page this
+ * test lists loads the site's scripts for the first time in its context: WebKit gives a script that
+ * a context already loaded past a route, and the listing would never reach the page. The context
+ * takes the project's device, so a phone page is compared with a phone page.
+ */
+async function unlisted(browser: Browser, look: (page: Page) => Promise<void>): Promise<void> {
+  const { viewport, hasTouch, isMobile, deviceScaleFactor, locale } = test.info().project.use;
+  const context = await browser.newContext({ baseURL: stand.site!, viewport, hasTouch, isMobile, deviceScaleFactor, locale });
+  try {
+    await quietDevServer(context, stand.site!);
+    await look(await context.newPage());
+  } finally {
+    await context.close();
+  }
 }
 
 /** Neither of the listed Hand's words stands anywhere on the page. */
@@ -172,10 +189,12 @@ async function careWithLink(page: Page): Promise<void> {
   await expect(page.getByTestId("kit-hand-card")).toBeVisible({ timeout: 20_000 });
 }
 
-test("/care with the listed Hand's link held: the card has no words, from the link or anywhere, and adding to the reward is there", async ({ page }) => {
+test("/care with the listed Hand's link held: the card has no words, from the link or anywhere, and adding to the reward is there", async ({ page, browser }) => {
   // Not listed, the same page draws the words of the link it holds.
-  await careWithLink(page);
-  await expect(page.getByTestId("kit-hand-card")).toContainText(TITLE, { timeout: 20_000 });
+  await unlisted(browser, async (other) => {
+    await careWithLink(other);
+    await expect(other.getByTestId("kit-hand-card")).toContainText(TITLE, { timeout: 20_000 });
+  });
 
   const list = await listing(page, listed.handId);
   await careWithLink(page);
@@ -200,9 +219,11 @@ async function pasted(page: Page, path: "/thank" | "/tip"): Promise<void> {
   await expect(page.locator(`#${path === "/thank" ? "thank" : "tip"}-hand article`)).toBeVisible({ timeout: 20_000 });
 }
 
-test("/thank with an answer to the listed Hand: the thanks is offered, and its card has no words", async ({ page }) => {
-  await pasted(page, "/thank");
-  await expect(page.locator("body")).toContainText(TITLE);
+test("/thank with an answer to the listed Hand: the thanks is offered, and its card has no words", async ({ page, browser }) => {
+  await unlisted(browser, async (other) => {
+    await pasted(other, "/thank");
+    await expect(other.locator("body")).toContainText(TITLE);
+  });
 
   const list = await listing(page, listed.handId);
   await pasted(page, "/thank");
@@ -211,9 +232,11 @@ test("/thank with an answer to the listed Hand: the thanks is offered, and its c
   await noWords(page);
 });
 
-test("/tip with an answer to the listed Hand: the tip is offered, and its card has no words", async ({ page }) => {
-  await pasted(page, "/tip");
-  await expect(page.locator("body")).toContainText(TITLE);
+test("/tip with an answer to the listed Hand: the tip is offered, and its card has no words", async ({ page, browser }) => {
+  await unlisted(browser, async (other) => {
+    await pasted(other, "/tip");
+    await expect(other.locator("body")).toContainText(TITLE);
+  });
 
   const list = await listing(page, listed.handId);
   await pasted(page, "/tip");
@@ -237,9 +260,11 @@ async function checkedOffline(page: Page): Promise<void> {
   }
 }
 
-test("/check with no network reads the listed Hand's link from its bytes, and leaves its words out", async ({ page }) => {
-  await checkedOffline(page);
-  await expect(page.getByTestId("check-offline")).toContainText(TITLE);
+test("/check with no network reads the listed Hand's link from its bytes, and leaves its words out", async ({ page, browser }) => {
+  await unlisted(browser, async (other) => {
+    await checkedOffline(other);
+    await expect(other.getByTestId("check-offline")).toContainText(TITLE);
+  });
 
   const list = await listing(page, listed.handId);
   await checkedOffline(page);
