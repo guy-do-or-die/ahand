@@ -4,6 +4,7 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
+import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, useLens, WindowWhy, type MoneyReading, ActButton } from "../../ui";
@@ -142,7 +143,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
           {view && decimals !== undefined ? (
             <HandCard
               state={state === "missing" ? undefined : state}
-              description={handDescriptionOf(readDescription(opened))}
+              // A Hand the site does not show is tipped for as any other, and its card has no words.
+              description={handDescriptionOf(notShown(opened.head) ? undefined : readDescription(opened))}
               reward={view.reward}
               decimals={decimals}
               listed={listed}

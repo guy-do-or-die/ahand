@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAddressEqual, type Hex, type TransactionReceipt } from "viem";
 
 import { config, PAYEE_CONTRACTS } from "../../config";
+import { notShown } from "../../not-shown";
 import { tally } from "../../count";
 import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { currentLang, t, useLang } from "../../i18n";
@@ -272,7 +273,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   };
 
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
-  const description = readDescription(opened);
+  // A Hand the site does not show is thanked as any other, and its card has no words.
+  const description = notShown(opened.head) ? undefined : readDescription(opened);
   const noReward = view !== undefined && view.reward === 0n;
   const allTicked = ticked.every(Boolean);
   const done = outcome?.kind === "done";
