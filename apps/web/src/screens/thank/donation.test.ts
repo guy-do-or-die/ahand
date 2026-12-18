@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { donationCounts, donationOf, nameOf, type Donee, type Give, type SignalsList } from "@ahand/sdk";
-import { getAddress, pad, zeroHash, type Address } from "viem";
+import { donationCounts, donationOf, nameOf, SIGNALS_ABI, type Donee, type Give, type SignalsList } from "@ahand/sdk";
+import { encodeAbiParameters, encodeEventTopics, getAbiItem, getAddress, pad, zeroHash, type AbiEvent, type Address, type Hex, type Log } from "viem";
 
 import { exactMoney } from "../raise/exact";
-import { donorOf, fundsFor, marksOf, marksText, minterOf, type DonatedHand } from "./donation";
+import { donatedIn, donorOf, fundsFor, marksOf, marksText, minterOf, type DonatedHand } from "./donation";
 
 const at = (n: number): Address => getAddress(pad(`0x${n.toString(16)}`, { size: 20 }));
 const RAISER = at(0xa1);
@@ -99,5 +99,41 @@ describe("the marks that appear", () => {
 
   test("a helper's own adds to the helper's card alone", () => {
     expect(marks({ side: "giving" })).toEqual(["", "🙌 👍"]);
+  });
+});
+
+/** A log as a receipt carries it, of one of Signals' events, emitted at `address`. */
+function logOf(address: Address, eventName: "Donated" | "Down", args: Record<string, unknown>, logIndex: number): Log {
+  const event = getAbiItem({ abi: SIGNALS_ABI, name: eventName }) as AbiEvent;
+  const topics = encodeEventTopics({ abi: [event], eventName, args } as never) as [Hex, ...Hex[]];
+  const plain = event.inputs.filter((input) => !input.indexed);
+  const data = encodeAbiParameters(plain, plain.map((input) => args[input.name!]));
+  return { address, topics, data, blockHash: `0x${"01".repeat(32)}`, blockNumber: 9n, logIndex, transactionHash: `0x${"02".repeat(32)}`, transactionIndex: 0, removed: false };
+}
+
+describe("what a donation gave, read from its receipt", () => {
+  const SIGNALS = at(0x51);
+  const OTHER = at(0x52);
+  const STRANGER = at(0xb1);
+  const donated = (address: Address, payer: Address, doneeId: bigint, amount: bigint, logIndex: number, handId = 7n) => logOf(address, "Donated", { handId, doneeId, amount, reached: amount, payer }, logIndex);
+
+  test("in a bundle only Signals' own Donated of this Hand by this payer is read, whatever comes before it", () => {
+    const logs = [
+      // Another contract with an event of the same shape, in somebody else's operation.
+      donated(OTHER, RAISER, 9n, 1n, 0),
+      // Somebody else's donation in Signals, to another Hand and to this one.
+      donated(SIGNALS, STRANGER, 3n, 70_000n, 1, 8n),
+      donated(SIGNALS, STRANGER, 3n, 70_000n, 2),
+      donated(SIGNALS, RAISER, 1n, 50_000n, 3),
+    ];
+    expect(donatedIn(logs, SIGNALS, 7n, RAISER)).toMatchObject({ handId: 7n, doneeId: 1n, amount: 50_000n, payer: RAISER });
+  });
+
+  test("none when Signals sent none for this payer: a foreign event never stands in for it", () => {
+    expect(donatedIn([donated(OTHER, RAISER, 1n, 50_000n, 0), donated(SIGNALS, STRANGER, 1n, 50_000n, 1)], SIGNALS, 7n, RAISER)).toBeUndefined();
+  });
+
+  test("with no payer known, Signals' own of this Hand still comes before a foreign one", () => {
+    expect(donatedIn([donated(OTHER, RAISER, 9n, 1n, 0), donated(SIGNALS, RAISER, 1n, 50_000n, 1)], SIGNALS, 7n, undefined)).toMatchObject({ doneeId: 1n, amount: 50_000n });
   });
 });

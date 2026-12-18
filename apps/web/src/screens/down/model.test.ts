@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { dataHashOf, describeHand, signalsListOf } from "@ahand/sdk";
+import { encodeAbiParameters, encodeEventTopics, getAbiItem, getAddress, pad, zeroHash, type AbiEvent, type Address, type Hex, type Log } from "viem";
 
-import { baresTitle, countAfter, countedAfterOf, onGiverTakes, onRaiserTakes, priceLineOf } from "./model";
+import { baresTitle, countAfter, countedAfterOf, downIn, onGiverTakes, onRaiserTakes, priceLineOf, SIGNALS_ABI } from "./model";
 
 describe("whether recording the thank puts the bare hash of the title on the chain", () => {
   test("only an unlisted hand's list does: a public one hides nothing, and a hidden one's names no title", () => {
@@ -79,5 +80,39 @@ describe("which reward the line under the form says a 👎 is 1 % of", () => {
 
   test("the asker's 👎 on the helper is always 1 % of the hand's reward", () => {
     expect(priceLineOf("giver", 10_000n * dollar, 10_000n * dollar, 100n * dollar, 100n * dollar)).toBe("giver");
+  });
+});
+
+/** A log as a receipt carries it, of one of Signals' events, emitted at `address`. */
+function logOf(address: Address, eventName: "Donated" | "Down", args: Record<string, unknown>, logIndex: number): Log {
+  const event = getAbiItem({ abi: SIGNALS_ABI, name: eventName }) as AbiEvent;
+  const topics = encodeEventTopics({ abi: [event], eventName, args } as never) as [Hex, ...Hex[]];
+  const plain = event.inputs.filter((input) => !input.indexed);
+  const data = encodeAbiParameters(plain, plain.map((input) => args[input.name!]));
+  return { address, topics, data, blockHash: `0x${"01".repeat(32)}`, blockNumber: 9n, logIndex, transactionHash: `0x${"02".repeat(32)}`, transactionIndex: 0, removed: false };
+}
+
+describe("what a 👎 put, read from its receipt", () => {
+  const at = (n: number): Address => getAddress(pad(`0x${n.toString(16)}`, { size: 20 }));
+  const SIGNALS = at(0x51);
+  const OTHER = at(0x52);
+  const ME = at(0xa1);
+  const STRANGER = at(0xb1);
+  const THEM = at(0xa2);
+  const down = (address: Address, from: Address, weight: bigint, logIndex: number, handId = 7n) =>
+    logOf(address, "Down", { handId, from, to: THEM, role: 1, amount: weight, weight, base: weight * 100n, byCounted: false, doneeId: 1n, textHash: zeroHash }, logIndex);
+
+  test("in a bundle only Signals' own Down of this Hand by this sender is read, whatever comes after it", () => {
+    const logs = [
+      down(SIGNALS, ME, 50_000n, 0),
+      // Somebody else's 👎 in Signals on the same Hand, and another contract's event of the same shape from this account.
+      down(SIGNALS, STRANGER, 2_000_000n, 1),
+      down(OTHER, ME, 3_000_000n, 2),
+    ];
+    expect(downIn(logs, SIGNALS, 7n, ME)).toMatchObject({ from: ME, weight: 50_000n });
+  });
+
+  test("none when Signals sent none for this sender on this Hand", () => {
+    expect(downIn([down(OTHER, ME, 50_000n, 0), down(SIGNALS, STRANGER, 50_000n, 1), down(SIGNALS, ME, 50_000n, 2, 8n)], SIGNALS, 7n, ME)).toBeUndefined();
   });
 });

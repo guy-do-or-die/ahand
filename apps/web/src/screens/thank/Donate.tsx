@@ -1,6 +1,6 @@
 import { COUNT_UNIT, donationCalls, donationCounts, donationOf, mintGiveCall, mintThankCall, SIGNALS_ABI, type Call, type CoreHand, type DonationSide, type DonationStep, type Give, type SignalsList } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Hex } from "viem";
+import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useChainStatus, useCost, useHand } from "../../chain";
 import { config } from "../../config";
@@ -17,7 +17,7 @@ import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useK
 import { baresTitle, countAfter } from "../down/model";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
-import { donorOf, fundsFor, marksOf, marksText, minterOf, readDonationPlace } from "./donation";
+import { donatedIn, donorOf, fundsFor, marksOf, marksText, minterOf, readDonationPlace } from "./donation";
 import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
 
 /**
@@ -63,7 +63,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   /** A send pressed here: only its end moves the page. */
   const own = useRef(false);
 
-  const settle = (result: SendResult) => {
+  const settle = (result: SendResult, payer?: Address) => {
     const refused = t("thank.fund.refused");
     const failure = sendFailure(result, { "failed-check": refused, refused });
     // The common sentence speaks of two steps, and here there may be three. After a step that went it is never "nothing was sent", nor "only the cost was spent".
@@ -72,8 +72,8 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     if (!result.ok) return;
     const hash = result.receipt.transactionHash;
     if (!pays) return setOutcome({ kind: "done", hash });
-    const donated = parseEventLogs({ abi: SIGNALS_ABI, logs: result.receipt.logs, eventName: "Donated" }).find((log) => log.args.handId === handId);
-    setOutcome(donated ? { kind: "done", hash, money: donated.args } : { kind: "failed", what: t("thank.fund.unconfirmed"), held: true });
+    const donated = signals ? donatedIn(result.receipt.logs, signals, handId, payer) : undefined;
+    setOutcome(donated ? { kind: "done", hash, money: donated } : { kind: "failed", what: t("thank.fund.unconfirmed"), held: true });
   };
   // The only mint of a helper's own is its 🙌.
   const minted = (at: Address) => mintedProbe(at, handId, side === "giving" ? "give" : "thank");
@@ -220,7 +220,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     own.current = true;
     setOutcome(undefined);
     const probes = { mint: minted(signals), approve: approvalProbe(hand.token, signals), donate: donatedProbe(signals, handId, account) };
-    settle(await kept.send(plan.live!.calls, { steps: steps.map(({ step }) => ({ action: step, probe: probes[step] })) }));
+    settle(await kept.send(plan.live!.calls, { steps: steps.map(({ step }) => ({ action: step, probe: probes[step] })) }), account);
     busy.current = false;
   };
 

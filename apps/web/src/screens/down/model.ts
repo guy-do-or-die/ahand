@@ -1,6 +1,6 @@
 import { aHandSignalsAbi } from "@ahand/abi";
 import { COUNT_UNIT, dataHashOf, giverDownPrice, measuredPrice, nameOf, raiserDownTakes, readDonees, replyDownPrice, roomOf, rootOf, type Donee, type DownPrice, type MatchedData, type Statement } from "@ahand/sdk";
-import { encodeFunctionData, getAbiItem, keccak256, stringToBytes, type Address, type Hex, type AbiEvent, type PublicClient } from "viem";
+import { encodeFunctionData, getAbiItem, isAddressEqual, keccak256, parseEventLogs, stringToBytes, type Address, type Hex, type AbiEvent, type Log, type PublicClient } from "viem";
 
 import type { Probe } from "../../chain/finality";
 import { probeOf } from "../../wallet/effects";
@@ -106,6 +106,19 @@ export function downGiverCall(signals: Address, handId: bigint, give: { signer: 
 /** A `Down` by this account for this Hand: the 👎 itself, looked for when the wallet's answer was lost. */
 export function downProbe(signals: Address, handId: bigint): Probe {
   return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "Down" }) as AbiEvent, (from) => ({ handId, from }));
+}
+
+/**
+ * The 👎 this account put on this Hand, read from the receipt of its own send: Signals' `Down`,
+ * and only Signals'. The receipt of a bundle carries other people's operations too, a 👎 among
+ * them, and any contract can emit an event of the same shape, so the emitter, the Hand and the
+ * sender are checked before the page says whether their 👎 grew. The last such one, if any.
+ */
+export function downIn(logs: readonly Log[], signals: Address, handId: bigint, from: Address) {
+  const own = logs.filter((log) => isAddressEqual(log.address, signals));
+  return parseEventLogs({ abi: SIGNALS_ABI, logs: own, eventName: "Down" })
+    .filter((log) => log.args.handId === handId && isAddressEqual(log.args.from, from))
+    .at(-1)?.args;
 }
 
 export interface DownReads {

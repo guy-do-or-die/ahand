@@ -1,5 +1,5 @@
 import { askingSideOf, donationCounts, namesAuthor, readDonation, readDonees, rootOf, SIGNALS_ABI, type Donation, type DonationSide, type Donee, type Give, type SignalsList } from "@ahand/sdk";
-import { isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
+import { isAddressEqual, parseEventLogs, type Address, type Hex, type Log, type PublicClient } from "viem";
 
 /**
  * What either side of a thanked Hand can still leave in AHandSignals, without React: money to a
@@ -91,4 +91,16 @@ export function marksOf(input: { side: DonationSide; amount: bigint; decimals: n
 /** A card's marks as a sentence names them, kept on one line: "🙏 👍", with a number only where more than one 👍 comes, "🙏 👍 +3". Empty when there are none. */
 export function marksText({ thank, give, up }: Marks): string {
   return [thank > 0 ? "🙏" : "", give > 0 ? "🙌" : "", up > 0n ? "👍" : "", up > 1n ? `+${up}` : ""].filter(Boolean).join("\u00a0");
+}
+
+/**
+ * What this payer gave to a fund for this Hand, read from the receipt of its own send: Signals'
+ * `Donated`, and only Signals'. The receipt of a bundle carries other people's operations too,
+ * and any contract can emit an event of the same shape, so the emitter, the Hand and the payer are
+ * checked before a sum or a fund is named. With no payer known (a send followed after a reload)
+ * the first of Signals' own for this Hand is taken.
+ */
+export function donatedIn(logs: readonly Log[], signals: Address, handId: bigint, payer: Address | undefined) {
+  const own = logs.filter((log) => isAddressEqual(log.address, signals));
+  return parseEventLogs({ abi: SIGNALS_ABI, logs: own, eventName: "Donated" }).find((log) => log.args.handId === handId && (payer === undefined || isAddressEqual(log.args.payer, payer)))?.args;
 }

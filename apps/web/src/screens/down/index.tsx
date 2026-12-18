@@ -1,7 +1,7 @@
 import { publicKeyOf } from "@ahand/deliver";
 import { approveCall, askingSideOf, mintThankCall, namesAuthor, openAddress, readAsker, readDescription, rootOf, type Call } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type Hex } from "viem";
+import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -20,7 +20,7 @@ import { leavesDown, useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
-import { baresTitle, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
+import { baresTitle, downIn, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
 
@@ -241,14 +241,13 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
     if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
     if (failure) return setOutcome({ kind: "failed", ...failure, held: !result.ok && result.reason === "unknown" });
     if (!result.ok) return;
-    const downs = parseEventLogs({ abi: SIGNALS_ABI, logs: result.receipt.logs, eventName: "Down" });
+    const put = downIn(result.receipt.logs, signals!.address, prepared!.handId, prepared!.speaker);
     const at = { address: signals!.address, abi: SIGNALS_ABI } as const;
     const [down, downed] = await Promise.all([
       clientOf(prepared!.chainId).readContract({ ...at, functionName: "balanceOf", args: [prepared!.against, SIGNAL_DOWN] }),
       clientOf(prepared!.chainId).readContract({ ...at, functionName: "downed", args: [prepared!.against] }),
     ]);
-    const put = downs.at(-1)?.args.weight ?? 0n;
-    setOutcome(downs.length > 0 ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
+    setOutcome(put ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put.weight) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
   };
 
   // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
