@@ -53,6 +53,8 @@ import {
 import { HANDY_CALLS, handyPath } from "../src/config/schema.ts";
 import { handyProxy } from "../vite.shared.ts";
 import { LIMITED_AGAIN_MS } from "../../notify/src/notify.ts";
+import { aHandCoreAbi } from "@ahand/abi";
+import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address, type Hex } from "viem";
 
 /**
  * apps/web/vercel.json, the public test deployment's settings (apps/web/deploy.ts): Vercel reads
@@ -682,24 +684,45 @@ describe("the notify server's Vercel Function: its addresses, and the function a
 
   test("node hands the second try to the host's waitUntil, read from the request's context, and the second post goes; with no context it says so and the try runs on in the process", async () => {
     const { startRelay } = (await import(`${import.meta.dir}/../../../infra/relay/relay.ts`)) as { startRelay(options: { port: number; log?: (line: string) => void }): { url: string; stop(): Promise<void> } };
+    // A node of the chain that has two thanks, each with the Given a giver's watch waits for.
+    const receipts = new Map<string, unknown>();
+    const node = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(request) {
+        const { id, method, params } = (await request.json()) as { id: number; method: string; params: unknown[] };
+        if (method === "eth_getBlockByNumber") return Response.json({ jsonrpc: "2.0", id, result: { number: "0x1", hash: `0x${"01".repeat(32)}`, timestamp: `0x${Math.floor(Date.now() / 1000).toString(16)}`, transactions: [] } });
+        return Response.json({ jsonrpc: "2.0", id, result: receipts.get(String(params[0])) ?? null });
+      },
+    });
     const relay = startRelay({ port: 0, log: () => undefined });
     try {
       const copied = await lambda("lambda-notify-again");
       const settings = join(copied, "apps/web", NOTIFY_DIR, "notify.json");
-      writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), relays: [relay.url] }));
+      const read = JSON.parse(readFileSync(settings, "utf8")) as { chainId: number; cores: Address[] };
+      writeFileSync(settings, JSON.stringify({ ...read, relays: [relay.url], rpc: `http://127.0.0.1:${node.port}` }));
       const server = newChatKey();
       const client = "https://api.farcaster.xyz/v1/frame-notifications";
-      /** Two keys each watched by a raiser, with an answer waiting for each. */
+      const core = read.cores[0]!;
+      const signer = "0x1111111111111111111111111111111111111111" as Address;
+      const logOf = (name: "Thanked" | "Given", args: Record<string, unknown>, tx: string) => {
+        const inputs = (getAbiItem({ abi: aHandCoreAbi, name }) as { inputs: readonly { name: string; type: string; indexed?: boolean }[] }).inputs.filter((input) => !input.indexed);
+        return { address: core, topics: encodeEventTopics({ abi: aHandCoreAbi, eventName: name, args: args as never }), data: encodeAbiParameters(inputs, inputs.map((input) => args[input.name])), blockNumber: "0x1", logIndex: "0x0", transactionIndex: "0x0", transactionHash: tx, blockHash: `0x${"01".repeat(32)}`, removed: false };
+      };
+      /** Two givers each watching for the thanks of their own Give, and the transaction of each thanks. */
       const ids: string[] = [];
       const keys: string[] = [];
-      for (const token of ["tok-1", "tok-2"]) {
-        const inbox = newChatKey();
-        const watch = await signWatch(inbox.secret, server.pub, { v: 1, role: "raiser", to: [{ via: "farcaster", url: client, token, lang: "en", site: "https://ahand.in" }], read: [] }, { now: Math.floor(Date.now() / 1000) });
-        const sender = newChatKey();
-        const { wrap } = wrapEnvelope(inbox.pub, { v: 1, kind: "give", hand: { chainId: config.chain.id, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "12" }, giveLink: "https://ahand.in/12#give", replyTo: sender.pub }, sender.secret);
-        expect((await storeBlobs([relay.url], [watch, wrap])).ok).toBe(true);
-        ids.push(wrap.id);
-        keys.push(inbox.pub);
+      for (const [n, token] of ["tok-1", "tok-2"].entries()) {
+        const chat = newChatKey();
+        const dataHash = `0x${(n + 1).toString(16).padStart(2, "0").repeat(32)}` as Hex;
+        const watch = await signWatch(chat.secret, server.pub, { v: 1, role: "giver", to: [{ via: "farcaster", url: client, token, lang: "en", site: "https://ahand.in" }], read: [], thanks: { chainId: read.chainId, core, handId: "12", signer, dataHash } }, { now: Math.floor(Date.now() / 1000) });
+        expect((await storeBlobs([relay.url], [watch])).ok).toBe(true);
+        const tx = `0x${(0xe0 + n).toString(16).repeat(32)}`;
+        const given = { handId: 12n, signer, payee: signer, amount: 5n, claimBps: 7000, routeHash: `0x${"00".repeat(32)}`, dataHash };
+        const thanked = { handId: 12n, token: signer, reward: 10n, dataHash: `0x${"00".repeat(32)}` };
+        receipts.set(tx, { transactionHash: tx, blockHash: `0x${"01".repeat(32)}`, blockNumber: "0x1", status: "0x1", from: signer, to: core, logs: [logOf("Thanked", thanked, tx), logOf("Given", given, tx)], gasUsed: "0x1", cumulativeGasUsed: "0x1", effectiveGasPrice: "0x1", transactionIndex: "0x0", type: "0x2", logsBloom: `0x${"00".repeat(256)}`, contractAddress: null });
+        ids.push(tx);
+        keys.push(chat.pub);
       }
       const script = join(scratch, "again-notify.mjs");
       // The client has no room until told otherwise, and the half-minute pause is cut to a moment.
@@ -709,7 +732,9 @@ describe("the notify server's Vercel Function: its addresses, and the function a
         globalThis.setTimeout = (run, ms, ...rest) => timer(run, ms === pauseMs ? 10 : ms, ...rest);
         let room = false;
         const posted = [];
+        const node = globalThis.fetch;
         globalThis.fetch = async (url, init) => {
+          if (String(url).startsWith("http://127.0.0.1:")) return node(url, init);
           if (String(url) !== client) throw new TypeError("not the client");
           const { tokens } = JSON.parse(init.body);
           posted.push(tokens[0]);
@@ -719,7 +744,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
         const context = Symbol.for("@vercel/request-context");
         globalThis[context] = { get: () => ({ waitUntil: (work) => void handed.push(work) }) };
         const { default: handler } = await import(entry);
-        const sent = (n) => handler.fetch(new Request("https://ahand.in/api/notify/sent", { method: "POST", body: JSON.stringify({ id: ids[n], to: keys[n], kind: "give" }) }));
+        const sent = (n) => handler.fetch(new Request("https://ahand.in/api/notify/thanked", { method: "POST", body: JSON.stringify({ tx: ids[n], to: keys[n] }) }));
         const first = (await sent(0)).status;
         const atAnswer = [handed.length, handed.every((work) => work instanceof Promise), posted.length];
         room = true;
@@ -750,6 +775,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       ]);
     } finally {
       await relay.stop();
+      await node.stop(true);
     }
   }, 120_000);
 });

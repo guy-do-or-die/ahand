@@ -29,11 +29,13 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  * It logs counts, never keys, ids or tokens. Anybody can name a wrap they saw on a relay, so the answer
  * says only what they could see there themselves: never whether someone watches, whether the message
  * was read, or what the client said. The page therefore says everything twice (apps/web notify.ts).
- * A place the client had no room for (one notification per 30 s for a token), or whose post got no
- * answer or a failing one (5xx), is held in memory after the answer, and tried once more half a
+ * A thanks the client had no room for (one notification per 30 s for a token), or whose post got
+ * no answer or a failing one (5xx), is held in memory after the answer, and tried once more half a
  * minute later, while the function runs: the page that said it may be closed by then. Before that
- * try the watch is read anew, so what was read or taken back in the meantime is not told, and a try
- * that comes much later than that, from a function the host held still, is not made at all.
+ * try the watch is read anew, so what was taken back in the meantime is not told, and a try that
+ * comes much later than that, from a function the host held still, is not made at all. What `sent`
+ * names gets no such try: a stranger needs only a fresh key, a wrap and a watch to make one, and
+ * each would hold the function half a minute; the page that said it says it again 30 s later.
  */
 
 export const API = "/api/notify";
@@ -171,8 +173,8 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     );
   }
 
-  /** Tells one place. True when the client took it. */
-  async function tellAt(to: NotifyTo, happened: Happened, id: string, still: Still): Promise<boolean> {
+  /** Tells one place. True when the client took it. With `still`, a place that had no room or did not answer is tried once more. */
+  async function tellAt(to: NotifyTo, happened: Happened, id: string, still: Still | undefined): Promise<boolean> {
     const details = checkDetails(to, hosts);
     const site = siteOf(to.site);
     if (!details || !site) return false;
@@ -182,14 +184,14 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     const note: Note = { id: `ahand-${id}`, title, body, targetUrl: `${site}${PATHS[happened]}` };
     const sent = await sendNote({ url: details.url, tokens: [details.token] }, note, fetchFn);
     if (sent.failed) log(`notify: a client's URL failed (${sent.failed})`);
-    if (sent.rateLimited.length > 0 || sent.again) tryAgain(one, details, note, still);
+    if (still && (sent.rateLimited.length > 0 || sent.again)) tryAgain(one, details, note, still);
     if (sent.successful.length === 0) return false;
     remember(one);
     return true;
   }
 
   /** Tells every place of a watch. Said again, whoever was told already is not: the id is the same. */
-  async function tell(watch: Watch, happened: Happened, id: string, still: Still): Promise<Response> {
+  async function tell(watch: Watch, happened: Happened, id: string, still?: Still): Promise<Response> {
     const outcomes = await Promise.all(watch.to.map((to) => tellAt(to, happened, id, still)));
     log(`notify: told at ${outcomes.filter(Boolean).length} of ${outcomes.length}`);
     return done();
@@ -204,12 +206,8 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     if (!wrap) return json(404, { ok: false, why: "no relay has this wrap for this key" });
     // Too old, nobody asked, or the page has read it already: nothing to tell.
     if (wrap.created_at < now() - FRESH_SECONDS || !watch || watch.read.includes(readMark(id))) return done();
-    const bell = await bellOf(watch, key, to);
-    const still: Still = async () => {
-      const anew = await watchOf(key, to);
-      return anew && !anew.read.includes(readMark(id)) && (await bellOf(anew, key, to)) === bell ? anew : undefined;
-    };
-    return tell(watch, watch.role === "giver" ? "reply" : kind === "give" ? "answer" : "message", bell, still);
+    // No second try here: the page says it again, and anyone could make one (above).
+    return tell(watch, watch.role === "giver" ? "reply" : kind === "give" ? "answer" : "message", await bellOf(watch, key, to));
   }
 
   async function thanked(key: Hex, body: Record<string, unknown>): Promise<Response> {

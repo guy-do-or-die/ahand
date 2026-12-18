@@ -354,16 +354,39 @@ describe("the server", () => {
     for (const line of lines) expect(line.includes(chat.pub.slice(2)) || line.includes(tx.slice(2)) || line.includes("tok")).toBe(false);
   });
 
-  it("posts nothing on the second try that the page's own repeat told first, and tries once however often it is said meanwhile", async () => {
+  /** A giver's chat key watched for the thanks of its Give, `n` apart from any other, and that thanks in the next receipt read. */
+  const thankedGiver = async (on: { thanks: { thanks: Thanks[] } }, token: string, n: number) => {
+    const chat = newChatKey();
+    const signer = "0x1111111111111111111111111111111111111111" as Address;
+    const dataHash = `0x${(n + 1).toString(16).padStart(2, "0").repeat(32)}` as Hex;
+    const give = { chainId: 84532, core: CORE, handId: "12", signer, dataHash };
+    await ask(chat, { role: "giver", to: [place(token)], thanks: give });
+    on.thanks.thanks.push({ ...give, handId: 12n });
+    return { chat, give, body: { tx: `0x${(n + 1).toString(16).padStart(2, "0").repeat(32)}`, to: chat.pub } };
+  };
+
+  it("an answer or a message the client had no room for gets no second try in the function: anyone could make one, and the page says it again", async () => {
     const on = runningWith();
     const { client, lines, host } = on;
     const inbox = newChatKey();
     await ask(inbox);
-    const body = { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" };
-    for (let time = 0; time < 5; time++) expect(await say(on, "sent", body)).toEqual([200, 1]);
+    expect(await say(on, "sent", { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" })).toEqual([200, 1]);
+    expect(await say(on, "sent", { id: (await send(inbox.pub, "note")).id, to: inbox.pub, kind: "note" })).toEqual([200, 1]);
+    expect([host.waits.length, host.work.length]).toEqual([0, 0]);
+    on.room(true);
+    await host.run();
+    expect(client.posted.length).toBe(2);
+    expect(lines).toEqual(["notify: told at 0 of 1", "notify: told at 0 of 1"]);
+  });
+
+  it("posts nothing on the second try that the page's own repeat told first, and tries once however often it is said meanwhile", async () => {
+    const on = runningWith();
+    const { client, lines, host } = on;
+    const { body } = await thankedGiver(on, "tok-g", 0);
+    for (let time = 0; time < 5; time++) expect(await say(on, "thanked", body)).toEqual([200, 1]);
     expect(host.waits.length).toBe(1);
     on.room(true);
-    expect(await say(on, "sent", body)).toEqual([200, 1]);
+    expect(await say(on, "thanked", body)).toEqual([200, 1]);
     await host.run();
     expect(client.posted.length).toBe(6);
     expect(lines.filter((line) => line.includes("second try"))).toEqual([]);
@@ -372,34 +395,31 @@ describe("the server", () => {
   it("tries a second time only: a client still without room then is not posted to a third time", async () => {
     const on = runningWith();
     const { client, lines, host } = on;
-    const inbox = newChatKey();
-    await ask(inbox);
-    expect(await say(on, "sent", { id: (await send(inbox.pub)).id, to: inbox.pub, kind: "give" })).toEqual([200, 1]);
+    const { body } = await thankedGiver(on, "tok-g", 0);
+    expect(await say(on, "thanked", body)).toEqual([200, 1]);
     await host.run();
     expect([client.posted.length, host.waits.length, host.work.length]).toEqual([2, 0, 0]);
     expect(lines.at(-1)).toBe("notify: told at 0 of 1 on a second try");
   });
 
-  it("reads the watch anew before the second try: what was read or taken back meanwhile is not told; with no relay to ask, it is", async () => {
+  it("reads the watch anew before the second try: a watch that waits for another Give or another place meanwhile is not told; with no relay to ask, it is", async () => {
     const relays = [relay.url];
     const on = runningWith({ relays });
     const { client, host } = on;
-    const [read, gone, unheard] = [newChatKey(), newChatKey(), newChatKey()];
-    const wraps = [await send(read.pub), await send(gone.pub), await send(unheard.pub)] as const;
-    for (const key of [read, gone]) await ask(key);
-    await ask(unheard, { to: [place("tok-u")] });
-    for (const [n, key] of [read, gone, unheard].entries()) expect(await say(on, "sent", { id: wraps[n]!.id, to: key.pub, kind: "give" })).toEqual([200, 1]);
-    await ask(read, { read: [readMark(wraps[0].id)] });
-    await ask(gone, { to: [place("another")] });
+    const changed = await thankedGiver(on, "tok-c", 0);
+    const gone = await thankedGiver(on, "tok-o", 1);
+    const unheard = await thankedGiver(on, "tok-u", 2);
+    for (const giver of [changed, gone, unheard]) expect(await say(on, "thanked", giver.body)).toEqual([200, 1]);
+    await ask(changed.chat, { role: "giver", to: [place("tok-c")], thanks: { ...changed.give, dataHash: `0x${"99".repeat(32)}` } });
+    await ask(gone.chat, { role: "giver", to: [place("another")], thanks: gone.give });
     on.room(true);
     await host.run();
-    expect(client.posted.map((p) => p.body.tokens)).toEqual([["tok"], ["tok"], ["tok-u"], ["tok-u"]]);
-    expect(await say(on, "sent", { id: wraps[2].id, to: unheard.pub, kind: "give" })).toEqual([200, 0]);
+    expect(client.posted.map((p) => p.body.tokens)).toEqual([["tok-c"], ["tok-o"], ["tok-u"], ["tok-u"]]);
+    expect(await say(on, "thanked", unheard.body)).toEqual([200, 0]);
     // The client is full again, and by the second try no relay answers.
     on.room(false);
-    const other = newChatKey();
-    await ask(other);
-    expect(await say(on, "sent", { id: (await send(other.pub)).id, to: other.pub, kind: "give" })).toEqual([200, 1]);
+    const other = await thankedGiver(on, "tok-n", 3);
+    expect(await say(on, "thanked", other.body)).toEqual([200, 1]);
     relays.length = 0;
     on.room(true);
     await host.run();
@@ -409,11 +429,11 @@ describe("the server", () => {
   it("makes no second try that comes later than it should, as from a function the host held still during the pause", async () => {
     let clock = NOW;
     const on = runningWith({ now: () => clock });
-    const { client, lines, host } = on;
-    const [late, due] = [newChatKey(), newChatKey()];
-    await ask(late);
-    await ask(due, { to: [place("tok-d")] });
-    expect(await say(on, "sent", { id: (await send(late.pub)).id, to: late.pub, kind: "give" })).toEqual([200, 1]);
+    const { client, lines, host, thanks } = on;
+    thanks.at = NOW;
+    const late = await thankedGiver(on, "tok", 0);
+    const due = await thankedGiver(on, "tok-d", 1);
+    expect(await say(on, "thanked", late.body)).toEqual([200, 1]);
     on.room(true);
     clock += (LIMITED_AGAIN_MS + AGAIN_SLACK_MS) / 1000 + 1;
     await host.run();
@@ -421,7 +441,7 @@ describe("the server", () => {
     expect(lines.at(-1)).toBe("notify: a second try came too late, not made");
     // On time, a few seconds after the half minute, it is made.
     on.room(false);
-    expect(await say(on, "sent", { id: (await send(due.pub)).id, to: due.pub, kind: "give" })).toEqual([200, 1]);
+    expect(await say(on, "thanked", due.body)).toEqual([200, 1]);
     on.room(true);
     clock += LIMITED_AGAIN_MS / 1000 + 3;
     await host.run();
@@ -460,16 +480,14 @@ describe("the server", () => {
     }) as typeof fetch;
     const on = runningWith({ fetch: fetchFn });
     const { lines, host } = on;
-    const [silent, failing, refusing] = [newChatKey(), newChatKey(), newChatKey()];
-    for (const key of [silent, failing, refusing]) await ask(key);
-    const bodies = [await send(silent.pub), await send(failing.pub), await send(refusing.pub)].map((wrap, n) => ({ id: wrap.id, to: [silent, failing, refusing][n]!.pub, kind: "give" }));
+    const givers = [await thankedGiver(on, "tok-s", 0), await thankedGiver(on, "tok-f", 1), await thankedGiver(on, "tok-r", 2)];
     for (const [n, outcome] of (["none", 503, 400] as const).entries()) {
       outcomes.push(outcome);
-      expect((await on.handle(post("sent", bodies[n]))).status).toBe(200);
+      expect((await on.handle(post("thanked", givers[n]!.body))).status).toBe(200);
     }
     // Said again meanwhile, and again no answer: still one try.
     outcomes.push("none");
-    await on.handle(post("sent", bodies[0]));
+    await on.handle(post("thanked", givers[0]!.body));
     expect([posts, host.waits.length]).toEqual([4, 2]);
     await host.run();
     expect([posts, taken.posted.length]).toEqual([6, 2]);

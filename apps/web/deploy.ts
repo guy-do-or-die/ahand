@@ -105,9 +105,10 @@ export const NOTIFY_PATHS = "/api/notify/(.*)";
 export const NOTIFY_DIR = "notify";
 /**
  * One call reads the relays (up to 2.5 s) and, at the same time, a receipt and its block (6.5 s at
- * worst), then posts to a client (3 s). A place the client had no room for, or that did not answer,
- * is tried once more after the answer, 32 s on, reading the relays and posting again: about 50 s in
- * all. A try that comes later than 37 s on is not made.
+ * worst), then posts to a client (3 s). A thanks the client had no room for, or that it did not
+ * answer, is tried once more after the answer, 32 s on, reading the relays and posting again: about
+ * 50 s in all. A try that comes later than 37 s on is not made. A call about a wrap (`sent`) gets no
+ * such try and ends with its answer, some 6 s at most.
  */
 export const NOTIFY_MAX_SECONDS = 60;
 export const NOTIFY_SRC = join(REPO_ROOT, "apps/notify");
