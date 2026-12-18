@@ -41,6 +41,7 @@ const KIT = [
 
 const THEMES = ["light", "dark"] as const;
 const PAPER = { light: "rgb(250, 250, 247)", dark: "rgb(16, 16, 20)" } as const;
+const CARD = { light: "rgb(255, 255, 255)", dark: "rgb(23, 23, 28)" } as const;
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 /**
@@ -469,9 +470,9 @@ test("a sheet opens as a dialog in both themes, and closes", async ({ page }) =>
       await expect(sheet).toHaveCSS("background-color", PAPER[theme]);
       expect(await sheet.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
     } else {
-      // From 768 pixels it is a 560-pixel panel over a scrim.
+      // From 768 pixels it is a 560-pixel card, in the card's tone, over a veil of the page's paper.
       const inner = sheet.locator(".ah-sheet__panel");
-      await expect(inner).toHaveCSS("background-color", PAPER[theme]);
+      await expect(inner).toHaveCSS("background-color", CARD[theme]);
       expect((await inner.boundingBox())!.width).toBe(560);
       await expect(sheet).not.toHaveCSS("background-color", PAPER[theme]);
     }
