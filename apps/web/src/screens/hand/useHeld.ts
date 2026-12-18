@@ -97,16 +97,21 @@ export function useOpening(held: Held | undefined): Opening | undefined {
         // A Hand the site does not show is refused by the number its link names, before the link
         // is opened and before the network is asked: its words are never read here.
         const head = peekHeld(held.fragment);
-        if (head && notShown(head)) return { refused: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) };
+        if (head && notShown(head)) return { refused: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME, head.kind) };
         return openHeld(held, getHand, LINK_OPTIONS, trusts);
       }
       // A short link: fetch the long address it points at and hold that instead. The screen then
       // opens the long one as always (this effect runs again with it), at the long address's own path.
+      // A short link carries no number, so the relays are asked for its record by its own key
+      // before a Hand the site does not show can be known; that Hand's `d` is then kept out of the
+      // address bar, and the long address is refused as above, before it is opened.
       const long = await openShort(short, held.before, config.site, config.relays);
       if (!live) return undefined;
       remember({ ...long, via: openedLink()?.via ?? "address" });
       const url = new URL(long.before);
-      if (url.pathname !== "/") navigate(url.pathname + url.search, { replace: true });
+      const head = peekHeld(long.fragment);
+      const search = head && notShown(head) ? "" : url.search;
+      if (url.pathname !== "/") navigate(url.pathname + search, { replace: true });
       return undefined;
     };
     open().then(
