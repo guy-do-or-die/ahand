@@ -52,6 +52,7 @@ import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./del
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
+import { Refused } from "../hand/Refused";
 import { isListed, useDecimals, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
@@ -133,6 +134,13 @@ export default function GiveScreen() {
         <p className="ah-meta m-0" data-testid={TID.give.checking}>
           {t("give.opening")}
         </p>
+      </Frame>
+    );
+  }
+  if (opening.status === "notShown") {
+    return (
+      <Frame>
+        <Refused failure={opening.failure} />
       </Frame>
     );
   }

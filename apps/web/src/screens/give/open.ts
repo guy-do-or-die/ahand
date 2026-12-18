@@ -1,4 +1,4 @@
-import { CoreRefused, getHandFor, LinkError, openAddress, UntrustedCore, type OpenedAddress } from "@ahand/sdk";
+import { CoreRefused, fromText, getHandFor, LinkError, openAddress, peekLink, UntrustedCore, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { useCallback, useEffect, useState } from "react";
 
@@ -6,7 +6,9 @@ import { CLIENTS } from "../../chain";
 import { config } from "../../config";
 import { isNetworkError } from "../../chain/errors";
 import { LINK_OPTIONS } from "../../chain/paths";
+import { notShown, SITE_NAME } from "../../not-shown";
 import type { OpenedLink } from "../../store/memory";
+import { notShownFailure, type Failure } from "../hand/held";
 
 /**
  * The link this tab holds (store/memory.ts), opened as every screen opens one: the SDK's
@@ -16,7 +18,13 @@ import type { OpenedLink } from "../../store/memory";
 
 export { LINK_OPTIONS };
 
-export type Opening = { status: "none" } | { status: "opening" } | { status: "open"; opened: OpenedAddress } | { status: "error"; messageId: string };
+export type Opening =
+  | { status: "none" }
+  | { status: "opening" }
+  | { status: "open"; opened: OpenedAddress }
+  | { status: "error"; messageId: string }
+  /** A Hand the site does not show (not-shown.ts): refused by the number its link names, in the Hand view's words. */
+  | { status: "notShown"; failure: Failure };
 
 /** Whether an opening failed only because the network did not answer: worth trying again. */
 export function isOffline(opening: Opening): boolean {
@@ -25,6 +33,15 @@ export function isOffline(opening: Opening): boolean {
 
 function whole(link: OpenedLink): string {
   return `${link.before || `${config.site}/`}#${link.fragment}`;
+}
+
+/** What the link names, from its first bytes alone, with no network; undefined when they can't be read (opening says why). */
+function headOf(link: OpenedLink) {
+  try {
+    return peekLink(fromText(link.fragment), LINK_OPTIONS);
+  } catch {
+    return undefined;
+  }
 }
 
 function messageOf(error: unknown): string {
@@ -44,6 +61,11 @@ export function useOpening(link: OpenedLink | undefined): Opening & { retry: () 
   useEffect(() => {
     if (!link) return;
     let live = true;
+    const head = headOf(link);
+    if (head && notShown(head)) {
+      setState({ link, opening: { status: "notShown", failure: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) } });
+      return;
+    }
     setState({ link, opening: { status: "opening" } });
     openAddress(whole(link), getHandFor(CLIENTS, config.cores.trusted), LINK_OPTIONS).then(
       (opened) => live && setState({ link, opening: { status: "open", opened } }),
