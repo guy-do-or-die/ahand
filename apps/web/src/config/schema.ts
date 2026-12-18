@@ -212,6 +212,16 @@ export interface AppConfig {
    * name lists nothing: what can be paid is read from Signals.
    */
   funds?: FundName[];
+  /**
+   * The Hands this site does not show, each by its path as its address writes it: `/12` on the
+   * site's chain and the main contract, `/84532/12` on another chain, `/0x…/12` on another Core.
+   * Their page (by number, by link, by short link or QR), /shake, /give and /print say one line,
+   * that the site does not show this hand, and the view server draws them the generic card. What
+   * moves money stays: /my/raised, /care, /thank, /tip, /waiting, /down and the passport. The Hand
+   * stays on the chain, its links and short links stay where they are, and another copy of the
+   * site still opens it. A person adds a number by hand; absent or empty means none.
+   */
+  notShown?: string[];
 }
 
 /**

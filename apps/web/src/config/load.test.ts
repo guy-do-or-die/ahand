@@ -268,3 +268,34 @@ describe("chain.pollMs and chain.logWindow", () => {
     expect(() => parseConfig(withChain({ logWindow: 2.5 }))).toThrow(ConfigError);
   });
 });
+
+describe("notShown: the Hands this site does not show", () => {
+  const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as Record<string, unknown>;
+  const sepolia = read("./base-sepolia.json");
+  const other = "0x00000000000000000000000000000000000000ab";
+
+  test("both public configurations carry the list, and ship it empty; absent or null means none", () => {
+    expect(parseConfig(read("./base.json")).notShown).toEqual([]);
+    expect(parseConfig(sepolia).notShown).toEqual([]);
+    expect(parseConfig(example).notShown).toBeUndefined();
+    expect(parseConfig({ ...sepolia, notShown: null }).notShown).toBeUndefined();
+    expect(parseConfig({ ...sepolia, notShown: undefined }).notShown).toBeUndefined();
+  });
+
+  test("each entry is a Hand's path as its address writes it: on the site's chain and the main contract, on another chain, on another contract", () => {
+    const paths = ["/12", "/8453/12", `/${other}/7`, `/8453/${other}/7`, "/1"];
+    expect(parseConfig({ ...sepolia, notShown: paths }).notShown).toEqual(paths);
+  });
+
+  test("any other spelling is refused, naming the entry: the site's own chain named, the main contract named, capitals, zeros before the number, d, a link, a site, a bare address", () => {
+    const main = (sepolia.cores as { canonical: string }).canonical;
+    for (const bad of ["12", "/84532/12", `/${main.toLowerCase()}/12`, `/${other.toUpperCase().replace("0X", "0x")}/7`, "/012", "/12?d=AAAA", "/12#AQ", "https://ahand.in/12", "/h/", "/", "/12/proof", "/my/raised/12", " /12", 12]) {
+      expect(() => parseConfig({ ...sepolia, notShown: [bad] })).toThrow(/notShown\[0\]/);
+    }
+    expect(() => parseConfig({ ...sepolia, notShown: "/12" })).toThrow(/notShown must be a list/);
+  });
+
+  test("one Hand is named once", () => {
+    expect(() => parseConfig({ ...sepolia, notShown: ["/12", "/13", "/12"] })).toThrow(/notShown names one Hand twice/);
+  });
+});

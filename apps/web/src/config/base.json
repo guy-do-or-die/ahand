@@ -44,5 +44,6 @@
     { "address": "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", "name": "Protocol Guild" },
     { "address": "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", "name": "GiveDirectly", "via": "Endaoment" }
   ],
-  "handy": { "origin": "https://handy-one-sandy.vercel.app" }
+  "handy": { "origin": "https://handy-one-sandy.vercel.app" },
+  "notShown": []
 }

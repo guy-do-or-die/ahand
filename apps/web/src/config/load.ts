@@ -1,4 +1,5 @@
 import { usdcGasOf } from "@ahand/abi";
+import { seenIn } from "@ahand/sdk";
 
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
@@ -16,6 +17,8 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 /** A Privy app id as the dashboard shows it, e.g. "clt69jwp204btq1o3q72cupji". */
 const PRIVY_APP_ID = /^[a-z0-9]{16,40}$/;
+/** A Hand's path, in its parts: the chain, the contract, the number (packages/sdk address.ts reads which of them stand). */
+const HAND_PATH = /^\/(?:[0-9]+\/)?(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/;
 /** An allowed site address as Privy's dashboard lists it: https, a host, and at most a leading "*." wildcard; or a port on this machine (http://localhost:3300). */
 const PRIVY_ORIGIN = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$|^http:\/\/localhost:[0-9]{2,5}$/;
 
@@ -70,6 +73,26 @@ function url(value: unknown, at: string, schemes: string[]): string {
   }
   if (!schemes.includes(parsed.protocol)) throw new ConfigError(`${at} must start with ${schemes.join(" or ")}`);
   return text;
+}
+
+/**
+ * A Hand's path as its address writes it on this site (`/12`, `/84532/12`, `/0x…/12`), read by the
+ * SDK's own reader of an address, so a list entry has the one spelling a Hand's address has: the
+ * site's chain and the main contract left out, a contract in lower case, the number with no zeros
+ * before it. Nothing else may stand in it: no `?d=`, no `#`, no site.
+ */
+function handPathIn(value: unknown, at: string, config: AppConfig): string {
+  const path = string(value, at);
+  const wrong = (why: string) => new ConfigError(`${at} must be a Hand's path as its address writes it ("/12", "/84532/12", "/0x…/12"): ${why}`);
+  if (!HAND_PATH.test(path)) throw wrong("a path alone: the chain, the contract and the number, each after a slash");
+  let shape: string;
+  try {
+    shape = seenIn(`https://site.invalid${path}`, { siteChain: config.chain.id, canonicalCore: config.cores.canonical }).shape;
+  } catch (error) {
+    throw wrong((error as Error).message);
+  }
+  if (shape !== "numbered") throw wrong("it names no Hand");
+  return path;
 }
 
 /** Checks a parsed configuration field by field and returns it typed. Throws `ConfigError`. */
@@ -205,6 +228,11 @@ export function parseConfig(input: unknown): AppConfig {
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
   if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
   if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
+  if (root.notShown !== undefined && root.notShown !== null) {
+    const paths = list(root.notShown, "notShown", (v, at) => handPathIn(v, at, config));
+    if (new Set(paths).size !== paths.length) throw new ConfigError("notShown names one Hand twice");
+    config.notShown = paths;
+  }
   const named = new Set(config.funds?.map((fund) => fund.address.toLowerCase()));
   if (config.funds && named.size !== config.funds.length) throw new ConfigError("funds names one address twice");
   if (config.chain.rpcUrls.length === 0) throw new ConfigError("chain.rpcUrls must name at least one RPC");
