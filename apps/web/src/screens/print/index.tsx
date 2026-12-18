@@ -15,6 +15,9 @@ import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type For
 import { closingOf, namesHand, paperDate } from "./head";
 import { NotPrintable, openHeldLink, passportAddress, peekHeld, printableOf, receiptOfSearch, type Printable } from "./link";
 import { LINK_OPTIONS } from "../../chain/paths";
+import { notShown, SITE_NAME } from "../../not-shown";
+import { notShownFailure, type Failure } from "../hand/held";
+import { Refused } from "../hand/Refused";
 
 /**
  * /print. The link this tab holds is re-encoded bare, with
@@ -35,7 +38,12 @@ const CORE: Address = config.cores.canonical ?? config.cores.trusted[0]!.core;
 const getHand = getHandFor(CLIENTS, config.cores.trusted);
 const RPC = config.chain.rpcUrls[0] ?? "$RPC";
 
-type Prepared = { status: "checking" } | { status: "ready"; opened: OpenedAddress; printable: Printable; code: QrCode } | { status: "failed"; id: string };
+type Prepared =
+  | { status: "checking" }
+  | { status: "ready"; opened: OpenedAddress; printable: Printable; code: QrCode }
+  | { status: "failed"; id: string }
+  /** A Hand the site does not show (not-shown.ts): nothing is printed, and it is said in the Hand view's words. */
+  | { status: "notShown"; failure: Failure };
 
 
 
@@ -58,6 +66,9 @@ function LinkPrint() {
     let live = true;
     setPrepared({ status: "checking" });
     (async (): Promise<Prepared> => {
+      // Refused by the number the link names, before it is opened: its words are not read.
+      const head = peekHeld(held.fragment, LINK_OPTIONS);
+      if (head && notShown(head)) return { status: "notShown", failure: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) };
       const opened = await openHeldLink(held, getHand, LINK_OPTIONS);
       const printable = await printableOf(opened, config.site, LINK_OPTIONS);
       return { status: "ready", opened, printable, code: qrOf(printable.address, 40) };
@@ -73,7 +84,17 @@ function LinkPrint() {
   return (
     <Frame>
       <Head title={t("print.title")} lead={t("print.lead")} />
-      {!held ? <Paste /> : prepared.status === "checking" ? <p className="ah-label m-0">{t("print.checking")}</p> : prepared.status === "failed" ? <ErrorBand what={t(prepared.id)} /> : <Sheets ready={prepared} />}
+      {!held ? (
+        <Paste />
+      ) : prepared.status === "checking" ? (
+        <p className="ah-label m-0">{t("print.checking")}</p>
+      ) : prepared.status === "failed" ? (
+        <ErrorBand what={t(prepared.id)} />
+      ) : prepared.status === "notShown" ? (
+        <Refused failure={prepared.failure} />
+      ) : (
+        <Sheets ready={prepared} />
+      )}
     </Frame>
   );
 }
@@ -256,7 +277,8 @@ function Sheet({ format, testId, version, children }: { format: Format | "receip
  */
 function useQuestion(chainId: number, handId: bigint): string | undefined {
   const held = useOpened();
-  const named = held ? namesHand(peekHeld(held.fragment, LINK_OPTIONS), chainId, CORE, handId) : false;
+  // A Hand the site does not show keeps its receipt, which is money, and loses its question, which is its words.
+  const named = held && !notShown({ chainId, core: CORE, handId }) ? namesHand(peekHeld(held.fragment, LINK_OPTIONS), chainId, CORE, handId) : false;
   const key = held && named ? `${held.before}#${held.fragment}` : undefined;
   const [read, setRead] = useState<{ key?: string; title?: string }>({});
   useEffect(() => {
