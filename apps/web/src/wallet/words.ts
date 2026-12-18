@@ -84,6 +84,10 @@ const EN = {
     sendFailed: "Couldn't send the code. Try again in a minute.",
     codeWrong: "This code doesn't fit. Check the latest email.",
     codeSpent: "Too many tries. Get a new code.",
+    /** Privy takes no new accounts for now: no code or other way helps, but someone with an account still gets in. */
+    noNewAccounts: "aHand can't make new accounts right now. If you already have one, log in the way you did before.",
+    /** Privy's limit on requests: only time helps. */
+    tooSoon: "Too many tries in a row. Wait a few minutes, then try again.",
     newPasskey: "Create a passkey",
     /** Beside "Passkey" in one row, where "passkey" is already said. */
     newPasskeyShort: "Create",
@@ -161,6 +165,8 @@ const RU: WalletWords = {
     sendFailed: "Не получилось отправить код. Попробуйте через минуту.",
     codeWrong: "Код не подошёл. Проверьте последнее письмо.",
     codeSpent: "Слишком много попыток. Получите новый код.",
+    noNewAccounts: "aHand сейчас не может создать новый аккаунт. Если аккаунт у вас уже есть, войдите так же, как раньше.",
+    tooSoon: "Слишком много попыток подряд. Подождите несколько минут и попробуйте снова.",
     newPasskey: "Создать passkey",
     newPasskeyShort: "Создать",
   },

@@ -47,7 +47,7 @@ export type LoginStep =
   | { at: "wallets" }
   | { at: "app"; name?: string };
 
-export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "passkeyClosed" | "noNetwork" | "refused" | "failed";
+export type LoginProblem = "emailBad" | "sendFailed" | "codeWrong" | "codeSpent" | "noNewAccounts" | "tooSoon" | "passkeyClosed" | "noNetwork" | "refused" | "failed";
 
 /**
  * Called by an action once the person is in with Privy and the app sets up their account (the
@@ -84,14 +84,33 @@ export function problemOf(error: unknown, act: LoginAct, entered = false): Login
   if (privyUnavailable(error)) return undefined;
   const text = error instanceof Error ? `${error.name} ${error.message} ${String((error as { privyErrorCode?: unknown }).privyErrorCode ?? "")}` : String(error);
   if (entered) return "failed";
+  // Privy takes no new accounts (a development app at its user limit, or sign-ups suspended): only a
+  // new person is refused, whichever way they came, and no new code or other try lets them in.
+  const code = privyCodeOf(error);
+  if (code === "max_accounts_reached" || code === "signup_disabled" || /user limit|max_accounts_reached|signup_disabled/i.test(text)) return "noNewAccounts";
+  // Privy's limit on requests (codes by email: five in five minutes): only waiting helps, and a new code is one more request.
+  if (code === "too_many_requests" || /too_many_requests/i.test(text)) return "tooSoon";
   // The device's passkey prompt closed, whether it held no passkey for this site or the person
   // changed their mind: the browser says the same for both, so the screen claims neither.
   if (act === "passkey") return "passkeyClosed";
-  if (act === "code") return /max|attempts|too many/i.test(text) ? "codeSpent" : "codeWrong";
+  if (act === "code") return /attempts|too many/i.test(text) ? "codeSpent" : "codeWrong";
   if (act === "send") return "sendFailed";
   // A crypto app that does not know the app's network (connectWallet's "unknown-network").
   if (/unknown-network/i.test(text)) return "noNetwork";
   return /user ?rejected|refused|cancel|closed|exited/i.test(text) ? "refused" : "failed";
+}
+
+/** Privy's own code for a refusal (`privyErrorCode`), on the error or one it wraps. */
+function privyCodeOf(error: unknown): string | undefined {
+  let node: unknown = error;
+  const seen = new Set<unknown>();
+  while (node && typeof node === "object" && !seen.has(node)) {
+    seen.add(node);
+    const code = (node as { privyErrorCode?: unknown }).privyErrorCode;
+    if (typeof code === "string") return code;
+    node = (node as { cause?: unknown }).cause;
+  }
+  return undefined;
 }
 
 /** Each social way by the name it gives itself. */

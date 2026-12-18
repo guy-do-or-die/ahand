@@ -514,6 +514,9 @@ export function Kit() {
         <Case name="the code did not fit" id="login-code-wrong">
           <LoginCase step={{ at: "code", email: "ana@example.com" }} problem="codeWrong" />
         </Case>
+        <Case name="the code fit, but logging in takes no new accounts now" id="login-no-new-accounts">
+          <LoginCase step={{ at: "code", email: "ana@example.com" }} problem="noNewAccounts" />
+        </Case>
         <Case name="an address longer than the screen breaks where it must" id="login-code-long">
           <LoginCase step={{ at: "code", email: `${"ana.maria.".repeat(5)}${"ana".repeat(10)}@example.com` }} />
         </Case>
