@@ -11,7 +11,7 @@
  *   pass <address> [--margin BPS] [--payee ADDRESS | --payee-account N] [--shape bare]
  *   give <address> [--giver N | --key HEX] [--payee ADDRESS]     a give address Core accepts
  *   wrap-6492 <address> [--owner N] [--salt S]                   a Give by the KeyAccount of account N (default 6), not deployed
- *   tamper <address> --how flip|cut-d|giver-sig|other-core|version|other-number [--at BYTE] [--core ADDRESS]
+ *   tamper <address> --how flip|cut-d|giver-sig|other-core|version|other-number|number [--at BYTE] [--core ADDRESS] [--to N]
  *   deliver-send <address> [--to KEY] [--text T] [--from SECRET] [--relay URL]
  *   deliver-listen (--secret HEX | --n N) [--wait MS] [--count K] [--relay URL]
  *   secrets <address>                                            the link's seed as hex, base64url and decimal digits
@@ -306,6 +306,27 @@ async function tamper(world: World, argv: string[]) {
       out[0] = (2 << 4) | (out[0]! & 0x0f);
       return { ok: true, how, address: withFragment(address, out) };
     }
+    case "number": {
+      // The link's own Hand number rewritten (`--to N`), the rest as it was, written bare: what its
+      // first bytes name, before anything of it is checked. It opens nowhere; a site that refuses a
+      // Hand by the number a link names refuses it all the same.
+      const to = numberFlag(argv, "--to");
+      if (to === undefined) throw new Usage("number takes --to N");
+      const { chainEnd, hasCore, countAt } = headOffsets(bytes);
+      const start = chainEnd + (hasCore ? 20 : 0);
+      const varint: number[] = [];
+      for (let left = BigInt(to); ; left >>= 7n) {
+        const group = Number(left & 0x7fn);
+        if (left < 0x80n) {
+          varint.push(group);
+          break;
+        }
+        varint.push(group | 0x80);
+      }
+      // countAt is the byte after the Hand's number: headOffsets skips the number to find the count.
+      const out = Uint8Array.from([...bytes.slice(0, start), ...varint, ...bytes.slice(countAt)]);
+      return { ok: true, how, handId: to, address: `${world.site}/h/#${toText(out)}` };
+    }
     case "other-number": {
       const before = address.slice(0, hash);
       const match = /\/([0-9]+)(\?|$)/.exec(before);
@@ -314,7 +335,7 @@ async function tamper(world: World, argv: string[]) {
       return { ok: true, how, handId: other, address: `${before.replace(/\/([0-9]+)(\?|$)/, `/${other}$2`)}${address.slice(hash)}` };
     }
     default:
-      throw new Usage("--how is flip, cut-d, giver-sig, other-core, version or other-number");
+      throw new Usage("--how is flip, cut-d, giver-sig, other-core, version, other-number or number");
   }
 }
 
