@@ -7,6 +7,7 @@ import { CLIENTS, clientOf, useBlockRead, useChainStatus, useCost, useHand, useN
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
+import { notShown } from "../../not-shown";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
@@ -70,7 +71,9 @@ export default function CareScreen({ params }: ScreenProps) {
   const state = read.data?.state;
   const decimals = useDecimals(view?.token);
   const connected = wallet.status === "connected" && wallet.address ? wallet.address : undefined;
-  const words = useCareWords({ chainId, core: CORE, handId, dataHash: view?.dataHash, connected, getHand, options: LINK_OPTIONS });
+  // A Hand the site does not show keeps all that /care moves, and its card has no words.
+  const shown = !notShown({ chainId, core: CORE, handId });
+  const words = useCareWords({ chainId, core: CORE, handId, shown, dataHash: view?.dataHash, connected, getHand, options: LINK_OPTIONS });
   // Whether this device raised the Hand (its own list keeps it), whichever account is in now.
   const kept = useMyHand(handKey(chainId, CORE, handId));
   const raisedHere = kept.status === "ok" && kept.value !== undefined;
