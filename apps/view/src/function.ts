@@ -5,6 +5,7 @@ import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import type { CardModel, Shape } from "./og.tsx";
 import { GENERIC, SITE, isHandPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
+import { isImageQuery } from "./tags.ts";
 import { langOf, type Lang } from "./words.ts";
 
 /**
@@ -25,7 +26,9 @@ import { langOf, type Lang } from "./words.ts";
  *
  *   - cards are drawn on the request's own thread, with no worker pool: a function instance is
  *     made for answering, and threads in it would only add a cold start. The drawn cards are
- *     remembered for as long as the instance lives (og.tsx `cardCache`);
+ *     remembered for as long as the instance lives (og.tsx `cardCache`, `FUNCTION_CARD_MEMORY`),
+ *     at most `FRESH_CARDS_PER_MINUTE` are drawn afresh in a minute, and a card's address with a
+ *     query this server never writes is a 404 (`isImageQuery`), so a host's cache cannot be dodged;
  *   - og.tsx (satori, resvg) is loaded on the first card, not before, so a page's tags never
  *     wait on the renderer and never fail with it;
  *   - the site's origin is the configured one (VIEW_SITE, which function-entry.ts always gives);
@@ -49,7 +52,20 @@ export interface FunctionOptions {
   client?: PublicClient;
   /** How long one reading of a Hand answers for the same address (preview.ts; default 5 000 ms). */
   previewTtlMs?: number;
+  /** How many cards one instance draws afresh in a minute (default `FRESH_CARDS_PER_MINUTE`), and its clock (tests). */
+  freshCards?: number;
+  now?: () => number;
 }
+
+/**
+ * The most cards one instance draws afresh in a minute. A card already drawn is answered from
+ * memory and does not count. Past it a Hand's card is the generic one, which nobody keeps, so a
+ * flood of new addresses costs a host's CPU no more than this. A link shared in a chat is drawn
+ * once or twice by its robots.
+ */
+export const FRESH_CARDS_PER_MINUTE = 60;
+/** The memory of drawn cards of one instance: some 4 000 cards of 25 to 40 kB. */
+export const FUNCTION_CARD_MEMORY = { entries: 4_096, bytes: 128 * 1024 * 1024 };
 
 /** Cards follow the chain (a state, a reward that grew), so robots keep them only briefly (server.ts). */
 export const CARD_CACHE_CONTROL = "public, max-age=300";
@@ -76,6 +92,8 @@ type Drawing = {
   modelOf: (preview: Preview, lang: Lang, dark: boolean) => CardModel;
   shapeOf: (query: URLSearchParams) => Shape;
   draw: (model: CardModel, shape: Shape) => Promise<Uint8Array> | undefined;
+  /** The generic and the site's cards, outside the budget: a few, drawn once each. */
+  drawPlain: (model: CardModel, shape: Shape) => Promise<Uint8Array> | undefined;
 };
 
 export function viewFunction(config: FunctionConfig, indexHtml: string, options: FunctionOptions = {}): (request: Request) => Promise<Response> {
@@ -85,8 +103,21 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
   const index = new TextEncoder().encode(indexHtml);
   const indexCsp = cspFor(config, { inline: inlineScriptHashes(indexHtml) });
   let drawing: Promise<Drawing> | undefined;
+  const now = options.now ?? Date.now;
+  const most = options.freshCards ?? FRESH_CARDS_PER_MINUTE;
+  const fresh = { from: now(), drawn: 0 };
+  /** Whether one more card may be drawn afresh this minute. */
+  const mayDraw = () => {
+    if (now() - fresh.from >= 60_000) Object.assign(fresh, { from: now(), drawn: 0 });
+    return fresh.drawn++ < most;
+  };
   const drawer = () =>
-    (drawing ??= import("./og.tsx").then((og) => ({ modelOf: og.modelOf, shapeOf: og.shapeOf, draw: og.cardCache((model, shape) => og.renderCard(model, shape)) })));
+    (drawing ??= import("./og.tsx").then((og) => ({
+      modelOf: og.modelOf,
+      shapeOf: og.shapeOf,
+      draw: og.cardCache((model, shape) => (mayDraw() ? og.renderCard(model, shape) : undefined), FUNCTION_CARD_MEMORY),
+      drawPlain: og.cardCache((model, shape) => og.renderCard(model, shape)),
+    })));
 
   const answer = (head: boolean, status: number, csp: string, headers: Record<string, string>, body: Uint8Array | string) => {
     const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
@@ -110,12 +141,18 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
 
     const og = OG_PATH.exec(pathname);
     if (og) {
+      // Only the addresses this server writes into a page: any other query is drawn for no one.
+      if (!isImageQuery(rawQuery)) return answer(head, 404, indexCsp, { "Content-Type": TEXT, "Cache-Control": "no-store" }, "not the address of a card\n");
       try {
-        const preview = og[1] === "/generic" ? GENERIC : og[1] === "/site" ? SITE : await reader.preview(og[1]!, rawQuery);
-        const { modelOf, shapeOf, draw } = await drawer();
-        const png = await draw(modelOf(preview, lang, dark), shapeOf(url.searchParams))!;
+        const plain = og[1] === "/generic" ? GENERIC : og[1] === "/site" ? SITE : undefined;
+        const preview = plain ?? (await reader.preview(og[1]!, rawQuery));
+        const { modelOf, shapeOf, draw, drawPlain } = await drawer();
+        const shape = shapeOf(url.searchParams);
+        const drawn = plain ? drawPlain(modelOf(plain, lang, dark), shape) : draw(modelOf(preview, lang, dark), shape);
+        // Past the minute's fresh cards: the generic card, which nobody keeps.
+        const png = await (drawn ?? drawPlain(modelOf(GENERIC, lang, dark), shape)!);
         // A generic card that stands for a failed or late reading is not this Hand's: nobody keeps it.
-        const cache = isTransient(preview) ? "no-store" : CARD_CACHE_CONTROL;
+        const cache = !drawn || isTransient(preview) ? "no-store" : CARD_CACHE_CONTROL;
         return answer(head, 200, indexCsp, { "Content-Type": "image/png", "Cache-Control": cache, Vary: "Accept-Language" }, png);
       } catch {
         // Nothing about the failure is written: it could carry what the address held.

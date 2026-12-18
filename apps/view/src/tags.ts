@@ -35,6 +35,26 @@ export function imageQuery(d: string | undefined, dark: boolean, lang: Lang): st
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }
 
+/**
+ * Whether a card image's query is one this server writes: `imageQuery`'s `d`, `th=d` and `l=ru`,
+ * then `miniAppImage`'s `ar=3x2`, each at most once and in that order, and nothing else. Any other
+ * query is a new address to a host's cache, and so a card drawn again for nothing.
+ */
+export function isImageQuery(rawQuery: string): boolean {
+  if (rawQuery === "") return true;
+  const order = ["d", "th", "l", "ar"];
+  const allowed: Record<string, RegExp> = { d: /^[A-Za-z0-9_-]+$/, th: /^d$/, l: /^ru$/, ar: /^3x2$/ };
+  let next = 0;
+  for (const part of rawQuery.split("&")) {
+    const eq = part.indexOf("=");
+    const name = eq < 0 ? part : part.slice(0, eq);
+    const at = order.indexOf(name);
+    if (eq < 0 || at < next || !allowed[name]!.test(part.slice(eq + 1))) return false;
+    next = at + 1;
+  }
+  return true;
+}
+
 /** The site's own card: its start page and every page that is not a Hand's. */
 export function siteCardOf(site: string, lang: Lang, dark: boolean, pathname = "/"): Card {
   return { ...metaOf({ kind: "site" }, lang), image: `${site}/og/site.png${imageQuery(undefined, dark, lang)}`, url: `${site}${pathname}`, lang, button: WORDS[lang].open.site };

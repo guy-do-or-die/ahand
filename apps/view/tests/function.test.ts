@@ -204,8 +204,48 @@ describe("the view function, called with Requests", () => {
     expect(new URL(poisoned.url).search).toEndWith("&x=\\");
     expect(unescape(metaOf(await (await remembering(poisoned)).text(), "og:title"))).toBe(isolate(title));
     expect(unescape(metaOf(await (await remembering(new Request(`${SITE}${before}`))).text(), "og:title"))).toBe(isolate(title));
+    // A card's address takes no parameter this server does not write: nothing is drawn for it.
     const card = await remembering(new Request(`${SITE}/og${before.replace("?", ".png?")}&x=\\`));
-    expect(card.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(card.status).toBe(404);
+    expect(card.headers.get("cache-control")).toBe("no-store");
+  });
+
+  test("a card's address with a query this server never writes is a 404, drawn for no one; the ones it writes are cards", async () => {
+    const { before } = await raise({ mode: "unlisted", title: "A card with a canonical address", reward: USD });
+    const path = `/og${before.replace("?", ".png?")}`;
+    for (const query of ["&x=1", "&th=d&th=d", "&l=en", "&ar=4x3", "&th=x", "&l=ru&th=d", "&", "&d=AAAA"]) {
+      const answer = await call(`${path}${query}`);
+      expect({ query, status: answer.status, cache: answer.header("cache-control") }).toEqual({ query, status: 404, cache: "no-store" });
+    }
+    for (const query of ["?x=1", "?cb=123", "?d=AA%2FA"]) expect((await call(`/og/generic.png${query}`)).status).toBe(404);
+    for (const query of ["", "&th=d", "&l=ru", "&th=d&l=ru&ar=3x2", "&ar=3x2"]) expect((await call(`${path}${query}`)).status).toBe(200);
+    for (const query of ["", "?th=d", "?l=ru&ar=3x2"]) expect((await call(`/og/site.png${query}`)).status).toBe(200);
+  });
+
+  test("past its fresh cards for the minute an instance answers a Hand's card with the generic one, which nobody keeps; a card already drawn still comes", async () => {
+    const one = await raise({ mode: "unlisted", title: "The first card of the minute", reward: USD });
+    const two = await raise({ mode: "unlisted", title: "The second card of the minute", reward: USD });
+    let clock = 1_000_000;
+    const fn: FunctionConfig = { ...config, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, tokens: tokensOf(viewTokensOf(chain.tokens)) };
+    const tight = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0, freshCards: 1, now: () => clock });
+    const get = async (path: string) => {
+      const answer = await tight(new Request(`${SITE}/og${path.replace("?", ".png?")}`));
+      return { cache: answer.headers.get("cache-control"), bytes: Buffer.from(await answer.arrayBuffer()) };
+    };
+    const generic = Buffer.from((await call("/og/generic.png")).bytes);
+    const first = await get(one.before);
+    expect(first.cache).toBe("public, max-age=300");
+    expect(first.bytes.equals(generic)).toBe(false);
+    const second = await get(two.before);
+    expect(second.cache).toBe("no-store");
+    expect(second.bytes.equals(generic)).toBe(true);
+    // Drawn already: answered from memory, as kept as before.
+    expect((await get(one.before)).cache).toBe("public, max-age=300");
+    // A minute later the budget is whole again.
+    clock += 60_000;
+    const later = await get(two.before);
+    expect(later.cache).toBe("public, max-age=300");
+    expect(later.bytes.equals(generic)).toBe(false);
   });
 
   test("a card for a reading that failed is the generic card, and nobody may keep it", async () => {
