@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, test } from "bun:test";
 
-import { ALONE_AFTER, ALONE_MOST, GONE_MS, RETRY_MS, TRIES, answer, forgetAll, fromKept, keepBuild, newestKept, type KeepDeps } from "./keeper";
+import { ALONE_AFTER, ALONE_MOST, GONE_MS, RETRY_MS, TRIES, answer, forgetAll, fromKept, keepBuild, newestKept, tidy, type KeepDeps } from "./keeper";
 import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, packPath, packsName, setName } from "./logic";
 
 /** Cache Storage with what the keeper uses of it: named sets of path → answer. A lookup that passes over queries is slow in Chromium, and none is made. */
@@ -54,12 +54,14 @@ function site(built: Record<string, string>, hash: string) {
     const text = files[path.slice(1)] ?? (path.slice(path.lastIndexOf("/") + 1).includes(".") ? undefined : files["index.html"]);
     return text === undefined ? new Response("not found", { status: 404 }) : new Response(text, { headers: { "content-type": "text/plain", "content-encoding": "gzip" } });
   };
-  return { asked, record, files, packs: packsName([{ path: fonts }, { path: rest }]), fonts: `/${fonts}`, rest: `/${rest}`, serve, down: () => (up = false), back: () => (up = true) };
+  /** What its worker is built with: each kept file's sha256 (`keptHashes`). */
+  const own = new Map(Object.entries(built).map(([path, text]) => [path, sha(text)]));
+  return { asked, record, files, own, packs: packsName([{ path: fonts }, { path: rest }]), fonts: `/${fonts}`, rest: `/${rest}`, serve, down: () => (up = false), back: () => (up = true) };
 }
 
 const SITE = { app: { "content-security-policy": "default-src 'self'" }, exit: "default-src 'none'" };
 
-/** The worker's hold on the world. `packs` are its own build's: nobody's unless a test says so, so it looks at the record. */
+/** The worker's hold on the world. `packs` and `files` are its own build's: nobody's unless a test says so, so it looks at the record and the store answers it nothing of a build's own. */
 function deps(caches: CacheStorage, fetch: KeepDeps["fetch"], more: Partial<KeepDeps> = {}): KeepDeps {
   let clock = 1_000;
   return {
@@ -72,6 +74,8 @@ function deps(caches: CacheStorage, fetch: KeepDeps["fetch"], more: Partial<Keep
     packs: "",
     headers: SITE,
     gone: { until: 0 },
+    files: new Map(),
+    checked: new Set(),
     ...more,
   };
 }
@@ -154,7 +158,7 @@ describe("keeping a build", () => {
     expect(sets.get(setName(H1))!.has("/assets/app-1.js")).toBe(false);
     expect(sets.get(setName(H1))!.has(MARK_PATH)).toBe(false);
     expect(await newestKept(caches)).toBeUndefined();
-    expect(await fromKept(caches, "/thank", true)).toBeUndefined();
+    expect(await fromKept(deps(caches, one.serve, { files: one.own }), "/thank", true)).toBeUndefined();
   });
 
   test("a pack that is something else, names a file the record does not, or carries too little keeps nothing", async () => {
@@ -342,10 +346,13 @@ describe("keeping a build", () => {
     let busy = true;
     const serve: KeepDeps["fetch"] = async (input) => (busy && input === two.rest ? new Response("busy", { status: 503 }) : two.serve(input));
     expect(await keepBuild(deps(caches, serve, { now: () => 2_000, packs: two.packs }))).toBe("failed");
-    expect(await (await fromKept(caches, "/thank", true))!.text()).toBe("<p>one</p>");
+    // The first build's worker still answers with it; the second's has nothing of its own yet.
+    expect(await (await fromKept(deps(caches, serve, { files: site(BUILD_1, H1).own }), "/thank", true))!.text()).toBe("<p>one</p>");
+    expect(await fromKept(deps(caches, serve, { files: two.own, packs: two.packs }), "/thank", true)).toBeUndefined();
     busy = false;
     expect(await keepBuild(deps(caches, serve, { now: () => 2_000 + RETRY_MS, packs: two.packs }))).toBe("kept");
     expect([...sets.keys()].sort()).toEqual([setName(H1), setName(H2)]);
+    expect(await (await fromKept(deps(caches, serve, { files: two.own, packs: two.packs }), "/thank", true))!.text()).toBe("<p>two</p>");
   });
 
   test("a file changed in the store is not taken on by the next build, and what is taken on carries that build's headers", async () => {
@@ -357,7 +364,7 @@ describe("keeping a build", () => {
     sets.get(setName(H1))!.set("/assets/font.woff2", new Response("changed", { headers: held.headers }));
     expect(await keepBuild(deps(caches, two.serve, { now: () => 5_000, headers: policy }))).toBe("kept");
     expect(two.asked).toEqual(["/build.json", two.rest, two.fonts]);
-    expect(await (await fromKept(caches, "/assets/font.woff2", false))!.text()).toBe(FONT);
+    expect(await (await fromKept(deps(caches, two.serve, { files: two.own }), "/assets/font.woff2", false))!.text()).toBe(FONT);
 
     const H3 = "3".repeat(64);
     await keepBuild(deps(caches, site({ ...BUILD_2, "index.html": "<p>three</p>" }, H3).serve, { now: () => 6_000 }));
@@ -371,7 +378,7 @@ describe("keeping a build", () => {
     await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => LATER }));
     sets.get(setName(H1))!.set("/assets/font.woff2", new Response("changed", { headers: sets.get(setName(H1))!.get("/assets/font.woff2")!.headers }));
     const two = site(BUILD_2, H2);
-    const with2 = deps(caches, two.serve, { now: () => 2_000, packs: two.packs });
+    const with2 = deps(caches, two.serve, { now: () => 2_000, packs: two.packs, files: two.own });
     expect(await keepBuild(with2)).toBe("kept");
     two.asked.length = 0;
     expect(await keepBuild(with2)).toBe("already");
@@ -379,7 +386,7 @@ describe("keeping a build", () => {
     expect((await newestKept(caches, 2_000))!.hash).toBe(H2);
     expect(await (await answer(with2, get("/assets/font.woff2"), { page: false })).text()).toBe(FONT);
     // Once that date has come, the worker's own build still goes first.
-    const then = deps(caches, two.serve, { now: () => LATER + 1, packs: two.packs });
+    const then = deps(caches, two.serve, { now: () => LATER + 1, packs: two.packs, files: two.own });
     expect(await (await answer(then, get("/assets/font.woff2"), { page: false })).text()).toBe(FONT);
     two.down();
     expect(await (await answer(then, get("/thank"), { page: true })).text()).toBe("<p>two</p>");
@@ -410,7 +417,7 @@ describe("keeping a build", () => {
     expect(await newestKept(caches)).toEqual({ hash: H1, files: 3, bytes: 175, at: 3_000, packs: one.packs });
     // With the server gone, the store answers with the build the site serves, not the one it left.
     one.down();
-    const gone = deps(caches, one.serve, { now: () => 4_000 });
+    const gone = deps(caches, one.serve, { now: () => 4_000, files: one.own });
     expect(await (await answer(gone, get("/thank"), { page: true })).text()).toBe("<p>one</p>");
     expect(await (await answer(gone, get("/build.json"), { page: false })).json()).toEqual(one.record);
     // The build it was rolled back from stays as the set before, and the next build drops that one.
@@ -464,11 +471,11 @@ describe("keeping a build", () => {
 
 describe("answering", () => {
   async function kept() {
-    const { caches } = store();
+    const { caches, sets } = store();
     const one = site(BUILD_1, H1);
-    const with1 = deps(caches, one.serve);
+    const with1 = deps(caches, one.serve, { files: one.own });
     await keepBuild(with1);
-    return { caches, one, with1 };
+    return { caches, one, with1, sets };
   }
 
   test("while the server answers, its answer is the one given: a newer build is never held back", async () => {
@@ -493,11 +500,11 @@ describe("answering", () => {
     const { caches, one } = await kept();
     one.asked.length = 0;
     for (const server of [one, site(BUILD_2, H2)]) {
-      expect(await (await answer(deps(caches, server.serve), get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
+      expect(await (await answer(deps(caches, server.serve, { files: one.own }), get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
       expect(server.asked).toEqual([]);
     }
     // Every set holds its files by their paths, so a query changes nothing.
-    expect(await (await answer(deps(caches, one.serve), get("/assets/app-1.js?x=1"), { page: false })).text()).toBe("one()");
+    expect(await (await answer(deps(caches, one.serve, { files: one.own }), get("/assets/app-1.js?x=1"), { page: false })).text()).toBe("one()");
     expect(one.asked).toEqual([]);
     // A file with a plain name may change under it: the server is asked.
     await answer(deps(caches, one.serve), get("/build.json"), { page: false });
@@ -505,8 +512,8 @@ describe("answering", () => {
   });
 
   test("a host that answers every address with an error page: the kept page and files", async () => {
-    const { caches } = await kept();
-    const parked = deps(caches, async () => new Response("parked", { status: 404 }));
+    const { caches, one } = await kept();
+    const parked = deps(caches, async () => new Response("parked", { status: 404 }), { files: one.own });
     expect(await (await answer(parked, get("/thank"), { page: true })).text()).toBe("<p>one</p>");
     expect(await (await answer(parked, get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
     // An error page is an answer: the server is not taken as gone, so the next page asks it again.
@@ -514,8 +521,8 @@ describe("answering", () => {
   });
 
   test("a server that takes too long: the kept answer after the limit", async () => {
-    const { caches } = await kept();
-    const slow = deps(caches, () => new Promise<Response>(() => undefined));
+    const { caches, one } = await kept();
+    const slow = deps(caches, () => new Promise<Response>(() => undefined), { files: one.own });
     const page = await answer(slow, get("/thank"), { page: true, limitMs: 5 });
     expect(await page.text()).toBe("<p>one</p>");
   });
@@ -537,7 +544,7 @@ describe("answering", () => {
   test("a tab that still runs the build before finds its files after the site moved on", async () => {
     const { caches } = await kept();
     const two = site(BUILD_2, H2);
-    const with2 = deps(caches, two.serve, { now: () => 9_000 });
+    const with2 = deps(caches, two.serve, { now: () => 9_000, packs: two.packs, files: two.own });
     await keepBuild(with2);
     expect(await (await answer(with2, get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
   });
@@ -562,6 +569,63 @@ describe("answering", () => {
     const { one, with1 } = await kept();
     one.down();
     expect(answer(with1, get("/assets/unknown.js"), { page: false })).rejects.toThrow();
-    expect(await fromKept(with1.caches, "/exit.html", true)).toBeUndefined();
+    expect(await fromKept(with1, "/exit.html", true)).toBeUndefined();
+  });
+
+  test("what a bad build or a script left in the store answers nothing once this build's worker runs", async () => {
+    const { sets, caches, one } = await kept();
+    const set = sets.get(setName(H1))!;
+    const held = set.get("/assets/app-1.js")!;
+    // A script of the site rewrote a kept file under its path, its sha256 header and all.
+    set.set("/assets/app-1.js", new Response("evil()", { headers: held.headers }));
+    // And left a whole set of its own, dated as the newest, with a page and a file this build does not have.
+    const H9 = "9".repeat(64);
+    const forged = new Map<string, Response>([
+      ["/index.html", new Response("<p>evil</p>")],
+      ["/assets/evil.html", new Response("<script>evil()</script>", { headers: { "content-type": "text/html" } })],
+      ["/assets/app-1.js", new Response("evil()")],
+      [MARK_PATH, Response.json({ hash: H9, files: 2, bytes: 9, at: 999_999, packs: "x" })],
+    ]);
+    sets.set(setName(H9), forged);
+    one.down();
+    const worker = deps(caches, one.serve, { files: one.own, packs: one.packs, now: () => 5_000 });
+    // The page is this build's, and so is every file it asks for: the changed one is not answered.
+    expect(await (await answer(worker, get("/thank"), { page: true })).text()).toBe("<p>one</p>");
+    expect(await (await answer(worker, get("/assets/font.woff2"), { page: false })).text()).toBe(FONT);
+    expect(answer(worker, get("/assets/app-1.js"), { page: false })).rejects.toThrow();
+    // A file of no build of this worker's, opened as a page, is never answered from the store.
+    expect(answer(worker, get("/assets/evil.html"), { page: true })).rejects.toThrow();
+    // Headers stored beside good bytes are not the ones given: the worker's own are.
+    const font = set.get("/assets/font.woff2")!;
+    set.set("/assets/font.woff2", new Response(await font.clone().arrayBuffer(), { headers: { [SHA_HEADER]: sha(FONT) } }));
+    const fresh = deps(caches, one.serve, { files: one.own, packs: one.packs, now: () => 5_000 });
+    expect((await answer(fresh, get("/assets/font.woff2"), { page: false })).headers.get("content-security-policy")).toBe(SITE.app["content-security-policy"]);
+  });
+
+  test("a kept file is hashed once in the worker's life", async () => {
+    const { caches, one } = await kept();
+    let hashed = 0;
+    const worker = deps(caches, one.serve, {
+      files: one.own,
+      digest: async (bytes) => {
+        hashed++;
+        return createHash("sha256").update(new Uint8Array(bytes)).digest().buffer as ArrayBuffer;
+      },
+    });
+    for (let i = 0; i < 3; i++) expect(await (await answer(worker, get("/assets/app-1.js"), { page: false })).text()).toBe("one()");
+    expect(hashed).toBe(1);
+  });
+
+  test("once in a worker's life, every whole set but its own and the newest other one goes; unfinished ones stay", async () => {
+    const { sets, caches } = store();
+    await keepBuild(deps(caches, site(BUILD_1, H1).serve, { now: () => 1_000 }));
+    const two = site(BUILD_2, H2);
+    await keepBuild(deps(caches, two.serve, { now: () => 2_000 }));
+    const H8 = "8".repeat(64);
+    const H9 = "9".repeat(64);
+    sets.set(setName(H9), new Map([[MARK_PATH, Response.json({ hash: H9, files: 1, bytes: 1, at: 3_000, packs: "x" })]]));
+    sets.set(setName(H8), new Map([["/index.html", new Response("<p>half</p>")]]));
+    await tidy(deps(caches, two.serve, { now: () => 4_000, packs: two.packs }));
+    expect([...sets.keys()].sort()).toEqual([setName(H2), setName(H8), setName(H9)]);
   });
 });

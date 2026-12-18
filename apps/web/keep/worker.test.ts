@@ -33,7 +33,7 @@ const scope = {
 
 const globals = globalThis as Record<string, unknown>;
 /** What the build sets in the worker (vite.keep.config.ts). */
-const built: Record<string, unknown> = { __AHAND_KEEP__: true, __AHAND_PACKS__: "", __AHAND_HEADERS__: { app: {}, exit: "" } };
+const built: Record<string, unknown> = { __AHAND_KEEP__: true, __AHAND_PACKS__: "", __AHAND_HEADERS__: { app: {}, exit: "" }, __AHAND_FILES__: {} };
 const before = { self: globals.self };
 
 beforeAll(async () => {

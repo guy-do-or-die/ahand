@@ -15,6 +15,8 @@ import { viewFunction, type FunctionConfig } from "../../view/src/function.ts";
 import { metaOf, pngSize, raiseHand, send, unescape, USD, type RaiseOptions } from "../../view/tests/hands.ts";
 import { connectSourcesOf, contentSecurityPolicy, inlineScriptHashes as staticHashes } from "../../../infra/stand/static.ts";
 import { appCsp, appHeaders, PRIVY_CSP } from "../csp.ts";
+import { readRecord } from "../keep/logic.ts";
+import { buildRecord } from "../../../tools/manifest.ts";
 import {
   APP_PATHS,
   buildApp,
@@ -286,6 +288,17 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(serve("/assets/gone.js").status).toBe(404);
     expect(serve("/build.json").status).toBe(404); // in this scratch build; Vercel's build writes it (next test)
     expect(serve("/favicon.ico").status).toBe(404);
+  });
+
+  test("the worker carries the sha256 of every kept file /build.json names, and of nothing else, so its store answers with those bytes alone", () => {
+    const record = readRecord(buildRecord(dist));
+    if (!record) throw new Error("the build's record names no index.html and no packs");
+    const worker = readFileSync(join(dist, "sw.js"), "utf8");
+    const packs = new Set(record.packs.map((pack) => pack.sha256));
+    const named = new Set([...worker.matchAll(/[0-9a-f]{64}/g)].map((match) => match[0]).filter((hex) => !packs.has(hex) && !worker.includes(`kept~${hex}`)));
+    expect(record.files.length).toBeGreaterThan(100);
+    expect([...named].sort()).toEqual([...new Set(record.files.map((file) => file.sha256))].sort());
+    for (const file of record.files) expect(worker).toContain(JSON.stringify(file.path));
   });
 
   test("Core's real deployment file, once there, gives the build its block, commit and dirty flag, and must name the same Core", () => {

@@ -48,6 +48,10 @@ Everything works except link previews. Any static host with an "every path → `
 
 Money moves without it: with `exit.html` from any copy, with `contracts/exit/ahand.sh` and Foundry's `cast` ([its README](../contracts/exit/README.md)), or with a block explorer's Write Contract tab. `/without-us` explains all three. A link can be passed on with `bun tools/ahand.ts shake`. Shown by `drill.ts` stage 3: `ahand.sh refund`, `withdraw`, `status` and `pending` with nothing serving the app.
 
+## A bad build was served
+
+A build that ran a script it should not have can leave anything in a visitor's Cache Storage. The next good build's worker answers only with its own files, checked against the sha256 each carries (`apps/web/keep`, [the site keeps itself](app.md#the-site-keeps-itself-in-the-browser)), so a fix deploys as usual. To leave nothing behind at all, ship a build without `keep`: its `/sw.js` is the remover, and a browser that fetches it empties the store and takes the worker off. `Clear-Site-Data` is not the way: the one kind of it that removes the worker and its store, `"storage"`, also erases [what the device stores](app.md#what-the-device-stores), the keys of the Hands raised on it among them.
+
 ## The RPC is down
 
 Every chain read and write stops. Reading a link's route and words still works, and `/check` runs its offline half. Screens say "Can't reach the network right now" and claim nothing that depends on now. Fix: put another RPC in the build's configuration (`rpcUrls`, `apps/web/src/config/`). `exit.html` and `ahand.sh` take any RPC address.

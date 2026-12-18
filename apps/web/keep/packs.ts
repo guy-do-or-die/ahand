@@ -81,14 +81,28 @@ export function libraryPack(dist: string): Plugin {
   };
 }
 
+/** Every file of a built folder that is kept, by its path in the folder, sorted. */
+function keptPaths(dist: string): string[] {
+  return readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(dist.length + 1))
+    .filter(isKept)
+    .sort();
+}
+
 /** After the pages are built: the pack of every other kept file. Returns the build's packs. */
 export function restPack(dist: string): { path: string }[] {
   const assets = join(dist, "assets");
   const packs = (existsSync(assets) ? readdirSync(assets) : []).map((name) => `assets/${name}`).filter(isPack);
   const packed = new Set(packs.flatMap((path) => readPack(readFileSync(join(dist, path))).map((file) => file.path)));
-  const rest = readdirSync(dist, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(dist.length + 1))
-    .filter((path) => isKept(path) && !packed.has(path));
-  return [...packs, writePack(dist, rest)].map((path) => ({ path }));
+  return [...packs, writePack(dist, keptPaths(dist).filter((path) => !packed.has(path)))].map((path) => ({ path }));
+}
+
+/**
+ * The sha256 of every kept file of a built folder, by its path: what the keeper is built with
+ * (vite.keep.config.ts), so the store answers with these bytes and no others. The same files as
+ * the kept ones /build.json names, written once the build is done.
+ */
+export function keptHashes(dist: string): Record<string, string> {
+  return Object.fromEntries(keptPaths(dist).map((path) => [path, createHash("sha256").update(readFileSync(join(dist, path))).digest("hex")]));
 }

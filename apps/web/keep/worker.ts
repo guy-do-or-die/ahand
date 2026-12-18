@@ -7,7 +7,7 @@
  * store and takes itself off. That is the way to switch keeping off for everyone: ship a build
  * without `keep`.
  */
-import { answer, forgetAll, keepBuild, type KeepDeps } from "./keeper";
+import { answer, forgetAll, keepBuild, tidy, type KeepDeps } from "./keeper";
 import { KEEP_NOW, KEEP_STOP, type SiteHeaders } from "./logic";
 
 /** Set by the build from the configuration's `keep` (vite.keep.config.ts). */
@@ -16,6 +16,8 @@ declare const __AHAND_KEEP__: boolean;
 declare const __AHAND_PACKS__: string;
 /** The headers the site sends with its files. */
 declare const __AHAND_HEADERS__: SiteHeaders;
+/** The build's kept files, path to sha256 (`keptHashes`): the store answers with nothing else. */
+declare const __AHAND_FILES__: Record<string, string>;
 
 interface Waits {
   waitUntil(work: Promise<unknown>): void;
@@ -58,11 +60,16 @@ if (__AHAND_KEEP__) {
     packs: __AHAND_PACKS__,
     headers: __AHAND_HEADERS__,
     gone: { until: 0 },
+    files: new Map(Object.entries(__AHAND_FILES__)),
+    checked: new Set(),
   };
+  /** Sets another build or a script left behind go once in the worker's life, before its first keep (never in activate, below). */
+  let tidied: Promise<void> | undefined;
   let keeping: Promise<unknown> | undefined;
   /** One keep at a time: a page opened meanwhile waits for the same one. */
   const keepSoon = (): Promise<unknown> =>
     (keeping ??= new Promise((done) => setTimeout(done, SETTLE_MS))
+      .then(() => (tidied ??= tidy(deps).catch(() => undefined)))
       .then(() => keepBuild(deps))
       .finally(() => (keeping = undefined)));
 

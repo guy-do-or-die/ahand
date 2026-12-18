@@ -10,6 +10,12 @@
  * content and never changes under its name, so a kept one is the very file the server would send,
  * and it is answered from the store without a request.
  *
+ * The store answers only with what this worker's build is: the sha256 of each of its files is built
+ * into /sw.js, and a kept copy is checked against it once in the worker's life before it is given.
+ * Any script of the site can write to the store, so a set a bad build left there answers nothing
+ * once a good build's worker runs. A page comes only from this build. A tab that still runs the
+ * build before gets its /assets/ files from the set before.
+ *
  * Keeping: after a page was served, or when the page asks for it, the worker compares the packs it
  * was built with (the browser itself looks for a new worker at each visit) with those of the newest
  * whole set. The same: nothing is asked. Others: it reads /build.json, takes every file an earlier
@@ -36,7 +42,7 @@
  * never leaves the page, so it never reaches the worker. It stores build files alone, under their
  * paths: no address a person opened, nothing they typed.
  */
-import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, hexOf, isPagePath, isSet, keptHeaders, packsName, readIndex, readMark, readRecord, setName, type KeptFile, type KeptMark, type SiteHeaders } from "./logic";
+import { INDEX_DIGITS, MARK_PATH, SHA_HEADER, hexOf, isPagePath, isSet, keptHeaders, packsName, readIndex, readMark, readRecord, setName, type KeepRecord, type KeptFile, type KeptMark, type SiteHeaders } from "./logic";
 
 export interface KeepDeps {
   caches: CacheStorage;
@@ -54,6 +60,13 @@ export interface KeepDeps {
   headers: SiteHeaders;
   /** Until when the server is taken as gone, so files skip the wait: set and cleared by `answer`. */
   gone: { until: number };
+  /**
+   * The files of the build this worker came with, path to sha256 (`keptHashes`, built into /sw.js).
+   * The store answers with a file only when its bytes are these: any script of the site can write to the store.
+   */
+  files: ReadonlyMap<string, string>;
+  /** The entries of the store already checked against `files` in this worker's life, as `<set> <path>`. */
+  checked: Set<string>;
 }
 
 export type KeepOutcome = "kept" | "already" | "later" | "stopped" | "saving-data" | "no-record" | "mismatch" | "failed";
@@ -110,23 +123,68 @@ export async function newestKept(caches: CacheStorage, now = Date.now()): Promis
   return (await keptSets(caches, now))[0]?.mark;
 }
 
+/** A kept copy of one of the worker's own files, when its bytes are the ones built into the worker: checked once in the worker's life. */
+async function ownCopy(deps: KeepDeps, set: KeptSet, path: string, sha256: string): Promise<Response | undefined> {
+  const kept = await set.cache.match(`/${path}`, LOOK);
+  if (!kept) return undefined;
+  const key = `${set.name} ${path}`;
+  if (!deps.checked.has(key)) {
+    if (hexOf(await deps.digest(await kept.clone().arrayBuffer())) !== sha256) return undefined;
+    deps.checked.add(key);
+  }
+  // The worker's own headers, never the ones stored beside the bytes.
+  return new Response(kept.body, { status: 200, headers: keptHeaders(path, sha256, deps.headers) });
+}
+
+/** Whether a kept record names exactly the worker's own files. */
+const ownRecord = (record: KeepRecord, files: ReadonlyMap<string, string>): boolean =>
+  record.files.length === files.size && record.files.every((file) => files.get(file.path) === file.sha256);
+
 /**
- * The kept answer for a path: a page address gets index.html of the newest whole set; a file comes
- * from any set that has it. The set of the build whose packs are `packs`, the worker's own, goes
- * before the others whatever their dates say.
+ * The kept answer for a path. The worker's own build's files (`deps.files`) come from any set that
+ * holds their very bytes: a page address gets its index.html, from a whole set only. A page asks
+ * for nothing else: whatever another build or a script left in the store answers no page. The
+ * record comes from a whole set whose record names exactly these files. A tab that still runs the
+ * build before gets the files under /assets/ that this build does not have, from the newest whole
+ * set that is not this worker's.
  */
-export async function fromKept(caches: CacheStorage, pathname: string, page: boolean, now = Date.now(), packs?: string): Promise<Response | undefined> {
-  const own = (set: KeptSet) => Number(set.mark !== undefined && set.mark.packs === packs);
-  const sets = (await keptSets(caches, now)).sort((a, b) => own(b) - own(a));
-  if (page && isPagePath(pathname)) {
-    const newest = sets[0];
-    return newest?.mark ? newest.cache.match("/index.html", LOOK) : undefined;
+export async function fromKept(deps: KeepDeps, pathname: string, page: boolean): Promise<Response | undefined> {
+  const sets = await keptSets(deps.caches, deps.now());
+  const path = page && isPagePath(pathname) ? "index.html" : pathname.slice(1);
+  const sha256 = deps.files.get(path);
+  if (sha256) {
+    for (const set of sets) {
+      if (page && !set.mark) continue;
+      const found = await ownCopy(deps, set, path, sha256);
+      if (found) return found;
+    }
+    return undefined;
   }
-  for (const set of sets) {
-    const kept = await set.cache.match(pathname, LOOK);
-    if (kept) return kept;
+  if (page) return undefined;
+  if (path === "build.json") {
+    for (const set of sets) {
+      if (!set.mark) continue;
+      const kept = await set.cache.match("/build.json", LOOK);
+      const record = kept ? readRecord(parse(await kept.clone().text())) : undefined;
+      if (record && setName(record.hash) === set.name && ownRecord(record, deps.files)) return kept;
+    }
+    return undefined;
   }
-  return undefined;
+  if (!pathname.startsWith("/assets/")) return undefined;
+  const before = sets.find((set) => set.mark && set.mark.packs !== deps.packs);
+  return before ? before.cache.match(pathname, LOOK) : undefined;
+}
+
+/**
+ * Once in a worker's life, before its first keep: of the whole sets, its own build's and the newest
+ * other one stay, and every other goes, whoever wrote it. Unfinished ones stay for the keep to go on
+ * with: they answer no page, and a file of them only with the bytes built into the worker.
+ */
+export async function tidy(deps: Pick<KeepDeps, "caches" | "now" | "packs">): Promise<void> {
+  const sets = (await keptSets(deps.caches, deps.now())).filter((set) => set.mark);
+  const own = sets.find((set) => set.mark!.packs === deps.packs);
+  const before = sets.find((set) => set !== own);
+  for (const set of sets) if (set !== own && set !== before) await deps.caches.delete(set.name);
 }
 
 const markEntry = (mark: KeptMark): Response => new Response(JSON.stringify(mark), { headers: { "content-type": "application/json" } });
@@ -356,7 +414,7 @@ const stands = (answer: Response): boolean => answer.ok || answer.type === "opaq
  */
 export async function answer(deps: KeepDeps, request: Request, options: { page: boolean; limitMs?: number }): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const kept = () => fromKept(deps.caches, pathname, options.page, deps.now(), deps.packs).catch(() => undefined);
+  const kept = () => fromKept(deps, pathname, options.page).catch(() => undefined);
 
   // A page always asks the server first. A file named by its content never does when it is kept, and
   // the others skip the wait while the server is taken as gone.
