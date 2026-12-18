@@ -334,11 +334,13 @@ interface Sub {
   count: number;
   oldest?: number;
   /**
-   * A page of a cut answer: one filter per key, the `until` it was sent with, and the `created_at`
-   * of each event that filter matches. A wrap that names two keys of the page may have come for
-   * either key's filter, so it is counted for each it matches.
+   * A page of a cut answer: one filter per key, the `until` it was sent with, the `created_at` of
+   * each event that filter matches, and how many events of the answer name the key at all. A wrap
+   * that names two keys of the page may have come for either key's filter, so it is counted for
+   * each it matches; one the key's filter does not match still counts in `tagged`, so a relay that
+   * ignores `until` does not look as if it sent nothing for the key.
    */
-  page?: Map<Reader, { until: number; ats: number[] }>;
+  page?: Map<Reader, { until: number; ats: number[]; tagged: number }>;
   /** The relay sent everything it keeps (EOSE). */
   finished: boolean;
   /** The relay sent a NOTICE before this subscription's EOSE: its answer may have been cut short. */
@@ -423,9 +425,10 @@ const newId = () => Math.random().toString(36).slice(2, 10);
  * each key whose own filter it matches, and `until` moves back only as far as the key's
  * `pageLimit` newest of them: past those it may have come for another key's filter. An answer
  * the relay sent a NOTICE during counts as full, since a relay may say there that it cut it
- * short. A key is reported read only once its last page was not full; past `maxPages` it is
- * failed as cut. Pages go one request at a time, beside the subscriptions, which stay open for
- * what comes later.
+ * short. A key is reported read only once its last page carried fewer than `pageLimit` events
+ * that name it, whatever filter they matched; after a full page whose matches of its own filter
+ * reach no further back, or past `maxPages`, it is failed as cut. Pages go one request at a time,
+ * beside the subscriptions, which stay open for what comes later.
  *
  * NIP-42: one connection authenticates once for each key it reads for, when a subscription that
  * names the key is refused with `auth-required:` (NIP-42 lets a client authenticate as several
@@ -552,7 +555,7 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         readers: new Set(batch),
         filters: batch.map((reader) => pageFilter(reader, cut.get(reader)!.until, pageLimit)),
         count: 0,
-        page: new Map(batch.map((reader) => [reader, { until: cut.get(reader)!.until, ats: [] }])),
+        page: new Map(batch.map((reader) => [reader, { until: cut.get(reader)!.until, ats: [], tagged: 0 }])),
         finished: false,
         slow: false,
       };
@@ -598,7 +601,9 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         // in, but a wrap older than them may have come for another key's filter of the same page.
         const ats = got.ats.sort((x, y) => y - x);
         const reached = ats[Math.min(ats.length, pageLimit) - 1];
-        if (ats.length < pageLimit && !sub.noticed) {
+        // Read only when fewer than `pageLimit` events named the key at all: a relay that ignores
+        // `until`, or sends what no filter asked for, must not look as if it sent nothing.
+        if (got.tagged < pageLimit && !sub.noticed) {
           cut.delete(reader);
           reader.report({ url, state: "read" });
         } else if (state.pages >= maxPages) {
@@ -606,11 +611,17 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
           reader.report({ url, state: "failed", reason: `cut: the relay keeps more than ${pageLimit * maxPages} events for this key, and only the newest were read` });
         } else if (reached === undefined || reached >= state.until) {
           // A page full of one second: `until` cannot reach the rest of that second, so it is cut, never skipped.
+          // So is a full page whose events the key's own filter matches reach no further back.
           cut.delete(reader);
           reader.report({
             url,
             state: "failed",
-            reason: ats.length < pageLimit ? "cut: the relay cut a page of its answer for this key short (NOTICE), and it reached no further back" : `cut: the relay keeps more than ${pageLimit} events for this key at one second`,
+            reason:
+              ats.length >= pageLimit
+                ? `cut: the relay keeps more than ${pageLimit} events for this key at one second`
+                : got.tagged >= pageLimit
+                  ? `cut: the relay sent ${pageLimit} or more events for this key in a page, too few of them in its filter to reach further back`
+                  : "cut: the relay cut a page of its answer for this key short (NOTICE), and it reached no further back",
           });
         } else {
           state.until = reached;
@@ -710,7 +721,11 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
           const at = createdAt(msg[2]);
           sub.count++;
           if (at !== undefined && (sub.oldest === undefined || at < sub.oldest)) sub.oldest = at;
-          for (const [reader, got] of sub.page ?? []) if (at !== undefined && inPage(msg[2], to, at, reader, got.until)) got.ats.push(at);
+          for (const [reader, got] of sub.page ?? []) {
+            if (!to.includes(reader.me)) continue;
+            got.tagged++;
+            if (at !== undefined && inPage(msg[2], to, at, reader, got.until)) got.ats.push(at);
+          }
         }
         for (const reader of sub.readers) if (to.includes(reader.me)) reader.onEvent(msg[2], sub.finished && !sub.page);
       } else if (type === "EOSE" && sub) {

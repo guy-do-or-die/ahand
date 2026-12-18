@@ -199,6 +199,72 @@ describe("an inbox flooded past what one answer carries", () => {
     }
   });
 
+  test("a wrap to two keys outside one key's own window does not move that key's page: it is paged past it and read", async () => {
+    const a = newChatKey();
+    const b = newChatKey();
+    const answer = note(b.pub, "the answer");
+    const x = answer.created_at;
+    // The first answer is A's newest five, from x+140. On the first page A's filter gets five more
+    // of A's own, to x+136, and B's gets four wraps to A and B (x+90..x+93) and B's junk at x+60.
+    // On the second page A's filter, from x+136, sends those four wraps again: they name B, but
+    // are newer than B's own until (x+60), so B's page still reaches its answer and moves on.
+    const stored = [
+      ...Array.from({ length: 9 }, (_, i) => junkAt(x + 136 + i, a.pub)),
+      ...Array.from({ length: 4 }, (_, i) => junkAt(x + 90 + i, a.pub, b.pub)),
+      junkAt(x + 60, b.pub),
+      answer,
+    ];
+    const relay = keepingRelay(stored, 5);
+    try {
+      const t = nostrTransport([relay.url], { pageLimit: 5, maxPages: 10 });
+      const heardB: string[] = [];
+      const readA: RelayRead[] = [];
+      const readB: RelayRead[] = [];
+      t.listen(a.secret, () => undefined, undefined, { onRelay: (read) => readA.push(read) });
+      t.listen(b.secret, (envelope) => heardB.push(envelope.text!), undefined, { onRelay: (read) => readB.push(read) });
+      await until(() => readA.length > 0 && readB.length > 0, 5000, "both keys reported");
+      // The second page asked for both keys, with B's until below the shared wraps.
+      const pages = relay.received.filter((r) => r.message[0] === "REQ" && (r.message[2] as { until?: number }).until !== undefined);
+      const second = pages[1]!.message.slice(2) as { "#p": string[]; until: number }[];
+      expect(second.find((filter) => filter["#p"][0] === b.pub.slice(2))?.until).toBe(x + 60);
+      expect(second.find((filter) => filter["#p"][0] === a.pub.slice(2))?.until).toBe(x + 136);
+      expect(heardB).toEqual(["the answer"]);
+      expect(readB).toEqual([{ url: relay.url, state: "read" }]);
+      expect(readA).toEqual([{ url: relay.url, state: "read" }]);
+    } finally {
+      await relay.stop();
+    }
+  });
+
+  test("a relay that ignores until is not read as having sent nothing for the key: it is cut", async () => {
+    const a = newChatKey();
+    const answer = note(a.pub, "the answer");
+    const stored = [...Array.from({ length: 8 }, (_, i) => junkAt(answer.created_at + 1 + i, a.pub)), answer];
+    // It honours the limit and drops until, so every page is the same newest five junk.
+    const relay = fixtureRelay({
+      onMessage(ws, m) {
+        if (m[0] !== "REQ") return;
+        const id = m[1] as string;
+        for (const filter of m.slice(2) as { ids?: string[]; limit?: number }[]) {
+          if (filter.ids) continue;
+          for (const event of [...stored].sort((x, y) => y.created_at - x.created_at).slice(0, filter.limit ?? 5)) ws.send(["EVENT", id, event]);
+        }
+        ws.send(["EOSE", id]);
+      },
+    });
+    try {
+      const t = nostrTransport([relay.url], { pageLimit: 5, maxPages: 10 });
+      const heard: string[] = [];
+      const reads: RelayRead[] = [];
+      t.listen(a.secret, (envelope) => heard.push(envelope.text!), undefined, { onRelay: (read) => reads.push(read) });
+      await until(() => reads.length > 0, 5000, "reported");
+      expect(heard).toEqual([]);
+      expect(reads).toEqual([{ url: relay.url, state: "failed", reason: expect.stringMatching(/^cut: /) }]);
+    } finally {
+      await relay.stop();
+    }
+  });
+
   test("a page the relay cut short in a NOTICE is not read: the key is paged on until its answer comes", async () => {
     const a = newChatKey();
     const answer = note(a.pub, "the answer");
