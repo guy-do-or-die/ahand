@@ -1343,7 +1343,11 @@ contract SignalsInvariantTest is Test {
 
     /// The same handler driven by the test's own dice, so the numbers can be printed: calls and
     /// successes per operation and every kind of refusal met. `SIGNALS_SOAK_STEPS` and
-    /// `SIGNALS_SOAK_SEED` set its length and its dice.
+    /// `SIGNALS_SOAK_SEED` set its length and its dice. It is one call whose gas grows faster
+    /// than its steps: the 400 steps of the default take about 270 M, 1000 about 960 M, 2000
+    /// about 2.8 B, and from about 1100 steps on it reverts at Foundry's default gas limit
+    /// (2^30, about 1.07 B). A longer run needs a raised `FOUNDRY_GAS_LIMIT`, e.g.
+    /// `FOUNDRY_GAS_LIMIT=18446744073709551615`.
     function test_soak() public {
         uint256 steps = vm.envOr("SIGNALS_SOAK_STEPS", uint256(400));
         uint256 seed = vm.envOr("SIGNALS_SOAK_SEED", uint256(1));
