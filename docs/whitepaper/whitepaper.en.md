@@ -201,7 +201,7 @@ Three results that aHand's game theory relies on. How deeply each source was rea
 
 ## 3. How aHand works
 
-**What runs today.** On 14 December 2026 Core, Signals (3.3) and Tip (3.4) are on Base Sepolia, a test network, and aHand's app (ahand.in) works over Core and Tip. None of them is on Base itself yet. This Core keeps who gave (3.2). The Signals there is the build before the last change: it takes any donation of at least 1% of the reward, where 3.3 takes exactly 1%. The app does not use it yet, and no donee is listed in it, so no donation can be made there and no 👎 paid for; anyone can mint 🙏 and 🙌 for a thanked Hand by calling it. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
+**What runs today.** On 14 December 2026 Core, Signals (3.3) and Tip (3.4) are on Base Sepolia, a test network, and aHand's app (ahand.in) works over Core and Tip. None of them is on Base itself yet. This Core keeps who gave (3.2). The Signals there is an earlier build: it takes any donation of at least 1% of the reward, where 3.3 takes exactly 1%, and it does not yet refuse Core as a donee. The app does not use it yet, and no donee is listed in it, so no donation can be made there and no 👎 paid for; anyone can mint 🙏 and 🙌 for a thanked Hand by calling it. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
 
 | Contract | Address on Base Sepolia |
 |---|---|
