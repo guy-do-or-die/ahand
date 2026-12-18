@@ -1371,7 +1371,7 @@ contract SignalsInvariantTest is Test {
     /// counted one millionth under k whole squared, exactly on it, or one over, gives k - 1, k
     /// and k Up; a Down paid out of counted that takes it back across the step burns one.
     function testFuzz_upAtEachStep(uint256 k, uint256 d, uint256 w) public {
-        if (forked) return;
+        vm.skip(forked);
         k = bound(k, 1, 3000);
         d = bound(d, 0, 2);
         w = bound(w, 1, 3);
