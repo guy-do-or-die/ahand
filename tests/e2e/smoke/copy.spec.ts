@@ -238,8 +238,11 @@ test("in a folder of a bare server, the copy thanks a pasted answer whose addres
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   expect((await thanks(chain, stand.core, BigInt(give.handId))).giveHash).not.toBe(zeroHash);
   expect((await balanceOf(chain, usd, give.giver!)) > before).toBe(true);
-  // Only the copy's own page and the typed network address were asked for.
-  expect([...new Set(asked)].sort()).toEqual([new URL(served).origin, new URL(ownRpc).origin].sort());
+  // Only the copy's own page and the typed network address were asked for, and the build's own
+  // address, cut off: /without-us asks it whether the network answers before another is typed.
+  const origins = new Set(asked);
+  expect(origins.has(new URL(served).origin) && origins.has(new URL(ownRpc).origin)).toBe(true);
+  expect([...origins].filter((origin) => ![served, ownRpc, stand.rpc].some((url) => new URL(url).origin === origin))).toEqual([]);
   await context.close();
 });
 
