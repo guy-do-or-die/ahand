@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 import { isAddress } from "viem";
 
-import { ConfigError, parseConfig } from "./load";
+import { ConfigError, parseConfig, parseExitConfig } from "./load";
 import { LOCAL_CHAIN_ID, localChainProblem } from "./local";
 
 const example = JSON.parse(readFileSync(new URL("./config.example.json", import.meta.url), "utf8")) as {
@@ -297,5 +297,13 @@ describe("notShown: the Hands this site does not show", () => {
 
   test("one Hand is named once", () => {
     expect(() => parseConfig({ ...sepolia, notShown: ["/12", "/13", "/12"] })).toThrow(/notShown names one Hand twice/);
+  });
+
+  test("exit.html's reading leaves the list out, and reads the rest as the site does", () => {
+    const listing = { ...sepolia, notShown: ["/12"] };
+    expect(parseExitConfig(listing).notShown).toBeUndefined();
+    expect(parseExitConfig(listing)).toEqual(parseExitConfig(sepolia));
+    const { notShown: _, ...site } = parseConfig(listing);
+    expect(site).toEqual(parseExitConfig(listing));
   });
 });

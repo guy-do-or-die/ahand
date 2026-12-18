@@ -19,7 +19,7 @@ import {
   type PublicClient,
 } from "viem";
 
-import { parseConfig } from "../src/config/load";
+import { parseExitConfig } from "../src/config/load";
 import { pollMsOf } from "../src/config/schema";
 import { MARK, MARK_DESCENT_EM } from "../src/lib/markSpec";
 import { codeBlock, h, type Child } from "./dom";
@@ -39,7 +39,7 @@ import { say, startLang, type Lang, type WordKey } from "./words";
  * fields on the page and sends it only if it is the one drawn (`stands`).
  */
 
-const config = parseConfig(raw);
+const config = parseExitConfig(raw);
 const HANDS_SIG = "hands(uint256)(address,uint40,uint40,uint40,address,uint16,uint16,uint256,address,bytes32)";
 const PENDING_SIG = "pending(address,address)(uint256)";
 const SERVE_PORT = 8000;

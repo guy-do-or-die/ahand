@@ -114,7 +114,12 @@ export function buildMark(): Plugin {
 const VIRTUAL = "virtual:ahand-config";
 const RESOLVED = `\0${VIRTUAL}`;
 
-export function ahandConfig(): Plugin {
+/**
+ * The configuration as `virtual:ahand-config`. `leave` names fields a page never reads and does
+ * not carry: exit.html leaves out `notShown`, so its inline script, and the hash vercel.json gives
+ * it, stay the same whatever the site does not show.
+ */
+export function ahandConfig({ leave = [] }: { leave?: readonly string[] } = {}): Plugin {
   return {
     name: "ahand-config",
     resolveId(id) {
@@ -124,7 +129,8 @@ export function ahandConfig(): Plugin {
       if (id !== RESOLVED) return undefined;
       this.addWatchFile(configFile);
       // Parsed and re-serialised, so the module is plain data whatever the file's formatting.
-      const parsed: unknown = JSON.parse(readFileSync(configFile, "utf8"));
+      const parsed = JSON.parse(readFileSync(configFile, "utf8")) as Record<string, unknown>;
+      for (const field of leave) delete parsed[field];
       return `export default ${JSON.stringify(parsed)};`;
     },
   };

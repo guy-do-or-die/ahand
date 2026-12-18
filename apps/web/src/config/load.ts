@@ -95,8 +95,22 @@ function handPathIn(value: unknown, at: string, config: AppConfig): string {
   return path;
 }
 
-/** Checks a parsed configuration field by field and returns it typed. Throws `ConfigError`. */
+/** Checks a parsed configuration field by field and returns it typed, with the Hands the site does not show. Throws `ConfigError`. */
 export function parseConfig(input: unknown): AppConfig {
+  const config = parseExitConfig(input);
+  const listed = object(input, "config").notShown;
+  if (listed === undefined || listed === null) return config;
+  const paths = list(listed, "notShown", (v, at) => handPathIn(v, at, config));
+  if (new Set(paths).size !== paths.length) throw new ConfigError("notShown names one Hand twice");
+  return { ...config, notShown: paths };
+}
+
+/**
+ * The configuration as exit.html reads it: every field but `notShown`, which it never asks, so
+ * the page carries no reader of the list and its script stays the same whatever the list says.
+ * Throws `ConfigError`.
+ */
+export function parseExitConfig(input: unknown): AppConfig {
   const root = object(input, "config");
   const chain = object(root.chain, "chain");
   const cores = object(root.cores, "cores");
@@ -228,11 +242,6 @@ export function parseConfig(input: unknown): AppConfig {
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
   if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
   if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
-  if (root.notShown !== undefined && root.notShown !== null) {
-    const paths = list(root.notShown, "notShown", (v, at) => handPathIn(v, at, config));
-    if (new Set(paths).size !== paths.length) throw new ConfigError("notShown names one Hand twice");
-    config.notShown = paths;
-  }
   const named = new Set(config.funds?.map((fund) => fund.address.toLowerCase()));
   if (config.funds && named.size !== config.funds.length) throw new ConfigError("funds names one address twice");
   if (config.chain.rpcUrls.length === 0) throw new ConfigError("chain.rpcUrls must name at least one RPC");
