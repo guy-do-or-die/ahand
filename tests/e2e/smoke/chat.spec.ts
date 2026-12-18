@@ -735,7 +735,8 @@ test("a hand outside Signals' measure: no 👎; the reply is not signed; the gis
  * Last in this file, for it moves the chain's clock: a 👎, put in the app end to end. A
  * helper answers as its own account, the raiser replies (the reply is signed), the hand
  * runs out without a thank, and the helper puts a 👎 from its answer's page: it pays 1 % of the
- * reward to the stand's listed fund, and the raiser holds one 👎. With DOWN_SHOTS_DIR set, the
+ * reward the reply names to the stand's listed fund, though the raiser added to the reward after
+ * the reply, and the raiser holds one 👎. With DOWN_SHOTS_DIR set, the
  * screen is kept there in Russian.
  */
 test("a 👎, end to end: a helper the raiser replied to puts it once the hand ran out, pays 1 % to the fund, and the raiser holds 👎", async ({ browser, baseURL }) => {
@@ -754,11 +755,13 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await raiserSays(raiser, "Which café?");
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
 
-  // The raiser adds the least there is to the reward after its reply: the helper loses nothing by it.
+  // The raiser adds to the reward after its reply, $100 to $10,000: the helper loses nothing by it,
+  // and the 👎 still takes 1 % of the $100 the reply names, as /down says under the card of $10,000.
   const stand = readStand();
   const chain = rpc(stand.rpc);
   const wallet = createWalletClient({ account: privateKeyToAccount(account(1).privateKey), chain: foundry, transport: http(stand.rpc) });
-  for (const call of [approveCall(tokenOf(stand, "usd").address as Address, raised.core as Address, 1n), fundCall(raised.core as Address, BigInt(raised.handId), 1n)]) {
+  const added = 9_900_000_000n;
+  for (const call of [approveCall(tokenOf(stand, "usd").address as Address, raised.core as Address, added), fundCall(raised.core as Address, BigInt(raised.handId), added)]) {
     const receipt = await chain.client.waitForTransactionReceipt({ hash: await wallet.sendTransaction(call) });
     expect(receipt.status).toBe("success");
   }
@@ -774,13 +777,17 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await expect(giver.getByTestId("down-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
   await giver.getByTestId("down-text").fill("Replied to me, then let the hand run out.");
   await expect(giver.getByTestId("down-price")).toHaveAttribute("data-value", "1000000", { timeout: 20_000 });
+  await expect(giver.getByTestId("down-price")).toHaveAttribute("data-line", "reply");
+  await expect(giver.getByTestId("down-price")).toContainText("It takes $1: 1 % of $100, the reward the raiser's reply names.");
   // Where the money goes is said by the fund's name. A whole dollar counted is a 👎 that shows; on a
   // chain where an earlier run put one on this raiser, the second and third dollar are counted under it.
   await expect(giver.getByTestId("down-goes")).toHaveText("The money goes to the Test Guild fund. It doesn't come back.");
   await expect(giver.getByTestId("down-leaves")).toHaveText(/^\s*(Their 👎 will be 1, and anyone can see it\.|With yours, \$[23] is counted against them\. Their 👎 stays 1 until that reaches \$4\.)$/);
   const shots = process.env.DOWN_SHOTS_DIR;
   if (shots) {
+    await giver.screenshot({ path: `${shots}/down-en.png`, fullPage: true });
     await speak(giver, "ru");
+    await expect(giver.getByTestId("down-price")).toContainText("Стоит $1: 1 % от $100, награды из расписки.");
     await giver.screenshot({ path: `${shots}/down-ru.png`, fullPage: true });
     await speak(giver, "en");
   }

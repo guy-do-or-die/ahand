@@ -32,6 +32,8 @@ const en = {
   "down.goes": "The money goes to {fund}. It doesn't come back.",
   "down.noFund": "No fund is listed here yet.",
   "down.price.raiser": "It takes {amount}: 1 % of the reward. You can put a 👎 until {date}.",
+  "down.price.reply": "It takes {amount}: 1 % of {base}, the reward the raiser's reply names. You can put a 👎 until {date}.",
+  "down.price.room": "You can put a 👎 until {date}.",
   "down.price.giver": "It takes {amount}: 1 % of the hand's reward. You can put a 👎 until {date}.",
   "down.notSpeaker": "Log in with the account that can put a 👎 here.",
   "down.working": "Putting the 👎",

@@ -20,7 +20,7 @@ import { leavesDown, useHeld, useSignedReplyState } from "../give/signed-reply";
 import { GET_HAND, OPTIONS } from "../my/place";
 import { useDecimals } from "../hand/useHeld";
 import { exactMoney } from "../raise/exact";
-import { baresTitle, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, type Role } from "./model";
+import { baresTitle, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
 
@@ -41,6 +41,9 @@ export default function DownScreen({ params }: ScreenProps) {
 }
 
 const MAX_TEXT = 280;
+
+/** The line under the form that says what a Down takes, by `priceLineOf`. */
+const PRICE_LINE = { giver: "down.price.giver", raiser: "down.price.raiser", reply: "down.price.reply", room: "down.price.room" } as const;
 
 interface Prepared {
   role: Role;
@@ -184,6 +187,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const { amount: takes, weight } = shape?.takes ?? NOTHING;
   // Signals takes no Down on a Hand in another token than its own, nor one that weighs nothing.
   const none = prepared?.none ?? (r && coreHand && !isAddressEqual(r.measure, coreHand.token) ? t("down.none.token", { symbol: measureSymbol() }) : shape?.price.amount === 0n ? t("down.none.nothing") : undefined);
+  // The card shows the reward in Core now: a price that is 1 % of another reward names that one (model.ts `priceLineOf`).
+  const priceLine = prepared && coreHand ? priceLineOf(prepared.role, prepared.base, coreHand.reward, shape?.takes.amount ?? 0n, shape?.price.amount ?? 0n) : "giver";
   const said = r ? (prepared?.role === "raiser" ? r.raiserDownedBy : r.againstGiver) : false;
   const countedAfter = r ? countedAfterOf(r.counted, weight) : undefined;
   const canCount = countedAfter !== undefined;
@@ -339,8 +344,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           ) : null}
 
           {window && shown.takes > 0n ? (
-            <p className="ah-label m-0" data-testid={TID.down.price} data-value={shown.takes.toString()}>
-              {t(prepared.role === "raiser" ? "down.price.raiser" : "down.price.giver", { amount: sum(shown.takes), date: day(window.until, lang), n: window.daysLeft })}
+            <p className="ah-label m-0" data-testid={TID.down.price} data-value={shown.takes.toString()} data-line={priceLine}>
+              {t(PRICE_LINE[priceLine], { amount: sum(shown.takes), base: sum(prepared.base), date: day(window.until, lang), n: window.daysLeft })}
               {prepared.title ? <Proof> {t("common.fund.title")}</Proof> : null}
             </p>
           ) : null}

@@ -32,6 +32,8 @@ const ru = {
   "down.goes": "Деньги уйдут в {fund}. Вернуть их нельзя.",
   "down.noFund": "Здесь пока нет ни одного фонда.",
   "down.price.raiser": "Стоит {amount}: 1 % награды. Поставить 👎 можно до {date}.",
+  "down.price.reply": "Стоит {amount}: 1 % от {base}, награды из расписки. Поставить 👎 можно до {date}.",
+  "down.price.room": "Поставить 👎 можно до {date}.",
   "down.price.giver": "Стоит {amount}: 1 % награды руки. Поставить 👎 можно до {date}.",
   "down.notSpeaker": "Войдите тем аккаунтом, который может поставить 👎 здесь.",
   "down.working": "Ставим 👎",

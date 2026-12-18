@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { dataHashOf, describeHand, signalsListOf } from "@ahand/sdk";
 
-import { baresTitle, countAfter, countedAfterOf, onGiverTakes, onRaiserTakes } from "./model";
+import { baresTitle, countAfter, countedAfterOf, onGiverTakes, onRaiserTakes, priceLineOf } from "./model";
 
 describe("whether recording the thank puts the bare hash of the title on the chain", () => {
   test("only an unlisted hand's list does: a public one hides nothing, and a hidden one's names no title", () => {
@@ -52,5 +52,32 @@ describe("what a 👎 takes is paid in the token's units and counted in milliont
     expect(countedAfterOf(250_000n, 250_000n)).toBe(0n);
     expect(countedAfterOf(249_999n, 250_000n)).toBeUndefined();
     expect(countedAfterOf(2_000_000n, 0n)).toBeUndefined();
+  });
+});
+
+describe("which reward the line under the form says a 👎 is 1 % of", () => {
+  const dollar = 1_000_000n;
+
+  test("a reward added to after the reply: the card shows $10,000, and the line names the $1 the reply names", () => {
+    const { price, takes } = onRaiserTakes(dollar, 10_000n * dollar, 0n, 6);
+    expect(takes).toEqual({ amount: 10_000n, weight: 10_000n });
+    expect(priceLineOf("raiser", dollar, 10_000n * dollar, takes.amount, price.amount)).toBe("reply");
+    // One unit added is enough: the line says which reward, never "of the reward" over a card that shows another.
+    expect(priceLineOf("raiser", 100n * dollar, 100n * dollar + 1n, dollar, dollar)).toBe("reply");
+  });
+
+  test("a reply that names the reward the card shows says 1 % of the reward, as before", () => {
+    const { price, takes } = onRaiserTakes(100n * dollar, 100n * dollar, 0n, 6);
+    expect(priceLineOf("raiser", 100n * dollar, 100n * dollar, takes.amount, price.amount)).toBe("raiser");
+  });
+
+  test("less room than the price: the line over it says what is left, and this one names no 1 %", () => {
+    const { price, takes } = onRaiserTakes(dollar, 10_000n * dollar, 100n * dollar - 4_000n, 6);
+    expect(takes.amount).toBe(4_000n);
+    expect(priceLineOf("raiser", dollar, 10_000n * dollar, takes.amount, price.amount)).toBe("room");
+  });
+
+  test("the asker's 👎 on the helper is always 1 % of the hand's reward", () => {
+    expect(priceLineOf("giver", 10_000n * dollar, 10_000n * dollar, 100n * dollar, 100n * dollar)).toBe("giver");
   });
 });

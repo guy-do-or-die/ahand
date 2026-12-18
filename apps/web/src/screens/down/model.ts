@@ -33,6 +33,21 @@ export function onRaiserTakes(replyReward: bigint, handReward: bigint, takenAgai
   };
 }
 
+/**
+ * Which line says a Down's price under the form. "giver": 1 % of the Hand's whole reward. On the
+ * raiser: "room" when what is left of the room is less than the price, and the line over it says
+ * so already; "reply" when the reward the reply names is less than the Hand's reward in Core now,
+ * which is so after the raiser added to the reward, and the Hand's card shows the reward now;
+ * otherwise "raiser", 1 % of the reward the card shows.
+ */
+export type PriceLine = "giver" | "raiser" | "reply" | "room";
+
+export function priceLineOf(role: Role, base: bigint, handReward: bigint, takes: bigint, price: bigint): PriceLine {
+  if (role === "giver") return "giver";
+  if (takes < price) return "room";
+  return base < handReward ? "reply" : "raiser";
+}
+
 /** What an asker's Down takes: 1 % of the Hand's whole reward. */
 export function onGiverTakes(handReward: bigint, decimals: number): DownPrice {
   return giverDownPrice(handReward, decimals) ?? NOTHING;
