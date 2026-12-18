@@ -13,7 +13,7 @@
  *
  * Fork (the default): anvil forks Base Sepolia (FORK_URL, default https://sepolia.base.org; only
  * anvil reads it, never the page) on 127.0.0.1:FORK_PORT (32210). In the browser the name
- * base-sepolia-rpc.publicnode.com is answered by the fork. Anvil's public test account 1 gets test
+ * base-sepolia.api.onfinality.io is answered by the fork. Anvil's public test account 1 gets test
  * USDC and raises three Hands through the SDK as the app does, each with a hidden link (the number
  * is not in the address): one to send back, one whose payout gas is zero (its refund waits in Core
  * and is then delivered), one for the kept copy. A Hand that was already expired and open on Base
@@ -25,7 +25,7 @@
  *
  * Live: two Hands of 0.1 test USDC raised by the key in SURVIVAL_KEY_FILE (a funded Base Sepolia
  * test key; it is read here and never printed or put on a command line). One has payout gas zero
- * and a two-minute expiry: the browser reads it by its link through PublicNode, sends it back once
+ * and a two-minute expiry: the browser reads it by its link through OnFinality, sends it back once
  * the chain's clock passes the expiry, and delivers the payout that waits. The other is thanked
  * from a give address whose payee is the raiser. Seven transactions in all.
  *
@@ -58,8 +58,8 @@ const config = JSON.parse(readFileSync(CONFIG_FILE, "utf8"));
 const CHAIN_ID = 84532;
 const CORE: Address = config.cores.canonical;
 const USDC: Address = config.tokens[0].address;
-/** Another provider's public RPC: the one the person types. Never the build's own. */
-const ALIAS = process.env.SURVIVAL_RPC ?? "https://base-sepolia-rpc.publicnode.com";
+/** Another provider's public RPC: the one the person types. Never one of the build's own, which lists PublicNode and Tenderly too. */
+const ALIAS = process.env.SURVIVAL_RPC ?? "https://base-sepolia.api.onfinality.io/public";
 const FORK_URL = process.env.FORK_URL ?? "https://sepolia.base.org";
 const FORK_PORT = Number(process.env.FORK_PORT ?? 32210);
 const FORK_RPC = `http://127.0.0.1:${FORK_PORT}`;
