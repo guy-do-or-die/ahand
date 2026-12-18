@@ -244,11 +244,13 @@ function Thread({
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;
   // A reply to this giver is signed (give/signed-reply.ts) where Signals stands on this network and
-  // the Hand is in its measure. Where its reward leaves a Down the raiser is told so over the field
-  // before the first such reply on this device, and only while nothing has been replied to this
-  // giver: once it goes, the line goes. The measure is the one Signals counts in on the chain now:
-  // until it is read, or where it cannot be, the raiser is told nothing (reply-down.ts). The device
-  // records it as said only after a reply that went under it.
+  // the Hand is in its measure. The raiser is told so over the field before the first such reply on
+  // this device, and only while nothing has been replied to this giver: once it goes, the line goes.
+  // It is told on any reward, even one whose 1 % is nothing now: the giver may price its Down by the
+  // Hand's whole reward (Signals' `byWhole`), and a reward added to after the reply raises that. The
+  // measure is the one Signals counts in on the chain now: until it is read, or where it cannot be,
+  // the raiser is told nothing (reply-down.ts). The device records it as said only after a reply that
+  // went under it.
   const signals = config.signals;
   const measure = useMeasure(signals?.address, ref_.chainId);
   const said = useSignedReplySaid();
@@ -260,7 +262,6 @@ function Thread({
     replySecret: Boolean(signedReplyAt.replySecret),
     token: signedReplyAt.token,
     reward: signedReplyAt.reward,
-    decimals: signedReplyAt.decimals,
     said,
     replied,
     notes: notes.length,

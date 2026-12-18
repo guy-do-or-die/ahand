@@ -11,10 +11,10 @@ const replySecret = keccak256(stringToBytes("the reply-down tests' reply key"));
 const giver: Address = "0x00000000000000000000000000000000000b0b01";
 const dataHash = keccak256(stringToBytes("the Hand's dataHash"));
 const signing = { signals, token: measure, settled: true, chainId: 84532, handId: 7n, giver, reward: 25_000_000n, dataHash };
-const fresh = { field: true, signals: true, measure, replySecret: true, token: measure, reward: 25_000_000n, decimals: 6, said: false, replied: false, notes: 0 };
+const fresh = { field: true, signals: true, measure, replySecret: true, token: measure, reward: 25_000_000n, said: false, replied: false, notes: 0 };
 
 describe("the line over the raiser's reply field", () => {
-  test("stands before the first signed reply on the device, where the Hand's reward leaves a Down in Signals' measure", () => {
+  test("stands before the first signed reply on the device, in Signals' measure, whatever the Hand's reward", () => {
     expect(replyDownShown(fresh)).toBe(true);
     expect(replyDownShown({ ...fresh, said: true })).toBe(false);
     expect(replyDownShown({ ...fresh, said: undefined })).toBe(false);
@@ -25,9 +25,10 @@ describe("the line over the raiser's reply field", () => {
     expect(replyDownShown({ ...fresh, replySecret: false })).toBe(false);
     expect(replyDownShown({ ...fresh, token: other })).toBe(false);
     expect(replyDownShown({ ...fresh, token: undefined })).toBe(false);
-    expect(replyDownShown({ ...fresh, reward: 99n })).toBe(false);
+    // The giver may price its Down by the whole reward, which may be added to after the reply.
+    expect(replyDownShown({ ...fresh, reward: 99n })).toBe(true);
+    expect(replyDownShown({ ...fresh, reward: 0n })).toBe(true);
     expect(replyDownShown({ ...fresh, reward: undefined })).toBe(false);
-    expect(replyDownShown({ ...fresh, decimals: undefined })).toBe(false);
     // After the owner changes the measure, the one on the chain decides.
     expect(replyDownShown({ ...fresh, measure: other, token: other })).toBe(true);
   });

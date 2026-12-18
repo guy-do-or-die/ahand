@@ -29,8 +29,9 @@
  *   reload and saves it as a file, and only then offers the gist;
  * - a Hand outside Signals' measure: the giver is told before answering that there is no
  *   Down, the reply is not signed, and the gist is the giver's to send anyway;
- * - a Hand with no reward: neither side is told there can be a Down, and the gist goes once the
- *   raiser replies, as the giver was told.
+ * - a Hand with no reward: the raiser is told a reply can bring a Down, for the helper may price
+ *   it by the whole reward once the raiser adds to it, the helper that it has none with weight now,
+ *   and the gist goes once the raiser replies, as the giver was told.
  */
 import { approveCall, checkReply, fundCall } from "@ahand/sdk";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -671,7 +672,7 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   await close(contexts);
 });
 
-test("a hand with no reward: the details go once the raiser replies, as the line under the answer says, and neither side is told there can be a 👎", async ({ browser, baseURL }) => {
+test("a hand with no reward: the details go once the raiser replies, as the line under the answer says, the raiser is told a reply can bring a 👎, and the helper that it has none with weight", async ({ browser, baseURL }) => {
   const raised = myRaise("--reward", "0");
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
@@ -681,7 +682,8 @@ test("a hand with no reward: the details go once the raiser replies, as the line
   await giverSends(giver, HOOK, GIST);
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
   await expect(raiser.getByTestId("my-reply-input")).toBeVisible();
-  await expect(raiser.getByTestId("my-reply-down")).toHaveCount(0);
+  // A reward added to later can price a 👎 by the whole reward, so the raiser is told on a hand of $0 too.
+  await expect(raiser.getByTestId("my-reply-down")).toBeVisible();
   // Under the lens, everything the gist's place says from now on is written down, however short it stands.
   await lensOn(giver);
   await giver.evaluate(() => {

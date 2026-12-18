@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and four of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and five of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
 
 ## Core
 
@@ -122,3 +122,7 @@ Anyone can deploy another Signals over the same Core, and it records the same Ha
 ### 26. A reply names a Hand by its number and its data, not by its raiser
 
 A reply signed for a giver names the Hand's number, the giver, the reward and the hash of the Hand's data. If the chain is reorganised and another Hand with the same data, and a reward not below the one the reply names, comes to stand under that number, the reply passes there too, and a 👎 put with it marks that Hand's raiser (`test_oda1280_L4_aReplyOnATwinMarksOnlyTheCopier` in `contracts/test/Oda1280.t.sol`). The data names the key that signs the replies, so the raiser marked is one whose data names that key: the same raiser with the Hand raised again, someone who copied another's data, or someone who raised data another prepared. No raiser is marked by a reply from a key their data does not name. The contract cannot tell the two Hands apart. This app signs a reply only once the Hand stands in a block the network calls safe.
+
+### 27. A helper you replied to chooses which of your rewards its 👎 is 1 % of
+
+When you reply in the chat, the app signs that you replied to this helper while the reward stood at what it was then. If you then thank someone else, or let the Hand run out, the helper may put a 👎 on you and choose its price: 1 % of the reward your reply named, or 1 % of the Hand's whole reward in Core, which is what it ended with. So adding to the reward after replying raises the 👎 a helper you passed over can put, even on a Hand raised with no reward. All the 👎 from helpers on one Hand together still take at most 1 % of its reward. Who comes first takes the room: anyone you replied to, at any reward, may take all of it by paying all of it, and nothing of it reaches you or the helpers. The app prices a 👎 by the reply's reward.
