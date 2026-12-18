@@ -329,6 +329,7 @@ const lookAtRaise = (page: Page) =>
   });
 
 test("/raise on a phone is read a piece at a time by scrolling: the strip stays at the top and the action at the bottom, the section scrolled to is in front and the rest in shade, the page holds and pulls nothing, any section is reached from any, and the footer is reached and stays", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 1100, "from 1100 px /raise stands in two columns, held by the wide screen's own test below");
   await page.goto("/raise");
   const strip = page.getByTestId("raise-nav");
   await expect(strip).toBeVisible({ timeout: 20_000 });
