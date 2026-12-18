@@ -45,7 +45,7 @@ The server never receives what stands after `#`; **the code the site serves read
 
 A preview server sees only the part before `#`: it should show a title only after `d` matched the `dataHash` Core keeps (`viewOf` does both), and a generic card for a bare address, a mismatch or a Core it does not trust. [The view server](view.md) is that server.
 
-A site may also not show a Hand at all: its configuration lists the Hand's path, and the site then refuses the Hand by the number its address or its link's first bytes name, before it opens the link, and its preview is the generic card ([app](app.md#a-hand-the-site-does-not-show)). The link itself is untouched: it opens on any other copy of the site, and a short link's record stays on the relays.
+A site may also not show a Hand at all: its configuration lists the Hand's path, and the site then refuses the Hand by the number its address or its link's first bytes name, before it opens the link (a short link, which carries no number, is first turned into its long address by the relays), draws its words nowhere, and its preview is the generic card ([app](app.md#a-hand-the-site-does-not-show)). The link itself is untouched: it opens on any other copy of the site, and a short link's record stays on the relays.
 
 ## The description
 

@@ -5,14 +5,15 @@ import type { AppConfig } from "./config/schema";
 /**
  * Whether this site shows a Hand (the configuration's `notShown`). The list names Hands by their
  * paths as their addresses write them, so a Hand is looked up by the same spelling: the site's
- * chain and the main contract left out (chain/hand-path.ts). The Hand's number is known before
- * anything is read: from the path of a numbered address, from the first bytes of a link, and from
- * a short link once it has become its long address. So a listed Hand's words are never read here,
- * and the network is not asked about it.
+ * chain and the main contract left out (chain/hand-path.ts). The Hand's number is known from the
+ * path of a numbered address and from the first bytes of a link, before the chain is asked about
+ * it or the link is opened. A short link carries no number: its long address is fetched from the
+ * relays and decrypted first, and is then refused by its own first bytes, before it is opened.
  *
- * Only the screens that show a Hand's words ask: the Hand view, /shake, /give and /print. What
- * moves money does not: /my/raised, /care, /thank, /tip, /waiting, /down and the passport work
- * for a listed Hand as for any other.
+ * No screen draws a listed Hand's words, for anyone. The screens that are about them refuse it:
+ * the Hand view, /shake, /give and /print. What moves money keeps it, drawn without its words:
+ * /my/raised, /care, /thank, /tip, /down; /waiting and the passport never draw words. /check
+ * leaves them out of its reading with no network.
  */
 export function notShownBy(by: Pick<AppConfig, "notShown" | "chain" | "cores">, hand: HandAt): boolean {
   const list = by.notShown;
