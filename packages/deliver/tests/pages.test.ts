@@ -6,7 +6,7 @@
  * Everything runs on 127.0.0.1.
  */
 import { describe, expect, test } from "bun:test";
-import type { NostrEvent } from "nostr-tools/pure";
+import { finalizeEvent, generateSecretKey, type NostrEvent } from "nostr-tools/pure";
 import { newChatKey, nostrTransport, wrapEnvelope, type Envelope, type Hex, type RelayRead } from "../src/index.ts";
 import { fixtureRelay, HAND, until } from "./helpers.ts";
 
@@ -104,6 +104,27 @@ describe("an inbox flooded past what one answer carries", () => {
       expect(readA).toEqual([{ url: relay.url, state: "failed", reason: expect.stringMatching(/^cut: /) }]);
       expect(readB).toEqual([{ url: relay.url, state: "read" }]);
       expect(heardB).toEqual(["the answer"]);
+    } finally {
+      await relay.stop();
+    }
+  });
+
+  test("a page full of one second is cut, never read: wraps at the answer's own second do not hide it", async () => {
+    const b = newChatKey();
+    const answer = note(b.pub, "the answer");
+    // Anyone who sees the answer on a relay can put wraps at its very second, which a relay sends before it.
+    const junk = Array.from({ length: 5 }, (_, i) =>
+      finalizeEvent({ kind: 1059, created_at: answer.created_at, tags: [["p", b.pub.slice(2)]], content: `junk ${i}` }, generateSecretKey()),
+    );
+    const relay = keepingRelay([...junk, answer], 5);
+    try {
+      const t = nostrTransport([relay.url], { pageLimit: 5, maxPages: 10 });
+      const heard: string[] = [];
+      const reads: RelayRead[] = [];
+      t.listen(b.secret, (envelope) => heard.push(envelope.text!), undefined, { onRelay: (read) => reads.push(read) });
+      await until(() => reads.length > 0, 5000, "read");
+      expect(heard).toEqual([]);
+      expect(reads).toEqual([{ url: relay.url, state: "failed", reason: expect.stringMatching(/^cut: /) }]);
     } finally {
       await relay.stop();
     }

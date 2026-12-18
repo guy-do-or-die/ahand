@@ -584,9 +584,12 @@ function relayLine(WS: typeof WebSocket, url: string, limits: Limits): { add(rea
         } else if (state.pages >= maxPages) {
           cut.delete(reader);
           reader.report({ url, state: "failed", reason: `cut: the relay keeps more than ${pageLimit * maxPages} events for this key, and only the newest were read` });
+        } else if (got.oldest === undefined || got.oldest >= state.until) {
+          // A page full of one second: `until` cannot reach the rest of that second, so it is cut, never skipped.
+          cut.delete(reader);
+          reader.report({ url, state: "failed", reason: `cut: the relay keeps more than ${pageLimit} events for this key at one second` });
         } else {
-          // Further back; a page full of one second moves past that second.
-          state.until = got.oldest !== undefined && got.oldest < state.until ? got.oldest : state.until - 1;
+          state.until = got.oldest;
         }
       }
       nextPage();
