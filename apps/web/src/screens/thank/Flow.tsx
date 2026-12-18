@@ -109,6 +109,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
    * the setup): the account exists, so the next swipe sends the thanks alone.
    */
   const [setupDone, setSetupDone] = useState(false);
+  /** The person's own press on this page ended in a thanks: its receipt is the answer, brought into view (ui/Sectioned.tsx `bring`). */
+  const [answered, setAnswered] = useState(false);
   const needsSetup = setup !== undefined && !setupDone;
   const busy = useRef(false);
   // The Hand's whole root list, which Signals is shown before a donation on a Hand with data.
@@ -168,34 +170,36 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     [chainId, core, hand.handId],
   );
 
+  /** Says how a send ended; true when it ended in this thanks, as its own logs show. */
   const settle = useCallback(
-    async (result: SendResult) => {
+    async (result: SendResult): Promise<boolean> => {
       if (!result.ok) {
         // The screen was left: the thanks may still land, and the intent stays for the next visit.
-        if (result.reason === "stopped" && result.intent) return;
+        if (result.reason === "stopped" && result.intent) return false;
         if (calls.length > 1 && result.step > 0 && result.sent.length > 0) setSetupDone(true);
         setOutcome(failureOf(result, calls.length));
         await keepIntent(checked.record, undefined).catch(() => undefined);
-        return;
+        return false;
       }
       if (result.step < result.of - 1) {
         // Only the setup step landed (resumed after a reload): the thanks itself was not sent, and
         // the next swipe sends it alone.
         setSetupDone(true);
         await keepIntent(checked.record, undefined).catch(() => undefined);
-        return;
+        return false;
       }
       const logs = handLogsOf(result.receipt.logs, core, hand.handId);
       const verdict = verifyThanked(logs, { signedShakes, give: signedGive.give });
       await keepIntent(checked.record, undefined).catch(() => undefined);
       if (!verdict.ok) {
         setOutcome({ kind: "unconfirmed", hash: result.receipt.transactionHash, why: verdict.why });
-        return;
+        return false;
       }
       setOutcome({ kind: "done", receipt: verdict.receipt, payouts: verdict.payouts, hash: result.receipt.transactionHash, sent: result.hashes, inHand: result.receipt });
       // The site's notify server may tell the giver, from this transaction's own logs.
       toldThanked(result.receipt.transactionHash, checked.record.replyTo);
       void flagLanded(verdict.receipt, result.receipt.blockNumber);
+      return true;
     },
     [calls.length, checked.record, core, hand.handId, signedShakes, signedGive, flagLanded],
   );
@@ -262,7 +266,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       result = await send.resume(result.intent, { probe, onIntent: keep });
       setUnknown(undefined);
     }
-    await settle(result);
+    // The receipt answers the press that sent it; a thanks found on opening moves nothing.
+    if (await settle(result)) setAnswered(true);
     busy.current = false;
   };
 
@@ -408,6 +413,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       ]}
       side={side}
       locked={sending}
+      {...(answered ? { bring: "thank-split" } : {})}
     >
       {/* 1. The answer. Its heading is the screen's: a screen in sections has no title above them. */}
       <Section id="thank-answer" heading="h1" label={t("thank.answer")}>

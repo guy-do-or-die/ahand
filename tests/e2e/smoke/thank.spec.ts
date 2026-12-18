@@ -205,6 +205,10 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
 
   await thankAndWait(page);
   await expect(page.getByTestId("thank-done")).toContainText("Thanked. Here is every payout.");
+  // The receipt answers the press: its section is the one in front, brought up into view with the focus.
+  await expect(page.locator("#thank-split")).toHaveAttribute("data-front", "true");
+  await expect(page.locator("#thank-split")).toBeFocused();
+  await expect(page.getByTestId("thank-done")).toBeInViewport();
 
   const rows = await payouts(page);
   expect(rows).toHaveLength(2);
@@ -246,6 +250,8 @@ test("the same answer opened again after the thanks: the receipt and what it cos
   await expect(done).toContainText("left the contract for", { timeout: 20_000 });
   await expect(done).not.toContainText(/Thanked\.|was thanked for this answer/);
   await expect(page.getByTestId("thank-swipe")).toHaveCount(0);
+  // Nobody pressed anything on this page: a receipt read back from the chain is not brought to them.
+  await expect(page.locator("#thank-split")).not.toBeFocused();
 
   const cost = await spent(page);
   expect(cost.count).toBe(1);

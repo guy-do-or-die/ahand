@@ -41,6 +41,12 @@ const Front = createContext<{ front: string | undefined; last: string | undefine
  * the field being typed in is left (a phone's keyboard goes with it), and all of them stand in
  * shade. The strip, the side (a `Section` set `beside` too) and the action stay as they are.
  *
+ * `bring`: the section in which the screen answers its own action (the receipt, once a thanks has
+ * gone through). When it names one, that section comes in front and up under the strip, with the
+ * focus, as a press on the strip brings it. Only as the answer to a press made on this page: a
+ * screen never sets it from what it found on opening or after a reload, so nothing moves a page
+ * nobody pressed on.
+ *
  * `sections` lists every `Section` that has an `id`, in the order they stand on the screen.
  */
 export function Sectioned({
@@ -49,6 +55,7 @@ export function Sectioned({
   sections,
   side,
   locked = false,
+  bring,
   children,
 }: {
   label: string;
@@ -56,6 +63,7 @@ export function Sectioned({
   sections: StripSection[];
   side?: ReactNode;
   locked?: boolean;
+  bring?: string;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -162,7 +170,7 @@ export function Sectioned({
       if (event.target instanceof HTMLElement && takesText(event.target)) return;
       const rest = (box.querySelector(".ah-strip")?.getBoundingClientRect().bottom ?? 0) + 14;
       if (section.getBoundingClientRect().top - rest < 24) return;
-      bring.current(section.id, false);
+      moveNow.current(section.id, false);
     };
     const released = () => {
       if (!leaving) return;
@@ -214,8 +222,16 @@ export function Sectioned({
     element.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     if (focus) element.focus({ preventScroll: true });
   }, []);
-  const bring = useRef(move);
-  bring.current = move;
+  const moveNow = useRef(move);
+  moveNow.current = move;
+
+  // The answer to the screen's own action, once the sections are free again: brought once.
+  const brought = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!bring || locked || brought.current === bring) return;
+    brought.current = bring;
+    move(bring);
+  }, [bring, locked, move]);
 
   const ids = useMemo(() => sections.map((section) => section.id), [sections]);
   const shown = front && ids.includes(front) ? front : ids[0];
