@@ -211,6 +211,8 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   await expect(page.getByTestId("thank-done")).toContainText("Thanked. Here is every payout.");
   // The receipt answers the press: its section is the one in front, brought up into view with the focus.
   await expect(page.locator("#thank-split")).toHaveAttribute("data-front", "true");
+  // The strip marks it too: a section that stands in the light throughout says nothing by its light alone.
+  await expect(page.getByTestId("thank-nav").locator('[aria-current="true"]')).toHaveAttribute("data-section", "thank-split");
   await expect(page.locator("#thank-split")).toBeFocused();
   await expect(page.getByTestId("thank-done")).toBeInViewport();
 
