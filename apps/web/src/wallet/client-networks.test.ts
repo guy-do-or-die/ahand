@@ -38,6 +38,11 @@ function client(
   };
 }
 
+/** Whether a promise settles before a timer of `ms`, read without the device's clock. */
+async function settlesWithin<T>(work: Promise<T>, ms: number): Promise<T | "late"> {
+  return Promise.race([work, new Promise<"late">((resolve) => setTimeout(() => resolve("late"), ms))]);
+}
+
 describe("what a Farcaster client's wallet says of networks", () => {
   test("the client, its chains, the chain its wallet is on and the move to the build's chain", async () => {
     expect(await clientNetworks(client(), 84532)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · ON 84532 · SWITCH ok");
@@ -57,9 +62,9 @@ describe("what a Farcaster client's wallet says of networks", () => {
   });
 
   test("a silent client holds the failure back no longer than one short time in all, and what it said by then stands", async () => {
-    const from = Date.now();
-    expect(await clientNetworks(client({ context: "silent", chains: "silent", move: "silent" }), 84532, 100)).toBe("CLIENT ? · CHAINS silent · ON 84532 · SWITCH silent");
-    expect(Date.now() - from).toBeLessThan(400);
+    expect(await settlesWithin(clientNetworks(client({ context: "silent", chains: "silent", move: "silent" }), 84532, 100), 400)).toBe(
+      "CLIENT ? · CHAINS silent · ON 84532 · SWITCH silent",
+    );
   });
 
   test("the move is asked only after the wallet said its chain, and not at all once the time is up", async () => {
@@ -93,9 +98,7 @@ describe("what a Farcaster client's wallet says of networks", () => {
           }),
       },
     };
-    const from = Date.now();
-    expect(await clientNetworks(slow, 84532, within)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · ON silent");
-    expect(Date.now() - from).toBeLessThan(within + 80);
+    expect(await settlesWithin(clientNetworks(slow, 84532, within), within + 80)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · ON silent");
     await new Promise((resolve) => setTimeout(resolve, within));
     expect(asked).toEqual(["eth_chainId"]);
   });
