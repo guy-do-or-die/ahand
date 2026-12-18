@@ -476,7 +476,7 @@ The main cheat is not a refund at expiry but **a thank to one's own second walle
 Without checking identity, four things work against a dishonest raiser [judgement, on findings]:
 - **Money before the work.** A commitment before work (a pledge): a raiser that is a contract, in which, once a particular Give is accepted, the reward goes to its giver or to a listed donee. It is the only mechanism we found that makes walking away costly before the work starts. Stack Overflow bounties and freelance escrows work this way. Probe: +99 thousand gas on `raise`.
 - **The frame "thanks first, then the work"** for "that's me" Gives and returned things (section 3.2).
-- **Showing facts honestly** in the app: "thanked a fresh address with an empty route".
+- **Showing facts honestly** in an app: "thanked a fresh address with an empty route" (aHand's app does not show this yet).
 - **A paid 👎** from a passed-over helper who holds the raiser's signed reply (section 3.3).
 
 ### 4.8 People, apps, agents
