@@ -150,6 +150,8 @@ interface PublicConfig {
   notify?: boolean;
   /** Numbers leave the app's pages for the count server, a Vercel Function of this site. */
   count?: boolean;
+  /** The Hands the site does not show, by their paths: the view server draws them the generic card. */
+  notShown?: string[] | null;
 }
 
 /** Whether this build answers a Hand's address with the view server's tags and card (absent means yes). */
@@ -355,6 +357,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     ...(keepOn(config) ? { VIEW_KEEP: "1" } : {}),
     ...(config.gas?.bundler ? { VIEW_BUNDLER: config.gas.bundler } : {}),
     ...(config.names?.resolver ? { VIEW_NAMES: config.names.resolver } : {}),
+    ...(config.notShown?.length ? { VIEW_NOT_SHOWN: config.notShown.join(",") } : {}),
   };
 }
 
