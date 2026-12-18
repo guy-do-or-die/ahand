@@ -2060,6 +2060,14 @@ replyDownPrice(replyReward: bigint, decimals: number): DownPrice | undefined
 
 The price of a giver's Down on the raiser for a signed reply that names `replyReward`, before the room is looked at. (`src/down.ts`)
 
+### `raiserDownBase`
+
+```ts
+raiserDownBase(replyReward: bigint, handReward: bigint, byWhole: boolean): bigint
+```
+
+What a giver's Down on the raiser is priced by: the reward its signed reply names, or with `byWhole` the Hand's reward in Core, `handReward`, as `downRaiser` takes it. The Down's `base`. (`src/down.ts`)
+
 ### `giverDownPrice`
 
 ```ts
@@ -2079,10 +2087,10 @@ The room left against a Hand's raiser: 1 % of its reward in Core, less what Down
 ### `raiserDownTakes`
 
 ```ts
-raiserDownTakes(replyReward: bigint, room: bigint, decimals: number): DownPrice | undefined
+raiserDownTakes(base: bigint, room: bigint, decimals: number): DownPrice | undefined
 ```
 
-What a giver's Down takes now: its signed reply's price, or what is left of the room when that is less. Undefined when nothing is left (NoRoom) or it weighs nothing (ZeroDown). (`src/down.ts`)
+What a giver's Down takes now: 1 % of `base` (`raiserDownBase`), or what is left of the room when that is less. Undefined when nothing is left (NoRoom) or it weighs nothing (ZeroDown). (`src/down.ts`)
 
 ### `signalsErrorOf`
 
@@ -2199,10 +2207,10 @@ A Hand's Downs from `fromBlock` (e.g. the block of its end) to `toBlock` (defaul
 ### `downRaiserCall`
 
 ```ts
-downRaiserCall(signals: Address, handId: bigint, reply: SignalsReply, terms: DownTerms): Call
+downRaiserCall(signals: Address, handId: bigint, reply: SignalsReply, terms: RaiserDownTerms): Call
 ```
 
-A giver's Down on the raiser of Hand `handId`, with the signed reply. Sent by the giver itself. (`src/down.ts`)
+A giver's Down on the raiser of Hand `handId`, with the signed reply, priced as `terms.byWhole` says. Sent by the giver itself. (`src/down.ts`)
 
 ### `downGiverCall`
 
@@ -2491,6 +2499,14 @@ interface DownTerms { payment: DownPayment; textHash: Hex; }
 ```
 
 What both Downs carry beside their own fields: how they are paid and what they commit to. (`src/down.ts`)
+
+### `RaiserDownTerms`
+
+```ts
+interface RaiserDownTerms extends DownTerms { byWhole: boolean; }
+```
+
+What a giver's Down on the raiser carries beside: whether it is priced by the Hand's whole reward (`raiserDownBase`). (`src/down.ts`)
 
 ### `DonationSide`
 

@@ -34,6 +34,7 @@ import {
   mintGiveCall,
   mintThankCall,
   namesAuthor,
+  raiserDownBase,
   raiserDownTakes,
   readAsker,
   signalsListOf,
@@ -109,6 +110,16 @@ describe("the price of a Down", () => {
     expect(raiserDownTakes(25_000_000n, 1_000_000n, 6)).toEqual({ amount: 250_000n, weight: 250_000n });
     expect(raiserDownTakes(100_000_000n, 300_000n, 6)).toEqual({ amount: 300_000n, weight: 300_000n });
     expect(raiserDownTakes(100_000_000n, 0n, 6)).toBeUndefined();
+  });
+
+  it("against a raiser is priced by the reply's reward or, as the giver chooses, by the Hand's whole reward", () => {
+    // Replied to at $1, the Hand funded to $10,000: a cent by the reply, $100 by the whole reward, within a room of $100.
+    const room = roomOf(10_000_000_000n, 0n);
+    expect(raiserDownTakes(raiserDownBase(1_000_000n, 10_000_000_000n, false), room, 6)).toEqual({ amount: 10_000n, weight: 10_000n });
+    expect(raiserDownTakes(raiserDownBase(1_000_000n, 10_000_000_000n, true), room, 6)).toEqual({ amount: 100_000_000n, weight: 100_000_000n });
+    // A reply of zero takes nothing by itself, and the Hand's price by the whole reward.
+    expect(raiserDownTakes(raiserDownBase(0n, 100_000_000n, false), 1_000_000n, 6)).toBeUndefined();
+    expect(raiserDownTakes(raiserDownBase(0n, 100_000_000n, true), 1_000_000n, 6)).toEqual({ amount: 1_000_000n, weight: 1_000_000n });
   });
 });
 
@@ -198,12 +209,14 @@ describe("the signed reply and the calls", () => {
   it("are Signals' downRaiser and downGiver, with the approval first only when paid in fresh units", () => {
     const reply = signalsReplyOf({ reward: 25_000_000n, sig: "0xabcd", statements });
     const textHash = textValue("No answer came.");
-    const asker = downRaiserCall(SIGNALS, 7n, reply, { payment: { byCounted: false, doneeId: 2n }, textHash });
+    const asker = downRaiserCall(SIGNALS, 7n, reply, { payment: { byCounted: false, doneeId: 2n }, textHash, byWhole: false });
     expect(asker.to).toBe(SIGNALS);
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: asker.data })).toEqual({
       functionName: "downRaiser",
-      args: [7n, reply, false, 2n, textHash],
+      args: [7n, reply, false, false, 2n, textHash],
     });
+    const byWhole = downRaiserCall(SIGNALS, 7n, reply, { payment: { byCounted: true }, textHash, byWhole: true });
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: byWhole.data }).args).toEqual([7n, reply, true, true, 0n, textHash]);
 
     const give: Give = { signer: getAddress("0x00000000000000000000000000000000000000a1"), payee: getAddress("0x00000000000000000000000000000000000000a2"), claimBps: 9_000, routeHash: zeroHash, dataHash: zeroHash };
     const giver = downGiverCall(SIGNALS, 7n, give, { payment: { byCounted: true }, textHash });
@@ -310,6 +323,8 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
     expect(await checkReplyOnChain(chain.client, at, { ...good, reward: 26_000_000n })).toMatchObject({ ok: false, error: "NotReplied" });
     expect(await checkReplyOnChain(chain.client, at, { ...good, values: [...good.values].reverse() })).toMatchObject({ ok: false, error: "NotTheData" });
     expect(await checkReplyOnChain(chain.client, at, await replyFor(giver.address, REWARD + 1n))).toMatchObject({ ok: false, error: "ImpossibleReward" });
+    // A reply of zero holds: by its own reward it takes nothing, by the Hand's whole reward it takes the Hand's price.
+    expect(await checkReplyOnChain(chain.client, at, await replyFor(giver.address, 0n))).toEqual({ ok: true });
     const thanked = await replyFor(thankedGiver.address, 25_000_000n);
     expect(await checkReplyOnChain(chain.client, { ...at, giver: thankedGiver.address }, thanked)).toMatchObject({ ok: false, error: "CannotDownRaiser" });
   });
@@ -321,7 +336,7 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
 
     const price = raiserDownTakes(reply.reward, 1_000_000n, 6)!;
     const payment = { byCounted: false, doneeId: 1n } as const;
-    const down = downRaiserCall(signals, handId, reply, { payment, textHash: textValue("Replied, then thanked someone else.") });
+    const down = downRaiserCall(signals, handId, reply, { payment, textHash: textValue("Replied, then thanked someone else."), byWhole: false });
     let block = 0n;
     for (const call of downCalls({ measure: usd, signals, amount: price.amount, payment, down })) block = await send(giver, call);
 

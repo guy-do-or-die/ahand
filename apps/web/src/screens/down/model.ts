@@ -104,8 +104,9 @@ export function textHashOf(text: string): Hex {
   return trimmed ? keccak256(stringToBytes(trimmed)) : `0x${"00".repeat(32)}`;
 }
 
-export function downRaiserCall(signals: Address, handId: bigint, signedReply: { reward: bigint; sig: Hex; names: Hex[]; values: Hex[] }, byCounted: boolean, doneeId: bigint, textHash: Hex) {
-  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, signedReply, byCounted, doneeId, textHash] }) };
+/** A giver's Down on the raiser, priced by the reward the signed reply names or, with `byWhole`, by the Hand's whole reward in Core. */
+export function downRaiserCall(signals: Address, handId: bigint, signedReply: { reward: bigint; sig: Hex; names: Hex[]; values: Hex[] }, byWhole: boolean, byCounted: boolean, doneeId: bigint, textHash: Hex) {
+  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, signedReply, byWhole, byCounted, doneeId, textHash] }) };
 }
 
 export function downGiverCall(signals: Address, handId: bigint, give: { signer: Address; payee: Address; claimBps: number; routeHash: Hex; dataHash: Hex }, byCounted: boolean, doneeId: bigint, textHash: Hex) {

@@ -24,8 +24,10 @@ import { GIVE_TYPES, type Give, type Hand } from "./types.js";
  * Two Downs exist, each paid by the one who makes it and never to the account it is against:
  *
  *   downRaiser  a giver the raiser replied to and did not thank, against the raiser, with the
- *               signed reply (reply.ts). Priced at 1 % of the reward the signed reply names; all of
- *               them on a Hand together take at most 1 % of the Hand's reward in Core (its room).
+ *               signed reply (reply.ts). Priced at 1 % of the reward the signed reply names or, as
+ *               the giver chooses (`byWhole`), of the Hand's whole reward in Core, which is that or
+ *               more; all of them on a Hand together take at most 1 % of the Hand's reward in Core
+ *               (its room).
  *   downGiver   the one who asked through a thanked Hand, against the signer of the Give it
  *               thanked. Priced at 1 % of the Hand's whole reward. Once per Hand.
  *
@@ -117,6 +119,14 @@ export function replyDownPrice(replyReward: bigint, decimals: number): DownPrice
   return measuredPrice(replyReward / PERCENT, decimals);
 }
 
+/**
+ * What a giver's Down on the raiser is priced by: the reward its signed reply names, or with
+ * `byWhole` the Hand's reward in Core, `handReward`, as `downRaiser` takes it. The Down's `base`.
+ */
+export function raiserDownBase(replyReward: bigint, handReward: bigint, byWhole: boolean): bigint {
+  return byWhole ? handReward : replyReward;
+}
+
 /** The price of the asker's Down on the giver of a thanked Hand of reward `handReward`. */
 export function giverDownPrice(handReward: bigint, decimals: number): DownPrice | undefined {
   return measuredPrice(handReward / PERCENT, decimals);
@@ -129,12 +139,12 @@ export function roomOf(handReward: bigint, takenAgainstRaiser: bigint): bigint {
 }
 
 /**
- * What a giver's Down takes now: its signed reply's price, or what is left of the room when that
- * is less. Undefined when nothing is left (NoRoom) or it weighs nothing (ZeroDown).
+ * What a giver's Down takes now: 1 % of `base` (`raiserDownBase`), or what is left of the room when
+ * that is less. Undefined when nothing is left (NoRoom) or it weighs nothing (ZeroDown).
  */
-export function raiserDownTakes(replyReward: bigint, room: bigint, decimals: number): DownPrice | undefined {
+export function raiserDownTakes(base: bigint, room: bigint, decimals: number): DownPrice | undefined {
   if (room === 0n) return undefined;
-  const price = replyReward / PERCENT;
+  const price = base / PERCENT;
   return measuredPrice(price < room ? price : room, decimals);
 }
 
@@ -364,7 +374,7 @@ export interface DownLog {
   amount: bigint;
   /** What it added to `downed` of `to`, in millionths of one token. */
   weight: bigint;
-  /** What its price is 1 % of: the signed reply's reward, or the Hand's reward. */
+  /** What its price is 1 % of: on a raiser the signed reply's reward or, as the giver chose, the Hand's reward; on a giver the Hand's reward. */
   base: bigint;
   byCounted: boolean;
   /** The donee it was paid to; 0 when paid out of counted. */
@@ -418,16 +428,21 @@ export interface DownTerms {
   textHash: Hex;
 }
 
+/** What a giver's Down on the raiser carries beside: whether it is priced by the Hand's whole reward (`raiserDownBase`). */
+export interface RaiserDownTerms extends DownTerms {
+  byWhole: boolean;
+}
+
 function paymentArgs(payment: DownPayment): [boolean, bigint] {
   return payment.byCounted ? [true, 0n] : [false, payment.doneeId];
 }
 
-/** A giver's Down on the raiser of Hand `handId`, with the signed reply. Sent by the giver itself. */
-export function downRaiserCall(signals: Address, handId: bigint, reply: SignalsReply, terms: DownTerms): Call {
+/** A giver's Down on the raiser of Hand `handId`, with the signed reply, priced as `terms.byWhole` says. Sent by the giver itself. */
+export function downRaiserCall(signals: Address, handId: bigint, reply: SignalsReply, terms: RaiserDownTerms): Call {
   const [byCounted, doneeId] = paymentArgs(terms.payment);
   return {
     to: signals,
-    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, reply, byCounted, doneeId, terms.textHash] }),
+    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "downRaiser", args: [handId, reply, terms.byWhole, byCounted, doneeId, terms.textHash] }),
   };
 }
 

@@ -102,7 +102,7 @@ export const SECTIONS: readonly Section[] = [
     about: "What `AHandSignals` takes and answers. Core knows none of it, and a round needs none of it.",
     names: [
       "replyTypedData", "replyAddressOf", "signReply", "checkReply", "handEndOf", "downWindowEndOf", "downWindowAt",
-      "measuredPrice", "replyDownPrice", "giverDownPrice", "roomOf", "raiserDownTakes", "signalsErrorOf",
+      "measuredPrice", "replyDownPrice", "raiserDownBase", "giverDownPrice", "roomOf", "raiserDownTakes", "signalsErrorOf",
       "decodeSignalsError", "readSignalsSetup", "readThankedGiver", "readHandDowns", "readRoom",
       "readRaiserDownedBy", "readDownWindow", "readDonees", "readAccountSignals", "signalsListOf", "signalsReplyOf",
       "checkReplyOnChain", "readDowns", "downRaiserCall", "downGiverCall", "downApprovalCall", "downCalls",
@@ -110,7 +110,7 @@ export const SECTIONS: readonly Section[] = [
       "rootOf", "donationCounts", "readDonation", "donateCall", "donationCalls", "REPLY_TYPES", "SIGNALS_DOMAIN",
       "SIGNALS_ABI", "SIGNAL", "DOWN_WINDOW", "COUNT_UNIT", "SIGNALS_ERROR_SELECTORS", "AUTHOR_NAME",
       "AUTHOR_TYPES", "ReplyFields", "HandTimes", "DownPrice", "SignalsErrorName", "Donee", "AccountSignals",
-      "SignalsList", "SignalsReply", "ReplyCheck", "DownLog", "DownPayment", "DownTerms", "DonationSide",
+      "SignalsList", "SignalsReply", "ReplyCheck", "DownLog", "DownPayment", "DownTerms", "RaiserDownTerms", "DonationSide",
       "Donation", "DonationStep",
     ],
   },

@@ -107,7 +107,8 @@ function GiverDown({ entryKey }: { entryKey: string }) {
       against: coreHand.raiser,
       speaker: held.giver,
       base: reward,
-      callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (signedReply?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, byCounted, doneeId, textHash),
+      // Priced by the reward the reply names, the price this screen shows: Signals lets the giver choose the Hand's whole reward instead (`byWhole`), which this screen does not offer.
+      callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (signedReply?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, false, byCounted, doneeId, textHash),
       // Where the whole reward leaves no Down, no reply does: that is the reason, not a reply that is missing.
       ...(signedReply && list ? {} : { none: t(decimals !== undefined && !leavesDown(coreHand.reward, decimals) ? "down.none.nothing" : "down.none.signedReply") }),
     };

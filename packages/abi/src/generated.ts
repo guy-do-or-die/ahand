@@ -1042,6 +1042,7 @@ export const aHandSignalsAbi = [
           { name: 'values', internalType: 'bytes32[]', type: 'bytes32[]' },
         ],
       },
+      { name: 'byWhole', internalType: 'bool', type: 'bool' },
       { name: 'byCounted', internalType: 'bool', type: 'bool' },
       { name: 'doneeId', internalType: 'uint256', type: 'uint256' },
       { name: 'textHash', internalType: 'bytes32', type: 'bytes32' },
