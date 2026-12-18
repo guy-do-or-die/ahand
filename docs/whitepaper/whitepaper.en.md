@@ -2,7 +2,7 @@
 title: "aHand: help that travels hand to hand"
 subtitle: "Studies, decisions and game theory behind a protocol of thanks along a chain of people"
 version: "0.1"
-date: "2026-12-14"
+date: "2026-12-15"
 status: "Draft"
 authors: "The aHand project"
 license: "CC BY 4.0"
@@ -746,6 +746,7 @@ The circle of a thank to one's own wallet is priced on the Core that keeps who g
 |---|---|---|
 | 0.1 | 29.11.2026 | First draft: research, models, decisions up to 29 November, the experiment plan |
 | 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid 👎 and the raiser's signed replies, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
+| 0.1 | 15.12.2026 | A donation is exactly 1% of the reward; on a Hand with data the asking side donates and puts a 👎 only once the 🙏 has recorded who asked; Signals refuses Core as a donee; the Core, Tip and Signals now on Base Sepolia and their addresses |
 
 ## Legal notice
 
@@ -755,4 +756,4 @@ This paper, its text and its figures, is licensed under the Creative Commons Att
 
 ## How to cite
 
-The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1, draft of 14 December 2026. ahand.in/paper
+The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1, draft of 15 December 2026. ahand.in/paper
