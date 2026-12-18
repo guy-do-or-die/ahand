@@ -8,6 +8,8 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { newBlobAuthor } from "@ahand/deliver";
+import { newShortKey, toShortAddress } from "@ahand/sdk";
 import { erc20Abi, type Address } from "viem";
 
 import { account, pickDevAccount } from "../lib/accounts";
@@ -133,6 +135,28 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   const elsewhere = seen.filter((item) => !allowed.has(item.origin) && !item.url.startsWith("data:") && !item.url.startsWith("blob:"));
   expect(elsewhere).toEqual([]);
   expect(seen.some((item) => item.origin === new URL(stand.rpc).origin)).toBe(true);
+});
+
+test("a short link no relay has is said as not found on the relays asked, never as expired, in both languages; the lens names the relays", async ({ page }) => {
+  // A short link whose record was never stored: what a reader sees when the relays lost it, or it ended.
+  const link = toShortAddress({ site: stand.site!, author: newBlobAuthor().author, key: newShortKey(), card: false });
+  await page.goto(link);
+  const error = page.getByTestId("hand-error");
+  await expect(error).toHaveAttribute("data-value", "hand.short.lost", { timeout: 30_000 });
+  await expect(error).toContainText("This link wasn't found on the relays we asked. Ask whoever sent it for the long link.");
+  await expect(error).toContainText("LINK · NOT FOUND");
+  await expect(error).not.toContainText(/expired/i);
+  // The relays may answer later: trying again stays.
+  await expect(page.getByTestId("hand-retry")).toBeVisible();
+  // Which relays were asked is the lens's.
+  await expect(error).not.toContainText("ShortNotFound");
+  await lensOn(page);
+  await expect(error).toContainText(`ShortNotFound · ${new URL(stand.relay!.replace(/^ws/, "http")).host}`);
+  await page.getByTestId("shell-lang").click();
+  await page.getByTestId("shell-lang-ru").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(error).toContainText("Этой ссылки не нашлось на реле, которые мы спросили. Попросите длинную ссылку у того, кто её прислал.");
+  await expect(error).not.toContainText(/устарел/i);
 });
 
 test("a shaker who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
