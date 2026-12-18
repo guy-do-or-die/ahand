@@ -213,6 +213,36 @@ async function expectRowsMatchReceipts(rows: SpentRow[]): Promise<bigint> {
   return total;
 }
 
+test("an answer opened on /thank and on /tip stands where it was opened: the page is not brought to rest on a section by itself", async ({ page }) => {
+  // The calm view, as a person finds it: there the sections a Hand brings once drew the page down
+  // on a phone, and on a laptop the form alone did, though nobody scrolled.
+  await page.getByTestId("shell-lens").click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
+  // Every place the page stands at, frame by frame, kept by the page itself from its first frame.
+  await page.addInitScript(() => {
+    const seen: number[] = [];
+    (window as unknown as { seenY: number[] }).seenY = seen;
+    const look = () => {
+      const y = Math.round(window.scrollY);
+      if (seen[seen.length - 1] !== y) seen.push(y);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  for (const [path, first] of [["/thank", "thank-answer"], ["/tip", "tip-answer"]] as const) {
+    await page.goto(path);
+    await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
+    await page.getByTestId("thank-input").fill(run.fixtures.give.giveAddress);
+    await page.getByTestId("thank-open").click();
+    await expect(page.locator(`#${first}`)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("thank-input")).toHaveCount(0);
+    // Its sections laid out and the page at rest, it stands at its own top, where it opened, and
+    // it has stood nowhere else meanwhile: nothing here was scrolled or pressed to move it.
+    expect(await settledY(page)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { seenY: number[] }).seenY)).toEqual([0]);
+  }
+});
+
 test("the give fixture: Core's check, the predicted table, the thanks, and a receipt equal to the balances", async ({ page }) => {
   const { give } = run.fixtures;
   const handId = BigInt(give.handId);
@@ -342,8 +372,7 @@ test("the receipt is brought only as far as it takes: in sight on a laptop the p
 
   // The same thanked Hand after a reload: what the page finds is not an answer to a press, so nothing
   // moves. The chain's logs are held back a moment, so the page is seen at rest before the receipt
-  // read back from them arrives (on a phone that rest is the first section's head under the strip,
-  // as for any Hand opened there).
+  // read back from them arrives.
   const rpcOrigin = new URL(stand.rpc).origin;
   let holdLogs = true;
   await page.route(

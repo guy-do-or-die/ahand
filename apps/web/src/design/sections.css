@@ -187,6 +187,13 @@ html:has(.ah-sided) {
 html.ah-typing:has(.ah-sided) {
   scroll-snap-type: none;
 }
+/* Nor while the sections are first laid out (`ah-settling`, set by ui/Sectioned.tsx until they keep
+   their size): a browser brings a page to rest when sections come or change size, and the page
+   would move by itself on opening, a section's head brought under the strip though nobody
+   scrolled. What the screen found on opening does not move it. */
+html.ah-settling:has(.ah-sided) {
+  scroll-snap-type: none;
+}
 /* Nor while a reason stands over the action: it makes the page longer, and a page brought to rest
    at its new end would have the reason under the strip on a small window. */
 html:has(.ah-go > .ah-go__said) {

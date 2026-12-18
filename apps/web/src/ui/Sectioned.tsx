@@ -1,6 +1,6 @@
 import { clsx } from "../lib/clsx";
 import { GestureWord, type GestureKind } from "./Gesture";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { SectionStrip, type StripSection } from "./SectionStrip";
 
@@ -10,6 +10,8 @@ const WIDE = "(min-width: 1100px)";
 const HELD_FOR = 56;
 /** How long a move asked of the strip may take: the section asked for stays in front meanwhile. */
 const MOVE_MS = 900;
+/** For how many frames in a row the sections must keep their size before the page may be brought to rest. */
+const SETTLED_FRAMES = 3;
 
 /** What the frame tells its sections: which one is in front, which one is the last, and whether the form is locked. */
 const Front = createContext<{ front: string | undefined; last: string | undefined; locked: boolean }>({ front: undefined, last: undefined, locked: false });
@@ -34,6 +36,9 @@ const Front = createContext<{ front: string | undefined; last: string | undefine
  * short section is as easy to land on as a long one; while a field is being typed in the page is
  * not brought to rest at all, because a keyboard moves the page and the two would fight. The
  * last section is as tall as the window's room, so it can come up under the strip like the rest.
+ * Nor is it brought to rest while the sections are first laid out (`ah-settling`): a browser
+ * brings a page to rest on a section's head when sections come or change size, and what the
+ * screen found on opening must not move it.
  *
  * `locked`: the screen is carrying its action out (asking the account, sending, waiting for the
  * network). What was pressed is what goes, so nothing in the sections can be changed meanwhile:
@@ -82,6 +87,32 @@ export function Sectioned({
   const held = useRef<{ id: string; y: number; moving: boolean } | undefined>(undefined);
   const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(release.current), []);
+
+  // While the sections are first laid out the page is not brought to rest (design/sections.css,
+  // `ah-settling`): it stands where it was opened until they have kept their size for a few frames.
+  // Set before the first paint, so no frame of the new sections is ever laid out with it.
+  useLayoutEffect(() => {
+    const box = frame.current;
+    const root = document.documentElement;
+    root.classList.add("ah-settling");
+    let still = 0;
+    let pending = 0;
+    const watch = typeof ResizeObserver === "undefined" || !box ? undefined : new ResizeObserver(() => (still = 0));
+    watch?.observe(box!);
+    const count = () => {
+      still += 1;
+      if (still >= SETTLED_FRAMES) {
+        watch?.disconnect();
+        root.classList.remove("ah-settling");
+      } else pending = requestAnimationFrame(count);
+    };
+    pending = requestAnimationFrame(count);
+    return () => {
+      cancelAnimationFrame(pending);
+      watch?.disconnect();
+      root.classList.remove("ah-settling");
+    };
+  }, []);
 
   useEffect(() => {
     const box = frame.current;

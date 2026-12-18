@@ -335,9 +335,9 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
   await expect(strip).toBeVisible({ timeout: 20_000 });
   const look = () => lookAtRaise(page);
   // The page scrolls as any page does and comes to rest at a section's head only when let go
-  // near one. While a field is typed in it is not brought to rest at all: a keyboard moves the
-  // page, and the two would fight.
-  expect((await look()).snap).toMatch(/^y( proximity)?$/);
+  // near one, once its sections have been laid out. While a field is typed in it is not brought
+  // to rest at all: a keyboard moves the page, and the two would fight.
+  await expect.poll(async () => (await look()).snap).toMatch(/^y( proximity)?$/);
   await page.getByTestId("raise-what").focus();
   await expect.poll(async () => (await look()).snap).toBe("none");
   await page.getByTestId("raise-what").blur();
