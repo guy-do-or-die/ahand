@@ -18,7 +18,7 @@ The card itself (its words, its model and its drawing) is `@ahand/card` (`packag
 | `GET /healthz` (standalone only) | `ok` |
 | anything else | standalone: the built file when it exists, else `index.html` with the site's card in the reader's language; as a function: `index.html` as built, which carries the site's card in English (the app's build writes it, `apps/web/vite.shared.ts` `siteCard`) |
 
-Only `GET` and `HEAD` are accepted (`405` otherwise); no request body is read. A `d` that does not match, an unknown chain, Core or Hand, a reading that failed or took too long: each gives the generic card with `200`, never an error page. A bare address (`/h/`) gets the generic card's tags, from the standalone server and from the function alike; the site's own pages get the site's card.
+Only `GET` and `HEAD` are accepted (`405` otherwise); no request body is read. A `d` that does not match, an unknown chain, Core or Hand, a Hand the site does not show (`VIEW_NOT_SHOWN`), a reading that failed or took too long: each gives the generic card with `200`, never an error page. A bare address (`/h/`) gets the generic card's tags, from the standalone server and from the function alike; the site's own pages get the site's card.
 
 ## What it reads
 
@@ -54,6 +54,7 @@ Every setting is public; nothing here is a secret.
 | `VIEW_KEEP` | optional: `1` when the site keeps itself in the browser (the app configuration's `keep`); the CSP then lets the app's pages register the site's own worker, `/sw.js` |
 | `VIEW_BUNDLER` | optional: the bundler the app sends user operations to when it pays gas in USDC (the configuration's `gas.bundler`, an https address); the CSP then names its origin |
 | `VIEW_NAMES` | optional: the index the app asks for the names of accounts on a route (the configuration's `names.resolver`); the CSP then names its origin |
+| `VIEW_NOT_SHOWN` | optional: the Hands the site does not show (the app configuration's `notShown`), comma-separated, each by its path as its address writes it (`/12`, `/84532/12`, `/0x…/12`); `viewEnvOf` writes it only when the list names one. Such a Hand gets the generic card by its number, with `d` and by its short link, and its chain is not read ([app](app.md#a-hand-the-site-does-not-show)) |
 | `VIEW_TOKENS` | optional: the tokens the app lists, comma-separated, each `<address>:<decimals>:<symbol>`, with `:$` after a dollar token; `viewTokensOf` writes it from the app's token list. Left out, no token is listed and every reward reads "A reward in a token aHand does not list" |
 
 Every variable but `VIEW_HOST` and `VIEW_DIST` is checked at start: a value that is missing where it is needed, or that cannot be read, stops the standalone server with one sentence naming the variable. `VIEW_HOST` is checked only when the server listens on it, and `VIEW_DIST` is not checked at all: a folder without the build answers `404` for the app's pages.
