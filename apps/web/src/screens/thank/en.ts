@@ -188,6 +188,7 @@ const en = {
   "thank.tip.total": "The whole tip",
   "thank.tip.stays": "Stays with you",
   "thank.tip.blocked": "If the token refuses any of them, the whole tip is refused and nothing leaves you.",
+  "thank.tip.payee.token": "One share on this route lands at the token's own address, so this answer can't be tipped.",
 };
 
 export default en;

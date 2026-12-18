@@ -11,7 +11,7 @@ import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWa
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { mostToName, payeeFindings, predictPayouts, predictTip, tippedAsPredicted, type Payout } from "./model";
+import { mostToName, predictPayouts, predictTip, tippedAsPredicted, tipStops, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
@@ -70,9 +70,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const paid = payouts.reduce((sum, row) => sum + row.amount, 0n);
   const needsApprove = paid > 0n && funds.data !== undefined && funds.data.allowance < paid;
   // Tip keeps back a share for itself, Core or the tipper; one for Signals it sends there, where
-  // nothing can send it on. A route that pays Signals is not tipped.
-  const toSignals = useMemo(
-    () => (view ? payeeFindings(predictPayouts(0n, signedShakes, signedGive.give), { core, raiser: view.raiser, token: view.token, signals: PAYEE_CONTRACTS.signals }).filter((finding) => finding.problem === "signals") : []),
+  // nothing can send it on, and one for the token's own address the token refuses or keeps. A route
+  // that pays either is not tipped (model.ts `tipStops`).
+  const stops = useMemo(
+    () => (view ? tipStops(predictPayouts(0n, signedShakes, signedGive.give), { core, raiser: view.raiser, token: view.token, signals: PAYEE_CONTRACTS.signals }) : []),
     [view, signedShakes, signedGive, core],
   );
 
@@ -90,7 +91,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   }, [setup, needsApprove, paid, decimals, lang, listed]);
 
   const short = funds.data !== undefined && funds.data.balance < paid;
-  const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && toSignals.length === 0 && decimals !== undefined && calls !== undefined;
+  const ready = amount !== undefined && paid > 0n && !short && checked.gas.fits && stops.length === 0 && decimals !== undefined && calls !== undefined;
   const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
   const cost = useCost(priced ? calls : undefined, ready ? account : undefined, chainId);
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
@@ -271,9 +272,9 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             {t("thank.tooLong")}
           </p>
         ) : null}
-        {toSignals.map((finding) => (
-          <p key={finding.row} className="ah-alert m-0" data-testid={TID.thank.payeeRefused} data-value={finding.payee}>
-            {t("thank.payee.signals")} <span className="ah-exact break-all">{finding.payee}</span>
+        {stops.map((finding) => (
+          <p key={finding.row} className="ah-alert m-0" data-testid={TID.thank.payeeRefused} data-value={finding.payee} data-problem={finding.problem}>
+            {t(finding.problem === "token" ? "thank.tip.payee.token" : "thank.payee.signals")} <span className="ah-exact break-all">{finding.payee}</span>
           </p>
         ))}
 

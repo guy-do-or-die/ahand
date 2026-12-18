@@ -3,7 +3,7 @@ import { CORE_ABI, TIP_ABI, type Give, type HandLog, type SignedShake } from "@a
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
 import { readMoney } from "../../ui/judge";
-import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, tipStops, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -74,6 +74,25 @@ describe("payeeFindings", () => {
     ]);
     expect(payeeRefusedIn(found)).toBe(true);
     expect(payeeRefusedIn(found.filter((f) => f.problem === "signals"))).toBe(true);
+  });
+});
+
+describe("tipStops: the payees a tip is never sent to", () => {
+  const signals = "0x2222222222222222222222222222222222222222" as const;
+  const ctx = { core: CORE, raiser: RAISER, token: TOKEN, signals };
+
+  test("the token's own address stops a tip, as Signals' does: the token refuses the share or keeps it", () => {
+    const rows = predictPayouts(0n, [shake(TOKEN, 10_000, 9_000), shake(A, 9_000, 8_000, KEY2)], give(8_000, signals));
+    expect(tipStops(rows, ctx).map((f) => [f.row, f.problem])).toEqual([
+      [0, "token"],
+      [2, "signals"],
+    ]);
+  });
+
+  test("the raiser's own address is only flagged on a thank, and stops nothing; a pass that keeps nothing names no one", () => {
+    const rows = predictPayouts(0n, [shake(RAISER, 10_000, 9_000), shake(TOKEN, 9_000, 9_000, KEY2)], give(9_000, GIVER));
+    expect(payeeFindings(rows, ctx).map((f) => f.problem)).toEqual(["raiser"]);
+    expect(tipStops(rows, ctx)).toEqual([]);
   });
 });
 

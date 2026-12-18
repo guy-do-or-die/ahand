@@ -123,6 +123,15 @@ export function payeeFindings(payouts: readonly Payout[], ctx: PayeeContext): Pa
   return found;
 }
 
+/**
+ * The payees a tip is never sent to. Signals' own address keeps what Tip sends it. The token's own
+ * address refuses it or keeps it: USDC refuses every transfer to itself, and Tip moves each share
+ * straight from the tipper, so one refused share fails the whole tip.
+ */
+export function tipStops(payouts: readonly Payout[], ctx: PayeeContext): PayeeFinding[] {
+  return payeeFindings(payouts, ctx).filter((finding) => finding.problem === "signals" || finding.problem === "token");
+}
+
 /** Whether any finding stops the thank or the tip: money paid to Core's, Tip's or Signals' own address stays there for good. */
 export function payeeRefusedIn(findings: readonly PayeeFinding[]): boolean {
   return findings.some((finding) => payeeRefused(finding.problem));

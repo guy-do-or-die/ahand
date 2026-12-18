@@ -240,3 +240,20 @@ test("a share that stays by rounding alone is not asked for: of 3 units along tw
     await landed(back.writeContract({ address: usd, abi: erc20Abi, functionName: "transfer", args: [tipper.address, aside] }));
   }
 });
+
+test("a route whose pass names the token's own address is not tipped: one plain line says so, and the tip cannot be sent", async ({ page }) => {
+  // USDC refuses every transfer to itself, and Tip moves each share straight from the tipper, so such a tip only fails.
+  const raised = craft<{ address: string }>("raise", "--token", "usd", "--reward", "20", "--title", "A bike mechanic in Hanoi who still keeps parts from the 1990s");
+  const passed = craft<{ address: string }>("shake", raised.address, "--margin", "1000", "--payee", usd);
+  const given = craft<{ address: string }>("give", passed.address, "--giver", "4");
+  await page.goto("/tip");
+  await page.getByTestId("thank-input").fill(given.address);
+  await page.getByTestId("thank-open").click();
+  await pickDevAccount(page, 3);
+  await page.getByTestId("thank-tip-amount").locator("input").fill("5", { timeout: 20_000 });
+  const line = page.getByTestId("thank-payee-refused");
+  await expect(line).toHaveAttribute("data-problem", "token", { timeout: 20_000 });
+  await expect(line).toContainText("One share on this route lands at the token's own address, so this answer can't be tipped.");
+  expect((await line.getAttribute("data-value"))!.toLowerCase()).toBe(usd.toLowerCase());
+  await expect(page.getByTestId("thank-tip-swipe")).toBeDisabled();
+});

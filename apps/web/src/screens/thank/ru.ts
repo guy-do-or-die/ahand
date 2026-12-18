@@ -174,6 +174,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.tip.total": "Все чаевые",
   "thank.tip.stays": "Остаётся у вас",
   "thank.tip.blocked": "Если токен не пустит кого-то из них, чаевые не уйдут целиком, и с вас ничего не спишется.",
+  "thank.tip.payee.token": "Одна доля на этом пути придёт на адрес самого токена, поэтому чаевые за этот ответ не отправить.",
 };
 
 export default ru;
