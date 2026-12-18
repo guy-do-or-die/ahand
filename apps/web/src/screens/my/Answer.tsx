@@ -15,11 +15,12 @@ import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
 import { awaitsDelivery } from "../give/flow";
 import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
-import { leavesDown, signedReplyFor } from "../give/signed-reply";
+import { signedReplyFor } from "../give/signed-reply";
 import { useMeasure } from "../../shell/funds";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
+import { replyDownSaidBy, replyDownShown } from "./reply-down";
 import { Section } from "./parts";
 
 /**
@@ -246,15 +247,28 @@ function Thread({
   // the Hand is in its measure. Where its reward leaves a Down the raiser is told so over the field
   // before the first such reply on this device, and only while nothing has been replied to this
   // giver: once it goes, the line goes. The measure is the one Signals counts in on the chain now:
-  // until it is read, or where it cannot be, the raiser is told nothing.
+  // until it is read, or where it cannot be, the raiser is told nothing (reply-down.ts). The device
+  // records it as said only after a reply that went under it.
   const signals = config.signals;
   const measure = useMeasure(signals?.address, ref_.chainId);
-  const signedReplies = Boolean(signals && measure && signedReplyAt.replySecret && signedReplyAt.token && isAddressEqual(signedReplyAt.token, measure) && signedReplyAt.reward !== undefined && signedReplyAt.decimals !== undefined && leavesDown(signedReplyAt.reward, signedReplyAt.decimals));
   const said = useSignedReplySaid();
   const [replied, setReplied] = useState(false);
+  const downShown = replyDownShown({
+    field: Boolean(secret && peer),
+    signals: Boolean(signals),
+    measure,
+    replySecret: Boolean(signedReplyAt.replySecret),
+    token: signedReplyAt.token,
+    reward: signedReplyAt.reward,
+    decimals: signedReplyAt.decimals,
+    said,
+    replied,
+    notes: notes.length,
+  });
   const send = () => {
     const words = text.trim();
     if (!words || !secret || !peer) return;
+    const shown = downShown;
     // The field is free at once: the reply stands in the conversation from the moment it is
     // written down, with its mark, and is tried again by itself until it is delivered.
     setText("");
@@ -264,10 +278,8 @@ function Thread({
       .catch(() => undefined) // a signed reply that could not be made leaves the reply as it was
       .then(async (signedReply) => {
         await reply(ref_, secret, peer, words, signedReply);
-        if (signedReply) {
-          setReplied(true);
-          await setPref("signedReplySaid", true).catch(() => undefined);
-        }
+        if (signedReply) setReplied(true);
+        if (replyDownSaidBy(shown, Boolean(signedReply))) await setPref("signedReplySaid", true).catch(() => undefined);
       })
       .catch(() => setText((now) => now || words)); // not written down: the words go back
   };
@@ -279,7 +291,7 @@ function Thread({
         </p>
       ) : null}
       {ready && lines.length > 0 ? <Chat lines={lines} label={t("my.reply.thread")} their={t("my.reply.them")} peer="giver" testId={TID.my.thread} /> : null}
-      {secret && peer && signedReplies && said === false && !replied && notes.length === 0 ? (
+      {downShown ? (
         <p className="ah-label m-0" data-testid={TID.my.replyDown}>
           {t("my.reply.down")}
         </p>
