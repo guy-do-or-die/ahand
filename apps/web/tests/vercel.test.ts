@@ -342,7 +342,12 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   });
 
   test("logging in through Privy: the app's pages name Privy's and WalletConnect's sources and nothing else of them; exit.html and the stand never do", () => {
-    expect(config.privy).toEqual({ appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] });
+    // Each network logs in through its own Privy app: Base's allows only the site's addresses and Farcaster's web client.
+    expect(config.privy).toEqual(
+      config.chain.id === 8453
+        ? { appId: "clxza1y1i002l14812i4gmrq3", origins: ["https://ahand.in", "https://www.ahand.in", "https://farcaster.xyz"] }
+        : { appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] },
+    );
     const page = serve("/raise").headers["Content-Security-Policy"]!;
     const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, ...bundlerOf(), names: config.names.resolver }, "header");
     // Exactly two directives more, img-src and connect-src longer by Privy's sources; every other directive as before.
