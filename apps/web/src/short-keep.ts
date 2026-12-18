@@ -4,8 +4,9 @@ import { deviceClock, dropLink, keepLink, linkStamps, takeLink } from "./store/d
 
 /**
  * How a short link outlives the relays that forget it. A short link points at two encrypted
- * records on public relays, meant to stay 180 days (`BLOB_LIFETIME`); relays promise nothing, and
- * some were measured to lose such records after two or eleven weeks. Each record is a signed event
+ * records on public relays, meant to stay 180 days (`BLOB_LIFETIME`); relays promise nothing. One
+ * was measured to delete such records two weeks after their own date, every night, another to have
+ * lost all older than eleven weeks once (docs/app.md). Each record is a signed event
  * anyone who holds it can give back unchanged (`tendBlobs` of @ahand/deliver), so three hands look
  * after it, all without a word on screen:
  *
