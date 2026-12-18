@@ -39,6 +39,8 @@ contract SignalsHandler is Test {
     uint8 constant GIVER_DOWN = 7;
     uint8 constant OPEN_REPLIED = 8;
     uint8 constant ENDED_OTHER = 9; // ended, replied, in another token than the measure
+    uint8 constant EXPIRED = 10; // past its expiry and never closed: what a refund takes
+    uint8 constant GIVER_COUNTED = 11; // as GIVER_DOWN, with the one who asked holding its weight in counted
 
     uint8 constant OP_RAISE = 0;
     uint8 constant OP_FUND = 1;
@@ -249,6 +251,7 @@ contract SignalsHandler is Test {
         if (want == SWAP) return h.thanked && !inMeasure;
         HandView memory hv = handOf(core, h.id);
         if (want == OPEN || want == OPEN_OR_NEW) return !h.closed && block.timestamp < hv.expiry;
+        if (want == EXPIRED) return !h.closed && block.timestamp >= hv.expiry;
         if (want == OPEN_REPLIED) {
             return !h.closed && block.timestamp < hv.expiry && inMeasure && (h.kind == 1 || h.kind == 2);
         }
@@ -258,7 +261,11 @@ contract SignalsHandler is Test {
             return false;
         }
         if (want == ENDED || want == ENDED_OTHER) return h.kind == 1 || h.kind == 2;
-        return h.thanked; // GIVER_DOWN
+        if (want == GIVER_DOWN) return h.thanked;
+        (address asker,) = signals.minted(h.id);
+        if (asker == address(0) && h.kind == 0) asker = h.raiser;
+        uint256 weight = (hv.reward / 100) * 1e6 / wholes[h.token];
+        return h.thanked && asker != address(0) && weight != 0 && signals.counted(asker) >= weight; // GIVER_COUNTED
     }
 
     function _pick(uint256 seed, uint8 want) internal returns (H storage h) {
@@ -276,6 +283,7 @@ contract SignalsHandler is Test {
             h = hands[i];
             if (_fits(h, want)) return h;
         }
+        if (want == GIVER_COUNTED) return _pick(seed >> 4, GIVER_DOWN); // none whose asker holds enough
         if (want == OPEN_OR_NEW && hands.length < MAX_HANDS) {
             _raise(seed >> 8, seed >> 24, seed >> 40, seed >> 56, seed >> 72, seed >> 88);
             return hands[hands.length - 1];
@@ -517,8 +525,12 @@ contract SignalsHandler is Test {
         this.downGiver(handSeed, callerSeed, doneeSeed, byCounted);
     }
 
+    /// A Hand past its expiry; with none such at hand, most of the time the clock goes on to the
+    /// expiry of the one picked, as a warp would, the rest of the time Core is asked early.
     function refund(uint256 handSeed, uint256 callerSeed) external {
-        H storage h = _pick(handSeed, OPEN);
+        H storage h = _pick(handSeed, EXPIRED);
+        uint256 expiry = handOf(core, h.id).expiry;
+        if (!h.closed && expiry > block.timestamp && (callerSeed >> 8) % 4 != 0) vm.warp(expiry);
         if (_call(OP_REFUND, people[callerSeed % N_ACTORS], address(core), abi.encodeCall(core.refund, (h.id)))) {
             h.closed = true;
         }
@@ -534,11 +546,13 @@ contract SignalsHandler is Test {
 
     /// To a second that matters for one Hand: the second before its expiry and its expiry, while
     /// it is open; the last second of its Down window and the one after, once it ended. Never
-    /// back in time. The Downs that follow try this Hand first.
+    /// back in time. A Down on this Hand is tried in that very second, and the Downs that follow
+    /// try this Hand first.
     function warpToEdge(uint256 handSeed, uint256 which) external {
         if ((which >> 8) % 5 != 0) return;
         bool open = (which >> 16) % 3 == 0;
-        H storage h = _pick(handSeed, open ? OPEN_REPLIED : (which >> 24) % 2 == 0 ? ENDED : GIVER_DOWN);
+        bool onGiver = !open && (which >> 24) % 2 != 0;
+        H storage h = _pick(handSeed, open ? OPEN_REPLIED : onGiver ? GIVER_DOWN : ENDED);
         HandView memory hv = handOf(core, h.id);
         uint256 end = h.thanked ? hv.closedAt : hv.expiry;
         uint256 to = open ? hv.expiry - 1 + which % 2 : end + WINDOW + which % 2;
@@ -546,6 +560,15 @@ contract SignalsHandler is Test {
         (edgeHand, edgeUses) = (h.id, 0);
         ++calls[OP_WARP];
         ++oks[OP_WARP];
+
+        // the Down at once: a call in between that moves the clock would take that second away
+        pinned = h.id;
+        uint256[6] memory dice;
+        for (uint256 k; k < 6; ++k) {
+            dice[k] = uint256(keccak256(abi.encode(which, k)));
+        }
+        if (onGiver) this.downGiver(dice[0], dice[1], dice[2], dice[5] % 2 == 0);
+        else this.downRaiser(dice[0], dice[1], dice[2], dice[3], dice[4], dice[5] % 2 == 0);
     }
 
     /// The Hand a Down tries: half the time the one the clock was last set by, sometimes an open
@@ -850,12 +873,14 @@ contract SignalsHandler is Test {
         _topAll();
         HandView memory hv = handOf(core, h.id);
         DownIn memory d;
+        d.byCounted = byCounted && (doneeSeed >> 32) % 2 == 0;
         d.caller = people[helperSeed % N_ACTORS];
         if ((d.caller == hv.raiser || (h.thanked && d.caller == h.give.signer)) && helperSeed % 8 != 0) {
             d.caller = people[(helperSeed % N_ACTORS + 1 + (d.caller == hv.raiser ? 0 : 1)) % N_ACTORS];
         }
+        // out of counted mostly the helper who holds the most of it: a random one seldom holds enough
+        if (d.byCounted && (helperSeed >> 8) % 4 != 0) d.caller = _richest(hv.raiser, h.give.signer);
         d.marked = hv.raiser;
-        d.byCounted = byCounted && (doneeSeed >> 32) % 2 == 0;
         d.doneeId = _doneeId(doneeSeed);
         (d.doneeAccount, d.listed) = signals.donees(d.doneeId);
 
@@ -877,6 +902,18 @@ contract SignalsHandler is Test {
             abi.encodeCall(signals.downRaiser, (h.id, reply, d.byCounted, d.doneeId, bytes32("text")))
         );
         if (ok) _raiserDowned(h, hv, d, pre);
+    }
+
+    /// The actor holding the most in counted, neither of the two named.
+    function _richest(address a, address b) internal view returns (address richest) {
+        uint256 most;
+        for (uint256 i; i < N_ACTORS; ++i) {
+            address account = people[i];
+            if (account == a || account == b) continue;
+            if (richest == address(0) || signals.counted(account) > most) {
+                (richest, most) = (account, signals.counted(account));
+            }
+        }
     }
 
     function _raiserDowned(H storage h, HandView memory hv, DownIn memory d, Snap memory pre) internal {
@@ -904,7 +941,9 @@ contract SignalsHandler is Test {
     }
 
     function downGiver(uint256 handSeed, uint256 callerSeed, uint256 doneeSeed, bool byCounted) external {
-        H storage h = _downHand(handSeed, GIVER_DOWN);
+        bool outOfCounted = byCounted && (doneeSeed >> 32) % 2 == 0;
+        // out of counted a Hand whose asker holds the weight: on a random one it seldom does
+        H storage h = _downHand(handSeed, outOfCounted ? GIVER_COUNTED : GIVER_DOWN);
         _topAll();
         HandView memory hv = handOf(core, h.id);
         DownIn memory d;
@@ -912,7 +951,7 @@ contract SignalsHandler is Test {
         d.caller = callerSeed % 8 < 6
             ? (askerBefore != address(0) ? askerBefore : h.raiser)
             : people[(callerSeed >> 8) % N_ACTORS];
-        d.byCounted = byCounted && (doneeSeed >> 32) % 2 == 0;
+        d.byCounted = outOfCounted;
         d.doneeId = _doneeId(doneeSeed);
         (d.doneeAccount, d.listed) = signals.donees(d.doneeId);
         Give memory give = _giveOf(h, doneeSeed >> 16);
@@ -1324,7 +1363,7 @@ contract SignalsInvariantTest is Test {
             else if (dice < 29) handler.extend(a, b);
             else if (dice < 32) handler.refund(a, b);
             else if (dice < 39) handler.warp(a);
-            else if (dice < 42) handler.warpToEdge(a, b & ~uint256(0xff00));
+            else if (dice < 42) handler.warpToEdge(a, b - ((b >> 8) % 5 << 8)); // one that acts
             else if (dice < 46) handler.mintThank(a, b, c);
             else if (dice < 51) handler.mintThankByAuthor(a, b, c);
             else if (dice < 54) handler.mintGive(a, b, c);
@@ -1345,6 +1384,12 @@ contract SignalsInvariantTest is Test {
             }
         }
         console.log(handler.statsLine());
+        // the default dice reach what the campaign is there to reach, not only its refusals
+        if (seed == 1 && steps >= 400) {
+            assertGt(handler.oks(4), 0, "no refund went through"); // OP_REFUND
+            assertGt(handler.gSpent(), 0, "no Down out of counted went through");
+            assertGt(handler.gDownsAtEdge(), 0, "no Down in the last second of a window");
+        }
     }
 
     function _thankedHand(
