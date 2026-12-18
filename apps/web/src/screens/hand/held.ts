@@ -126,7 +126,7 @@ export interface Failure {
   code: string;
   /** The app-made label in the reader's language (hand/en.ts, ru.ts); absent when the label is Core's own. */
   label?: { id: string; values?: Record<string, string> };
-  /** The error's own class name (viem's, say): shown in the lens only, never as the label. */
+  /** The error's own class name (viem's, say), and for a short link not found the relays asked: shown in the lens only, never as the label. */
   detail?: string;
   /**
    * The network could not be reached, or did not answer: no verdict on the link. The screen
@@ -174,7 +174,9 @@ const INTERNAL_RPC_CODE = -32603;
  */
 export function failureOf(error: unknown, { held = true, site }: { held?: boolean; site?: { id: number; name: string } } = {}): Failure {
   if (error instanceof Error && error.name === "ShortNotFound") {
-    return { id: "hand.short.lost", code: "LINK · SHORT-LOST", label: { id: "hand.code.link.short-lost" } };
+    // Not found is all that is known: a link carries no date, so it is never said to have ended. Which relays were asked is the lens's.
+    const asked = relayHosts((error as { relays?: unknown }).relays);
+    return { id: "hand.short.lost", code: "LINK · SHORT-LOST", label: { id: "hand.code.link.short-lost" }, ...(asked ? { detail: `${error.name} · ${asked}` } : {}) };
   }
   if (error instanceof ShakeNotConfirmed) {
     return { id: error.refused ? "shake.error.refused" : "shake.error.unconfirmed", code: "ACCOUNT · NOT-CONFIRMED", label: { id: "hand.code.unconfirmed" } };
@@ -199,6 +201,19 @@ export function failureOf(error: unknown, { held = true, site }: { held?: boolea
     return { id: held ? "hand.offline.opening" : "common.time.offline", code: NETWORK, label: { id: "hand.code.network" }, detail: error.name, network: true };
   }
   return { id: "common.error.unknown", code: "ERROR", label: { id: "hand.code.error" }, ...(error instanceof Error ? { detail: error.name } : {}) };
+}
+
+/** The hosts of the relays a short link was asked of, as one line, or nothing when none are named. */
+function relayHosts(relays: unknown): string | undefined {
+  if (!Array.isArray(relays)) return undefined;
+  const hosts = relays.filter((relay): relay is string => typeof relay === "string").map((relay) => {
+    try {
+      return new URL(relay).host;
+    } catch {
+      return relay;
+    }
+  });
+  return hosts.length > 0 ? hosts.join(" · ") : undefined;
 }
 
 /** Whether trying again could change the answer: the network's failures and unknown ones, never a verdict on the link. */

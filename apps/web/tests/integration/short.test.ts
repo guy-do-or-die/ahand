@@ -49,12 +49,14 @@ test("an address with a path: /<43-char author>#K, and mixing another author fai
   await expect(openShort(seenShort(other.before, fragment)!, other.before, SITE, [relay.url])).rejects.toBeInstanceOf(ShortNotFound);
 });
 
-test("a short link no relay keeps is ShortNotFound, not a wrong Hand", async () => {
+test("a short link no relay keeps is ShortNotFound, not a wrong Hand, and names the relays it asked", async () => {
   const short = await makeShort(`${SITE}/#${LINK}`, SITE, [relay.url]);
   const { before, fragment } = split(short!.link);
   const seen = seenShort(before, fragment)!;
   seen.key = seen.key.map((byte, index) => (index === 0 ? byte ^ 1 : byte));
-  await expect(openShort(seen, before, SITE, [relay.url])).rejects.toBeInstanceOf(ShortNotFound);
+  const failed = await openShort(seen, before, SITE, [relay.url]).catch((error: unknown) => error);
+  expect(failed).toBeInstanceOf(ShortNotFound);
+  expect((failed as ShortNotFound).relays).toEqual([relay.url]);
 });
 
 test("no relay that keeps it: no short link, the long one stays", async () => {

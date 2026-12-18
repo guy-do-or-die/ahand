@@ -90,7 +90,7 @@ const en = {
   "hand.code.link.invalid": "LINK · INVALID",
   "hand.code.link.unmatched-data": "LINK · UNMATCHED-DATA",
   "hand.code.link.short-lost": "LINK · NOT FOUND",
-  "hand.short.lost": "This link has expired. Ask the person who gave it for a new one.",
+  "hand.short.lost": "This link wasn't found on the relays we asked. Ask whoever sent it for the long link.",
 };
 
 export default en;

@@ -82,6 +82,18 @@ describe("arrivalOf: which link a place shows", () => {
     expect(failure.id).toBe("hand.short.lost");
     expect(failure.label?.id).toBe("hand.code.link.short-lost");
     expect(canRetry(failure)).toBe(true);
+    expect(failure.detail).toBeUndefined();
+  });
+
+  test("a short link not found is said as not found on the relays asked, never as ended, and the lens names those relays", () => {
+    const lost = Object.assign(new Error("no relay gave it"), { name: "ShortNotFound", relays: ["wss://nos.lol", "wss://relay.ditto.pub/"] });
+    expect(failureOf(lost).detail).toBe("ShortNotFound · nos.lol · relay.ditto.pub");
+    for (const words of [en, ru]) {
+      const said = words["hand.short.lost"];
+      expect(said).not.toMatch(/expired|устарел|срок/i);
+      expect(said).toMatch(/relays|реле/);
+      expect(said).toMatch(/long link|длинную ссылку/);
+    }
   });
 
   test("a link held for one Hand is never shown under another's number: that is the public view", async () => {

@@ -87,7 +87,7 @@ const ru: Record<keyof typeof en, string> = {
   "hand.code.link.invalid": "ССЫЛКА · НЕ СХОДИТСЯ",
   "hand.code.link.unmatched-data": "ССЫЛКА · ДАННЫЕ НЕ СХОДЯТСЯ",
   "hand.code.link.short-lost": "ССЫЛКА · НЕ НАШЛАСЬ",
-  "hand.short.lost": "Ссылка устарела. Попросите новую у того, кто её дал.",
+  "hand.short.lost": "Этой ссылки не нашлось на реле, которые мы спросили. Попросите длинную ссылку у того, кто её прислал.",
 };
 
 export default ru;

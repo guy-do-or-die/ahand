@@ -56,10 +56,14 @@ export function shortHeld(before: string, fragment: string): SeenShort | undefin
   return seenShort(before, fragment);
 }
 
-/** A short link whose stored address no relay gave within `FETCH_MS`. */
+/**
+ * A short link whose stored address no relay gave within `FETCH_MS`. Not that it ended: a link
+ * carries no date, and a relay serves no record past its `expiration`, so a record that ended and
+ * one a relay lost or never took look the same from here. `relays` are the ones asked.
+ */
 export class ShortNotFound extends Error {
   override readonly name = "ShortNotFound";
-  constructor() {
+  constructor(readonly relays: readonly string[] = []) {
     super("no relay gave the address this short link points at");
   }
 }
@@ -71,7 +75,7 @@ export class ShortNotFound extends Error {
 export async function openShort(seen: SeenShort, before: string, site: string, relays: readonly string[], tend?: readonly number[]): Promise<{ before: string; fragment: string }> {
   const { fetchBlobEvent } = await import("@ahand/deliver");
   const found = await fetchBlobEvent(relays, fullBlobReader(seen.author, seen.key), { timeoutMs: FETCH_MS });
-  if (found === undefined) throw new ShortNotFound();
+  if (found === undefined) throw new ShortNotFound(relays);
   const rest = found.text;
   if (seen.card && openPartOf(rest) === "/h/") throw new LinkError("malformed", "a card short link cannot point to /h/");
   void tendOpened(relays, seen, found.event, tend);
