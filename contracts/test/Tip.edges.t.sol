@@ -110,9 +110,11 @@ contract TipEdgesTest is TipRoutes {
         assertEq(usd.allowance(address(core), address(tip)), 0);
     }
 
-    /// The same calldata, sent after the raiser funded, extended, thanked another Give, or after a
-    /// refund in the same block, pays the same payees the same sums: nothing a third party can change
-    /// in Core changes what a signed tip transaction pays.
+    /// The same calldata, sent after the raiser funded, extended and thanked another Give, pays the
+    /// same payees the same sums: nothing a third party can change in Core changes what a signed
+    /// tip transaction pays. A refund cannot come in between here, as the Hand is short of its
+    /// expiry and, once thanked, closed; a tip after a refund is in
+    /// `test_holds_coreIsUntouchedAndThankRefundWork` of Tip.attack.t.sol.
     function test_frontRunningCoreStateDoesNotMoveATip() public {
         usd.mint(tipper, 100e6);
         vm.prank(tipper);
