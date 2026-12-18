@@ -144,13 +144,13 @@ test("a short link no relay has is said as not found on the relays asked, never 
   const error = page.getByTestId("hand-error");
   await expect(error).toHaveAttribute("data-value", "hand.short.lost", { timeout: 30_000 });
   await expect(error).toContainText("This link wasn't found on the relays we asked. Ask whoever sent it for the long link.");
-  await expect(error).toContainText("LINK · NOT FOUND");
   await expect(error).not.toContainText(/expired/i);
   // The relays may answer later: trying again stays.
   await expect(page.getByTestId("hand-retry")).toBeVisible();
-  // Which relays were asked is the lens's.
+  // The label and which relays were asked are the lens's.
   await expect(error).not.toContainText("ShortNotFound");
   await lensOn(page);
+  await expect(error).toContainText("LINK · NOT FOUND");
   await expect(error).toContainText(`ShortNotFound · ${new URL(stand.relay!.replace(/^ws/, "http")).host}`);
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
