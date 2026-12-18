@@ -1,23 +1,35 @@
 import { describe, expect, test } from "bun:test";
 
-import { clientNetworks, type ClientSdk } from "./client-networks";
+import { clientNetworks, NETWORKS_MS, saidWithNetworks, type ClientSdk } from "./client-networks";
 
 const coded = (code: number, message: string) => Object.assign(new Error(message), { code });
 
-function client(over: { chains?: string[] | Error; on?: string | Error; move?: Error; wallet?: false } = {}): ClientSdk {
+/** A promise that never settles: a client that says nothing. */
+const never = <T>() => new Promise<T>(() => undefined);
+
+type Silent = "silent";
+
+function client(
+  over: { context?: Silent; chains?: string[] | Error | Silent; on?: string | Error | Silent; move?: Error | Silent; wallet?: false } = {},
+  asked: string[] = [],
+): ClientSdk {
   return {
-    context: Promise.resolve({ client: { clientFid: 9152, platformType: "mobile" } }),
-    getChains: () => (over.chains instanceof Error ? Promise.reject(over.chains) : Promise.resolve(over.chains ?? ["eip155:8453", "eip155:84532"])),
+    context: over.context === "silent" ? never() : Promise.resolve({ client: { clientFid: 9152, platformType: "mobile" } }),
+    getChains: () =>
+      over.chains === "silent" ? never() : over.chains instanceof Error ? Promise.reject(over.chains) : Promise.resolve(over.chains ?? ["eip155:8453", "eip155:84532"]),
     wallet: {
       getEthereumProvider: async () =>
         over.wallet === false
           ? undefined
           : {
               request: async ({ method }) => {
+                asked.push(method);
                 if (method === "eth_chainId") {
+                  if (over.on === "silent") return never();
                   if (over.on instanceof Error) throw over.on;
                   return over.on ?? "0x14a34";
                 }
+                if (over.move === "silent") return never();
                 if (over.move) throw over.move;
                 return null;
               },
@@ -42,5 +54,47 @@ describe("what a Farcaster client's wallet says of networks", () => {
       "CLIENT 9152 mobile · CHAINS WALLET -32603 · Unknown provider RPC error · ON WALLET -32603 · Unknown provider RPC error · SWITCH ok",
     );
     expect(await clientNetworks(client({ wallet: false }), 84532)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · NO WALLET");
+  });
+
+  test("a silent client holds the failure back no longer than one short time in all, and what it said by then stands", async () => {
+    const from = Date.now();
+    expect(await clientNetworks(client({ context: "silent", chains: "silent", move: "silent" }), 84532, 100)).toBe("CLIENT ? · CHAINS silent · ON 84532 · SWITCH silent");
+    expect(Date.now() - from).toBeLessThan(400);
+  });
+
+  test("the move is asked only after the wallet said its chain, and not at all once the time is up", async () => {
+    const asked: string[] = [];
+    expect(await clientNetworks(client({}, asked), 84532, 100)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · ON 84532 · SWITCH ok");
+    expect(asked).toEqual(["eth_chainId", "wallet_switchEthereumChain"]);
+
+    const late: string[] = [];
+    expect(await clientNetworks(client({ on: "silent" }, late), 84532, 100)).toBe("CLIENT 9152 mobile · CHAINS 8453 84532 · ON silent");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(late).toEqual(["eth_chainId"]);
+  });
+
+  test("the whole of it has about three seconds, not three for each of its asks", () => {
+    expect(NETWORKS_MS).toBeLessThanOrEqual(3_000);
+  });
+});
+
+describe("only the client's own wallet is asked of networks", () => {
+  test("a failure of the client's wallet carries what it says of networks", async () => {
+    expect(await saidWithNetworks("WALLET -32603", "farcaster", "farcaster", async () => client(), 84532)).toBe(
+      "WALLET -32603 · CLIENT 9152 mobile · CHAINS 8453 84532 · ON 84532 · SWITCH ok",
+    );
+  });
+
+  test("a failure of another wallet in the client (an email one) asks the client's wallet nothing, a move least of all", async () => {
+    const asked: string[] = [];
+    let reached = false;
+    const sdk = async () => {
+      reached = true;
+      return client({}, asked);
+    };
+    expect(await saidWithNetworks("WALLET -32603", "privy", "farcaster", sdk, 84532)).toBe("WALLET -32603");
+    expect(await saidWithNetworks(undefined, undefined, "farcaster", sdk, 84532)).toBeUndefined();
+    expect(reached).toBe(false);
+    expect(asked).toEqual([]);
   });
 });

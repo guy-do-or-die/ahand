@@ -8,7 +8,7 @@ import { pollMsOf } from "../config/schema";
 import { tally } from "../count";
 import { inMiniApp, inWebClient, miniApp } from "../miniapp";
 import { chainOf } from "../chain/clients";
-import { clientNetworks } from "./client-networks";
+import { saidWithNetworks } from "./client-networks";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
 import { chooseWay, clientMayEnter, enteredByClient, leaveWays, nothingChosen, wayStands } from "./last-way";
@@ -623,11 +623,11 @@ export async function optionAddress(id: string): Promise<Address | undefined> {
 
 /**
  * `said` with what the Farcaster client's wallet says of networks after it (wallet/client-networks.ts),
- * for the lens beside a request the wallet failed; `said` as it was outside a client.
+ * for the lens beside a request the wallet failed, when that wallet is the client's own; `said` as
+ * it was outside a client and for any other wallet (an email one Privy keeps in the web client).
  */
 export async function withClientNetworks(said: string | undefined): Promise<string | undefined> {
-  const sdk = inMiniApp() ? await miniApp() : undefined;
-  const networks = sdk ? await clientNetworks(sdk, app.chain.id).catch(() => undefined) : undefined;
-  if (!networks) return said;
-  return said ? `${said} · ${networks}` : networks;
+  if (!inMiniApp()) return said;
+  const config = await start();
+  return saidWithNetworks(said, getConnection(config).connector?.id, FARCASTER_ID, miniApp, app.chain.id);
 }
