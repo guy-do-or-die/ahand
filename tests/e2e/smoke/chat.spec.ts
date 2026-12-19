@@ -817,5 +817,16 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
     await expect(signals).toContainText("Поставили другие");
     await signals.screenshot({ path: `${shots}/sheet-ru.png` });
   }
+
+  // Anyone else's view of the raiser: the same 👎, picked first, with the facts of the raiser's hands beside it.
+  await giver.goto(raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
+  await speak(giver, "en");
+  await giver.getByTestId("kit-hand-raiser").first().click();
+  const theirs = giver.getByTestId("shell-person-signals");
+  await expect(theirs).toHaveAttribute("data-value", /,1$/, { timeout: 30_000 });
+  await expect(theirs.locator('[data-signal="👎"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(theirs).toContainText(/Put by others \$\d+(\.\d+)? of \$4 to the next 👎/);
+  await expect(theirs).toContainText(/Hands raised: \d+\. Thanked \d+, went back \d+\./, { timeout: 30_000 });
+  if (shots) await giver.screenshot({ path: `${shots}/sheet-other-en.png` });
   for (const context of contexts) await context.close();
 });
