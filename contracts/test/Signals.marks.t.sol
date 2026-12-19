@@ -190,7 +190,7 @@ contract SignalsMarksTest is Test {
         _thank(raiser, id, 0xCA401);
 
         vm.prank(helper);
-        signals.downRaiser(id, reply, false, 1, "text");
+        signals.downRaiser(id, reply, false, false, 1, "text");
 
         assertEq(signals.downed(raiser), 10_000, "one cent, in millionths");
         assertEq(signals.balanceOf(raiser, down), 0, "no Down mark");
@@ -199,7 +199,7 @@ contract SignalsMarksTest is Test {
         // and the helper has used its one Down on this Hand
         vm.prank(helper);
         vm.expectRevert(AHandSignals.AlreadyDowned.selector);
-        signals.downRaiser(id, reply, false, 1, "text");
+        signals.downRaiser(id, reply, false, false, 1, "text");
     }
 
     /// A Down is never free. In a measure of eighteen decimals the part of the price
@@ -238,10 +238,10 @@ contract SignalsMarksTest is Test {
         vm.prank(helper);
         if (price / 1e12 == 0) {
             vm.expectRevert(AHandSignals.ZeroDown.selector);
-            signals.downRaiser(id, reply, false, 1, "text");
+            signals.downRaiser(id, reply, false, false, 1, "text");
             return;
         }
-        signals.downRaiser(id, reply, false, 1, "text");
+        signals.downRaiser(id, reply, false, false, 1, "text");
 
         uint256 paid = before - dai.balanceOf(helper);
         assertEq(dai.balanceOf(donee), paid);

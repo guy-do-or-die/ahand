@@ -158,7 +158,7 @@ contract SignalsSurfacesTest is Test {
         vm.warp(expiry - 1);
         vm.prank(helper);
         vm.expectRevert(AHandSignals.NotEnded.selector);
-        signals.downRaiser(id, reply, false, 1, 0);
+        signals.downRaiser(id, reply, false, false, 1, 0);
 
         vm.warp(expiry);
         vm.roll(block.number + 1);
@@ -173,7 +173,7 @@ contract SignalsSurfacesTest is Test {
         vm.stopPrank();
 
         vm.prank(helper);
-        signals.downRaiser(id, reply, false, 1, 0);
+        signals.downRaiser(id, reply, false, false, 1, 0);
         assertEq(signals.downed(raiser), 1e6);
 
         // after the Down: still nothing but a refund, which does not move the end
@@ -196,11 +196,11 @@ contract SignalsSurfacesTest is Test {
         vm.warp(uint256(expiry) + 30 days + 1);
         vm.prank(late);
         vm.expectRevert(AHandSignals.DownTooLate.selector);
-        signals.downRaiser(id, lateReply, false, 1, 0);
+        signals.downRaiser(id, lateReply, false, false, 1, 0);
         vm.warp(uint256(expiry) + 30 days);
         vm.prank(late);
         vm.expectRevert(AHandSignals.NoRoom.selector); // the window is open; the first Down took the whole 1 %
-        signals.downRaiser(id, lateReply, false, 1, 0);
+        signals.downRaiser(id, lateReply, false, false, 1, 0);
     }
 
     /// A thank in the very last second before the expiry ends the Hand at that second,
@@ -217,7 +217,7 @@ contract SignalsSurfacesTest is Test {
 
         uint256 snap = vm.snapshotState();
         vm.prank(helper);
-        signals.downRaiser(id, reply, false, 1, 0); // the same second as the thank
+        signals.downRaiser(id, reply, false, false, 1, 0); // the same second as the thank
         vm.prank(raiser);
         signals.downGiver(id, give, false, 1, 0);
         vm.revertToState(snap);
@@ -225,7 +225,7 @@ contract SignalsSurfacesTest is Test {
         vm.warp(uint256(expiry) - 1 + 30 days + 1);
         vm.prank(helper);
         vm.expectRevert(AHandSignals.DownTooLate.selector);
-        signals.downRaiser(id, reply, false, 1, 0);
+        signals.downRaiser(id, reply, false, false, 1, 0);
         vm.prank(raiser);
         vm.expectRevert(AHandSignals.DownTooLate.selector);
         signals.downGiver(id, give, false, 1, 0);
@@ -247,7 +247,7 @@ contract SignalsSurfacesTest is Test {
         twin.mintThankByAuthor(id, give, names, values, consent);
         vm.prank(helper);
         vm.expectRevert(AHandSignals.NotReplied.selector);
-        twin.downRaiser(id, reply, false, 1, 0);
+        twin.downRaiser(id, reply, false, false, 1, 0);
 
         // the same address on another chain id (a fork that keeps the state)
         uint256 home = block.chainid;
@@ -256,12 +256,12 @@ contract SignalsSurfacesTest is Test {
         signals.mintThankByAuthor(id, give, names, values, consent);
         vm.prank(helper);
         vm.expectRevert(AHandSignals.NotReplied.selector);
-        signals.downRaiser(id, reply, false, 1, 0);
+        signals.downRaiser(id, reply, false, false, 1, 0);
         vm.chainId(home);
 
         signals.mintThankByAuthor(id, give, names, values, consent);
         vm.prank(helper);
-        signals.downRaiser(id, reply, false, 1, 0);
+        signals.downRaiser(id, reply, false, false, 1, 0);
         (address asker,) = signals.minted(id);
         assertEq(asker, author);
     }
@@ -317,20 +317,20 @@ contract SignalsSurfacesTest is Test {
         vm.warp(expiry);
 
         vm.prank(helper);
-        signals.downRaiser(id, half, false, 1, 0); // 5 of a room of 10
+        signals.downRaiser(id, half, false, false, 1, 0); // 5 of a room of 10
 
         vm.prank(owner);
         signals.setMeasure(IERC20(address(other)));
         uint256 otherBefore = other.balanceOf(second);
         vm.prank(second);
         vm.expectRevert(AHandSignals.TokenNotMeasure.selector);
-        signals.downRaiser(id, whole, false, 1, 0);
+        signals.downRaiser(id, whole, false, false, 1, 0);
         assertEq(other.balanceOf(second), otherBefore, "nothing of the new measure moved");
 
         vm.prank(owner);
         signals.setMeasure(IERC20(address(usd)));
         vm.prank(second);
-        signals.downRaiser(id, whole, false, 1, 0);
+        signals.downRaiser(id, whole, false, false, 1, 0);
         (uint128 taken,) = signals.downs(id);
         assertEq(taken, 10e6, "the room: 5 before the switch, 5 after, never more than 1 %");
         assertEq(signals.downed(raiser), 10e6);
@@ -356,7 +356,7 @@ contract SignalsSurfacesTest is Test {
             vm.stopPrank();
             AHandSignals.Reply memory reply = _reply(s, block.chainid, id, helper, 100e6, names, values, dataHash);
             vm.prank(helper);
-            s.downRaiser(id, reply, false, 1, 0);
+            s.downRaiser(id, reply, false, false, 1, 0);
             assertEq(s.balanceOf(raiser, 4), 1);
             assertEq(s.balanceOf(give.signer, 3), 1);
             assertEq(s.downed(raiser), 1e6);

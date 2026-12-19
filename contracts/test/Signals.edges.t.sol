@@ -310,7 +310,7 @@ contract SignalsEdgesTest is Test {
         vm.expectEmit(true, true, true, true, address(signals));
         emit Down(id, helper, raiser, AHandSignals.Role.Raiser, amount, weight, replied, false, 1, "text");
         vm.prank(helper);
-        signals.downRaiser(id, AHandSignals.Reply(replied, sig, names, values), false, 1, "text");
+        signals.downRaiser(id, AHandSignals.Reply(replied, sig, names, values), false, false, 1, "text");
 
         assertEq(dai.balanceOf(donee), amount);
         assertEq(signals.downed(raiser), weight);

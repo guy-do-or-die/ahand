@@ -828,6 +828,7 @@ contract SignalsHandler is Test {
     // ───────────────────────────── Downs ─────────────────────────────
 
     struct DownIn {
+        bool byWhole;
         address caller;
         address marked;
         bool byCounted;
@@ -874,6 +875,7 @@ contract SignalsHandler is Test {
         HandView memory hv = handOf(core, h.id);
         DownIn memory d;
         d.byCounted = byCounted && (doneeSeed >> 32) % 2 == 0;
+        d.byWhole = (doneeSeed >> 40) % 2 == 0;
         d.caller = people[helperSeed % N_ACTORS];
         if ((d.caller == hv.raiser || (h.thanked && d.caller == h.give.signer)) && helperSeed % 8 != 0) {
             d.caller = people[(helperSeed % N_ACTORS + 1 + (d.caller == hv.raiser ? 0 : 1)) % N_ACTORS];
@@ -899,7 +901,7 @@ contract SignalsHandler is Test {
             OP_DOWN_RAISER,
             d.caller,
             address(signals),
-            abi.encodeCall(signals.downRaiser, (h.id, reply, d.byCounted, d.doneeId, bytes32("text")))
+            abi.encodeCall(signals.downRaiser, (h.id, reply, d.byWhole, d.byCounted, d.doneeId, bytes32("text")))
         );
         if (ok) _raiserDowned(h, hv, d, pre);
     }
@@ -918,7 +920,7 @@ contract SignalsHandler is Test {
 
     function _raiserDowned(H storage h, HandView memory hv, DownIn memory d, Snap memory pre) internal {
         require(d.valid, "a Down with a reply the reply key did not sign for it");
-        require(d.claimed != 0 && d.claimed <= hv.reward, "a reply's reward the Hand never held");
+        require(d.claimed <= hv.reward, "a reply's reward the Hand never held");
         _window(h, hv);
         require(tokens[h.token] == d.measure, "a Down on a Hand in another token");
         require(d.caller != hv.raiser && d.caller != thankOf(core, h.id).giver, "a side downed the raiser");
@@ -928,11 +930,12 @@ contract SignalsHandler is Test {
 
         d.m = h.token;
         uint256 room = hv.reward / 100 - d.takenBefore;
-        uint256 price = d.claimed / 100 < room ? d.claimed / 100 : room;
+        uint256 base = d.byWhole ? hv.reward : d.claimed;
+        uint256 price = base / 100 < room ? base / 100 : room;
         d.weight = price * 1e6 / wholes[d.m];
         d.amount = d.weight * wholes[d.m] / 1e6;
         require(d.weight != 0, "a Down of nothing");
-        require(d.amount <= d.claimed / 100 && d.amount <= hv.reward / 100, "a Down above 1 %");
+        require(d.amount <= base / 100 && d.amount <= hv.reward / 100, "a Down above 1 %");
         gRaiserTaken[h.id] += d.amount;
         (uint128 takenNow,) = signals.downs(h.id);
         require(takenNow == gRaiserTaken[h.id], "the room taken is not the sum of the Downs");
