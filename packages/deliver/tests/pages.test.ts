@@ -44,10 +44,16 @@ function keepingRelay(stored: NostrEvent[], cap: number) {
 
 /** Junk for `a` and, for `b`, an answer older than every piece of it: a relay's newest `cap` are all junk. */
 function flooded(a: Hex, b: Hex, junk: number): { stored: NostrEvent[]; answer: NostrEvent } {
-  const stored = Array.from({ length: junk }, (_, i) => note(a, `junk ${i}`));
-  const oldest = Math.min(...stored.map((event) => event.created_at));
-  let answer = note(b, "the answer");
-  while (answer.created_at >= oldest) answer = note(b, "the answer");
+  // A wrap's time is random within two days. The answer is taken from the older of them, then each
+  // piece of junk from what is newer, so either is found in a few tries whatever came before.
+  const dayAgo = Math.floor(Date.now() / 1000) - 86_400;
+  const when = (make: () => NostrEvent, fits: (at: number) => boolean): NostrEvent => {
+    let event = make();
+    while (!fits(event.created_at)) event = make();
+    return event;
+  };
+  const answer = when(() => note(b, "the answer"), (at) => at < dayAgo);
+  const stored = Array.from({ length: junk }, (_, i) => when(() => note(a, `junk ${i}`), (at) => at > answer.created_at));
   return { stored: [...stored, answer], answer };
 }
 
