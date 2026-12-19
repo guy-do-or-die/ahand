@@ -20,7 +20,7 @@ describe("Take out from the viewer's sheet", () => {
 
   test("offers all that is held, less what the paymaster takes first when the gas is paid in USDC", () => {
     expect(mostToSend(25_000_000n, undefined)).toBe(25_000_000n);
-    expect(mostToSend(25_000_000n, 3_000n)).toBe(24_991_000n);
+    expect(mostToSend(25_000_000n, 3_000n)).toBe(24_985_000n);
     expect(mostToSend(9_000n, 3_000n)).toBe(9_000n);
     expect(mostToSend(0n, 3_000n)).toBe(0n);
   });

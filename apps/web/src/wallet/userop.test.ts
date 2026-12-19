@@ -564,6 +564,13 @@ describe("Take out of all that is held, with the gas in USDC", () => {
       expect((await prepareUserOp(f.p, route, [transferCall(USDC, CORE, most)], gas, () => undefined)).ok).toBe(true);
     }
   });
+
+  test("it still goes through when the bundler asks over twice the network's price", async () => {
+    const read = before({ usdc: held, code: `0xef0100${route.gas.account.slice(2).toLowerCase()}` as Hex });
+    const most = mostToSend(held, gasInUsdc(gas, read, route));
+    const f = ports(read, { prepare: async () => ({ ...(await filled()), maxFeePerGas: (read.gasPrice * 22n) / 10n }) });
+    expect((await prepareUserOp(f.p, route, [transferCall(USDC, CORE, most)], gas, () => undefined)).ok).toBe(true);
+  });
 });
 
 describe("small readings", () => {

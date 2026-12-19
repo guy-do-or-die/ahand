@@ -20,12 +20,13 @@ export function transferCall(token: Address, to: Address, amount: bigint): Call 
 /**
  * The most "Take out" offers, and what its field starts with. With the gas paid in ETH that is all
  * that is held. With the gas in USDC the paymaster takes its part before the transfer runs, and
- * asks for the operation's limits, not for what it will use (`circlePrefund`), so three times the
- * usual cost (`gasUsdc`) stays back; what it does not use comes back to the account. A balance no
- * larger than that is offered whole, and the send says what is missing.
+ * asks for the operation's limits, not for what it will use (`circlePrefund`), so five times the
+ * usual cost (`gasUsdc`) stays back: the bundler's price is at times over twice the network's, and
+ * three times the cost then falls short. What the send does not use comes back to the account. A
+ * balance no larger than that is offered whole, and the send says what is missing.
  */
 export function mostToSend(held: bigint, gasUsdc: bigint | undefined): bigint {
-  const back = (gasUsdc ?? 0n) * 3n;
+  const back = (gasUsdc ?? 0n) * 5n;
   return held > back ? held - back : held;
 }
 
