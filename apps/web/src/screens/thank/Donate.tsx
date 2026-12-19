@@ -63,6 +63,8 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const busy = useRef(false);
   /** A send pressed here: only its end moves the page. */
   const own = useRef(false);
+  /** What this side's count comes to with the sum, as it stood at the press: read again once the money went, it holds the sum already. */
+  const counting = useRef<bigint>(undefined);
 
   const settle = (result: SendResult, payer?: Address) => {
     const refused = t("thank.fund.refused");
@@ -185,7 +187,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
         <div ref={head} className={done ? "ah-rests relative z-[2] flex flex-col gap-1" : "flex flex-col gap-1"} {...(done ? { role: "status" } : {})} data-testid={TID.thank.fundDone} data-value={end.value}>
           <p className={given ? "m-0 text-[length:var(--fs-body-lg)] font-semibold" : "ah-label m-0"}>{end.line}</p>
           {/* A small sum brings no 👍 yet: how far it went is seen at once. */}
-          {given && plan.count ? <UpNext sum={plan.count.sum} testId={TID.thank.fundNext} /> : null}
+          {given && counting.current !== undefined ? <UpNext sum={counting.current} testId={TID.thank.fundNext} /> : null}
           {outcome?.kind === "done" ? (
             <Proof>
               <OnExplorer tx={outcome.hash} />
@@ -221,6 +223,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     if (busy.current || !ready || !account) return;
     busy.current = true;
     own.current = true;
+    counting.current = plan.count?.sum;
     setOutcome(undefined);
     const probes = { mint: minted(signals), approve: approvalProbe(hand.token, signals), donate: donatedProbe(signals, handId, account) };
     settle(await kept.send(plan.live!.calls, { steps: steps.map(({ step }) => ({ action: step, probe: probes[step] })) }), account);

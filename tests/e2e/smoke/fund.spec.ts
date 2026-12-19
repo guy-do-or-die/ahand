@@ -315,7 +315,7 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   expect(await read<bigint>("counted", [asking.address])).toBe(GIFT / 2n);
   await sheetShows(raiser, asking.address);
   await expect(raiser.getByTestId("shell-person-up-next")).toHaveText("$0.025 of $1 to the next 👍");
-  await keep(raiser, "3-sheet", "shell-person-up-next");
+  if (shots) await raiser.screenshot({ path: join(shots, "3-sheet.png") });
   await shutSheet(raiser);
 
   // The helper's own side, from the page of its own answer: as much again, counted to it alone.
