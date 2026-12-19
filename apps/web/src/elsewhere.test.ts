@@ -73,7 +73,7 @@ describe("an address of the other site's read here", () => {
   test("this site's own chain, named there, is left out here; a bare and a short link name no chain", () => {
     expect(pathFromThere(TEST, BASE, "/8453/12")).toBe("/12");
     expect(pathFromThere(TEST, BASE, "/84532/12")).toBe("/84532/12");
-    for (const path of ["/h/", `/${"A".repeat(43)}`]) expect(pathFromThere(TEST, BASE, path)).toBe(path);
+    for (const path of ["/h/", `/${"A".repeat(16)}`, `/${"A".repeat(12)}`]) expect(pathFromThere(TEST, BASE, path)).toBe(path);
   });
 });
 

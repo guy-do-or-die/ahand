@@ -294,16 +294,25 @@ describe("a short link's card (/<card key>, /<open key>)", () => {
 });
 
 describe("a Hand the site does not show (VIEW_NOT_SHOWN)", () => {
-  const OPEN = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
-
-  it("is the generic card by its number, with d and by its short link, an answer kept like any other, and the chain is never asked; the next number is carded as before", async () => {
+  it("is the generic card by its number, with d and by its short links, an answer kept like any other, and the chain is never asked; the next number is carded as before", async () => {
     node.mode = "hand";
     node.requests.length = 0;
     const listing: ViewConfig = { ...config, relays: ["wss://relay.test"], notShown: [notShownKey(31337, CORE, 7n)] };
-    const reader = readerFor(listing, undefined, { ttlMs: 0, fetchOpen: async () => "/7?d=AAAA" });
+    const card = makeShortRecords("/7?d=AAAA#BBBB", "card");
+    const open = makeShortRecords("/7?d=AAAA#CCCC", "open");
+    const texts = [card.records[1]!.text, open.records[0]!.text];
+    const asked: string[] = [];
+    const fetchOpen = async (_relays: readonly string[], _reader: unknown, _ms: number, accept: (text: string) => boolean) => {
+      const text = texts.find(accept);
+      if (text) asked.push(text);
+      return text;
+    };
+    const reader = readerFor(listing, undefined, { ttlMs: 0, fetchOpen });
     expect(await reader.preview("/7", "")).toEqual({ kind: "generic" });
     expect(await reader.preview("/7", "d=AAAA")).toEqual({ kind: "generic" });
-    expect(await reader.preview(`/${OPEN}`, "")).toEqual({ kind: "generic" });
+    expect(await reader.preview(`/${toText(card.cardKey!)}`, "")).toEqual({ kind: "generic" });
+    expect(await reader.preview(`/${toText(open.openKey!)}`, "")).toEqual({ kind: "generic" });
+    expect(asked).toEqual(texts);
     expect(node.requests).toEqual([]);
     expect(await reader.preview("/8", "")).toMatchObject({ kind: "hand", handId: 8n, state: "open" });
     expect(node.requests).toHaveLength(1);
