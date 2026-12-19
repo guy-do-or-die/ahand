@@ -199,8 +199,6 @@ const en = {
   // The footer's line under the lens only (shell/Shell.tsx CoreLine, since 2026-11-21);
   // "Unaudited" is said in full on /core (core.unaudited).
   "common.lens.core": "Core {core}",
-  // At an action that puts money aside, on a network with real dollars only (shell/Unaudited.tsx), linked to /core.
-  "common.unaudited": "Real dollars (USDC) on {network}. The contract is unaudited.",
 
   // ── Shared error lines ───────────────────────────────
   "common.error.offline": "Can't reach the network right now. Nothing was sent.",

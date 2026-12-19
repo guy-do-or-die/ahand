@@ -255,8 +255,7 @@ export function Header() {
  * The first build's line was "Unaudited · Core {core} · No owner · No fee" (the calm view without
  * the address). Since 2026-11-21: the footer drops "Unaudited", "No owner" and
  * "No fee" from both views, and only Core's address stays, under the lens. The warning is not lost: /core says
- * "Unaudited" in full (`core.unaudited`) and in its accepted limits, and on a network with real dollars
- * the action that puts money aside says it in one line (shell/Unaudited.tsx).
+ * "Unaudited" in full (`core.unaudited`) and in its accepted limits.
  */
 function CoreLine({ core }: { core: string }) {
   const MARK = "\u0000";

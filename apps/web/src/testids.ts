@@ -79,7 +79,6 @@ export const TID = {
     personOutSend: "shell-person-out-send",
     personOutNoEth: "shell-person-out-no-eth", // the account has no ETH for the cost
     personOutNone: "shell-person-out-none", // nothing at the address to take out
-    unaudited: "shell-unaudited", // at an action that puts money aside, on a network with real dollars
     personOutUnknown: "shell-person-out-unknown", // the wallet's answer was lost: the transfer is being looked for
     personOutError: "shell-person-out-error", // data-value: the sentence's key
     personOutSent: "shell-person-out-sent",

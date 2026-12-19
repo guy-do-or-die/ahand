@@ -25,7 +25,6 @@ import { useCareWords, type CareWords } from "./words";
 import { Go, Section } from "../../ui/Sectioned";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
-import { Unaudited } from "../../shell/Unaudited";
 
 /**
  * /care/<chain>/<hand>: what the raiser needs after the raise. Add to the reward,
@@ -279,7 +278,6 @@ function Fund({ view, decimals, raiser, handId }: { view: CoreHand; decimals: nu
         <>
           {raiser ? <Priced cost={cost} /> : null}
           <Go pinned={false} said={whyNot({ problem, kept, cost: raiser ? cost : undefined, action: "fund" })}>
-            {raiser ? <Unaudited /> : null}
             {raiser ? (
               <ActButton
                 hold
