@@ -5,13 +5,63 @@ import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
+import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {BalanceDelta, toBalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
 import {giveStructHash, authorStructHash, digestOf} from "./Helpers.sol";
 
+/// The one rule of Uniswap v4's PoolManager that `unlockCallback` leans on, with a swap of one for
+/// one: an unlock calls back the one that opened it and nobody else.
+contract OpenerManager {
+    function unlock(bytes calldata data) external returns (bytes memory) {
+        return IUnlockCallback(msg.sender).unlockCallback(data);
+    }
+
+    function swap(
+        PoolKey calldata,
+        IPoolManager.SwapParams calldata params,
+        bytes calldata
+    ) external pure returns (BalanceDelta) {
+        int128 paid = int128(params.amountSpecified);
+        return params.zeroForOne ? toBalanceDelta(paid, -paid) : toBalanceDelta(-paid, paid);
+    }
+
+    function sync(Currency) external {}
+
+    function settle() external payable returns (uint256) {
+        return 0;
+    }
+
+    function take(Currency currency, address to, uint256 amount) external {
+        IERC20(Currency.unwrap(currency)).transfer(to, amount);
+    }
+}
+
+/// Opens an unlock of its own and, called back, passes the call on to Signals.
+contract OwnOpener is IUnlockCallback {
+    bytes public refusal;
+
+    function go(OpenerManager manager, AHandSignals signals, bytes calldata data) external {
+        manager.unlock(abi.encode(signals, data));
+    }
+
+    function unlockCallback(bytes calldata data) external returns (bytes memory) {
+        (AHandSignals signals, bytes memory payload) = abi.decode(data, (AHandSignals, bytes));
+        try signals.unlockCallback(payload) {}
+        catch (bytes memory reason) {
+            refusal = reason;
+        }
+        return "";
+    }
+}
+
 /// Rules of Signals that the other suites leave at one edge only: a spend out of counted that
 /// leaves a part of a whole token, a Hand with a floor for the giver's claim, and the fields of a
-/// Down's event in a measure of eighteen decimals. No swap and no fork here; the swapped one is in
+/// Down's event in a measure of eighteen decimals. Last, who may call
+/// `unlockCallback`. No fork here and no real swap; the swapped Down is in
 /// `Signals.swap.count.t.sol`.
 contract SignalsEdgesTest is Test {
     uint256 constant ROOT_PK = 0xA0A0;
@@ -264,5 +314,63 @@ contract SignalsEdgesTest is Test {
 
         assertEq(dai.balanceOf(donee), amount);
         assertEq(signals.downed(raiser), weight);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // The way in to a v4 donation's swap. Every other test that reaches it runs on the real
+    // PoolManager, on a copy of Base, and without `BASE_RPC_URL` is skipped or, in
+    // `Signals.invariant.t.sol`, makes no swapped donation. These hold the guard with no network.
+
+    /// A Signals over `OpenerManager`, a holder who let it take everything, and a payload that
+    /// names the holder as the payer and a thief as the donee.
+    function _openedToAll()
+        internal
+        returns (AHandSignals over, OpenerManager manager, MockDollar18 token, bytes memory payload)
+    {
+        manager = new OpenerManager();
+        token = new MockDollar18();
+        over = new AHandSignals(
+            core,
+            owner,
+            IERC20(address(usd)),
+            ISwapRouter02(makeAddr("router")),
+            IPoolManager(address(manager)),
+            IAHandSignalsMeta(makeAddr("meta"))
+        );
+        address holder = makeAddr("holder");
+        token.mint(holder, 5e6);
+        vm.prank(holder);
+        token.approve(address(over), type(uint256).max);
+        usd.mint(address(manager), 5e6);
+        AHandSignals.V4Path memory path;
+        payload = abi.encode(address(token), holder, 5e6, path, makeAddr("thief"), address(usd));
+    }
+
+    /// The payload does take the holder's money where it comes from the PoolManager, so what keeps
+    /// the money in the test below is the guard and not a payload that would fail anyway.
+    function test_unlockCallback_thePayloadWorksFromThePoolManager() public {
+        (AHandSignals over, OpenerManager manager, MockDollar18 token, bytes memory payload) = _openedToAll();
+
+        vm.prank(address(manager));
+        over.unlockCallback(payload);
+
+        assertEq(token.balanceOf(makeAddr("holder")), 0);
+        assertEq(usd.balanceOf(makeAddr("thief")), 5e6);
+    }
+
+    /// Nobody but the PoolManager gets through, called straight or from an unlock of one's own.
+    function testFuzz_unlockCallback_refusesAnyoneElse(address caller) public {
+        (AHandSignals over, OpenerManager manager, MockDollar18 token, bytes memory payload) = _openedToAll();
+        vm.assume(caller != address(manager));
+
+        vm.prank(caller);
+        vm.expectRevert(AHandSignals.NotPoolManager.selector);
+        over.unlockCallback(payload);
+        OwnOpener opener = new OwnOpener();
+        opener.go(manager, over, payload);
+
+        assertEq(opener.refusal(), abi.encodeWithSelector(AHandSignals.NotPoolManager.selector));
+        assertEq(token.balanceOf(makeAddr("holder")), 5e6);
+        assertEq(usd.balanceOf(makeAddr("thief")), 0);
     }
 }

@@ -141,8 +141,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     struct Donation {
         /// @notice The number of the donee it went to; 0 while that side has none.
         uint64 doneeId;
-        /// @notice What reached the donee, in millionths of one whole token of the measure: all
-        ///         of it, though the giver's own donation counts only its half.
+        /// @notice What reached the donee as Signals measured it, after a swap the less of what
+        ///         the swap paid and what the donee's balance grew by, in millionths of one whole
+        ///         token of the measure then, rounded down: all of it, though the giver's own
+        ///         donation counts only its half.
         uint128 reached;
     }
 
@@ -228,7 +230,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The EIP-712 type a Hand's reply key signs to say the raiser replied to a giver,
     ///         under Signals' domain (`eip712Domain`): the Hand's number, the giver's address,
     ///         the Hand's reward at the time of the reply and the Hand's data hash. The giver keeps
-    ///         the signature.
+    ///         the signature. Unlike an author's consent it does not name the raiser: it passes
+    ///         too on another Hand raised under the same number with the same data, the same reply
+    ///         key in it, and a reward not below the one it names, as after a reorganisation of
+    ///         the chain, and a Down there marks that Hand's raiser.
     bytes32 public constant REPLY_TYPEHASH =
         keccak256("Reply(uint256 handId,address giver,uint256 reward,bytes32 dataHash)");
 
@@ -327,7 +332,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice `payer` gave `amount` of Hand `handId`'s token for the donee under `doneeId`,
     ///         paid to it as it was when the token is the measure or swapped to the measure
-    ///         first, and `reached` reached it.
+    ///         first. `reached` is what reached it as `Donation` keeps it, in millionths of one
+    ///         whole token of the measure, rounded down: all of it, though the giver's own
+    ///         donation counts only its half.
     event Donated(uint256 indexed handId, uint256 indexed doneeId, uint256 amount, uint256 reached, address payer);
 
     /// @notice `from` downed `to` on Hand `handId`, `to` being its `role` there: its raiser or the
@@ -451,8 +458,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error DoneeInvolved();
     /// @notice The caller pays out of its counted sum, and counted less than the Down takes.
     error NotEnoughCounted();
-    /// @notice A Down is never zero: 1 % of what it is priced by rounds down to nothing, or
-    ///         to less than a millionth of one whole token of the measure.
+    /// @notice A Down is never zero: 1 % of what it is priced by, or what is left of the room on
+    ///         a raiser, rounds down to nothing or to less than a millionth of one whole token of
+    ///         the measure.
     error ZeroDown();
 
     // downRaiser
@@ -789,9 +797,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         giver: how the route split the reward does not lower it. Rounded down, in a
     ///         measure of more than six decimals to whole millionths of a whole token; a zero
     ///         price is refused. Paid as in `downRaiser`, to a donee neither the signer nor the
-    ///         caller; nothing reaches the signer and nothing is counted. The price is the weight,
-    ///         added to the signer's `downed`, with the `SIGNAL_DOWN` its new sum gives. `Down`
-    ///         says it.
+    ///         caller; nothing reaches the signer and nothing is counted. What it takes is its
+    ///         weight in millionths of a whole token, added to the signer's `downed`, with the
+    ///         `SIGNAL_DOWN` its new sum gives. `Down` says it.
     function downGiver(
         uint256 handId,
         Give calldata give,
