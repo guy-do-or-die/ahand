@@ -20,6 +20,8 @@ Both come from the same push, so neither falls behind, and each is rolled back o
 
 A project with a Root Directory of its own needs two settings besides it: **Include files outside the root directory in the Build Step** on, as it is by default, and **Skip deployment** off. With the second on, Vercel leaves out a project whose own folder a commit does not touch ([monorepos](https://vercel.com/docs/monorepos#skipping-unaffected-projects)), and the test site would fall behind.
 
+Which site a project serves is decided by that Root Directory and nothing else, so it is checked twice. A build stops when the project's production domain (Vercel's `VERCEL_PROJECT_PRODUCTION_URL`) is the other site's address: the two folders were mixed up. It cannot see a domain added to the wrong project, nor a project that had no domain yet when it was built. So after the project is made, after its domain is added and after a commit that moves the site, run `bun run watch services --site test`: the script of `exit.html` served there must be the one `apps/test-site/vercel.json` records. By hand, `curl -sI https://test.ahand.in/` shows `x-robots-tag: noindex`, and `/.well-known/farcaster.json` is a 404.
+
 While both stand on Base Sepolia the two are the same app at two addresses. Once the site is on Base each names the other (`elsewhere`, written by `siteConfig`):
 
 - A link names its network in its own bytes, so one to a Hand on the other network is refused, and the refusal leads on: the same path, `d` and link at the other address ([app](app.md#the-other-site)).

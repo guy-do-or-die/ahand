@@ -43,6 +43,7 @@ import {
   OLD_HANDS,
   PUBLIC_CONFIG,
   publicConfig,
+  projectProblem,
   stageCount,
   stageFunction,
   stageNotify,
@@ -243,6 +244,18 @@ test("an address of the test site's stands once, in its network's configuration;
   expect(reserved).toContain(host.split(".")[0]!);
   expect(readFileSync(join(REPO_ROOT, "README.md"), "utf8")).toContain(`https://${host}`);
   expect(readFileSync(join(REPO_ROOT, "docs/public-test-deployment.md"), "utf8")).toContain(`https://${host}`);
+});
+
+test("a site is not built in the project that serves the other one's address, which a wrong Root Directory would do", () => {
+  const [main, play] = [new URL(siteAddress("main")).host, new URL(siteAddress("test")).host];
+  expect(projectProblem("main", play)).toContain("Set it to apps/test-site");
+  expect(projectProblem("test", main)).toContain("Set it to apps/web");
+  for (const production of [undefined, "ahand-test.vercel.app"]) for (const name of ["main", "test"] as const) expect(projectProblem(name, production)).toBeUndefined();
+  expect(projectProblem("main", main)).toBeUndefined();
+  expect(projectProblem("test", play)).toBeUndefined();
+  // The build itself stops on it, before it makes anything.
+  const run = spawnSync("bun", ["apps/web/deploy.ts", "build"], { cwd: REPO_ROOT, encoding: "utf8", timeout: 30_000, env: { ...process.env, VERCEL_PROJECT_PRODUCTION_URL: play } });
+  expect({ status: run.status, said: run.stderr.trim() }).toEqual({ status: 1, said: `vercel: ${projectProblem("main", play)}` });
 });
 
 test("the site is built with the Bun that CI pins, so bun.lock installs frozen on both", () => {

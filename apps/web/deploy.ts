@@ -367,6 +367,18 @@ export function bunProblem(version: string = Bun.version): string | undefined {
 }
 
 /**
+ * Why a site may not be built in this Vercel project, or undefined when it may. Which site a project
+ * builds is decided by the Root Directory typed into the dashboard alone, so it is held to the
+ * project's own address here: Vercel names its production domain to every build
+ * (VERCEL_PROJECT_PRODUCTION_URL, the shortest one). The other site's address there means a wrong
+ * Root Directory. A project with no domain yet (*.vercel.app), and a build elsewhere, pass.
+ */
+export function projectProblem(name: SiteName, production: string | undefined = process.env.VERCEL_PROJECT_PRODUCTION_URL): string | undefined {
+  const other = (Object.keys(SITES) as SiteName[]).find((each) => each !== name && new URL(siteAddress(each)).host === production);
+  return other && `this project serves https://${production}, and its Root Directory ${SITES[name].root} builds another site. Set it to ${SITES[other].root}`;
+}
+
+/**
  * What is wrong with a built exit.html, or undefined. It is one file that works saved to a disk:
  * every font and image is inlined, so a URL that climbs out of the page (`url(../…)`) or names
  * node_modules is a file the build did not resolve, and the saved page would draw without it.
@@ -641,9 +653,9 @@ export function formatJson(value: unknown): string {
 
 async function build(name: SiteName): Promise<number> {
   console.log(`vercel: bun ${Bun.version}`);
-  const old = bunProblem();
-  if (old) {
-    console.error(`vercel: ${old}`);
+  const wrong = bunProblem() ?? projectProblem(name);
+  if (wrong) {
+    console.error(`vercel: ${wrong}`);
     return 1;
   }
   const { root } = SITES[name];
