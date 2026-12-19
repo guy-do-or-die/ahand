@@ -28,10 +28,12 @@ export function linkThere(other: ElsewhereConfig | undefined, chainId: number, l
 }
 
 /**
- * The path here for a Hand's path written at the other site, where a number alone names that site's
- * Hand: its chain is put in, and this site's own left out. The other way round of `placeThere`.
+ * The path here for a Hand's path written at the other site: its chain is put in, and this site's
+ * own left out. The other way round of `placeThere`. A number alone there is that site's Hand,
+ * unless the address carries a link: the link names its chain itself (`linkChain`), and one written
+ * while that site stood on this site's network names this one.
  */
-export function pathFromThere(other: ElsewhereConfig, siteChain: number, path: string): string {
+export function pathFromThere(other: ElsewhereConfig, siteChain: number, path: string, linkChain: number = other.chainId): string {
   if (chainIn(siteChain).test(path)) return path.replace(chainIn(siteChain), "");
-  return /^\/(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/.test(path) ? `/${other.chainId}${path}` : path;
+  return linkChain !== siteChain && /^\/(?:0x[0-9a-fA-F]{40}\/)?[0-9]+$/.test(path) ? `/${linkChain}${path}` : path;
 }

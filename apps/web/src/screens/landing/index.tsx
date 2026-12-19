@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
+import { LINK_OPTIONS } from "../../chain/paths";
 import { config } from "../../config";
 import { pathFromThere } from "../../elsewhere";
 import { originHere } from "../../here";
@@ -8,6 +9,7 @@ import { navigate } from "../../router";
 import { remember } from "../../store/memory";
 import { TID } from "../../testids";
 import { ErrorBand, GestureEmoji, GestureWord, SwipeButton, useLens, useOpenOne, type GestureKind } from "../../ui";
+import { peekHeld } from "../print/link";
 import { readPaste, type Paste } from "./paste";
 import { Sample } from "./Sample";
 import "./landing.css";
@@ -157,9 +159,12 @@ function Hero() {
 
 type Said = { kind: "empty" } | { kind: "bad" } | { kind: "foreign"; paste: Extract<Paste, { kind: "address" | "public" }> };
 
-/** The path here of an address's: the other site's Hands keep their network, any other site's path stays as it is. */
-function pathHere(origin: string, path: string): string {
-  return origin === config.elsewhere?.site ? pathFromThere(config.elsewhere, config.chain.id, path) : path;
+/**
+ * The path here of an address's: the other site's Hands keep their network, the one their link names
+ * when there is a link, and any other site's path stays as it is.
+ */
+function pathHere(origin: string, path: string, fragment: string): string {
+  return origin === config.elsewhere?.site ? pathFromThere(config.elsewhere, config.chain.id, path, peekHeld(fragment, LINK_OPTIONS)?.chainId) : path;
 }
 
 /** Holds what was pasted in this tab's memory and goes to the Hand view. */

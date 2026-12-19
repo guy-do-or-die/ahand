@@ -136,6 +136,16 @@ test("the same link under another host shows the other-site sentence first, then
   await expect(page.getByTestId("landing-other-site")).toContainText("Этот адрес сделан для ahand.elsewhere.example.");
 });
 
+test("an address with this network's link, written under the other site's name, opens here: the link names its network, not the site", async ({ page }) => {
+  const unlisted = fixture("unlisted");
+  await page.goto("/");
+  // The stand's other site is the same server under its other name (infra/stand/stand.ts).
+  await paste(page, unlisted.address.replace("127.0.0.1", "localhost"));
+  await page.getByTestId("landing-other-site").getByRole("button", { name: "Open it here" }).click();
+  await expect(page).toHaveURL(new RegExp(`127\\.0\\.0\\.1:[0-9]+/${unlisted.handId}\\?d=`));
+  await expect(page.getByTestId("hand-card")).toContainText(unlisted.title);
+});
+
 test("the QR digits of a seeded link, pasted alone, open the Hand", async ({ page }) => {
   const hidden = fixture("hidden");
   const link = hidden.address.slice(hidden.address.indexOf("#") + 1);

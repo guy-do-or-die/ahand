@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
-import { pathFromThere } from "../../elsewhere";
+import { describeHand, domain, encodeLive, keyOfSeed, newSeed, packAttachments, toAddress, type Hand } from "@ahand/sdk";
+import { zeroAddress, type Address } from "viem";
+import { privateKeyToAddress } from "viem/accounts";
+
+import { linkThere, pathFromThere } from "../../elsewhere";
+import { openHeld } from "../hand/held";
+import { peekHeld } from "../print/link";
 import { cutKeys, KEY_REMOVED, readPaste } from "./paste";
 
 const HERE = "http://127.0.0.1:18361";
@@ -62,10 +68,44 @@ describe("readPaste: what the landing's box was given", () => {
   test("an address of the other site's keeps its own network: a number alone there is never read as this site's Hand", () => {
     const two = (origin: string, path: string) => (origin === "https://play.example" ? pathFromThere({ chainId: 84532, site: origin }, 8453, path) : path);
     expect(readPaste("https://play.example/12", HERE, two)).toMatchObject({ kind: "public", to: "/84532/12", host: "play.example", foreign: true });
-    expect(readPaste(`play.example/12?d=QQ#${LINK}`, HERE, two)).toMatchObject({ kind: "address", to: "/84532/12?d=QQ", before: `${HERE}/84532/12?d=QQ`, fragment: LINK });
     expect(readPaste("https://play.example/8453/12", HERE, two)).toMatchObject({ to: "/12" });
     // Any other site's number says nothing of its network: read as before.
     expect(readPaste("https://elsewhere.example/12", HERE, two)).toMatchObject({ to: "/12", foreign: true });
+  });
+
+  test("an address with a link is opened as of the network its link names: one written before the site moved opens at the test site", async () => {
+    const core: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
+    const [BASE, SEPOLIA] = [8453, 84532];
+    const [site, play] = ["https://site.example", "https://play.example"];
+    /** Hand 12 of a chain, and its address as a site on that chain writes it. */
+    const made = async (chainId: number, at: string) => {
+      const seed = newSeed();
+      const d = describeHand({ mode: "unlisted", title: "Who can lend me a tent?" });
+      const hand: Hand = { handId: 12n, raiser: core, token: zeroAddress, rootKey: privateKeyToAddress(keyOfSeed(seed)), payoutGasK: 250, minClaimBps: 7_000, dataHash: d.dataHash };
+      const options = { canonicalCore: core, siteChain: chainId };
+      const link = await encodeLive({ domain: domain(chainId, core), hand, signedShakes: [], seed, ...(d.linkPart ? { attachments: d.linkPart } : {}) }, { ...options, ...(d.publicPart ? { publicPart: packAttachments(d.publicPart) } : {}) });
+      return { hand, address: toAddress({ site: at, link, shape: d.shape, ...(d.publicPart ? { publicPart: d.publicPart } : {}) }, options) };
+    };
+    /** What is pasted at a site that stands on `chain` and names the other one. */
+    const paste = (text: string, here: string, chain: number, other: { chainId: number; site: string }) => {
+      const options = { canonicalCore: core, siteChain: chain };
+      const read = readPaste(text, here, (origin, path, fragment) => (origin === other.site ? pathFromThere(other, chain, path, peekHeld(fragment, options)?.chainId) : path));
+      if (read.kind !== "address") throw new Error(read.kind);
+      return { read, open: (hand: Hand) => openHeld(read, async () => hand, options, (chainId) => chainId === chain) };
+    };
+
+    const old = await made(SEPOLIA, site);
+    const atPlay = paste(old.address, play, SEPOLIA, { chainId: BASE, site });
+    expect(atPlay.read.to).toStartWith("/12?d=");
+    expect((await atPlay.open(old.hand)).head).toMatchObject({ chainId: SEPOLIA, handId: 12n });
+
+    // The test site's own, pasted at the site on Base: of another network, and one press from the same address there.
+    const now = await made(SEPOLIA, play);
+    const other = { chainId: SEPOLIA, site: play };
+    const atSite = paste(now.address, site, BASE, other);
+    expect(atSite.read.to).toStartWith("/84532/12?d=");
+    await expect(atSite.open(now.hand)).rejects.toMatchObject({ name: "UntrustedCore", chainId: SEPOLIA });
+    expect(linkThere(other, SEPOLIA, atSite.read)).toBe(now.address);
   });
 
   test("the file imports nothing: Handy's server is built with a copy of it", () => {

@@ -63,6 +63,13 @@ describe("an address of the other site's read here", () => {
     expect(pathFromThere(TEST, BASE, "/12")).toBe("/84532/12");
     expect(pathFromThere(TEST, BASE, `/${OTHER_CORE}/12`)).toBe(`/84532/${OTHER_CORE}/12`);
   });
+  test("an address with a link is of the network its link names, whichever site wrote it", () => {
+    // Written by the site on Base while it still stood on the test network, opened at the test site.
+    expect(pathFromThere(MAIN, SEPOLIA, "/12", SEPOLIA)).toBe("/12");
+    expect(pathFromThere(MAIN, SEPOLIA, `/${OTHER_CORE}/12`, SEPOLIA)).toBe(`/${OTHER_CORE}/12`);
+    expect(pathFromThere(MAIN, SEPOLIA, "/12", BASE)).toBe("/8453/12");
+    expect(pathFromThere(TEST, BASE, "/12", SEPOLIA)).toBe("/84532/12");
+  });
   test("this site's own chain, named there, is left out here; a bare and a short link name no chain", () => {
     expect(pathFromThere(TEST, BASE, "/8453/12")).toBe("/12");
     expect(pathFromThere(TEST, BASE, "/84532/12")).toBe("/84532/12");
