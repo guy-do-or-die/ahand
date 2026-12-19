@@ -302,6 +302,8 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await send(raiser).click({ delay: HOLD_PRESS_MS });
   await expect(raiser.getByTestId("thank-fund-done")).toHaveAttribute("data-value", String(GIFT), { timeout: 60_000 });
   await expect(raiser.getByTestId("thank-fund-done")).toContainText(`Sent $0.05 to ${THE}.`);
+  // No 👍 from so little, and how far the first one is stands under what was sent.
+  await expect(raiser.getByTestId("thank-fund-next")).toHaveText("$0.025 of $1 to the next 👍");
   const steps = await raiser.evaluate(() => (window as unknown as { __steps: string[] }).__steps);
   expect([...new Set(steps.map((one) => one.split(":")[0]))].slice(0, 3)).toEqual(["0/3", "1/3", "2/3"]);
   await keep(raiser, "3-sent", "thank-fund-done");
@@ -312,6 +314,8 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   expect(await marks(helping.address)).toEqual([0n, 1n, 0n, 0n]);
   expect(await read<bigint>("counted", [asking.address])).toBe(GIFT / 2n);
   await sheetShows(raiser, asking.address);
+  await expect(raiser.getByTestId("shell-person-up-next")).toHaveText("$0.025 of $1 to the next 👍");
+  await keep(raiser, "3-sheet", "shell-person-up-next");
   await shutSheet(raiser);
 
   // The helper's own side, from the page of its own answer: as much again, counted to it alone.

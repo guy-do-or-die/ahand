@@ -9,6 +9,7 @@ import { fundName, FundPick, useFund } from "../../shell/funds";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
+import { UpNext } from "../../shell/signals";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
 import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, TxRail, WindowWhy } from "../../ui";
@@ -183,6 +184,8 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
         {/* Just sent, it stands over the shade a section falls into: the answer to the press is read in full light. */}
         <div ref={head} className={done ? "ah-rests relative z-[2] flex flex-col gap-1" : "flex flex-col gap-1"} {...(done ? { role: "status" } : {})} data-testid={TID.thank.fundDone} data-value={end.value}>
           <p className={given ? "m-0 text-[length:var(--fs-body-lg)] font-semibold" : "ah-label m-0"}>{end.line}</p>
+          {/* A small sum brings no 👍 yet: how far it went is seen at once. */}
+          {given && plan.count ? <UpNext sum={plan.count.sum} testId={TID.thank.fundNext} /> : null}
           {outcome?.kind === "done" ? (
             <Proof>
               <OnExplorer tx={outcome.hash} />

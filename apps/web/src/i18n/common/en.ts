@@ -154,6 +154,7 @@ const en = {
   "common.person.signals.give": "Helped, thanked",
   "common.person.signals.up": "Counted",
   "common.person.signals.down": "Put by others",
+  "common.signals.next": "{sum} of {next} to the next 👍",
   "common.person.signals.facts": "Hands raised: {raised}. Thanked {thanked}, went back {returned}.",
   "common.person.onlyAddress": "aHand knows a person by their address and nothing else.",
   "common.person.nameFrom": "The name is from {source}.",

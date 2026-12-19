@@ -9,6 +9,7 @@
 export const TID = {
   /** The frame. */
   shell: {
+    personUpNext: "shell-person-up-next", // data-value: what is counted / what the next 👍 comes at, in millionths
     personSignals: "shell-person-signals", // data-value: the counts of 🙏, 🙌, 👍, 👎, in order
     ribbon: "shell-ribbon",
     openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it
@@ -319,6 +320,7 @@ export const TID = {
     fundRow: "thank-fund-row",
     fundPick: "thank-fund-pick", // a fund to choose, only when more than one is listed; under the lens "thank-fund-pick-address"
     fundMarks: "thank-fund-marks", // what the press does; data-value: the marks of the one in | the helper's
+    fundNext: "thank-fund-next", // once sent: what is counted for this side / what its next 👍 comes at, in millionths
     fundLens: "thank-fund-lens", // under the lens: what is counted, the next 👍, whose the helper's marks are
     fundCost: "thank-fund-cost",
     fundSend: "thank-fund-send",

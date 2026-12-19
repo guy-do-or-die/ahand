@@ -12,7 +12,7 @@ plugin({
   },
 });
 
-const { readSignals } = await import("./signals");
+const { readSignals, signalsShown } = await import("./signals");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
@@ -25,6 +25,7 @@ describe("readSignals", () => {
     const client = {
       async readContract({ functionName }: { functionName: string }) {
         if (functionName === "balanceOfBatch") return [1n, 2n, 3n, 1n];
+        if (functionName === "counted") return 9_500_000n;
         if (functionName === "hands") {
           return [ACCOUNT, 1_800_010_000, 1_800_000_000, 1_800_005_000, ACCOUNT, 250, 7000, 10n, ACCOUNT, "0x" + "00".repeat(32)];
         }
@@ -46,6 +47,7 @@ describe("readSignals", () => {
     // With fromBlock = 0 on a long chain (> 10_000 blocks): refuses genesis scan cleanly.
     const guarded = await readSignals(client, SIGNALS, CORE, ACCOUNT, 0n, true);
     expect(guarded.counts).toEqual([1n, 2n, 3n, 1n]);
+    expect(guarded.counted).toBe(9_500_000n);
     expect(guarded.facts).toBeUndefined();
     expect(getLogsCalls).toBe(0);
 
@@ -55,5 +57,15 @@ describe("readSignals", () => {
     expect(getBlockCalls).toBe(1);
     expect(getLogsCalls).toBe(1);
     expect(full.facts).toEqual({ raised: 3, thanked: 3, returned: 0 });
+  });
+});
+
+describe("signalsShown", () => {
+  test("a person with a small sum counted and no Signal yet has the section, and one with nothing has it under the lens alone", () => {
+    const none = [0n, 0n, 0n, 0n];
+    expect(signalsShown({ counts: none, counted: 25_000n }, false)).toBe(true);
+    expect(signalsShown({ counts: none, counted: 0n }, false)).toBe(false);
+    expect(signalsShown({ counts: none, counted: 0n }, true)).toBe(true);
+    expect(signalsShown(undefined, false)).toBe(false);
   });
 });
