@@ -105,6 +105,8 @@ export interface AuditConfig {
   chain: { rpcUrls: string[]; local: boolean };
   relays: string[];
   site: string;
+  /** The other site, which a link to a Hand there leads on to. */
+  elsewhere?: { site: string };
   /**
    * Logging in through Privy: Privy's own chunks are listed, not audited for addresses, and the
    * site addresses Privy's dashboard allows (`origins`, which the app only compares with its own
@@ -170,7 +172,7 @@ const ADDRESS = /\b(?:https?|wss?):\/\/[A-Za-z0-9.-]+(?::\d+)?/g;
 export function audit(folder: string, config: AuditConfig): { findings: Finding[]; seen: Map<string, Set<string>> } {
   // With Privy, its sources are the app's too: the CSP (and so the meta tag) names them.
   const privyOrigins = config.privy ? [...PRIVY_CSP.frame, ...PRIVY_CSP.connect, ...PRIVY_CSP.img, ...(config.privy.origins ?? [])].filter((source) => !source.includes("*")) : [];
-  const allowed = new Set([...config.chain.rpcUrls, ...config.relays, config.site, ...privyOrigins].map((url) => new URL(url).origin));
+  const allowed = new Set([...config.chain.rpcUrls, ...config.relays, config.site, ...(config.elsewhere ? [config.elsewhere.site] : []), ...privyOrigins].map((url) => new URL(url).origin));
   const keys = config.chain.local ? [] : anvilKeys();
   const findings: Finding[] = [];
   const seen = new Map<string, Set<string>>();

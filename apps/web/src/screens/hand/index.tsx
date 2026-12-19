@@ -5,6 +5,7 @@ import { isAddressEqual, type Address } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
+import { placeThere } from "../../elsewhere";
 import { tally } from "../../count";
 import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
@@ -132,7 +133,7 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
       return { status: "ok", hand, description };
     })()
       .catch((error: unknown): PublicRead => {
-        const failure = failureOf(error, { held: false, site: config.chain });
+        const failure = failureOf(error, { held: false, site: config.chain, there: (to) => placeThere(config.elsewhere, to, path + search) });
         return failure.network ? { status: "unreachable" } : { status: "failed", failure };
       })
       .then((value) => {

@@ -5,6 +5,8 @@ import { isListed, useDecimals } from "../hand/useHeld";
 
 import { CLIENTS, clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow, type CostRead, type Now } from "../../chain";
 import { config } from "../../config";
+import { placeThere } from "../../elsewhere";
+import { OpenThere } from "../../shell/OpenThere";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { notShown } from "../../not-shown";
@@ -83,6 +85,7 @@ export default function CareScreen({ params }: ScreenProps) {
       <Frame>
         <Title id={handId} mine={raisedHere} />
         <Band what={t("care.untrusted")} />
+        <OpenThere address={placeThere(config.elsewhere, chainId, `/care/${chainId}/${handId}`)} />
       </Frame>
     );
   }

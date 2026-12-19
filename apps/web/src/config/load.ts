@@ -3,7 +3,7 @@ import { seenIn } from "@ahand/sdk";
 
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
-import { isTestnet, type Address, type AppConfig, type Hex } from "./schema";
+import { isTestnet, type Address, type AppConfig, type ElsewhereConfig, type Hex } from "./schema";
 
 /** A configuration that does not match the schema. The message names the first wrong field. */
 export class ConfigError extends Error {
@@ -95,10 +95,21 @@ function handPathIn(value: unknown, at: string, config: AppConfig): string {
   return path;
 }
 
-/** Checks a parsed configuration field by field and returns it typed, with the Hands the site does not show. Throws `ConfigError`. */
+/** The other site (`elsewhere`): a network aHand knows that is not this one, and an origin that is not this site's. */
+function elsewhereIn(value: unknown, config: AppConfig): ElsewhereConfig {
+  const e = object(value, "elsewhere");
+  const chainId = integer(e.chainId, "elsewhere.chainId", 1);
+  if (!knownChain(chainId) || chainId === config.chain.id) throw new ConfigError("elsewhere.chainId must be another chain aHand knows");
+  const site = new URL(url(e.site, "elsewhere.site", ["https:", ...(config.chain.local ? ["http:"] : [])])).origin;
+  if (site === new URL(config.site).origin) throw new ConfigError("elsewhere.site must be another site's address");
+  return { chainId, site, ...(e.oldHands === undefined ? {} : { oldHands: integer(e.oldHands, "elsewhere.oldHands") }) };
+}
+
+/** Checks a parsed configuration field by field and returns it typed, with the other site and the Hands the site does not show. Throws `ConfigError`. */
 export function parseConfig(input: unknown): AppConfig {
-  const config = parseExitConfig(input);
-  const listed = object(input, "config").notShown;
+  const read = parseExitConfig(input);
+  const { elsewhere, notShown: listed } = object(input, "config");
+  const config: AppConfig = elsewhere === undefined || elsewhere === null ? read : { ...read, elsewhere: elsewhereIn(elsewhere, read) };
   if (listed === undefined || listed === null) return config;
   const paths = list(listed, "notShown", (v, at) => handPathIn(v, at, config));
   if (new Set(paths).size !== paths.length) throw new ConfigError("notShown names one Hand twice");
@@ -106,8 +117,8 @@ export function parseConfig(input: unknown): AppConfig {
 }
 
 /**
- * The configuration as exit.html reads it: every field but `notShown`, which it never asks, so
- * the page carries no reader of the list and its script stays the same whatever the list says.
+ * The configuration as exit.html reads it: every field but `notShown` and `elsewhere`, which it
+ * never asks, so the page carries no reader of them and its script stays the same whatever they say.
  * Throws `ConfigError`.
  */
 export function parseExitConfig(input: unknown): AppConfig {

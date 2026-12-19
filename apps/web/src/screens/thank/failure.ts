@@ -2,10 +2,11 @@ import { LinkError, UntrustedCore, decodeCoreError } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 
 import { isNetworkError } from "../../chain/errors";
+import type { Failure } from "../hand/held";
 
 export type CheckFailure =
   /** The sentence's message id (`link.*`, `core.*`, or this screen's own), and Core's or the link's name for it. */
-  { messageId: string; code?: string; kind: "link" | "core" | "offline" | "not-give" | "no-forwarder" };
+  { messageId: string; code?: string; /** A Hand on another network: refused in the Hand view's words. */ refused?: Failure; kind: "link" | "core" | "offline" | "not-give" | "no-forwarder" };
 
 /**
  * What the thank's check says when opening the link or asking Core failed: the link's own reason,

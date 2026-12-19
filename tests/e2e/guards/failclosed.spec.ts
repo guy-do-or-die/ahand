@@ -17,6 +17,10 @@ import { craft, expectNoWayOn, fixtureOf, forge, quiet, seedFixtures, visit, wit
 
 const stand = readStand();
 const chain = rpc(stand.rpc);
+/** The stand's other site: the same server under its other name (infra/stand/stand.ts `STAND_ELSEWHERE`). */
+const elsewhere = stand.site!.replace("127.0.0.1", "localhost");
+/** Playwright 1.65.1's WebKit driver fails its own assertion when any page of the app goes to another site, so the press itself is tried in Chromium. */
+const DRIVER = "Playwright's WebKit driver breaks on going to another site from a page with Cross-Origin-Opener-Policy";
 let run: SeedRun;
 
 test.beforeAll(() => {
@@ -93,6 +97,68 @@ test("3b. the part before # is another Hand's own, or names a chain this site do
   // The path's chain replaced by Base (8453), which this build does not read: said as another network.
   await visit(page, `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`);
   await refused(page, "link.otherChain", "This hand is on another network, Base. This site works on");
+});
+
+test("3c. a link to the other site's network is refused here and opens there by one press, its part after # sent to no server", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", DRIVER);
+  const unlisted = fixtureOf(run, "unlisted");
+  const [before, link] = unlisted.address.split("#") as [string, string];
+  const there = new URL(elsewhere);
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(`${request.url()} ${request.postData() ?? ""}`));
+  await visit(page, `${before.replace(/\/([0-9]+)(\?|$)/, "/8453/$1$2")}#${link}`);
+  await expect(page.getByTestId("hand-error")).toHaveAttribute("data-value", "link.otherChain");
+  const open = page.getByTestId("shell-open-there");
+  await expect(open).toHaveText(`Open it on ${there.host}`);
+  // The live link is in the press, never in the page.
+  expect(await page.content()).not.toContain(link);
+  await open.click();
+  await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
+  await expect(page.getByTestId("hand-card")).toContainText(unlisted.title!);
+  expect(new URL(page.url()).origin).toBe(there.origin);
+  expect(new URL(page.url()).pathname).toBe(new URL(before).pathname);
+  expect(asked.some((each) => new URL(each.split(" ")[0]!).host === there.host)).toBe(true);
+  expect(asked.filter((each) => each.includes(link))).toEqual([]);
+});
+
+test("3c2. a link written while this site stood on the other network names that network itself: every screen that opens a link refuses it and leads on", async ({ page }) => {
+  const old = (name: "unlisted" | "give") => {
+    const made = craft<{ ok: boolean; address: string }>("tamper", fixtureOf(run, name).address, "--how", "chain", "--to", "8453");
+    return made.address;
+  };
+  const leadsOn = async () => {
+    await expect(page.getByTestId("hand-error")).toHaveAttribute("data-value", "link.otherChain");
+    await expect(page.getByTestId("shell-open-there")).toHaveText(`Open it on ${new URL(elsewhere).host}`);
+    await expect(page.getByTestId("hand-card")).toHaveCount(0);
+  };
+  await visit(page, old("unlisted"));
+  await leadsOn();
+  for (const screen of ["shake", "give", "print"]) {
+    await within(page, `/${screen}`);
+    await expect(page.locator(`[data-screen="${screen}"]`)).toBeVisible();
+    await leadsOn();
+  }
+  // An answer to such a hand: the raiser's own screen says the same.
+  await visit(page, old("give"));
+  await leadsOn();
+  await within(page, "/thank");
+  await leadsOn();
+  await within(page, "/check");
+  await page.getByTestId("check-input").fill(old("give"));
+  await page.getByTestId("check-run").click();
+  await expect(page.getByTestId("shell-open-there")).toHaveText(`Open it on ${new URL(elsewhere).host}`);
+});
+
+test("3d. an address that names the other network and carries no link leads there too: the Hand, its passport, its care page", async ({ page, browserName }) => {
+  const { handId } = fixtureOf(run, "unlisted");
+  for (const [path, to] of [[`/8453/${handId}`, `/${handId}`], [`/8453/${handId}/proof`, `/${handId}/proof`], [`/care/8453/${handId}`, `/care/${handId}`], [`/my/raised/8453/${handId}`, `/my/raised/${handId}`]] as const) {
+    await page.goto(path);
+    const open = page.getByTestId("shell-open-there");
+    await expect(open).toHaveText(`Open it on ${new URL(elsewhere).host}`);
+    if (browserName === "webkit") continue; // DRIVER
+    await open.click();
+    await expect(page).toHaveURL(`${elsewhere}${to}`);
+  }
 });
 
 test("4 and 5. another Core reads 'doesn't read'; a newer version reads 'newer app'; the two sentences differ", async ({ page }) => {

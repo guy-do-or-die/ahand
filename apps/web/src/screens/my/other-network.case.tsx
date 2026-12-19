@@ -14,12 +14,14 @@ import my from "./en";
 /**
  * A device keeps what it raised, passed on and answered on every network the site has ever run on.
  * Once the site moves to another one, a kept record of the old network must not stop a screen: the
- * lists name only this site's own, the record stays in the store, and an old address says why it
- * does not open. Run by other-network.test.ts in a process of its own: the lists open the tab's
+ * lists name only this site's own, the record stays in the store under the other site's name, and
+ * an old address says why it does not open and leads there. Run by other-network.test.ts in a process of its own: the lists open the tab's
  * outbox, which a process opens once, and other files' tests need theirs over a relay.
  */
 
-const example = readFileSync(join(import.meta.dir, "../../config/config.example.json"), "utf8");
+const THERE = "https://play.example";
+/** The stand's configuration, on a site that names the one its old Hands are on now. */
+const example = JSON.stringify({ ...JSON.parse(readFileSync(join(import.meta.dir, "../../config/config.example.json"), "utf8")), elsewhere: { chainId: 84532, site: THERE } });
 plugin({
   name: "ahand-config",
   setup(build) {
@@ -92,6 +94,19 @@ describe("records of a network this site does not read", () => {
     expect(given.text()).not.toContain(String(ELSEWHERE));
     await given.done();
 
+    // Below each list, what it kept from the other network leads to the Hand where it is read: a raised one through its page here.
+    const there = async (list: string) => {
+      const page = await open({ list });
+      const rows = [...page.box.querySelectorAll('[data-testid="my-there-item"]')].map((row) => `${row.getAttribute("data-value")} ${row.querySelector("a")!.getAttribute("href")}`);
+      const said = page.box.querySelector('[data-testid="my-there"]')?.textContent;
+      await page.done();
+      expect(said).toContain("On play.example");
+      return rows;
+    };
+    expect(await there("raised")).toEqual(["16 /my/raised/84532/16"]);
+    expect(await there("shaken")).toEqual([`16 ${THERE}/16`]);
+    expect(await there("given")).toEqual([`16 ${THERE}/h/#g`, `16 ${THERE}/h/#g`]);
+
     expect((await all("hands")).filter((record) => record.chainId === ELSEWHERE).length).toBe(2);
     expect((await all("shaken")).length).toBe(2);
     expect((await all("given")).length).toBe(2);
@@ -101,6 +116,9 @@ describe("records of a network this site does not read", () => {
     const page = await open({ list: "raised", chain: String(ELSEWHERE), hand: "16" });
     expect(page.box.querySelector('[data-testid="my-other-network"]')).not.toBeNull();
     expect(page.text()).toContain("names a network this site doesn't read");
+    expect(page.box.querySelector('[data-testid="shell-open-there"]')!.textContent).toBe("Open it on play.example");
+    // The place its link and its answers are made from: without it the other site can read neither.
+    expect(page.box.querySelector('[data-testid="my-device-code"]')!.getAttribute("data-value")).toBe("0x0102030405060708");
     await page.done();
   });
 });

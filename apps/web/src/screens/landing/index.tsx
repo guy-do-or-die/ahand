@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
+import { config } from "../../config";
+import { pathFromThere } from "../../elsewhere";
 import { originHere } from "../../here";
 import { t, useLang } from "../../i18n";
 import { navigate } from "../../router";
@@ -155,6 +157,11 @@ function Hero() {
 
 type Said = { kind: "empty" } | { kind: "bad" } | { kind: "foreign"; paste: Extract<Paste, { kind: "address" | "public" }> };
 
+/** The path here of an address's: the other site's Hands keep their network, any other site's path stays as it is. */
+function pathHere(origin: string, path: string): string {
+  return origin === config.elsewhere?.site ? pathFromThere(config.elsewhere, config.chain.id, path) : path;
+}
+
 /** Holds what was pasted in this tab's memory and goes to the Hand view. */
 function openPaste(paste: Paste): void {
   const site = originHere();
@@ -177,7 +184,7 @@ function OpenLink() {
   const input = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const paste = readPaste(text, originHere());
+    const paste = readPaste(text, originHere(), pathHere);
     if (paste.kind === "empty" || paste.kind === "bad") return setSaid({ kind: paste.kind });
     if ((paste.kind === "address" || paste.kind === "public") && paste.foreign) return setSaid({ kind: "foreign", paste });
     openPaste(paste);

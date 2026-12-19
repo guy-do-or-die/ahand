@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { clsx } from "../../lib/clsx";
 import { TID } from "../../testids";
 import { useMyAnswers } from "../give/deliver";
-import { useMyHands, useShaken } from "./hooks";
+import { useKeptThere, useMyHands, useShaken } from "./hooks";
 
 /** The three lists of My hands, by what this device did. */
 export type MyPlace = "raised" | "shaken" | "given";
@@ -34,10 +34,12 @@ export function MyPlaces({ at }: { at: MyPlace }) {
   const raised = useMyHands();
   const shaken = useShaken();
   const answers = useMyAnswers();
+  // A list that holds only Hands of the other site is named too: its rows lead there.
+  const there = { raised: useKeptThere("raised"), shaken: useKeptThere("shaken"), given: useKeptThere("given") };
   const holds: Record<MyPlace, boolean> = {
-    raised: raised.status === "ok" && raised.value.length > 0,
-    shaken: shaken.status === "ok" && shaken.value.length > 0,
-    given: answers.entries.length > 0,
+    raised: there.raised.length > 0 || (raised.status === "ok" && raised.value.length > 0),
+    shaken: there.shaken.length > 0 || (shaken.status === "ok" && shaken.value.length > 0),
+    given: there.given.length > 0 || answers.entries.length > 0,
   };
   const found = (["raised", "shaken", "given"] as const).filter((place) => place === at || holds[place]);
   const loading = raised.status === "loading" || shaken.status === "loading" || !answers.loaded;

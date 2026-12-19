@@ -25,6 +25,7 @@ import {
 import type { Address, PublicClient } from "viem";
 
 import { config, DATA_SUFFIX } from "../../config";
+import { otherNetwork } from "../hand/useHeld";
 import { CLIENTS, giveOnChain, type GiveOnChain } from "../../chain";
 import { answerOf, isNetworkError } from "../../chain/errors";
 import { LINK_OPTIONS } from "../../chain/paths";
@@ -171,7 +172,9 @@ export async function checkThank(text: string, origin: string, client: PublicCli
   try {
     opened = await openAddress(address, getHand, LINK_OPTIONS);
   } catch (error) {
-    return { ok: false, failure: failureOf(error) };
+    const mark = address.indexOf("#");
+    const refused = otherNetwork(error, { before: address.slice(0, mark), fragment: address.slice(mark + 1) });
+    return { ok: false, failure: { ...failureOf(error), ...(refused ? { refused } : {}) } };
   }
   if (!opened.signedGive) return { ok: false, failure: { kind: "not-give", messageId: "thank.error.notGive" } };
   const { hand, signedShakes, signedGive } = opened;

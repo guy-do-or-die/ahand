@@ -11,7 +11,7 @@
  *   pass <address> [--margin BPS] [--payee ADDRESS | --payee-account N] [--shape bare]
  *   give <address> [--giver N | --key HEX] [--payee ADDRESS]     a give address Core accepts
  *   wrap-6492 <address> [--owner N] [--salt S]                   a Give by the KeyAccount of account N (default 6), not deployed
- *   tamper <address> --how flip|cut-d|giver-sig|other-core|version|other-number|number [--at BYTE] [--core ADDRESS] [--to N]
+ *   tamper <address> --how flip|cut-d|giver-sig|other-core|chain|version|other-number|number [--at BYTE] [--core ADDRESS] [--to N]
  *   deliver-send <address> [--to KEY] [--text T] [--from SECRET] [--relay URL]
  *   deliver-listen (--secret HEX | --n N) [--wait MS] [--count K] [--relay URL]
  *   secrets <address>                                            the link's seed as hex, base64url and decimal digits
@@ -246,6 +246,16 @@ function headOffsets(bytes: Uint8Array): { chainEnd: number; hasCore: boolean; c
   return { chainEnd, hasCore, countAt: at };
 }
 
+/** A number as a link's head writes it: seven bits a byte, the lowest first. */
+function varintOf(n: number): number[] {
+  const out: number[] = [];
+  for (let left = BigInt(n); ; left >>= 7n) {
+    const group = Number(left & 0x7fn);
+    if (left < 0x80n) return [...out, group];
+    out.push(group | 0x80);
+  }
+}
+
 function withFragment(address: string, bytes: Uint8Array): string {
   return `${address.slice(0, address.indexOf("#"))}#${toText(bytes)}`;
 }
@@ -301,6 +311,13 @@ async function tamper(world: World, argv: string[]) {
       // Written bare: a numbered path would name the canonical Core and contradict the link.
       return { ok: true, how, core: other, address: `${world.site}/h/#${toText(out)}` };
     }
+    case "chain": {
+      // The link's own chain rewritten (`--to N`), the address before # as it was: what a link
+      // written while this site stood on another network is.
+      const to = numberFlag(argv, "--to");
+      if (to === undefined) throw new Usage("chain takes --to N");
+      return { ok: true, how, address: withFragment(address, Uint8Array.from([bytes[0]!, ...varintOf(to), ...bytes.slice(headOffsets(bytes).chainEnd)])) };
+    }
     case "version": {
       const out = Uint8Array.from(bytes);
       out[0] = (2 << 4) | (out[0]! & 0x0f);
@@ -314,17 +331,8 @@ async function tamper(world: World, argv: string[]) {
       if (to === undefined) throw new Usage("number takes --to N");
       const { chainEnd, hasCore, countAt } = headOffsets(bytes);
       const start = chainEnd + (hasCore ? 20 : 0);
-      const varint: number[] = [];
-      for (let left = BigInt(to); ; left >>= 7n) {
-        const group = Number(left & 0x7fn);
-        if (left < 0x80n) {
-          varint.push(group);
-          break;
-        }
-        varint.push(group | 0x80);
-      }
       // countAt is the byte after the Hand's number: headOffsets skips the number to find the count.
-      const out = Uint8Array.from([...bytes.slice(0, start), ...varint, ...bytes.slice(countAt)]);
+      const out = Uint8Array.from([...bytes.slice(0, start), ...varintOf(to), ...bytes.slice(countAt)]);
       return { ok: true, how, handId: to, address: `${world.site}/h/#${toText(out)}` };
     }
     case "other-number": {

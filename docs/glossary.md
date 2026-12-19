@@ -42,6 +42,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Unlisted | Unlisted | По ссылке | `common.word.unlisted` | `d` with the title |
 | Hidden | Hidden | Скрытая | `common.word.hidden` | a bare address |
 | A Hand the site does not show | {site} doesn't show this hand | {site} не показывает эту руку | `hand.notShown` | none: the configuration's `notShown`, a list of Hands' paths; never "hidden", which is the mode above |
+| A Hand on the other site | Open it on {site} | Открыть на {site} | `common.openThere` | another chain: the configuration's `elsewhere` |
 | Cost | cost about | стоило около | `thank.spent` | gas |
 | Keys confirmation | Unlock links and replies | Открыть ссылки и ответы | `my.unlock` | the `Keys` message |
 | Log in | Log in | Войти | `logIn` | an account |

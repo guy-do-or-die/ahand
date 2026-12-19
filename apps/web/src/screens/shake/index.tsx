@@ -80,8 +80,8 @@ export default function ShakeScreen() {
   if (opening.status === "failed") {
     return (
       <Frame>
-        {/* A Hand the site does not show is refused here in the Hand view's own words. */}
-        {opening.failure.id === NOT_SHOWN ? <Refused failure={opening.failure} /> : <Failed failure={opening.failure} />}
+        {/* A Hand on the other site, or one the site does not show, is refused here in the Hand view's own words. */}
+        {opening.failure.id === NOT_SHOWN || opening.failure.there ? <Refused failure={opening.failure} /> : <Failed failure={opening.failure} />}
       </Frame>
     );
   }

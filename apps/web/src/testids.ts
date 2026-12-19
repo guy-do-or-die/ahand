@@ -11,6 +11,8 @@ export const TID = {
   shell: {
     personSignals: "shell-person-signals", // data-value: the counts of 🙏, 🙌, 👍, 👎, in order
     ribbon: "shell-ribbon",
+    openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it
+    oldNumber: "shell-old-number", // a number alone that named another Hand while the site stood on the other network
     header: "shell-header",
     logo: "shell-logo",
     lang: "shell-lang", // the header's language bubble; data-value: the language in use; it opens the list
@@ -164,6 +166,8 @@ export const TID = {
     empty: "my-empty",
     raise: "my-raise", // the empty list's swipe to /raise
     deviceOnly: "my-device-only",
+    there: "my-there", // what this device keeps from the other site's network
+    thereItem: "my-there-item", // data-value: the Hand's number
     unlock: "my-unlock",
     careBand: "my-care-band",
     showLink: "my-show-link",

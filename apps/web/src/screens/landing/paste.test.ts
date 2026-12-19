@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
+import { pathFromThere } from "../../elsewhere";
 import { cutKeys, KEY_REMOVED, readPaste } from "./paste";
 
 const HERE = "http://127.0.0.1:18361";
@@ -54,6 +57,19 @@ describe("readPaste: what the landing's box was given", () => {
 
   test("a numbered address with no link opens the Hand's public view", () => {
     expect(readPaste(`${HERE}/31337/12`, HERE)).toEqual({ kind: "public", to: "/31337/12", host: "127.0.0.1:18361", foreign: false });
+  });
+
+  test("an address of the other site's keeps its own network: a number alone there is never read as this site's Hand", () => {
+    const two = (origin: string, path: string) => (origin === "https://play.example" ? pathFromThere({ chainId: 84532, site: origin }, 8453, path) : path);
+    expect(readPaste("https://play.example/12", HERE, two)).toMatchObject({ kind: "public", to: "/84532/12", host: "play.example", foreign: true });
+    expect(readPaste(`play.example/12?d=QQ#${LINK}`, HERE, two)).toMatchObject({ kind: "address", to: "/84532/12?d=QQ", before: `${HERE}/84532/12?d=QQ`, fragment: LINK });
+    expect(readPaste("https://play.example/8453/12", HERE, two)).toMatchObject({ to: "/12" });
+    // Any other site's number says nothing of its network: read as before.
+    expect(readPaste("https://elsewhere.example/12", HERE, two)).toMatchObject({ to: "/12", foreign: true });
+  });
+
+  test("the file imports nothing: Handy's server is built with a copy of it", () => {
+    expect(readFileSync(join(import.meta.dir, "paste.ts"), "utf8")).not.toMatch(/^import\b|\bimport\(/m);
   });
 
   test("a pasted message gives up the one address in it, and what a sentence leaves after an address is dropped", () => {

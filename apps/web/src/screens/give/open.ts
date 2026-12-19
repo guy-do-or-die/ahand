@@ -9,6 +9,7 @@ import { LINK_OPTIONS } from "../../chain/paths";
 import { notShown, SITE_NAME } from "../../not-shown";
 import type { OpenedLink } from "../../store/memory";
 import { notShownFailure, type Failure } from "../hand/held";
+import { otherNetwork } from "../hand/useHeld";
 
 /**
  * The link this tab holds (store/memory.ts), opened as every screen opens one: the SDK's
@@ -23,8 +24,8 @@ export type Opening =
   | { status: "opening" }
   | { status: "open"; opened: OpenedAddress }
   | { status: "error"; messageId: string }
-  /** A Hand the site does not show (not-shown.ts): refused by the number its link names, in the Hand view's words. */
-  | { status: "notShown"; failure: Failure };
+  /** A Hand on another network, or one the site does not show (not-shown.ts): refused in the Hand view's words. */
+  | { status: "refused"; failure: Failure };
 
 /** Whether an opening failed only because the network did not answer: worth trying again. */
 export function isOffline(opening: Opening): boolean {
@@ -63,13 +64,17 @@ export function useOpening(link: OpenedLink | undefined): Opening & { retry: () 
     let live = true;
     const head = headOf(link);
     if (head && notShown(head)) {
-      setState({ link, opening: { status: "notShown", failure: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) } });
+      setState({ link, opening: { status: "refused", failure: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) } });
       return;
     }
     setState({ link, opening: { status: "opening" } });
     openAddress(whole(link), getHandFor(CLIENTS, config.cores.trusted), LINK_OPTIONS).then(
       (opened) => live && setState({ link, opening: { status: "open", opened } }),
-      (error: unknown) => live && setState({ link, opening: { status: "error", messageId: messageOf(error) } }),
+      (error: unknown) => {
+        if (!live) return;
+        const failure = otherNetwork(error, link);
+        setState({ link, opening: failure ? { status: "refused", failure } : { status: "error", messageId: messageOf(error) } });
+      },
     );
     return () => {
       live = false;

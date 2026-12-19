@@ -231,6 +231,9 @@ const en = {
   "link.untrusted": "This link names a contract this site doesn't read. Nothing was opened.",
   // The same Core on another network: an old test link once the site moved to another one.
   "link.otherChain": "This hand is on another network, {chain}. This site works on {network}. Nothing was opened.",
+  "common.openThere": "Open it on {site}",
+  // A number alone after the site's address named another Hand while the site stood on the test network.
+  "common.oldNumber": "Hand {id} from the test network is on {site} now",
   "link.no-canonical-core": "This link names the main contract, and this site doesn't know one. Nothing was opened.",
   "link.non-canonical": "This link is written in a way its format doesn't allow. Ask for it again.",
   "link.too-long": "This route is too long to ever be thanked.",

@@ -1,9 +1,10 @@
+import type { OutboxEntry } from "@ahand/deliver";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import { clientOf, trusts, useChainStatus } from "../../chain";
 import { config } from "../../config";
-import { all, forHand, onStoreKeys, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
+import { all, forHand, onStoreKeys, outboxStore, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, accept, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, type InboxSight } from "./logic";
@@ -61,7 +62,7 @@ function useStore<T>(read: () => Promise<T>, deps: unknown[]): Loaded<T> {
 /**
  * Every Hand raised on (or added to) this device, newest Hand number first. Like every list here,
  * only those on this site's network and a Core it reads: a device may also keep records from
- * another network (the site moved), and those stay in the store, unlisted.
+ * another network (the site moved), and those stay in the store, under `useKeptThere`.
  */
 export function useMyHands(): Loaded<HandRecord[]> {
   return useStore(async () => {
@@ -72,6 +73,40 @@ export function useMyHands(): Loaded<HandRecord[]> {
       return x === y ? 0 : x > y ? -1 : 1;
     });
   }, []);
+}
+
+/** A Hand this device keeps from the other site's network. */
+export interface KeptThere {
+  key: string;
+  chainId: number;
+  handId: string;
+  /** The answer this device wrote to it. */
+  giveLink?: string;
+  /** The record of a Hand raised here. */
+  raised?: HandRecord;
+}
+
+/** What this device raised, passed on or answered on the other site's network (`config.elsewhere`), the newest Hand first. */
+export function useKeptThere(place: "raised" | "shaken" | "given"): KeptThere[] {
+  const kept = useStore(async () => (config.elsewhere ? keptThere(place, config.elsewhere.chainId) : []), [place]);
+  return kept.status === "ok" ? kept.value : [];
+}
+
+async function keptThere(place: "raised" | "shaken" | "given", chainId: number): Promise<KeptThere[]> {
+  const found: KeptThere[] = [];
+  if (place === "raised") {
+    for (const record of await all("hands")) if (record.chainId === chainId && record.handId) found.push({ key: record.intent, chainId, handId: record.handId, raised: record });
+  } else if (place === "shaken") {
+    for (const record of await all("shaken")) if (record.chainId === chainId) found.push({ key: record.id, chainId, handId: record.handId });
+  } else {
+    for (const { id, hand, giveLink } of await all("given")) if (hand.chainId === chainId) found.push({ key: id, chainId, handId: hand.handId, giveLink });
+    const outbox = outboxStore<OutboxEntry>();
+    for (const key of await outbox.keys()) {
+      const envelope = (await outbox.get(key))?.envelope;
+      if (envelope?.kind === "give" && envelope.giveLink && envelope.hand.chainId === chainId) found.push({ key, chainId, handId: envelope.hand.handId, giveLink: envelope.giveLink });
+    }
+  }
+  return found.sort((a, b) => Number(BigInt(b.handId) - BigInt(a.handId)) || a.key.localeCompare(b.key));
 }
 
 /**

@@ -291,6 +291,12 @@ describe("openHeld: what stands before # must be the link's own Hand, said befor
     const names = { chain: chainName({ id: 8453, name: "chain 8453" }), network: chainName(site) };
     expect(failureOf(wrongChain, { site })).toMatchObject({ id: "link.otherChain", values: names, label: { id: "hand.code.untrusted" } });
     expect(failureOf(wrongCore, { site }).id).toBe("link.untrusted");
+    // With a site that reads that network, the refusal holds its address; a chain no site reads has none.
+    const there = (chainId: number) => (chainId === 8453 ? "https://play.example/7" : undefined);
+    expect(failureOf(wrongChain, { site, there }).there).toBe("https://play.example/7");
+    expect(failureOf(wrongChain, { site })).not.toHaveProperty("there");
+    expect(failureOf(wrongCore, { site, there })).not.toHaveProperty("there");
+    expect(failureOf(new UntrustedCore(1, OTHER), { site, there })).not.toHaveProperty("there");
   });
 
   test("the right Hand with a public part that is not its own stays 'part of this address doesn't match'", async () => {

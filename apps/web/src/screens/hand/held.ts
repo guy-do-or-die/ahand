@@ -139,6 +139,8 @@ export interface Failure {
    * to its page under /my/raised, where what moves its money is, its words left out.
    */
   hand?: { chainId: number; core: Address; handId: bigint };
+  /** The same address at the other site, for a Hand that site reads (src/elsewhere.ts). It may hold a live link: for a press, never for the page. */
+  there?: string;
   /** The refused link is an answer (a give link): the refusal leads on to /thank, which thanks with it. */
   answer?: true;
 }
@@ -190,9 +192,10 @@ const INTERNAL_RPC_CODE = -32603;
  */
 /**
  * `site`: this site's own network. A link to a trusted Core on another network is then said as that:
- * the hand is on another network, which is what an old test link is once the site moved.
+ * the hand is on another network, which is what an old test link is once the site moved. `there`
+ * says where that network's site opens it, when there is one.
  */
-export function failureOf(error: unknown, { held = true, site }: { held?: boolean; site?: { id: number; name: string } } = {}): Failure {
+export function failureOf(error: unknown, { held = true, site, there }: { held?: boolean; site?: { id: number; name: string }; there?: (chainId: number) => string | undefined } = {}): Failure {
   if (error instanceof Error && error.name === "ShortNotFound") {
     // Not found is all that is known: a link carries no date, so it is never said to have ended. Which relays were asked is the lens's.
     const asked = relayHosts((error as { relays?: unknown }).relays);
@@ -206,7 +209,8 @@ export function failureOf(error: unknown, { held = true, site }: { held?: boolea
     const code = `UNTRUSTED · CHAIN ${values.chain} · CORE ${values.core}`;
     if (site && error.chainId !== site.id) {
       const sentence = { chain: chainName({ id: error.chainId, name: `chain ${error.chainId}` }), network: chainName(site) };
-      return { id: "link.otherChain", values: sentence, code, label: { id: "hand.code.untrusted", values } };
+      const address = there?.(error.chainId);
+      return { id: "link.otherChain", values: sentence, code, label: { id: "hand.code.untrusted", values }, ...(address ? { there: address } : {}) };
     }
     return { id: messageIdOf(error), code, label: { id: "hand.code.untrusted", values } };
   }

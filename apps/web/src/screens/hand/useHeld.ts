@@ -20,6 +20,7 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CLIENTS, clientOf, trusts, useBlockRead, watcherOf } from "../../chain";
 import { config } from "../../config";
+import { linkThere } from "../../elsewhere";
 import { LINK_OPTIONS } from "../../chain/paths";
 import { useNames } from "../../names";
 import { notShown, SITE_NAME } from "../../not-shown";
@@ -50,6 +51,12 @@ export function peekHeld(fragment: string): LinkHead | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The refusal of a held link to a Hand on another network, with the way to the site that reads it; undefined for any other error. */
+export function otherNetwork(error: unknown, held: Held): Failure | undefined {
+  const failure = failureOf(error, { site: config.chain, there: (chainId) => linkThere(config.elsewhere, chainId, held) });
+  return failure.id === "link.otherChain" ? failure : undefined;
 }
 
 export type Opening =
@@ -120,7 +127,7 @@ export function useOpening(held: Held | undefined): Opening | undefined {
         else if (opened) settle({ status: "open", opened });
       },
       (error: unknown) => {
-        const failure = failureOf(error, { site: config.chain });
+        const failure = failureOf(error, { site: config.chain, there: (chainId) => linkThere(config.elsewhere, chainId, held) });
         settle(failure.network ? { status: "unreachable", failure } : { status: "failed", failure });
       },
     );

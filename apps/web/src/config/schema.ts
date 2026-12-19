@@ -213,6 +213,12 @@ export interface AppConfig {
    */
   funds?: FundName[];
   /**
+   * The site that reads the other network, when there is one: the test site for the site on Base, and
+   * the other way round. A link to a Hand there leads on to it (src/elsewhere.ts). Written by
+   * apps/web/deploy.ts, never by hand: each address stands once, in its own network's file.
+   */
+  elsewhere?: ElsewhereConfig;
+  /**
    * The Hands this site does not show, each by its path as its address writes it: `/12` on the
    * site's chain and the main contract, `/84532/12` on another chain, `/0x…/12` on another Core.
    * No screen draws their words. Their page (by number, by link, by short link or QR), /shake,
@@ -234,6 +240,18 @@ export interface FundName {
   address: Address;
   name: string;
   via?: string;
+}
+
+/** The other site: its network, its address, and what this one's old numbers named. */
+export interface ElsewhereConfig {
+  chainId: number;
+  /** Its origin, e.g. "https://ahand.example". */
+  site: string;
+  /**
+   * How many Hands a number alone after this site's address named on that network, before this
+   * site left it. Absent: this site was never there.
+   */
+  oldHands?: number;
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */

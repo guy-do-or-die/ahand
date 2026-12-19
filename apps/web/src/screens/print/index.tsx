@@ -1,7 +1,7 @@
 import { getHandFor, handLogsAt, readDescription, receiptOf, type OpenedAddress, type ReceiptRow } from "@ahand/sdk";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Address } from "viem";
-import { isListed, useDecimals } from "../hand/useHeld";
+import { isListed, otherNetwork, useDecimals } from "../hand/useHeld";
 
 import { CLIENTS, clientOf, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -43,7 +43,7 @@ type Prepared =
   | { status: "ready"; opened: OpenedAddress; printable: Printable; code: QrCode }
   | { status: "failed"; id: string }
   /** A Hand the site does not show (not-shown.ts): nothing is printed, and it is said in the Hand view's words. */
-  | { status: "notShown"; failure: Failure };
+  | { status: "refused"; failure: Failure };
 
 
 
@@ -68,13 +68,17 @@ function LinkPrint() {
     (async (): Promise<Prepared> => {
       // Refused by the number the link names, before it is opened: its words are not read.
       const head = peekHeld(held.fragment, LINK_OPTIONS);
-      if (head && notShown(head)) return { status: "notShown", failure: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) };
+      if (head && notShown(head)) return { status: "refused", failure: notShownFailure({ chainId: head.chainId, core: head.core, handId: head.handId }, SITE_NAME) };
       const opened = await openHeldLink(held, getHand, LINK_OPTIONS);
       const printable = await printableOf(opened, config.site, LINK_OPTIONS);
       return { status: "ready", opened, printable, code: qrOf(printable.address, 40) };
     })().then(
       (next) => live && setPrepared(next),
-      (error: unknown) => live && setPrepared({ status: "failed", id: error instanceof NotPrintable ? "print.notLive" : failureId(error) }),
+      (error: unknown) => {
+        if (!live) return;
+        const failure = otherNetwork(error, held);
+        setPrepared(failure ? { status: "refused", failure } : { status: "failed", id: error instanceof NotPrintable ? "print.notLive" : failureId(error) });
+      },
     );
     return () => {
       live = false;
@@ -90,7 +94,7 @@ function LinkPrint() {
         <p className="ah-label m-0">{t("print.checking")}</p>
       ) : prepared.status === "failed" ? (
         <ErrorBand what={t(prepared.id)} />
-      ) : prepared.status === "notShown" ? (
+      ) : prepared.status === "refused" ? (
         <Refused failure={prepared.failure} />
       ) : (
         <Sheets ready={prepared} />

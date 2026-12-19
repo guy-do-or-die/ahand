@@ -2,6 +2,7 @@ import type { ScreenProps } from "../../routes";
 import { clsx } from "../../lib/clsx";
 import { MyGiven, MyGivenPage } from "../give/Mine";
 import { ThanksOnWay } from "./Answer";
+import { Elsewhere } from "./Elsewhere";
 import HandPage from "./HandPage";
 import MyList from "./List";
 import { MyPlaces, type MyPlace } from "./Places";
@@ -42,6 +43,7 @@ export default function MyScreen({ params }: ScreenProps) {
               <ThanksOnWay />
             </>
           )}
+          <Elsewhere place={place} />
         </div>
       )}
     </section>

@@ -5,6 +5,7 @@ import { clientOf, useChainStatus } from "../../chain";
 import { config } from "../../config";
 import { originHere } from "../../here";
 import { OtherNetwork } from "../../shell/OtherNetwork";
+import { Refused } from "../hand/Refused";
 import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
@@ -120,7 +121,11 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
               </p>
             ) : null}
 
-            {result && !result.ok ? (
+            {result && !result.ok && result.failure.refused ? (
+              <div data-testid={TID.thank.error} data-value={result.failure.code ?? result.failure.messageId}>
+                <Refused failure={result.failure.refused} />
+              </div>
+            ) : result && !result.ok ? (
               <div className="flex flex-col gap-2" data-testid={TID.thank.error} data-value={result.failure.code ?? result.failure.messageId}>
               <ErrorBand
                 className="w-full"

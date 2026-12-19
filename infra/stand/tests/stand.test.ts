@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { parseConfig } from "../../../apps/web/src/config/load.ts";
 import { hashDir } from "../../../tools/manifest.ts";
 import { pathsOf, portsOf, REPO_ROOT } from "../ports.ts";
-import { AHEAD_SECONDS, anvilArgs, assertLocalChain, configOf, parseArgs, processIdentity, slotInUse, STAND_NOT_SHOWN, standOf, type StandRecord } from "../stand.ts";
+import { AHEAD_SECONDS, anvilArgs, assertLocalChain, configOf, parseArgs, processIdentity, slotInUse, STAND_ELSEWHERE, STAND_NOT_SHOWN, standOf, type StandRecord } from "../stand.ts";
 import { appCsp } from "../../../apps/web/csp.ts";
 import { contentSecurityPolicy, inlineScriptHashes, resolvePath, securityHeaders, startStatic } from "../static.ts";
 
@@ -116,6 +116,8 @@ describe("configuration and stand.json", () => {
     expect(parseConfig(kept).keep).toBe(true);
   });
   test("a stand's site does not show one Hand, a number no stand reaches", () => {
+    // The same server under its other name is the other site: another origin to a browser, no other host.
+    expect(parseConfig(config).elsewhere).toEqual({ chainId: STAND_ELSEWHERE, site: "http://localhost:18390" });
     expect(config.notShown).toEqual([STAND_NOT_SHOWN]);
     expect(parseConfig(config).notShown).toEqual(["/1000000"]);
   });

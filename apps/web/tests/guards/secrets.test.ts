@@ -135,7 +135,12 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     // pushState/replaceState belong to router.ts and link-intake.ts; window.open and assigning
     // location could carry a link elsewhere.
     expect(scan(/\b(pushState|replaceState)\s*\(/, (f) => f === "router.ts" || f === "link-intake.ts" || gallery(f))).toEqual([]);
-    expect(scan(/window\.open\s*\(|location\s*\.\s*assign\s*\(|location\s*=(?!=)/)).toEqual([]);
+    // One exception: a link to a Hand the other site reads goes on there by a press, in
+    // shell/OpenThere.tsx, which holds the address to the one site the configuration names.
+    expect(scan(/window\.open\s*\(|location\s*\.\s*assign\s*\(|location\s*=(?!=)/, (f) => f === "shell/OpenThere.tsx")).toEqual([]);
+    const there = code("shell/OpenThere.tsx");
+    expect(there.match(/location/g)).toHaveLength(1);
+    expect(there).toMatch(/if \(!address \|\| new URL\(address\)\.origin !== config\.elsewhere\?\.site\) return null;/);
   });
 
   test("only count.ts speaks to the count server, and it can say nothing but a checked event or a text shown first", () => {

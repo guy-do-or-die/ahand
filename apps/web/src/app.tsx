@@ -7,6 +7,7 @@ import { resolve } from "./routes";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { CoreGate } from "./shell/NoCore";
 import { NotFound } from "./shell/NotFound";
+import { OldNumber } from "./shell/OldNumber";
 import { Shell } from "./shell/Shell";
 
 /**
@@ -28,6 +29,7 @@ export function App() {
   return (
     <div ref={root} data-lang={lang} className="contents">
       <Shell path={place.path}>
+        {Screen ? <OldNumber place={place} params={params} /> : null}
         <ErrorBoundary key={`${place.path}${place.search}`}>
           {Screen ? (
             <CoreGate route={name} params={params}>

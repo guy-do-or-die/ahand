@@ -207,6 +207,13 @@ export const STAND_FUND_VIA = { address: "0xa0Ee7A142d267C1f36714E4a8F75612F20a7
  */
 export const STAND_NOT_SHOWN = "/1000000";
 
+/**
+ * The chain whose Hands a stand's site leads on to the other site for (the configuration's
+ * `elsewhere`): the same server under its other name, which to a browser is another site. An address
+ * that names this chain before a Hand of the stand's is refused at one name and opens at the other.
+ */
+export const STAND_ELSEWHERE = 8453;
+
 /** The app's configuration for a slot, from its deployment file. */
 export function configOf(
   deployment: DeploymentIn,
@@ -241,6 +248,7 @@ export function configOf(
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address }, funds: [{ ...STAND_FUND }, { ...STAND_FUND_VIA }] } : {}),
     ...(options.keep ? { keep: true } : {}),
     ...(options.count ? { count: true } : {}),
+    elsewhere: { chainId: STAND_ELSEWHERE, site: site.replace(HOST, "localhost") },
     notShown: [STAND_NOT_SHOWN],
   };
 }

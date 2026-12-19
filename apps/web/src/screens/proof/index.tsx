@@ -5,7 +5,9 @@ import { formatEther, getAddress, isAddressEqual, type Address } from "viem";
 import { clientOf } from "../../chain";
 import { config } from "../../config";
 import { t } from "../../i18n";
-import { navigate } from "../../router";
+import { placeThere } from "../../elsewhere";
+import { navigate, usePlace } from "../../router";
+import { OpenThere } from "../../shell/OpenThere";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
 import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick, Row, Rows } from "../../ui";
@@ -374,6 +376,7 @@ export default function ProofScreen({ params }: ScreenProps) {
 function ProofScreenBody({ params }: ScreenProps) {
   const lang = useLang();
   const chainId = Number(params.chain);
+  const { path } = usePlace();
   const handId = BigInt(params.hand ?? "0");
   const core = coreOf(params);
   const [load, setLoad] = useState<Load>({ phase: "reading" });
@@ -460,6 +463,7 @@ function ProofScreenBody({ params }: ScreenProps) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const there = placeThere(config.elsewhere, chainId, path);
   const handAt = handPath({ chainId: chainOf(params.chain), core: params.core, handId: params.hand ?? "0" });
 
   return (
@@ -484,6 +488,8 @@ function ProofScreenBody({ params }: ScreenProps) {
               <QuietButton compact onClick={() => void run()}>
                 {t("proof.retry")}
               </QuietButton>
+            ) : load.what === "chain" && there ? (
+              <OpenThere address={there} />
             ) : undefined
           }
         />

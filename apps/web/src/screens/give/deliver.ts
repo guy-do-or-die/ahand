@@ -171,7 +171,7 @@ export function useEntry(key: string | undefined): OutboxEntry | undefined {
 /**
  * This device's own answers: every "give" envelope the outbox wrote down, newest first,
  * with its chat key, so its thread can be read again after a reload or in a new tab. Only those
- * to a Hand this site reads: an answer kept from another network stays in the outbox, unlisted.
+ * to a Hand this site reads: an answer kept from another network stays in the outbox (my/Elsewhere.tsx).
  * Opening the outbox also starts its retries while the page is open.
  */
 export function useMyAnswers(): { loaded: boolean; entries: OutboxEntry[] } {

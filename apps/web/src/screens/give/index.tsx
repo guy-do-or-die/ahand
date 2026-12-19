@@ -137,7 +137,7 @@ export default function GiveScreen() {
       </Frame>
     );
   }
-  if (opening.status === "notShown") {
+  if (opening.status === "refused") {
     return (
       <Frame>
         <Refused failure={opening.failure} />

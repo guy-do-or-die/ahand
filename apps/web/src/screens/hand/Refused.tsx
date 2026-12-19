@@ -4,6 +4,7 @@ import { handPath } from "../../chain/paths";
 import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
+import { OpenThere } from "../../shell/OpenThere";
 import { forHand, handKey } from "../../store/db";
 import { TID } from "../../testids";
 import { ActButton, ErrorBand, QuietButton, SwipeButton, useLens } from "../../ui";
@@ -19,8 +20,9 @@ function codeText(failure: Failure): string {
  * trying again could change the answer (the network's failures), "Try again" opens it once more;
  * the link is still in this tab's memory. The error's own class name is lens-only.
  *
- * One component for every screen that opens a Hand: the Hand view, and /shake, /give and /print
- * for a Hand the site does not show, which say it in the same words. For such a Hand the lens adds
+ * One component for every screen that opens a Hand: the Hand view, and /shake, /give, /print and
+ * /thank for a Hand on another network or one the site does not show, which say it in the same
+ * words. A Hand the other site reads (src/elsewhere.ts) is opened there by one press. For such a Hand the lens adds
  * its number and that it stays on the network, and the refusal still leads to its money: an answer
  * (a give link) goes on to /thank with "Open the answer", as on the Hand view, and its page under
  * /my/raised, where the reward is sent back and the raiser keeps it, is offered to anyone, as
@@ -42,6 +44,7 @@ export function Refused({ failure, onRetry }: { failure: Failure; onRetry?: () =
           {t("hand.retry")}
         </ActButton>
       ) : null}
+      <OpenThere address={failure.there} />
       {hand && failure.answer ? (
         <SwipeButton gesture="thank" variant="amber" data-testid={TID.hand.toThank} onClick={() => navigate("/thank")} className="w-full">
           {t("hand.give.toThank")}

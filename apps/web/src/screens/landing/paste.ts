@@ -158,7 +158,13 @@ export function cutKeys(text: string): string {
     .join("");
 }
 
-export function readPaste(text: string, here: string): Paste {
+/**
+ * `pathHere` gives the path here of a path written at another origin (src/elsewhere.ts
+ * `pathFromThere`): the other site names its Hand by a number alone, so its chain is put in, and it
+ * is never read as this site's Hand of the same number. This file imports nothing: Handy's server
+ * is built with a copy of it.
+ */
+export function readPaste(text: string, here: string, pathHere: (origin: string, path: string) => string = (_origin, path) => path): Paste {
   let value = text.trim();
   if (value === "") return { kind: "empty" };
   // A whole message was pasted, a friend's words with the address in them: the address is taken
@@ -196,7 +202,7 @@ export function readPaste(text: string, here: string): Paste {
   if (!path) return { kind: "bad" };
   // Only `d` is the Hand's; any other parameter is someone else's and stays behind. `d` is kept as written.
   const data = url.search.slice(1).split("&").filter((part) => part.startsWith("d="));
-  const to = path + (data.length ? `?${data.join("&")}` : "");
+  const to = pathHere(url.origin, path) + (data.length ? `?${data.join("&")}` : "");
   const host = url.host;
   const foreign = url.origin !== site.origin;
 

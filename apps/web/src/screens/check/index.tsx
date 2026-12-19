@@ -5,6 +5,9 @@ import type { PublicClient } from "viem";
 
 import { CLIENTS, clientOf, isNetworkError } from "../../chain";
 import { config } from "../../config";
+import { OpenThere } from "../../shell/OpenThere";
+import type { Failure } from "../hand/held";
+import { otherNetwork } from "../hand/useHeld";
 import { notShown } from "../../not-shown";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
@@ -54,7 +57,7 @@ type Measured = { ruler?: Ruler; head?: LinkHead; outside: number };
 type Here =
   | { state: "reading" }
   | { state: "done"; steps: StepResult[]; answer: HereAnswer; opened: OpenedLink }
-  | { state: "failed"; messageId: string }
+  | { state: "failed"; messageId: string; other?: Failure }
   /** The Hand's terms could not be read: only what the bytes say is shown. */
   | { state: "offline"; reading?: OfflineReading };
 
@@ -433,7 +436,8 @@ function CheckScreenBody() {
       if (!current()) return;
       const messageId = messageOf(error);
       if (messageId === OFFLINE) return offline();
-      setHere({ state: "failed", messageId });
+      const other = otherNetwork(error, { before, fragment });
+      setHere({ state: "failed", messageId, ...(other ? { other } : {}) });
       setCore({ state: "skipped" });
       return;
     }
@@ -584,7 +588,14 @@ function CheckScreenBody() {
             {here.state === "offline" && here.reading ? <OfflineView reading={here.reading} lang={lang} /> : null}
             {here.state === "offline" && !here.reading ? <p className="check-unchecked m-0">{t("check.offline.unchecked")}</p> : null}
             {here.state === "reading" ? <p className="ah-meta m-0">{t("check.core.asking")}</p> : null}
-            {here.state === "failed" ? <ErrorBand what={`${t("check.error.title")} ${t(here.messageId)}`} kept={keptAfter(t(here.messageId))} code={here.messageId} /> : null}
+            {here.state === "failed" ? (
+              <ErrorBand
+                what={`${t("check.error.title")} ${here.other ? t(here.other.id, here.other.values) : t(here.messageId)}`}
+                kept={here.other ? undefined : keptAfter(t(here.messageId))}
+                code={here.messageId}
+                action={here.other?.there ? <OpenThere address={here.other.there} /> : undefined}
+              />
+            ) : null}
             {doneHere ? (
               <>
                 <p className="ah-label ah-label--dim m-0">{t("check.here.chainOnly")}</p>
