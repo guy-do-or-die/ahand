@@ -67,7 +67,7 @@ check("mintGive on Base, $", round(usd(95_347, BASE_GWEI), 4), 0.0009)
 for gas in [125_039, 133_225]:
     check(f"mintThankByAuthor {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), 0.0012)
 # 👎 (WordGasTest.json): on the giver and on the raiser, paid to a donee, then out of counted.
-for gas, base in [(176_866, 0.0017), (204_431, 0.0019), (141_618, 0.0013), (169_182, 0.0016)]:
+for gas, base in [(176_888, 0.0017), (204_713, 0.0019), (141_640, 0.0013), (169_464, 0.0016)]:
     check(f"👎 {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
 # Whole 👎 on a giver: 1 % of a reward of $100 is one whole dollar paid for 👎.
 check("reward for one whole 👎 on a giver, $", 1 / 0.01, 100)
@@ -224,10 +224,10 @@ COSTS = [
     ("tip, прямой путь (снимок газа Tip)", 107_750),
     ("tip, один Shake", 153_954),
     ("tip, три Shake'а", 245_668),
-    ("👎 giver'у, оплата donee", 176_866),
-    ("👎 giver'у, из засчитанного", 141_618),
-    ("👎 raiser'у с распиской, оплата donee", 204_431),
-    ("👎 raiser'у с распиской, из засчитанного", 169_182),
+    ("👎 giver'у, оплата donee", 176_888),
+    ("👎 giver'у, из засчитанного", 141_640),
+    ("👎 raiser'у с распиской, оплата donee", 204_713),
+    ("👎 raiser'у с распиской, из засчитанного", 169_464),
     ("газ в USDC через paymaster Circle: прибавка к каждому действию (замер на Base Sepolia, 29.11)", 180_400),
     ("то же, первое действие адреса: его делегирование EIP-7702, ещё сверху", 62_000),
     ("слово 👍 другому, модель варианта Б, первое", 76_947),

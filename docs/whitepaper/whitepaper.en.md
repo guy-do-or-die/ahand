@@ -2,7 +2,7 @@
 title: "aHand: help that travels hand to hand"
 subtitle: "Studies, decisions and game theory behind a protocol of thanks along a chain of people"
 version: "0.1"
-date: "2026-12-15"
+date: "2026-12-20"
 status: "Draft"
 authors: "The aHand project"
 license: "CC BY 4.0"
@@ -322,7 +322,7 @@ The right side is all dollars that reached donees. However many addresses there 
 **A paid 👎.** A 👎 is put on one side of a Hand that has ended, by its thank or by its expiry, within 30 days of that end, and the one who puts it pays for it [Signals' code]. Two can put one, each once:
 
 - the one who asked, on the giver it thanked, at 1% of the Hand's whole reward, however the route shared it; on a Hand with data only once the 🙏 has recorded who asked, as for a donation on that side;
-- a helper the raiser replied to and did not thank, on the raiser, only with a signed reply: a signature, by the Hand's own reply key that the Hand's data names, that the raiser replied to that very helper while the reward stood at a stated amount. Where an app's configuration names Signals, aHand's app signs one with each reply of the raiser in the chat on a Hand in the measure, and the helper keeps it; on Base Sepolia today it signs none (section 3). The price is 1% of the amount the signed reply names, and all helpers' 👎 on one Hand together take at most 1% of its reward, so a puppet with a tiny signed reply cannot take a real helper's place.
+- a helper the raiser replied to and did not thank, on the raiser, only with a signed reply: a signature, by the Hand's own reply key that the Hand's data names, that the raiser replied to that very helper while the reward stood at a stated amount. Where an app's configuration names Signals, aHand's app signs one with each reply of the raiser in the chat on a Hand in the measure, and the helper keeps it; on Base Sepolia today it signs none (section 3). The price is 1% of the amount the signed reply names or, as the helper chooses, of the Hand's whole reward, so a raiser who replies at \$1 and then adds to the reward does not leave the helper with a 👎 of a cent. All helpers' 👎 on one Hand together take at most 1% of its reward, and whoever comes first takes that room: a puppet the raiser replied to can fill it and leave a real helper none, but only by paying all of it, and the raiser then carries the whole 👎 all the same. The app offers the signed reply's price alone so far.
 
 The one who puts it pays one unit of the measure for one: to a listed donee, or out of its own counted sum, which lowers its 👍. Nothing reaches the account the 👎 is on, and nothing is counted for anybody. What a 👎 took is its weight: an account's 👎 are the whole part of the square root of the whole dollars paid for 👎 on it, as its 👍 are of the dollars it counted. Only a Hand in the measure takes a 👎, so once the measure changes, no more 👎 can be put for Hands in the old one. The code does not judge who is right: it makes a false word paid and visible. Cost: 177 thousand gas for a 👎 on a giver and 204 thousand on a raiser when paid to a donee, 142 and 169 thousand out of counted, \$0.0017, \$0.0019, \$0.0013 and \$0.0016 on Base [measured].
 
@@ -541,7 +541,7 @@ Statuses: **adopted** means decided and recorded. **proposed** means a conclusio
 | The owner keeps the list of donees, later a vote, and lists only plain accounts of known recipients. A donee is never the raiser nor an account the donation is counted to: the giver, and for the asking side's donation the one who asked | The list is all of 👍's resistance. The raiser who paid, or an account the donation is counted to, would get the money back | 3.3, 4.6 | adopted |
 | The donation's measure can change (USDC today), and a change is announced by an event. A swap donation names the measure it expects | Not to tie oneself for good to one stablecoin issue. A donation sent before a change is refused, so its least amount out is never read in a token its donor did not mean | 3.3 | adopted |
 | Signals cannot be transferred | No market for "levelled-up" addresses | 4.6 | adopted |
-| 👎 only when paid for, on a Hand that ended, within 30 days: the one who asked on the giver it thanked, at 1% of the Hand's whole reward, however the route shared it; a helper the raiser replied to, with a signed reply, on the raiser, at 1% of the reward the signed reply names, all helpers together at most 1% of the reward. Paid to a listed donee or out of one's own counted sum | The helper gets a lever against a dishonest raiser, as the raiser has one against a giver. A false word costs money that reaches nobody it is about. A shared ceiling, not a first come first served place, so a puppet with a tiny signed reply cannot shut a real helper out | 3.3, 4.6, 4.7 | adopted |
+| 👎 only when paid for, on a Hand that ended, within 30 days: the one who asked on the giver it thanked, at 1% of the Hand's whole reward, however the route shared it; a helper the raiser replied to, with a signed reply, on the raiser, at 1% of the reward the signed reply names or of the whole one, as the helper chooses, all helpers together at most 1% of the reward. Paid to a listed donee or out of one's own counted sum | The helper gets a lever against a dishonest raiser, as the raiser has one against a giver. A false word costs money that reaches nobody it is about. The ceiling is shared and goes to who comes first: a puppet can shut a real helper out only by paying the whole 1%, which the raiser then carries | 3.3, 4.6, 4.7 | adopted |
 | A signed reply is a signature by the Hand's own reply key, whose address the Hand's data names under `reply.a1`, of the Hand, the helper, the reward and the data hash, under Signals' domain | A key of its own for each Hand signs nothing else. A Hand without that key gives no signed reply, and the helper sees so before telling what it knows | 3.3 | adopted |
 | Identity checks are a badge in the app, not in the contract | No check reaches people on every continent today (section 4.6). A mandatory check would cut off most of the world | 4.6, 6 | adopted |
 
@@ -730,10 +730,10 @@ Gas comes from the gas snapshots of Core, Signals and Tip of 3 December 2026 (`c
 | tip, direct route (Tip's gas snapshot) | 107,750 | \$0.0010 | \$0.0337 | \$5.05 |
 | tip, one Shake | 153,954 | \$0.0014 | \$0.0481 | \$7.22 |
 | tip, three Shakes | 245,668 | \$0.0023 | \$0.0768 | \$11.52 |
-| 👎 on the giver, paid to a donee | 176,866 | \$0.0017 | \$0.0553 | \$8.29 |
-| 👎 on the giver, out of counted | 141,618 | \$0.0013 | \$0.0443 | \$6.64 |
-| 👎 on the raiser with a signed reply, paid to a donee | 204,431 | \$0.0019 | \$0.0639 | \$9.59 |
-| 👎 on the raiser with a signed reply, out of counted | 169,182 | \$0.0016 | \$0.0529 | \$7.93 |
+| 👎 on the giver, paid to a donee | 176,888 | \$0.0017 | \$0.0553 | \$8.29 |
+| 👎 on the giver, out of counted | 141,640 | \$0.0013 | \$0.0443 | \$6.64 |
+| 👎 on the raiser with a signed reply, paid to a donee | 204,713 | \$0.0019 | \$0.0640 | \$9.60 |
+| 👎 on the raiser with a signed reply, out of counted | 169,464 | \$0.0016 | \$0.0530 | \$7.95 |
 | gas paid in USDC through Circle's paymaster: added to each action (measured on Base Sepolia, 29.11) | 180,400 | \$0.0017 | \$0.0564 | \$8.46 |
 | the same, an address's first action: its EIP-7702 delegation, added on top | 62,000 | \$0.0006 | \$0.0194 | \$2.91 |
 | a 👍 to another, option B model, first | 76,947 | \$0.0007 | \$0.0241 | \$3.61 |
@@ -747,6 +747,7 @@ The circle of a thank to one's own wallet is priced on the Core that keeps who g
 | 0.1 | 29.11.2026 | First draft: research, models, decisions up to 29 November, the experiment plan |
 | 0.1 | 3.12.2026 | The draft follows the code on Base Sepolia: the Core that keeps who gave, Signals with its paid 👎 and the raiser's signed replies, Tip (3.4), gas paid in USDC, money at the prices of 3 December |
 | 0.1 | 15.12.2026 | A donation is exactly 1% of the reward; on a Hand with data the asking side donates and puts a 👎 only once the 🙏 has recorded who asked; Signals refuses Core as a donee; the Core, Tip and Signals now on Base Sepolia and their addresses |
+| 0.1 | 20.12.2026 | A helper with a signed reply chooses whether its 👎 is 1% of the reward the reply names or of the Hand's whole reward |
 
 ## Legal notice
 
@@ -756,4 +757,4 @@ This paper, its text and its figures, is licensed under the Creative Commons Att
 
 ## How to cite
 
-The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1, draft of 15 December 2026. ahand.in/paper
+The aHand project (2026). *aHand: help that travels hand to hand.* Whitepaper, version 0.1, draft of 20 December 2026. ahand.in/paper

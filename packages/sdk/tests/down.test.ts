@@ -217,6 +217,9 @@ describe("the signed reply and the calls", () => {
     });
     const byWhole = downRaiserCall(SIGNALS, 7n, reply, { payment: { byCounted: true }, textHash, byWhole: true });
     expect(decodeFunctionData({ abi: SIGNALS_ABI, data: byWhole.data }).args).toEqual([7n, reply, true, true, 0n, textHash]);
+    // The two choices stand side by side in the call: one alone shows that neither takes the other's place.
+    const wholeInMoney = downRaiserCall(SIGNALS, 7n, reply, { payment: { byCounted: false, doneeId: 2n }, textHash, byWhole: true });
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: wholeInMoney.data }).args).toEqual([7n, reply, true, false, 2n, textHash]);
 
     const give: Give = { signer: getAddress("0x00000000000000000000000000000000000000a1"), payee: getAddress("0x00000000000000000000000000000000000000a2"), claimBps: 9_000, routeHash: zeroHash, dataHash: zeroHash };
     const giver = downGiverCall(SIGNALS, 7n, give, { payment: { byCounted: true }, textHash });
