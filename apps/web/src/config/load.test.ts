@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 import { isAddress } from "viem";
@@ -152,12 +152,18 @@ describe("Base mainnet's configuration", () => {
   });
 
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
-    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown"); // each network's own list of Hands
+    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown" && key !== "signals"); // each network's own list of Hands, and its Signals, held below
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
     expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "site", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
     expect(base.cores!.canonical).toEqual(sepolia.cores!.canonical);
     expect({ ...base.deployment, deployBlock: 0 }).toEqual({ ...sepolia.deployment, deployBlock: 0 });
+  });
+
+  test("it names the Signals recorded for Base once there is a record, and none before", () => {
+    const file = new URL("../../../../contracts/deployments/8453-signals.json", import.meta.url);
+    const record = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { signals: string; measure: string }) : undefined;
+    expect((base.signals ?? null) as unknown).toEqual(record ? { address: record.signals, measure: record.measure } : null);
   });
 });
 
