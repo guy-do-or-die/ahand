@@ -9,6 +9,7 @@ import {BasicToken} from "./mocks/BasicToken.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {HookToken} from "./mocks/HookToken.sol";
 import {MockDollar18, WholeUnitToken} from "./mocks/MockDollar18.sol";
+import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {LateReceiverFeeToken, LateSenderFeeToken} from "./mocks/FeeTokens.sol";
 import {shakeStructHash, giveStructHash, digestOf} from "./Helpers.sol";
 
@@ -1953,5 +1954,67 @@ contract WordTest is Test {
 
         assertEq(signals.balanceOf(carol, 6), 1);
         assertEq(usd.balanceOf(erin), erinBefore + REWARD / 100);
+    }
+
+    /// A reply key is read as a key and nothing else: a Hand whose data names an account with code
+    /// under `reply.a1` takes no reply, though the account would confirm the signature of its
+    /// owner's key (ERC-1271). No code is called.
+    function test_downRaiser_aReplyKeyWithCodeIsNotAsked() public {
+        KeyAccount account = new KeyAccount(vm.addr(REPLY_PK));
+        bytes32[] memory names = new bytes32[](2);
+        bytes32[] memory values = new bytes32[](2);
+        (names[0], values[0]) = ("reply.a1", _word(address(account)));
+        (names[1], values[1]) = ("title", keccak256("a title"));
+        uint256 id = _raiseWith(names, values);
+        _thank(id);
+        AHandSignals.Reply memory reply = _reply(id, bob);
+        bytes32 digest = _replyDigest(replyDomain, id, bob, REWARD, _dataHash(id));
+        assertEq(account.isValidSignature(digest, reply.sig), account.isValidSignature.selector);
+
+        assertEq(_refusal(id, bob, reply), AHandSignals.NotReplied.selector);
+        vm.prank(bob);
+        vm.expectRevert(AHandSignals.NotReplied.selector);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
+    }
+
+    /// The twin of a reply's signature with the high `s`, which `ecrecover` alone would take for
+    /// the same key, is refused; the reply as the key signed it goes through.
+    function test_downRaiser_theHighSTwinOfAReplyIsRefused() public {
+        uint256 id = _raise();
+        _thank(id);
+        bytes32 digest = _replyDigest(replyDomain, id, bob, REWARD, _dataHash(id));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(REPLY_PK, digest);
+        bytes32 high = bytes32(0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - uint256(s));
+        uint8 other = v == 27 ? 28 : 27;
+        assertEq(ecrecover(digest, other, r, high), vm.addr(REPLY_PK));
+
+        vm.startPrank(bob);
+        vm.expectRevert(AHandSignals.NotReplied.selector);
+        signals.downRaiser(id, _replyWith(id, REWARD, abi.encodePacked(r, high, other)), false, false, 1, TEXT);
+        signals.downRaiser(id, _replyWith(id, REWARD, abi.encodePacked(r, s, v)), false, false, 1, TEXT);
+        vm.stopPrank();
+        assertEq(signals.balanceOf(alice, 6), 1);
+    }
+
+    /// A Hand whose raiser moved its expiry later, and that nobody thanked, ends at the new
+    /// expiry: no Down at the old one, then thirty days from the new one, both seconds included.
+    function test_downRaiser_anExtendedHandEndsAtItsNewExpiry() public {
+        uint256 id = _raise();
+        uint40 later = expiry + 10 days;
+        vm.prank(alice);
+        core.extend(id, later);
+        AHandSignals.Reply memory reply = _reply(id, bob);
+
+        vm.startPrank(bob);
+        vm.warp(expiry);
+        vm.expectRevert(AHandSignals.NotEnded.selector);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
+        vm.warp(uint256(later) + 30 days + 1);
+        vm.expectRevert(AHandSignals.DownTooLate.selector);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
+        vm.warp(uint256(later) + 30 days);
+        signals.downRaiser(id, reply, false, false, 1, TEXT);
+        vm.stopPrank();
+        assertEq(signals.balanceOf(alice, 6), 1);
     }
 }
