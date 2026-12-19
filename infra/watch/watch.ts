@@ -8,6 +8,8 @@
  *   bun infra/watch/watch.ts day [date]      yesterday (UTC), or a date, in numbers
  *   bun infra/watch/watch.ts robot           a whole round on the test network, with WATCH_ROBOT_KEY
  *
+ * `--site test` looks at the test site and its network instead of the site itself.
+ *
  * `--memory FILE` (with look, day and robot) keeps what a look learnt for the next one. A trouble
  * then fails the run (exit 1) when it rings, not at every look. `day --look FILE` carries the books
  * on from a look's memory. With GITHUB_TOKEN and GITHUB_REPOSITORY each trouble is also an issue,
@@ -21,7 +23,7 @@ import { aHandCoreAbi } from "@ahand/abi";
 import { logWindowOf } from "@ahand/sdk";
 import { privateKeyToAddress } from "viem/accounts";
 
-import { REPO_ROOT } from "../../apps/web/deploy.ts";
+import { REPO_ROOT, SITES, type SiteName } from "../../apps/web/deploy.ts";
 import { dateOf, dayText, readDay } from "./day.ts";
 import { need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
@@ -31,7 +33,7 @@ import { flowsWith, freshness, isOf, judge, readTogether, type Books } from "./m
 import { hostOf, sharedAnswer } from "./nodes.ts";
 import { noRound, robotFound, robotKey } from "./robot.ts";
 import { lookAtGas, lookAtPrivy, lookAtRelays, lookAtRpcs, lookAtSite, type Expected } from "./services.ts";
-import { settingsOf, type Settings } from "./settings.ts";
+import { siteSettings, type Settings } from "./settings.ts";
 
 const COMMANDS = ["look", "money", "services", "day", "robot"] as const;
 type Command = (typeof COMMANDS)[number];
@@ -83,11 +85,11 @@ export function beginFrom(file: string): { memory: Memory; found: Found } {
   return { memory: memory ?? emptyMemory(), found: { check: "memory", what: "what the look before left is there to carry on from", holds: memory !== undefined } };
 }
 
-/** The head of main as the repository has it now, and vercel.json at a commit this clone holds. */
-function expectedOfMain(): Expected {
+/** The head of main as the repository has it now, and the site's vercel.json at a commit this clone holds. */
+function expectedOf(name: SiteName): Expected {
   const head = git("ls-remote", "origin", "refs/heads/main")?.slice(0, 40) ?? git("rev-parse", "origin/main")?.trim();
   need(head, "git does not say where main is");
-  return { commit: head, vercelJson: (commit) => (/^[0-9a-f]{40}$/.test(commit) ? git("show", `${commit}:apps/web/vercel.json`) : undefined) };
+  return { commit: head, vercelJson: (commit) => (/^[0-9a-f]{40}$/.test(commit) ? git("show", `${commit}:${SITES[name].root}/vercel.json`) : undefined) };
 }
 
 /** Yesterday, or `date`, as two nodes say it, with the books carried on from those of the last look. */
@@ -163,21 +165,21 @@ export async function tell(found: readonly Found[], memory: Memory, issues: Issu
 
 async function main(argv: string[]): Promise<number> {
   const words = [...argv];
-  /** The file after a flag, taken out of `words`; "" when none follows. */
+  /** The word after a flag, taken out of `words`; "" when none follows. */
   const fileAfter = (flag: string) => {
     const at = words.indexOf(flag);
     return at < 0 ? undefined : (words.splice(at, 2)[1] ?? "");
   };
-  const [file, lookFile] = [fileAfter("--memory"), fileAfter("--look")];
+  const [file, lookFile, site = "main"] = [fileAfter("--memory"), fileAfter("--look"), fileAfter("--site") as SiteName | undefined];
   const command = (words[0] ?? "look") as Command;
-  const wrong = file === "" || lookFile === "" || (file && (command === "money" || command === "services")) || (lookFile && command !== "day");
+  const wrong = !(site in SITES) || file === "" || lookFile === "" || (file && (command === "money" || command === "services")) || (lookFile && command !== "day");
   if (!COMMANDS.includes(command) || words.length > (command === "day" ? 2 : 1) || wrong || (words[1] && !/^\d{4}-\d{2}-\d{2}$/.test(words[1]))) {
-    console.error("usage: bun infra/watch/watch.ts [money | services] | [look | day [YYYY-MM-DD] [--look FILE] | robot] [--memory FILE]");
+    console.error("usage: bun infra/watch/watch.ts [money | services] | [look | day [YYYY-MM-DD] [--look FILE] | robot] [--memory FILE] [--site test]");
     return 2;
   }
   const { env } = process;
   const isPublic = env.GITHUB_ACTIONS === "true";
-  const settings = settingsOf();
+  const settings = siteSettings(site);
   const { config } = settings;
   const begun = file ? beginFrom(file) : undefined;
   const memory = begun?.memory ?? emptyMemory();
@@ -195,7 +197,7 @@ async function main(argv: string[]): Promise<number> {
   };
   if (command === "look" || command === "money") await part("money", () => lookAtMoney(settings, memory));
   if (command === "look" || command === "services") {
-    await part("services", async () => lookAtServices(settings, memory, expectedOfMain()));
+    await part("services", async () => lookAtServices(settings, memory, expectedOf(site)));
   }
   if (command === "day") {
     await part("day", () =>

@@ -2,7 +2,7 @@
 
 `infra/watch` looks at the money in Core and at the services the public site stands on, and says when something does not hold. It reads what anyone can read. It takes nothing from the people who use aHand: the app sends it nothing, and it keeps no server, no database and no account.
 
-It follows the public site: the network, contracts, tokens, RPCs and relays are those of `publicConfig` in `apps/web/deploy.ts`, the expected code and owner are those of `contracts/deployments`. When the site moves to another network, so does the watcher. Its own numbers are in `infra/watch/marks.ts`.
+It follows the public site: the network, contracts, tokens, RPCs and relays are those of `siteConfig` in `apps/web/deploy.ts`, the expected code and owner are those of `contracts/deployments`. When the site moves to another network, so does the watcher. Its own numbers are in `infra/watch/marks.ts`.
 
 ```sh
 bun run watch                    # every check once, with what each saw; fails when one does not hold
@@ -10,6 +10,7 @@ bun run watch money              # the money alone, no request to the site
 bun run watch services           # the services alone
 bun run watch day 2026-12-13     # a day of the chain in numbers; yesterday when no date is given
 bun run watch robot              # a whole round on the test network, with WATCH_ROBOT_KEY
+bun run watch --site test        # any of these for the test site and its network
 ```
 
 ## The money
@@ -40,7 +41,7 @@ Core has no pause and no owner, so an alarm cannot stop money. It tells you to l
 | Check | What should hold |
 |---|---|
 | `site-commit` | The site serves the commit at the head of `main` (`build.json`) |
-| `site-files` | The first page, `exit.html` and `ahand.html` match the hashes in `build.json`, and the script of `exit.html` is the one `apps/web/vercel.json` records |
+| `site-files` | The first page, `exit.html` and `ahand.html` match the hashes in `build.json`, and the script of `exit.html` is the one the site's `vercel.json` records |
 | `site-card` | A Hand's address names a card of its own, and the card is drawn |
 | `site-notify` | The notify server has its key |
 | `rpc:<host>` | Each RPC of the app: the right chain, a head under a minute old, and over the app's window of logs every raise Core's state names (none to hold it to when no Hand was raised for two weeks) |
@@ -74,4 +75,4 @@ Once a day the workflow counts the day before, 00:00 to 24:00 UTC: Hands raised,
 
 After the numbers, a round on the test network: a Hand is raised, its link opened, an answer signed by a new key, sent over the app's relays, read from the Hand's inbox and thanked. The answer pays the robot's own account, so a round costs its gas. It goes through the SDK and the relays, not through the app's screens.
 
-It needs the repository secret `WATCH_ROBOT_KEY`: the key of an account made for this alone, with a little test ETH and test USDC. Without it the round is skipped and the log says so. Where money is real it is never played, with or without the key.
+It needs the repository secret `WATCH_ROBOT_KEY`: the key of an account made for this alone, with a little test ETH and test USDC. Without it the round is skipped and the log says so. Where money is real it is never played, with or without the key, so the workflow plays it for the test site (`--site test`).

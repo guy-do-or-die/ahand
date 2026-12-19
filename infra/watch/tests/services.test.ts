@@ -340,7 +340,8 @@ describe("Privy", () => {
     ["refuses", { status: 403 }],
     ["does not let the site read it", { origin: "https://elsewhere.example" }],
     ["answers with another app", { body: { id: "another" } }],
-    ["no longer lists the site", { body: { allowed_domains: origins!.filter((origin) => origin !== config.site) } }],
+    // The test site is let in by its own address or by the wildcard over the site's: with neither, only this machine's ports are left.
+    ["no longer lists the site", { body: { allowed_domains: origins!.filter((origin) => !origin.startsWith("https://")) } }],
   ];
   for (const [name, change] of broken) {
     test(name, async () => {

@@ -115,7 +115,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           WATCH_ROBOT_KEY: ${{ secrets.WATCH_ROBOT_KEY }}
-        run: bun run watch robot --memory "$GITHUB_WORKSPACE/.watch/robot.json"
+        run: bun run watch robot --site test --memory "$GITHUB_WORKSPACE/.watch/robot.json"
 
       - uses: actions/cache/save@v4
         if: always()

@@ -1,14 +1,15 @@
 /**
- * What the watcher looks at: the public site's own configuration (apps/web/deploy.ts
- * `PUBLIC_NETWORK` and `publicConfig`), the deployment records of its chain, and the marks.
+ * What the watcher looks at: a public site's own configuration (apps/web/deploy.ts `SITES` and
+ * `siteConfig`), the deployment records of its chain, and the marks.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { parseDeployment } from "@ahand/abi";
 import { setLogWindow } from "@ahand/sdk";
 import { createPublicClient, http, isAddressEqual, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 
-import { PUBLIC_DEPLOYMENT, publicConfig } from "../../apps/web/deploy.ts";
+import { PUBLIC_NETWORKS, REPO_ROOT, SITES, siteConfig, type SiteName } from "../../apps/web/deploy.ts";
 import { knownChain } from "../../apps/web/src/config/chains.ts";
 import { parseConfig } from "../../apps/web/src/config/load.ts";
 import type { AppConfig, TokenConfig } from "../../apps/web/src/config/schema.ts";
@@ -61,8 +62,13 @@ export function nodesOf({ chain }: AppConfig, marks: Marks): Settings["nodes"] {
   return urls.map((url) => ({ url, client: clientOf(url, chain.id, marks.nodes[url] ?? chain.logWindow) }));
 }
 
-/** The public site's settings, or those of another configuration and records (tests). */
-export function settingsOf(raw: unknown = publicConfig(), records: { core: unknown; signals?: unknown } = recordsOf(), marks?: Marks): Settings {
+/** The settings of a public site: the site itself, or the test site. */
+export function siteSettings(name: SiteName = "main"): Settings {
+  return settingsOf(siteConfig(name), recordsOf(name));
+}
+
+/** The settings of a configuration and its records. */
+export function settingsOf(raw: unknown, records: { core: unknown; signals?: unknown }, marks?: Marks): Settings {
   const config = parseConfig(raw);
   const { id } = config.chain;
   const own = marks ?? MARKS[id];
@@ -93,7 +99,8 @@ export function settingsOf(raw: unknown = publicConfig(), records: { core: unkno
   };
 }
 
-function recordsOf() {
-  const signals = PUBLIC_DEPLOYMENT.replace(/\.json$/, "-signals.json");
-  return { core: json(PUBLIC_DEPLOYMENT), ...(existsSync(signals) ? { signals: json(signals) } : {}) };
+function recordsOf(name: SiteName) {
+  const core = join(REPO_ROOT, "contracts/deployments", PUBLIC_NETWORKS[SITES[name].network].deployment);
+  const signals = core.replace(/\.json$/, "-signals.json");
+  return { core: json(core), ...(existsSync(signals) ? { signals: json(signals) } : {}) };
 }
