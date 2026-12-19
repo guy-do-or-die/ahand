@@ -28,7 +28,7 @@ export { Identity, type IdentityProps } from "./Identity";
 export { PayeePicker, payeeSummary, type PayeePickerProps } from "./PayeePicker";
 export { Logo } from "./Logo";
 export { Mark, type MarkKind, type MarkProps } from "./Mark";
-export { Pie } from "./Pie";
+export { SignalRing } from "./SignalRing";
 export { Proof, ProofPage, useShown, type ProofProps } from "./Proof";
 export { MetaLine } from "./MetaLine";
 export { MoneyInput, type MoneyInputProps } from "./MoneyInput";

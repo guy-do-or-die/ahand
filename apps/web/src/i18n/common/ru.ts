@@ -139,7 +139,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.signals.give": "Помог, поблагодарили",
   "common.person.signals.up": "Засчитано",
   "common.person.signals.down": "Поставили другие",
-  "common.signals.next": "{sum} из {next} до следующего 👍",
+  "common.signals.next": "{sum} из {next} до следующего {hand}",
   "common.person.signals.facts": "Поднято рук: {raised}. Поблагодарено {thanked}, вернулось {returned}.",
   "common.person.onlyAddress": "aHand знает о человеке только адрес и больше ничего.",
   "common.person.nameFrom": "Имя взято из {source}.",

@@ -373,10 +373,113 @@ dialog.ah-sheet .ah-sheet__panel {
   gap: 30px;
   padding-top: 18px;
 }
+/* Who the sheet is about, as one block: the mark with the name and address, the money in one
+   line, the Signals in one row. Closer together than the groups under them. */
+.ah-person__who {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
 .ah-person__head {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+/* The address under the name: the copy row with no box of its own, at the size of a quiet line. */
+.ah-person__head .ah-linkrow--bare {
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  border: 0;
+  padding: 0;
+  gap: 10px;
+  justify-content: flex-start;
+  background: none;
+  text-align: left;
+}
+/* Whole, under the lens, it goes onto a second line: an address is never cut where it is shown to be read. */
+.ah-person__head .ah-linkrow--bare .ah-linkrow__value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ah-person__head .ah-linkrow--bare:focus-visible {
+  outline: var(--bw-state) solid var(--ink);
+  outline-offset: 3px;
+}
+.ah-person__head .ah-linkrow--bare:not(:disabled):hover {
+  background: none;
+  color: var(--ink);
+}
+/* The sum and the two ways money moves, in one line; the pair goes under a sum too long for it. */
+.ah-person__money {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+/* ── A person's Signals in one row (shell/signals.tsx), each hand in its disc (ui/SignalRing.tsx) ── */
+.ah-ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.ah-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ah-ring__disc {
+  fill: var(--sunken);
+}
+.ah-ring__hand {
+  position: relative;
+  font-size: 20px;
+  line-height: 1;
+}
+.ah-signals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Each disc is a 56px press with the disc's own edge on the block's left edge. */
+.ah-signals__row {
+  display: flex;
+  gap: 8px;
+  margin-left: -6px;
+}
+.ah-signal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 56px;
+  border: 0;
+  border-radius: var(--r-control);
+  padding: 0 6px;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ah-signal__count {
+  font-size: var(--fs-body-md);
+  font-weight: var(--fw-heavy);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+/* The picked one, whose words stand under the row: a deeper disc. */
+.ah-signal[aria-pressed="true"] .ah-ring__disc {
+  fill: var(--ink-a16);
+}
+.ah-signals__name {
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
 }
 .ah-person__name {
   margin: 0;

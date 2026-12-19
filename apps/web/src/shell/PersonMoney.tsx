@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, useCost } from "../chain";
@@ -15,8 +15,9 @@ import { asideWhile, personShown } from "./person";
 import { SendNote } from "./SendNote";
 
 /**
- * "Add money" and "Take out", under the balance in the viewer's sheet (shell/PersonSheet.tsx
- * `Money`). One opens at a time, by the pair of words under the balance.
+ * "Add money" and "Take out", in the balance's own line in the viewer's sheet (shell/PersonSheet.tsx
+ * `Money`): the sum on the left, the pair of words on the right, and on a narrow screen with a long
+ * sum the pair under it. One opens at a time, under that line.
  *
  * Add money has two ways. By card: Privy's funding window, for an account whose wallet Privy keeps,
  * where a payment service Privy works with takes the card and sends the token here; neither the
@@ -31,7 +32,7 @@ import { SendNote } from "./SendNote";
  * that pays its gas in USDC (wallet/userop.ts) needs no ETH, and the amount leaves room for that
  * cost (money.ts `mostToSend`).
  */
-export function MoneyWays({ address, token, held }: { address: Address; token: TokenConfig; held: bigint | undefined }) {
+export function MoneyWays({ address, token, held, sum, under }: { address: Address; token: TokenConfig; held: bigint | undefined; /** The balance, drawn in the pair's line. */ sum: ReactNode; /** What stands between that line and the way that is open. */ under?: ReactNode }) {
   // Back from the card window: the sheet opens again with Add money open, then says how it went.
   const [open, setOpen] = useState<"add" | "out" | undefined>(() => {
     const back = card.back;
@@ -41,14 +42,18 @@ export function MoneyWays({ address, token, held }: { address: Address; token: T
   const toggle = (way: "add" | "out") => setOpen((now) => (now === way ? undefined : way));
   return (
     <>
-      <span role="group" aria-label={t("common.person.money")} className="ah-person__choice self-start">
-        <button type="button" aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
-          {t("common.person.money.add")}
-        </button>
-        <button type="button" aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
-          {t("common.person.money.out")}
-        </button>
-      </span>
+      <div className="ah-person__money">
+        {sum}
+        <span role="group" aria-label={t("common.person.money")} className="ah-person__choice">
+          <button type="button" aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
+            {t("common.person.money.add")}
+          </button>
+          <button type="button" aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
+            {t("common.person.money.out")}
+          </button>
+        </span>
+      </div>
+      {under}
       {open === "add" ? <AddMoney address={address} token={token} /> : null}
       {open === "out" ? <TakeOut address={address} token={token} held={held} /> : null}
     </>

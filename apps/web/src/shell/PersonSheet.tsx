@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
@@ -6,7 +6,7 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, type NameSource } from "../names";
+import { NAME_SOURCE, useNames, type NameSource } from "../names";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { handsFor, useMyHands, useShaken } from "../screens/my/hooks";
@@ -21,24 +21,25 @@ import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
-import { readSignals, SignalRows, signalsShown } from "./signals";
+import { readSignals, SignalsRow, signalsShown } from "./signals";
 import { Section } from "../ui/Sectioned";
 
 /**
  * The sheet of a person: the viewer's own, opened from the header at any time, or anyone else's,
  * opened from their name. One frame for both, so what the site can say about a person stands in
- * one place whoever it is: who they are, then what belongs to them. For someone else that is
- * only the address today; for the viewer it is also the money at that address and what waits for
- * them in the contract, the hands this device raised and passed on, this device's settings, and
- * the way out of the account; for an account whose wallet Privy keeps, also a way to add a passkey
- * (passkey.tsx).
+ * one place whoever it is. It starts with who they are, in one block for both: their mark, their
+ * name with the address under it, and their Signals in one row (signals.tsx). For the viewer the
+ * money at that address stands between the two, in one line with the two ways it comes and goes,
+ * and under the block what waits for them in the contract, the hands this device raised and
+ * passed on, this device's settings, and the way out of the account; for an account whose wallet
+ * Privy keeps, also a way to add a passkey (passkey.tsx).
  *
  * It is a layer over the page (ui/Sheet), never a place: opening and closing it moves nothing, so
  * the link this tab holds and a half-written form stay where they were. A row that leads to a
  * screen (the list of hands, what waits) closes the sheet and goes there.
  *
- * Sections that have nothing behind them yet are not drawn: notifications, and what others have
- * said about a person (the signals contract), each get a section here when they exist.
+ * A part that has nothing behind it is not drawn: Signals in a build that names no Signals
+ * contract, notifications until they exist.
  */
 export default function PersonSheet({ shown }: { shown: PersonShown }) {
   const wallet = useWallet();
@@ -84,15 +85,47 @@ function RowLink({ to, label, value, testId }: { to: string; label: string; valu
   );
 }
 
+/**
+ * Who the sheet is about: the mark, the name, and under the name the address it stands for, short
+ * in the calm view and whole under the lens, copied by a press. `sub` is one more quiet line.
+ */
 function Head({ address, title, sub }: { address?: Address | undefined; title: string; sub?: ReactNode }) {
+  const lens = useLens();
   return (
     <div className="ah-person__head">
       <PersonDisc address={address} size={52} />
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col">
         <h2 className="ah-person__name">{title}</h2>
+        {address ? (
+          <div data-testid={TID.shell.personAddress} data-value={address}>
+            <CopyRow value={address} dashed={false} className="ah-linkrow--bare" {...(lens ? {} : { display: shortAddress(address) })} />
+          </div>
+        ) : null}
         {sub}
       </div>
     </div>
+  );
+}
+
+/**
+ * The viewer's own name: the one worked out from their address (names.ts, default-name.ts), the
+ * name a Hand's card gives an account no index knows. The sheet asks no index for it: opening
+ * one's own sheet would tell the index this reader's network address and account together, on any
+ * screen, a hidden Hand's too. A name the account has elsewhere stands where the viewer chose to
+ * pass a Hand on under it (/shake).
+ */
+function useOwnName(address: Address | undefined) {
+  const own = useMemo(() => (address ? [address] : []), [address]);
+  return useNames(own, false).get(address?.toLowerCase() ?? "");
+}
+
+/** Where a name is from, in one quiet line. */
+function NameFrom({ from }: { from: NameSource }) {
+  return (
+    <p className="ah-label m-0" data-testid={TID.shell.personNameFrom} data-value={from}>
+      {from === "address" ? t("common.person.nameAddress") : t("common.person.nameFrom", { source: NAME_SOURCE[from] })}
+      {config.names && from !== "address" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
+    </p>
   );
 }
 
@@ -102,25 +135,32 @@ function Me({ address }: { address: Address | undefined }) {
   const wallet = useWallet();
   const words = useWalletWords();
   const note = usePasskeyNote();
+  const lens = useLens();
+  const named = useOwnName(address);
   return (
     <>
-      <Head
-        address={address}
-        title={t("common.person.me")}
-        // Being in needs no words: the money and the way out below say it.
-        {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
-      />
-      {address ? null : (
-        // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
-        <LogIn testId={TID.shell.personLogIn} onPress={askToEnter} className="self-start" />
-      )}
+      <div className="ah-person__who">
+        <Head
+          address={address}
+          // The account's name in place of a bare "You". With nobody in there is no one to name.
+          title={address ? (named?.name ?? "…") : t("common.person.me")}
+          // Being in needs no words: the money and the way out below say it.
+          {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
+        />
+        {address ? null : (
+          // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
+          <LogIn testId={TID.shell.personLogIn} onPress={askToEnter} className="self-start" />
+        )}
+        {address ? <Money address={address} /> : null}
+        {address ? <Signals address={address} facts={false} /> : null}
+        {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
+        {lens && named ? <NameFrom from={named.source} /> : null}
+      </div>
 
       {/* Only an account whose wallet Privy keeps has a count (wallet/state.ts `passkeys`). */}
       {address && wallet.passkeys !== undefined ? <PasskeyRow passkeys={wallet.passkeys} note={note} onAdd={() => void addPasskeyAside(addPasskey)} /> : null}
 
-      {address ? <Money address={address} /> : null}
       <Hands address={address} />
-      {address ? <Signals address={address} facts={false} /> : null}
       <Settings />
 
       {address ? (
@@ -141,10 +181,11 @@ function Me({ address }: { address: Address | undefined }) {
 const TOKEN = config.tokens.find((token) => token.kind === "usdc") ?? config.tokens.find((token) => token.kind === "usd") ?? config.tokens[0];
 
 /**
- * The money at the viewer's address, read from the token itself on every block, and what the
- * contract holds for them (`pending`: a thank-you that could not be delivered at once), which
- * leads to the screen that takes it, then the two ways money comes and goes (shell/PersonMoney.tsx).
- * Nothing is claimed while the network can't be read.
+ * The money at the viewer's address, read from the token itself on every block, in one line with
+ * the two ways money comes and goes (shell/PersonMoney.tsx); under it what the contract holds for
+ * them (`pending`: a thank-you that could not be delivered at once), which leads to the screen
+ * that takes it. The address money from elsewhere is sent to is the one under the name. Nothing
+ * is claimed while the network can't be read.
  */
 function Money({ address }: { address: Address }) {
   const lang = useLang();
@@ -161,27 +202,36 @@ function Money({ address }: { address: Address }) {
   if (!TOKEN) return null;
   const decimals = held.data?.decimals;
   return (
-    <Section heading="h3" className="gap-1.5" label={t("common.person.money")}>
-      <p className="ah-person__sum" data-testid={TID.shell.personBalance} data-value={held.data?.amount.toString() ?? ""}>
-        {held.data ? money(held.data.amount, held.data.decimals, lang) : held.error ? "—" : "…"}
-      </p>
-      {/* Which dollars and where: said for money that is worth something. That a build runs on a
-          test network is the page's own band, said once for every screen. */}
-      {held.error && !held.data ? (
-        <p className="ah-label m-0">{t("common.person.money.unread")}</p>
-      ) : TESTNET ? null : (
-        <p className="ah-label m-0">{t("common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}</p>
-      )}
-      {/* Where money from elsewhere is sent: the address, short in the calm view, whole under the lens. */}
-      <div data-testid={TID.shell.personAddress} data-value={address}>
-        <CopyRow value={address} {...(lens ? {} : { display: shortAddress(address) })} />
-      </div>
-      {lens ? <p className="ah-meta ah-meta--exact m-0 break-all">{`${TOKEN.symbol} ${TOKEN.address}.balanceOf(${address})${held.data ? ` = ${held.data.amount.toString()}` : ""}`}</p> : null}
-      {waiting.data !== undefined && waiting.data > 0n && decimals !== undefined ? (
-        <RowLink to="/waiting" label={t("common.word.waitingForYou")} value={money(waiting.data, decimals, lang, { cents: true })} testId={TID.shell.personWaiting} />
-      ) : null}
-      <MoneyWays address={address} token={TOKEN} held={held.data?.amount} />
-    </Section>
+    <section className="flex flex-col gap-1.5" aria-labelledby="person-money">
+      <h3 id="person-money" className="sr-only">
+        {t("common.person.money")}
+      </h3>
+      <MoneyWays
+        address={address}
+        token={TOKEN}
+        held={held.data?.amount}
+        sum={
+          <p className="ah-person__sum" data-testid={TID.shell.personBalance} data-value={held.data?.amount.toString() ?? ""}>
+            {held.data ? money(held.data.amount, held.data.decimals, lang) : held.error ? "—" : "…"}
+          </p>
+        }
+        under={
+          <>
+            {/* Which dollars and where: said for money that is worth something. That a build runs on a
+                test network is the page's own band, said once for every screen. */}
+            {held.error && !held.data ? (
+              <p className="ah-label m-0">{t("common.person.money.unread")}</p>
+            ) : TESTNET ? null : (
+              <p className="ah-label m-0">{t("common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}</p>
+            )}
+            {lens ? <p className="ah-meta ah-meta--exact m-0 break-all">{`${TOKEN.symbol} ${TOKEN.address}.balanceOf(${address})${held.data ? ` = ${held.data.amount.toString()}` : ""}`}</p> : null}
+            {waiting.data !== undefined && waiting.data > 0n && decimals !== undefined ? (
+              <RowLink to="/waiting" label={t("common.word.waitingForYou")} value={money(waiting.data, decimals, lang, { cents: true })} testId={TID.shell.personWaiting} />
+            ) : null}
+          </>
+        }
+      />
+    </section>
   );
 }
 
@@ -247,28 +297,23 @@ function Settings() {
 // ── Someone else ─────────────────────────────────────────────────────────
 
 /**
- * Anyone but the viewer. The site knows a person by their address and by nothing else, and says
- * so; a name is one the account already has elsewhere, and the sheet says where. The address is
- * what this sheet is about, so it stands whole in both views, with the chain's own page for it.
+ * Anyone but the viewer: the same first block as the viewer's, without the money. The site knows a
+ * person by their address and by nothing else, and says so; a name is one the account already has
+ * elsewhere or the one worked out from its address, and the sheet says which. The chain's own page
+ * for the address is one line under them.
  */
 function Other({ address, name, nameFrom, role }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: "raiser" | "onRoute" | undefined }) {
   return (
     <>
-      <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />
-      <Section heading="h3" className="gap-1.5" label={t("common.person.address")}>
-        <div data-testid={TID.shell.personAddress}>
-          <CopyRow value={address} />
-        </div>
-        <OnExplorer address={address} />
+      <div className="ah-person__who">
+        <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />
+        <Signals address={address} facts />
+      </div>
+      <div className="flex flex-col gap-1.5">
         <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
-        {name && nameFrom ? (
-          <p className="ah-label m-0" data-testid={TID.shell.personNameFrom} data-value={nameFrom}>
-            {nameFrom === "address" ? t("common.person.nameAddress") : t("common.person.nameFrom", { source: NAME_SOURCE[nameFrom] })}
-            {config.names && nameFrom !== "address" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
-          </p>
-        ) : null}
-      </Section>
-      <Signals address={address} facts />
+        {name && nameFrom ? <NameFrom from={nameFrom} /> : null}
+        <OnExplorer address={address} />
+      </div>
     </>
   );
 }
@@ -284,9 +329,12 @@ function Signals({ address, facts }: { address: Address; facts: boolean }) {
   const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts));
   if (!signals || !signalsShown(read.data, lens)) return null;
   return (
-    <Section heading="h3" className="gap-1.5" label={t("common.person.signals")}>
-      <SignalRows read={read.data} lens={lens} />
-    </Section>
+    <section aria-labelledby="person-signals">
+      <h3 id="person-signals" className="sr-only">
+        {t("common.person.signals")}
+      </h3>
+      <SignalsRow read={read.data} lens={lens} />
+    </section>
   );
 }
 
