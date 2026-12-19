@@ -8,8 +8,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { newBlobAuthor } from "@ahand/deliver";
-import { newShortKey, toShortAddress } from "@ahand/sdk";
+import { makeShortRecords, shortAddressOf } from "@ahand/sdk";
 import { erc20Abi, type Address } from "viem";
 
 import { account, pickDevAccount } from "../lib/accounts";
@@ -136,9 +135,9 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
   expect(seen.some((item) => item.origin === new URL(stand.rpc).origin)).toBe(true);
 });
 
-test("a short link no relay has is said as not found on the relays asked, never as expired, in both languages; the lens names the relays", async ({ page }) => {
+for (const form of ["bare", "open"] as const) test(`a short link (${form}) no relay has is said as not found on the relays asked, never as expired, in both languages; the lens names the relays`, async ({ page }) => {
   // A short link whose record was never stored: what a reader sees when the relays lost it, or it ended.
-  const link = toShortAddress({ site: stand.site!, author: newBlobAuthor().author, key: newShortKey(), card: false });
+  const link = shortAddressOf(stand.site!, makeShortRecords(form === "bare" ? "/h/#AAAA" : "/1#AAAA", form)).link;
   await page.goto(link);
   const error = page.getByTestId("hand-error");
   await expect(error).toHaveAttribute("data-value", "hand.short.lost", { timeout: 30_000 });

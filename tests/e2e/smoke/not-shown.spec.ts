@@ -14,6 +14,8 @@
  *   STAND_SLOT=2 bunx playwright test tests/e2e/smoke/not-shown.spec.ts --project phone --project desk
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { newBlobSigner, sealBlob, storeBlobs } from "@ahand/deliver";
+import { makeShortRecords, restOf, shortAddressOf } from "@ahand/sdk";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { craft, quietDevServer } from "../lib/feat-hand/helpers";
@@ -292,6 +294,21 @@ test("an answer to the listed Hand on the Hand view: refused, then 'Open the ans
   await expect(page).toHaveURL(new RegExp(`/my/raised/${listed.handId}$`));
   await expect(page.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
   await noWords(page);
+});
+
+test("by its short links, open and with a card: refused once the relays gave its long address, whose d stays out of the address bar", async ({ page }) => {
+  const list = await listing(page, listed.handId);
+  for (const form of ["open", "card"] as const) {
+    const made = makeShortRecords(restOf(listed.address, stand.site!), form);
+    const sign = newBlobSigner();
+    const stored = await storeBlobs([stand.relay!], made.records.map((record) => sealBlob({ sign, rcpt: record.rcpt, conversation: record.conversation }, record.text)));
+    expect(stored.ok, form).toBe(true);
+    await page.goto(shortAddressOf(stand.site!, made).link);
+    await refused(page, "hand");
+    await expect(page).toHaveURL(`${stand.site}/${listed.handId}`);
+    await noWords(page);
+  }
+  expect(list.rewritten).toBeGreaterThan(0);
 });
 
 test("the view server gives its address the generic card", async ({ request }) => {
