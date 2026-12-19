@@ -22,7 +22,11 @@ export function isOldNumber(place: Pick<Place, "path">, params: Params, arrived:
   return number > 0n && number <= BigInt(site.oldHands);
 }
 
-/** One line over the screen: the Hand an old number named, and where it is. Never for a Hand this device keeps. */
+/**
+ * One line over the screen: the Hand an old number named, and where it is. Never for a Hand this
+ * device keeps. The Hand view draws it only once the network answered and the address turned out not
+ * to carry this Hand's own words: with them it is this network's for certain.
+ */
 export function OldNumber({ place, params }: { place: Place; params: Params }) {
   const opened = useOpened();
   const other = config.elsewhere;

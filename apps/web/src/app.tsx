@@ -29,7 +29,8 @@ export function App() {
   return (
     <div ref={root} data-lang={lang} className="contents">
       <Shell path={place.path}>
-        {Screen ? <OldNumber place={place} params={params} /> : null}
+        {/* The Hand view says it itself, once it knows whether the address is this Hand's own. */}
+        {Screen && name !== "hand" ? <OldNumber place={place} params={params} /> : null}
         <ErrorBoundary key={`${place.path}${place.search}`}>
           {Screen ? (
             <CoreGate route={name} params={params}>
