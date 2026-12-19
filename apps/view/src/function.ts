@@ -15,7 +15,7 @@ import { langOf, type Lang } from "./words.ts";
  *
  *   GET /<hand>[?d=…]                           index.html with the Hand's card (server.ts's answer);
  *                                               another chain and Core before the number as in an address
- *   GET /<open key>                             the same, for a short link with a card
+ *   GET /<card key>, GET /<open key>            the same, for a short link
  *   GET /h/                                     index.html with the generic card: a bare link's
  *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark, ar=3x2 for 1200×800
  *   GET /og/generic.png, /og/site.png           the generic card, the site's card

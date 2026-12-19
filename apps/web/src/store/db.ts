@@ -254,7 +254,7 @@ export interface HeldRecord {
 /**
  * What the relays keep of a short link made on this device (short-keep.ts): the signed, encrypted
  * events themselves, so the device can give them back to a relay that lost them. They hold no key of
- * the link and cannot be changed, but one of the two opens with the link's public half and shows
+ * the link and cannot be changed, but a card's record opens with the key in the link's path and shows
  * what a chat's card shows, so both are ciphertext here, under the device's `vault` key, and the id
  * says nothing of the link.
  */
