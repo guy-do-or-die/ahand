@@ -16,7 +16,7 @@ import { account } from "../../e2e/lib/accounts";
 import { FORK_WALLET_NAME, injectForkWallet } from "../../e2e/lib/fork/key-wallet";
 import { BURNER_CHAIN_ID, burnerAddresses } from "./burners";
 import { BURNER_WALLET_NAME, injectBurner } from "./signer";
-import { approveInPrivy, privyAddress, privyWindow, signInPrivy } from "./privy";
+import { approveInPrivy, loginEmail, privyAddress, privyWindow, signInPrivy } from "./privy";
 import type { Scenario, Token, WalletSpec } from "./scenario";
 import type { World } from "./world";
 
@@ -141,7 +141,7 @@ const privyTest: WalletKind<{ kind: "privy-test"; account: number }> = {
     playing = world;
   },
   choose: (page, spec) => signedIn(page, spec.account),
-  entry: (page) => privyWindow(page).locator("input[type=email]"),
+  entry: (page) => loginEmail(page).or(privyWindow(page).locator("input[type=email]")).first(),
   answer: (page, spec) => signedIn(page, spec.account),
   approve: async (page) => void (await approveInPrivy(page)),
   address: (spec) => privyAddress(spec.account),

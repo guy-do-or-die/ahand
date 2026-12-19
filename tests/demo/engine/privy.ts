@@ -25,6 +25,11 @@ interface PrivyAccount {
   wallet?: Address;
 }
 
+/** Whether this computer has the Privy test accounts at all; CI has none. */
+export function hasPrivyAccounts(): boolean {
+  return existsSync(FILE);
+}
+
 export function privyAccounts(): PrivyAccount[] {
   if (!existsSync(FILE)) throw new Error(`no Privy test accounts: ${FILE} is missing (Privy's dashboard, Test accounts)`);
   if ((statSync(FILE).mode & 0o077) !== 0) throw new Error(`${FILE} is readable by others: chmod 600 it`);
@@ -42,30 +47,51 @@ function accountOf(n: number): PrivyAccount {
   return found;
 }
 
-/** Privy's own window (its modal), which the app opens for every "Log in". */
+/** Privy's own window (its modal), for what the app's sheet leaves to it. */
 export function privyWindow(page: Page): Locator {
   return page.locator("#privy-modal-content");
 }
 
+/** The app's own email field on its login sheet (wallet/LoginWays.tsx), which asks Privy for the code. */
+export function loginEmail(page: Page): Locator {
+  return page.getByTestId("login-email");
+}
+
 /**
- * Signs in to Privy with test account n: opens Privy's window through the app's own control if it
- * is not open yet, types the email, then the fixed code, and waits for the window to go and the
- * app to show the account connected.
+ * Signs in to Privy with test account n: opens the way in through the app's own control if it is
+ * not open yet, types the email, then the fixed code, and waits until the person is in. The app
+ * draws the email and the code on its own sheet (LoginWays.tsx); a build that still opens Privy's
+ * window gets them typed there.
  */
 export async function signInPrivy(page: Page, n: number, opener: Locator): Promise<Address> {
   const account = accountOf(n);
   const modal = privyWindow(page);
-  const email = modal.locator("input[type=email]").first();
+  const theirs = modal.locator("input[type=email]").first();
+  const own = loginEmail(page);
+  const email = own.or(theirs).first();
   await email.or(opener).first().waitFor({ timeout: 20_000 });
   if (!(await email.isVisible())) await opener.click();
   await email.waitFor({ timeout: 30_000 });
-  await email.fill(account.email);
-  await modal.getByRole("button", { name: /submit/i }).click();
-  // The code's six boxes take typed digits one after another, as a person types them.
-  await expect(modal.locator("input").first()).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(1_500);
-  await page.keyboard.type(account.otp, { delay: 60 });
-  await expect(modal).toBeHidden({ timeout: 45_000 });
+  if (await own.isVisible()) {
+    await own.pressSequentially(account.email, { delay: 35 });
+    await page.getByTestId("login-get-code").click();
+    const code = page.getByTestId("login-code");
+    await code.waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    // A recording shows dots, not the test account's fixed code.
+    await code.evaluate((input) => (input as HTMLElement).style.setProperty("-webkit-text-security", "disc"));
+    // Six digits enter by themselves: the sheet logs in once the sixth is typed.
+    await code.pressSequentially(account.otp, { delay: 90 });
+    await expect(page.getByTestId("login-ways")).toHaveCount(0, { timeout: 45_000 });
+  } else {
+    await theirs.fill(account.email);
+    await modal.getByRole("button", { name: /submit/i }).click();
+    // The code's six boxes take typed digits one after another, as a person types them.
+    await expect(modal.locator("input").first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1_500);
+    await page.keyboard.type(account.otp, { delay: 60 });
+    await expect(modal).toBeHidden({ timeout: 45_000 });
+  }
   // The wallet Privy keeps for the account, as the app shows it in the header once it is in.
   const person = page.getByTestId("shell-person-open").first();
   await expect(person).toHaveAttribute("data-value", /^0x[0-9a-fA-F]{40}$/, { timeout: 30_000 });

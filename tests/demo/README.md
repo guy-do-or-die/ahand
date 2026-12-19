@@ -289,7 +289,7 @@ in plain words.
 | `engine/words.ts` | the app's English dictionaries, by key |
 | `engine/watch.ts` | a persona's requests, errors, address bar and wallet prompts |
 | `engine/wallets.ts` | wallet kinds: `none`, `dev` (local builds), `injected` (EIP-6963, key in the test process), `burner`, `privy-test` |
-| `engine/privy.ts` | Privy test accounts: the file, the sign-in through Privy's window |
+| `engine/privy.ts` | Privy test accounts: the file, the sign-in on the app's login sheet (or Privy's window) |
 | `engine/farcaster.ts`, `engine/farcaster-host.ts` | the stand-in Farcaster client: its page, the app's frame as the verbs' page, casts |
 | `engine/messenger.ts` | a link handed over in a plain chat |
 | `engine/world.ts` | the target, its chain and tokens, the links and addresses the personas carry, faults |
