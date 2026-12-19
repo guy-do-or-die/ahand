@@ -15,7 +15,7 @@ repository: the contracts in `contracts/`, the web client in `apps/web`, the vie
 > [Counts](count.md) describes the numbers the app sends to its own site and what is kept of them (`apps/count`).
 > [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
 > [The web app](app.md) describes `apps/web`, the static app on the current Core, and
-> [the public test deployment](public-test-deployment.md) how it is served on Base Sepolia.
+> [the public test deployment](public-test-deployment.md) how the site and the test site are served.
 > [Limits](limits.md) says what Core, the token and the site can't promise, [defaults](defaults.md)
 > the choices the app makes that Core leaves open, [deploy](deploy.md) how anyone checks that Core is
 > the Core this tree builds, the [runbook](runbook.md) what still works when a part is down, and

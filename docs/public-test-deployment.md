@@ -1,6 +1,35 @@
 # Public test deployment on Base Sepolia
 
-The branch `main` is served as a static site, with one Vercel Function for link previews, at `https://ahand.in` (`https://www.ahand.in` answers with a 308 to it: the link is what people see, send and scan, so the shorter address is the one every link names): the repository's Vercel project builds every pushed branch, and the `branch-domains` workflow registers `<branch>.ahand.in` for it, so `https://next.ahand.in` is only the preview of the branch `next`. The site is the built `apps/web` against Base Sepolia (chain 84532), with the configuration [`apps/web/src/config/base-sepolia.json`](../apps/web/src/config/base-sepolia.json): site `https://ahand.in` (the address every link the app writes and every preview names, on a branch's preview too), RPC `https://sepolia.base.org` with `https://base-sepolia-rpc.publicnode.com` and `https://base-sepolia.gateway.tenderly.co` behind it (tried in that order, `chain/clients.ts` `transportOf`, and by the view function too), Core `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` (the CREATE2 address, the same on every chain that has the deterministic deployer), Circle's test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals), Multicall3 as the forwarder (the file names none, so the chain's own from viem/chains), and the five relays `@ahand/deliver` recommends (`RECOMMENDED_RELAYS` in `packages/deliver/src/relays.ts`: `wss://nos.lol`, `wss://relay.nos.social`, `wss://relay.ditto.pub`, `wss://relay.coinos.io`, `wss://nostr.data.haus`; a test holds the configuration to that list, and the CSP's `connect-src` is written from it). `chain.local` is false: the build has no dev wallet and no gallery; a visitor logs in through Privy's one window, with email, Google, Apple, X, Farcaster, a passkey or a crypto wallet (`privy.appId` `clt69jwp204btq1o3q72cupji`, see [app.md](app.md#logging-in-through-privy)).
+## Two sites from one commit
+
+`main` is served twice (`SITES` in [`apps/web/deploy.ts`](../apps/web/deploy.ts)):
+
+| | The site | The test site |
+|---|---|---|
+| Address | `https://ahand.in` | `https://test.ahand.in` |
+| Network | the one `PUBLIC_NETWORK` names | always Base Sepolia |
+| Root Directory of its Vercel project | `apps/web` | `apps/test-site`, which holds only what `write` makes |
+| Build | `bun apps/web/deploy.ts build` | `bun apps/web/deploy.ts build test` |
+| Branches it builds | every one (`<branch>.ahand.in`) | `main` alone (`git.deploymentEnabled`) |
+| Farcaster's manifest and the notify server | yes | no: the manifest is signed for one address |
+| Counts | yes | no: numbers of play are not numbers of use |
+| Variables its functions need | `NOTIFY_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | none |
+| Search engines | welcome | told to leave it out (`X-Robots-Tag: noindex`) |
+
+Both come from the same push, so neither falls behind, and each is rolled back on its own. `bun apps/web/deploy.ts write` writes both `vercel.json`, and `apps/web/tests/vercel.test.ts` holds each to a fresh build of its site. An address stands once, as `site` of its network's configuration: the test site's in `base-sepolia.json`, the site's in `base.json`. To rename the test site change it there, run `write`, and let the tests name what else says it (this page, the README and the name the `branch-domains` workflow leaves alone).
+
+A project with a Root Directory of its own needs two settings besides it: **Include files outside the root directory in the Build Step** on, as it is by default, and **Skip deployment** off. With the second on, Vercel leaves out a project whose own folder a commit does not touch ([monorepos](https://vercel.com/docs/monorepos#skipping-unaffected-projects)), and the test site would fall behind.
+
+While both stand on Base Sepolia the two are the same app at two addresses. Once the site is on Base each names the other (`elsewhere`, written by `siteConfig`):
+
+- A link names its network in its own bytes, so one to a Hand on the other network is refused, and the refusal leads on: the same path, `d` and link at the other address ([app](app.md#the-other-site)).
+- A number alone (`/12`, `/12/proof`, `/care/12`) names none. At `https://ahand.in` it named a Hand on Base Sepolia until the site left it and names Base's since. `OLD_HANDS` is how many there were, and up to that number the page says where the other Hand is. Read it again in the commit that moves the site.
+- Everything a browser keeps is kept for one address: the lists of My hands, answers on their way, a login, the kept copy of the site. Nothing of it moves to the other site.
+- A passkey works at the address it was made at and no other: the one of aHand's own keys, and Privy's, unless Privy is asked to use the root domain for the app ([passkeys](https://docs.privy.io/authentication/user-authentication/login-methods/passkey)).
+
+## The configuration
+
+The branch `main` is served as a static site, with one Vercel Function for link previews, at `https://ahand.in` (`https://www.ahand.in` answers with a 308 to it: the link is what people see, send and scan, so the shorter address is the one every link names): the repository's Vercel project builds every pushed branch, and the `branch-domains` workflow registers `<branch>.ahand.in` for it, so `https://next.ahand.in` is only the preview of the branch `next`. The site is the built `apps/web` against Base Sepolia (chain 84532), with the configuration [`apps/web/src/config/base-sepolia.json`](../apps/web/src/config/base-sepolia.json) at the address `https://ahand.in` (every link the app writes and every preview names it, on a branch's preview too), RPC `https://sepolia.base.org` with `https://base-sepolia-rpc.publicnode.com` and `https://base-sepolia.gateway.tenderly.co` behind it (tried in that order, `chain/clients.ts` `transportOf`, and by the view function too), Core `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` (the CREATE2 address, the same on every chain that has the deterministic deployer), Circle's test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals), Multicall3 as the forwarder (the file names none, so the chain's own from viem/chains), and the five relays `@ahand/deliver` recommends (`RECOMMENDED_RELAYS` in `packages/deliver/src/relays.ts`: `wss://nos.lol`, `wss://relay.nos.social`, `wss://relay.ditto.pub`, `wss://relay.coinos.io`, `wss://nostr.data.haus`; a test holds the configuration to that list, and the CSP's `connect-src` is written from it). `chain.local` is false: the build has no dev wallet and no gallery; a visitor logs in through Privy's one window, with email, Google, Apple, X, Farcaster, a passkey or a crypto wallet (`privy.appId` `clt69jwp204btq1o3q72cupji`, see [app.md](app.md#logging-in-through-privy)).
 
 The file names its chain by id only. Everything else about the chain comes from viem/chains for that id ([`apps/web/src/config/chains.ts`](../apps/web/src/config/chains.ts), which knows Ethereum, Sepolia, Base, Base Sepolia and the stand's anvil): such a field left in an older file is passed over, and a file on any other id is refused:
 
@@ -36,7 +65,7 @@ Until Core is put on Base Sepolia, every screen that reads Core says "This contr
 
 ## What Vercel runs
 
-The project's Root Directory is `apps/web`, the app's own folder, so its settings live in [`apps/web/vercel.json`](../apps/web/vercel.json). `bun apps/web/deploy.ts write` writes it; nobody edits it by hand.
+This is the site's project; the test site's differs as the table above says. The project's Root Directory is `apps/web`, the app's own folder, so its settings live in [`apps/web/vercel.json`](../apps/web/vercel.json). `bun apps/web/deploy.ts write` writes it; nobody edits it by hand.
 
 | Field | Value | Why |
 |---|---|---|
@@ -125,7 +154,7 @@ Core is on Base Sepolia at `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, the Cor
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" verify-contract 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 src/AHandCore.sol:AHandCore --chain 84532 --verifier etherscan --etherscan-api-key "$ETHERSCAN_API_KEY"
    ```
 
-5. For a redeploy or another network, commit the new deployment file, `packages/abi/src/generated.ts` and `apps/web/vercel.json`, and push the branch. In the first Vercel build log read the `vercel: bun <version>` line.
+5. For a redeploy or another network, commit the new deployment file, `packages/abi/src/generated.ts` and both `vercel.json`, and push the branch. In the first Vercel build log read the `vercel: bun <version>` line.
 
 Visitors need a little Base Sepolia ETH and test USDC; Circle's faucet (network Base Sepolia) and Base's list of ETH faucets are linked on /raise when the reward runs short, and in the person sheet. Someone with no crypto app logs in with email, Google, Apple, X, Farcaster or a passkey: Privy makes them a wallet, which then needs the same test ETH and USDC (nothing sponsors its gas). Someone with a crypto app picks "Continue with a wallet" in the same window: on a computer the browser's extension wallets (EIP-6963), on a phone WalletConnect's list (the wallet app opens and asks), or the site opened inside the wallet app's own browser.
 

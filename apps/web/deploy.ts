@@ -1,16 +1,18 @@
 /**
- * The public test deployment (docs/public-test-deployment.md): the built app as a static site on
- * Vercel, against Base Sepolia. The repository's Vercel project has its Root Directory at apps/web,
- * so its settings live in apps/web/vercel.json, which this file writes and checks:
+ * The public sites (docs/public-test-deployment.md): the built app as a static site on Vercel, from
+ * one commit twice (`SITES`): the site itself, on the network `PUBLIC_NETWORK` names, and the test
+ * site, always on Base Sepolia. Each is a Vercel project of its own with a Root Directory of its
+ * own, apps/web and apps/test-site, whose vercel.json this file writes and checks:
  *
- *   bun apps/web/deploy.ts build   what Vercel's buildCommand runs: builds the app with the
- *                                   public configuration into apps/web/dist, the copy people
- *                                   keep beside it (pack.ts, ahand.html), writes build.json
- *                                   beside it, and fails if apps/web/vercel.json is not exactly
- *                                   what this build needs (a stale exit.html hash would block its script)
- *   bun apps/web/deploy.ts write   builds into a scratch folder and writes apps/web/vercel.json
+ *   bun apps/web/deploy.ts build        what the site's buildCommand runs: builds the app with the
+ *                                        site's configuration into its Root Directory's dist, the copy
+ *                                        people keep beside it (pack.ts, ahand.html), writes build.json
+ *                                        beside it, and fails if its vercel.json is not exactly
+ *                                        what this build needs (a stale exit.html hash would block its script)
+ *   bun apps/web/deploy.ts build test   the same for the test site
+ *   bun apps/web/deploy.ts write        builds both into a scratch folder and writes both vercel.json
  *
- * The configuration is `PUBLIC_NETWORK`'s: apps/web/src/config/base-sepolia.json with
+ * A network's configuration is apps/web/src/config/base-sepolia.json with
  * contracts/deployments/84532.json, or base.json with 8453.json. Core's real deployment record's
  * block, commit and dirty flag are taken in (`publicConfig`), so after deploying Core run `write`
  * again: exit.html carries the configuration, and its hash moves. A record that is still a
@@ -27,8 +29,8 @@
  *
  * Link previews (the configuration's `previews`, absent or true): a Hand's address
  * (`/<chain>/<hand>`, `/<chain>/<core>/<hand>`) and its card (`/og/….png`) are rewritten to one
- * Vercel Function, apps/web/api/view.mjs, before the rule that gives every other app path
- * index.html. That file only re-exports apps/web/view/handler.mjs, which the build bundles from
+ * Vercel Function, api/view.mjs of the Root Directory, before the rule that gives every other app path
+ * index.html. That file only re-exports view/handler.mjs beside it, which the build bundles from
  * the view server (apps/view/src/function-entry.ts, `viewFunction`) with Bun, beside the built index.html,
  * the view server's settings (view.json), its fonts and lockup, and resvg's prebuilt binary; `functions`
  * names that folder in `includeFiles`. With `previews` false the site is static only: no rewrite
@@ -65,10 +67,43 @@ export const PUBLIC_NETWORK: keyof typeof PUBLIC_NETWORKS = "base-sepolia";
 export const PUBLIC_CONFIG = join(WEB_DIR, "src/config", PUBLIC_NETWORKS[PUBLIC_NETWORK].config);
 /** The real deployment of Core on that network, once it is made (contracts/script/deploy.sh). */
 export const PUBLIC_DEPLOYMENT = join(REPO_ROOT, "contracts/deployments", PUBLIC_NETWORKS[PUBLIC_NETWORK].deployment);
-/** Vercel's Root Directory for this project (this app's own folder), and the file and folder inside it. */
-export const VERCEL_ROOT = WEB_DIR;
-export const VERCEL_JSON = join(VERCEL_ROOT, "vercel.json");
+/** The folder Vercel serves, inside a site's Root Directory. */
 export const VERCEL_OUT = "dist";
+
+type Network = keyof typeof PUBLIC_NETWORKS;
+export type SiteName = "main" | "test";
+interface Site {
+  /** The network it is built for. */
+  network: Network;
+  /** The network whose configuration names its address: base.json the site's, base-sepolia.json the test site's. */
+  home: Network;
+  /** Vercel's Root Directory of its project, under the repository. */
+  root: string;
+}
+/**
+ * The two public sites, each a Vercel project that builds `main`. An address is written once, as
+ * `site` of its home configuration: the test site's is apps/web/src/config/base-sepolia.json's.
+ * The notify server and the counts are the site's alone: a Farcaster client knows the mini app by
+ * the one address its manifest is signed for, and numbers of play are not numbers of use. So the
+ * test site needs no key and no store in its project's environment.
+ */
+export const SITES: Record<SiteName, Site> = {
+  main: { network: PUBLIC_NETWORK, home: "base", root: "apps/web" },
+  test: { network: "base-sepolia", home: "base-sepolia", root: "apps/test-site" },
+};
+/**
+ * How many Hands Core on Base Sepolia had when the site left that network: until then a number alone
+ * after the site's address (`/12`) named one of them, and since then it names the Hand of that number
+ * on the site's own network (src/shell/OldNumber.tsx says so). Read again in the commit that moves
+ * the site: `cast call <core> "handsCount()(uint256)" --rpc-url https://sepolia.base.org`.
+ */
+export const OLD_HANDS = 53;
+
+/** A site's Root Directory, and its vercel.json. */
+export const rootOf = (name: SiteName) => join(REPO_ROOT, SITES[name].root);
+export const vercelFileOf = (name: SiteName) => join(rootOf(name), "vercel.json");
+const configFileOf = (network: Network) => join(WEB_DIR, "src/config", PUBLIC_NETWORKS[network].config);
+const deploymentFileOf = (network: Network) => join(REPO_ROOT, "contracts/deployments", PUBLIC_NETWORKS[network].deployment);
 
 /** Every path whose last part has no dot: the app's own addresses. Unnamed, so Vercel adds no query. */
 export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
@@ -192,8 +227,12 @@ export const HANDY_ANSWERS = "/api/handy/(.*)";
 /** The headers on what Handy answers: a later rule than the app's own policy, so these stand. */
 export const HANDY_HEADERS = { "Content-Security-Policy": "sandbox; default-src 'none'", "Content-Disposition": "attachment" } as const;
 
-/** apps/web/vercel.json for a configuration and the exit.html its build made. */
-export function vercelJson(config: PublicConfig, exitHtml: string) {
+/**
+ * A site's vercel.json for its configuration and the exit.html its build made. The test site builds
+ * `main` and no other branch (a branch's preview is the site's project's), and tells search engines
+ * to leave it out: it is the same pages as the site's.
+ */
+export function vercelJson(config: PublicConfig, exitHtml: string, name: SiteName = "main") {
   if (config.chain.local) throw new Error("the public build's configuration names a local chain");
   const headers = appHeaders(sourcesOf(config));
   const { "Content-Security-Policy": csp, ...rest } = headers;
@@ -201,8 +240,9 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
     $schema: "https://openapi.vercel.sh/vercel.json",
     framework: null,
     installCommand: `cd ../.. && npx -y bun@${BUN} install --frozen-lockfile`,
-    buildCommand: `cd ../.. && npx -y bun@${BUN} apps/web/deploy.ts build`,
+    buildCommand: `cd ../.. && npx -y bun@${BUN} apps/web/deploy.ts build${name === "main" ? "" : ` ${name}`}`,
     outputDirectory: VERCEL_OUT,
+    ...(name === "test" ? { git: { deploymentEnabled: { "**": false, main: true } } } : {}),
     ...(previewsOn(config) || notifyOn(config) || countOn(config)
       ? {
           functions: {
@@ -227,7 +267,7 @@ export function vercelJson(config: PublicConfig, exitHtml: string) {
       { source: APP_PATHS, destination: "/index.html" },
     ],
     headers: [
-      { source: "/(.*)", headers: asList(rest) },
+      { source: "/(.*)", headers: asList({ ...rest, ...(name === "test" ? { "X-Robots-Tag": "noindex" } : {}) }) },
       { source: "/((?!(?:exit|ahand)\\.html$).*)", headers: asList({ "Content-Security-Policy": csp! }) },
       { source: "/exit.html", headers: asList({ "Content-Security-Policy": exitCsp(sourcesOf(config), exitHtml) }) },
       // What Handy's deployment answers comes under this site's origin: whatever it sends, a browser
@@ -269,11 +309,38 @@ export function publicConfig(configFile = PUBLIC_CONFIG, deploymentFile = PUBLIC
   };
 }
 
-/** Writes `publicConfig()` into `dir` and returns the file's path. */
-export function writePublicConfig(dir: string, configFile = PUBLIC_CONFIG, deploymentFile = PUBLIC_DEPLOYMENT): string {
+/** A site's address, as its home configuration writes it. */
+export function siteAddress(name: SiteName): string {
+  return JSON.parse(readFileSync(configFileOf(SITES[name].home), "utf8")).site;
+}
+
+/**
+ * The configuration a site is built with: its network's, at its own address. While the two stand on
+ * two networks each names the other (`elsewhere`), so a link to the other's Hand leads there, and
+ * the site also says how many Hands its old numbers named. `main` is the network the site is on (tests).
+ */
+export function siteConfig(name: SiteName, main: Network = SITES.main.network): Record<string, unknown> {
+  const networkOf = (site: SiteName) => (site === "main" ? main : SITES[site].network);
+  const network = networkOf(name);
+  const other: SiteName = name === "main" ? "test" : "main";
+  const elsewhere = {
+    chainId: JSON.parse(readFileSync(configFileOf(networkOf(other)), "utf8")).chain.id as number,
+    site: siteAddress(other),
+    ...(name === "main" ? { oldHands: OLD_HANDS } : {}),
+  };
+  return {
+    ...publicConfig(configFileOf(network), deploymentFileOf(network)),
+    site: siteAddress(name),
+    ...(name === "test" ? { notify: false, count: false } : {}),
+    ...(networkOf(other) === network ? {} : { elsewhere }),
+  };
+}
+
+/** Writes a site's configuration into `dir` and returns the file's path. */
+export function writeSiteConfig(dir: string, name: SiteName = "main"): string {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "config.json");
-  writeFileSync(file, formatJson(publicConfig(configFile, deploymentFile)));
+  writeFileSync(file, formatJson(siteConfig(name)));
   return file;
 }
 
@@ -390,9 +457,14 @@ export const COUNT_SOURCE = `// The Vercel Function of the public test deploymen
 export { default } from "../${COUNT_DIR}/handler.mjs";
 `;
 
-/** The files under the Root Directory that `write` makes besides vercel.json, and what they hold. */
-export function functionFiles(): Record<string, string> {
-  return { [FUNCTION_ENTRY]: FUNCTION_SOURCE, [NOTIFY_ENTRY]: NOTIFY_SOURCE, [COUNT_ENTRY]: COUNT_SOURCE, [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE };
+/** The files under a Root Directory that `write` makes besides vercel.json, and what they hold: an entry for each function the configuration has. */
+export function functionFiles(config: Pick<PublicConfig, "notify" | "count"> = { notify: true, count: true }): Record<string, string> {
+  return {
+    [FUNCTION_ENTRY]: FUNCTION_SOURCE,
+    ...(notifyOn(config) ? { [NOTIFY_ENTRY]: NOTIFY_SOURCE } : {}),
+    ...(countOn(config) ? { [COUNT_ENTRY]: COUNT_SOURCE } : {}),
+    [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE,
+  };
 }
 
 /**
@@ -557,76 +629,84 @@ export function copyFunction(repoDir: string, files: string[], outDir: string): 
   return outDir;
 }
 
-/** What `vercel.json` should be for a fresh public build in `outDir`. */
-export function expectedVercelJson(outDir: string, configFile = PUBLIC_CONFIG) {
+/** What a site's vercel.json should be for a fresh build of it in `outDir`. */
+export function expectedVercelJson(outDir: string, configFile: string, name: SiteName = "main") {
   const config = JSON.parse(readFileSync(configFile, "utf8")) as PublicConfig;
-  return vercelJson(config, readFileSync(join(outDir, "exit.html"), "utf8"));
+  return vercelJson(config, readFileSync(join(outDir, "exit.html"), "utf8"), name);
 }
 
 export function formatJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-async function main(argv: string[]): Promise<number> {
-  const [command] = argv;
-  if (command === "build") {
-    console.log(`vercel: bun ${Bun.version}`);
-    const old = bunProblem();
-    if (old) {
-      console.error(`vercel: ${old}`);
-      return 1;
+async function build(name: SiteName): Promise<number> {
+  console.log(`vercel: bun ${Bun.version}`);
+  const old = bunProblem();
+  if (old) {
+    console.error(`vercel: ${old}`);
+    return 1;
+  }
+  const { root } = SITES[name];
+  const folder = rootOf(name);
+  const out = join(folder, VERCEL_OUT);
+  rmSync(out, { recursive: true, force: true });
+  const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
+  const configFile = writeSiteConfig(scratch, name);
+  const config = JSON.parse(readFileSync(configFile, "utf8")) as PublicConfig;
+  buildApp(configFile, out);
+  const copy = copyRecordOf(out);
+  const record = { ...buildRecord(out), copy };
+  writeFileSync(join(out, "build.json"), formatJson(record));
+  console.log(`vercel: the copy people keep is ${copy.file}, ${copy.bytes} bytes, sha256 ${copy.sha256}`);
+  console.log(`vercel: built ${record.files.length} files into ${out}, hash ${record.hash}, commit ${record.commit ?? "unknown"}${record.dirty ? " (dirty)" : ""}`);
+  const functionDir = join(folder, FUNCTION_DIR);
+  await buildFunction(configFile, out, functionDir);
+  console.log(`vercel: the view server's function bundled into ${functionDir} for ${FUNCTION_ENTRY}`);
+  if (notifyOn(config)) {
+    const notifyDir = join(folder, NOTIFY_DIR);
+    await buildNotify(configFile, notifyDir);
+    console.log(`vercel: the notify server's function bundled into ${notifyDir} for ${NOTIFY_ENTRY}`);
+  }
+  if (countOn(config)) {
+    const countDir = join(folder, COUNT_DIR);
+    await buildCount(out, countDir);
+    console.log(`vercel: the count server's function bundled into ${countDir} for ${COUNT_ENTRY}`);
+  }
+  const want = { "vercel.json": formatJson(expectedVercelJson(out, configFile, name)), ...functionFiles(config) };
+  rmSync(scratch, { recursive: true, force: true });
+  const stale = Object.entries(want).filter(([path, text]) => !existsSync(join(folder, path)) || readFileSync(join(folder, path), "utf8") !== text);
+  if (stale.length > 0) {
+    console.error(`vercel: ${stale.map(([path]) => `${root}/${path}`).join(", ")} is not what this build needs (its headers or its function would not match the pages). Run: bun apps/web/deploy.ts write`);
+    return 1;
+  }
+  return 0;
+}
+
+function write(name: SiteName): void {
+  const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
+  try {
+    const configFile = writeSiteConfig(scratch, name);
+    buildApp(configFile, join(scratch, "dist"), join(scratch, "vite"));
+    const config = JSON.parse(readFileSync(configFile, "utf8")) as PublicConfig;
+    for (const [path, text] of Object.entries({ "vercel.json": formatJson(expectedVercelJson(join(scratch, "dist"), configFile, name)), ...functionFiles(config) })) {
+      const file = join(rootOf(name), path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+      console.log(`vercel: wrote ${file}`);
     }
-    const out = join(VERCEL_ROOT, VERCEL_OUT);
-    rmSync(out, { recursive: true, force: true });
-    const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
-    const configFile = writePublicConfig(scratch);
-    buildApp(configFile, out);
-    const copy = copyRecordOf(out);
-    const record = { ...buildRecord(out), copy };
-    writeFileSync(join(out, "build.json"), formatJson(record));
-    console.log(`vercel: the copy people keep is ${copy.file}, ${copy.bytes} bytes, sha256 ${copy.sha256}`);
-    console.log(`vercel: built ${record.files.length} files into ${out}, hash ${record.hash}, commit ${record.commit ?? "unknown"}${record.dirty ? " (dirty)" : ""}`);
-    const functionDir = join(VERCEL_ROOT, FUNCTION_DIR);
-    await buildFunction(configFile, out, functionDir);
-    console.log(`vercel: the view server's function bundled into ${functionDir} for ${FUNCTION_ENTRY}`);
-    if (notifyOn(JSON.parse(readFileSync(configFile, "utf8")))) {
-      const notifyDir = join(VERCEL_ROOT, NOTIFY_DIR);
-      await buildNotify(configFile, notifyDir);
-      console.log(`vercel: the notify server's function bundled into ${notifyDir} for ${NOTIFY_ENTRY}`);
-    }
-    if (countOn(JSON.parse(readFileSync(configFile, "utf8")))) {
-      const countDir = join(VERCEL_ROOT, COUNT_DIR);
-      await buildCount(out, countDir);
-      console.log(`vercel: the count server's function bundled into ${countDir} for ${COUNT_ENTRY}`);
-    }
-    const want = formatJson(expectedVercelJson(out, configFile));
+  } finally {
     rmSync(scratch, { recursive: true, force: true });
-    const have = existsSync(VERCEL_JSON) ? readFileSync(VERCEL_JSON, "utf8") : "";
-    const stale = Object.entries(functionFiles()).filter(([path, text]) => !existsSync(join(VERCEL_ROOT, path)) || readFileSync(join(VERCEL_ROOT, path), "utf8") !== text);
-    if (have !== want || stale.length > 0) {
-      console.error(`vercel: ${have !== want ? "apps/web/vercel.json" : stale.map(([path]) => `apps/web/${path}`).join(", ")} is not what this build needs (its headers or its function would not match the pages). Run: bun apps/web/deploy.ts write`);
-      return 1;
-    }
+  }
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [command, name = "main", ...rest] = argv;
+  if (command === "build" && name in SITES && rest.length === 0) return build(name as SiteName);
+  if (command === "write" && argv.length === 1) {
+    for (const each of Object.keys(SITES) as SiteName[]) write(each);
     return 0;
   }
-  if (command === "write") {
-    const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-"));
-    try {
-      const configFile = writePublicConfig(scratch);
-      buildApp(configFile, join(scratch, "dist"), join(scratch, "vite"));
-      writeFileSync(VERCEL_JSON, formatJson(expectedVercelJson(join(scratch, "dist"), configFile)));
-      console.log(`vercel: wrote ${VERCEL_JSON}`);
-      for (const [path, text] of Object.entries(functionFiles())) {
-        mkdirSync(dirname(join(VERCEL_ROOT, path)), { recursive: true });
-        writeFileSync(join(VERCEL_ROOT, path), text);
-        console.log(`vercel: wrote ${join(VERCEL_ROOT, path)}`);
-      }
-    } finally {
-      rmSync(scratch, { recursive: true, force: true });
-    }
-    return 0;
-  }
-  console.error("usage: bun apps/web/deploy.ts build | write");
+  console.error("usage: bun apps/web/deploy.ts build [test] | write");
   return 2;
 }
 

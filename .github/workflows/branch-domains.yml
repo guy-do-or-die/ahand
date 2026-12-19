@@ -1,6 +1,6 @@
 name: branch-domains
 
-# Auto-register <branch>.ahand.in for every git branch.
+# Auto-register <branch>.ahand.in for every git branch. test.ahand.in is the test site's (apps/test-site), so no branch takes it.
 # DNS side is covered by the wildcard CNAME (*.ahand.in -> cname.vercel-dns.com),
 # so registering the domain on the Vercel project is all that's needed.
 # Requires the VERCEL_TOKEN repository secret (Vercel token scoped to the gethering team).
@@ -51,7 +51,7 @@ jobs:
           # branch name -> DNS label: lowercase, non-alphanumerics collapsed to '-', max 63 chars
           SUB=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-63)
           case "$SUB" in
-            ""|main|www)
+            ""|main|www|test)
               echo "Skipping reserved/empty subdomain for branch '$BRANCH'"
               exit 0
               ;;

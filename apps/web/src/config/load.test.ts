@@ -154,7 +154,7 @@ describe("Base mainnet's configuration", () => {
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
     const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])];
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
-    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "tokens"]);
+    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "site", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
     expect(base.cores!.canonical).toEqual(sepolia.cores!.canonical);
     expect({ ...base.deployment, deployBlock: 0 }).toEqual({ ...sepolia.deployment, deployBlock: 0 });

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
 import { defaultClientConditions, type Plugin } from "vite";
@@ -116,8 +116,8 @@ const RESOLVED = `\0${VIRTUAL}`;
 
 /**
  * The configuration as `virtual:ahand-config`. `leave` names fields a page never reads and does
- * not carry: exit.html leaves out `notShown`, so its inline script, and the hash vercel.json gives
- * it, stay the same whatever the site does not show.
+ * not carry: exit.html leaves out `notShown` and `elsewhere`, so its inline script, and the hash
+ * vercel.json gives it, stay the same whatever they say.
  */
 export function ahandConfig({ leave = [] }: { leave?: readonly string[] } = {}): Plugin {
   return {
@@ -164,6 +164,24 @@ export function siteCard(): Plugin {
         if (config.previews === false || !config.site || !context.filename.endsWith("index.html")) return html;
         return withSiteCard(html, config.site.replace(/\/+$/, ""));
       },
+    },
+  };
+}
+
+/**
+ * Leaves the Farcaster manifest (public/.well-known/farcaster.json) out of a build for another
+ * address than its own: it carries an account's signature over one domain, so at any other a
+ * Farcaster client refuses it, and it would name this site as that one's app.
+ */
+export function farcasterManifest(): Plugin {
+  return {
+    name: "ahand-farcaster-manifest",
+    apply: "build",
+    writeBundle(options) {
+      const { site } = JSON.parse(readFileSync(configFile, "utf8")) as { site: string };
+      const file = resolve(options.dir!, ".well-known/farcaster.json");
+      const { miniapp } = JSON.parse(readFileSync(file, "utf8")) as { miniapp: { homeUrl: string } };
+      if (new URL(miniapp.homeUrl).origin !== new URL(site).origin) rmSync(file);
     },
   };
 }

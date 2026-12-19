@@ -8,11 +8,13 @@ import { ahandConfig, cacheDir, conditions, cssTarget, outDir, workspaceAlias } 
 
 // exit.html: one self-contained file (scripts, styles and fonts inlined) that still moves money
 // when the site is gone. Built after the main build into the same folder, so it must not empty it.
-// It never reads the Hands the site does not show, and does not carry their list.
+// It never reads the Hands the site does not show, nor the other site, and carries neither.
 export default defineConfig({
-  plugins: [ahandConfig({ leave: ["notShown"] }), tailwindcss(), viteSingleFile()],
+  plugins: [ahandConfig({ leave: ["notShown", "elsewhere"] }), tailwindcss(), viteSingleFile()],
   resolve: { conditions, alias: workspaceAlias },
   cacheDir,
+  // The main build put the public folder there, less what is not this address's (`farcasterManifest`).
+  publicDir: false,
   build: {
     outDir,
     emptyOutDir: false,

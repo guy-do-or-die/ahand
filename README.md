@@ -17,6 +17,9 @@ them is needed to get money out.
   [limits](docs/limits.md).
 - The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
   Its rewards are in test USDC, which is worth nothing.
+- To try aHand or to build on it, use `https://test.ahand.in`: the same commit as `https://ahand.in`, and always on
+  Base Sepolia. Test USDC comes from [Circle's faucet](https://faucet.circle.com). Links, the SDK and the
+  addresses of Core and Tip are the same on both networks; only the chain differs.
 
 ## What you need
 

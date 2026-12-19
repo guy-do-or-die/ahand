@@ -40,15 +40,20 @@ import {
   NOTIFY_ENTRY,
   NOTIFY_PATHS,
   NOTIFY_URL,
+  OLD_HANDS,
   PUBLIC_CONFIG,
   publicConfig,
   stageCount,
   stageFunction,
   stageNotify,
-  VERCEL_JSON,
-  VERCEL_ROOT,
+  PUBLIC_NETWORKS,
+  REPO_ROOT,
+  siteAddress,
+  siteConfig,
+  rootOf,
+  vercelFileOf,
   vercelJson,
-  writePublicConfig,
+  writeSiteConfig,
 } from "../deploy.ts";
 import { HANDY_CALLS, handyPath } from "../src/config/schema.ts";
 import { handyProxy } from "../vite.shared.ts";
@@ -72,9 +77,10 @@ import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address, type 
 
 const scratch = mkdtempSync(join(tmpdir(), "ahand-vercel-test-"));
 const dist = join(scratch, "dist");
-const configFile = writePublicConfig(join(scratch, "config"));
+const configFile = writeSiteConfig(join(scratch, "config"));
 const config = JSON.parse(readFileSync(configFile, "utf8"));
-const vercel = JSON.parse(readFileSync(VERCEL_JSON, "utf8"));
+const VERCEL_ROOT = rootOf("main");
+const vercel = JSON.parse(readFileSync(vercelFileOf("main"), "utf8"));
 /** The configuration's bundler: both networks pay gas in USDC. */
 const bundlerOf = (): { bundler?: string } => (config.gas ? { bundler: config.gas.bundler } : {});
 /** The app's headers for the public configuration: its RPCs, relays, bundler if it names one, and Privy (email), which it has. */
@@ -93,11 +99,11 @@ type Route = { src?: string; dest?: string; headers?: Record<string, string>; co
  * rewrites. A rewrite to the function's URL ends there (`fn`): Vercel then calls the function with
  * the request as it came (path and query unchanged; the rewrite names no parameter to add).
  */
-function serve(path: string): { status: number; file?: string; fn?: true; notify?: true; count?: true; upstream?: string; headers: Record<string, string> } {
-  const { routes, error } = getTransformedRoutes(vercel) as { routes: Route[] | null; error: unknown };
+function serve(path: string, settings: unknown = vercel, folder: string = dist): { status: number; file?: string; fn?: true; notify?: true; count?: true; upstream?: string; headers: Record<string, string> } {
+  const { routes, error } = getTransformedRoutes(settings as typeof vercel) as { routes: Route[] | null; error: unknown };
   if (error || !routes) throw new Error(`Vercel refuses the routes: ${JSON.stringify(error)}`);
   const isFile = (p: string) => {
-    const file = join(dist, decodeURIComponent(p));
+    const file = join(folder, decodeURIComponent(p));
     return existsSync(file) && statSync(file).isFile() ? file : undefined;
   };
   const headers: Record<string, string> = {};
@@ -165,6 +171,80 @@ function under(css: string, condition: RegExp): string[] {
   return blocks(css, condition).map(([, body, end]) => css.slice(body, end));
 }
 
+describe("the test site (apps/test-site): the same commit on the test network, at its own address", () => {
+  const testSite = { dist: join(scratch, "test-dist"), file: writeSiteConfig(join(scratch, "test-config"), "test") };
+  const built = JSON.parse(readFileSync(testSite.file, "utf8"));
+  const settings = JSON.parse(readFileSync(vercelFileOf("test"), "utf8"));
+
+  beforeAll(() => {
+    buildApp(testSite.file, testSite.dist, join(scratch, "test-vite"));
+  }, 120_000);
+
+  test("its vercel.json and its functions are exactly what a fresh build of it needs: bun apps/web/deploy.ts write", () => {
+    expect(readFileSync(vercelFileOf("test"), "utf8")).toBe(formatJson(expectedVercelJson(testSite.dist, testSite.file, "test")));
+    const files = functionFiles(built);
+    expect(readdirSync(join(rootOf("test"), "api")).sort()).toEqual(Object.keys(files).map((path) => path.replace("api/", "")).sort());
+    for (const [path, text] of Object.entries(files)) expect(readFileSync(join(rootOf("test"), path), "utf8")).toBe(text);
+  });
+
+  test("it is on the test network whatever the site itself is on, at an address of its own", () => {
+    expect(built.chain.id).toBe(84532);
+    expect(built.site).toBe(siteAddress("test"));
+    expect(siteAddress("test")).not.toBe(siteAddress("main"));
+    expect(settings.buildCommand).toBe(`${vercel.buildCommand} test`);
+    const index = readFileSync(join(testSite.dist, "index.html"), "utf8");
+    expect(metaOf(index, "og:url")?.startsWith(siteAddress("test"))).toBe(true);
+    expect(metaOf(index, "og:image")?.startsWith(`${siteAddress("test")}/og/site.png`)).toBe(true);
+  });
+
+  test("it builds main and no branch, and asks search engines to leave every page of it out; the site itself does neither", () => {
+    expect(settings.git).toEqual({ deploymentEnabled: { "**": false, main: true } });
+    for (const path of ["/", "/12", "/og/12.png", "/exit.html", "/ahand.html"]) expect({ path, robots: serve(path, settings, testSite.dist).headers["X-Robots-Tag"] }).toEqual({ path, robots: "noindex" });
+    expect(vercel.git).toBeUndefined();
+    expect(serve("/").headers["X-Robots-Tag"]).toBeUndefined();
+  });
+
+  test("the Farcaster manifest, signed for one address, is in the site's build and not in the test site's", () => {
+    expect(new URL(JSON.parse(readFileSync(join(dist, ".well-known/farcaster.json"), "utf8")).miniapp.homeUrl).origin).toBe(siteAddress("main"));
+    expect(existsSync(join(testSite.dist, ".well-known/farcaster.json"))).toBe(false);
+  });
+
+  test("it has no function that needs a key or a store: no notifications, no counts", () => {
+    expect(Object.keys(settings.functions)).toEqual([FUNCTION_ENTRY]);
+    expect(serve("/api/notify/ready", settings, testSite.dist).notify).toBeUndefined();
+    expect(serve("/api/count", settings, testSite.dist).count).toBeUndefined();
+    expect(serve("/84532/12", settings, testSite.dist).fn).toBe(true);
+  });
+});
+
+describe("the two sites name each other once they are on two networks", () => {
+  // Base's record is a placeholder until Core is there, and a build for it stops: the settings beside it are what is held here.
+  const recorded = JSON.parse(readFileSync(join(REPO_ROOT, "contracts/deployments", PUBLIC_NETWORKS.base.deployment), "utf8")).deployBlock > 0;
+
+  test("on one network neither names the other, and the site's configuration is its network's at the site's address", () => {
+    const { elsewhere, ...site } = siteConfig("main", "base-sepolia");
+    expect(elsewhere).toBeUndefined();
+    expect(site).toEqual({ ...publicConfig(join(REPO_ROOT, "apps/web/src/config/base-sepolia.json"), join(REPO_ROOT, "contracts/deployments/84532.json")), site: siteAddress("main") });
+  });
+
+  test("with the site on Base, the test site leads to it for Base's Hands", () => {
+    expect(siteConfig("test", "base").elsewhere).toEqual({ chainId: 8453, site: siteAddress("main") });
+    expect(siteConfig("test", "base-sepolia").elsewhere).toBeUndefined();
+  });
+
+  test.if(recorded)("and the site leads to the test site for the test network's, and knows how many its old numbers named", () => {
+    expect(siteConfig("main", "base").elsewhere).toEqual({ chainId: 84532, site: siteAddress("test"), oldHands: OLD_HANDS });
+  });
+});
+
+test("an address of the test site's stands once, in its network's configuration; what else names it follows", () => {
+  const host = new URL(siteAddress("test")).host;
+  const reserved = /^\s+""\|([a-z|]+)\)$/m.exec(readFileSync(join(REPO_ROOT, ".github/workflows/branch-domains.yml"), "utf8"))![1]!.split("|");
+  expect(reserved).toContain(host.split(".")[0]!);
+  expect(readFileSync(join(REPO_ROOT, "README.md"), "utf8")).toContain(`https://${host}`);
+  expect(readFileSync(join(REPO_ROOT, "docs/public-test-deployment.md"), "utf8")).toContain(`https://${host}`);
+});
+
 test("the site is built with the Bun that CI pins, so bun.lock installs frozen on both", () => {
   // Every job of the check workflow sets Bun up through this one action.
   const setup = readFileSync(join(import.meta.dir, "../../../.github/actions/setup/action.yml"), "utf8");
@@ -175,7 +255,7 @@ test("the site is built with the Bun that CI pins, so bun.lock installs frozen o
 
 describe("apps/web/vercel.json (the public test deployment)", () => {
   test("is exactly what a fresh public build needs: bun apps/web/deploy.ts write", () => {
-    expect(readFileSync(VERCEL_JSON, "utf8")).toBe(formatJson(expectedVercelJson(dist, configFile)));
+    expect(readFileSync(vercelFileOf("main"), "utf8")).toBe(formatJson(expectedVercelJson(dist, configFile)));
   });
 
   test("builds the right app where Vercel serves it, with no gallery and no dev wallet", () => {
