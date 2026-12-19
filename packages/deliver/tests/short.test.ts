@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { bytesToHex } from "nostr-tools/utils";
-import { generateSecretKey, getPublicKey } from "nostr-tools/pure";
+import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools/pure";
 
 import {
   BLOB_LIFETIME,
@@ -166,12 +166,24 @@ describe("on relays", () => {
     const now = Math.floor(Date.now() / 1000);
     // Back-dated by two days at most: everything after it is newer.
     await storeBlobs([one.url], [sealBlob(pair.write, TEXT, { now: now - 3 * 24 * 3600 })], { need: 1 });
-    const junk = Array.from({ length: 250 }, () => sealBlob({ sign: newBlobSigner(), rcpt: pair.read }, "/#junk", { now }));
+    const junk = Array.from({ length: 50 }, () => sealBlob({ sign: newBlobSigner(), rcpt: pair.read }, "/#junk", { now }));
     for (let i = 0; i < junk.length; i += 25) await storeBlobs([one.url], junk.slice(i, i + 25), { need: 1, timeoutMs: 10_000 });
     const accept = (text: string) => text === TEXT;
-    expect(await fetchBlob([one.url], pair.read, { accept, page: 100, timeoutMs: 10_000 })).toBe(TEXT);
+    expect(await fetchBlob([one.url], pair.read, { accept, page: 20, timeoutMs: 10_000 })).toBe(TEXT);
     // Read a page only, it is not found: the pages are what finds it.
-    expect(await fetchBlob([one.url], pair.read, { accept, page: 100, pages: 1, timeoutMs: 10_000 })).toBeUndefined();
+    expect(await fetchBlob([one.url], pair.read, { accept, page: 20, pages: 1, timeoutMs: 10_000 })).toBeUndefined();
+  });
+
+  it("reads past a page full of others' events that all name one second", async () => {
+    const pair = pairOf();
+    const now = Math.floor(Date.now() / 1000);
+    await storeBlobs([one.url], [sealBlob(pair.write, TEXT, { now: now - 3 * 24 * 3600 })], { need: 1 });
+    const junk = Array.from({ length: 25 }, () => {
+      const { kind, tags, content } = sealBlob({ sign: newBlobSigner(), rcpt: pair.read }, "/#junk", { now });
+      return finalizeEvent({ kind, tags, content, created_at: now }, generateSecretKey());
+    });
+    await storeBlobs([one.url], junk, { need: 1, timeoutMs: 10_000 });
+    expect(await fetchBlob([one.url], pair.read, { accept: (text) => text === TEXT, page: 20, timeoutMs: 10_000 })).toBe(TEXT);
   });
 
   it("gives the blobs to the relays named first before any other", async () => {

@@ -263,6 +263,7 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
       void (async () => {
         const seen = new Set<string>();
         let until: number | undefined;
+        let stepped = false;
         for (let n = 0; n < pages && !signal.stopped; n++) {
           let count = 0;
           let fresh = 0;
@@ -288,9 +289,18 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
             },
             signal,
           );
-          // The page before this one starts at the oldest time seen here, that second included: events already seen are skipped.
-          if (how !== "eose" || count < page || fresh === 0 || !Number.isFinite(oldest)) break;
-          until = oldest;
+          if (how !== "eose" || count < page) break;
+          if (fresh > 0) {
+            // The page before this one starts at the oldest time seen here, that second included: events already seen are skipped.
+            if (!Number.isFinite(oldest)) break;
+            until = oldest;
+            stepped = false;
+          } else {
+            // One second fills a whole page, and `until` cannot reach the rest of it: read on from the second before.
+            if (until === undefined || stepped) break;
+            until -= 1;
+            stepped = true;
+          }
         }
       })().then(() => {
         left -= 1;
