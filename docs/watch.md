@@ -2,7 +2,7 @@
 
 `infra/watch` looks at the money in Core and at the services the public site stands on, and says when something does not hold. It reads what anyone can read. It takes nothing from the people who use aHand: the app sends it nothing, and it keeps no server, no database and no account.
 
-It follows the public site: the network, contracts, tokens, RPCs and relays are those of `siteConfig` in `apps/web/deploy.ts`, the expected code and owner are those of `contracts/deployments`. When the site moves to another network, so does the watcher. Its own numbers are in `infra/watch/marks.ts`.
+It follows the two public sites ([two sites](public-test-deployment.md#two-sites-from-one-commit)), each on its own: the network, contracts, tokens, RPCs and relays are those of `siteConfig` in `apps/web/deploy.ts`, the expected code and owner are those of `contracts/deployments`. When a site moves to another network, so does the watcher. Its own numbers are in `infra/watch/marks.ts`.
 
 ```sh
 bun run watch                    # every check once, with what each saw; fails when one does not hold
@@ -54,9 +54,9 @@ The site gets five requests a look, seven when a build is new or a day has passe
 
 ## What rings
 
-`.github/workflows/watch.yml` looks every quarter of an hour. GitHub may start it late.
+`.github/workflows/watch.yml` looks every quarter of an hour, at the site and at the test site, each in a job with a memory of its own. GitHub may start it late.
 
-- A trouble rings once: the run fails, which GitHub mails to whoever last changed the schedule, and an issue `watch: <check>` opens, assigned to the repository's owner. Later looks pass while it goes on. A second payout that waits, or a second changed setting, rings again in the same issue. So does money that goes further wrong: when it passes the least amount in `marks.ts`, and each time it doubles. A loss that is mostly made good and then grows again rings again too.
+- A trouble rings once: the run fails, which GitHub mails to whoever last changed the schedule, and an issue `watch: <check>` (for the test site `watch test: <check>`) opens, assigned to the repository's owner. Later looks pass while it goes on. A second payout that waits, or a second changed setting, rings again in the same issue. So does money that goes further wrong: when it passes the least amount in `marks.ts`, and each time it doubles. A loss that is mostly made good and then grows again rings again too.
 - The issue is closed, with a word, when the check holds again.
 - Every answer is asked for again before it counts as wrong. Money then rings at the first look, a service at the second in a row, one relay and `core-payees` after two hours.
 - When the memory is lost, an open issue says that its trouble was told. Money that is still wrong then rings once more in the same issue: how far it had gone is lost too.

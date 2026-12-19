@@ -12,6 +12,7 @@ import type { Found } from "../found.ts";
 import { githubIssues } from "../issues.ts";
 import { looksOf } from "../marks.ts";
 import { decide, emptyMemory, readMemory, writeMemory, type Memory } from "../memory.ts";
+import type { SiteName } from "../../../apps/web/deploy.ts";
 import { beginFrom, issueText, line, tell } from "../watch.ts";
 
 const found = (check: string, holds: boolean | undefined, more: Partial<Found> = {}): Found => ({ check, what: "it holds", holds, ...more });
@@ -122,9 +123,10 @@ describe("tell", () => {
       },
     });
     ends.push(() => server.stop(true));
-    return { rows, issues: githubIssues({ repository: "some/where", token: "token", owner: "some", api: `http://127.0.0.1:${server.port}` }) };
+    const issuesOf = (site: SiteName) => githubIssues({ repository: "some/where", token: "token", owner: "some", api: `http://127.0.0.1:${server.port}`, site });
+    return { rows, issuesOf, issues: issuesOf("main") };
   }
-  const look = (memory: Memory, issues: ReturnType<typeof githubIssues> | undefined, ...row: Found[]) => tell(row, memory, issues, { at: "now", run: "https://run.example", print: () => {} });
+  const look = (memory: Memory, issues: ReturnType<typeof githubIssues> | undefined, ...row: Found[]) => tell(row, memory, issues, { at: "now", site: "main", run: "https://run.example", print: () => {} });
 
   test("opens one issue for a trouble, adds a new part to it, and closes it at its end", async () => {
     const { rows, issues } = github();
@@ -140,6 +142,19 @@ describe("tell", () => {
     await look(memory, issues, found("core-waiting", true));
     expect(rows[0]).toMatchObject({ state: "closed", said: [expect.anything(), expect.anything(), expect.stringContaining("It is over")] });
     expect(memory.troubles).toEqual({});
+  });
+
+  test("the two sites' troubles never share an issue: the test site's is named after it, and its good looks leave the site's open", async () => {
+    const { rows, issuesOf } = github();
+    const at = (site: SiteName, memory: Memory, ...row: Found[]) => tell(row, memory, issuesOf(site), { at: "now", site, print: () => {} });
+    const bad = found("core-balance", false, { quiet: true });
+    await at("main", emptyMemory(), bad);
+    // Not taken for one already told, and what it says of a clone is the test site's command.
+    expect(await at("test", emptyMemory(), bad)).toHaveLength(1);
+    expect(rows.map((row) => row.title)).toEqual(["watch: core-balance", "watch test: core-balance"]);
+    expect(rows[1]!.said[0]).toContain("`bun run watch --site test`");
+    await at("test", emptyMemory(), found("core-balance", true));
+    expect(rows.map((row) => row.state)).toEqual(["open", "closed"]);
   });
 
   test("a stranger's issue of the same name is not the watcher's", async () => {
@@ -165,7 +180,7 @@ describe("a look with no memory to carry on from", () => {
     const look = async () => {
       const { memory, found: begun } = beginFrom(file);
       const said: string[] = [];
-      await tell([begun, found("chain-nodes", false)], memory, undefined, { at: "now", print: (text) => void said.push(text) });
+      await tell([begun, found("chain-nodes", false)], memory, undefined, { at: "now", site: "main", print: (text) => void said.push(text) });
       return { memory, said };
     };
     expect((await look()).said).toEqual(["RINGS memory"]);
@@ -182,10 +197,10 @@ describe("what is said in public", () => {
   test("of money, only which check failed; of a service, what was seen", () => {
     expect(line(money, true)).toMatch(/^NO {2}core-balance +it holds$/);
     expect(line(money, false)).toContain("9 USDC held");
-    expect(issueText(money, undefined)).not.toContain("9 USDC");
+    expect(issueText(money, undefined, "main")).not.toContain("9 USDC");
     const relay = found("relay:a.example", false, { detail: "no answer" });
     expect(line(relay, true)).toContain("no answer");
-    expect(issueText(relay, undefined)).toContain("no answer");
+    expect(issueText(relay, undefined, "main")).toContain("no answer");
   });
 
   test("what could not be looked at is not said to hold", () => {

@@ -15,7 +15,8 @@ interface Workflow {
   jobs: Record<string, { if: string; permissions: Record<string, string>; steps: { run?: string; with?: Record<string, string>; env?: Record<string, string> }[] }>;
 }
 const workflow = Bun.YAML.parse(readFileSync(join(REPO_ROOT, ".github/workflows/watch.yml"), "utf8")) as Workflow;
-const { look, day } = workflow.jobs as Record<"look" | "day", Workflow["jobs"][string]>;
+const { look, "look-test": lookTest, day } = workflow.jobs as Record<"look" | "look-test" | "day", Workflow["jobs"][string]>;
+const runs = (job: typeof day) => job.steps.map((step) => step.run ?? "").join("\n");
 
 test("the daily schedule starts the day's job and no look, and every other schedule a look", () => {
   const [often, daily] = workflow.on.schedule.map((each) => each.cron) as [string, string];
@@ -30,15 +31,27 @@ test("the daily schedule starts the day's job and no look, and every other sched
 
 test("it may read the repository and write issues, and only the round and the numbers see the robot's key", () => {
   expect(workflow.permissions).toEqual({ contents: "read" });
-  for (const job of [look, day]) expect(job.permissions).toEqual({ contents: "read", issues: "write" });
+  for (const job of [look, lookTest, day]) expect(job.permissions).toEqual({ contents: "read", issues: "write" });
   const text = JSON.stringify(workflow);
   expect([...text.matchAll(/secrets\.(\w+)/g)].map((match) => match[1])).toEqual(["WATCH_ROBOT_KEY", "WATCH_ROBOT_KEY"]);
-  expect(JSON.stringify(look)).not.toContain("secrets.");
+  for (const job of [look, lookTest]) expect(JSON.stringify(job)).not.toContain("secrets.");
+});
+
+test("each site is looked at as often as the other, the test site with a memory of its own", () => {
+  expect(lookTest.if).toBe(look.if);
+  expect(runs(look)).not.toContain("--site");
+  expect(runs(lookTest)).toContain("bun run watch look --site test ");
+  const kept = (job: typeof day) => job.steps.flatMap((step) => step.with?.key ?? []).map((key) => key.split("$")[0]!);
+  expect(new Set(kept(look))).toEqual(new Set(["watch-look-"]));
+  // A cache is found by the beginning of its name, so neither name may begin the other.
+  expect(new Set(kept(lookTest))).toEqual(new Set(["watch-test-look-"]));
+  expect(lookTest.steps.flatMap((step) => step.with?.["restore-keys"] ?? [])).toEqual(["watch-test-look-"]);
+  expect(/--memory "([^"]+)"/.exec(runs(lookTest))![1]).not.toBe(/--memory "([^"]+)"/.exec(runs(look))![1]);
 });
 
 test("the day carries on from the newest look's books, restored after its own so that no older copy stays", () => {
   const restored = day.steps.flatMap((step) => step.with?.["restore-keys"] ?? []);
   expect(restored).toEqual(["watch-day-", "watch-look-"]);
-  const file = (job: typeof day, flag: string) => new RegExp(`${flag} "([^"]+)"`).exec(job.steps.map((step) => step.run ?? "").join("\n"))?.[1];
+  const file = (job: typeof day, flag: string) => new RegExp(`${flag} "([^"]+)"`).exec(runs(job))?.[1];
   expect(file(day, "--look")).toBe(file(look, "--memory")!);
 });

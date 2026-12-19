@@ -1,12 +1,12 @@
 # NOTE: this workflow has not run on GitHub yet; the same commands were run by hand.
 #
 # The watcher (infra/watch, docs/watch.md): every quarter of an hour it reads the money in Core and
-# asks each service the public site stands on, and once a day it counts the day before and sends
+# asks each service the public site stands on, for the site and for the test site, and once a day it counts the day before and sends
 # the robot person through a whole round on the test network.
 #
 # A run fails when a trouble rings, not while it goes on, and GitHub then writes to whoever last
-# changed the schedule below. Each trouble is also an issue, "watch: <check>", opened when it rings
-# and closed when it is over. This log is public, as the repository is: of the money it says which
+# changed the schedule below. Each trouble is also an issue, "watch: <check>" for the site and
+# "watch test: <check>" for the test site, opened when it rings and closed when it is over. This log is public, as the repository is: of the money it says which
 # check failed and no more.
 #
 # Nothing here needs a secret. The one it can use, WATCH_ROBOT_KEY, is the key of a throwaway
@@ -73,6 +73,41 @@ jobs:
         with:
           path: .watch
           key: watch-look-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # The test site and its network: a memory and issues of its own, so neither site's trouble hides or closes the other's.
+  look-test:
+    if: github.repository == 'guy-do-or-die/ahand' && github.event.schedule != '11 5 * * *' && inputs.what != 'day'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+
+      - uses: ./.github/actions/setup
+        with:
+          contracts: "false"
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .watch
+          key: watch-test-look-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watch-test-look-
+
+      - name: Look at the test site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun run watch look --site test --memory "$GITHUB_WORKSPACE/.watch/look-test.json"
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .watch
+          key: watch-test-look-${{ github.run_id }}-${{ github.run_attempt }}
 
   day:
     if: github.repository == 'guy-do-or-die/ahand' && (github.event.schedule == '11 5 * * *' || inputs.what == 'day')

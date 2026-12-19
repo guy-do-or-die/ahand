@@ -23,7 +23,7 @@ import { aHandCoreAbi } from "@ahand/abi";
 import { logWindowOf } from "@ahand/sdk";
 import { privateKeyToAddress } from "viem/accounts";
 
-import { REPO_ROOT, SITES, type SiteName } from "../../apps/web/deploy.ts";
+import { REPO_ROOT, siteAddress, SITES, type SiteName } from "../../apps/web/deploy.ts";
 import { dateOf, dayText, readDay } from "./day.ts";
 import { need, said, type Found, type Patience } from "./found.ts";
 import { githubIssues, type Issues } from "./issues.ts";
@@ -116,10 +116,11 @@ export function line(found: Found, isPublic: boolean): string {
 }
 
 /** What an issue says: the check, what should hold, and where to see more. */
-export function issueText(found: Found, run: string | undefined): string {
+export function issueText(found: Found, run: string | undefined, site: SiteName): string {
+  const own = site === "main" ? "" : ` --site ${site}`;
   return [
-    `The check \`${found.check}\` failed. What should hold: ${found.what}.`,
-    found.quiet ? "What it saw is not written here. In a clone, `bun run watch` shows it." : `Seen: ${found.detail ?? "nothing more"}`,
+    `The check \`${found.check}\` of ${siteAddress(site)} failed. What should hold: ${found.what}.`,
+    found.quiet ? `What it saw is not written here. In a clone, \`bun run watch${own}\` shows it.` : `Seen: ${found.detail ?? "nothing more"}`,
     ...(run ? [`Run: ${run}`] : []),
     "The watcher closes this issue when the check holds again.",
   ].join("\n\n");
@@ -130,7 +131,7 @@ export function issueText(found: Found, run: string | undefined): string {
  * what rings. When GitHub does not take an issue the run still fails for what rings, which is the
  * alarm itself.
  */
-export async function tell(found: readonly Found[], memory: Memory, issues: Issues | undefined, options: { at: string; run?: string; print: (text: string) => void }): Promise<Found[]> {
+export async function tell(found: readonly Found[], memory: Memory, issues: Issues | undefined, options: { at: string; site: SiteName; run?: string; print: (text: string) => void }): Promise<Found[]> {
   let open = new Map<string, number>();
   try {
     if (issues) open = await issues.open();
@@ -150,7 +151,7 @@ export async function tell(found: readonly Found[], memory: Memory, issues: Issu
   for (const each of ring) {
     options.print(`RINGS ${each.check}`);
     const issue = open.get(each.check);
-    if (issues) await tried(() => (issue === undefined ? issues!.create(each.check, issueText(each, options.run)) : issues!.comment(issue, issueText(each, options.run))));
+    if (issues) await tried(() => (issue === undefined ? issues!.create(each.check, issueText(each, options.run, options.site)) : issues!.comment(issue, issueText(each, options.run, options.site))));
   }
   for (const check of over) {
     options.print(`OVER  ${check}`);
@@ -221,8 +222,8 @@ async function main(argv: string[]): Promise<number> {
   if (!file) return found.some((each) => each.holds === false) ? 1 : 0;
 
   const run = env.GITHUB_RUN_ID ? `https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
-  const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER, api: env.GITHUB_API_URL }) : undefined;
-  const ring = await tell(found, memory, issues, { at: new Date().toISOString(), run, print: console.log });
+  const issues = env.GITHUB_TOKEN && env.GITHUB_REPOSITORY ? githubIssues({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, owner: env.GITHUB_REPOSITORY_OWNER, api: env.GITHUB_API_URL, site }) : undefined;
+  const ring = await tell(found, memory, issues, { at: new Date().toISOString(), site, run, print: console.log });
   const going = Object.entries(memory.troubles).filter(([check, trouble]) => trouble.rung && !ring.some((each) => each.check === check));
   for (const [check, trouble] of going) console.log(`going on since ${trouble.since}: ${check}`);
   writeMemory(file, memory);

@@ -406,7 +406,7 @@ describe("the two nodes", () => {
     const rings = async () => {
       await town.settle();
       const found = await lookAtMoney(town.settings([town.chain.rpc, liar.url, spare.url]), memory, HASTY);
-      return (await tell(found, memory, undefined, { at: "now", print: () => {} })).map((each) => each.check);
+      return (await tell(found, memory, undefined, { at: "now", site: "main", print: () => {} })).map((each) => each.check);
     };
     // The local chain's clock is its own: how old its block is says nothing here.
     expect((await rings()).filter((check) => check !== "chain-fresh")).toEqual(["chain-agree"]);
