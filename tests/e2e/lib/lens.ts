@@ -47,3 +47,14 @@ export async function lensOn(page: Page): Promise<void> {
   await expect(html).toHaveAttribute("data-lens", "on");
   await expect.poll(() => kept(page), { timeout: 5_000 }).toBe(true);
 }
+
+/**
+ * Turns the lens off with the same switch and waits until this device keeps that too: a page
+ * opened before the choice is written comes up with the lens still on.
+ */
+export async function lensOff(page: Page): Promise<void> {
+  const html = page.locator("html");
+  if ((await html.getAttribute("data-lens")) === "on") await page.getByTestId("shell-lens").click();
+  await expect(html).not.toHaveAttribute("data-lens", "on");
+  await expect.poll(() => kept(page), { timeout: 5_000 }).toBe(false);
+}

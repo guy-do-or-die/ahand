@@ -17,7 +17,7 @@ import { formatEther, getAddress, isAddressEqual, zeroHash, type Address, type H
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { craft, shakenAndGiven, setBlocked } from "../lib/feat-thank/fixtures";
-import { lensOn } from "../lib/lens";
+import { lensOff, lensOn } from "../lib/lens";
 import { balanceOf, code, hands, pending, rpc, thanks, type Rpc } from "../lib/rpc";
 import { readStand, seed, standSlot, tokenOf, type StandInfo } from "../lib/stand";
 import { HOLD_PRESS_MS } from "../lib/ways";
@@ -216,8 +216,7 @@ async function expectRowsMatchReceipts(rows: SpentRow[]): Promise<bigint> {
 test("an answer opened on /thank and on /tip stands where it was opened: the page is not brought to rest on a section by itself", async ({ page }) => {
   // The calm view, as a person finds it: there the sections a Hand brings once drew the page down
   // on a phone, and on a laptop the form alone did, though nobody scrolled.
-  await page.getByTestId("shell-lens").click();
-  await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
+  await lensOff(page);
   // Every place the page stands at, frame by frame, kept by the page itself from its first frame.
   await page.addInitScript(() => {
     const seen: number[] = [];
