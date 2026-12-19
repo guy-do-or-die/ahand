@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and three of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and four of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
 
 ## Core
 
@@ -118,3 +118,7 @@ Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. 
 ### 25. A reader names one Signals, and a new one starts from nothing
 
 Anyone can deploy another Signals over the same Core, and it records the same Hands with the same events. A reader that counts 🙏, 🙌, 👍 or 👎 names the one Signals it trusts by its address and reads only that one's events, as this site does with the address its configuration names (`signals`). One that reads every contract's events may count a Hand twice, or take a stranger's event for its own. A signed reply and an author's consent are signed for one Signals at its address, so a new deployment takes none of those given before: a giver's 👎 needs a reply signed for it (`NotReplied`), an author's mint a consent given to it (`NoConsent`), and what each account has `counted` and has been `downed` starts at nothing. Before launch that costs nobody anything. After it, a new Signals takes away the 👎 of every giver whose Hand is still within its window, so it is deployed only once those windows have closed. The token Signals counts in is the owner's to change (`setMeasure`): from then on a Hand in the old one takes no 👎 and no plain donation, and the app promises a 👎 only by the one it reads from the chain, never by its build's.
+
+### 26. A reply names a Hand by its number and its data, not by its raiser
+
+A reply signed for a giver names the Hand's number, the giver, the reward and the hash of the Hand's data. If the chain is reorganised and another Hand with the same data, and a reward not below the one the reply names, comes to stand under that number, the reply passes there too, and a 👎 put with it marks that Hand's raiser (`test_oda1280_L4_aReplyOnATwinMarksOnlyTheCopier` in `contracts/test/Oda1280.t.sol`). The data names the key that signs the replies, so the raiser marked is one whose data names that key: the same raiser with the Hand raised again, someone who copied another's data, or someone who raised data another prepared. No raiser is marked by a reply from a key their data does not name. The contract cannot tell the two Hands apart. This app signs a reply only once the Hand stands in a block the network calls safe.
