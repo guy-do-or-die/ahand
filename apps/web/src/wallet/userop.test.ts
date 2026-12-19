@@ -533,6 +533,14 @@ describe("asking the bundler seldom", () => {
     expect(reads).toBe(2);
     expect(throttled({ receipt: async () => undefined, known: async () => false, opNonce: async () => 3n }).ran).toBeUndefined();
   });
+
+  test("the nonce is read at the block the follow names, not at the node's latest one", async () => {
+    const asked: (bigint | undefined)[] = [];
+    const ports = throttled({ receipt: async () => undefined, known: async () => false, opNonce: async (at) => (asked.push(at), 3n), ran: async () => undefined });
+    const chain = { getBlock: async () => ({ number: 1_234n, timestamp: 5n }) } as unknown as PublicClient;
+    await opFateOf(chain, ports, { opHash: keccak256(stringToBytes("op")), opNonce: 3, fromBlock: 1_000, from: ME });
+    expect(asked).toEqual([1_234n]);
+  });
 });
 
 describe("Take out of all that is held, with the gas in USDC", () => {

@@ -647,7 +647,7 @@ export function throttled(ports: WatchPorts, every = BUNDLER_EVERY): WatchPorts 
       if (looks.known++ % every !== 0) return true;
       return ports.known(opHash);
     },
-    opNonce: () => ports.opNonce(),
+    opNonce: (blockNumber) => ports.opNonce(blockNumber),
     ...(ports.ran ? { ran: ports.ran } : {}),
   };
 }
