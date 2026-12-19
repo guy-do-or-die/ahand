@@ -342,6 +342,10 @@ jobs:
           [ "$hash" = "$(jq -r .hash build.json)" ] || { echo "the folder hashes to $hash, build.json says $(jq -r .hash build.json)"; exit 1; }
           echo "$found files, hash $hash"
 
+      # What the test site's project runs on the same commit, with a vercel.json and a function of its own.
+      - name: The test site's build
+        run: bun apps/web/deploy.ts build test
+
       # git archive: the commit's files alone, in another folder, without .git. The page names its
       # commit, so the build is told it as Vercel's is (tools/manifest.ts `appTreeState`).
       - name: Built again elsewhere, the same files

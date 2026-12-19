@@ -266,6 +266,15 @@ test("the site is built with the Bun that CI pins, so bun.lock installs frozen o
   expect(workflow).not.toContain("setup-bun");
 });
 
+test("CI runs the very build each site's project runs", () => {
+  const workflow = Bun.YAML.parse(readFileSync(join(REPO_ROOT, ".github/workflows/check.yml"), "utf8")) as { jobs: { site: { steps: { run?: string }[] } } };
+  const runs = workflow.jobs.site.steps.map((step) => step.run);
+  for (const name of ["main", "test"] as const) {
+    const { buildCommand } = JSON.parse(readFileSync(vercelFileOf(name), "utf8")) as { buildCommand: string };
+    expect(runs).toContain(buildCommand.replace(`cd ../.. && npx -y bun@${BUN}`, "bun"));
+  }
+});
+
 describe("apps/web/vercel.json (the public test deployment)", () => {
   test("is exactly what a fresh public build needs: bun apps/web/deploy.ts write", () => {
     expect(readFileSync(vercelFileOf("main"), "utf8")).toBe(formatJson(expectedVercelJson(dist, configFile)));
