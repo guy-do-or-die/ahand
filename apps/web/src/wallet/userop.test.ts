@@ -425,6 +425,11 @@ describe("an operation's fate", () => {
       expect(at({ ran: async () => Promise.reject(new Error("block range too large")) })).rejects.toThrow("block range too large");
     });
 
+    test("the EntryPoint's record is read as soon as the nonce moves, so an operation whose calls failed ends at once, without the bundler", async () => {
+      const ran = async () => ({ success: false, txHash: "0xbb" as Hex, reason: "0x1234" as Hex });
+      expect(await at({ ran }, async () => undefined, 1, 141n)).toEqual({ state: "landed", receipt: failed, success: false, reason: "0x1234" });
+    });
+
     test("its effect is looked for again after the nonce is read: an operation that lands between the two reads is found", async () => {
       let nonceRead = false;
       const opNonce = async () => ((nonceRead = true), 4n);
@@ -484,7 +489,7 @@ describe("the EntryPoint's own record of an operation", () => {
 });
 
 describe("asking the bundler seldom", () => {
-  test("on the first look and every second one after; in between no receipt yet and the operation still held", async () => {
+  test("on the first look and every fifteenth one after; in between no receipt yet and the operation still held", async () => {
     const asked: string[] = [];
     const ports = throttled({
       receipt: async () => (asked.push("receipt"), { success: true, txHash: "0xaa" as Hex }),
@@ -493,11 +498,30 @@ describe("asking the bundler seldom", () => {
     });
     const op = keccak256(stringToBytes("op"));
     expect(await ports.receipt(op)).toMatchObject({ txHash: "0xaa" });
-    expect(await ports.receipt(op)).toBeUndefined();
     expect(await ports.known(op)).toBe(false);
-    expect(await ports.known(op)).toBe(true);
+    for (let look = 1; look < 15; look++) {
+      expect(await ports.receipt(op)).toBeUndefined();
+      expect(await ports.known(op)).toBe(true);
+    }
     expect(await ports.receipt(op)).toMatchObject({ txHash: "0xaa" });
     expect(asked).toEqual(["receipt", "known", "receipt"]);
+  });
+
+  test("a minute of looks at a pending operation, one a second, asks the bundler four times: its receipt, and whether it holds it only once the wait is over", async () => {
+    const asked: string[] = [];
+    const ports = throttled({
+      receipt: async () => (asked.push("receipt"), undefined),
+      known: async () => (asked.push("known"), true),
+      opNonce: async () => 3n,
+      ran: async () => undefined,
+    });
+    const chain = (now: number) => ({ getBlock: async () => ({ number: BigInt(1_000 + now * 5), timestamp: BigInt(now) }) }) as unknown as PublicClient;
+    const sent = { opHash: keccak256(stringToBytes("op")), opNonce: 3, fromBlock: 1_000, from: ME };
+    const look = (now: number) => opFateOf(chain(now), ports, sent, undefined, { block: 1_000, at: 0 });
+    for (let now = 0; now < 60; now++) expect(await look(now)).toEqual({ state: "waiting" });
+    expect(asked).toEqual(["receipt", "receipt", "receipt", "receipt"]);
+    expect(await look(10 * DROP_SECONDS)).toEqual({ state: "waiting" });
+    expect(asked).toContain("known");
   });
 
   test("the EntryPoint's record is the chain's, not the bundler's: read on every look", async () => {

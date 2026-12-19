@@ -518,13 +518,14 @@ export type OpFate =
  *
  * While the nonce is free the operation may still run: waiting while the bundler holds it (or
  * does not answer), or until the wait that began at `since` (the hand-over, or a reload) has run
- * its course in blocks and by the clock; after that "unseen", never dropped.
+ * its course in blocks and by the clock; after that "unseen", never dropped. The bundler is asked
+ * whether it holds it only once that wait is over: until then its word changes nothing.
  *
  * Once the nonce went past it, no operation with its nonce can ever run again: only whether this
- * one ran is open, whoever holds it. After the same wait, that is read from the chain over the
- * whole stretch from `fromBlock` to the block the nonce was read at, so the block that moved the
- * nonce is in it: the EntryPoint's own record of the operation (`ran`), and the action's effect
- * (`probe`). Either found: landed. Neither found: "dropped". With neither way to look, nothing is
+ * one ran is open, whoever holds it. That is read from the chain over the whole stretch from
+ * `fromBlock` to the block the nonce was read at, so the block that moved the nonce is in it: the
+ * EntryPoint's own record of the operation (`ran`), at once, and the action's effect (`probe`).
+ * Either found: landed. Neither found after the same wait: "dropped". With neither way to look, nothing is
  * certain and it is waiting; with the probe alone, also while the bundler still lists it. A landed
  * operation is never called dropped. Sends nothing.
  */
@@ -551,18 +552,16 @@ export async function opFateOf(
   const nonce = await ports.opNonce(block.number);
   const latest = { block: Number(block.number), at: Number(block.timestamp) };
   if (nonce <= BigInt(sent.opNonce)) {
-    const held = await ports.known(sent.opHash).catch(() => true);
-    if (held || !waitedEnough(latest, sent.fromBlock, since)) return { state: "waiting" };
+    if (!waitedEnough(latest, sent.fromBlock, since) || (await ports.known(sent.opHash).catch(() => true))) return { state: "waiting" };
     return { state: "unseen" };
   }
+  const ran = ports.ran ? await ports.ran(sent.opHash, sent.fromBlock, latest.block) : undefined;
+  if (ran) return landedAs(client, ran);
   if (!waitedEnough(latest, sent.fromBlock, since)) return { state: "waiting" };
   if (!ports.ran) {
     // Without the EntryPoint's record, a bundler that still lists the operation may list it
     // because it ran (its receipt not asked on this look), and with no probe nothing is certain.
     if (!probe || (await ports.known(sent.opHash).catch(() => true))) return { state: "waiting" };
-  } else {
-    const ran = await ports.ran(sent.opHash, sent.fromBlock, latest.block);
-    if (ran) return landedAs(client, ran);
   }
   // Looked for again, now up to a block at or past the one the nonce was read at.
   return (await effect()) ?? { state: "dropped" };
@@ -625,11 +624,12 @@ function signerOf(owner: GasOwner) {
 
 /**
  * How seldom a follow asks the bundler: on every `BUNDLER_EVERY`th look. Pimlico's public endpoint
- * takes 20 requests a minute from one address, and a look on each tick of Base Sepolia's pace
- * (2 s) would ask 30 times. Between two asks the follow reads the chain only (the action's own
- * effect, the EntryPoint nonce). Counted in looks, not read from a clock.
+ * takes 20 requests a minute from one address, which everybody behind one Wi-Fi shares, and a look
+ * comes about every second (useSend.ts `nextBlock`). Between two asks the follow reads the chain
+ * only (the action's own effect, the EntryPoint nonce and its record of the operation), which is
+ * enough to see it land or fail. Counted in looks, not read from a clock.
  */
-export const BUNDLER_EVERY = 2;
+export const BUNDLER_EVERY = 15;
 
 /**
  * The bundler's two answers on the first look and then on every `every`th: in between, the
