@@ -3,7 +3,7 @@
  * strings a block explorer's form and a terminal take, and the one line that serves this file.
  * No DOM, no network: everything here is tested in logic.test.ts.
  */
-import { castLine, fromText, payeeProblem, peekLink, seenIn, shortKeyIn, type Call, type Give, type HandState, type LinkOptions, type PayeeContext, type SignedShake } from "@ahand/sdk";
+import { castLine, fromText, openKeyIn, payeeProblem, peekLink, seenIn, shortKeyIn, type Call, type Give, type HandState, type LinkOptions, type PayeeContext, type SignedShake } from "@ahand/sdk";
 import { formatUnits, getAddress, isAddress, isAddressEqual, zeroAddress, type Address } from "viem";
 
 /** Core's BPS: the whole reward. */
@@ -147,6 +147,15 @@ export function fileServe(href: string, port: number): { folder: string; command
   };
 }
 
+/** Whether an address with nothing after `#` is a public Hand's short link. */
+function openShort(before: string): boolean {
+  try {
+    return openKeyIn(new URL(before).pathname) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /** What the hand field names: a Hand on a chain's Core, a short link (kept on relays, read by the app), or nothing. */
 export type HandAsked = { handId: bigint; chainId?: number; core?: Address } | { short: true } | undefined;
 
@@ -154,7 +163,8 @@ export type HandAsked = { handId: bigint; chainId?: number; core?: Address } | {
  * Reads the hand field without the network: a Hand's number, or whatever of its address a person
  * holds — the whole address with its link, the link alone after `#`, or a numbered address. A link
  * is only peeked at for its number, its chain and its Core; the Hand's terms are read from Core.
- * A short link names no Hand by itself: its address is kept on relays.
+ * A short link names no Hand by itself: its address is kept on relays. A public Hand's has nothing
+ * after `#`, so it is told by its path.
  */
 export function handAsked(text: string, options: LinkOptions): HandAsked {
   const value = text.trim();
@@ -169,6 +179,7 @@ export function handAsked(text: string, options: LinkOptions): HandAsked {
     const head = peekLink(fromText(fragment, options), options);
     return { handId: head.handId, chainId: head.chainId, core: head.core };
   }
+  if (openShort(before)) return { short: true };
   const seen = seenIn(before, options);
   if (seen.handId === undefined) return undefined;
   return { handId: seen.handId, chainId: seen.chainId, core: seen.core };

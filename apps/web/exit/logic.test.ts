@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { domain, encodeLive, keyOfSeed, newSeed, newShortKey, toAddress, toShortAddress, toText, type Give, type Hand, type SignedShake } from "@ahand/sdk";
+import { domain, encodeLive, keyOfSeed, makeShortRecords, newSeed, shortAddressOf, toAddress, toText, type Give, type Hand, type SignedShake } from "@ahand/sdk";
 import { privateKeyToAddress } from "viem/accounts";
 
 import { handAsked, bpsText, castCall, castSend, destinationOf, explorerValue, fileServe, lockedShares, shareOf, span, stateBadge, unitsText } from "./logic";
@@ -218,9 +218,10 @@ describe("handAsked: the hand field takes a number or whatever of the Hand's add
   });
 
   test("a short link is told apart: its address is kept on relays", () => {
-    const author = new Uint8Array(32).fill(7);
-    expect(handAsked(toShortAddress({ site: SITE, author, key: newShortKey() }), options)).toEqual({ short: true });
-    expect(handAsked(toShortAddress({ site: SITE, author, key: newShortKey(), card: true }), options)).toEqual({ short: true });
+    for (const made of [makeShortRecords("/h/#AAAA", "bare"), makeShortRecords("/46#AAAA", "card"), makeShortRecords("/46#AAAA", "open")]) {
+      const { link, qr } = shortAddressOf(SITE, made);
+      for (const text of [link, qr]) expect(handAsked(text, options)).toEqual({ short: true });
+    }
   });
 
   test("text that is neither throws the link's own error, or names nothing", () => {
