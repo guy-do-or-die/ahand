@@ -77,7 +77,8 @@ import type { AppConfig } from "../config/schema";
  *
  * What may not go this way goes the ETH way instead (`fallback`): an address whose code is someone
  * else's delegation, a paused paymaster, a bundler that does not answer or turns the operation
- * down before taking it. Once the bundler has the operation, nothing is ever sent again: an answer
+ * down before taking it, and an account whose USDC covers the action but not its gas, when its ETH
+ * covers the cost. Once the bundler has the operation, nothing is ever sent again: an answer
  * that may have come after it took it is "unknown" and is settled by the operation's hash, its
  * EntryPoint nonce, the EntryPoint's own record of it and the action's own effect, like a
  * transaction (`settleUserOp`, `opFateOf`).
@@ -185,7 +186,8 @@ export type OpFailure =
   | { kind: "fallback"; why: string }
   /** `said`: what the wallet answered, for the lens (wallet/said.ts). */
   | { kind: "rejected"; said?: string }
-  | { kind: "short"; gas: bigint }
+  /** `gasOnly`: the account holds what the calls themselves move, and only the gas does not fit beside it. */
+  | { kind: "short"; gas: bigint; gasOnly: boolean }
   | { kind: "offline"; message: string }
   | { kind: "error"; message: string; said?: string };
 
@@ -399,7 +401,8 @@ export async function prepareUserOp(
   // Short before any window: the calls' own USDC and the usual gas.
   const spent = usdcSpent(calls, route.usdc.address, route.gas.paymaster);
   const usual = gasInUsdc(callsGas, before, route);
-  if (before.usdc < spent + usual) return { ok: false, failure: { kind: "short", gas: usual } };
+  const gasOnly = before.usdc >= spent;
+  if (before.usdc < spent + usual) return { ok: false, failure: { kind: "short", gas: usual, gasOnly } };
 
   const ask = async <T>(signing: Signing, run: () => Promise<T>, amount?: bigint): Promise<{ ok: true; value: T } | { ok: false; failure: OpFailure }> => {
     onSigning(signing, amount);
@@ -445,7 +448,7 @@ export async function prepareUserOp(
       const floor = callGasFloor(calls);
       return { ok: true, op: op.callGasLimit < floor ? { ...op, callGasLimit: floor } : op };
     } catch (error) {
-      if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: usual } };
+      if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: usual, gasOnly } };
       return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };
     }
   };
@@ -456,7 +459,7 @@ export async function prepareUserOp(
     const prefund = circlePrefund(op, before.price);
     const over = overCap(op, prefund, caps);
     if (over) return { ok: false, failure: { kind: "fallback", why: over } };
-    if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund } };
+    if (before.usdc < spent + prefund) return { ok: false, failure: { kind: "short", gas: prefund, gasOnly } };
     return { ok: true, prefund };
   };
   let filled = await fill();
@@ -496,7 +499,7 @@ export async function handOver(ports: UserOpPorts, prepared: PreparedSend): Prom
     return { ok: true, opHash };
   } catch (error) {
     if (!notTaken(error)) return { ok: false, unknown: said(error) };
-    if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: prepared.prefund } };
+    if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: prepared.prefund, gasOnly: true } };
     return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };
   }
 }

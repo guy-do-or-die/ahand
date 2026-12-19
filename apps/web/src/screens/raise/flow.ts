@@ -71,7 +71,7 @@ export interface Ports {
   onStep(step: Step, of: number): void;
   /**
    * Gas is paid in USDC (wallet/state.ts `usdcGas`): the approve and the raise go as one step, and
-   * the balance must hold the reward and `gasUsdc` (the screen's estimate) instead of some ETH.
+   * the balance must hold the reward and `gasUsdc` (the screen's estimate), or the reward beside some ETH.
    */
   usdcGas?: { gasUsdc?: bigint };
   /** The raise's hash or batch id is kept on the device: from here a reload resumes instead of sending again. */
@@ -274,7 +274,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   }
   if (ports.usdcGas) {
     const gas = ports.usdcGas.gasUsdc ?? 0n;
-    if (balance < draft.reward + gas) return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas } };
+    // With some ETH the send itself says whether it covers the cost (wallet/send.ts).
+    if (balance < draft.reward || (balance < draft.reward + gas && eth === 0n)) return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas } };
   } else if (balance < draft.reward) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
   // The reward is there, and only the cost has nothing to be paid with: the sentence names that alone.
   else if (eth === 0n) return { ok: false, problem: { id: "raise.error.noEth" } };

@@ -31,8 +31,9 @@ import { handOver, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, thr
  * 7. With `usdc` (a wallet Privy keeps, on a build that pays gas in USDC: wallet/userop.ts), the
  *    calls go as one user operation that carries the whole action, and the intent is a "userop"
  *    one: its hash is known, and kept, before the bundler is asked. What may not go that way (the
- *    bundler not answering, an address with other code) goes the ETH way, as steps, when the
- *    account has ETH to pay with; with none the send fails and says why.
+ *    bundler not answering, an address with other code, too little USDC for the gas alone) goes
+ *    the ETH way, as steps, when the account has ETH to pay with; with none the send fails and
+ *    says why.
  */
 
 /** What a send does, kept with its intent so a reload knows which effect to look for. */
@@ -376,16 +377,19 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
   }
 
   let fallback: string | undefined;
+  let shortGas: SendResult | undefined;
   if (options.usdc) {
     const viaOp = await sendUserOperation(env, from, calls, simulation.gas.reduce((sum, gas) => sum + gas, 0n), options);
     if (!("fallback" in viaOp)) return viaOp;
     // The ETH way, when the account has ETH to pay with (checked next).
-    fallback = viaOp.fallback;
+    ({ fallback, shortGas } = viaOp);
   }
 
   // The cost in ETH, before the wallet is asked: a wallet refuses (or fails) an account that cannot
   // pay it, and then nothing says how much is missing.
   const eth = await ethNeeded(env, from, calls, simulation.gas);
+  // Only the USDC for the gas is missing, and the ETH does not cover the cost either: the USDC is what is asked for.
+  if (shortGas && (eth === "offline" || eth.have < eth.need)) return shortGas;
   if (eth === "offline" && fallback !== undefined) return { ok: false, reason: "offline", step: 0, sent, message: fallback };
   if (eth !== "offline" && eth.have < eth.need) return { ok: false, reason: "short-eth", step: 0, sent, ...eth, ...(fallback !== undefined ? { message: fallback } : {}) };
 
@@ -511,15 +515,23 @@ async function sendBatch(env: SendEnv, wallet: SignedInWallet, calls: readonly C
   return followBatch(env, wallet, intent, { ...options, ...(last?.probe ? { probe: last.probe } : {}) });
 }
 
+/** An operation that may not go this way, of which nothing was handed over or taken. `shortGas`: what to say when the ETH way is closed too. */
+interface EthWay {
+  fallback: string;
+  shortGas?: SendResult;
+}
+
 /** How a failure before the bundler took the operation reads as a send's result. */
-function opFailed(failure: OpFailure): SendResult | { fallback: string } {
+function opFailed(failure: OpFailure): SendResult | EthWay {
   switch (failure.kind) {
     case "fallback":
       return { fallback: failure.why };
     case "rejected":
       return { ok: false, reason: "rejected", step: 0, sent: [], ...(failure.said ? { said: failure.said } : {}) };
-    case "short":
-      return { ok: false, reason: "short-gas", step: 0, sent: [], gas: failure.gas };
+    case "short": {
+      const shortGas: SendResult = { ok: false, reason: "short-gas", step: 0, sent: [], gas: failure.gas };
+      return failure.gasOnly ? { fallback: "too little USDC for the gas", shortGas } : shortGas;
+    }
     case "offline":
       return { ok: false, reason: "offline", step: 0, sent: [], message: failure.message };
     case "error":
@@ -532,7 +544,7 @@ function opFailed(failure: OpFailure): SendResult | { fallback: string } {
  * are needed), its intent kept with its hash, handed to the bundler, then followed by its receipt.
  * `{ fallback }` when it may not go this way and nothing was handed over.
  */
-async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Call[], callsGas: bigint, options: SendOptions): Promise<SendResult | { fallback: string }> {
+async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Call[], callsGas: bigint, options: SendOptions): Promise<SendResult | EthWay> {
   const { onIntent, onProgress, steps } = options;
   const { route } = options.usdc!;
   const of = calls.length;

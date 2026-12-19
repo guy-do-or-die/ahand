@@ -327,7 +327,7 @@ describe("words that do not fit", () => {
 });
 
 describe("gas paid in USDC", () => {
-  test("the balance must hold the reward and the cost in USDC, said before the account is asked anything; ETH is not asked for", async () => {
+  test("with no ETH the balance must hold the reward and the cost in USDC, said before the account is asked anything; ETH is not asked for", async () => {
     const double = batchingWallet(ANVIL_KEYS[1]!);
     const steps: string[] = [];
     const ports: Ports = {
@@ -338,7 +338,8 @@ describe("gas paid in USDC", () => {
       usdcGas: { gasUsdc: 5_000n },
     };
     const held = await balance(double.address);
-    expect(await raise(draft("A ride to the airport", held), ctx, ports)).toEqual({
+    const noEth = { ...ctx, client: { ...ctx.client, getBalance: async () => 0n } as typeof ctx.client };
+    expect(await raise(draft("A ride to the airport", held), noEth, ports)).toEqual({
       ok: false,
       problem: { id: "raise.error.shortUsdc", amount: held, gas: 5_000n },
     });

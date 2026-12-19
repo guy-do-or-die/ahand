@@ -172,6 +172,24 @@ describe("too little to pay the cost with", () => {
     expect(await raise(draft(), holding(10_000_000n, 10n ** 18n), never())).toEqual({ ok: false, problem: { id: "raise.error.short", amount: 20_000_000n } });
   });
 
+  test("gas in USDC: a balance that holds the reward and not its gas goes on when there is ETH, and is refused when there is none or the reward itself is not there", async () => {
+    const holding = (usdc: bigint, eth: bigint) =>
+      ({
+        ...ctx,
+        client: new Proxy(ctx.client, {
+          get: (target, key) => (key === "getBalance" ? async () => eth : key === "readContract" ? async (args: { functionName?: string }) => (args.functionName === "allowance" ? 0n : usdc) : Reflect.get(target, key)),
+        }),
+      }) as RaiseContext;
+    let sends = 0;
+    const paying = () => ports(async () => (sends++, { ok: false, reason: "rejected", step: 0, sent: [] }) as SendResult, { usdcGas: { gasUsdc: 5_000n } });
+    const short = { ok: false, problem: { id: "raise.error.shortUsdc", amount: 20_000_000n, gas: 5_000n } };
+    expect(await raise(draft(), holding(20_004_000n, 0n), paying())).toMatchObject(short);
+    expect(await raise(draft(), holding(19_999_999n, 10n ** 18n), paying())).toMatchObject(short);
+    expect(sends).toBe(0);
+    expect(await raise(draft(), holding(20_004_000n, 10n ** 18n), paying())).toMatchObject({ ok: false, problem: { id: "common.error.refused" } });
+    expect(sends).toBe(1);
+  });
+
   test("too little ETH says how much more, and nothing is kept; a refusal that is not Core's is never 'you need more'", async () => {
     const short = await raise(draft(), ctx, ports(async () => ({ ok: false, reason: "short-eth", step: 0, sent: [], need: 90_000_000_000_000n, have: 20_000_000_000_000n }) as SendResult));
     expect(short).toEqual({ ok: false, problem: { id: "common.error.shortEth", eth: 70_000_000_000_000n } });

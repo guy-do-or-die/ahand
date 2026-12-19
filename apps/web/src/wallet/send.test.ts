@@ -701,15 +701,40 @@ describe("gas in USDC: the action as one user operation", () => {
     expect(fake.signed).toEqual(["operation"]);
   });
 
-  test("too little USDC for the reward and the gas: short, said before any window opens", async () => {
+  test("too little USDC for the reward: short, said before any window opens, whatever ETH there is", async () => {
     const double = walletDouble(raiserKey);
-    const fake = fakePorts({ usdc: 10n * USD });
     const { terms } = await raiseTerms();
+    const fake = fakePorts({ usdc: terms.reward - 1n });
     const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)], { usdc: { route, ports: async () => fake.ports } });
     expect(result).toMatchObject({ ok: false, reason: "short-gas", step: 0, sent: [] });
     if (!result.ok && result.reason === "short-gas") expect(result.gas).toBeGreaterThan(0n);
     expect(fake.signed).toEqual([]);
     expect(double.asked.filter((m) => m.startsWith("eth_send") || m.startsWith("wallet_send"))).toEqual([]);
+  });
+
+  test("the USDC covers the action and not its gas: the ETH way when the account's ETH covers the cost; with too little ETH the USDC is asked for", async () => {
+    const { terms } = await raiseTerms();
+    const calls = [approveCall(usd, chain.core, terms.reward), raiseCall(chain.core, terms)];
+    // Just the reward, so not even the usual gas fits; and the usual gas fits, but not the prefund the bundler's answer asks for.
+    for (const usdc of [terms.reward, terms.reward + 2_000n]) {
+      const fake = fakePorts({ usdc, delegated: true, allowance: 40_000n });
+      const balance = await client.getBalance({ address: raiser });
+      await rpc("anvil_setBalance", [raiser, "0x1"]);
+      try {
+        const poor = walletDouble(raiserKey);
+        expect(await sendCalls(env(), poor.wallet, calls, { usdc: { route, ports: async () => fake.ports } })).toMatchObject({ ok: false, reason: "short-gas", sent: [] });
+        expect(poor.sendTransactions()).toBe(0);
+      } finally {
+        await rpc("anvil_setBalance", [raiser, numberToHex(balance)]);
+      }
+    }
+    const fake = fakePorts({ usdc: terms.reward + 2_000n, delegated: true, allowance: 40_000n });
+    const double = walletDouble(raiserKey);
+    const result = await sendCalls(env(), double.wallet, calls, { usdc: { route, ports: async () => fake.ports }, noBatches: true });
+    expect(result).toMatchObject({ ok: true });
+    expect(handIdOf(result)).toBeGreaterThan(0n);
+    expect(double.sendTransactions()).toBe(2);
+    expect(fake.handed).toEqual([]);
   });
 
   test("the person says no to the permit: rejected, and nothing is handed over", async () => {
