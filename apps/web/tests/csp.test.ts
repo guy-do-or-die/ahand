@@ -17,6 +17,9 @@ describe("the app's CSP", () => {
     expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], keep: true })).toBe(appCsp(keep, "header"));
     expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [], keep: true }, { anyRpc: true })).toContain("worker-src 'none'");
     expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, keep: true })).toEqual(keep);
+    // Relays that keep only the first record are relays to connect to as well; none named changes nothing.
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, firstRelays: ["wss://first.example"], keep: true }).relays).toEqual([...sources.relays, "wss://first.example"]);
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, firstRelays: [], keep: true })).toEqual(keep);
     expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, keep: "yes" })).toEqual(sources);
   });
 

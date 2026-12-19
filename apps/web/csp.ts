@@ -75,12 +75,12 @@ export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*
 
 /** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
   const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
   const names = typeof config.names?.resolver === "string" ? config.names.resolver : undefined;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: list(config.relays), ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}) };
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
