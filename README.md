@@ -2,7 +2,7 @@
 
 aHand lets someone ask for help and put a reward behind the request. The request travels as a link
 from person to person; each person who passes it on can keep a share of the reward, and whoever
-helps sends an answer back along the route. When the raiser says thanks, one call to the contract pays
+helps sends an answer, sealed, to the one who asked. When the raiser says thanks, one call to the contract pays
 the giver and everyone on the route at once; without thanks, the whole reward goes back to the raiser
 after the end date. The contract (`contracts/src/AHandCore.sol`, "Core") holds the rewards and does
 the arithmetic; the web app, the SDK and the command-line tool are ways to talk to it, and none of

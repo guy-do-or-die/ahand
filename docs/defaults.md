@@ -16,7 +16,7 @@ Also on `/raise`:
 
 - **Visibility** starts as unlisted: the title shows in previews, the rest stays inside the link ([links](links.md#three-modes-and-who-sees-what)).
 - **The token** is the chain's dollar token, USDC on Base and test dollars on a stand (`TOKEN` in `apps/web/src/screens/raise/index.tsx`). Core and the SDK take any ERC-20.
-- **The cost** of every transaction is paid in ETH by whoever sends it. Nothing sponsors gas.
+- **The cost** of every transaction is paid by whoever sends it: from its USDC by a wallet Privy keeps, where the configuration has `gas`, and in ETH by any other ([app](app.md#logging-in-through-privy)). Nothing sponsors gas.
 
 ## Passing on and thanking
 
@@ -35,6 +35,6 @@ The chain's clock is "now": the latest block's timestamp, in the SDK, the app, `
 
 ## Logging in and the look
 
-- **Logging in** is Privy's one window on a public build: email, Google, Apple, X, Farcaster, a passkey or a crypto wallet. Inside a Farcaster client it is the client's own account, and in its web client the email when that gave none. A stand offers the browser's wallets and a dev wallet with the chain's public test accounts ([app](app.md#logging-in-through-privy)).
+- **Logging in** on a public build is aHand's own screen with Privy behind it: email, Google, X, Farcaster, Discord, GitHub, a passkey or a crypto wallet. Inside a Farcaster client it is the client's own account, and in its web client the email when that gave none. A stand offers the browser's wallets and a dev wallet with the chain's public test accounts ([app](app.md#logging-in-through-privy)).
 - **Privy's own confirmation windows** show only with the lens on. With the lens off the app's own review step is the confirmation (`showWalletUIs` in `apps/web/src/wallet/privy-host.tsx`).
 - **The theme** follows the device. A switch keeps an override on the device.
