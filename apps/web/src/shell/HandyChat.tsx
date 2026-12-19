@@ -2,6 +2,7 @@ import "./handy.css";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { config } from "../config";
 import { t } from "../i18n";
 import { cutKeys } from "../screens/landing/paste";
 import { deviceClock } from "../store/db";
@@ -177,7 +178,10 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
         clearTimeout(silence);
         silence = setTimeout(() => quiet.abort(), QUIET_MS);
       };
-      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page: screen, lens, messages }), signal: quiet.signal }).finally(heard);
+      // The network this page works on, so that Handy knows real dollars from test ones: the page says
+      // it, since an address can be served from either network and a kept page can be an older build.
+      const network = config.chain.id;
+      const response = await fetch("/api/handy/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, page: screen, network, lens, messages }), signal: quiet.signal }).finally(heard);
       if (!response.ok || !response.body) throw new Error(String(response.status));
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
