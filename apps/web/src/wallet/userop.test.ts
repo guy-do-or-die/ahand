@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { approveCall, attributionSuffix, raiseCall, thankCall, worstThankGas, PERMIT_CAP, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
-import { createPublicClient, custom, encodeAbiParameters, encodeErrorResult, encodeEventTopics, keccak256, numberToHex, parseAbi, parseAbiParameters, size, stringToBytes, TransactionReceiptNotFoundError, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
-import { entryPoint08Abi } from "viem/account-abstraction";
+import { createPublicClient, custom, encodeAbiParameters, encodeErrorResult, encodeEventTopics, http, keccak256, numberToHex, parseAbi, parseAbiParameters, size, stringToBytes, TransactionReceiptNotFoundError, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { createBundlerClient, entryPoint08Abi } from "viem/account-abstraction";
 
 import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { mostToSend, transferCall } from "../shell/money";
@@ -276,13 +276,63 @@ describe("before the bundler is asked", () => {
 describe("handing over", () => {
   const prepared = { op: { ...op(), signature: "0x22" as Hex }, opHash: keccak256(stringToBytes("op")), fromBlock: 100, prefund: 17_496n };
 
-  test("a turned-down operation (a JSON-RPC error) was not taken: the ETH way; a timeout may have been: unknown", async () => {
-    const refused = ports(before(), { send: async () => Promise.reject(Object.assign(new Error("UserOperation reverted during simulation with reason: 0x"), { code: -32500 })) });
-    expect(await handOver(refused.p, prepared)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
-    const slow = ports(before(), { send: async () => Promise.reject(Object.assign(new Error("The request took too long to respond."), { name: "TimeoutError" })) });
-    expect(await handOver(slow.p, prepared)).toMatchObject({ ok: false, unknown: expect.any(String) });
-    const cut = ports(before(), { send: async () => Promise.reject(Object.assign(new Error("fetch failed"), { name: "HttpRequestError" })) });
-    expect(await handOver(cut.p, prepared)).toMatchObject({ ok: false, unknown: expect.any(String) });
+  /** A real viem bundler client against a server that read the whole operation first, then answered `how`, or never. */
+  async function handedTo(how: (id: number) => Response | Promise<Response>, over: Partial<PreparedOp> = {}) {
+    let got = 0;
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const { id } = (await request.json()) as { id: number };
+        got++;
+        return how(id);
+      },
+    });
+    try {
+      const bundler = createBundlerClient({ client: createPublicClient({ transport: http("http://127.0.0.1:1") }), transport: http(`http://127.0.0.1:${server.port}`, { retryCount: 0, timeout: 300 }) });
+      const signed = { ...prepared.op, ...over };
+      const f = ports(before(), { send: async () => bundler.sendUserOperation({ ...signed, entryPointAddress: route.gas.entryPoint } as never) });
+      const answer = await handOver(f.p, { ...prepared, op: signed });
+      expect(got).toBe(1);
+      return answer;
+    } finally {
+      server.stop(true);
+    }
+  }
+  const rpcError = (code: number, message: string) => (id: number) => Response.json({ jsonrpc: "2.0", id, error: { code, message } });
+
+  test("a bundler that took the operation and whose answer was lost: unknown, never \"not sent\"", async () => {
+    const lost: [string, () => Response | Promise<Response>][] = [
+      ["no answer in time", () => new Promise<Response>(() => undefined)],
+      ["a gateway's 502", () => new Response("bad gateway", { status: 502 })],
+      ["a page instead of JSON", () => new Response("<html>", { headers: { "content-type": "text/html" } })],
+    ];
+    for (const [what, how] of lost) expect([what, await handedTo(how)]).toEqual([what, { ok: false, unknown: expect.any(String) }]);
+  });
+
+  test("a connection cut after the operation went: unknown, in every browser's words for it", async () => {
+    const real = globalThis.fetch;
+    const bundler = createBundlerClient({ client: createPublicClient({ transport: http("http://127.0.0.1:1") }), transport: http("http://127.0.0.1:1", { retryCount: 0 }) });
+    const f = ports(before(), { send: async (signed) => bundler.sendUserOperation({ ...signed, entryPointAddress: route.gas.entryPoint } as never) });
+    try {
+      for (const words of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) {
+        globalThis.fetch = (async () => Promise.reject(new TypeError(words))) as unknown as typeof fetch;
+        expect([words, await handOver(f.p, prepared)]).toEqual([words, { ok: false, unknown: expect.any(String) }]);
+      }
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  test("the operation's own hex never decides: \"429\" and \"aa33\" inside it", async () => {
+    const over = { callData: "0x0429aa33" as Hex };
+    expect(await handedTo(() => new Response("bad gateway", { status: 502 }), over)).toEqual({ ok: false, unknown: expect.any(String) });
+    expect(await handedTo(rpcError(-32500, "AA25 invalid account nonce"), over)).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+  });
+
+  test("turned down by the bundler (a JSON-RPC error) or stopped by its limit (429): not taken, the ETH way; AA33 is short of USDC", async () => {
+    expect(await handedTo(rpcError(-32500, "UserOperation reverted during simulation with reason: 0x"))).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    expect(await handedTo(() => new Response("too many requests", { status: 429 }))).toMatchObject({ ok: false, failure: { kind: "fallback" } });
+    expect(await handedTo(rpcError(-32500, "UserOperation reverted during simulation with reason: AA33 reverted"))).toMatchObject({ ok: false, failure: { kind: "short", gas: 17_496n } });
     expect(await handOver(ports(before()).p, prepared)).toEqual({ ok: true, opHash: prepared.opHash });
   });
 });

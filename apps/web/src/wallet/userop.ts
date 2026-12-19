@@ -27,8 +27,10 @@ import {
   getAbiItem,
   getTypesForEIP712Domain,
   http,
+  HttpRequestError,
   isAddressEqual,
   parseAbi,
+  RpcRequestError,
   stringify,
   type AbiEvent,
   type Address,
@@ -187,14 +189,19 @@ export type OpFailure =
   | { kind: "offline"; message: string }
   | { kind: "error"; message: string; said?: string };
 
-/** Everything the bundler or Privy said, with its causes, as one lowercase string. */
+/**
+ * Everything the bundler or Privy said, with its causes, as one lowercase string. viem writes the
+ * whole request into its errors' `message`, so of an error of viem's only its short message and
+ * its details are read: the operation's own hex can hold "aa33" or "429" by chance.
+ */
 function said(error: unknown): string {
   const parts: string[] = [];
   let node: unknown = error;
   const seen = new Set<unknown>();
   while (node && typeof node === "object" && !seen.has(node)) {
     seen.add(node);
-    for (const key of ["shortMessage", "details", "message"] as const) {
+    const keys = typeof (node as { shortMessage?: unknown }).shortMessage === "string" ? (["shortMessage", "details"] as const) : (["message"] as const);
+    for (const key of keys) {
       const value = (node as Record<string, unknown>)[key];
       if (typeof value === "string") parts.push(value);
     }
@@ -226,10 +233,21 @@ export function shortOfUsdc(error: unknown): boolean {
   return /aa33|exceeds balance|transfer amount exceeds|insufficient allowance|exceeds allowance/.test(said(error));
 }
 
-/** The bundler was not reached, or answered as no JSON-RPC server does (HTTP errors, a limit): the operation was not taken. */
-function notReached(error: unknown): boolean {
-  const name = (error as { name?: unknown } | undefined)?.name;
-  return name === "HttpRequestError" || name === "TimeoutError" || /failed to fetch|fetch failed|networkerror|network request failed|429|too many requests|rate limit/.test(said(error));
+/**
+ * Whether the bundler certainly did not take an operation it was handed: somewhere in the error's
+ * causes is its own JSON-RPC error with a code, or an HTTP 429, a limit that stands before it. A
+ * timeout, a lost connection, any other HTTP status and anything unforeseen may come after it took it.
+ */
+function notTaken(error: unknown): boolean {
+  let node: unknown = error;
+  const seen = new Set<unknown>();
+  while (node && typeof node === "object" && !seen.has(node)) {
+    seen.add(node);
+    if (node instanceof RpcRequestError) return typeof node.code === "number";
+    if (node instanceof HttpRequestError) return node.status === 429;
+    node = (node as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 /** The USDC an action's calls move out of the account: the approves of the USDC (Core's reward, a fund) and its plain transfers (Take out). */
@@ -470,15 +488,15 @@ export type SendAnswer = { ok: true; opHash: Hex } | { ok: false; failure: OpFai
 /**
  * Hands the signed operation to the bundler. A JSON-RPC error with a code is the bundler turning
  * it down (it did not take it); a lost connection or a timeout may come after it took it: unknown.
+ * Read from the kind of the error, never from its text (`notTaken`).
  */
 export async function handOver(ports: UserOpPorts, prepared: PreparedSend): Promise<SendAnswer> {
   try {
     const opHash = await ports.send(prepared.op);
     return { ok: true, opHash };
   } catch (error) {
+    if (!notTaken(error)) return { ok: false, unknown: said(error) };
     if (shortOfUsdc(error)) return { ok: false, failure: { kind: "short", gas: prepared.prefund } };
-    const name = (error as { name?: unknown } | undefined)?.name;
-    if (name === "TimeoutError" || (notReached(error) && !/429|too many|rate limit/.test(said(error)))) return { ok: false, unknown: said(error) };
     return { ok: false, failure: { kind: "fallback", why: `the bundler: ${said(error)}` } };
   }
 }
