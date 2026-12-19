@@ -103,7 +103,11 @@ test("with its network silent, the copy links from the failure line to a network
   const expired = run.fixtures.expired;
   const { context, page, refused } = await cutOff(browser);
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
+  // WebKit at times reports a request refused above as an error of the page. Only the refused address passes.
+  const ofTheRefused = (text: string) => text.includes("due to access control checks") && text.includes(`/${new URL(stand.rpc).host}/`);
+  page.on("pageerror", (error) => {
+    if (!ofTheRefused(String(error))) errors.push(String(error));
+  });
 
   await page.goto(onDisk);
   await openLink(page, expired.address);
