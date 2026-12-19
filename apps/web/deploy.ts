@@ -49,6 +49,7 @@ import { appTreeState, buildRecord } from "../../tools/manifest.ts";
 import { viewTokensOf } from "../view/src/config.ts";
 import { appHeaders, exitCsp, type CspSources } from "./csp.ts";
 import { COPY_FILE, copyRecordOf } from "./pack.ts";
+import { parseConfig } from "./src/config/load.ts";
 import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
 
 export const WEB_DIR = import.meta.dirname;
@@ -290,10 +291,12 @@ export function vercelJson(config: PublicConfig, exitHtml: string, name: SiteNam
  * The configuration the public build is made with (`PUBLIC_CONFIG`), and once Core's real
  * deployment file exists, its block, commit and dirty flag in `deployment` (so /core names the
  * commit Core was built from). The file must describe the very Core the configuration names, or
- * the build stops.
+ * the build stops. It stops too on anything the app would refuse at its start (`parseConfig`: a
+ * mistyped `notShown` entry, for one), so the site that stands keeps standing.
  */
 export function publicConfig(configFile = PUBLIC_CONFIG, deploymentFile = PUBLIC_DEPLOYMENT): Record<string, unknown> {
   const config = JSON.parse(readFileSync(configFile, "utf8"));
+  parseConfig(config);
   if (!existsSync(deploymentFile)) return config;
   const deployment = parseDeployment(JSON.parse(readFileSync(deploymentFile, "utf8")));
   const facts = config.deployment;

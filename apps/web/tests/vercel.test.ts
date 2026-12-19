@@ -422,6 +422,17 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(publicConfig(PUBLIC_CONFIG, join(scratch, "none.json"))).toEqual(base);
   });
 
+  test("a configuration the app would refuse at its start stops the build: a mistyped entry of the Hands it does not show", () => {
+    const base = JSON.parse(readFileSync(PUBLIC_CONFIG, "utf8"));
+    const file = join(scratch, "listed.json");
+    const none = join(scratch, "none.json");
+    const listing = (entry: string) => (writeFileSync(file, JSON.stringify({ ...base, notShown: [entry] })), file);
+    expect(publicConfig(listing("/12"), none)).toMatchObject({ notShown: ["/12"] });
+    for (const wrong of [`/${base.chain.id}/12`, "12", "https://ahand.in/12", "/12?d=AAAA"]) {
+      expect(() => publicConfig(listing(wrong), none)).toThrow(/notShown\[0\] must be a Hand's path/);
+    }
+  });
+
   test("a Bun older than 1.3.2 stops the build, and so does an exit.html that names a file it does not carry", () => {
     // Bun 1.2.x installs bun.lock hoisted: the build passes, but exit.html keeps url(../node_modules/@fontsource…).
     expect(bunProblem("1.2.23")).toContain(`older than ${MIN_BUN}`);
@@ -986,6 +997,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
       VIEW_PRIVY: "1",
       VIEW_KEEP: "1",
       VIEW_NAMES: "https://api.web3.bio",
+      ...(config.notShown?.length ? { VIEW_NOT_SHOWN: config.notShown.join(",") } : {}),
     });
 
     // What @vercel/node does: trace the entry from the repository's root (ts, mixed modules), then add includeFiles.

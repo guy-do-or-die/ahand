@@ -152,7 +152,7 @@ describe("Base mainnet's configuration", () => {
   });
 
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
-    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])];
+    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown"); // each network's own list of Hands
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
     expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "site", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
@@ -274,9 +274,8 @@ describe("notShown: the Hands this site does not show", () => {
   const sepolia = read("./base-sepolia.json");
   const other = "0x00000000000000000000000000000000000000ab";
 
-  test("both public configurations carry the list, and ship it empty; absent or null means none", () => {
-    expect(parseConfig(read("./base.json")).notShown).toEqual([]);
-    expect(parseConfig(sepolia).notShown).toEqual([]);
+  test("both public configurations carry the list, and every entry of theirs reads; absent or null means none", () => {
+    for (const config of [read("./base.json"), sepolia]) expect(parseConfig(config).notShown).toEqual(config.notShown as string[]);
     expect(parseConfig(example).notShown).toBeUndefined();
     expect(parseConfig({ ...sepolia, notShown: null }).notShown).toBeUndefined();
     expect(parseConfig({ ...sepolia, notShown: undefined }).notShown).toBeUndefined();
