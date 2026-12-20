@@ -16,7 +16,7 @@ import { nameOf, type Statement } from "./data.js";
 import { readLogWindows } from "./chain.js";
 import { SIGNALS_DOMAIN } from "./reply.js";
 import { approveCall, CORE_ABI, type Call } from "./tx.js";
-import { GIVE_TYPES, type Give, type Hand } from "./types.js";
+import { GIVE_TYPES, type Give, type Hand, type Shake } from "./types.js";
 
 /**
  * Downs in AHandSignals: what a screen reads before one is made, and the calls that make it.
@@ -48,8 +48,8 @@ import { GIVE_TYPES, type Give, type Hand } from "./types.js";
 /** AHandSignals' ABI exactly as forge builds it (`aHandSignalsAbi` of `@ahand/abi`). */
 export const SIGNALS_ABI = aHandSignalsAbi;
 
-/** The ids of the four Signals: 🙌 signed the thanked Give, 🙏 asked, 👍 counted, 👎 downed. */
-export const SIGNAL = { give: 3n, thank: 4n, up: 5n, down: 6n } as const;
+/** The ids of the six Signals: ✋ raised a Hand, 🤝 passed a thanked Hand on, 🙌 signed the thanked Give, 🙏 asked, 👍 counted, 👎 downed. */
+export const SIGNAL = { raise: 1n, shake: 2n, give: 3n, thank: 4n, up: 5n, down: 6n } as const;
 
 /** How long after a Hand's end a Down can be made, in seconds: 30 days. */
 export const DOWN_WINDOW = 30 * 86_400;
@@ -286,10 +286,12 @@ export async function readDonees(client: PublicClient, signals: Address): Promis
   return read.flatMap(([account, listed], index) => (listed ? [{ doneeId: ids[index], account }] : []));
 }
 
-/** An account's sums and Signals: `counted` and `downed` in millionths of one token, and its four Signals. */
+/** An account's sums and Signals: `counted` and `downed` in millionths of one token, and how many of each of the six Signals (`SIGNAL`) it holds. */
 export interface AccountSignals {
   counted: bigint;
   downed: bigint;
+  raise: bigint;
+  shake: bigint;
   give: bigint;
   thank: bigint;
   up: bigint;
@@ -298,6 +300,7 @@ export interface AccountSignals {
 
 /** What Signals holds of one account. */
 export async function readAccountSignals(client: PublicClient, signals: Address, account: Address): Promise<AccountSignals> {
+  const ids = [SIGNAL.raise, SIGNAL.shake, SIGNAL.give, SIGNAL.thank, SIGNAL.up, SIGNAL.down];
   const [counted, downed, balances] = await Promise.all([
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "counted", args: [account] }),
     client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downed", args: [account] }),
@@ -305,11 +308,21 @@ export async function readAccountSignals(client: PublicClient, signals: Address,
       address: signals,
       abi: SIGNALS_ABI,
       functionName: "balanceOfBatch",
-      args: [[account, account, account, account], [SIGNAL.give, SIGNAL.thank, SIGNAL.up, SIGNAL.down]],
+      args: [ids.map(() => account), ids],
     }),
   ]);
-  const [give, thank, up, down] = balances;
-  return { counted, downed, give, thank, up, down };
+  const [raise, shake, give, thank, up, down] = balances;
+  return { counted, downed, raise, shake, give, thank, up, down };
+}
+
+/** Whether Hand `handId`'s ✋ was minted: once a Hand. */
+export function readRaiseMinted(client: PublicClient, signals: Address, handId: bigint): Promise<boolean> {
+  return client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiseMinted", args: [handId] });
+}
+
+/** Whether `account` got its 🤝 of Hand `handId`: one an account, however many Shakes of the route name it. */
+export function readShakeMinted(client: PublicClient, signals: Address, handId: bigint, account: Address): Promise<boolean> {
+  return client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] });
 }
 
 /** A Hand's whole root list as Signals is shown it: the names padded to 32 bytes and sorted, the values in the same order. */
@@ -542,5 +555,58 @@ export function authorTypedData(at: { chainId: number; signals: Address }, hand:
     types: AUTHOR_TYPES,
     primaryType: "Author" as const,
     message: { hand },
+  };
+}
+
+/* ---------------------------------------------------------------- the one who raised, the ones who passed it on */
+
+/**
+ * Mints the ✋ of Hand `handId` for its raiser in Core (`mintRaise`): once a Hand, open, thanked or
+ * refunded. Where the Hand's data names an author the ✋ is still the raiser's. Anyone may send it.
+ */
+export function mintRaiseCall(signals: Address, handId: bigint): Call {
+  return { to: signals, data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintRaise", args: [handId] }) };
+}
+
+/**
+ * Mints a thanked Hand's 🤝 for the payee of the Shake at `position`, counted from 0 at the root key
+ * (`mintShake`): one an account on a Hand, for a Shake that kept no margin too. `give` is the Give the
+ * raiser thanked and `shakes` its whole route in order, both as `routeOf` (proof.ts) rebuilds them
+ * from Core's events. The payee sends it itself and needs no `consent`; anyone else brings the
+ * payee's signature of `shakerTypedData`. Signals refuses a Shake that names nobody or the Hand's own
+ * raiser (`NoShaker`).
+ */
+export function mintShakeCall(signals: Address, handId: bigint, give: Give, shakes: readonly Shake[], position: number, consent: Hex = "0x"): Call {
+  return {
+    to: signals,
+    data: encodeFunctionData({ abi: SIGNALS_ABI, functionName: "mintShake", args: [handId, give, shakes, BigInt(position), consent] }),
+  };
+}
+
+/** The EIP-712 type of a payee's consent to its 🤝 (Signals' `SHAKER_TYPEHASH`), the Hand by Core's Hand type as in `AUTHOR_TYPES`. */
+export const SHAKER_TYPES = {
+  Shaker: [
+    { name: "hand", type: "Hand" },
+    { name: "account", type: "address" },
+    { name: "position", type: "uint256" },
+    { name: "nextKey", type: "address" },
+  ],
+  Hand: GIVE_TYPES.Hand,
+} as const;
+
+/**
+ * What the payee of a Shake signs to let anyone mint its 🤝 (`mintShakeCall`), under Signals' domain:
+ * the Hand, `account`, the payee itself, the Shake's `position` counted from 0 at the root key, and
+ * the `nextKey` it passes the Hand on to. All of it is known once the Shake is made, so it can be
+ * signed then, before any thank. It holds on every route that names the account at that place with
+ * that next key, whatever margin the Shake keeps. This is not `ShakenBy` (shaker.ts), which says who
+ * made a Shake and which Signals never reads.
+ */
+export function shakerTypedData(at: { chainId: number; signals: Address }, hand: Hand, shake: { account: Address; position: number; nextKey: Address }) {
+  return {
+    domain: { ...SIGNALS_DOMAIN, chainId: at.chainId, verifyingContract: at.signals },
+    types: SHAKER_TYPES,
+    primaryType: "Shaker" as const,
+    message: { hand, account: shake.account, position: BigInt(shake.position), nextKey: shake.nextKey },
   };
 }

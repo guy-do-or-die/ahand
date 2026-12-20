@@ -2172,6 +2172,22 @@ readAccountSignals(client: PublicClient, signals: Address, account: Address): Pr
 
 What Signals holds of one account. (`src/down.ts`)
 
+### `readRaiseMinted`
+
+```ts
+readRaiseMinted(client: PublicClient, signals: Address, handId: bigint): Promise<boolean>
+```
+
+Whether Hand `handId`'s ✋ was minted: once a Hand. (`src/down.ts`)
+
+### `readShakeMinted`
+
+```ts
+readShakeMinted(client: PublicClient, signals: Address, handId: bigint, account: Address): Promise<boolean>
+```
+
+Whether `account` got its 🤝 of Hand `handId`: one an account, however many Shakes of the route name it. (`src/down.ts`)
+
 ### `signalsListOf`
 
 ```ts
@@ -2284,6 +2300,30 @@ authorTypedData(at: { chainId: number; signals: Address; }, hand: Hand)
 
 What an author signs to let anyone record it as the one who asked through `hand` (`mintThankByAuthor`), under Signals' domain. (`src/down.ts`)
 
+### `mintRaiseCall`
+
+```ts
+mintRaiseCall(signals: Address, handId: bigint): Call
+```
+
+Mints the ✋ of Hand `handId` for its raiser in Core (`mintRaise`): once a Hand, open, thanked or refunded. Where the Hand's data names an author the ✋ is still the raiser's. Anyone may send it. (`src/down.ts`)
+
+### `mintShakeCall`
+
+```ts
+mintShakeCall(signals: Address, handId: bigint, give: Give, shakes: readonly Shake[], position: number, consent?: Hex): Call
+```
+
+Mints a thanked Hand's 🤝 for the payee of the Shake at `position`, counted from 0 at the root key (`mintShake`): one an account on a Hand, for a Shake that kept no margin too. `give` is the Give the raiser thanked and `shakes` its whole route in order, both as `routeOf` (proof.ts) rebuilds them from Core's events. The payee sends it itself and needs no `consent`; anyone else brings the payee's signature of `shakerTypedData`. Signals refuses a Shake that names nobody or the Hand's own raiser (`NoShaker`). (`src/down.ts`)
+
+### `shakerTypedData`
+
+```ts
+shakerTypedData(at: { chainId: number; signals: Address; }, hand: Hand, shake: { account: Address; position: number; nextKey: Address; })
+```
+
+What the payee of a Shake signs to let anyone mint its 🤝 (`mintShakeCall`), under Signals' domain: the Hand, `account`, the payee itself, the Shake's `position` counted from 0 at the root key, and the `nextKey` it passes the Hand on to. All of it is known once the Shake is made, so it can be signed then, before any thank. It holds on every route that names the account at that place with that next key, whatever margin the Shake keeps. This is not `ShakenBy` (shaker.ts), which says who made a Shake and which Signals never reads. (`src/down.ts`)
+
 ### `donationOf`
 
 ```ts
@@ -2359,10 +2399,10 @@ AHandSignals' ABI exactly as forge builds it (`aHandSignalsAbi` of `@ahand/abi`)
 ### `SIGNAL`
 
 ```ts
-const SIGNAL: { readonly give: 3n; readonly thank: 4n; readonly up: 5n; readonly down: 6n; }
+const SIGNAL: { readonly raise: 1n; readonly shake: 2n; readonly give: 3n; readonly thank: 4n; readonly up: 5n; readonly down: 6n; }
 ```
 
-The ids of the four Signals: 🙌 signed the thanked Give, 🙏 asked, 👍 counted, 👎 downed. (`src/down.ts`)
+The ids of the six Signals: ✋ raised a Hand, 🤝 passed a thanked Hand on, 🙌 signed the thanked Give, 🙏 asked, 👍 counted, 👎 downed. (`src/down.ts`)
 
 ### `DOWN_WINDOW`
 
@@ -2403,6 +2443,14 @@ const AUTHOR_TYPES
 ```
 
 The EIP-712 type of an author's consent (Signals' `AUTHOR_TYPEHASH`): the Hand itself, by Core's Hand type, so a consent for one Hand does not pass on another raised under its number and data by another raiser. (`src/down.ts`)
+
+### `SHAKER_TYPES`
+
+```ts
+const SHAKER_TYPES
+```
+
+The EIP-712 type of a payee's consent to its 🤝 (Signals' `SHAKER_TYPEHASH`), the Hand by Core's Hand type as in `AUTHOR_TYPES`. (`src/down.ts`)
 
 ### `ReplyFields`
 
@@ -2447,10 +2495,10 @@ A donee the owner lists now: the number a Down or a donation names, and where th
 ### `AccountSignals`
 
 ```ts
-interface AccountSignals { counted: bigint; downed: bigint; give: bigint; thank: bigint; up: bigint; down: bigint; }
+interface AccountSignals { counted: bigint; downed: bigint; raise: bigint; shake: bigint; give: bigint; thank: bigint; up: bigint; down: bigint; }
 ```
 
-An account's sums and Signals: `counted` and `downed` in millionths of one token, and its four Signals. (`src/down.ts`)
+An account's sums and Signals: `counted` and `downed` in millionths of one token, and how many of each of the six Signals (`SIGNAL`) it holds. (`src/down.ts`)
 
 ### `SignalsList`
 

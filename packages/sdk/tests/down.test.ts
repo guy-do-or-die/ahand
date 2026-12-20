@@ -10,11 +10,13 @@ import {
   erc20Abi,
   getAddress,
   hashStruct,
+  hashTypedData,
   http,
   keccak256,
   pad,
   stringToBytes,
   toFunctionSelector,
+  zeroAddress,
   zeroHash,
   type Abi,
   type Address,
@@ -28,10 +30,14 @@ import {
   AUTHOR_NAME,
   AUTHOR_TYPES,
   DOWN_WINDOW,
+  SHAKER_TYPES,
+  SIGNAL,
   SIGNALS_ABI,
   askingSideOf,
   authorTypedData,
   mintGiveCall,
+  mintRaiseCall,
+  mintShakeCall,
   mintThankCall,
   namesAuthor,
   raiserDownBase,
@@ -50,23 +56,28 @@ import {
   readAccountSignals,
   readDonees,
   readDowns,
+  readRaiseMinted,
   readRaiserDownedBy,
   readDownWindow,
   readRoom,
+  readShakeMinted,
   readHandDowns,
   readSignalsSetup,
   readThankedGiver,
   replyDownPrice,
   roomOf,
+  shakerTypedData,
   signalsErrorOf,
   signalsReplyOf,
   giverDownPrice,
 } from "../src/down.js";
 import { donateCall, donationCalls, donationCounts, donationOf, readDonation, rootOf } from "../src/donation.js";
+import { routeHash } from "../src/hash.js";
+import { collectRecord, routeOf } from "../src/proof.js";
 import { replyAddressOf, signReply } from "../src/reply.js";
-import { newKey, signGiveWithKey, signGiveWithWallet, toCoreSignature } from "../src/sign.js";
+import { newKey, signGiveWithKey, signGiveWithWallet, signShake, toCoreSignature } from "../src/sign.js";
 import { CORE_ABI, approveCall, type Call } from "../src/tx.js";
-import { domain, type Give, type Hand } from "../src/types.js";
+import { domain, type Give, type Hand, type Shake, type SignedShake } from "../src/types.js";
 import { ANVIL_KEYS, REPO_ROOT } from "./helpers/anvil.js";
 import { startChain, type Chain } from "./helpers/index.js";
 
@@ -145,7 +156,7 @@ describe("a donation's arithmetic", () => {
 
 describe("Signals' errors", () => {
   it("are named by their selectors, as checkReply answers", () => {
-    for (const name of ["NotTheData", "NoReplyKey", "NotReplied", "ImpossibleReward", "CannotDownRaiser", "AlreadyDowned"] as const) {
+    for (const name of ["NotTheData", "NoReplyKey", "NotReplied", "ImpossibleReward", "CannotDownRaiser", "AlreadyDowned", "NotRaised", "InvalidRoute", "NoShaker", "NoConsent"] as const) {
       expect(signalsErrorOf(toFunctionSelector(`${name}()`))).toBe(name);
     }
     expect(signalsErrorOf(toFunctionSelector("OwnableUnauthorizedAccount(address)"))).toBe("OwnableUnauthorizedAccount");
@@ -204,6 +215,31 @@ describe("the signed reply and the calls", () => {
     const handHash = hashStruct({ data: hand, primaryType: "Hand", types: AUTHOR_TYPES });
     expect(hashStruct({ data: { hand }, primaryType: "Author", types: AUTHOR_TYPES })).toBe(keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32" }], [typehash, handHash])));
     expect(authorTypedData({ chainId: 8453, signals: SIGNALS }, hand).domain).toEqual({ name: "aHand", version: "signals", chainId: 8453, verifyingContract: SIGNALS });
+  });
+
+  it("mint the raiser's Signal by the Hand's number, and a payee's by the thanked Give, its route and the Shake's place", () => {
+    const address = (last: string) => getAddress(`0x${last.padStart(40, "0")}`);
+    const give: Give = { signer: address("a1"), payee: address("a2"), claimBps: 9_000, routeHash: zeroHash, dataHash: zeroHash };
+    const shakes: Shake[] = [
+      { nextKey: address("b1"), payee: address("a5"), claimBps: 10_000, nextClaimBps: 9_000, dataHash: zeroHash },
+      { nextKey: address("b2"), payee: address("a6"), claimBps: 9_000, nextClaimBps: 9_000, dataHash: textValue("Passing it on.") },
+    ];
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintRaiseCall(SIGNALS, 7n).data })).toEqual({ functionName: "mintRaise", args: [7n] });
+    const own = mintShakeCall(SIGNALS, 7n, give, shakes, 1);
+    expect(own.to).toBe(SIGNALS);
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: own.data })).toEqual({ functionName: "mintShake", args: [7n, give, shakes, 1n, "0x"] });
+    expect(decodeFunctionData({ abi: SIGNALS_ABI, data: mintShakeCall(SIGNALS, 7n, give, shakes, 0, "0xabcd").data }).args).toEqual([7n, give, shakes, 0n, "0xabcd"]);
+  });
+
+  it("sign a payee's consent to the Hand, the account, the Shake's place and its next key, as Signals' SHAKER_TYPEHASH has it", () => {
+    const address = (last: string) => getAddress(`0x${last.padStart(40, "0")}`);
+    const hand: Hand = { handId: 7n, raiser: address("a1"), token: USD, rootKey: address("a4"), payoutGasK: 200, minClaimBps: 5_000, dataHash: `0x${"11".repeat(32)}` };
+    const typed = shakerTypedData({ chainId: 8453, signals: SIGNALS }, hand, { account: address("a5"), position: 1, nextKey: address("a6") });
+    expect(typed.domain).toEqual({ name: "aHand", version: "signals", chainId: 8453, verifyingContract: SIGNALS });
+    // The three values below were computed outside the SDK and viem, with Foundry's `cast keccak` and `cast abi-encode`.
+    expect(keccak256(stringToBytes("Shaker(Hand hand,address account,uint256 position,address nextKey)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"))).toBe("0x3e59c07a660ff65336cccd6bedcbec572aed0d9aaaf1586153331cd227a0e73f");
+    expect(hashStruct({ data: typed.message, primaryType: "Shaker", types: SHAKER_TYPES })).toBe("0x093feab8a02a11c472aab4cfb893e521a1865319032c53c069204e7a3ff5a580");
+    expect(hashTypedData(typed)).toBe("0x840d547f7b58c9c0f841cb71c52a72ef06f0625efd11df90630ab58bfc56c685");
   });
 
   it("are Signals' downRaiser and downGiver, with the approval first only when paid in fresh units", () => {
@@ -383,7 +419,7 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
 
     expect(await readHandDowns(chain.client, signals, handId)).toEqual({ againstRaiser: 250_000n, againstGiver: true });
     // The mint before it gave the thanked giver its 🙌.
-    expect(await readAccountSignals(chain.client, signals, thankedGiver.address)).toEqual({ counted: 0n, downed: 1_000_000n, give: 1n, thank: 0n, up: 0n, down: 1n });
+    expect(await readAccountSignals(chain.client, signals, thankedGiver.address)).toEqual({ counted: 0n, downed: 1_000_000n, raise: 0n, shake: 0n, give: 1n, thank: 0n, up: 0n, down: 1n });
     const downs = await readDowns(chain.client, signals, handId, { fromBlock: 0n });
     expect(downs.map((down) => down.role)).toEqual(["raiser", "giver"]);
     expect(downs[1]).toMatchObject({ from: raiser.address, to: thankedGiver.address, amount: 1_000_000n, base: REWARD });
@@ -471,6 +507,66 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
     expect(await readAsker(chain.client, signals, id)).toBe(author.address);
     expect(askingSideOf(second, author.address)).toBe(author.address);
     expect(await given()).toBe(before + 1n);
+  });
+
+  it("gives the raiser one for raising the Hand, and each payee of the thanked route one for passing it on, by its own call or its consent", async () => {
+    const keeper = privateKeyToAccount(ANVIL_KEYS[5]!); // keeps 10 %, and names itself twice
+    const passer = privateKeyToAccount(ANVIL_KEYS[6]!); // keeps nothing and names itself
+    const refusal = (account: Address, to: Call) =>
+      chain.client.call({ account, to: to.to, data: to.data }).then(() => undefined, (error: unknown) => decodeSignalsError(error));
+    for (const [name, id] of [["SIGNAL_RAISE", SIGNAL.raise], ["SIGNAL_SHAKE", SIGNAL.shake], ["SIGNAL_GIVE", SIGNAL.give], ["SIGNAL_THANK", SIGNAL.thank], ["SIGNAL_UP", SIGNAL.up], ["SIGNAL_DOWN", SIGNAL.down]] as const) {
+      expect(await chain.client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: name })).toBe(id);
+    }
+
+    const keys = [newKey(), newKey(), newKey(), newKey(), newKey(), newKey()];
+    const { timestamp } = await chain.client.getBlock();
+    await send(raiser, approveCall(usd, chain.core, REWARD));
+    await send(raiser, { to: chain.core, data: encodeCore("raise", [usd, REWARD, Number(timestamp) + 86_400, keys[0]!.address, 200, 5_000, zeroHash]) });
+    const id = await chain.client.readContract({ address: chain.core, abi: CORE_ABI, functionName: "handsCount" });
+    const passed: Hand = { handId: id, raiser: raiser.address, token: usd, rootKey: keys[0]!.address, payoutGasK: 200, minClaimBps: 5_000, dataHash: zeroHash };
+
+    // The raiser's is minted while the Hand is open, by anyone, once.
+    expect(await readRaiseMinted(chain.client, signals, id)).toBe(false);
+    await send(giver, mintRaiseCall(signals, id));
+    expect(await readRaiseMinted(chain.client, signals, id)).toBe(true);
+    expect(await readAccountSignals(chain.client, signals, raiser.address)).toMatchObject({ raise: 1n, shake: 0n });
+    expect(await refusal(giver.address, mintRaiseCall(signals, id))).toBe("AlreadyMinted");
+    expect(await refusal(giver.address, mintRaiseCall(signals, 999n))).toBe("NotRaised");
+
+    // Five Shakes: the keeper with a margin, the passer without one, nobody, the raiser, the keeper again.
+    const at = domain(foundry.id, chain.core);
+    const route: SignedShake[] = [];
+    for (const [position, payee] of [keeper.address, passer.address, zeroAddress, raiser.address, keeper.address].entries()) {
+      const shake: Shake = { nextKey: keys[position + 1]!.address, payee, claimBps: position === 0 ? 10_000 : 9_000, nextClaimBps: 9_000, dataHash: zeroHash };
+      route.push({ shake, keySig: await signShake(keys[position]!.privateKey, at, passed, shake) });
+    }
+    // The passer consents as it passes the Hand on, before any thank.
+    const consent = await passer.signTypedData(shakerTypedData({ chainId: foundry.id, signals }, passed, { account: passer.address, position: 1, nextKey: keys[2]!.address }));
+    const last: Give = { ...give, claimBps: 9_000, routeHash: routeHash(passed, route.map(({ shake }) => shake)) };
+    const signedGive = { give: last, keySig: await signGiveWithKey(keys[5]!.privateKey, at, passed, last), giverSig: toCoreSignature(await signGiveWithWallet(thankedGiver, at, passed, last)) };
+    await send(raiser, { to: chain.core, data: encodeCore("thank", [id, route, signedGive, zeroHash]) });
+
+    // What Signals is shown comes from Core's events alone.
+    const rebuilt = routeOf(await collectRecord(chain.client, chain.core, id))!;
+    expect(rebuilt).toEqual({ hand: passed, shakes: route.map(({ shake }) => shake), give: last });
+    const mint = (position: number, sig?: Hex) => mintShakeCall(signals, id, rebuilt.give, rebuilt.shakes, position, sig);
+
+    expect(await refusal(giver.address, mint(1))).toBe("NoConsent");
+    expect(await refusal(giver.address, mint(0, consent))).toBe("NoConsent");
+    await send(giver, mint(1, consent));
+    expect(await readShakeMinted(chain.client, signals, id, passer.address)).toBe(true);
+    expect(await readAccountSignals(chain.client, signals, passer.address)).toMatchObject({ raise: 0n, shake: 1n });
+
+    expect(await readShakeMinted(chain.client, signals, id, keeper.address)).toBe(false);
+    await send(keeper, mint(0));
+    expect(await readShakeMinted(chain.client, signals, id, keeper.address)).toBe(true);
+    expect(await refusal(keeper.address, mint(4))).toBe("AlreadyMinted");
+    expect(await readAccountSignals(chain.client, signals, keeper.address)).toMatchObject({ shake: 1n });
+
+    expect(await refusal(giver.address, mint(2))).toBe("NoShaker");
+    expect(await refusal(raiser.address, mint(3))).toBe("NoShaker");
+    expect(await refusal(giver.address, mint(5))).toBe("InvalidRoute");
+    expect(await refusal(keeper.address, mintShakeCall(signals, id, rebuilt.give, rebuilt.shakes.slice(0, 4), 0))).toBe("InvalidRoute");
   });
 });
 
