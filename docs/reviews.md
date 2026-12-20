@@ -20,11 +20,12 @@ them in this tree. A test named `…_pinned` or `test_accepted_…` fixes a beha
 |---|---|---|
 | `contracts/src/AHandCore.sol` | `d8de67d971036e04b95a7772d9fdf17bcb29f65567e6bf26e28cdac8b793bc9e` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05 |
 | `contracts/src/AHandTip.sol` | `6e887f49ada2db071a4cc35ac628673b39c78843881a2138b45ccd6664b22475` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05 |
-| `contracts/src/AHandSignals.sol` | `f395fedc4456f1d3d6cce10c45af2554ed2dfd66b89dc20c68e0f51c4dc3b065` | 2026-12-20: a giver who puts a 👎 on the raiser chooses which reward it is 1 % of, the reply's or the whole one |
+| `contracts/src/AHandSignals.sol` | `69ba1389e2fe609b6c3f87d9010b1e0a7982e71d3c3fe64c5af7a4bea34254fb` | 2026-12-20: Signals for raising a Hand and for passing it on |
 
 So every review from 2026-12-05 on read the Core and the Tip this tree builds. No
-outside review has read the Signals this tree has: the scan of 2026-12-17 read the code before the
-change of 2026-12-20 to `downRaiser`, and the older ones read the version before
+outside review has read the Signals this tree has: the scan of 2026-12-17 read the code before both
+changes of 2026-12-20, the one to `downRaiser` and the one that added `mintRaise` and `mintShake`,
+and the older ones read the version before
 [`c4343504`](https://github.com/guy-do-or-die/ahand/commit/c4343504), where `addDonee` began to
 refuse Core.
 
@@ -56,8 +57,9 @@ clone; [evidence](evidence.md) says what each shows and what it does not.
 | A second fuzzer on `withdraw` | `contracts/test/echidna/CoreWithdraw.echidna.sol` | by hand with [Echidna](https://github.com/crytic/echidna) ([evidence](evidence.md)) |
 | Static analysis | the contracts | by hand with [Slither](https://github.com/crytic/slither), in `contracts`: `slither . --filter-paths 'lib\|test\|script'` |
 
-Slither 0.11.6 on 2026-12-18, and again on 2026-12-20 on the sources in the table above, with the same results: no result is a defect. The high and
-medium ones were read one by one. Its three "high" results, in Signals' swaps, flag that the fund's balance is read
+Slither 0.11.6 on 2026-12-18, and again on 2026-12-20 on the sources in the table above, with the same results and one more: no result is a defect. The high and
+medium ones were read one by one. The new one, a medium, says that `mintRaise` leaves out part of what Core's
+`hands` returns: it needs the raiser alone. Its three "high" results, in Signals' swaps, flag that the fund's balance is read
 before and after a call out: that is how Signals counts what reached the fund, every entry of
 Signals takes its lock, and the count is the less of what the swap paid and what the balance grew by.
 

@@ -1,6 +1,6 @@
 # What it can't promise
 
-Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and five of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps 🙏, 🙌, 👍 and 👎.
+Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and no switch, so every limit below holds for every Hand, and nobody can lift one for a single Hand. The first twelve are Core's own, the twelve that `/core` lists. Then two risks of the token, eight of this site, and six of Signals (`contracts/src/AHandSignals.sol`), the contract beside Core that keeps ✋, 🤝, 🙏, 🙌, 👍 and 👎.
 
 ## Core
 
@@ -117,7 +117,7 @@ Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. 
 
 ### 25. A reader names one Signals, and a new one starts from nothing
 
-Anyone can deploy another Signals over the same Core, and it records the same Hands with the same events. A reader that counts 🙏, 🙌, 👍 or 👎 names the one Signals it trusts by its address and reads only that one's events, as this site does with the address its configuration names (`signals`). One that reads every contract's events may count a Hand twice, or take a stranger's event for its own. A signed reply and an author's consent are signed for one Signals at its address, so a new deployment takes none of those given before: a giver's 👎 needs a reply signed for it (`NotReplied`), an author's mint a consent given to it (`NoConsent`), and what each account has `counted` and has been `downed` starts at nothing. Before launch that costs nobody anything. After it, a new Signals takes away the 👎 of every giver whose Hand is still within its window, so it is deployed only once those windows have closed. The token Signals counts in is the owner's to change (`setMeasure`): from then on a Hand in the old one takes no 👎 and no plain donation, and the app promises a 👎 only by the one it reads from the chain, never by its build's.
+Anyone can deploy another Signals over the same Core, and it records the same Hands with the same events. A reader that counts ✋, 🤝, 🙏, 🙌, 👍 or 👎 names the one Signals it trusts by its address and reads only that one's events, as this site does with the address its configuration names (`signals`). One that reads every contract's events may count a Hand twice, or take a stranger's event for its own. A signed reply, an author's consent and a consent to a 🤝 are signed for one Signals at its address, so a new deployment takes none of those given before: a giver's 👎 needs a reply signed for it (`NotReplied`), an author's 🙏 and a 🤝 brought by someone else a consent given to it (`NoConsent`), and what each account has `counted` and has been `downed` starts at nothing. Before launch that costs nobody anything. After it, a new Signals takes away the 👎 of every giver whose Hand is still within its window, so it is deployed only once those windows have closed. The token Signals counts in is the owner's to change (`setMeasure`): from then on a Hand in the old one takes no 👎 and no plain donation, and the app promises a 👎 only by the one it reads from the chain, never by its build's.
 
 ### 26. A reply names a Hand by its number and its data, not by its raiser
 
@@ -126,3 +126,11 @@ A reply signed for a giver names the Hand's number, the giver, the reward and th
 ### 27. A helper you replied to chooses which of your rewards its 👎 is 1 % of
 
 When you reply in the chat, the app signs that you replied to this helper while the reward stood at what it was then. If you then thank someone else, or let the Hand run out, the helper may put a 👎 on you and choose its price: 1 % of the reward your reply named, or 1 % of the Hand's whole reward in Core, which is what it ended with. So adding to the reward after replying raises the 👎 a helper you passed over can put, even on a Hand raised with no reward. All the 👎 from helpers on one Hand together still take at most 1 % of its reward. Who comes first takes the room: anyone you replied to, at any reward, may take all of it by paying all of it, and nothing of it reaches you or the helpers. The app prices a 👎 by the reply's reward.
+
+### 28. ✋ and 🤝 count Hands, not people or merit
+
+Both cost gas alone, so their numbers are cheap to raise. A ✋ goes to the raiser of any Hand, also one nobody answered, so anyone can fill a row of ✋ for the gas of raising Hands with no reward. A 🤝 is one for an account on a Hand, however many of its Shakes name it, but a route can pass through several addresses of one person, and each of them can take one.
+
+A 🤝 goes only to an address a Shake of the thanked route names. A pass that names nobody can never bring one (`NoShaker`): the Shake is signed, and no address can be added to it later. In this app a pass that keeps nothing names nobody unless the one who passes the Hand on asks for it, so by default such a pass brings no 🤝. Nor does the raiser get one on its own Hand.
+
+A 🤝 ties an address to the Hand in public, for good. Core's `Shaken` event already did that at the thank, for every address the route names and whether a margin was kept or not, so whoever does not want to be seen on a route names nobody, or an address not known as theirs.

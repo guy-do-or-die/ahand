@@ -66,6 +66,10 @@ check("mintThank on Base, $", round(usd(120_529, BASE_GWEI), 4), 0.0011)
 check("mintGive on Base, $", round(usd(95_347, BASE_GWEI), 4), 0.0009)
 for gas in [125_039, 133_225]:
     check(f"mintThankByAuthor {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), 0.0012)
+# The ✋ and the 🤝 of 20.12 (SignalsGasTest.json, mintRaise_first and mintShake_first): the 🤝 taken by
+# its account itself along a route of three Shakes. Priced as every other row, at 3.12.
+check("mintRaise on Base, $", round(usd(84_470, BASE_GWEI), 4), 0.0008)
+check("mintShake on Base, $", round(usd(104_761, BASE_GWEI), 4), 0.0010)
 # 👎 (WordGasTest.json): on the giver and on the raiser, paid to a donee, then out of counted.
 for gas, base in [(176_888, 0.0017), (204_713, 0.0019), (141_640, 0.0013), (169_464, 0.0016)]:
     check(f"👎 {gas} gas on Base, $", round(usd(gas, BASE_GWEI), 4), base)
@@ -216,6 +220,8 @@ COSTS = [
     ("mintGive: один 🙌", 95_347),
     ("mintThankByAuthor: автор зовёт сам, 🙏 ему и 🙌", 125_039),
     ("mintThankByAuthor: подписанное согласие автора приносит другой", 133_225),
+    ("mintRaise: один ✋ (снимок газа Signals от 20.12)", 84_470),
+    ("mintShake: один 🤝, аккаунт зовёт сам, путь из трёх Shake'ов (снимок газа Signals от 20.12)", 104_761),
     ("donate в USDC, первый взнос с 🙏🙌", 291_524),
     ("donate, следующий взнос того же адреса", 172_948),
     ("donate giver'а за себя, первый, с его 🙌", 218_217),
