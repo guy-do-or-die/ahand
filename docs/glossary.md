@@ -20,7 +20,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Signed reply | the raiser's reply | расписка | `down.none.signedReply` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |
 | Down | Put a 👎 | Поставить 👎 | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
-| Signals | Signals | Сигналы | `common.person.signals` | ✋, 🤝, 🙌, 🙏, 👍 and 👎 of `AHandSignals`, in a person's sheet and in what is added to them; ✋ (`SIGNAL_RAISE`, for raising a Hand) and 🤝 (`SIGNAL_SHAKE`, for passing a thanked Hand on) are counted in the sheet, and no screen mints them yet |
+| Signals | Signals | Сигналы | `common.person.signals` | ✋, 🤝, 🙌, 🙏, 👍 and 👎 of `AHandSignals`, in a person's sheet and in what is added to them; ✋ (`SIGNAL_RAISE`, for raising a Hand) and 🤝 (`SIGNAL_SHAKE`, for passing a thanked Hand on) are counted in the sheet; a ✋ is recorded from the viewer's own sheet ("Record"), and no screen mints a 🤝 yet |
 | Donee | fund | фонд | `thank.fund.row.any` | `Donee`, `donees`; a fund the configuration names is shown by its name, with who passes the money on to it when that is not the fund itself ("via", «через») |
 | Donation | Send money to a fund | Отправить деньги в фонд | `thank.fund.row.any` | `donate`, `Donated` |
 | Recording the marks | Record | Записать | `thank.signals.row` | `mintThank`, `mintGive`: 🙏 and 🙌 alone, with no money |

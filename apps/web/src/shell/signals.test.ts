@@ -62,6 +62,36 @@ describe("readSignals", () => {
   });
 });
 
+describe("readSignals in the viewer's own sheet", () => {
+  test("the ✋ that wait are the hands the account raised whose ✋ Signals has not recorded, and no hand is read for facts there", async () => {
+    let handReads = 0;
+    const client = {
+      async readContract({ functionName, args }: { functionName: string; args: unknown[] }) {
+        if (functionName === "balanceOfBatch") return [1n, 0n, 0n, 0n, 0n, 0n];
+        if (functionName === "counted" || functionName === "downed") return 0n;
+        if (functionName === "raiseMinted") return args[0] === 7n;
+        handReads++;
+        throw new Error(`unexpected call: ${functionName}`);
+      },
+      async getBlock() {
+        return { number: 50_000n, timestamp: 1_800_006_000n };
+      },
+      async getLogs() {
+        return [{ args: { handId: 7n } }, { args: { handId: 8n } }, { args: { handId: 9n } }];
+      },
+    } as unknown as PublicClient;
+
+    const own = await readSignals(client, SIGNALS, CORE, ACCOUNT, 49_000n, false, true);
+    expect(own.waiting).toEqual({ raise: [8n, 9n] });
+    expect(own.facts).toBeUndefined();
+    expect(handReads).toBe(0);
+
+    // Anyone else's sheet reads nothing of what waits.
+    const other = await readSignals(client, SIGNALS, CORE, ACCOUNT, 49_000n, true);
+    expect(other.waiting).toBeUndefined();
+  });
+});
+
 describe("rowsOf", () => {
   const ALL = ["✋", "🤝", "🙌", "🙏", "👍", "👎"];
 

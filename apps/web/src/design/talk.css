@@ -506,6 +506,40 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signal .ah-ring {
   width: 100%;
 }
+/* What waits to be recorded: a small figure in ink on the disc's upper edge. */
+.ah-signal {
+  position: relative;
+}
+.ah-signal__more {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  min-width: 20px;
+  border: 2px solid var(--paper);
+  border-radius: 10px;
+  padding: 2px 5px;
+  background: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--paper);
+  text-align: center;
+}
+/* The line that records them: its words, one quiet action and the fee, on one baseline where they fit. */
+.ah-take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.ah-take .ah-quiet {
+  min-height: 32px;
+}
+.ah-take .ah-cost {
+  flex-basis: 100%;
+}
 /* The gesture whose words stand under the row: a deeper disc. */
 .ah-signal[aria-pressed="true"] .ah-ring__disc {
   fill: var(--ink-a16);

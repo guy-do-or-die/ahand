@@ -1160,3 +1160,40 @@ test("a small 👎 on the helper: the screen names the fund, says it is counted 
   expect(await read<bigint>("downed", [helping.address])).toBe(50_000n);
   await context.close();
 });
+
+test("a ✋ waits in the raiser's own sheet: the disc says how many, its line records them with one press, and Signals holds them", async ({ page }) => {
+  // A hand of account 1 nobody recorded a ✋ for.
+  const made = shakenAndGiven({ reward: "5" });
+  expect(await read<boolean>("raiseMinted", [made.handId])).toBe(false);
+  const raises = async () => (await read<bigint[]>("balanceOfBatch", [[RAISER.address], [1n]]))[0]!;
+  const before = await raises();
+
+  await page.goto("/");
+  await pickDevAccount(page, 1);
+  await page.getByTestId("shell-person-open").click();
+  const row = page.getByTestId("shell-person-signals");
+  const disc = row.locator('[data-signal="✋"]');
+  // Nothing opens by itself: the disc carries a small figure, and its line stands only once it is pressed.
+  await expect(disc.locator(".ah-signal__more")).toHaveText(/^\+\d+$/, { timeout: 30_000 });
+  await expect(page.getByTestId("shell-person-raise-take")).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/20-raise-waits.png` });
+  await disc.click();
+  const waiting = page.getByTestId("shell-person-raise-waiting");
+  await expect(waiting).toContainText(/\d+ ✋ to record/);
+  const count = Number(await waiting.getAttribute("data-value"));
+  expect(count).toBeGreaterThan(0);
+  // One press records as many as a batch takes; the rest wait for the next.
+  const batch = Math.min(count, 20);
+  await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 20_000 });
+  if (shots) await page.screenshot({ path: `${shots}/21-raise-line.png` });
+  await page.getByTestId("shell-person-raise-take").click();
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveText(`Recorded: ${batch} ✋.`, { timeout: 45_000 });
+  await expect.poll(raises, { timeout: 20_000 }).toBe(before + BigInt(batch));
+  await expect(disc.locator(".ah-signal__count")).toHaveText(String(before + BigInt(batch)), { timeout: 20_000 });
+  if (shots) await page.screenshot({ path: `${shots}/22-raise-recorded.png` });
+  if (count <= 20) {
+    expect(await read<boolean>("raiseMinted", [made.handId])).toBe(true);
+    await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
+    await expect(waiting).toHaveCount(0);
+  }
+});

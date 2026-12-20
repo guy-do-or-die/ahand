@@ -12,6 +12,10 @@ export const TID = {
     personUpNext: "shell-person-up-next", // data-value: what is counted / what the next 👍 comes at, in millionths
     personSignals: "shell-person-signals", // data-value: the counts of ✋, 🤝, 🙌, 🙏, 👍, 👎, in order
     personDownNext: "shell-person-down-next", // data-value: what is counted against / what the next 👎 comes at, in millionths
+    personRaiseWaiting: "shell-person-raise-waiting", // data-value: how many ✋ wait to be recorded
+    personRaiseTake: "shell-person-raise-take",
+    personRaiseTaken: "shell-person-raise-taken",
+    personRaiseFailed: "shell-person-raise-failed",
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them
     ribbon: "shell-ribbon",
     openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it

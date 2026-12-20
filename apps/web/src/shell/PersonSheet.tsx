@@ -152,7 +152,7 @@ function Me({ address }: { address: Address | undefined }) {
           <LogIn testId={TID.shell.personLogIn} onPress={askToEnter} className="self-start" />
         )}
         {address ? <Money address={address} /> : null}
-        {address ? <Signals address={address} facts={false} /> : null}
+        {address ? <Signals address={address} facts={false} own /> : null}
         {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
         {lens && named ? <NameFrom from={named.source} /> : null}
       </div>
@@ -322,18 +322,18 @@ function Other({ address, name, nameFrom, role }: { address: Address; name?: str
  * What Signals holds of a person (signals.tsx), read on every block while the sheet is open: in the
  * viewer's own sheet and in anyone's. A build that names no Signals draws nothing here.
  */
-function Signals({ address, facts }: { address: Address; facts: boolean }) {
+function Signals({ address, facts, own = false }: { address: Address; facts: boolean; /** The viewer's own sheet, with their account in: what waits for them is read and can be recorded. */ own?: boolean }) {
   const lens = useLens();
   const signals = config.signals?.address;
   const core = CANONICAL_CORE;
-  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts));
+  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts, own));
   if (!signals) return null;
   return (
     <section aria-labelledby="person-signals">
       <h3 id="person-signals" className="sr-only">
         {t("common.person.signals")}
       </h3>
-      <SignalsRow read={read.data} lens={lens} />
+      <SignalsRow read={read.data} lens={lens} {...(own ? { mine: { signals, account: address } } : {})} />
     </section>
   );
 }
