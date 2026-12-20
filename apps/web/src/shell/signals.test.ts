@@ -12,7 +12,7 @@ plugin({
   },
 });
 
-const { readSignals, rowsOf } = await import("./signals");
+const { comesAtSum, readSignals, rowsOf } = await import("./signals");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
@@ -70,6 +70,12 @@ describe("rowsOf", () => {
     expect(hands({ counts: [2n, 0n, 0n, 1n, 0n, 0n], counted: 25_000n, downed: 0n })).toEqual(ALL);
     expect(hands({ counts: [0n, 0n, 0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(ALL);
     expect(hands(undefined)).toEqual(ALL);
+  });
+
+  test("👍 and 👎 stand in their own row before anything is read, as after: the rows do not change places when the counts come", () => {
+    const apart = (read: Parameters<typeof rowsOf>[0]) => rowsOf(read).filter(({ row }) => comesAtSum(row)).map(({ row }): string => row.hand);
+    expect(apart(undefined)).toEqual(["👍", "👎"]);
+    expect(apart({ counts: [1n, 0n, 0n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(["👍", "👎"]);
   });
 
   test("each place has the count Signals holds under its id, and only 👍 and 👎 carry a sum, so only they stand in a ring", () => {

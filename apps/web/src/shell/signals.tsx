@@ -120,6 +120,11 @@ export function UpNext({ sum, testId }: { sum: bigint; testId: string }) {
 
 type Place = { row: SignalRow; count: bigint | undefined; sum: bigint | undefined };
 
+/** 👍 and 👎 come at a sum, the gestures are only counted: known by the id, so each stands in its own row before anything is read. */
+export function comesAtSum(row: SignalRow): boolean {
+  return row.id === SIGNAL_UP || row.id === SIGNAL_DOWN;
+}
+
 /**
  * The places of the row in the order they are drawn, which is the order of their ids: the gestures
  * as a Hand goes through them, then 👍 and 👎, each with its count and, for those two, the sum it
@@ -141,22 +146,22 @@ function Count({ held }: { held: bigint | undefined }) {
 export function SignalsRow({ read, lens }: { read: SignalsRead | undefined; lens: boolean }) {
   const [pressed, setPressed] = useState<bigint>();
   const rows = rowsOf(read);
-  const gestures = rows.filter(({ sum }) => sum === undefined);
+  const gestures = rows.filter(({ row }) => !comesAtSum(row));
   const picked = gestures.find(({ row }) => row.id === pressed);
   const said = (held: bigint | undefined) => (held === undefined ? "…" : held.toString());
   return (
     <div className="ah-signals" data-testid={TID.shell.personSignals} data-value={read?.counts.join(",") ?? ""}>
       <div className="ah-signals__sums">
         {rows.map(({ row, count: held, sum }) =>
-          sum === undefined ? null : (
+          !comesAtSum(row) ? null : (
             <div key={row.key} className="ah-sum" role="group" aria-label={`${t(row.key)}: ${said(held)}`} data-signal={row.hand}>
-              <SignalRing part={partOf(sum)}>
+              <SignalRing part={sum === undefined ? 0 : partOf(sum)}>
                 <span className="ah-signal__hand">{row.hand}</span>
                 <Count held={held} />
               </SignalRing>
               <p className="ah-label m-0">
                 <span className="ah-signals__name">{t(row.key)}</span>
-                <NextWords short sum={sum} hand={row.hand} testId={row.id === SIGNAL_UP ? TID.shell.personUpNext : TID.shell.personDownNext} />
+                {sum === undefined ? "…" : <NextWords short sum={sum} hand={row.hand} testId={row.id === SIGNAL_UP ? TID.shell.personUpNext : TID.shell.personDownNext} />}
               </p>
             </div>
           ),
