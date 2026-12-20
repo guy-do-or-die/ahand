@@ -767,6 +767,13 @@ export const aHandSignalsAbi = [
   {
     type: 'function',
     inputs: [],
+    name: 'SHAKER_TYPEHASH',
+    outputs: [{ name: '', internalType: 'bytes32', type: 'bytes32' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
     name: 'SIGNAL_DOWN',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
@@ -775,6 +782,20 @@ export const aHandSignalsAbi = [
     type: 'function',
     inputs: [],
     name: 'SIGNAL_GIVE',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'SIGNAL_RAISE',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'SIGNAL_SHAKE',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
   },
@@ -1149,6 +1170,48 @@ export const aHandSignalsAbi = [
   },
   {
     type: 'function',
+    inputs: [{ name: 'handId', internalType: 'uint256', type: 'uint256' }],
+    name: 'mintRaise',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'handId', internalType: 'uint256', type: 'uint256' },
+      {
+        name: 'give',
+        internalType: 'struct Give',
+        type: 'tuple',
+        components: [
+          { name: 'signer', internalType: 'address', type: 'address' },
+          { name: 'payee', internalType: 'address', type: 'address' },
+          { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'routeHash', internalType: 'bytes32', type: 'bytes32' },
+          { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
+        ],
+      },
+      {
+        name: 'shakes',
+        internalType: 'struct Shake[]',
+        type: 'tuple[]',
+        components: [
+          { name: 'nextKey', internalType: 'address', type: 'address' },
+          { name: 'payee', internalType: 'address', type: 'address' },
+          { name: 'claimBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'nextClaimBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'dataHash', internalType: 'bytes32', type: 'bytes32' },
+        ],
+      },
+      { name: 'position', internalType: 'uint256', type: 'uint256' },
+      { name: 'consent', internalType: 'bytes', type: 'bytes' },
+    ],
+    name: 'mintShake',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     inputs: [
       { name: 'handId', internalType: 'uint256', type: 'uint256' },
       {
@@ -1236,6 +1299,13 @@ export const aHandSignalsAbi = [
   },
   {
     type: 'function',
+    inputs: [{ name: 'handId', internalType: 'uint256', type: 'uint256' }],
+    name: 'raiseMinted',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     inputs: [
       { name: 'handId', internalType: 'uint256', type: 'uint256' },
       { name: 'giver', internalType: 'address', type: 'address' },
@@ -1315,6 +1385,16 @@ export const aHandSignalsAbi = [
     name: 'setMeta',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'handId', internalType: 'uint256', type: 'uint256' },
+      { name: 'shaker', internalType: 'address', type: 'address' },
+    ],
+    name: 'shakeMinted',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -1642,6 +1722,7 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'InexactSwap' },
   { type: 'error', inputs: [], name: 'InexactTransfer' },
   { type: 'error', inputs: [], name: 'InvalidGive' },
+  { type: 'error', inputs: [], name: 'InvalidRoute' },
   { type: 'error', inputs: [], name: 'InvalidShortString' },
   { type: 'error', inputs: [], name: 'LastDonee' },
   { type: 'error', inputs: [], name: 'LengthMismatch' },
@@ -1651,12 +1732,14 @@ export const aHandSignalsAbi = [
   { type: 'error', inputs: [], name: 'NoReplyKey' },
   { type: 'error', inputs: [], name: 'NoReward' },
   { type: 'error', inputs: [], name: 'NoRoom' },
+  { type: 'error', inputs: [], name: 'NoShaker' },
   { type: 'error', inputs: [], name: 'NotADonor' },
   { type: 'error', inputs: [], name: 'NotAnAddress' },
   { type: 'error', inputs: [], name: 'NotAsker' },
   { type: 'error', inputs: [], name: 'NotEnded' },
   { type: 'error', inputs: [], name: 'NotEnoughCounted' },
   { type: 'error', inputs: [], name: 'NotPoolManager' },
+  { type: 'error', inputs: [], name: 'NotRaised' },
   { type: 'error', inputs: [], name: 'NotReplied' },
   { type: 'error', inputs: [], name: 'NotTheData' },
   {
