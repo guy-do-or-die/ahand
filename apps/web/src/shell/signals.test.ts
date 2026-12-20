@@ -63,28 +63,28 @@ describe("readSignals", () => {
 });
 
 describe("rowsOf", () => {
-  test("the row has the same four places for everybody, whatever is held and before anything is read", () => {
+  test("the row has the same places for everybody, whatever is held and before anything is read: the gestures in a Hand's order, then 👍 and 👎", () => {
     const hands = (read: Parameters<typeof rowsOf>[0]) => rowsOf(read).map(({ row }) => row.hand);
-    expect(hands({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toEqual(["🙏", "🙌", "👍", "👎"]);
-    expect(hands({ counts: [0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(["🙏", "🙌", "👍", "👎"]);
-    expect(hands(undefined)).toEqual(["🙏", "🙌", "👍", "👎"]);
+    expect(hands({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toEqual(["🙌", "🙏", "👍", "👎"]);
+    expect(hands({ counts: [0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(["🙌", "🙏", "👍", "👎"]);
+    expect(hands(undefined)).toEqual(["🙌", "🙏", "👍", "👎"]);
   });
 
   test("only 👍 and 👎 carry a sum, so only their discs can fill: 🙏 and 🙌 are counted and have none", () => {
     const sums = rowsOf({ counts: [3n, 2n, 1n, 1n], counted: 1_500_000n, downed: 2_000_000n }).map(({ row, sum }) => [row.hand, sum]);
-    expect(sums).toEqual([["🙏", undefined], ["🙌", undefined], ["👍", 1_500_000n], ["👎", 2_000_000n]]);
+    expect(sums).toEqual([["🙌", undefined], ["🙏", undefined], ["👍", 1_500_000n], ["👎", 2_000_000n]]);
   });
 });
 
 describe("firstPicked", () => {
   const first = (read: Parameters<typeof rowsOf>[0]) => firstPicked(rowsOf(read));
 
-  test("the row starts on 👎 when there is any, then on 👍, then on the first of the others that is held", () => {
+  test("the row starts on 👎 when there is any, then on 👍, then on the first gesture that is held, in the row's order", () => {
     expect(first({ counts: [1n, 1n, 2n, 1n], counted: 4_000_000n, downed: 1_000_000n })).toBe(6n);
     expect(first({ counts: [1n, 0n, 0n, 0n], counted: 0n, downed: 50_000n })).toBe(6n);
     expect(first({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toBe(5n);
-    expect(first({ counts: [1n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toBe(4n);
-    expect(first({ counts: [0n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toBe(3n);
+    expect(first({ counts: [1n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toBe(3n);
+    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toBe(4n);
   });
 
   test("with nothing held, and before anything is read, it starts on 👍, whose words say what the first one comes at", () => {

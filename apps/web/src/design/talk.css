@@ -402,14 +402,14 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-person__ways .ah-quiet[aria-expanded="true"] {
   text-decoration-color: var(--ink);
 }
-/* ── A person's Signals in one row (shell/signals.tsx), each hand in its disc (ui/SignalRing.tsx) ── */
+/* ── A person's Signals in one row (shell/signals.tsx), each in its round (ui/SignalRing.tsx) ── */
 .ah-ring {
   position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
   width: 38px;
-  height: 38px;
+  aspect-ratio: 1;
   color: var(--ink);
 }
 .ah-ring svg {
@@ -425,13 +425,13 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-ring__arc {
   fill: none;
   stroke: var(--ink-a12);
-  stroke-width: 2.5;
+  stroke-width: 3;
 }
 .ah-ring__arc {
   stroke: currentColor;
   stroke-linecap: round;
 }
-.ah-ring__hand {
+.ah-ring__in {
   position: relative;
   font-size: 19px;
   line-height: 1;
@@ -441,51 +441,62 @@ dialog.ah-sheet .ah-sheet__panel {
   flex-direction: column;
   gap: 10px;
 }
-/* Four equal places across the block, the first disc on the block's left edge. */
+/* Up to six rounds of 46px from the block's left edge: the gestures, a hairline, the two sums. On
+   a screen too narrow for them the rounds shrink together. */
 .ah-signals__row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ah-signals__rule {
+  flex: none;
+  width: 1px;
+  height: 34px;
+  margin: 6px 2px 0;
+  background: var(--ink-a16);
 }
 .ah-signal {
-  position: relative;
   display: flex;
+  flex: 0 1 46px;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
-  min-height: 48px;
+  gap: 6px;
+  min-width: 0;
   border: 0;
+  border-radius: var(--r-control);
   padding: 0;
   background: none;
   font: inherit;
   color: var(--ink);
   cursor: pointer;
 }
+.ah-signal .ah-ring {
+  width: 100%;
+}
 .ah-signal__count {
   font-family: var(--font-display);
-  font-size: var(--fs-body-lg);
+  font-size: var(--fs-body-md);
   font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
   line-height: 1;
   white-space: nowrap;
 }
+/* Four figures and more stand in the same round in smaller ones. */
+.ah-signal__count[data-long] {
+  font-size: var(--fs-mono-md);
+}
 .ah-signal__count[data-none] {
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-semibold);
   color: var(--ink-a40);
 }
-/* The picked one, whose words stand under the row: a short line under its disc (a line is a state). */
-.ah-signal[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  left: 11px;
-  bottom: 0;
-  width: 16px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--ink);
+.ah-signal__hand {
+  font-size: 18px;
+  line-height: 1;
 }
 .ah-signal:focus-visible {
   outline: var(--bw-state) solid var(--ink);
-  outline-offset: 2px;
-  border-radius: var(--r-control);
+  outline-offset: 3px;
 }
 .ah-signals__name {
   color: var(--ink);
