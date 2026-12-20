@@ -433,37 +433,70 @@ dialog.ah-sheet .ah-sheet__panel {
 }
 .ah-ring__in {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   font-size: 19px;
   line-height: 1;
 }
 .ah-signals {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
-/* Up to six rounds of 46px from the block's left edge: the gestures, a hairline, the two sums. On
-   a screen too narrow for them the rounds shrink together. */
+/* 👍 and 👎, the larger row: two rings side by side, each with its words beside it; one under the
+   other where the screen is too narrow for two. */
+.ah-signals__sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+.ah-sum {
+  display: flex;
+  flex: 1 1 148px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ah-sum .ah-ring {
+  width: 64px;
+}
+/* The larger ring keeps a line of about 3.5px. */
+.ah-sum .ah-ring__edge,
+.ah-sum .ah-ring__arc {
+  stroke-width: 2.2;
+}
+.ah-sum .ah-ring__edge,
+.ah-sum .ah-ring__arc {
+  r: 18.9px;
+}
+.ah-sum .ah-signal__hand {
+  font-size: 22px;
+}
+.ah-sum .ah-signal__count {
+  font-size: var(--fs-body-xl);
+}
+.ah-sum p {
+  min-width: 0;
+  text-wrap: balance;
+}
+.ah-sum p > span {
+  display: block;
+}
+/* The gestures: up to four discs of 56px from the block's left edge, which shrink together on a
+   screen too narrow for them. */
 .ah-signals__row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-}
-.ah-signals__rule {
-  flex: none;
-  width: 1px;
-  height: 34px;
-  margin: 6px 2px 0;
-  background: var(--ink-a16);
+  gap: 10px;
 }
 .ah-signal {
   display: flex;
-  flex: 0 1 46px;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  flex: 0 1 56px;
   min-width: 0;
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: 50%;
   padding: 0;
   background: none;
   font: inherit;
@@ -473,9 +506,17 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signal .ah-ring {
   width: 100%;
 }
+/* The gesture whose words stand under the row: a deeper disc. */
+.ah-signal[aria-pressed="true"] .ah-ring__disc {
+  fill: var(--ink-a16);
+}
+.ah-signal__hand {
+  font-size: 18px;
+  line-height: 1;
+}
 .ah-signal__count {
   font-family: var(--font-display);
-  font-size: var(--fs-body-md);
+  font-size: var(--fs-body-sm);
   font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -489,10 +530,6 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signal__count[data-none] {
   font-weight: var(--fw-semibold);
   color: var(--ink-a40);
-}
-.ah-signal__hand {
-  font-size: 18px;
-  line-height: 1;
 }
 .ah-signal:focus-visible {
   outline: var(--bw-state) solid var(--ink);

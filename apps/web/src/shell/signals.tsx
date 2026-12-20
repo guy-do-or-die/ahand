@@ -10,32 +10,39 @@ import { count } from "../ui/format";
 import { SignalRing } from "../ui/SignalRing";
 
 /**
- * A person's Signals in their sheet, from AHandSignals beside Core: 🙏 the thanked hands they
- * asked through, 🙌 those whose answer was thanked, 👍 what their donations count, 👎 the
- * 👎 others put on them. Each count is what Signals holds; 👍 and 👎 are the square root
- * of whole dollars, as Signals gives them. A hand is a Signal, never a button of its own action.
+ * A person's Signals in their sheet, from AHandSignals beside Core, all six: ✋ the hands they
+ * raised, 🤝 the thanked hands they passed on (one a hand), 🙌 those whose answer was thanked,
+ * 🙏 the thanked hands they asked through, 👍 what their donations count, 👎 the 👎 others put
+ * on them. Each count is what Signals holds, so a ✋ or a 🤝 nobody has taken yet is not in it;
+ * 👍 and 👎 are the square root of whole dollars, as Signals gives them. A hand is a Signal, never
+ * a button of its own action.
  *
- * They stand in one row (`SignalsRow`), every Signal in its place for everybody and in both views,
- * so a count is always found where it was: the count inside a round (ui/SignalRing.tsx), a zero in
- * a quiet tone, and the hand under it. The row has two groups with a hairline between them. First
- * the gestures, in the order a Hand goes through them: what the person did, counted in Hands, each
- * on a disc. Then 👍 and 👎: what is counted for and against the person, each in a ring that is
- * inked as far as the next one is. The row is laid out for six places, the four gestures and the
- * two sums, and shrinks its rounds on a narrow screen. One line under the row says in words what
- * the picked Signal is and, for 👍 and 👎, the sum behind the arc, so a small sum shows before it
- * comes to a Signal; it ends with the Signal's hand, so nothing in the row has to mark which one
- * it is about. Pressing a place picks it; the row starts on the one that most needs its words
- * (`firstPicked`).
+ * They stand in two rows (`SignalsRow`), every Signal in its place for everybody and in both views,
+ * so a count is always found where it was. A Signal is one piece wherever it stands: its hand and
+ * its count together inside one round (ui/SignalRing.tsx), a zero in a quiet tone. The two kinds
+ * are two rows and two shapes, so they are told apart before anything is read.
  *
- * With 👎 stand the facts of the hands the person raised, read from Core: how many, how many
+ * First 👍 and 👎, what is counted for and against the person, the larger of the two rows: each
+ * in a ring inked as far as the next one is, and beside the ring its words and the sum behind the
+ * arc ("$0.28 of $1"), so a small sum shows before it comes to a Signal. On a screen too narrow
+ * for the two side by side they stand one under the other. This is how 👍 stands under a donation
+ * too (`UpNext`).
+ *
+ * Then the gestures, in the order a Hand goes through them: what the person did, counted in
+ * Hands, each on a disc. They have no words on the page until one is pressed: its line then
+ * stands under the row, and pressing it again takes the line away.
+ *
+ * Under 👍 and 👎 stand the facts of the hands the person raised, read from Core: how many, how many
  * thanked, how many went back. An honest refund then does not read as theft. They stand only when
  * there is a 👎 to read them against, and only in someone else's sheet: they are for a reader
  * judging a person, and a person knows their own hands. The lens adds the two sums as Signals
  * holds them.
  */
 export const SIGNAL_ROWS = [
-  { id: 4n, hand: "🙏", key: "common.person.signals.thank" },
+  { id: 1n, hand: "✋", key: "common.person.signals.raise" },
+  { id: 2n, hand: "🤝", key: "common.person.signals.shake" },
   { id: 3n, hand: "🙌", key: "common.person.signals.give" },
+  { id: 4n, hand: "🙏", key: "common.person.signals.thank" },
   { id: 5n, hand: "👍", key: "common.person.signals.up" },
   { id: 6n, hand: "👎", key: "common.person.signals.down" },
 ] as const;
@@ -90,13 +97,13 @@ function partOf(sum: bigint): number {
   return Number(sum) / Number(countAfter(sum, 0n).next);
 }
 
-/** The same in words: "$0.025 of $1 to the next 👍". */
-function NextWords({ sum, hand, testId }: { sum: bigint; hand: string; testId: string }) {
+/** The same in words: "$0.025 of $1 to the next 👍", or, `short`, beside the Signal's own ring, "$0.025 of $1". */
+function NextWords({ sum, hand, testId, short = false }: { sum: bigint; hand: string; testId: string; short?: boolean }) {
   const lang = useLang();
   const { next } = countAfter(sum, 0n);
   return (
     <span data-testid={testId} data-value={`${sum}/${next}`}>
-      {t("common.signals.next", { sum: exactMoney(sum, 6, lang), next: exactMoney(next, 6, lang), hand })}
+      {t(short ? "common.signals.of" : "common.signals.next", { sum: exactMoney(sum, 6, lang), next: exactMoney(next, 6, lang), hand })}
     </span>
   );
 }
@@ -114,51 +121,63 @@ export function UpNext({ sum, testId }: { sum: bigint; testId: string }) {
 type Place = { row: SignalRow; count: bigint | undefined; sum: bigint | undefined };
 
 /**
- * The places of the row in the order they are drawn: the gestures by their ids, as a Hand goes
- * through them, then 👍 and 👎, each with its count and, for those two, the sum it comes at.
+ * The places of the row in the order they are drawn, which is the order of their ids: the gestures
+ * as a Hand goes through them, then 👍 and 👎, each with its count and, for those two, the sum it
+ * comes at.
  */
 export function rowsOf(read: SignalsRead | undefined): Place[] {
-  return SIGNAL_ROWS.map((row, index) => ({ row, count: read?.counts[index], sum: sumOf(row, read) })).sort((a, b) => Number(a.row.id - b.row.id));
+  return SIGNAL_ROWS.map((row, index) => ({ row, count: read?.counts[index], sum: sumOf(row, read) }));
 }
 
-/**
- * The Signal the row starts on: 👎 when there is any, then 👍, then the first of the others that
- * is held. With nothing held it is 👍, whose words say what the first one comes at.
- */
-export function firstPicked(rows: Place[]): bigint {
-  const held = ({ count, sum }: Place) => (count ?? 0n) > 0n || (sum ?? 0n) > 0n;
-  const of = (id: bigint) => rows.find((place) => place.row.id === id && held(place));
-  return (of(SIGNAL_DOWN) ?? of(SIGNAL_UP) ?? rows.find(held))?.row.id ?? SIGNAL_UP;
+/** A count as it stands inside a round: a zero in a quiet tone, four figures and more set smaller. */
+function Count({ held }: { held: bigint | undefined }) {
+  return (
+    <span className="ah-signal__count" data-none={held === 0n ? "" : undefined} data-long={held !== undefined && held >= 1000n ? "" : undefined}>
+      {held === undefined ? "…" : count(held)}
+    </span>
+  );
 }
 
 export function SignalsRow({ read, lens }: { read: SignalsRead | undefined; lens: boolean }) {
   const [pressed, setPressed] = useState<bigint>();
   const rows = rowsOf(read);
-  const picked = rows.find(({ row }) => row.id === (pressed ?? firstPicked(rows)))!;
-  const place = ({ row, count: held, sum }: Place) => (
-    <button key={row.key} type="button" className="ah-signal" aria-pressed={picked.row.id === row.id} aria-label={`${t(row.key)}: ${held === undefined ? "…" : held.toString()}`} data-signal={row.hand} onClick={() => setPressed(row.id)}>
-      <SignalRing part={sum === undefined ? undefined : partOf(sum)}>
-        <span className="ah-signal__count" data-none={held === 0n ? "" : undefined} data-long={held !== undefined && held >= 1000n ? "" : undefined}>
-          {held === undefined ? "…" : count(held)}
-        </span>
-      </SignalRing>
-      <span className="ah-signal__hand" aria-hidden="true">
-        {row.hand}
-      </span>
-    </button>
-  );
+  const gestures = rows.filter(({ sum }) => sum === undefined);
+  const picked = gestures.find(({ row }) => row.id === pressed);
+  const said = (held: bigint | undefined) => (held === undefined ? "…" : held.toString());
   return (
     <div className="ah-signals" data-testid={TID.shell.personSignals} data-value={read?.counts.join(",") ?? ""}>
-      <div className="ah-signals__row">
-        {rows.filter(({ sum }) => sum === undefined).map(place)}
-        <span className="ah-signals__rule" aria-hidden="true" />
-        {rows.filter(({ sum }) => sum !== undefined).map(place)}
+      <div className="ah-signals__sums">
+        {rows.map(({ row, count: held, sum }) =>
+          sum === undefined ? null : (
+            <div key={row.key} className="ah-sum" role="group" aria-label={`${t(row.key)}: ${said(held)}`} data-signal={row.hand}>
+              <SignalRing part={partOf(sum)}>
+                <span className="ah-signal__hand">{row.hand}</span>
+                <Count held={held} />
+              </SignalRing>
+              <p className="ah-label m-0">
+                <span className="ah-signals__name">{t(row.key)}</span>
+                <NextWords short sum={sum} hand={row.hand} testId={row.id === SIGNAL_UP ? TID.shell.personUpNext : TID.shell.personDownNext} />
+              </p>
+            </div>
+          ),
+        )}
       </div>
-      <p className="ah-label m-0" role="status">
-        <span className="ah-signals__name">{t(picked.row.key)}</span>{" "}
-        {picked.sum !== undefined ? <NextWords sum={picked.sum} hand={picked.row.hand} testId={picked.row.id === SIGNAL_UP ? TID.shell.personUpNext : TID.shell.personDownNext} /> : picked.row.hand}
-        {picked.row.id === SIGNAL_DOWN && read?.facts ? <span className="block">{t("common.person.signals.facts", { raised: read.facts.raised, thanked: read.facts.thanked, returned: read.facts.returned })}</span> : null}
-      </p>
+      {read?.facts ? <p className="ah-label m-0">{t("common.person.signals.facts", { raised: read.facts.raised, thanked: read.facts.thanked, returned: read.facts.returned })}</p> : null}
+      <div className="ah-signals__row">
+        {gestures.map(({ row, count: held }) => (
+          <button key={row.key} type="button" className="ah-signal" aria-pressed={picked?.row.id === row.id} aria-label={`${t(row.key)}: ${said(held)}`} data-signal={row.hand} onClick={() => setPressed((now) => (now === row.id ? undefined : row.id))}>
+            <SignalRing>
+              <span className="ah-signal__hand">{row.hand}</span>
+              <Count held={held} />
+            </SignalRing>
+          </button>
+        ))}
+      </div>
+      {picked ? (
+        <p className="ah-label m-0" role="status">
+          <span className="ah-signals__name">{t(picked.row.key)}</span> {picked.row.hand}
+        </p>
+      ) : null}
       {lens && read ? <p className="ah-meta ah-meta--exact m-0 break-all" data-testid={TID.shell.personSignalsExact}>{`counted ${read.counted.toString()}, downed ${read.downed.toString()}`}</p> : null}
     </div>
   );

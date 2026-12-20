@@ -824,8 +824,8 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await giver.getByTestId("kit-hand-raiser").first().click();
   const theirs = giver.getByTestId("shell-person-signals");
   await expect(theirs).toHaveAttribute("data-value", /,1$/, { timeout: 30_000 });
-  await expect(theirs.locator('[data-signal="👎"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(theirs).toContainText(/Put by others \$\d+(\.\d+)? of \$4 to the next 👎/);
+  // 👎 stands in its ring with its words beside it: nothing has to be pressed to read them.
+  await expect(theirs.locator('[data-signal="👎"]')).toContainText(/Put by others\s*\$\d+(\.\d+)? of \$4$/);
   await expect(theirs).toContainText(/Hands raised: \d+\. Thanked \d+, went back \d+\./, { timeout: 30_000 });
   if (shots) await giver.screenshot({ path: `${shots}/sheet-other-en.png` });
   for (const context of contexts) await context.close();

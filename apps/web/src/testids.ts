@@ -10,7 +10,7 @@ export const TID = {
   /** The frame. */
   shell: {
     personUpNext: "shell-person-up-next", // data-value: what is counted / what the next 👍 comes at, in millionths
-    personSignals: "shell-person-signals", // data-value: the counts of 🙏, 🙌, 👍, 👎, in order
+    personSignals: "shell-person-signals", // data-value: the counts of ✋, 🤝, 🙌, 🙏, 👍, 👎, in order
     personDownNext: "shell-person-down-next", // data-value: what is counted against / what the next 👎 comes at, in millionths
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them
     ribbon: "shell-ribbon",

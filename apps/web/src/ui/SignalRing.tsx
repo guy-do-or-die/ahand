@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 const SLIVER = 0.05;
 
 /**
- * The round a Signal stands in, the one drawing of a Signal wherever it stands: a person's sheet,
- * where the count is inside and the hand under it, and the line under a donation, where the hand
- * is inside. A Signal that is only counted (the gestures: 🙌, 🙏) is given no `part` and stands on
- * a disc of tone: nothing is on its way. A Signal that comes at a sum (👍, 👎) is given `part`, how
- * far the next one is, and stands in a ring instead: a faint circle, inked that far clockwise
+ * The round a Signal stands in, the one drawing of a Signal wherever it stands: its hand inside,
+ * and in a person's sheet its count under the hand in the same round, so the two read as one
+ * piece. A Signal that is only counted (the gestures: ✋, 🤝, 🙌, 🙏) is given no `part` and stands
+ * on a disc of tone: nothing is on its way. A Signal that comes at a sum (👍, 👎) is given `part`,
+ * how far the next one is, and stands in a ring instead: a faint circle, inked that far clockwise
  * from the top. So the two kinds are told apart at a glance, and a ring always means a sum.
  *
  * The arc is in the ink of the line it stands in: amber is a Hand's reward (ui/RewardBar.tsx).

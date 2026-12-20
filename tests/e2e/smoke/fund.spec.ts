@@ -149,9 +149,11 @@ async function keep(page: Page, name: string, at?: string): Promise<void> {
 /** The viewer's own sheet: the four counts as the chain has them. */
 async function sheetShows(page: Page, who: Address): Promise<void> {
   await page.getByTestId("shell-person-open").click();
-  await expect(page.getByTestId("shell-person-signals")).toHaveAttribute("data-value", (await marks(who)).join(","), { timeout: 20_000 });
-  // The row has its four places whatever is held: a count is found where it always is.
-  await expect(page.getByTestId("shell-person-signals").locator("[data-signal]")).toHaveCount(4);
+  // The row reads all six Signals, in the order of their ids.
+  const six = await read<bigint[]>("balanceOfBatch", [[who, who, who, who, who, who], [1n, 2n, 3n, 4n, 5n, 6n]]);
+  await expect(page.getByTestId("shell-person-signals")).toHaveAttribute("data-value", six.join(","), { timeout: 20_000 });
+  // It has its six places whatever is held: a count is found where it always is.
+  await expect(page.getByTestId("shell-person-signals").locator("[data-signal]")).toHaveText(["👍", "👎", "✋", "🤝", "🙌", "🙏"].map((hand) => new RegExp(hand)));
 }
 async function shutSheet(page: Page): Promise<void> {
   await page.locator("dialog[open] .ah-sheet__close").click();
@@ -316,7 +318,7 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   expect(await marks(helping.address)).toEqual([0n, 1n, 0n, 0n]);
   expect(await read<bigint>("counted", [asking.address])).toBe(GIFT / 2n);
   await sheetShows(raiser, asking.address);
-  await expect(raiser.getByTestId("shell-person-up-next")).toHaveText("$0.025 of $1 to the next 👍");
+  await expect(raiser.getByTestId("shell-person-up-next")).toHaveText("$0.025 of $1");
   if (shots) await raiser.screenshot({ path: join(shots, "3-sheet.png") });
   await shutSheet(raiser);
 

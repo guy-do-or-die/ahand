@@ -12,7 +12,7 @@ plugin({
   },
 });
 
-const { firstPicked, readSignals, rowsOf } = await import("./signals");
+const { readSignals, rowsOf } = await import("./signals");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
@@ -24,7 +24,7 @@ describe("readSignals", () => {
     let getLogsCalls = 0;
     const client = {
       async readContract({ functionName }: { functionName: string }) {
-        if (functionName === "balanceOfBatch") return [1n, 2n, 3n, 1n];
+        if (functionName === "balanceOfBatch") return [5n, 0n, 1n, 2n, 3n, 1n];
         if (functionName === "counted") return 9_500_000n;
         if (functionName === "downed") return 1_500_000n;
         if (functionName === "hands") {
@@ -47,7 +47,7 @@ describe("readSignals", () => {
 
     // With fromBlock = 0 on a long chain (> 10_000 blocks): refuses genesis scan cleanly.
     const guarded = await readSignals(client, SIGNALS, CORE, ACCOUNT, 0n, true);
-    expect(guarded.counts).toEqual([1n, 2n, 3n, 1n]);
+    expect(guarded.counts).toEqual([5n, 0n, 1n, 2n, 3n, 1n]);
     expect(guarded.counted).toBe(9_500_000n);
     expect(guarded.downed).toBe(1_500_000n);
     expect(guarded.facts).toBeUndefined();
@@ -63,32 +63,17 @@ describe("readSignals", () => {
 });
 
 describe("rowsOf", () => {
-  test("the row has the same places for everybody, whatever is held and before anything is read: the gestures in a Hand's order, then 👍 and 👎", () => {
-    const hands = (read: Parameters<typeof rowsOf>[0]) => rowsOf(read).map(({ row }) => row.hand);
-    expect(hands({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toEqual(["🙌", "🙏", "👍", "👎"]);
-    expect(hands({ counts: [0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(["🙌", "🙏", "👍", "👎"]);
-    expect(hands(undefined)).toEqual(["🙌", "🙏", "👍", "👎"]);
+  const ALL = ["✋", "🤝", "🙌", "🙏", "👍", "👎"];
+
+  test("the row has the same six places for everybody, whatever is held and before anything is read: in the order of their ids", () => {
+    const hands = (read: Parameters<typeof rowsOf>[0]) => rowsOf(read).map(({ row }): string => row.hand);
+    expect(hands({ counts: [2n, 0n, 0n, 1n, 0n, 0n], counted: 25_000n, downed: 0n })).toEqual(ALL);
+    expect(hands({ counts: [0n, 0n, 0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(ALL);
+    expect(hands(undefined)).toEqual(ALL);
   });
 
-  test("only 👍 and 👎 carry a sum, so only their discs can fill: 🙏 and 🙌 are counted and have none", () => {
-    const sums = rowsOf({ counts: [3n, 2n, 1n, 1n], counted: 1_500_000n, downed: 2_000_000n }).map(({ row, sum }) => [row.hand, sum]);
-    expect(sums).toEqual([["🙌", undefined], ["🙏", undefined], ["👍", 1_500_000n], ["👎", 2_000_000n]]);
-  });
-});
-
-describe("firstPicked", () => {
-  const first = (read: Parameters<typeof rowsOf>[0]) => firstPicked(rowsOf(read));
-
-  test("the row starts on 👎 when there is any, then on 👍, then on the first gesture that is held, in the row's order", () => {
-    expect(first({ counts: [1n, 1n, 2n, 1n], counted: 4_000_000n, downed: 1_000_000n })).toBe(6n);
-    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 0n, downed: 50_000n })).toBe(6n);
-    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toBe(5n);
-    expect(first({ counts: [1n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toBe(3n);
-    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toBe(4n);
-  });
-
-  test("with nothing held, and before anything is read, it starts on 👍, whose words say what the first one comes at", () => {
-    expect(first({ counts: [0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toBe(5n);
-    expect(first(undefined)).toBe(5n);
+  test("each place has the count Signals holds under its id, and only 👍 and 👎 carry a sum, so only they stand in a ring", () => {
+    const places = rowsOf({ counts: [7n, 6n, 2n, 3n, 1n, 1n], counted: 1_500_000n, downed: 2_000_000n }).map(({ row, count, sum }) => [row.hand, count, sum]);
+    expect(places).toEqual([["✋", 7n, undefined], ["🤝", 6n, undefined], ["🙌", 2n, undefined], ["🙏", 3n, undefined], ["👍", 1n, 1_500_000n], ["👎", 1n, 2_000_000n]]);
   });
 });
