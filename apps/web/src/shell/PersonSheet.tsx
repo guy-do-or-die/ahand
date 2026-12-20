@@ -333,7 +333,7 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
       <h3 id="person-signals" className="sr-only">
         {t("common.person.signals")}
       </h3>
-      <SignalsRow read={read.data} lens={lens} {...(own ? { mine: { signals, account: address } } : {})} />
+      <SignalsRow read={read.data} lens={lens} {...(own && core ? { mine: { signals, core, account: address } } : {})} />
     </section>
   );
 }

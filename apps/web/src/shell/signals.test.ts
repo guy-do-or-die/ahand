@@ -63,26 +63,29 @@ describe("readSignals", () => {
 });
 
 describe("readSignals in the viewer's own sheet", () => {
-  test("the ✋ that wait are the hands the account raised whose ✋ Signals has not recorded, and no hand is read for facts there", async () => {
+  test("what waits: the hands the account raised whose ✋ is not recorded, and the thanked hands it passed on whose 🤝 it has not taken, one a hand and none on its own; no hand is read for facts there", async () => {
     let handReads = 0;
     const client = {
       async readContract({ functionName, args }: { functionName: string; args: unknown[] }) {
         if (functionName === "balanceOfBatch") return [1n, 0n, 0n, 0n, 0n, 0n];
         if (functionName === "counted" || functionName === "downed") return 0n;
         if (functionName === "raiseMinted") return args[0] === 7n;
+        if (functionName === "shakeMinted") return args[0] === 20n && args[1] === ACCOUNT;
         handReads++;
         throw new Error(`unexpected call: ${functionName}`);
       },
       async getBlock() {
         return { number: 50_000n, timestamp: 1_800_006_000n };
       },
-      async getLogs() {
+      async getLogs({ event }: { event: { name: string } }) {
+        // Passed on: Hand 20 (taken), Hand 21 at two places of its route, and Hand 8, which is the account's own.
+        if (event.name === "Shaken") return [{ args: { handId: 20n } }, { args: { handId: 21n } }, { args: { handId: 21n } }, { args: { handId: 8n } }];
         return [{ args: { handId: 7n } }, { args: { handId: 8n } }, { args: { handId: 9n } }];
       },
     } as unknown as PublicClient;
 
     const own = await readSignals(client, SIGNALS, CORE, ACCOUNT, 49_000n, false, true);
-    expect(own.waiting).toEqual({ raise: [8n, 9n] });
+    expect(own.waiting).toEqual({ raise: [8n, 9n], shake: [21n] });
     expect(own.facts).toBeUndefined();
     expect(handReads).toBe(0);
 

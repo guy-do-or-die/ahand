@@ -189,6 +189,18 @@ export function raiseMintedProbe(signals: Address, handId: bigint): Probe {
   });
 }
 
+/**
+ * This account's 🤝 of this Hand (`mintShake`) in Signals, taken by the account itself: made from
+ * nothing with the account as operator, and at that block Signals holds the Hand's 🤝 as taken by
+ * it. A read that fails fails the probe.
+ */
+export function shakeMintedProbe(signals: Address, handId: bigint, account: Address): Probe {
+  return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "TransferSingle" }) as AbiEvent, (from) => ({ operator: from, from: zeroAddress }), async (log, _logs, client) => {
+    if (argsOf(log).id !== SIGNAL.shake) return false;
+    return client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account], blockNumber: log.blockNumber });
+  });
+}
+
 /** A `Donated` for this Hand paid by `payer`: the Hand's other side may donate too. The payer is not indexed, so it is compared here. */
 export function donatedProbe(signals: Address, handId: bigint, payer: Address): Probe {
   return probeOf(signals, getAbiItem({ abi: SIGNALS_ABI, name: "Donated" }) as AbiEvent, () => ({ handId }), (log) => isAddressEqual(argsOf(log).payer as Address, payer));

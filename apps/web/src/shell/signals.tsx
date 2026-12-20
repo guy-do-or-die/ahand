@@ -1,8 +1,8 @@
-import { CORE_ABI, mintRaiseCall, readLogWindows, readHand } from "@ahand/sdk";
-import { useMemo, useState } from "react";
-import { getAbiItem, type AbiEvent, type Address, type PublicClient } from "viem";
+import { collectRecord, CORE_ABI, mintRaiseCall, mintShakeCall, readLogWindows, readHand, routeOf, type Call } from "@ahand/sdk";
+import { useEffect, useMemo, useState } from "react";
+import { getAbiItem, isAddressEqual, type AbiEvent, type Address, type PublicClient } from "viem";
 
-import { useCost } from "../chain";
+import { clientOf, useCost } from "../chain";
 import { config } from "../config";
 import { countAfter, SIGNALS_ABI } from "../screens/down/model";
 import { t, useLang } from "../i18n";
@@ -11,7 +11,8 @@ import { exactMoney } from "../screens/raise/exact";
 import { count } from "../ui/format";
 import { CostLine, QuietButton, useLens } from "../ui";
 import { SignalRing } from "../ui/SignalRing";
-import { raiseMintedProbe, useKeptSend } from "../wallet";
+import type { Probe } from "../chain/finality";
+import { raiseMintedProbe, shakeMintedProbe, useKeptSend } from "../wallet";
 
 /**
  * A person's Signals in their sheet, from AHandSignals beside Core, all six: ✋ the hands they
@@ -53,6 +54,7 @@ export const SIGNAL_ROWS = [
 ] as const;
 
 const SIGNAL_RAISE = 1n;
+const SIGNAL_SHAKE = 2n;
 const SIGNAL_UP = 5n;
 const SIGNAL_DOWN = 6n;
 
@@ -64,11 +66,15 @@ export interface SignalsRead {
   downed: bigint;
   /** The hands the person raised, as Core keeps them, once there is a 👎 to read them against. */
   facts?: { raised: number; thanked: number; returned: number };
-  /** In the viewer's own sheet: the hands they raised whose ✋ nobody has recorded yet, oldest first. */
-  waiting?: { raise: bigint[] };
+  /**
+   * In the viewer's own sheet, what waits to be recorded, oldest first: the hands they raised whose
+   * ✋ nobody has recorded, and the thanked hands they passed on whose 🤝 they have not taken.
+   */
+  waiting?: { raise: bigint[]; shake: bigint[] };
 }
 
 const RAISED = getAbiItem({ abi: CORE_ABI, name: "Raised" }) as AbiEvent;
+const SHAKEN = getAbiItem({ abi: CORE_ABI, name: "Shaken" }) as AbiEvent;
 
 /**
  * `facts`: someone else's sheet, where the hands are read once there is a 👎 to read them against.
@@ -101,8 +107,16 @@ export async function readSignals(client: PublicClient, signals: Address, core: 
     read.facts = { raised: logs.length, thanked: states.filter((state) => state === "thanked").length, returned: states.filter((state) => state === "refunded").length };
   }
   if (own) {
-    const recorded = (await Promise.all(logs.map((log) => client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiseMinted", args: [log.args.handId] })))) as boolean[];
-    read.waiting = { raise: logs.map((log) => log.args.handId).filter((_, index) => !recorded[index]) };
+    const raised = logs.map((log) => log.args.handId);
+    // Core says a Shake's payee only at the thank, so each `Shaken` that names the account is a thanked Hand it passed on.
+    const passes = await readLogWindows(client, { fromBlock, toBlock: head.number }, (from, to) => client.getLogs({ address: core, event: SHAKEN, args: { payee: account }, fromBlock: from, toBlock: to, strict: true } as never) as unknown as Promise<{ args: { handId: bigint } }[]>);
+    // One 🤝 an account on a Hand, and none on a Hand of its own (Signals' `NoShaker`).
+    const passed = [...new Set(passes.map((log) => log.args.handId))].filter((handId) => !raised.includes(handId));
+    const [raises, shakes] = (await Promise.all([
+      Promise.all(raised.map((handId) => client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "raiseMinted", args: [handId] }))),
+      Promise.all(passed.map((handId) => client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] }))),
+    ])) as [boolean[], boolean[]];
+    read.waiting = { raise: raised.filter((_, index) => !raises[index]), shake: passed.filter((_, index) => !shakes[index]) };
   }
   return read;
 }
@@ -167,51 +181,58 @@ function Count({ held }: { held: bigint | undefined }) {
 
 /** How many ✋ one press records: a batch the network takes at once. The rest wait for the next press. */
 export const RAISE_BATCH = 20;
+/** The same for 🤝, whose call carries the Hand's whole route. */
+export const SHAKE_BATCH = 8;
+
+/** What one press sends: a call for each Signal, and how each is known to have landed. */
+interface TakePlan {
+  calls: Call[];
+  probes: Probe[];
+}
 
 /**
- * The ✋ that wait for the viewer, in the line of their own ✋: how many, and one quiet word that
- * records them, as many as one batch takes, each by Signals' `mintRaise`. Nothing asks for it: it
- * stands only in the viewer's sheet, under a disc they pressed, and a ✋ left there is lost to
- * nobody, since Signals keeps no term for it. It costs the network's fee alone, said beside the
- * word. The count in the disc changes when the chain has them.
+ * What waits for the viewer of one gesture, in the line of its pressed disc: how many, and one
+ * quiet word that records them, as many as one batch takes. Nothing asks for it: it stands only in
+ * the viewer's sheet, under a disc they pressed, and a Signal left there is lost to nobody, since
+ * Signals keeps no term for it. It costs the network's fee alone, said under the word. The count
+ * in the disc changes when the chain has them. `plan` is undefined while it is still being read.
  */
-function TakeRaise({ signals, account, waiting }: { signals: Address; account: Address; waiting: bigint[] }) {
+function Take({ account, hand, waiting, plan, testIds }: { account: Address; hand: string; waiting: number; plan: TakePlan | undefined; testIds: { waiting: string; take: string; taken: string; failed: string } }) {
   const lens = useLens();
-  const batch = useMemo(() => waiting.slice(0, RAISE_BATCH), [waiting.join(",")]);
-  const calls = useMemo(() => batch.map((handId) => mintRaiseCall(signals, handId)), [signals, batch]);
   const kept = useKeptSend(undefined, {});
   const phase = kept.tx.state.phase;
   const busy = phase !== "idle" && phase !== "done" && phase !== "failed";
   const [end, setEnd] = useState<{ done: number } | { failed: string | undefined }>();
-  const cost = useCost(calls.length > 0 && !busy ? calls : undefined, account);
-  const marks = (n: number) => `${n} ✋`;
+  const ready = plan !== undefined && plan.calls.length > 0;
+  const cost = useCost(ready && !busy ? plan.calls : undefined, account);
+  const marks = (n: number) => `${n} ${hand}`;
 
   async function go() {
-    if (busy || calls.length === 0) return;
+    if (busy || !ready) return;
     setEnd(undefined);
-    const sent = batch.length;
-    const result = await kept.send(calls, { steps: batch.map((handId) => ({ action: "mint" as const, probe: raiseMintedProbe(signals, handId) })) });
+    const sent = plan.calls.length;
+    const result = await kept.send(plan.calls, { steps: plan.probes.map((probe) => ({ action: "mint" as const, probe })) });
     setEnd(result.ok ? { done: sent } : { failed: result.said });
   }
 
   const taken =
     end && "done" in end ? (
-      <p className="ah-label m-0" role="status" data-testid={TID.shell.personRaiseTaken}>
+      <p className="ah-label m-0" role="status" data-testid={testIds.taken}>
         {t("common.person.signals.recorded", { marks: marks(end.done) })}
       </p>
     ) : null;
-  if (waiting.length === 0) return taken;
+  if (waiting === 0) return taken;
   return (
     <>
       {taken}
-      <div className="ah-take ah-label" data-testid={TID.shell.personRaiseWaiting} data-value={waiting.length}>
-        <span>{t("common.person.signals.waiting", { marks: marks(waiting.length) })}</span>
-        <QuietButton compact variant="text" disabled={busy} data-testid={TID.shell.personRaiseTake} onClick={() => void go()}>
+      <div className="ah-take ah-label" data-testid={testIds.waiting} data-value={waiting}>
+        <span>{t("common.person.signals.waiting", { marks: marks(waiting) })}</span>
+        <QuietButton compact variant="text" disabled={busy || !ready} data-testid={testIds.take} onClick={() => void go()}>
           {busy ? t("common.person.signals.recording") : t("common.person.signals.record")}
         </QuietButton>
         {cost.status === "ok" && !busy ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : null}
         {end && "failed" in end ? (
-          <span className="basis-full" role="status" data-testid={TID.shell.personRaiseFailed}>
+          <span className="basis-full" role="status" data-testid={testIds.failed}>
             {t("common.person.signals.unrecorded")}
             {lens && end.failed ? ` ${end.failed}` : null}
           </span>
@@ -221,18 +242,60 @@ function TakeRaise({ signals, account, waiting }: { signals: Address; account: A
   );
 }
 
+/** The ✋ that wait: each hand's by Signals' `mintRaise`, which anyone may send. */
+function TakeRaise({ signals, account, waiting }: { signals: Address; account: Address; waiting: bigint[] }) {
+  const batch = useMemo(() => waiting.slice(0, RAISE_BATCH), [waiting.join(",")]);
+  const plan = useMemo(() => ({ calls: batch.map((handId) => mintRaiseCall(signals, handId)), probes: batch.map((handId) => raiseMintedProbe(signals, handId)) }), [signals, batch]);
+  return <Take account={account} hand="✋" waiting={waiting.length} plan={plan} testIds={{ waiting: TID.shell.personRaiseWaiting, take: TID.shell.personRaiseTake, taken: TID.shell.personRaiseTaken, failed: TID.shell.personRaiseFailed }} />;
+}
+
+/**
+ * The call that takes one 🤝: the thanked Give and the Hand's whole route, rebuilt from what Core
+ * said at the thank (the SDK's `collectRecord` and `routeOf`), and the account's first place in the
+ * route. The account sends it itself, so it needs no consent. Undefined where the route no longer
+ * names the account.
+ */
+export async function shakeCallOf(client: PublicClient, signals: Address, core: Address, handId: bigint, account: Address): Promise<Call | undefined> {
+  const route = routeOf(await collectRecord(client, core, handId));
+  const position = route ? route.shakes.findIndex((shake) => isAddressEqual(shake.payee, account)) : -1;
+  return route && position >= 0 ? mintShakeCall(signals, handId, route.give, route.shakes, position) : undefined;
+}
+
+/**
+ * The 🤝 that wait: one for each thanked Hand the account passed on, taken by the account itself
+ * (Signals' `mintShake`). The routes are read only once the line stands, so an unopened sheet
+ * reads none; until they are, the word waits.
+ */
+function TakeShake({ signals, core, account, waiting }: { signals: Address; core: Address; account: Address; waiting: bigint[] }) {
+  const key = waiting.slice(0, SHAKE_BATCH).join(",");
+  const [plan, setPlan] = useState<{ key: string; plan: TakePlan }>();
+  useEffect(() => {
+    let live = true;
+    const batch = key === "" ? [] : key.split(",").map(BigInt);
+    void Promise.all(batch.map((handId) => shakeCallOf(clientOf(config.chain.id), signals, core, handId, account).catch(() => undefined))).then((calls) => {
+      if (!live) return;
+      const found = batch.flatMap((handId, index) => (calls[index] ? [{ call: calls[index]!, probe: shakeMintedProbe(signals, handId, account) }] : []));
+      setPlan({ key, plan: { calls: found.map(({ call }) => call), probes: found.map(({ probe }) => probe) } });
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, signals, core, account]);
+  return <Take account={account} hand="🤝" waiting={waiting.length} plan={plan?.key === key ? plan.plan : undefined} testIds={{ waiting: TID.shell.personShakeWaiting, take: TID.shell.personShakeTake, taken: TID.shell.personShakeTaken, failed: TID.shell.personShakeFailed }} />;
+}
+
 /**
  * `mine`: the viewer's own account, in their own sheet. Only there a gesture's disc carries what
  * waits to be recorded, and its line the way to record it.
  */
-export function SignalsRow({ read, lens, mine }: { read: SignalsRead | undefined; lens: boolean; mine?: { signals: Address; account: Address } | undefined }) {
+export function SignalsRow({ read, lens, mine }: { read: SignalsRead | undefined; lens: boolean; mine?: { signals: Address; core: Address; account: Address } | undefined }) {
   const [pressed, setPressed] = useState<bigint>();
   const rows = rowsOf(read);
   const gestures = rows.filter(({ row }) => !comesAtSum(row));
   const picked = gestures.find(({ row }) => row.id === pressed);
   const said = (held: bigint | undefined) => (held === undefined ? "…" : held.toString());
-  // What waits for the viewer, by the gesture it is of: ✋ so far.
-  const waits = (row: SignalRow) => (mine && row.id === SIGNAL_RAISE ? (read?.waiting?.raise ?? []) : []);
+  // What waits for the viewer, by the gesture it is of: ✋ and 🤝.
+  const waits = (row: SignalRow) => (!mine ? [] : row.id === SIGNAL_RAISE ? (read?.waiting?.raise ?? []) : row.id === SIGNAL_SHAKE ? (read?.waiting?.shake ?? []) : []);
   return (
     <div className="ah-signals" data-testid={TID.shell.personSignals} data-value={read?.counts.join(",") ?? ""}>
       <div className="ah-signals__sums">
@@ -283,6 +346,7 @@ export function SignalsRow({ read, lens, mine }: { read: SignalsRead | undefined
         </p>
       ) : null}
       {mine && picked?.row.id === SIGNAL_RAISE ? <TakeRaise signals={mine.signals} account={mine.account} waiting={read?.waiting?.raise ?? []} /> : null}
+      {mine && picked?.row.id === SIGNAL_SHAKE ? <TakeShake signals={mine.signals} core={mine.core} account={mine.account} waiting={read?.waiting?.shake ?? []} /> : null}
       {lens && read ? <p className="ah-meta ah-meta--exact m-0 break-all" data-testid={TID.shell.personSignalsExact}>{`counted ${read.counted.toString()}, downed ${read.downed.toString()}`}</p> : null}
     </div>
   );

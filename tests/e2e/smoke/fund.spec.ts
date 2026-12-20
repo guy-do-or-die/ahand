@@ -1197,3 +1197,42 @@ test("a ✋ waits in the raiser's own sheet: the disc says how many, its line re
     await expect(waiting).toHaveCount(0);
   }
 });
+
+test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the disc says how many, one press takes them, and Signals holds them", async ({ browser, page }) => {
+  // A hand of account 1 passed on by account 2, answered by account 4 and thanked.
+  const { handId } = await thanked(page);
+  const SHAKER = account(2);
+  expect(await read<boolean>("shakeMinted", [handId, SHAKER.address])).toBe(false);
+  const shakes = async () => (await read<bigint[]>("balanceOfBatch", [[SHAKER.address], [2n]]))[0]!;
+  const before = await shakes();
+
+  const context = await browser.newContext(PHONE);
+  const theirs = await context.newPage();
+  await theirs.goto("/");
+  await pickDevAccount(theirs, 2);
+  await theirs.getByTestId("shell-person-open").click();
+  const disc = theirs.getByTestId("shell-person-signals").locator('[data-signal="🤝"]');
+  await expect(disc.locator(".ah-signal__more")).toHaveText(/^\+\d+$/, { timeout: 30_000 });
+  await expect(theirs.getByTestId("shell-person-shake-take")).toHaveCount(0);
+  if (shots) await theirs.screenshot({ path: `${shots}/23-shake-waits.png` });
+  await disc.click();
+  const waiting = theirs.getByTestId("shell-person-shake-waiting");
+  await expect(waiting).toContainText(/\d+ 🤝 to record/);
+  const count = Number(await waiting.getAttribute("data-value"));
+  expect(count).toBeGreaterThan(0);
+  // The routes are read once the line stands; the word waits for them, then says the fee.
+  await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 30_000 });
+  if (shots) await theirs.screenshot({ path: `${shots}/24-shake-line.png` });
+  const batch = Math.min(count, 8);
+  await theirs.getByTestId("shell-person-shake-take").click();
+  await expect(theirs.getByTestId("shell-person-shake-taken")).toHaveText(`Recorded: ${batch} 🤝.`, { timeout: 45_000 });
+  await expect.poll(shakes, { timeout: 20_000 }).toBe(before + BigInt(batch));
+  await expect(disc.locator(".ah-signal__count")).toHaveText(String(before + BigInt(batch)), { timeout: 20_000 });
+  if (shots) await theirs.screenshot({ path: `${shots}/25-shake-recorded.png` });
+  if (count <= 8) {
+    expect(await read<boolean>("shakeMinted", [handId, SHAKER.address])).toBe(true);
+    await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
+  }
+  // The raiser of that hand is offered no 🤝 for it: a hand of one's own gives none.
+  await context.close();
+});
