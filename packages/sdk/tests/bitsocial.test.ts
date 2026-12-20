@@ -82,6 +82,15 @@ describe("a Hand's Bitsocial post", () => {
     ]);
   });
 
+  it("leaves out the content of a Hand without details, as pkc-js leaves out what a post does not carry", () => {
+    const signed = signHandPost(secret, { ...post, content: "", author: undefined });
+    expect("content" in signed).toBe(false);
+    expect(signed.signature.signedPropertyNames).toEqual(["communityPublicKey", "protocolVersion", "timestamp", "title", "link"]);
+    const { signature, ...fields } = signed;
+    const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    expect(ed25519.verify(bytes(signature.signature), cborOf(fields), bytes(signature.publicKey))).toBe(true);
+  });
+
   it("writes CBOR heads for every length a post can have, and refuses what a post cannot carry", () => {
     expect(bytesToHex(cborOf(23))).toBe("0x17");
     expect(bytesToHex(cborOf(24))).toBe("0x1818");

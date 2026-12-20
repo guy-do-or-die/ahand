@@ -32,7 +32,7 @@ export interface HandPost {
   communityPublicKey: string;
   title: string;
   content: string;
-  /** The Hand's address to open, usually its short link with a card. */
+  /** The Hand's address to open: its open short link (`<site>/<open key>`). */
   link: string;
   /** Unix seconds; now when absent. */
   timestamp?: number;
@@ -46,7 +46,7 @@ export interface SignedHandPost {
   protocolVersion: string;
   timestamp: number;
   title: string;
-  content: string;
+  content?: string;
   link: string;
   author?: HandPost["author"];
   signature: {
@@ -194,7 +194,8 @@ export function signHandPost(secret: Hex, post: HandPost): SignedHandPost {
     protocolVersion: BITSOCIAL_PROTOCOL_VERSION,
     timestamp: post.timestamp ?? Math.floor(Date.now() / 1000),
     title: post.title,
-    content: post.content,
+    // A Hand without details has none: pkc-js leaves out what a post does not carry.
+    ...(post.content ? { content: post.content } : {}),
     link: post.link,
     ...(post.author ? { author: post.author } : {}),
   };
