@@ -27,6 +27,7 @@ import {
   ThemeToggle,
   TxRail,
   money,
+  shortAddress,
   useLang,
   type AddressReading,
   type Picked,
@@ -576,6 +577,9 @@ export function Kit() {
         </Case>
         <Case name="not a link: the row copies itself" id="copy-text">
           <CopyRow value={HOLDER_A} dashed={false} />
+        </Case>
+        <Case name="compact: one quiet line, a glyph says it copies" id="copy-compact">
+          <CopyRow value={HOLDER_A} display={shortAddress(HOLDER_A)} compact />
         </Case>
       </Section>
 

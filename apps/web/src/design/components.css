@@ -1024,6 +1024,45 @@
 .ah-linkrow--field .ah-linkrow__value {
   user-select: all;
 }
+/* The copy row as one quiet line (`compact`): the value, and a glyph that says it copies. */
+.ah-copy {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  font-family: var(--font-meta);
+  font-size: var(--fs-mono-md);
+  line-height: 20px;
+  color: var(--ink-a65);
+  text-align: left;
+  cursor: pointer;
+}
+/* A value shown whole is never cut where it is shown to be read: it goes onto a second line. */
+.ah-copy__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The glyph stands in the value's first line, in the value's own tone. */
+.ah-copy__glyph {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 13px;
+  height: 20px;
+}
+.ah-copy:focus-visible {
+  outline: var(--bw-state) solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+@media (hover: hover) {
+  .ah-copy:hover {
+    color: var(--ink);
+  }
+}
 /* "Copy link": the one thing a done screen is for, so the first and largest button. */
 /* ── A screen's one action that is no gesture (ui/ActButton.tsx; "Copy link" is one too): the
    gesture button's height, fill and words, and no hand. ── */

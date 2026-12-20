@@ -6,6 +6,7 @@ import { TID } from "../testids";
 import { ActButton } from "./ActButton";
 import { useLens } from "./ambient";
 import { QuietButton } from "./QuietButton";
+import { Tick } from "./Tick";
 import { useWords } from "./words";
 
 export interface CopyRowProps {
@@ -15,6 +16,12 @@ export interface CopyRowProps {
   display?: string;
   /** The dashed row of the mocks ("take this with you"); a solid frame otherwise. */
   dashed?: boolean;
+  /**
+   * The value as one quiet line with no box and no word: a small glyph beside it says it copies,
+   * and turns into a tick once it has. For a value that stands beside something else (an address
+   * under its name), where a whole row would outweigh what it stands under.
+   */
+  compact?: boolean;
   onCopied?: () => void;
   className?: string;
   /**
@@ -108,7 +115,7 @@ export async function writeClipboard(text: string): Promise<boolean> {
  * A link is what a done screen is for: it gets one full-width ink button and the other ways it has
  * (`linkWays`) under it, and under the lens (or once copying failed) the dashed row under them
  * shows the link itself, to read or to select by hand. Any other value (a command, a code) is the
- * row alone.
+ * row alone, or, `compact`, one quiet line with a glyph.
  *
  * Inside a Farcaster client (src/miniapp.ts) the other ways are one row of quiet buttons. "Message"
  * copies the link and opens the client's own messages, where the person picks a chat and pastes, as
@@ -116,7 +123,7 @@ export async function writeClipboard(text: string): Promise<boolean> {
  * opens the composer of a public cast with the link as its card and no words of ours. A way that
  * did not open says so.
  */
-export function CopyRow({ value, display, dashed = true, onCopied, className, link, shareText, casting = "never" }: CopyRowProps) {
+export function CopyRow({ value, display, dashed = true, compact = false, onCopied, className, link, shareText, casting = "never" }: CopyRowProps) {
   const words = useWords();
   const [state, setState] = useState<"idle" | "copied" | "failed" | "paste" | "pasteUnopened" | "unopened">("idle");
   // The system's share sheet refused to open from this page: it is not offered again.
@@ -145,6 +152,30 @@ export function CopyRow({ value, display, dashed = true, onCopied, className, li
         {words.copy[state]}
       </p>
     );
+
+  if (!isLink && compact) {
+    return (
+      <div className="ah-stack" data-testid={TID.kit.copyRow}>
+        <button type="button" onClick={() => void copy()} className={clsx("ah-copy", className)} data-testid={TID.kit.copyButton} data-state={state}>
+          <span className="ah-copy__value ah-exact">{display ?? value}</span>
+          <span className="ah-copy__glyph" aria-hidden="true">
+            {state === "copied" ? (
+              <Tick alone width={13} height={10} />
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 14 14" focusable="false">
+                <rect x="4.6" y="4.6" width="8.4" height="8.4" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                <path d="M9.4 2.4V2.6A1.6 1.6 0 0 0 7.8 1H2.6A1.6 1.6 0 0 0 1 2.6V7.8A1.6 1.6 0 0 0 2.6 9.4H2.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+            )}
+          </span>
+          <span className="sr-only" aria-live="polite">
+            {state === "copied" ? words.copy.copied : words.copy.copy}
+          </span>
+        </button>
+        {said}
+      </div>
+    );
+  }
 
   if (!isLink) {
     return (
