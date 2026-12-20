@@ -71,7 +71,19 @@ contract ShakerTest is RouteSigner {
     }
 
     function _consent(uint256 key, uint256 id, uint256 position, address nextKey) internal view returns (bytes memory) {
-        bytes32 hash = keccak256(abi.encode(signals.SHAKER_TYPEHASH(), handStructHash(core, id), position, nextKey));
+        return _consentFor(vm.addr(key), key, id, position, nextKey);
+    }
+
+    function _consentFor(
+        address account,
+        uint256 key,
+        uint256 id,
+        uint256 position,
+        address nextKey
+    ) internal view returns (bytes memory) {
+        bytes32 hash = keccak256(
+            abi.encode(signals.SHAKER_TYPEHASH(), handStructHash(core, id), account, position, nextKey)
+        );
         (, string memory name, string memory version, uint256 chainId, address at,,) = signals.eip712Domain();
         bytes32 domain = keccak256(
             abi.encode(
@@ -221,7 +233,12 @@ contract ShakerTest is RouteSigner {
         KeyAccount account = new KeyAccount(sam);
         uint256 id = _raise();
         (Shake[] memory shakes, Give memory give) = _thanked(id, address(account), zoe, address(0));
-        signals.mintShake(id, give, shakes, 0, _consent(samKey, id, 0, vm.addr(K1_PK)));
+        // What Sam signed for his own address does not pass for another account he owns.
+        bytes memory own = _consent(samKey, id, 0, vm.addr(K1_PK));
+        vm.expectRevert(AHandSignals.NoConsent.selector);
+        signals.mintShake(id, give, shakes, 0, own);
+
+        signals.mintShake(id, give, shakes, 0, _consentFor(address(account), samKey, id, 0, vm.addr(K1_PK)));
         assertEq(_shakes(address(account)), 1);
     }
 
@@ -231,7 +248,7 @@ contract ShakerTest is RouteSigner {
             signals.SHAKER_TYPEHASH(),
             keccak256(
                 bytes.concat(
-                    "Shaker(Hand hand,uint256 position,address nextKey)",
+                    "Shaker(Hand hand,address account,uint256 position,address nextKey)",
                     "Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
                 )
             )

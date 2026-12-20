@@ -235,10 +235,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
 
     /// @notice The EIP-712 type the payee a Shake names signs to consent to get its
     ///         `SIGNAL_SHAKE`, under Signals' domain (`eip712Domain`): the Hand, as in `Author`,
-    ///         the Shake's place on the route, counted from the root key, and the key it passes the
-    ///         Hand on to. So it serves that one Shake, on no other branch and no second time.
+    ///         the account itself, the Shake's place on the route, counted from the root key, and
+    ///         the key it passes the Hand on to. It serves any route of the Hand that names the
+    ///         account at that place with that next key, whatever margin it keeps there and
+    ///         whatever Shakes stand before it, and once, since one route is thanked.
     bytes32 public constant SHAKER_TYPEHASH = keccak256(
-        "Shaker(Hand hand,uint256 position,address nextKey)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
+        "Shaker(Hand hand,address account,uint256 position,address nextKey)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
     );
 
     /// @notice The EIP-712 type a Hand's reply key signs to say the raiser replied to a giver,
@@ -395,7 +397,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // mintThank
     /// @notice The Signal this call would mint for the Hand was minted already: its
     ///         `SIGNAL_THANK` for `mintThank` and `mintThankByAuthor`, its `SIGNAL_GIVE` for
-    ///         `mintGive`.
+    ///         `mintGive`, the Shake's `SIGNAL_SHAKE` for `mintShake`.
     error AlreadyMinted();
     /// @notice The Give is not the one the raiser thanked. A Hand that is open, was refunded or
     ///         was never raised has none.
@@ -412,15 +414,16 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     error NoAuthor();
     /// @notice The author the Hand's data names is not an account.
     error NotAnAddress();
-    /// @notice The author the Hand's data names neither called nor signed its consent for this
-    ///         Hand.
+    /// @notice The author the Hand's data names, or the payee the Shake names, neither called nor
+    ///         signed its consent.
     error NoConsent();
     /// @notice The author the Hand's data names signed the Give the raiser thanked. Nobody is
     ///         then ever recorded as having asked through the Hand.
     error AuthorIsGiver();
 
     // mintShake
-    /// @notice The Shakes are not the route of the Give the raiser thanked, whole and in order.
+    /// @notice The Shakes are not the route of the Give the raiser thanked, whole and in order, or
+    ///         none of them stands at the position.
     error InvalidRoute();
     /// @notice The Shake names nobody, or the Hand's own raiser.
     error NoShaker();
@@ -680,8 +683,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Mints the `SIGNAL_SHAKE` of the Shake at `position`, counted from 0 at the root key,
     ///         once, for the payee it names. `give` must be the Give the raiser thanked and `shakes`
     ///         its whole route, as Core's `Shaken` events show it. The payee consents: it calls
-    ///         itself, or anyone brings its `consent`, its signature of `Shaker(hand, position,
-    ///         nextKey)` under Signals' domain. At any time after the thank; a Shake that kept no
+    ///         itself, or anyone brings its `consent`, its signature of `Shaker(hand, account,
+    ///         position, nextKey)` under Signals' domain. At any time after the thank; a Shake that kept no
     ///         margin counts as one that did.
     function mintShake(
         uint256 handId,
@@ -698,7 +701,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         address shaker = shakes[position].payee;
         if (shaker == address(0) || shaker == raiser) revert NoShaker();
         if (msg.sender != shaker) {
-            bytes32 consentHash = keccak256(abi.encode(SHAKER_TYPEHASH, handHash, position, shakes[position].nextKey));
+            bytes32 consentHash =
+                keccak256(abi.encode(SHAKER_TYPEHASH, handHash, shaker, position, shakes[position].nextKey));
             if (!_signed(shaker, _hashTypedDataV4(consentHash), consent)) revert NoConsent();
         }
 
