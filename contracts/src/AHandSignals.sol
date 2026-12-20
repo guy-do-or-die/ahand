@@ -25,7 +25,7 @@ import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockC
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
-import {AHandCore, Give, HAND_TYPEHASH, GIVE_TYPEHASH} from "./AHandCore.sol";
+import {AHandCore, Give, Shake, HAND_TYPEHASH, GIVE_TYPEHASH, SHAKE_TYPEHASH} from "./AHandCore.sol";
 
 /// @notice What a metadata contract answers: how the Signals look to a wallet or a marketplace.
 ///         Signals asks the one its owner names and passes the answers on.
@@ -61,6 +61,9 @@ interface ISwapRouter02 {
 ///         the raiser thanked. Both cost gas alone, and count Hands, not people, money or merit:
 ///         a raiser can thank an address of its own. Who may mint them: `mintThank`,
 ///         `mintThankByAuthor`, `mintGive`.
+///         `SIGNAL_SHAKE`: the payee a Shake of a thanked route names, with that account's consent
+///         (anybody can name any address in a Shake), one for each Shake, a margin or none. The
+///         raiser gets none on its own Hand. It costs gas alone: `mintShake`.
 ///         `SIGNAL_UP`, 👍, comes only from donations, money that leaves for a listed donee: an
 ///         account's 👍 are the whole part of the square root of the whole tokens of the measure
 ///         it has counted, so each next 👍 costs more.
@@ -189,6 +192,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bool againstGiver;
     }
 
+    /// @notice The id of 🤝: a Shake of a thanked route names the account as its payee, and the
+    ///         account consented to the Signal.
+    uint256 public constant SIGNAL_SHAKE = 2;
     /// @notice The id of 🙌: the account signed the Give the raiser thanked.
     uint256 public constant SIGNAL_GIVE = 3;
     /// @notice The id of 🙏: the account asked through a thanked Hand, as its raiser or as the
@@ -225,6 +231,14 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         reorganisation of the chain.
     bytes32 public constant AUTHOR_TYPEHASH = keccak256(
         "Author(Hand hand)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
+    );
+
+    /// @notice The EIP-712 type the payee a Shake names signs to consent to get its
+    ///         `SIGNAL_SHAKE`, under Signals' domain (`eip712Domain`): the Hand, as in `Author`,
+    ///         the Shake's place on the route, counted from the root key, and the key it passes the
+    ///         Hand on to. So it serves that one Shake, on no other branch and no second time.
+    bytes32 public constant SHAKER_TYPEHASH = keccak256(
+        "Shaker(Hand hand,uint256 position,address nextKey)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
     );
 
     /// @notice The EIP-712 type a Hand's reply key signs to say the raiser replied to a giver,
@@ -265,6 +279,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice Which Signals of each thanked Hand were minted: the account its `SIGNAL_THANK` went
     ///         to, zero until it is minted, and whether its `SIGNAL_GIVE` was.
     mapping(uint256 handId => Minted) public minted;
+
+    /// @notice Whether the `SIGNAL_SHAKE` of the Shake at `position` of a thanked Hand's route was
+    ///         minted.
+    mapping(uint256 handId => mapping(uint256 position => bool)) public shakeMinted;
 
     /// @notice The donees, by number. Numbers start at 1; a number nobody was listed under reads
     ///         as the zero address, not listed.
@@ -400,6 +418,12 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The author the Hand's data names signed the Give the raiser thanked. Nobody is
     ///         then ever recorded as having asked through the Hand.
     error AuthorIsGiver();
+
+    // mintShake
+    /// @notice The Shakes are not the route of the Give the raiser thanked, whole and in order.
+    error InvalidRoute();
+    /// @notice The Shake names nobody, or the Hand's own raiser.
+    error NoShaker();
 
     // donate
     /// @notice This side of the Hand has its donation already.
@@ -651,6 +675,37 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _checkThankedGive(handId, give);
 
         _mintGive(handId, give.signer);
+    }
+
+    /// @notice Mints the `SIGNAL_SHAKE` of the Shake at `position`, counted from 0 at the root key,
+    ///         once, for the payee it names. `give` must be the Give the raiser thanked and `shakes`
+    ///         its whole route, as Core's `Shaken` events show it. The payee consents: it calls
+    ///         itself, or anyone brings its `consent`, its signature of `Shaker(hand, position,
+    ///         nextKey)` under Signals' domain. At any time after the thank; a Shake that kept no
+    ///         margin counts as one that did.
+    function mintShake(
+        uint256 handId,
+        Give calldata give,
+        Shake[] calldata shakes,
+        uint256 position,
+        bytes calldata consent
+    ) external nonReentrant {
+        if (shakeMinted[handId][position]) revert AlreadyMinted();
+
+        (address raiser,,,, bytes32 handHash) = _checkThankedGive(handId, give);
+        if (position >= shakes.length || _hashRoute(handHash, shakes) != give.routeHash) revert InvalidRoute();
+
+        address shaker = shakes[position].payee;
+        if (shaker == address(0) || shaker == raiser) revert NoShaker();
+        if (msg.sender != shaker) {
+            bytes32 consentHash = keccak256(abi.encode(SHAKER_TYPEHASH, handHash, position, shakes[position].nextKey));
+            if (!_signed(shaker, _hashTypedDataV4(consentHash), consent)) revert NoConsent();
+        }
+
+        shakeMinted[handId][position] = true;
+        ++balanceOf[shaker][SIGNAL_SHAKE];
+
+        emit TransferSingle(msg.sender, address(0), shaker, SIGNAL_SHAKE, 1);
     }
 
     /// @notice Donates 1 % of a thanked Hand's reward, rounded up to the smallest unit of
@@ -1007,6 +1062,27 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
             if (names[index] == name) return (true, uint256(values[index]));
         }
         return (false, 0);
+    }
+
+    /// @dev The hash of a route as Core makes it (`_checkRoute`): zero without Shakes, then each
+    ///      Shake's struct hash after the hash of those before it. Core checked the Shakes'
+    ///      signatures and claims at the thank; the hash alone shows they are the same ones.
+    function _hashRoute(bytes32 handHash, Shake[] calldata shakes) private pure returns (bytes32 routeHash) {
+        for (uint256 position; position < shakes.length; ++position) {
+            Shake calldata shake = shakes[position];
+            bytes32 shakeHash = keccak256(
+                abi.encode(
+                    SHAKE_TYPEHASH,
+                    handHash,
+                    shake.nextKey,
+                    shake.payee,
+                    shake.claimBps,
+                    shake.nextClaimBps,
+                    shake.dataHash
+                )
+            );
+            routeHash = keccak256(abi.encode(routeHash, shakeHash));
+        }
     }
 
     /// @dev Whether `consent` is `author`'s signature of `Author(hand)` under Signals' domain, by

@@ -83,6 +83,7 @@ contract SignalsMetaTest is Test {
     /// have it: a hand given, a hand thanked, a thumb up, a thumb down. The ids are the ones
     /// Signals mints.
     function test_uri_eachSignalHasItsHandAndWord() public view {
+        _assertSignal(signals.SIGNAL_SHAKE(), unicode"🤝", "Shaken");
         _assertSignal(signals.SIGNAL_GIVE(), unicode"🙌", "Given");
         _assertSignal(signals.SIGNAL_THANK(), unicode"🙏", "Thanked");
         _assertSignal(signals.SIGNAL_UP(), unicode"👍", "Up");
@@ -92,7 +93,7 @@ contract SignalsMetaTest is Test {
     /// For any other id the answer is empty: there is nothing to show.
     function testFuzz_uri_anyOtherIdIsEmpty(uint256 id) public view {
         vm.assume(id != signals.SIGNAL_GIVE() && id != signals.SIGNAL_THANK() && id != signals.SIGNAL_UP());
-        vm.assume(id != signals.SIGNAL_DOWN());
+        vm.assume(id != signals.SIGNAL_DOWN() && id != signals.SIGNAL_SHAKE());
 
         assertEq(meta.uri(id), "");
     }
