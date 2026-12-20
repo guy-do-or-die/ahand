@@ -65,6 +65,8 @@ export interface CspSources {
   bundler?: string;
   /** The configuration's `names.resolver`: the index asked for the names of accounts on a route. */
   names?: string;
+  /** The configuration's `bitsocial.node`: the node a public Hand's post is offered to (src/bitsocial.ts). */
+  bitsocial?: string;
 }
 
 /** Who may show the app's pages in a frame: Farcaster's web client, which runs a mini app in one (src/miniapp.ts). Not its subdomains: a page here takes whoever frames it for the client. */
@@ -73,14 +75,15 @@ export const FRAME_ANCESTORS = ["https://farcaster.xyz"] as const;
 /** What a copy may connect to beyond the build's own addresses: any RPC over https, or one on this machine. */
 export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*"] as const;
 
-/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`. */
+/** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`, its Bitsocial node when it has `bitsocial`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null; bitsocial?: { node?: unknown } | null };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
   const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
   const names = typeof config.names?.resolver === "string" ? config.names.resolver : undefined;
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}) };
+  const bitsocial = typeof config.bitsocial?.node === "string" ? config.bitsocial.node : undefined;
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}), ...(bitsocial ? { bitsocial } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -90,7 +93,7 @@ function originOf(url: string): string {
 
 export function appCsp(sources: CspSources, delivery: "header" | "meta" = "header"): string {
   const connect = [
-    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.names ? [originOf(sources.names)] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
+    ...new Set(["'self'", ...sources.rpcUrls.map(originOf), ...sources.relays.map(originOf), ...(sources.bundler ? [originOf(sources.bundler)] : []), ...(sources.names ? [originOf(sources.names)] : []), ...(sources.bitsocial ? [originOf(sources.bitsocial)] : []), ...(sources.privy ? PRIVY_CSP.connect : []), ...(sources.copy ? COPY_CONNECT : [])]),
   ];
   const directives = [
     "default-src 'self'",
@@ -150,7 +153,7 @@ export function inlineScriptHashes(html: string): string[] {
  */
 export function exitCsp(sources: CspSources, exitHtml: string): string {
   const inline = inlineScriptHashes(exitHtml);
-  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}), ...(sources.names ? { names: sources.names } : {}) }, "header")
+  return appCsp({ rpcUrls: sources.rpcUrls, relays: sources.relays, ...(sources.bundler ? { bundler: sources.bundler } : {}), ...(sources.names ? { names: sources.names } : {}), ...(sources.bitsocial ? { bitsocial: sources.bitsocial } : {}) }, "header")
     .replace("script-src 'self'", ["script-src 'self'", ...inline].join(" "))
     .replace("font-src 'self'", "font-src 'self' data:")
     .replace(/frame-ancestors [^;]*/, "frame-ancestors 'none'")

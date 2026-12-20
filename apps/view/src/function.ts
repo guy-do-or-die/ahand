@@ -39,7 +39,7 @@ import { langOf, type Lang } from "./words.ts";
  *   - when anything goes wrong on a page, the answer is index.html as built: the app still opens.
  */
 
-export type FunctionConfig = Pick<ViewConfig, "rpc" | "rpcs" | "chainId" | "trusted" | "canonical" | "relays" | "privy" | "keep" | "bundler" | "names" | "tokens" | "notShown"> & {
+export type FunctionConfig = Pick<ViewConfig, "rpc" | "rpcs" | "chainId" | "trusted" | "canonical" | "relays" | "privy" | "keep" | "bundler" | "names" | "bitsocial" | "tokens" | "notShown"> & {
   /**
    * The site's origin for og:url and og:image. Left out, it is taken from each request (siteOf),
    * which trusts X-Forwarded-Host: only for a host whose proxy overwrites that header.

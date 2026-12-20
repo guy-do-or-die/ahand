@@ -720,6 +720,7 @@ async function startView(slot: number): Promise<{ ok: true } | { ok: false; why:
       // The tokens the app lists: the view server writes an amount only in one of them.
       VIEW_TOKENS: viewTokensOf(config?.tokens ?? stand.tokens),
       ...(config?.names?.resolver ? { VIEW_NAMES: config.names.resolver } : {}),
+      ...(config?.bitsocial?.node ? { VIEW_BITSOCIAL: config.bitsocial.node } : {}),
       ...(config?.keep === true ? { VIEW_KEEP: "1" } : {}),
       // The Hands the site does not show: the view server draws them the generic card, as the app refuses them.
       ...(config?.notShown?.length ? { VIEW_NOT_SHOWN: config.notShown.join(",") } : {}),

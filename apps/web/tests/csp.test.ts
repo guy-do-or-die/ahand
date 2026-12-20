@@ -69,6 +69,13 @@ describe("the app's CSP", () => {
     expect(cspMetaTag(sources)).toStartWith('<meta http-equiv="Content-Security-Policy" content="default-src');
   });
 
+  test("a Bitsocial node is one more address to connect to, the same in the app and the view server", () => {
+    const bitsocial = "https://node.example";
+    expect(appCsp({ ...sources, bitsocial })).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${bitsocial};`));
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], bitsocial })).toBe(appCsp({ ...sources, bitsocial }, "header"));
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, bitsocial: { node: bitsocial, community: "12D3KooW" } })).toEqual({ ...sources, bitsocial });
+  });
+
   test("connect-src names origins only, once each", () => {
     const csp = appCsp({ rpcUrls: ["https://rpc.example/v1/path?q=1", "https://rpc.example/other"], relays: [] });
     expect(csp).toContain("connect-src 'self' https://rpc.example;");
