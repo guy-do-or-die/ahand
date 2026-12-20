@@ -1,5 +1,5 @@
 import { CORE_ABI, findLaterHands, handLogsAt, mintRaiseCall, mintShakeCall, readHand, routeOf, type Call, type HandRecord } from "@ahand/sdk";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { isAddressEqual, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { useCost } from "../chain";
@@ -12,7 +12,9 @@ import { count } from "../ui/format";
 import { CostLine, QuietButton, useLens } from "../ui";
 import { SignalRing } from "../ui/SignalRing";
 import type { Probe } from "../chain/finality";
-import { raiseMintedProbe, shakeMintedProbe, useKeptSend } from "../wallet";
+import { raiseMintedProbe, shakeMintedProbe, takesMany, useKeptSend, type SendResult } from "../wallet";
+import { sendFailure } from "./send-failure";
+import { SendNote } from "./SendNote";
 
 /**
  * A person's Signals in their sheet, from AHandSignals beside Core, all six: ✋ the hands they
@@ -142,18 +144,20 @@ export async function readFacts(client: PublicClient, at: SignalsPlace, account:
 /**
  * The call that takes one 🤝: the thanked Give and the Hand's whole route, rebuilt from what Core
  * said in the blocks of the thank (the SDK's `handLogsAt` and `routeOf`), and the account's first
- * place in that route. The account sends it itself, so it needs no consent. Undefined for a Hand
- * that is not closed, was not thanked, or whose thanked route does not name the account.
+ * place in that route. The account sends it itself, so it needs no consent. Undefined only for a
+ * thanked route that was read and does not name the account, which never changes. Anything not read
+ * whole throws: a node a block behind may not know the thank yet.
  */
 export async function shakeCallOf(client: PublicClient, signals: Address, core: Address, handId: bigint, account: Address): Promise<Call | undefined> {
   const [raiser, expiry, openedAt, closedAt, token, payoutGasK, minClaimBps, reward, rootKey, dataHash] = await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [handId] });
-  if (closedAt === 0) return undefined;
+  if (closedAt === 0) throw new Error(`Hand ${handId} is not closed on this node`);
   const logs = await handLogsAt(client, core, handId, closedAt);
   // Only the closing's logs and the Hand's own fields are read by `routeOf`.
   const record: HandRecord = { chainId: client.chain?.id ?? 0, core, handId, block: 0n, coreHand: { handId, raiser, expiry, openedAt, closedAt, token, payoutGasK, minClaimBps, reward, rootKey, dataHash }, thank: { giveHash: zeroHash, dataHash: zeroHash }, logs, pending: [], coreHasCode: true };
   const route = routeOf(record);
-  const position = route ? route.shakes.findIndex((shake) => isAddressEqual(shake.payee, account)) : -1;
-  return route && position >= 0 ? mintShakeCall(signals, handId, route.give, route.shakes, position) : undefined;
+  if (!route) throw new Error(`the thanked route of Hand ${handId} was not read`);
+  const position = route.shakes.findIndex((shake) => isAddressEqual(shake.payee, account));
+  return position >= 0 ? mintShakeCall(signals, handId, route.give, route.shakes, position) : undefined;
 }
 
 /**
@@ -165,8 +169,9 @@ export async function shakeCallOf(client: PublicClient, signals: Address, core: 
  *
  * 🤝: the Hands this device passed on with the account as the Shake's payee (`passes`, the device's
  * own record: no log is searched for them, so a Hand passed on from another device is not found
- * here), one a Hand and none of the account's own. Signals is asked which it holds a 🤝 for and
- * Core which were thanked, each in one request, and only for what is left the route is read where
+ * here), one a Hand and none of the account's own. Core is asked which were thanked, then Signals
+ * which of those it holds a 🤝 for, each in one request: so no node hears which account passed on a
+ * Hand before the thank has made that public. Only for what is left the route is read where
  * the thank is (`shakeCallOf`), one Hand after another, until a batch is found. A Hand whose read
  * fails is left out, and waits for the next look. A Hand thanked along a route that does not name
  * the account never will: it goes into `elsewhere`, which the caller keeps, and is not read again,
@@ -178,11 +183,10 @@ export async function readWaiting(client: PublicClient, at: SignalsPlace, accoun
   const raise = raised.filter((_, index) => !recorded[index]);
 
   const passed = [...new Set(passes)].filter((handId) => !raised.includes(handId) && !elsewhere.has(handId));
-  const [taken, thanks] = await Promise.all([
-    readEach<boolean>(client, at.forwarder, passed.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] }))),
-    readEach<readonly [Hex, Hex]>(client, at.forwarder, passed.map((handId) => ({ address: at.core, abi: CORE_ABI, functionName: "thanks", args: [handId] }))),
-  ]);
-  const open = passed.filter((_, index) => !taken[index] && thanks[index]![0] !== zeroHash);
+  const thanks = await readEach<readonly [Hex, Hex]>(client, at.forwarder, passed.map((handId) => ({ address: at.core, abi: CORE_ABI, functionName: "thanks", args: [handId] })));
+  const thanked = passed.filter((_, index) => thanks[index]![0] !== zeroHash);
+  const taken = await readEach<boolean>(client, at.forwarder, thanked.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] })));
+  const open = thanked.filter((_, index) => !taken[index]);
   const shake: Waiting["shake"] = [];
   for (const handId of open) {
     if (shake.length === SHAKE_BATCH) break;
@@ -259,63 +263,108 @@ function Count({ held }: { held: bigint | undefined }) {
 export const RAISE_BATCH = 20;
 /** The same for 🤝, whose call carries the Hand's whole route; also how many of them one look makes ready. */
 export const SHAKE_BATCH = 8;
+/** For a wallet that asks about each call apart: a press opens no more windows than this. */
+export const ONE_BY_ONE = 3;
 
-/** What one press sends: a call for each Signal, the Hand it is of, and how it is known to have landed. */
-interface TakePlan {
-  hands: bigint[];
-  calls: Call[];
-  probes: Probe[];
+/** How many of `sent` the chain has when a send ends: all of them, or those before the step it ended at. A step found again after a lost answer may not be the last. */
+export function landedOf(result: SendResult, sent: number): number {
+  if (!result.ok) return Math.min(result.step, sent);
+  return result.step < result.of - 1 ? Math.min(result.step + 1, sent) : sent;
+}
+
+/** What can be taken of one gesture, and how each is known to have landed. */
+interface Takable {
+  kind: "raise" | "shake";
+  hand: string;
+  /** One press takes at most so many. */
+  batch: number;
+  ready: { handId: bigint; call: Call }[];
+  probe: (handId: bigint) => Probe;
+  testIds: { waiting: string; take: string; taken: string; failed: string };
 }
 
 /**
  * What waits for the viewer of one gesture, in the line of its pressed disc: how many, and one
- * quiet word that records them, as many as one batch takes. Nothing asks for it: it stands only in
- * the viewer's sheet, under a disc they pressed, and a Signal left there is lost to nobody, since
- * Signals keeps no term for it. It costs the network's fee alone, said under the word. The count
- * in the disc changes when the chain has them; `onTaken` hears which Hands went.
+ * quiet word that records them, as many as one batch takes, or a few where the wallet asks about
+ * each apart. Nothing asks for it: it stands only in the viewer's sheet, under a disc they pressed,
+ * and a Signal left there is lost to nobody, since Signals keeps no term for it. It costs the
+ * network's fee alone, said under the word. The count in the disc changes when the chain has them;
+ * `onTaken` hears which Hands went. The send is kept on the device while it is on its way, so a
+ * disc pressed again, or a sheet opened again, follows it and offers nothing twice.
  */
-function Take({ account, hand, waiting, plan, onTaken, testIds }: { account: Address; hand: string; waiting: number; plan: TakePlan; onTaken: (hands: bigint[]) => void; testIds: { waiting: string; take: string; taken: string; failed: string } }) {
+function Take({ mine, of }: { mine: Mine; of: Takable }) {
   const lens = useLens();
-  const kept = useKeptSend(undefined, {});
-  const phase = kept.tx.state.phase;
-  const busy = phase !== "idle" && phase !== "done" && phase !== "failed";
-  const [end, setEnd] = useState<{ done: number } | { failed: string | undefined }>();
-  const ready = plan.calls.length > 0;
-  const cost = useCost(ready && !busy ? plan.calls : undefined, account);
-  const marks = (n: number) => `${n} ${hand}`;
+  const [many, setMany] = useState<boolean>();
+  useEffect(() => {
+    let live = true;
+    takesMany().then(
+      (can) => live && setMany(can),
+      () => live && setMany(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [mine.account]);
+  const [end, setEnd] = useState<{ done: number; what?: string; code?: string; held?: boolean }>();
+
+  /** What the end of a send says: how many are on the chain, and why the rest did not go. */
+  function settle(result: SendResult, sent: bigint[]) {
+    if (!result.ok && result.reason === "stopped") return;
+    const landed = landedOf(result, sent.length);
+    const failure = sendFailure(result, { "failed-check": t("common.person.signals.unrecorded") });
+    if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
+    setEnd({ done: landed, ...failure, held: !result.ok && result.reason === "unknown" });
+    // After a refusal too: somebody else may have recorded one of them, and the next look leaves it out.
+    mine.onTaken(of.kind, sent.slice(0, landed));
+  }
+  const kept = useKeptSend(
+    `signals:${config.chain.id}:${mine.signals.toLowerCase()}:${mine.account.toLowerCase()}:${of.kind}`,
+    { mint: { ofIntent: (intent) => (intent.effect?.hand === undefined ? undefined : of.probe(BigInt(intent.effect.hand))) } },
+    (result) => settle(result, []),
+  );
+  const { state } = kept.tx;
+  const busy = kept.holding || (state.phase !== "idle" && state.phase !== "done" && state.phase !== "failed");
+  const waiting = of.ready.length;
+  const plan = useMemo(() => (many === undefined ? [] : of.ready.slice(0, many ? of.batch : ONE_BY_ONE)), [many, of.batch, of.ready.map(({ handId }) => handId).join(",")]);
+  const calls = useMemo(() => plan.map(({ call }) => call), [plan]);
+  const ready = calls.length > 0 && !busy && !end?.held;
+  const cost = useCost(ready ? calls : undefined, mine.account);
+  const marks = (n: number) => `${n} ${of.hand}`;
 
   async function go() {
-    if (busy || !ready) return;
+    if (!ready) return;
     setEnd(undefined);
-    const sent = plan.hands;
-    const result = await kept.send(plan.calls, { steps: plan.probes.map((probe) => ({ action: "mint" as const, probe })) });
-    setEnd(result.ok ? { done: sent.length } : { failed: result.said });
-    // A refusal may mean that somebody else recorded one of them meanwhile: the next look leaves it out.
-    onTaken(result.ok ? sent : []);
+    const steps = plan.map(({ handId }) => ({ action: "mint" as const, effect: { hand: handId.toString() }, probe: of.probe(handId) }));
+    settle(await kept.send(calls, { steps }), plan.map(({ handId }) => handId));
   }
 
-  const taken =
-    end && "done" in end ? (
-      <p className="ah-label m-0" role="status" data-testid={testIds.taken}>
-        {t("common.person.signals.recorded", { marks: marks(end.done) })}
-      </p>
-    ) : null;
-  if (waiting === 0) return taken;
+  const ended = (
+    <>
+      {end && end.done > 0 ? (
+        <p className="ah-label m-0" role="status" data-testid={of.testIds.taken}>
+          {t("common.person.signals.recorded", { marks: marks(end.done) })}
+        </p>
+      ) : null}
+      {end?.what ? (
+        <p className="ah-label m-0" role="status" data-testid={of.testIds.failed}>
+          {end.what}
+          {lens && end.code ? ` ${end.code}` : null}
+        </p>
+      ) : null}
+      {kept.unknown ? <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={of.testIds.failed} value="lost" /> : kept.resumed && kept.holding ? <SendNote lost={false} testId={of.testIds.failed} value="on-its-way" /> : null}
+    </>
+  );
+  if (waiting === 0) return ended;
+  const apart = busy && !state.atomic && state.of > 1;
   return (
     <>
-      {taken}
-      <div className="ah-take ah-label" data-testid={testIds.waiting} data-value={waiting}>
+      {ended}
+      <div className="ah-take ah-label" data-testid={of.testIds.waiting} data-value={waiting}>
         <span>{t("common.person.signals.waiting", { marks: marks(waiting) })}</span>
-        <QuietButton compact variant="text" disabled={busy || !ready} data-testid={testIds.take} onClick={() => void go()}>
-          {busy ? t("common.person.signals.recording") : t("common.person.signals.record")}
+        <QuietButton compact variant="text" disabled={!ready} data-testid={of.testIds.take} onClick={() => void go()}>
+          {apart ? t("common.person.signals.recordingOf", { at: state.step + 1, of: state.of }) : busy ? t("common.person.signals.recording") : t("common.person.signals.record")}
         </QuietButton>
         {cost.status === "ok" && !busy ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : null}
-        {end && "failed" in end ? (
-          <span className="basis-full" role="status" data-testid={testIds.failed}>
-            {t("common.person.signals.unrecorded")}
-            {lens && end.failed ? ` ${end.failed}` : null}
-          </span>
-        ) : null}
       </div>
     </>
   );
@@ -331,22 +380,13 @@ export interface Mine {
 
 /** The ✋ that wait: each hand's by Signals' `mintRaise`, which anyone may send. */
 function TakeRaise({ mine }: { mine: Mine }) {
-  const waiting = mine.waiting?.raise ?? [];
-  const plan = useMemo(() => {
-    const hands = waiting.slice(0, RAISE_BATCH);
-    return { hands, calls: hands.map((handId) => mintRaiseCall(mine.signals, handId)), probes: hands.map((handId) => raiseMintedProbe(mine.signals, handId)) };
-  }, [mine.signals, waiting.join(",")]);
-  return <Take account={mine.account} hand="✋" waiting={waiting.length} plan={plan} onTaken={(hands) => mine.onTaken("raise", hands)} testIds={{ waiting: TID.shell.personRaiseWaiting, take: TID.shell.personRaiseTake, taken: TID.shell.personRaiseTaken, failed: TID.shell.personRaiseFailed }} />;
+  const ready = (mine.waiting?.raise ?? []).map((handId) => ({ handId, call: mintRaiseCall(mine.signals, handId) }));
+  return <Take mine={mine} of={{ kind: "raise", hand: "✋", batch: RAISE_BATCH, ready, probe: (handId) => raiseMintedProbe(mine.signals, handId), testIds: { waiting: TID.shell.personRaiseWaiting, take: TID.shell.personRaiseTake, taken: TID.shell.personRaiseTaken, failed: TID.shell.personRaiseFailed } }} />;
 }
 
 /** The 🤝 that wait: one for each thanked Hand the account passed on, taken by the account itself (Signals' `mintShake`), by the calls the look made ready. */
 function TakeShake({ mine }: { mine: Mine }) {
-  const waiting = mine.waiting?.shake ?? [];
-  const plan = useMemo(() => {
-    const batch = waiting.slice(0, SHAKE_BATCH);
-    return { hands: batch.map(({ handId }) => handId), calls: batch.map(({ call }) => call), probes: batch.map(({ handId }) => shakeMintedProbe(mine.signals, handId, mine.account)) };
-  }, [mine.signals, mine.account, waiting.map(({ handId }) => handId).join(",")]);
-  return <Take account={mine.account} hand="🤝" waiting={waiting.length} plan={plan} onTaken={(hands) => mine.onTaken("shake", hands)} testIds={{ waiting: TID.shell.personShakeWaiting, take: TID.shell.personShakeTake, taken: TID.shell.personShakeTaken, failed: TID.shell.personShakeFailed }} />;
+  return <Take mine={mine} of={{ kind: "shake", hand: "🤝", batch: SHAKE_BATCH, ready: mine.waiting?.shake ?? [], probe: (handId) => shakeMintedProbe(mine.signals, handId, mine.account), testIds: { waiting: TID.shell.personShakeWaiting, take: TID.shell.personShakeTake, taken: TID.shell.personShakeTaken, failed: TID.shell.personShakeFailed } }} />;
 }
 
 /**

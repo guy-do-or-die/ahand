@@ -12,7 +12,7 @@ plugin({
   },
 });
 
-const { comesAtSum, isDowned, readFacts, readSignals, readWaiting, rowsOf } = await import("./signals");
+const { comesAtSum, isDowned, landedOf, readFacts, readSignals, readWaiting, rowsOf } = await import("./signals");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
@@ -91,13 +91,14 @@ describe("readWaiting", () => {
       if (name === "raiseMinted") return args[0] === 1n;
       // Passed on: Hand 3 (its 🤝 taken already), Hand 4 (not thanked) and Hand 2, the account's own.
       if (name === "shakeMinted") return args[0] === 3n && args[1] === ACCOUNT;
-      if (name === "thanks") return [ZERO, ZERO];
+      if (name === "thanks") return [args[0] === 3n ? `0x${"11".repeat(32)}` : ZERO, ZERO];
       throw new Error(`unexpected call: ${name}`);
     });
     const waiting = await readWaiting(client, PLACE, ACCOUNT, [3n, 3n, 4n, 2n]);
     expect(waiting).toEqual({ raise: [2n], shake: [] });
-    // One a Hand, and none asked about the account's own.
-    expect(seen.reads.filter(({ name }) => name === "shakeMinted")).toHaveLength(2);
+    // One a Hand, none asked about the account's own, and the account is named only with a Hand already thanked.
+    expect(seen.reads.filter(({ name }) => name === "thanks")).toHaveLength(2);
+    expect(seen.reads.filter(({ name }) => name === "shakeMinted")).toHaveLength(1);
   });
 });
 
@@ -126,6 +127,18 @@ describe("the 🤝 one look finds", () => {
     const second = await readWaiting(client, PLACE, ACCOUNT, many, elsewhere, callOf);
     expect(second.shake.map(({ handId }) => handId)).toEqual(many.slice(10, 18));
     expect(asked).toEqual(many.slice(10, 18));
+  });
+});
+
+describe("landedOf", () => {
+  const end = (over: object) => over as never;
+  test("a send that ended part of the way counts what went before, never the whole and never nothing", () => {
+    expect(landedOf(end({ ok: true, atomic: true, step: 19, of: 20 }), 20)).toBe(20); // a batch
+    expect(landedOf(end({ ok: true, atomic: true, step: 0, of: 1 }), 20)).toBe(20); // one user operation
+    expect(landedOf(end({ ok: true, atomic: false, step: 2, of: 3 }), 3)).toBe(3);
+    expect(landedOf(end({ ok: true, atomic: false, step: 0, of: 3 }), 3)).toBe(1); // found again after a lost answer: the rest was never sent
+    expect(landedOf(end({ ok: false, reason: "rejected", step: 2, of: 3 }), 3)).toBe(2);
+    expect(landedOf(end({ ok: false, reason: "rejected", step: 0 }), 3)).toBe(0);
   });
 });
 

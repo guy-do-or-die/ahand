@@ -159,6 +159,7 @@ const en = {
   "common.person.signals.waiting": "{marks} to record",
   "common.person.signals.record": "Record",
   "common.person.signals.recording": "Recording",
+  "common.person.signals.recordingOf": "Recording {at} of {of}",
   "common.person.signals.recorded": "Recorded: {marks}.",
   "common.person.signals.unrecorded": "It did not go. Nothing was recorded.",
   "common.signals.of": "{sum} of {next}",

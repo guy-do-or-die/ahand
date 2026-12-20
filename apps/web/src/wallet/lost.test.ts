@@ -361,6 +361,23 @@ describe("the check between two steps", () => {
   });
 });
 
+describe("a wallet that takes batches and refuses this one (EIP-5792)", () => {
+  test("too large a batch, or a no to what it needs of the account: nothing was sent, and it is never looked for as if it might have been", async () => {
+    for (const [code, reason] of [[5740, "cannot-send"], [5760, "cannot-send"], [5750, "rejected"]] as const) {
+      const chain = testChain();
+      effects(chain, { pending: 0n });
+      const request = async ({ method, params }: { method: string; params?: unknown }) => {
+        if (method === "wallet_getCapabilities") return { [`0x${foundry.id.toString(16)}`]: { atomic: { status: "supported" } } };
+        if (method === "wallet_sendCalls") throw Object.assign(new Error("Refused."), { code });
+        return chain.request({ method, params });
+      };
+      const wallet = walletOver({ request } as never, ACCOUNT, foundry, 1);
+      const result = await sendCalls(envOf(chain), wallet, [approveCall(TOKEN, CORE, 1n), approveCall(TOKEN, CORE, 2n)]);
+      expect(result).toMatchObject({ ok: false, reason, step: 0, sent: [] });
+    }
+  });
+});
+
 describe("a wallet that fails a send and does not know viem's second way to ask", () => {
   /** A wallet that answers `eth_sendTransaction` with `first` and `wallet_sendTransaction` with `second`. */
   async function answered(first: { code: number; message: string }, second: { code: number; message: string }) {

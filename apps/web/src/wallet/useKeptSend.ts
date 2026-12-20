@@ -115,7 +115,9 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       if (!first.ok && first.reason === "unknown") {
         setUnknown(first.said ? { said: first.said } : {});
         // Looked for by what was sent, not by what the screen holds now: a field may have changed since.
-        const settled = await settle(first.intent, options.steps?.find((step) => step.action === first.intent.action)?.probe);
+        // By its place, not by its action: many steps may have the same one. A batch or an operation is told by its last call.
+        const sent = first.intent.kind === "tx" ? options.steps?.[first.intent.step] : options.steps?.at(-1);
+        const settled = await settle(first.intent, sent?.probe);
         setUnknown(undefined);
         return settled;
       }
