@@ -14,7 +14,7 @@
  * answers the next request of a method with an error, as a person who says no or a wallet that fails does;
  * `lose` does what was asked and then answers with an error, as a wallet whose answer never arrived.
  */
-import type { BrowserContext } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { createPublicClient, createWalletClient, http, numberToHex, type Address, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 import { foundry } from "viem/chains";
@@ -185,4 +185,19 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
     refuse: (method, error) => void refused.set(method, [...(refused.get(method) ?? []), error]),
     lose: (method, error) => void lost.set(method, [...(lost.get(method) ?? []), error]),
   };
+}
+
+/**
+ * Logs in with this wallet from a screen's own action, pressed with nobody in. Right after an answer
+ * is opened the screen still fills in, and the action moves from the window's foot to its place: a
+ * mouse press begun before that ends beside it and opens nothing, so it is made again. With nobody
+ * in, the action only ever opens the way in.
+ */
+export async function logInFrom(page: Page, action: Locator): Promise<void> {
+  const option = page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME });
+  await expect(async () => {
+    if (!(await option.isVisible())) await action.click({ timeout: 2_000 });
+    await expect(option).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await option.click();
 }

@@ -37,7 +37,7 @@ import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { devicePut, handKey } from "../lib/feat-my/store";
-import { BATCH_WALLET_NAME, injectBatchWallet, type BatchWallet } from "../lib/feat-raise/batch-wallet";
+import { BATCH_WALLET_NAME, injectBatchWallet, type BatchWallet, logInFrom } from "../lib/feat-raise/batch-wallet";
 import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { abiOf, balanceOf, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
@@ -167,8 +167,7 @@ async function thanks(page: Page, link: string, injectedWallet = false): Promise
   await page.getByTestId("thank-open").click();
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
   if (injectedWallet) {
-    await page.getByTestId("thank-swipe").click();
-    await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
+    await logInFrom(page, page.getByTestId("thank-swipe"));
   } else await pickDevAccount(page, 1);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
   await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
