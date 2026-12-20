@@ -150,6 +150,8 @@ async function keep(page: Page, name: string, at?: string): Promise<void> {
 async function sheetShows(page: Page, who: Address): Promise<void> {
   await page.getByTestId("shell-person-open").click();
   await expect(page.getByTestId("shell-person-signals")).toHaveAttribute("data-value", (await marks(who)).join(","), { timeout: 20_000 });
+  // The row has its four places whatever is held: a count is found where it always is.
+  await expect(page.getByTestId("shell-person-signals").locator("[data-signal]")).toHaveCount(4);
 }
 async function shutSheet(page: Page): Promise<void> {
   await page.locator("dialog[open] .ah-sheet__close").click();

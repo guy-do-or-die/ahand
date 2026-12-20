@@ -385,38 +385,22 @@ dialog.ah-sheet .ah-sheet__panel {
   align-items: center;
   gap: 14px;
 }
-/* The address under the name: the copy row with no box of its own, at the size of a quiet line. */
-.ah-person__head .ah-linkrow--bare {
-  width: auto;
-  height: auto;
-  min-height: 28px;
-  border: 0;
-  padding: 0;
-  gap: 10px;
-  justify-content: flex-start;
-  background: none;
-  text-align: left;
-}
-/* Whole, under the lens, it goes onto a second line: an address is never cut where it is shown to be read. */
-.ah-person__head .ah-linkrow--bare .ah-linkrow__value {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ah-person__head .ah-linkrow--bare:focus-visible {
-  outline: var(--bw-state) solid var(--ink);
-  outline-offset: 3px;
-}
-.ah-person__head .ah-linkrow--bare:not(:disabled):hover {
-  background: none;
-  color: var(--ink);
-}
-/* The sum and the two ways money moves, in one line; the pair goes under a sum too long for it. */
+/* The sum and the two ways money moves, in one line, the two words on the sum's own baseline; they
+   go under a sum too long for the line. */
 .ah-person__money {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 0 16px;
+}
+.ah-person__ways {
+  display: inline-flex;
+  gap: 22px;
+}
+/* The way that is open: its underline in ink. */
+.ah-person__ways .ah-quiet[aria-expanded="true"] {
+  text-decoration-color: var(--ink);
 }
 /* ── A person's Signals in one row (shell/signals.tsx), each hand in its disc (ui/SignalRing.tsx) ── */
 .ah-ring {
@@ -424,8 +408,8 @@ dialog.ah-sheet .ah-sheet__panel {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   color: var(--ink);
 }
 .ah-ring svg {
@@ -437,48 +421,73 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-ring__disc {
   fill: var(--sunken);
 }
+.ah-ring__edge,
+.ah-ring__arc {
+  fill: none;
+  stroke: var(--ink-a12);
+  stroke-width: 2.5;
+}
+.ah-ring__arc {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
 .ah-ring__hand {
   position: relative;
-  font-size: 20px;
+  font-size: 19px;
   line-height: 1;
 }
 .ah-signals {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
-/* Each disc is a 56px press with the disc's own edge on the block's left edge. */
+/* Four equal places across the block, the first disc on the block's left edge. */
 .ah-signals__row {
-  display: flex;
-  gap: 8px;
-  margin-left: -6px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
 }
 .ah-signal {
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 3px;
-  min-width: 56px;
+  gap: 7px;
+  min-height: 48px;
   border: 0;
-  border-radius: var(--r-control);
-  padding: 0 6px;
+  padding: 0;
   background: none;
   font: inherit;
   color: var(--ink);
   cursor: pointer;
 }
 .ah-signal__count {
-  font-size: var(--fs-body-md);
+  font-family: var(--font-display);
+  font-size: var(--fs-body-lg);
   font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1;
+  white-space: nowrap;
 }
-/* The picked one, whose words stand under the row: a deeper disc. */
-.ah-signal[aria-pressed="true"] .ah-ring__disc {
-  fill: var(--ink-a16);
+.ah-signal__count[data-none] {
+  font-weight: var(--fw-medium);
+  color: var(--ink-a40);
+}
+/* The picked one, whose words stand under the row: a short line under its disc (a line is a state). */
+.ah-signal[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  bottom: 0;
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.ah-signal:focus-visible {
+  outline: var(--bw-state) solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--r-control);
 }
 .ah-signals__name {
-  font-weight: var(--fw-semibold);
   color: var(--ink);
 }
 .ah-person__name {

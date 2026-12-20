@@ -21,7 +21,7 @@ import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
-import { readSignals, SignalsRow, signalsShown } from "./signals";
+import { readSignals, SignalsRow } from "./signals";
 import { Section } from "../ui/Sectioned";
 
 /**
@@ -93,12 +93,12 @@ function Head({ address, title, sub }: { address?: Address | undefined; title: s
   const lens = useLens();
   return (
     <div className="ah-person__head">
-      <PersonDisc address={address} size={52} />
+      <PersonDisc address={address} size={48} />
       <div className="flex min-w-0 flex-col">
         <h2 className="ah-person__name">{title}</h2>
         {address ? (
           <div data-testid={TID.shell.personAddress} data-value={address}>
-            <CopyRow value={address} dashed={false} className="ah-linkrow--bare" {...(lens ? {} : { display: shortAddress(address) })} />
+            <CopyRow value={address} compact {...(lens ? {} : { display: shortAddress(address) })} />
           </div>
         ) : null}
         {sub}
@@ -327,7 +327,7 @@ function Signals({ address, facts }: { address: Address; facts: boolean }) {
   const signals = config.signals?.address;
   const core = CANONICAL_CORE;
   const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts));
-  if (!signals || !signalsShown(read.data, lens)) return null;
+  if (!signals) return null;
   return (
     <section aria-labelledby="person-signals">
       <h3 id="person-signals" className="sr-only">

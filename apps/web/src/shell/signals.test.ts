@@ -12,7 +12,7 @@ plugin({
   },
 });
 
-const { firstPicked, readSignals, rowsShown, signalsShown } = await import("./signals");
+const { firstPicked, readSignals, rowsOf } = await import("./signals");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
@@ -62,44 +62,33 @@ describe("readSignals", () => {
   });
 });
 
-describe("signalsShown", () => {
-  test("a person with a small sum counted, for or against, and no Signal yet has the row, and one with nothing has it under the lens alone", () => {
-    const none = [0n, 0n, 0n, 0n];
-    expect(signalsShown({ counts: none, counted: 25_000n, downed: 0n }, false)).toBe(true);
-    expect(signalsShown({ counts: none, counted: 0n, downed: 50_000n }, false)).toBe(true);
-    expect(signalsShown({ counts: none, counted: 0n, downed: 0n }, false)).toBe(false);
-    expect(signalsShown({ counts: none, counted: 0n, downed: 0n }, true)).toBe(true);
-    expect(signalsShown(undefined, false)).toBe(false);
-  });
-});
-
-describe("rowsShown", () => {
-  const hands = (read: Parameters<typeof rowsShown>[0], lens: boolean) => rowsShown(read, lens).map(({ row }) => row.hand);
-
-  test("the calm view draws a disc only for what is held or on its way, the lens all four", () => {
-    const read = { counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n };
-    expect(hands(read, false)).toEqual(["🙏", "👍"]);
-    expect(hands(read, true)).toEqual(["🙏", "🙌", "👍", "👎"]);
-    expect(hands(undefined, true)).toEqual(["🙏", "🙌", "👍", "👎"]);
+describe("rowsOf", () => {
+  test("the row has the same four places for everybody, whatever is held and before anything is read", () => {
+    const hands = (read: Parameters<typeof rowsOf>[0]) => rowsOf(read).map(({ row }) => row.hand);
+    expect(hands({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toEqual(["🙏", "🙌", "👍", "👎"]);
+    expect(hands({ counts: [0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toEqual(["🙏", "🙌", "👍", "👎"]);
+    expect(hands(undefined)).toEqual(["🙏", "🙌", "👍", "👎"]);
   });
 
   test("only 👍 and 👎 carry a sum, so only their discs can fill: 🙏 and 🙌 are counted and have none", () => {
-    const sums = rowsShown({ counts: [3n, 2n, 1n, 1n], counted: 1_500_000n, downed: 2_000_000n }, false).map(({ row, sum }) => [row.hand, sum]);
+    const sums = rowsOf({ counts: [3n, 2n, 1n, 1n], counted: 1_500_000n, downed: 2_000_000n }).map(({ row, sum }) => [row.hand, sum]);
     expect(sums).toEqual([["🙏", undefined], ["🙌", undefined], ["👍", 1_500_000n], ["👎", 2_000_000n]]);
   });
 });
 
 describe("firstPicked", () => {
-  const first = (read: Parameters<typeof rowsShown>[0], lens: boolean) => firstPicked(rowsShown(read, lens));
+  const first = (read: Parameters<typeof rowsOf>[0]) => firstPicked(rowsOf(read));
 
-  test("the row starts on 👎 when there is any, then on 👍, then on the first disc", () => {
-    expect(first({ counts: [1n, 1n, 2n, 1n], counted: 4_000_000n, downed: 1_000_000n }, false)).toBe(6n);
-    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 0n, downed: 50_000n }, false)).toBe(6n);
-    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n }, false)).toBe(5n);
-    expect(first({ counts: [1n, 1n, 0n, 0n], counted: 0n, downed: 0n }, false)).toBe(4n);
+  test("the row starts on 👎 when there is any, then on 👍, then on the first of the others that is held", () => {
+    expect(first({ counts: [1n, 1n, 2n, 1n], counted: 4_000_000n, downed: 1_000_000n })).toBe(6n);
+    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 0n, downed: 50_000n })).toBe(6n);
+    expect(first({ counts: [1n, 0n, 0n, 0n], counted: 25_000n, downed: 0n })).toBe(5n);
+    expect(first({ counts: [1n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toBe(4n);
+    expect(first({ counts: [0n, 1n, 0n, 0n], counted: 0n, downed: 0n })).toBe(3n);
   });
 
-  test("under the lens an empty 👎 or 👍 is drawn and still does not take the first place", () => {
-    expect(first({ counts: [0n, 1n, 0n, 0n], counted: 0n, downed: 0n }, true)).toBe(4n);
+  test("with nothing held, and before anything is read, it starts on 👍, whose words say what the first one comes at", () => {
+    expect(first({ counts: [0n, 0n, 0n, 0n], counted: 0n, downed: 0n })).toBe(5n);
+    expect(first(undefined)).toBe(5n);
   });
 });

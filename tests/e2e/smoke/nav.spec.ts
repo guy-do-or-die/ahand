@@ -167,6 +167,9 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(sheet.getByTestId("shell-person-address")).toHaveAttribute("data-value", account(1).address);
   // The calm view shows the address short; the whole of it is the lens's.
   await expect(sheet.getByTestId("shell-person-address")).toContainText(account(1).address.slice(0, 6));
+  // It is one quiet line that copies by a press: the glyph says so, the word is a screen reader's.
+  await expect(sheet.getByTestId("shell-person-address").locator(".ah-copy svg")).toHaveCount(1);
+  await expect(sheet.getByTestId("shell-person-address").getByTestId("kit-copy-button")).toContainText("Copy");
   const balance = sheet.getByTestId("shell-person-balance");
   await expect(balance).toHaveAttribute("data-value", /^[0-9]+$/);
   await expect(balance).toContainText("$");

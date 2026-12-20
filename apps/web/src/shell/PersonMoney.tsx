@@ -16,8 +16,9 @@ import { SendNote } from "./SendNote";
 
 /**
  * "Add money" and "Take out", in the balance's own line in the viewer's sheet (shell/PersonSheet.tsx
- * `Money`): the sum on the left, the pair of words on the right, and on a narrow screen with a long
- * sum the pair under it. One opens at a time, under that line.
+ * `Money`): the sum on the left, the two words on the right as quiet text actions (ui/QuietButton,
+ * `text`), and on a narrow screen with a long sum the two under it. One opens at a time, under
+ * that line, and its word is then underlined in ink.
  *
  * Add money has two ways. By card: Privy's funding window, for an account whose wallet Privy keeps,
  * where a payment service Privy works with takes the card and sends the token here; neither the
@@ -44,13 +45,13 @@ export function MoneyWays({ address, token, held, sum, under }: { address: Addre
     <>
       <div className="ah-person__money">
         {sum}
-        <span role="group" aria-label={t("common.person.money")} className="ah-person__choice">
-          <button type="button" aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
+        <span role="group" aria-label={t("common.person.money")} className="ah-person__ways">
+          <QuietButton compact variant="text" aria-pressed={open === "add"} aria-expanded={open === "add"} data-testid={TID.shell.personAdd} onClick={() => toggle("add")}>
             {t("common.person.money.add")}
-          </button>
-          <button type="button" aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
+          </QuietButton>
+          <QuietButton compact variant="text" aria-pressed={open === "out"} aria-expanded={open === "out"} data-testid={TID.shell.personOut} onClick={() => toggle("out")}>
             {t("common.person.money.out")}
-          </button>
+          </QuietButton>
         </span>
       </div>
       {under}
