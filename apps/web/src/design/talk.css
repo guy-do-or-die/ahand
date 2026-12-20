@@ -449,25 +449,26 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: 24px;
   line-height: 1;
 }
-/* Room over the first row for the hands that rise out of it. */
+/* Room over each row for the hands that rise out of it, and air between the two rows: a line of
+   words keeps close to the row it speaks of. */
 .ah-signals {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-top: 6px;
+  gap: 12px;
+  padding-top: 20px;
 }
 /* 👍 and 👎, the larger row: two rings side by side, each with its words beside it; one under the
    other where the screen is too narrow for two. */
 .ah-signals__sums {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 14px;
+  gap: 26px 14px;
 }
 .ah-sum {
   display: flex;
   flex: 1 1 148px;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .ah-sum .ah-ring {
@@ -495,17 +496,22 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-sum p > span {
   display: block;
 }
-/* The gestures: up to four discs of 56px from the block's left edge, which shrink together on a
-   screen too narrow for them. */
+/* The gestures: four equal places across the block, the row's gap the sums' own, so the third
+   disc stands under the second ring. Each disc is 56px from its place's left edge and shrinks with
+   it on a narrow screen. */
 .ah-signals__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+  margin-top: 24px;
 }
 .ah-signal {
+  position: relative;
   display: flex;
-  flex: 0 1 56px;
-  min-width: 0;
+  justify-self: start;
+  width: 56px;
+  max-width: 100%;
   border: 0;
   border-radius: 50%;
   padding: 0;
@@ -518,9 +524,6 @@ dialog.ah-sheet .ah-sheet__panel {
   width: 100%;
 }
 /* What waits to be recorded: a small figure in ink on the disc's upper edge. */
-.ah-signal {
-  position: relative;
-}
 .ah-signal__more {
   position: absolute;
   top: -3px;

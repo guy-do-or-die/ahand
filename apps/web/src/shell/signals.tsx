@@ -35,7 +35,7 @@ import { raiseMintedProbe, shakeMintedProbe, useKeptSend } from "../wallet";
  * too (`UpNext`).
  *
  * Then the gestures, in the order a Hand goes through them: what the person did, counted in
- * Hands, each on a disc. They have no words on the page until one is pressed: its line then
+ * Hands, each on a disc, four equal places across the block. They have no words on the page until one is pressed: its line then
  * stands under the row, and pressing it again takes the line away.
  *
  * Under 👍 and 👎 stand the facts of the hands the person raised, read from Core: how many, how many
