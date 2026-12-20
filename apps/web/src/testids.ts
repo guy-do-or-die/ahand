@@ -145,6 +145,7 @@ export const TID = {
     lockedCopy: "raise-locked-copy",
     savedTick: "raise-saved-tick",
     copyGone: "raise-copy-gone",
+    listed: "raise-listed", // a public Hand's post in the Bitsocial community; data-value: posting | posted | refused | unreachable, data-cid and data-author once posted
     error: "raise-error",
     cost: "raise-cost",
     title: "raise-title",

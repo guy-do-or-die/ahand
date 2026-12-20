@@ -13,7 +13,7 @@ const secret = bytesToHex(Uint8Array.from({ length: 32 }, (_, i) => i + 1));
 const words = {
   title: "Who can review a one-page privacy notice?",
   content: "About 30 minutes.",
-  link: "https://ahand.in/bPI2JPSPLRtKvIwL29_Vq216BZMVWA8g0tgRHBsEC88#Ia1v_JwDIVtMNYK1ACLEsRo",
+  link: "https://ahand.in/Ia1v_JwDIVtM",
 };
 
 function node(

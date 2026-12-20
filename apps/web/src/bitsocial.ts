@@ -11,8 +11,9 @@ import type { BitsocialConfig } from "./config/schema";
  * cannot change a word of it, and holds no key of the raiser's.
  *
  * Only the Hand's title, details and link leave the page, the same words its public address already
- * carries in `d`; the link is the short one with a card, so a reader of the community sees the Hand's
- * card and opens it on this site.
+ * carries in `d`; the link is the Hand's open short link (`<site>/<open key>`), so a reader of the
+ * community sees the Hand's card and opens it on this site. The post is a copy for readers there:
+ * the Hand lives in Core and in its link, and a build without `bitsocial` offers no post at all.
  */
 
 /** How long the page waits for the node before it says the post was not taken. */

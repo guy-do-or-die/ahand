@@ -12,6 +12,8 @@ import { shortOrLong, useShort } from "../../short-view";
 import { Go } from "../../ui/Sectioned";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
+import { offerHandPost, type Posted } from "../../bitsocial";
+import { config } from "../../config";
 
 /**
  * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
@@ -50,6 +52,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   const now = useNow(chainId);
   // The short link of the written address, made once it is on screen (short-view.tsx): open for a public Hand.
   const short = useShort(written?.address ?? "", up.record.mode === "public");
+  const post = useHandPost(up, written ? shortOrLong(short, written.address) : undefined);
 
   // The first time the link is on screen, by the chain's clock: the sweep deletes the locked copy
   // a day later at the latest, ticked or not (sweep.ts).
@@ -121,6 +124,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
               <Mark kind="checked" source={<span className="ah-meta ah-meta--exact">{t("raise.share.lens.size", { bytes: written.linkBytes, shape: written.shape, qrBytes: written.qrBytes })}</span>} />
             </p>
           </Proof>
+          {post ? (
+            <p className={`ah-label m-0${post === "posting" || !post.ok ? " ah-label--dim" : ""}`} data-testid={TID.raise.listed} data-value={post === "posting" ? "posting" : post.ok ? "posted" : post.reason} {...(post !== "posting" && post.ok ? { "data-cid": post.cid, "data-author": post.author } : {})} role="status">
+              {t(post === "posting" ? "raise.share.listing" : post.ok ? "raise.share.listed" : "raise.share.notListed")}
+            </p>
+          ) : null}
           {!locked ? <p className="ah-label ah-label--dim m-0">{t("raise.share.tabOnly")}</p> : null}
         </div>
       ) : onShow ? (
@@ -161,6 +169,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <span className="ah-meta ah-meta--exact">expiry {raised.expiry} · payoutGasK {raised.hand.payoutGasK} · minClaimBps {raised.hand.minClaimBps}</span>
         <span className="ah-meta ah-meta--exact break-all">rootKey {raised.hand.rootKey}</span>
         <span className="ah-meta ah-meta--exact break-all">dataHash {raised.hand.dataHash}</span>
+        {post && post !== "posting" && post.ok ? <span className="ah-meta ah-meta--exact break-all">{t("raise.share.lens.listed", { cid: post.cid, author: post.author })}</span> : null}
         <Mark kind="chain" />
       </Disclose>
 
@@ -178,4 +187,36 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
       </div>
     </section>
   );
+}
+
+/** Public Hands offered to the Bitsocial community from this tab: a Share drawn again offers none twice. */
+const offered = new Map<string, Promise<Posted>>();
+
+/**
+ * A public Hand's post in the configured Bitsocial community (src/bitsocial.ts), offered once its
+ * link is settled: the open short link, or the long address where none could be kept. Nothing when
+ * the build names no community or this tab holds no post key (a Hand shown again, after a reload).
+ * The post is a copy for readers there: whatever the node answers, the Hand and its link stand.
+ */
+function useHandPost(up: Up, link: string | undefined): Posted | "posting" | undefined {
+  const bitsocial = config.bitsocial;
+  const secret = up.postSecret;
+  const wanted = bitsocial !== undefined && secret !== undefined && up.record.mode === "public" && link !== undefined;
+  const key = `${up.record.chainId}/${up.record.core}/${up.raised.hand.handId}`;
+  const [state, setState] = useState<{ for: string; value: Posted | "posting" }>();
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    let offer = offered.get(key);
+    if (!offer) {
+      offer = offerHandPost(bitsocial, secret, { title: up.record.title, content: up.record.content ?? "", link }).catch((): Posted => ({ ok: false, reason: "unreachable" }));
+      offered.set(key, offer);
+    }
+    setState({ for: key, value: "posting" });
+    void offer.then((posted) => live && setState({ for: key, value: posted }));
+    return () => {
+      live = false;
+    };
+  }, [wanted, key]);
+  return wanted && state?.for === key ? state.value : undefined;
 }
