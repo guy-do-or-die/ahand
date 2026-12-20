@@ -9,9 +9,9 @@ import {EchoMeta} from "./mocks/EchoMeta.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {KeyAccount} from "./mocks/KeyAccount.sol";
 import {RouteSigner} from "./RouteSigner.sol";
-import {handStructHash, shakeStructHash} from "./Helpers.sol";
+import {shakerStructHash} from "./Helpers.sol";
 
-/// `mintShake`: the 🤝 of the one who passed a thanked Hand on.
+/// `mintShake`, the 🤝 of the one who passed a thanked Hand on, and `mintRaise`, the ✋ of a raiser.
 contract ShakerTest is RouteSigner {
     uint256 constant K3_PK = 0xB0B3;
 
@@ -81,9 +81,7 @@ contract ShakerTest is RouteSigner {
         uint256 position,
         address nextKey
     ) internal view returns (bytes memory) {
-        bytes32 hash = keccak256(
-            abi.encode(signals.SHAKER_TYPEHASH(), handStructHash(core, id), account, position, nextKey)
-        );
+        bytes32 hash = shakerStructHash(core, id, account, position, nextKey);
         (, string memory name, string memory version, uint256 chainId, address at,,) = signals.eip712Domain();
         bytes32 domain = keccak256(
             abi.encode(
@@ -156,14 +154,22 @@ contract ShakerTest is RouteSigner {
         signals.mintShake(id, give, shakes, 1, elsewhere);
     }
 
-    /// One account on two places of one route gets one for each place, by a consent for each.
-    function test_mintShake_oneForEachShake() public {
+    /// An account on several places of a route gets one, whichever place it shows: passing a Hand
+    /// to oneself again and again adds nothing.
+    function test_mintShake_oneForAnAccountOnAHand() public {
         uint256 id = _raise();
         (Shake[] memory shakes, Give memory give) = _thanked(id, sam, zoe, sam);
         vm.startPrank(sam);
         signals.mintShake(id, give, shakes, 0, "");
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
         signals.mintShake(id, give, shakes, 2, "");
         vm.stopPrank();
+        assertEq(_shakes(sam), 1);
+
+        uint256 other = _raise();
+        (shakes, give) = _thanked(other, zoe, zoe, sam);
+        vm.prank(sam);
+        signals.mintShake(other, give, shakes, 2, "");
         assertEq(_shakes(sam), 2);
     }
 
@@ -272,13 +278,35 @@ contract ShakerTest is RouteSigner {
         assertEq(signals.balanceOf(raiser, signals.SIGNAL_THANK()), 1);
     }
 
-    function test_gas_mintShake() public {
+    /// ✋: anyone mints it once, for the raiser, while the Hand is open as after its thank.
+    function test_mintRaise_onceForTheRaiser() public {
         uint256 id = _raise();
-        (Shake[] memory shakes, Give memory give) = _thanked(id, sam, zoe, address(0));
-        vm.cool(address(signals));
-        vm.cool(address(core));
-        vm.prank(sam);
-        signals.mintShake(id, give, shakes, 0, "");
-        emit log_named_uint("mintShake itself, 3 Shakes", vm.lastCallGas().gasTotalUsed);
+        vm.expectEmit(address(signals));
+        emit IERC1155.TransferSingle(stranger, address(0), raiser, 1, 1);
+        vm.prank(stranger);
+        signals.mintRaise(id);
+        assertTrue(signals.raiseMinted(id));
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_RAISE()), 1);
+
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintRaise(id);
+        _thanked(id, sam, zoe, address(0));
+        vm.expectRevert(AHandSignals.AlreadyMinted.selector);
+        signals.mintRaise(id);
+    }
+
+    function test_mintRaise_aRefundedHandCounts() public {
+        uint256 id = _raise();
+        vm.warp(block.timestamp + 31 days);
+        core.refund(id);
+        signals.mintRaise(id);
+        assertEq(signals.balanceOf(raiser, signals.SIGNAL_RAISE()), 1);
+    }
+
+    function testFuzz_mintRaise_onlyAHandThatWasRaised(uint256 id) public {
+        uint256 raised = _raise();
+        vm.assume(id != raised);
+        vm.expectRevert(AHandSignals.NotRaised.selector);
+        signals.mintRaise(id);
     }
 }

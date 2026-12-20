@@ -50,6 +50,28 @@ function authorStructHash(AHandCore core, uint256 handId) view returns (bytes32)
     );
 }
 
+/// What an account a Shake names as payee signs, under Signals' domain, to consent to get its
+/// Signal for passing the Hand on: the Hand, itself, the Shake's place and the key it passes to.
+function shakerStructHash(
+    AHandCore core,
+    uint256 handId,
+    address account,
+    uint256 position,
+    address nextKey
+) view returns (bytes32) {
+    return keccak256(
+        abi.encode(
+            keccak256(
+                "Shaker(Hand hand,address account,uint256 position,address nextKey)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
+            ),
+            handStructHash(core, handId),
+            account,
+            position,
+            nextKey
+        )
+    );
+}
+
 function shakeStructHash(AHandCore core, uint256 handId, Shake memory shake) view returns (bytes32) {
     return keccak256(
         abi.encode(

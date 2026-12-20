@@ -2,11 +2,11 @@
 pragma solidity 0.8.35;
 
 import {Test} from "forge-std/Test.sol";
-import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {AHandCore, Give, Shake, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {giveStructHash, authorStructHash, digestOf} from "./Helpers.sol";
+import {giveStructHash, shakeStructHash, authorStructHash, digestOf} from "./Helpers.sol";
 
 /// Signals' gas price list, kept as Core's is (`Gas.t.sol`): each number is written to
 /// `snapshots/SignalsGasTest.json`, and `forge test --gas-snapshot-check true` fails on any change.
@@ -114,6 +114,37 @@ contract SignalsGasTest is Test {
         (uint256 id, Give memory give) = _thank(GIVER_PK);
         signals.mintGive(id, give);
         vm.snapshotValue("mintGive_first", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// The raiser's first `SIGNAL_RAISE`.
+    function test_gas_mintRaise_first() public {
+        (uint256 id,) = _thank(GIVER_PK);
+        signals.mintRaise(id);
+        vm.snapshotValue("mintRaise_first", vm.lastFrameGas().gasTotalUsed);
+    }
+
+    /// A payee's first `SIGNAL_SHAKE`, taken by itself along a route of three Shakes.
+    function test_gas_mintShake_first() public {
+        address shaker = makeAddr("shaker");
+        vm.prank(raiser);
+        uint256 id = core.raise(address(usd), REWARD, expiry, vm.addr(ROOT_PK), GAS_K, 0, bytes32(0));
+        SignedShake[] memory route = new SignedShake[](3);
+        Shake[] memory shakes = new Shake[](3);
+        uint256 key = ROOT_PK;
+        for (uint256 i; i < 3; ++i) {
+            shakes[i] = Shake(vm.addr(0xB0B0 + i), shaker, 10_000, 10_000, bytes32(0));
+            route[i] = SignedShake(shakes[i], _sign(key, digestOf(address(core), shakeStructHash(core, id, shakes[i]))));
+            key = 0xB0B0 + i;
+        }
+        (,, bytes32 routeHash) = core.checkRoute(id, route);
+        Give memory give = Give(vm.addr(GIVER_PK), vm.addr(GIVER_PK), 10_000, routeHash, keccak256("answer"));
+        bytes32 digest = digestOf(address(core), giveStructHash(core, id, give));
+        vm.prank(raiser);
+        core.thank(id, route, SignedGive(give, _sign(key, digest), _sign(GIVER_PK, digest)), bytes32(0));
+
+        vm.prank(shaker);
+        signals.mintShake(id, give, shakes, 0, "");
+        vm.snapshotValue("mintShake_first", vm.lastFrameGas().gasTotalUsed);
     }
 
     /// A Hand whose data lists an author and a title, thanked: its number, the Give and the list.

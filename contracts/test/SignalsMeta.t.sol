@@ -80,9 +80,10 @@ contract SignalsMetaTest is Test {
     }
 
     /// Each Signal has its hand and the word for what happened to that hand, as Core's events
-    /// have it: a hand given, a hand thanked, a thumb up, a thumb down. The ids are the ones
+    /// have it: a hand raised, shaken, given, thanked, a thumb up, a thumb down. The ids are the ones
     /// Signals mints.
     function test_uri_eachSignalHasItsHandAndWord() public view {
+        _assertSignal(signals.SIGNAL_RAISE(), unicode"✋", "Raised");
         _assertSignal(signals.SIGNAL_SHAKE(), unicode"🤝", "Shaken");
         _assertSignal(signals.SIGNAL_GIVE(), unicode"🙌", "Given");
         _assertSignal(signals.SIGNAL_THANK(), unicode"🙏", "Thanked");
@@ -93,7 +94,7 @@ contract SignalsMetaTest is Test {
     /// For any other id the answer is empty: there is nothing to show.
     function testFuzz_uri_anyOtherIdIsEmpty(uint256 id) public view {
         vm.assume(id != signals.SIGNAL_GIVE() && id != signals.SIGNAL_THANK() && id != signals.SIGNAL_UP());
-        vm.assume(id != signals.SIGNAL_DOWN() && id != signals.SIGNAL_SHAKE());
+        vm.assume(id != signals.SIGNAL_DOWN() && id != signals.SIGNAL_SHAKE() && id != signals.SIGNAL_RAISE());
 
         assertEq(meta.uri(id), "");
     }
@@ -126,7 +127,7 @@ contract SignalsMetaTest is Test {
         assertEq(signals.uri(signals.SIGNAL_THANK()), meta.uri(signals.SIGNAL_THANK()));
         assertEq(signals.uri(signals.SIGNAL_UP()), meta.uri(signals.SIGNAL_UP()));
         assertEq(signals.uri(signals.SIGNAL_DOWN()), meta.uri(signals.SIGNAL_DOWN()));
-        assertEq(signals.uri(1), "");
+        assertEq(signals.uri(7), "");
         assertEq(signals.name(), "aHand Signals");
     }
 }

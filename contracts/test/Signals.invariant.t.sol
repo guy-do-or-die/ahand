@@ -3,11 +3,21 @@ pragma solidity 0.8.35;
 
 import {Test, console} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {AHandCore, Give, SignedShake, SignedGive} from "../src/AHandCore.sol";
+import {AHandCore, Give, Shake, SignedShake, SignedGive} from "../src/AHandCore.sol";
 import {AHandSignals, IAHandSignalsMeta, IPoolManager, ISwapRouter02} from "../src/AHandSignals.sol";
 import {MockUSD} from "./mocks/MockUSD.sol";
 import {MockDollar18} from "./mocks/MockDollar18.sol";
-import {giveStructHash, authorStructHash, digestOf, handOf, thankOf, HandView, ThankView} from "./Helpers.sol";
+import {
+    giveStructHash,
+    shakeStructHash,
+    authorStructHash,
+    shakerStructHash,
+    digestOf,
+    handOf,
+    thankOf,
+    HandView,
+    ThankView
+} from "./Helpers.sol";
 
 interface IMintTo {
     function mint(address to, uint256 amount) external;
@@ -21,6 +31,7 @@ interface IMintTo {
 contract SignalsHandler is Test {
     uint256 constant ROOT_PK = 0xA0A0;
     uint256 constant REPLY_PK = 0x1AB0C5;
+    uint256 constant LINK_PK = 0x5A0000; // the first of the keys the Shakes of a route pass to
     uint256 constant WRONG_PK = 0xBAD5EED;
     uint256 constant N_ACTORS = 8;
     uint256 constant N_TOKENS = 3; // 0: six decimals, 1: eighteen decimals, 2: eighteen, never the measure
@@ -59,7 +70,9 @@ contract SignalsHandler is Test {
     uint8 constant OP_ADD_DONEE = 14;
     uint8 constant OP_REMOVE_DONEE = 15;
     uint8 constant OP_SET_MEASURE = 16;
-    uint8 constant OPS = 17;
+    uint8 constant OP_MINT_RAISE = 17;
+    uint8 constant OP_MINT_SHAKE = 18;
+    uint8 constant OPS = 19;
 
     struct H {
         uint256 id;
@@ -107,6 +120,11 @@ contract SignalsHandler is Test {
     mapping(uint256 => bool) public gGiveMinted;
     mapping(address => uint256) public gThank;
     mapping(address => uint256) public gGive;
+    mapping(address => uint256) public gRaise;
+    mapping(address => uint256) public gShake;
+    mapping(uint256 => bool) public gRaiseMinted;
+    mapping(uint256 => mapping(address => bool)) public gShakeMinted;
+    mapping(uint256 => Shake[]) routes; // the route of each thanked Hand
     mapping(address => mapping(address => uint256)) public gGot; // token, account: what Signals calls brought it
     uint256 public gCountedIn; // millionths counted by donations
     uint256 public gSpent; // millionths paid out of counted by Downs
@@ -119,8 +137,8 @@ contract SignalsHandler is Test {
     uint256 public gMaxDown;
 
     // statistics
-    uint256[17] public calls;
-    uint256[17] public oks;
+    uint256[19] public calls;
+    uint256[19] public oks;
     mapping(bytes4 => uint256) public revertsBy;
     bytes4[] public revertKinds;
 
@@ -487,7 +505,12 @@ contract SignalsHandler is Test {
         address giver = vm.addr(giverKey);
         address payee = payeeSeed % 4 == 0 ? people[(payeeSeed >> 8) % N_ACTORS] : giver;
         Give memory give = Give(giver, payee, 10_000, bytes32(0), keccak256(abi.encode("answer", h.id, giverSeed)));
-        if (!_call(OP_THANK, h.raiser, address(core), _thankCall(h, give, giverKey))) return;
+        SignedShake[] memory route = _route(h, payeeSeed >> 40);
+        (,, give.routeHash) = core.checkRoute(h.id, route);
+        if (!_call(OP_THANK, h.raiser, address(core), _thankCall(h, give, giverKey, route))) return;
+        for (uint256 i; i < route.length; ++i) {
+            routes[h.id].push(route[i].shake);
+        }
         (h.thanked, h.closed, h.give) = (true, true, give);
         // half the time the thank's Signals are minted at once, as the application does
         if ((payeeSeed >> 16) % 2 == 0) {
@@ -497,10 +520,30 @@ contract SignalsHandler is Test {
         }
     }
 
-    function _thankCall(H storage h, Give memory give, uint256 giverKey) internal view returns (bytes memory) {
+    /// Up to three Shakes that keep no margin, so that the money of a thank goes as without them.
+    /// Each names an actor, the raiser or one account twice at times, or nobody.
+    function _route(H storage h, uint256 seed) internal view returns (SignedShake[] memory route) {
+        route = new SignedShake[](seed % 4);
+        uint256 key = ROOT_PK;
+        for (uint256 i; i < route.length; ++i) {
+            uint256 dice = uint256(keccak256(abi.encode(seed, i)));
+            address named = dice % 6 == 0 ? address(0) : people[(dice >> 8) % N_ACTORS];
+            route[i].shake = Shake(vm.addr(LINK_PK + i), named, 10_000, 10_000, bytes32(dice >> 16));
+            route[i].keySig = _sign(key, digestOf(address(core), shakeStructHash(core, h.id, route[i].shake)));
+            key = LINK_PK + i;
+        }
+    }
+
+    function _thankCall(
+        H storage h,
+        Give memory give,
+        uint256 giverKey,
+        SignedShake[] memory route
+    ) internal view returns (bytes memory) {
         bytes32 digest = digestOf(address(core), giveStructHash(core, h.id, give));
-        SignedGive memory signed = SignedGive(give, _sign(ROOT_PK, digest), _sign(giverKey, digest));
-        return abi.encodeCall(core.thank, (h.id, new SignedShake[](0), signed, bytes32(0)));
+        uint256 lastKey = route.length == 0 ? ROOT_PK : LINK_PK + route.length - 1;
+        SignedGive memory signed = SignedGive(give, _sign(lastKey, digest), _sign(giverKey, digest));
+        return abi.encodeCall(core.thank, (h.id, route, signed, bytes32(0)));
     }
 
     // The same operations under second names: the invariant runner picks names evenly, and the
@@ -648,6 +691,76 @@ contract SignalsHandler is Test {
         require(!giveBefore, "a second SIGNAL_GIVE");
         _nothingMoved(pre, caller);
         _mints(h, askerBefore, giveBefore, address(0), true);
+    }
+
+    function mintRaise(uint256 handSeed, uint256 callerSeed) external {
+        H storage h = _pick(handSeed, ANY);
+        uint256 id = callerSeed % 16 == 15 ? core.handsCount() + 1 : h.id;
+        Snap memory pre = _snap();
+        address caller = people[(callerSeed >> 8) % N_ACTORS];
+        if (!_call(OP_MINT_RAISE, caller, address(signals), abi.encodeCall(signals.mintRaise, (id)))) return;
+        require(id == h.id, "a Signal for a Hand never raised");
+        require(!gRaiseMinted[id], "a second SIGNAL_RAISE");
+        _nothingMoved(pre, caller);
+        gRaiseMinted[id] = true;
+        ++gRaise[h.raiser];
+    }
+
+    struct Pass {
+        Shake[] shakes;
+        uint256 place;
+        address named;
+        address caller;
+        bytes consent;
+        bool consented;
+        bool altered;
+        Give give;
+    }
+
+    /// Who takes a `SIGNAL_SHAKE` and with what: the payee itself, a consent it signed, another's
+    /// signature, or one for another place; at times a route that was not thanked.
+    function _pass(H storage h, uint256 placeSeed, uint256 mode) internal view returns (Pass memory p) {
+        p.shakes = routes[h.id];
+        p.place = placeSeed % p.shakes.length;
+        p.named = p.shakes[p.place].payee;
+        p.caller = people[(placeSeed >> 8) % N_ACTORS];
+        p.give = _giveOf(h, mode >> 32);
+        if (p.named != address(0)) {
+            if (mode % 4 == 0) {
+                p.caller = p.named;
+            } else {
+                uint256 key = mode % 4 == 2 ? WRONG_PK : keys[actorNo[p.named] - 1];
+                uint256 signedPlace = mode % 4 == 3 ? p.place + 1 : p.place;
+                bytes32 hash = shakerStructHash(core, h.id, p.named, signedPlace, p.shakes[p.place].nextKey);
+                p.consent = _sign(key, _signalsDigest(hash));
+                p.consented = mode % 4 == 1;
+            }
+        }
+        if ((mode >> 8) % 8 == 0) {
+            uint256 at = (mode >> 16) % p.shakes.length;
+            p.altered = p.shakes[at].payee != p.caller;
+            p.shakes[at].payee = p.caller;
+        }
+    }
+
+    function mintShake(uint256 handSeed, uint256 placeSeed, uint256 mode) external {
+        H storage h = _pick(handSeed, THANKED);
+        for (uint256 k; k < 6 && routes[h.id].length == 0; ++k) {
+            h = _pick(uint256(keccak256(abi.encode(handSeed, k))), THANKED);
+        }
+        if (routes[h.id].length == 0) return;
+        Pass memory p = _pass(h, placeSeed, mode);
+        Snap memory pre = _snap();
+        bytes memory data = abi.encodeCall(signals.mintShake, (h.id, p.give, p.shakes, p.place, p.consent));
+        if (!_call(OP_MINT_SHAKE, p.caller, address(signals), data)) return;
+        _same(h, p.give);
+        require(!p.altered, "a SIGNAL_SHAKE by a route that was not thanked");
+        require(p.named != address(0) && p.named != h.raiser, "a SIGNAL_SHAKE for nobody or for the raiser");
+        require(p.caller == p.named || p.consented, "a SIGNAL_SHAKE without consent");
+        require(!gShakeMinted[h.id][p.named], "a second SIGNAL_SHAKE of one Hand");
+        _nothingMoved(pre, p.caller);
+        gShakeMinted[h.id][p.named] = true;
+        ++gShake[p.named];
     }
 
     function _same(H storage h, Give memory give) internal view {
@@ -1052,7 +1165,7 @@ contract SignalsHandler is Test {
 
     // ───────────────────────────── invariants ─────────────────────────────
 
-    /// 👍 and 👎 are the whole root of the whole tokens of the sums; 🙏 and 🙌 count mints.
+    /// 👍 and 👎 are the whole root of the whole tokens of the sums; ✋, 🤝, 🙌 and 🙏 count mints.
     function checkMarks() external {
         uint256 sumCounted;
         uint256 sumDowned;
@@ -1068,6 +1181,8 @@ contract SignalsHandler is Test {
             require(down == _isqrt(downed / 1e6), "DOWN is not the root of downed");
             require(signals.balanceOf(account, 4) == gThank[account], "SIGNAL_THANK count");
             require(signals.balanceOf(account, 3) == gGive[account], "SIGNAL_GIVE count");
+            require(signals.balanceOf(account, 2) == gShake[account], "SIGNAL_SHAKE count");
+            require(signals.balanceOf(account, 1) == gRaise[account], "SIGNAL_RAISE count");
             if (i >= N_ACTORS) require(counted == 0 && downed == 0, "a sum on an account that took no part");
             if (up > gMaxUp) gMaxUp = up;
             if (down > gMaxDown) gMaxDown = down;
@@ -1304,7 +1419,7 @@ contract SignalsInvariantTest is Test {
         // would be asked of the node.
         targetSender(makeAddr("the campaign"));
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](23);
+        bytes4[] memory selectors = new bytes4[](25);
         selectors[0] = handler.raise.selector;
         selectors[1] = handler.fund.selector;
         selectors[2] = handler.extend.selector;
@@ -1328,6 +1443,8 @@ contract SignalsInvariantTest is Test {
         selectors[20] = handler.donateAgain.selector;
         selectors[21] = handler.downRaiserAgain.selector;
         selectors[22] = handler.downGiverAgain.selector;
+        selectors[23] = handler.mintRaise.selector;
+        selectors[24] = handler.mintShake.selector;
         targetSelector(FuzzSelector(address(handler), selectors));
     }
 
@@ -1382,7 +1499,8 @@ contract SignalsInvariantTest is Test {
             else if (dice < 96) handler.addDonee(a);
             else if (dice < 97) handler.removeDonee(a);
             else if (dice < 98) handler.setMeasure(a);
-            else handler.warp(a);
+            else if (dice < 99) handler.mintShake(a, b, c);
+            else handler.mintRaise(a, b);
 
             if (step % 8 == 0 || step + 1 == steps) {
                 handler.checkMarks();
@@ -1395,6 +1513,8 @@ contract SignalsInvariantTest is Test {
         if (seed == 1 && steps >= 400) {
             assertGt(handler.oks(4), 0, "no refund went through"); // OP_REFUND
             assertGt(handler.gSpent(), 0, "no Down out of counted went through");
+            assertGt(handler.oks(17), 0, "no SIGNAL_RAISE minted");
+            assertGt(handler.oks(18), 0, "no SIGNAL_SHAKE minted");
             assertGt(handler.gDownsAtEdge(), 0, "no Down in the last second of a window");
         }
     }

@@ -61,9 +61,12 @@ interface ISwapRouter02 {
 ///         the raiser thanked. Both cost gas alone, and count Hands, not people, money or merit:
 ///         a raiser can thank an address of its own. Who may mint them: `mintThank`,
 ///         `mintThankByAuthor`, `mintGive`.
-///         `SIGNAL_SHAKE`: the payee a Shake of a thanked route names, with that account's consent
-///         (anybody can name any address in a Shake), one for each Shake, a margin or none. The
-///         raiser gets none on its own Hand. It costs gas alone: `mintShake`.
+///         `SIGNAL_RAISE`: the raiser of a Hand, thanked, refunded or open (`mintRaise`).
+///         `SIGNAL_SHAKE`: an account the Shakes of a thanked route name as payee, a margin kept or
+///         none, one for a Hand and only with that account's consent, since anybody can name any
+///         address in a Shake; the raiser gets none on its own Hand (`mintShake`). These two cost
+///         gas alone as well, and are no merit either: raising a Hand with no reward costs little
+///         more, and a route can pass through addresses of one person.
 ///         `SIGNAL_UP`, 👍, comes only from donations, money that leaves for a listed donee: an
 ///         account's 👍 are the whole part of the square root of the whole tokens of the measure
 ///         it has counted, so each next 👍 costs more.
@@ -86,7 +89,7 @@ interface ISwapRouter02 {
 ///         The ERC-1155 interface is for wallets and explorers; a Signal never moves: transfers
 ///         and the approval always revert (`DefaultLocked` at deployment). A mint calls no
 ///         receiver hook, though ERC-1155 asks it of a mint to a contract: no account can refuse a
-///         Signal that states a fact about it. `uri` and `name` come from a metadata contract the
+///         Signal that Core's record alone shows; a `SIGNAL_SHAKE` waits for its account's consent. `uri` and `name` come from a metadata contract the
 ///         owner names; nothing else reads it.
 ///         The owner can only name the metadata contract, keep the list of donees, name the
 ///         measure (the token donations are measured in), hand Signals over in two steps or give
@@ -192,6 +195,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         bool againstGiver;
     }
 
+    /// @notice The id of ✋: the account raised a Hand.
+    uint256 public constant SIGNAL_RAISE = 1;
     /// @notice The id of 🤝: a Shake of a thanked route names the account as its payee, and the
     ///         account consented to the Signal.
     uint256 public constant SIGNAL_SHAKE = 2;
@@ -238,7 +243,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         the account itself, the Shake's place on the route, counted from the root key, and
     ///         the key it passes the Hand on to. It serves any route of the Hand that names the
     ///         account at that place with that next key, whatever margin it keeps there and
-    ///         whatever Shakes stand before it, and once, since one route is thanked.
+    ///         whatever Shakes stand before it.
     bytes32 public constant SHAKER_TYPEHASH = keccak256(
         "Shaker(Hand hand,address account,uint256 position,address nextKey)Hand(uint256 handId,address raiser,address token,address rootKey,uint16 payoutGasK,uint16 minClaimBps,bytes32 dataHash)"
     );
@@ -282,9 +287,11 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         to, zero until it is minted, and whether its `SIGNAL_GIVE` was.
     mapping(uint256 handId => Minted) public minted;
 
-    /// @notice Whether the `SIGNAL_SHAKE` of the Shake at `position` of a thanked Hand's route was
-    ///         minted.
-    mapping(uint256 handId => mapping(uint256 position => bool)) public shakeMinted;
+    /// @notice Whether the `SIGNAL_RAISE` of a Hand was minted.
+    mapping(uint256 handId => bool) public raiseMinted;
+
+    /// @notice Whether an account got its `SIGNAL_SHAKE` of a thanked Hand.
+    mapping(uint256 handId => mapping(address shaker => bool)) public shakeMinted;
 
     /// @notice The donees, by number. Numbers start at 1; a number nobody was listed under reads
     ///         as the zero address, not listed.
@@ -397,7 +404,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     // mintThank
     /// @notice The Signal this call would mint for the Hand was minted already: its
     ///         `SIGNAL_THANK` for `mintThank` and `mintThankByAuthor`, its `SIGNAL_GIVE` for
-    ///         `mintGive`, the Shake's `SIGNAL_SHAKE` for `mintShake`.
+    ///         `mintGive`, its `SIGNAL_RAISE` for `mintRaise`, the account's `SIGNAL_SHAKE` for
+    ///         `mintShake`.
     error AlreadyMinted();
     /// @notice The Give is not the one the raiser thanked. A Hand that is open, was refunded or
     ///         was never raised has none.
@@ -420,6 +428,10 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The author the Hand's data names signed the Give the raiser thanked. Nobody is
     ///         then ever recorded as having asked through the Hand.
     error AuthorIsGiver();
+
+    // mintRaise
+    /// @notice No Hand was raised under this number.
+    error NotRaised();
 
     // mintShake
     /// @notice The Shakes are not the route of the Give the raiser thanked, whole and in order, or
@@ -680,11 +692,25 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         _mintGive(handId, give.signer);
     }
 
-    /// @notice Mints the `SIGNAL_SHAKE` of the Shake at `position`, counted from 0 at the root key,
-    ///         once, for the payee it names. `give` must be the Give the raiser thanked and `shakes`
-    ///         its whole route, as Core's `Shaken` events show it. The payee consents: it calls
-    ///         itself, or anyone brings its `consent`, its signature of `Shaker(hand, account,
-    ///         position, nextKey)` under Signals' domain. At any time after the thank; a Shake that kept no
+    /// @notice Mints Hand `handId`'s `SIGNAL_RAISE`, once, for its raiser in Core, whatever becomes
+    ///         of the Hand. Anyone may call. Where the Hand's data names an author the Signal is
+    ///         still the raiser's: the author's is the thank.
+    function mintRaise(uint256 handId) external nonReentrant {
+        if (raiseMinted[handId]) revert AlreadyMinted();
+
+        (address raiser,,,,,,,,,) = core.hands(handId);
+        if (raiser == address(0)) revert NotRaised();
+
+        raiseMinted[handId] = true;
+        _mintOne(raiser, SIGNAL_RAISE);
+    }
+
+    /// @notice Mints a `SIGNAL_SHAKE` of a thanked Hand for the payee of the Shake at `position`,
+    ///         counted from 0 at the root key: one for each account on a Hand, however many of its
+    ///         Shakes name it. `give` must be the Give the raiser thanked and `shakes` its whole
+    ///         route, as Core's `Shaken` events show it. The payee consents: it calls itself, or
+    ///         anyone brings its `consent`, its signature of `Shaker(hand, account, position,
+    ///         nextKey)` under Signals' domain. At any time after the thank; a Shake that kept no
     ///         margin counts as one that did.
     function mintShake(
         uint256 handId,
@@ -693,23 +719,20 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         uint256 position,
         bytes calldata consent
     ) external nonReentrant {
-        if (shakeMinted[handId][position]) revert AlreadyMinted();
-
         (address raiser,,,, bytes32 handHash) = _checkThankedGive(handId, give);
         if (position >= shakes.length || _hashRoute(handHash, shakes) != give.routeHash) revert InvalidRoute();
 
         address shaker = shakes[position].payee;
         if (shaker == address(0) || shaker == raiser) revert NoShaker();
+        if (shakeMinted[handId][shaker]) revert AlreadyMinted();
         if (msg.sender != shaker) {
             bytes32 consentHash =
                 keccak256(abi.encode(SHAKER_TYPEHASH, handHash, shaker, position, shakes[position].nextKey));
             if (!_signed(shaker, _hashTypedDataV4(consentHash), consent)) revert NoConsent();
         }
 
-        shakeMinted[handId][position] = true;
-        ++balanceOf[shaker][SIGNAL_SHAKE];
-
-        emit TransferSingle(msg.sender, address(0), shaker, SIGNAL_SHAKE, 1);
+        shakeMinted[handId][shaker] = true;
+        _mintOne(shaker, SIGNAL_SHAKE);
     }
 
     /// @notice Donates 1 % of a thanked Hand's reward, rounded up to the smallest unit of
@@ -1108,13 +1131,18 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         return SignatureChecker.isValidERC1271SignatureNowCalldata(account, digest, sig);
     }
 
-    /// @dev Mints Hand `handId`'s `SIGNAL_GIVE` alone, for good, for `signer`, announced as
-    ///      ERC-1155 announces a mint, with the caller as the operator.
+    /// @dev Mints Hand `handId`'s `SIGNAL_GIVE` alone, for good, for `signer`.
     function _mintGive(uint256 handId, address signer) private {
         minted[handId].give = true;
-        ++balanceOf[signer][SIGNAL_GIVE];
+        _mintOne(signer, SIGNAL_GIVE);
+    }
 
-        emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
+    /// @dev Mints one Signal of `id` for `account`, announced as ERC-1155 announces a mint, with
+    ///      the caller as the operator.
+    function _mintOne(address account, uint256 id) private {
+        ++balanceOf[account][id];
+
+        emit TransferSingle(msg.sender, address(0), account, id, 1);
     }
 
     /// @dev Mints the Signals of Hand `handId`'s thank, for good: one `SIGNAL_THANK` for `asker`,
@@ -1124,13 +1152,9 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     function _mintThank(uint256 handId, address asker, address signer) private {
         bool giveMinted = minted[handId].give;
         minted[handId] = Minted(asker, true);
-        ++balanceOf[asker][SIGNAL_THANK];
-        emit TransferSingle(msg.sender, address(0), asker, SIGNAL_THANK, 1);
+        _mintOne(asker, SIGNAL_THANK);
 
-        if (!giveMinted) {
-            ++balanceOf[signer][SIGNAL_GIVE];
-            emit TransferSingle(msg.sender, address(0), signer, SIGNAL_GIVE, 1);
-        }
+        if (!giveMinted) _mintOne(signer, SIGNAL_GIVE);
     }
 
     /// @dev The checks of the Down on the giver of Hand `handId`, in this order: `give`

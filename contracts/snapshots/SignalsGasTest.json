@@ -1,11 +1,13 @@
 {
-  "donate_byGiver_first": "217678",
-  "donate_first": "291354",
-  "donate_next": "172766",
-  "mintGive_first": "95372",
-  "mintThankByAuthor_first": "125093",
-  "mintThankByAuthor_signed": "133259",
-  "mintThank_firstSignals": "123287",
-  "mintThank_newGiver": "106187",
-  "mintThank_nextSignals": "89087"
+  "donate_byGiver_first": "217659",
+  "donate_first": "291340",
+  "donate_next": "172752",
+  "mintGive_first": "95404",
+  "mintRaise_first": "84470",
+  "mintShake_first": "104761",
+  "mintThankByAuthor_first": "125115",
+  "mintThankByAuthor_signed": "133281",
+  "mintThank_firstSignals": "123397",
+  "mintThank_newGiver": "106297",
+  "mintThank_nextSignals": "89197"
 }
