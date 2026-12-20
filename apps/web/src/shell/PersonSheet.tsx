@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
@@ -21,7 +21,7 @@ import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonShown } from "./person";
-import { readSignals, SignalsRow } from "./signals";
+import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting } from "./signals";
 import { Section } from "../ui/Sectioned";
 
 /**
@@ -319,21 +319,64 @@ function Other({ address, name, nameFrom, role }: { address: Address; name?: str
 }
 
 /**
- * What Signals holds of a person (signals.tsx), read on every block while the sheet is open: in the
- * viewer's own sheet and in anyone's. A build that names no Signals draws nothing here.
+ * What Signals holds of a person (signals.tsx): in the viewer's own sheet and in anyone's. The
+ * counts are read on every block while the sheet is open. The two slower looks are made apart from
+ * them, so a node that refuses one takes nothing from the counts: the facts of someone else's
+ * hands once there is a 👎 to read them against, and in the viewer's own sheet what waits to be
+ * recorded, once when the sheet opens and again after something was recorded. A build that names
+ * no Signals draws nothing here.
  */
 function Signals({ address, facts, own = false }: { address: Address; facts: boolean; /** The viewer's own sheet, with their account in: what waits for them is read and can be recorded. */ own?: boolean }) {
   const lens = useLens();
   const signals = config.signals?.address;
   const core = CANONICAL_CORE;
-  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts, own));
+  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, address));
+  const place = useMemo(() => (signals && core ? { signals, core, forwarder: config.forwarder } : undefined), [signals, core]);
+
+  const judged = facts && isDowned(read.data);
+  const [known, setKnown] = useState<HandFacts>();
+  useEffect(() => {
+    if (!judged || !place) return;
+    let live = true;
+    readFacts(clientOf(config.chain.id), place, address).then(
+      (found) => live && setKnown(found),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [judged, place, address]);
+
+  // The Hands this device passed on with this account as the Shake's payee: where a 🤝 can come from.
+  const shaken = useShaken();
+  const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
+  const [waiting, setWaiting] = useState<Waiting>();
+  const [look, setLook] = useState(0);
+  useEffect(() => {
+    if (!own || !place || passes === undefined) return;
+    let live = true;
+    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt)).then(
+      (found) => live && setWaiting(found),
+      // Not read: the counts stand, and nothing is offered.
+      () => live && setWaiting(undefined),
+    );
+    return () => {
+      live = false;
+    };
+  }, [own, place, address, passes, look]);
+  const onTaken = useCallback((kind: "raise" | "shake", hands: bigint[]) => {
+    // What went is no longer offered at once; the next look says what the chain has.
+    setWaiting((now) => now && (kind === "raise" ? { ...now, raise: now.raise.filter((handId) => !hands.includes(handId)) } : { ...now, shake: now.shake.filter(({ handId }) => !hands.includes(handId)) }));
+    setLook((n) => n + 1);
+  }, []);
+
   if (!signals) return null;
   return (
     <section aria-labelledby="person-signals">
       <h3 id="person-signals" className="sr-only">
         {t("common.person.signals")}
       </h3>
-      <SignalsRow read={read.data} lens={lens} {...(own && core ? { mine: { signals, core, account: address } } : {})} />
+      <SignalsRow read={read.data} lens={lens} facts={judged ? known : undefined} {...(own ? { mine: { signals, account: address, waiting, onTaken } } : {})} />
     </section>
   );
 }

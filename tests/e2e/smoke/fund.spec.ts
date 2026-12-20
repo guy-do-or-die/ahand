@@ -1209,6 +1209,9 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
   const context = await browser.newContext(PHONE);
   const theirs = await context.newPage();
   await theirs.goto("/");
+  // The device's own record of the pass: no log is searched for the Hands an account passed on.
+  await devicePut(theirs, [{ store: "shaken", value: { id: `fund-shaken-${handId}`, hand: handKey(stand.chainId, stand.core, handId), chainId: stand.chainId, core: stand.core, handId: handId.toString(), position: 0, payee: SHAKER.address } }]);
+  await theirs.reload();
   await pickDevAccount(theirs, 2);
   await theirs.getByTestId("shell-person-open").click();
   const disc = theirs.getByTestId("shell-person-signals").locator('[data-signal="🤝"]');
@@ -1220,7 +1223,6 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
   await expect(waiting).toContainText(/\d+ 🤝 to record/);
   const count = Number(await waiting.getAttribute("data-value"));
   expect(count).toBeGreaterThan(0);
-  // The routes are read once the line stands; the word waits for them, then says the fee.
   await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 30_000 });
   if (shots) await theirs.screenshot({ path: `${shots}/24-shake-line.png` });
   const batch = Math.min(count, 8);
@@ -1233,6 +1235,15 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
     expect(await read<boolean>("shakeMinted", [handId, SHAKER.address])).toBe(true);
     await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
   }
-  // The raiser of that hand is offered no 🤝 for it: a hand of one's own gives none.
   await context.close();
+
+  // A browser with no record of the pass is offered nothing: the counts stand, and no disc carries a figure.
+  const bare = await browser.newContext(PHONE);
+  const other = await bare.newPage();
+  await other.goto("/");
+  await pickDevAccount(other, 2);
+  await other.getByTestId("shell-person-open").click();
+  await expect(other.getByTestId("shell-person-signals")).toHaveAttribute("data-value", /\d/, { timeout: 30_000 });
+  await expect(other.getByTestId("shell-person-signals").locator('[data-signal="🤝"] .ah-signal__more')).toHaveCount(0);
+  await bare.close();
 });
