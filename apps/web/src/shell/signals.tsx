@@ -166,25 +166,33 @@ export async function shakeCallOf(client: PublicClient, signals: Address, core: 
  * 🤝: the Hands this device passed on with the account as the Shake's payee (`passes`, the device's
  * own record: no log is searched for them, so a Hand passed on from another device is not found
  * here), one a Hand and none of the account's own. Signals is asked which it holds a 🤝 for and
- * Core which were thanked, each in one request, and only for what is left, a batch of them at
- * most, the route is read where the thank is (`shakeCallOf`), one Hand after another. A Hand whose
- * read fails is left out, and waits for the next look.
+ * Core which were thanked, each in one request, and only for what is left the route is read where
+ * the thank is (`shakeCallOf`), one Hand after another, until a batch is found. A Hand whose read
+ * fails is left out, and waits for the next look. A Hand thanked along a route that does not name
+ * the account never will: it goes into `elsewhere`, which the caller keeps, and is not read again,
+ * so such Hands neither stand in the way of the ones that can be taken nor cost a read each look.
  */
-export async function readWaiting(client: PublicClient, at: SignalsPlace, account: Address, passes: readonly bigint[]): Promise<Waiting> {
+export async function readWaiting(client: PublicClient, at: SignalsPlace, account: Address, passes: readonly bigint[], elsewhere: Set<bigint> = new Set(), callOf: typeof shakeCallOf = shakeCallOf): Promise<Waiting> {
   const raised = await handsOf(client, at, account);
   const recorded = await readEach<boolean>(client, at.forwarder, raised.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "raiseMinted", args: [handId] })));
   const raise = raised.filter((_, index) => !recorded[index]);
 
-  const passed = [...new Set(passes)].filter((handId) => !raised.includes(handId));
+  const passed = [...new Set(passes)].filter((handId) => !raised.includes(handId) && !elsewhere.has(handId));
   const [taken, thanks] = await Promise.all([
     readEach<boolean>(client, at.forwarder, passed.map((handId) => ({ address: at.signals, abi: SIGNALS_ABI, functionName: "shakeMinted", args: [handId, account] }))),
     readEach<readonly [Hex, Hex]>(client, at.forwarder, passed.map((handId) => ({ address: at.core, abi: CORE_ABI, functionName: "thanks", args: [handId] }))),
   ]);
-  const open = passed.filter((_, index) => !taken[index] && thanks[index]![0] !== zeroHash).slice(0, SHAKE_BATCH);
+  const open = passed.filter((_, index) => !taken[index] && thanks[index]![0] !== zeroHash);
   const shake: Waiting["shake"] = [];
   for (const handId of open) {
-    const call = await shakeCallOf(client, at.signals, at.core, handId, account).catch(() => undefined);
-    if (call) shake.push({ handId, call });
+    if (shake.length === SHAKE_BATCH) break;
+    try {
+      const call = await callOf(client, at.signals, at.core, handId, account);
+      if (call) shake.push({ handId, call });
+      else elsewhere.add(handId);
+    } catch {
+      // Not read: the next look asks again.
+    }
   }
   return { raise, shake };
 }
@@ -249,7 +257,7 @@ function Count({ held }: { held: bigint | undefined }) {
 
 /** How many ✋ one press records: a batch the network takes at once. The rest wait for the next press. */
 export const RAISE_BATCH = 20;
-/** The same for 🤝, whose call carries the Hand's whole route; also how many routes one look reads. */
+/** The same for 🤝, whose call carries the Hand's whole route; also how many of them one look makes ready. */
 export const SHAKE_BATCH = 8;
 
 /** What one press sends: a call for each Signal, the Hand it is of, and how it is known to have landed. */
@@ -282,7 +290,8 @@ function Take({ account, hand, waiting, plan, onTaken, testIds }: { account: Add
     const sent = plan.hands;
     const result = await kept.send(plan.calls, { steps: plan.probes.map((probe) => ({ action: "mint" as const, probe })) });
     setEnd(result.ok ? { done: sent.length } : { failed: result.said });
-    if (result.ok) onTaken(sent);
+    // A refusal may mean that somebody else recorded one of them meanwhile: the next look leaves it out.
+    onTaken(result.ok ? sent : []);
   }
 
   const taken =
@@ -312,7 +321,7 @@ function Take({ account, hand, waiting, plan, onTaken, testIds }: { account: Add
   );
 }
 
-/** What the viewer's own sheet gives the row: their account, what waits for them (none until it is read, or when the read failed), and who hears what was recorded. */
+/** What the viewer's own sheet gives the row: their account, what waits for them (none until it is read, or when the read failed), and who hears what was recorded, or, with no Hands, that a press did not go and the look is worth making again. */
 export interface Mine {
   signals: Address;
   account: Address;

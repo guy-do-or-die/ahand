@@ -152,7 +152,7 @@ function Me({ address }: { address: Address | undefined }) {
           <LogIn testId={TID.shell.personLogIn} onPress={askToEnter} className="self-start" />
         )}
         {address ? <Money address={address} /> : null}
-        {address ? <Signals address={address} facts={false} own /> : null}
+        {address ? <Signals key={address} address={address} facts={false} own /> : null}
         {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
         {lens && named ? <NameFrom from={named.source} /> : null}
       </div>
@@ -307,7 +307,7 @@ function Other({ address, name, nameFrom, role }: { address: Address; name?: str
     <>
       <div className="ah-person__who">
         <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />
-        <Signals address={address} facts />
+        <Signals key={address} address={address} facts />
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
@@ -316,6 +316,17 @@ function Other({ address, name, nameFrom, role }: { address: Address; name?: str
       </div>
     </>
   );
+}
+
+/**
+ * For each account in on this page, the Hands it passed on that were thanked along another route:
+ * finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
+ */
+const ELSEWHERE = new Map<Address, Set<bigint>>();
+function elsewhereOf(account: Address): Set<bigint> {
+  const known = ELSEWHERE.get(account) ?? new Set<bigint>();
+  ELSEWHERE.set(account, known);
+  return known;
 }
 
 /**
@@ -352,11 +363,13 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
   const [waiting, setWaiting] = useState<Waiting>();
   const [look, setLook] = useState(0);
+  // Kept while the sheet stands: what went from here, which a node a block behind would offer again.
+  const went = useRef({ raise: new Set<bigint>(), shake: new Set<bigint>() });
   useEffect(() => {
     if (!own || !place || passes === undefined) return;
     let live = true;
-    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt)).then(
-      (found) => live && setWaiting(found),
+    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), elsewhereOf(address)).then(
+      (found) => live && setWaiting({ raise: found.raise.filter((handId) => !went.current.raise.has(handId)), shake: found.shake.filter(({ handId }) => !went.current.shake.has(handId)) }),
       // Not read: the counts stand, and nothing is offered.
       () => live && setWaiting(undefined),
     );
@@ -365,7 +378,8 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
     };
   }, [own, place, address, passes, look]);
   const onTaken = useCallback((kind: "raise" | "shake", hands: bigint[]) => {
-    // What went is no longer offered at once; the next look says what the chain has.
+    // What went is no longer offered, at once and in the next look, which says what else the chain has.
+    for (const handId of hands) went.current[kind].add(handId);
     setWaiting((now) => now && (kind === "raise" ? { ...now, raise: now.raise.filter((handId) => !hands.includes(handId)) } : { ...now, shake: now.shake.filter(({ handId }) => !hands.includes(handId)) }));
     setLook((n) => n + 1);
   }, []);

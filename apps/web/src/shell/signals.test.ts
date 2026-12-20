@@ -101,6 +101,34 @@ describe("readWaiting", () => {
   });
 });
 
+describe("the 🤝 one look finds", () => {
+  test("Hands thanked along another route do not stand in the way of those that can be taken, and are read once; a read that failed is asked again", async () => {
+    const many = Array.from({ length: 24 }, (_, at) => BigInt(at + 1));
+    const { client } = node((name) => {
+      if (name === "handsCount") return 0n;
+      if (name === "shakeMinted") return false;
+      if (name === "thanks") return [`0x${"11".repeat(32)}`, ZERO];
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const asked: bigint[] = [];
+    let down = true;
+    const callOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint) => {
+      asked.push(handId);
+      if (handId === 11n && down) throw new Error("no answer");
+      return handId <= 10n ? undefined : { to: SIGNALS, data: "0x" };
+    }) as never;
+    const elsewhere = new Set<bigint>();
+    const first = await readWaiting(client, PLACE, ACCOUNT, many, elsewhere, callOf);
+    expect(first.shake.map(({ handId }) => handId)).toEqual(many.slice(11, 19));
+    expect([...elsewhere]).toEqual(many.slice(0, 10));
+    down = false;
+    asked.length = 0;
+    const second = await readWaiting(client, PLACE, ACCOUNT, many, elsewhere, callOf);
+    expect(second.shake.map(({ handId }) => handId)).toEqual(many.slice(10, 18));
+    expect(asked).toEqual(many.slice(10, 18));
+  });
+});
+
 describe("rowsOf", () => {
   const ALL = ["✋", "🤝", "🙌", "🙏", "👍", "👎"];
 
