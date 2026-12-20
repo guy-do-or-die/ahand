@@ -214,6 +214,7 @@ export default function RaiseScreen() {
       maxExpiryPeriod: facts?.cap ?? 0,
       site: config.site,
       options: LINK_OPTIONS,
+      ...(config.bitsocial ? { posts: true } : {}),
     }),
     [facts?.cap],
   );

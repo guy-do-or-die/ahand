@@ -1,4 +1,4 @@
-import { approveCall, chainNow, DescriptionTooLarge, describeHand, inboxSecretOf, replyAddressOf, replySecretOf, keyOfSeed, newSeed, normalizeText, raiseCall, readHand, rootKeyOf, rootSeedOf, type Call, type CoreRefusal, type Described, type LinkOptions } from "@ahand/sdk";
+import { approveCall, chainNow, DescriptionTooLarge, describeHand, inboxSecretOf, postSecretOf, replyAddressOf, replySecretOf, keyOfSeed, newSeed, normalizeText, raiseCall, readHand, rootKeyOf, rootSeedOf, type Call, type CoreRefusal, type Described, type LinkOptions } from "@ahand/sdk";
 import { messageIdOf, PUBLIC_PART_MAX_CHARS } from "@ahand/sdk/app";
 import { erc20Abi, getAddress, isAddressEqual, type Address, type Hex, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
@@ -54,6 +54,8 @@ export interface RaiseContext {
   maxExpiryPeriod: number;
   site: string;
   options: LinkOptions;
+  /** A Bitsocial community takes public Hands (config `bitsocial`): a public raise also makes its post key. */
+  posts?: boolean;
 }
 
 export type Step = "keys" | "allow" | "raise";
@@ -120,6 +122,12 @@ export interface Up {
   written?: Written;
   /** The seed waits in the locked copy until the raiser ticks "I saved the link". */
   locked: boolean;
+  /**
+   * The key that signs this public Hand's post in the configured Bitsocial community (`postSecretOf`,
+   * or fresh for an account whose confirmations differ). Only in memory, only in the tab that raised
+   * it: never in the record, so a reload offers no post again.
+   */
+  postSecret?: Hex;
 }
 
 /** A failure may hand back the record still on its way, for the screen to settle (`resumeRaise`). */
@@ -305,6 +313,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   const replySecret = keys.master ? await replySecretOf(keys.master, book, n) : generatePrivateKey();
   const reply = replyAddressOf(replySecret);
   const rootKey = privateKeyToAddress(keyOfSeed(seed));
+  // The key of the Hand's post in the community, made the same way; kept in memory only.
+  const postSecret = ctx.posts && draft.mode === "public" ? (keys.master ? await postSecretOf(keys.master, book, n) : generatePrivateKey()) : undefined;
 
   // 5. New on this device.
   try {
@@ -508,7 +518,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     }
   }
 
-  const up = await landed(record, result.receipt, ctx, { seed, described });
+  const up = await landed(record, result.receipt, ctx, { seed, described, ...(postSecret ? { postSecret } : {}) });
   // Inside a Farcaster client the raiser may be told of an answer: the client is asked once to add the app.
   if (up.ok) void watchKey("raiser", secret, { ask: true });
   return up;
@@ -519,7 +529,7 @@ async function landed(
   sent: RaiseRecord,
   receipt: { logs: Parameters<typeof raisedIn>[0]["logs"]; transactionHash?: Hex },
   ctx: RaiseContext,
-  made: { seed: Hex; described: Described } | undefined,
+  made: { seed: Hex; described: Described; postSecret?: Hex } | undefined,
 ): Promise<Outcome> {
   // After a reload the seed may be locked away, but the record keeps the root key it was sent with.
   const rootKey = made ? privateKeyToAddress(keyOfSeed(made.seed)) : (sent.rootKey as Address | undefined);
@@ -541,7 +551,7 @@ async function landed(
   await put("hands", record).catch(() => undefined);
   const locked = record.inboxSecret !== undefined;
   const written = made ? await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed: made.seed, described: made.described, options: ctx.options }) : undefined;
-  return { ok: true, up: { record, raised, ...(written ? { written } : {}), locked } };
+  return { ok: true, up: { record, raised, ...(written ? { written } : {}), locked, ...(written && made?.postSecret ? { postSecret: made.postSecret } : {}) } };
 }
 
 /* ─────────────────────────────────────────── after a reload ── */

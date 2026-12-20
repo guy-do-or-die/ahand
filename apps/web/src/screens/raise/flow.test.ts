@@ -298,6 +298,31 @@ describe("a batch that never reached the wallet's hands", () => {
   });
 });
 
+describe("the post key of a public Hand, for a Bitsocial community", () => {
+  test("a build with a community gets it for a public Hand, in memory only; never for an unlisted Hand, never without a community", async () => {
+    const posting = { ...ctx, posts: true };
+    const raiseAs = async (key: Hex, mode: Draft["mode"], context: RaiseContext, repeats: boolean) => {
+      const double = batchingWallet(key);
+      double.report("landed");
+      const outcome = await raise({ ...draft(`A ${mode} hand`, 0n), mode }, context, portsOf(double, { repeats }));
+      if (!outcome.ok) throw new Error(`not raised: ${outcome.problem.id}`);
+      return outcome.up;
+    };
+    const up = await raiseAs(ANVIL_KEYS[4]!, "public", posting, true);
+    expect(up.postSecret).toMatch(/^0x[0-9a-f]{64}$/);
+    // Fresh for an account whose confirmations differ, and still one per Hand.
+    const locked = await raiseAs(ANVIL_KEYS[5]!, "public", posting, false);
+    expect(locked.postSecret).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(locked.postSecret).not.toBe(up.postSecret);
+    // Nothing the device keeps holds it.
+    const kept = JSON.stringify(await all("hands"));
+    expect(kept).not.toContain(up.postSecret!.slice(2));
+    expect(kept).not.toContain(locked.postSecret!.slice(2));
+    expect((await raiseAs(ANVIL_KEYS[4]!, "unlisted", posting, true)).postSecret).toBeUndefined();
+    expect((await raiseAs(ANVIL_KEYS[4]!, "public", ctx, true)).postSecret).toBeUndefined();
+  });
+});
+
 describe("words that do not fit", () => {
   test("are refused before the account is asked anything, and no hand number is spent", async () => {
     const double = batchingWallet(ANVIL_KEYS[1]!);
