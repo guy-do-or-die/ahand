@@ -22,8 +22,9 @@ import { raiseMintedProbe, useKeptSend } from "../wallet";
  * a button of its own action.
  *
  * They stand in two rows (`SignalsRow`), every Signal in its place for everybody and in both views,
- * so a count is always found where it was. A Signal is one piece wherever it stands: its hand and
- * its count together inside one round (ui/SignalRing.tsx), a zero in a quiet tone. The two kinds
+ * so a count is always found where it was. A Signal is one piece wherever it stands: its count in
+ * the middle of a round and its hand standing out of the round's edge (ui/SignalRing.tsx), a zero
+ * in a quiet tone. The two kinds
  * are two rows and two shapes, so they are told apart before anything is read.
  *
  * First 👍 and 👎, what is counted for and against the person, the larger of the two rows: each
@@ -238,8 +239,7 @@ export function SignalsRow({ read, lens, mine }: { read: SignalsRead | undefined
         {rows.map(({ row, count: held, sum }) =>
           !comesAtSum(row) ? null : (
             <div key={row.key} className="ah-sum" role="group" aria-label={`${t(row.key)}: ${said(held)}`} data-signal={row.hand}>
-              <SignalRing part={sum === undefined ? 0 : partOf(sum)}>
-                <span className="ah-signal__hand">{row.hand}</span>
+              <SignalRing part={sum === undefined ? 0 : partOf(sum)} out={row.hand}>
                 <Count held={held} />
               </SignalRing>
               <p className="ah-label m-0">
@@ -264,8 +264,7 @@ export function SignalsRow({ read, lens, mine }: { read: SignalsRead | undefined
               data-signal={row.hand}
               onClick={() => setPressed((now) => (now === row.id ? undefined : row.id))}
             >
-              <SignalRing>
-                <span className="ah-signal__hand">{row.hand}</span>
+              <SignalRing out={row.hand}>
                 <Count held={held} />
               </SignalRing>
               {/* What waits to be recorded: a small figure on the disc's edge, in the viewer's own sheet only. */}

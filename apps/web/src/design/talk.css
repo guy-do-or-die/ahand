@@ -440,10 +440,21 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: 19px;
   line-height: 1;
 }
+/* The hand stands out of its round, over the upper left edge, as a gesture's hand stands out of
+   its button: the count keeps the middle. */
+.ah-ring__out {
+  position: absolute;
+  top: -20%;
+  left: -12%;
+  font-size: 24px;
+  line-height: 1;
+}
+/* Room over the first row for the hands that rise out of it. */
 .ah-signals {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
+  padding-top: 6px;
 }
 /* 👍 and 👎, the larger row: two rings side by side, each with its words beside it; one under the
    other where the screen is too narrow for two. */
@@ -471,11 +482,11 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-sum .ah-ring__arc {
   r: 18.9px;
 }
-.ah-sum .ah-signal__hand {
-  font-size: 22px;
+.ah-sum .ah-ring__out {
+  font-size: 28px;
 }
 .ah-sum .ah-signal__count {
-  font-size: var(--fs-body-xl);
+  font-size: var(--fs-card-title);
 }
 .ah-sum p {
   min-width: 0;
@@ -489,7 +500,7 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signals__row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 16px;
 }
 .ah-signal {
   display: flex;
@@ -544,13 +555,9 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signal[aria-pressed="true"] .ah-ring__disc {
   fill: var(--ink-a16);
 }
-.ah-signal__hand {
-  font-size: 18px;
-  line-height: 1;
-}
 .ah-signal__count {
   font-family: var(--font-display);
-  font-size: var(--fs-body-sm);
+  font-size: var(--fs-body-xl);
   font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -559,7 +566,7 @@ dialog.ah-sheet .ah-sheet__panel {
 }
 /* Four figures and more stand in the same round in smaller ones. */
 .ah-signal__count[data-long] {
-  font-size: var(--fs-mono-md);
+  font-size: var(--fs-body-xs);
 }
 .ah-signal__count[data-none] {
   font-weight: var(--fw-semibold);
