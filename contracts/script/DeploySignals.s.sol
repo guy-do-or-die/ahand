@@ -25,8 +25,7 @@ import {AHandSignalsMeta} from "../src/AHandSignalsMeta.sol";
 ///         sender. The measure is Circle's USDC of the chain (`circleUsdc`), or the address in
 ///         `SIGNALS_MEASURE` on a chain it does not know. The two Uniswap contracts are the
 ///         chain's (`uniswap`), or `SIGNALS_SWAP_ROUTER` and `SIGNALS_POOL_MANAGER` on a chain it
-///         does not know. Signals is not finished: this deployment
-///         is for a test network.
+///         does not know.
 ///
 ///         With --broadcast (or --resume) it writes the deployment JSON (described in
 ///         deployments/README.md) to `DEPLOY_OUT`, default `deployments/<chainId>-signals.json`;

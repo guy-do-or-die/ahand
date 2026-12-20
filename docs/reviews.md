@@ -63,6 +63,16 @@ medium ones were read one by one. The new one, a medium, says that `mintRaise` l
 before and after a call out: that is how Signals counts what reached the fund, every entry of
 Signals takes its lock, and the count is the less of what the swap paid and what the balance grew by.
 
+On 2026-12-20 two AI agents (Claude Fable 5.2) read the Signals in the table above, with `mintRaise`
+and `mintShake`, on [`bc32e479`](https://github.com/guy-do-or-die/ahand/commit/bc32e4792): one the
+Signals it mints, the signatures and the owner's rights, the other donations, swaps, Downs and the
+deploy script. The project ran them, so this is not an outside review. They found nothing critical,
+high, medium or low, and the contract did not change. Of what they noted, two are worth knowing. A
+Down on a giver may be paid to the Hand's own raiser, if Signals' owner listed that raiser as a
+donee. A signed consent to a 🤝 names the Shake's place, so it stops serving if a Shake is put
+before it; the one who passed the Hand on can still take the 🤝 by their own call. Core, Tip, the SDK
+and the app were not part of it, and neither Halmos, Echidna nor Slither was run again for it.
+
 ## Not done
 
 - A professional audit.
