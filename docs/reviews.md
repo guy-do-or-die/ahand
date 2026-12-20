@@ -20,7 +20,13 @@ them in this tree. A test named `…_pinned` or `test_accepted_…` fixes a beha
 |---|---|---|
 | `contracts/src/AHandCore.sol` | `d8de67d971036e04b95a7772d9fdf17bcb29f65567e6bf26e28cdac8b793bc9e` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05 |
 | `contracts/src/AHandTip.sol` | `6e887f49ada2db071a4cc35ac628673b39c78843881a2138b45ccd6664b22475` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05 |
-| `contracts/src/AHandSignals.sol` | `69ba1389e2fe609b6c3f87d9010b1e0a7982e71d3c3fe64c5af7a4bea34254fb` | 2026-12-20: Signals for raising a Hand and for passing it on |
+| `contracts/src/AHandSignals.sol` | `d27bc89b643bfb714aff1c7f8b78b9d4f9125bcfdd7f30a854698a42a3be8f97` | 2026-12-20: declarations in the order of a Hand's life, shorter comments |
+
+The last change of 2026-12-20 to Signals moved its declarations and shortened its comments, and
+nothing else: with the comments stripped, its 153 declarations are the same ones as in
+[`b464bede`](https://github.com/guy-do-or-die/ahand/commit/b464bedee), where the file's hash was
+`69ba1389…`, and its ABI is the same. The checks of that day below read the file before this change,
+unless they say otherwise.
 
 So every review from 2026-12-05 on read the Core and the Tip this tree builds. No
 outside review has read the Signals this tree has: the scan of 2026-12-17 read the code before both
@@ -63,7 +69,7 @@ medium ones were read one by one. The new one, a medium, says that `mintRaise` l
 before and after a call out: that is how Signals counts what reached the fund, every entry of
 Signals takes its lock, and the count is the less of what the swap paid and what the balance grew by.
 
-On 2026-12-20 two AI agents (Claude Fable 5.2) read the Signals in the table above, with `mintRaise`
+On 2026-12-20 two AI agents (Claude Fable 5.2) read Signals, with `mintRaise`
 and `mintShake`, on [`bc32e479`](https://github.com/guy-do-or-die/ahand/commit/bc32e4792): one the
 Signals it mints, the signatures and the owner's rights, the other donations, swaps, Downs and the
 deploy script. The project ran them, so this is not an outside review. They found nothing critical,
