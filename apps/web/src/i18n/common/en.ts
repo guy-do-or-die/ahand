@@ -97,6 +97,8 @@ const en = {
   "common.person.open": "You: account, money, your hands, settings",
   "common.person.sheet.me": "Account and this device",
   "common.person.sheet.other": "A person",
+  "common.person.sheet.asOthers": "How others see you",
+  "common.person.asOthers": "how others see you",
   "common.person.me": "You",
   "common.person.other": "Someone",
   "common.person.loggedOut": "Not logged in on this device.",

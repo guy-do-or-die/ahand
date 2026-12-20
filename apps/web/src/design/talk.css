@@ -457,8 +457,10 @@ dialog.ah-sheet .ah-sheet__panel {
   gap: 12px;
   padding-top: 20px;
 }
-/* 👍 and 👎, the larger row: two rings side by side, each with its words beside it; one under the
-   other where the screen is too narrow for two. */
+/* 👍 and 👎, the larger row, set from edge to edge: 👍 with its ring on the block's left edge and
+   its words after it, 👎 the same turned round, its ring on the right edge and its words before
+   it, so the two face each other and both edges of the block are held; one under the other where
+   the screen is too narrow for two. */
 .ah-signals__sums {
   display: flex;
   flex-wrap: wrap;
@@ -496,22 +498,29 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-sum p > span {
   display: block;
 }
-/* The gestures: four equal places across the block, the row's gap the sums' own, so the third
-   disc stands under the second ring. Each disc is 56px from its place's left edge and shrinks with
-   it on a narrow screen. */
+.ah-sum + .ah-sum {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+/* Turned round, its hand stands out over the upper right edge. */
+.ah-sum + .ah-sum .ah-ring__out {
+  right: -12%;
+  left: auto;
+}
+/* The gestures, from edge to edge as well: the first disc under 👍's ring, the last under 👎's,
+   the two between at equal steps. Each disc is 56px and shrinks on a screen too narrow for four. */
 .ah-signals__row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 14px;
   margin-top: 24px;
 }
 .ah-signal {
   position: relative;
   display: flex;
-  justify-self: start;
-  width: 56px;
-  max-width: 100%;
+  flex: 0 1 56px;
+  min-width: 0;
   border: 0;
   border-radius: 50%;
   padding: 0;
@@ -588,6 +597,36 @@ dialog.ah-sheet .ah-sheet__panel {
   font-weight: var(--fw-heavy);
   line-height: 1.1;
   letter-spacing: -0.025em;
+}
+/* The viewer's own name is pressed: the name as it is set, and after its last word the mark a row
+   that opens something ends with, quiet until it is under the pointer. */
+.ah-person__as {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ah-person__as svg {
+  display: inline;
+  margin-left: 10px;
+  vertical-align: 0.02em;
+  color: var(--ink-a40);
+  transition: color var(--dur-tone-out) var(--ease-tone);
+}
+@media (hover: hover) {
+  .ah-person__as:hover svg {
+    color: var(--ink);
+    transition-duration: var(--dur-tone);
+  }
+}
+.ah-person__as:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 /* The groups are parted by room, not by rules: three lines down one sheet read as a form. Each is
    the app's one section (ui/Sectioned.tsx), its heading an h3 under the sheet's own. */
@@ -740,28 +779,9 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-person__glyph {
   margin-right: -14px;
 }
-/* Two or three words to choose between: one tone, the chosen one in ink. */
-.ah-person__choice {
-  display: inline-flex;
-  border-radius: var(--r-control);
-  padding: 3px;
-  background: var(--sunken);
-}
-.ah-person__choice button {
-  min-height: 38px;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 12px;
-  background: none;
-  font-family: var(--font-display);
-  font-size: var(--fs-body-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-quiet);
-  cursor: pointer;
-}
-.ah-person__choice button[aria-pressed="true"] {
-  background: var(--paper);
-  color: var(--ink);
+/* The language is the footer's own bubble: its word and mark end where the rows' arrows end. */
+.ah-person__lang {
+  margin-right: -10px;
 }
 
 /* The Hand screen's pinned actions stand on the page's colour under the same haze as a

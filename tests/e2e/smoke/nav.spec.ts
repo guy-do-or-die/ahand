@@ -185,15 +185,60 @@ test("logging in from the header brings the person sheet connected: the header c
   await sheet.getByTestId("shell-person-lens").click();
   await expect(page.locator("html")).not.toHaveAttribute("data-lens", "on");
 
-  // The sheet's theme switch and the footer's show the same theme, whichever was pressed.
+  // The sheet's theme switch and the footer's show the same theme, whichever was pressed: the glyph
+  // turns over sideways, its dark half on the other side.
   const footerDisc = page.getByTestId("shell-theme").locator("svg");
-  await expect(footerDisc).not.toHaveAttribute("style", /rotate/);
+  const sheetDisc = sheet.getByRole("button", { name: /Switch between light and dark$/ }).locator("svg");
+  const turned = (disc: typeof footerDisc) => disc.evaluate((svg) => getComputedStyle(svg).transform);
+  await expect(footerDisc).not.toHaveAttribute("data-dark");
   await sheet.getByRole("button", { name: /Switch between light and dark$/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(footerDisc).toHaveAttribute("style", /rotate\(180deg\)/);
+  await expect(footerDisc).toHaveAttribute("data-dark", "");
+  await expect(sheetDisc).toHaveAttribute("data-dark", "");
+  // Turned about its upright axis: mirrored, not spun.
+  await expect.poll(() => turned(sheetDisc)).toBe("matrix3d(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1)");
   await sheet.getByRole("button", { name: /Switch between light and dark$/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(footerDisc).not.toHaveAttribute("style", /rotate/);
+  await expect(footerDisc).not.toHaveAttribute("data-dark");
+  await expect.poll(() => turned(sheetDisc)).toBe("none");
+
+  // The language in the sheet is the footer's own bubble: one word that opens the list upward,
+  // and Escape closes the list and leaves the sheet.
+  const bubble = sheet.getByTestId("shell-person-lang");
+  await expect(bubble).toHaveAttribute("data-value", "en");
+  await bubble.click();
+  const list = sheet.getByRole("menu", { name: "Language" });
+  await expect(list.getByRole("menuitemradio")).toHaveText(["English", "Русский"]);
+  expect((await list.boundingBox())!.y).toBeLessThan((await bubble.boundingBox())!.y);
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await bubble.click();
+  await sheet.getByTestId("shell-person-lang-ru").click();
+  await expect(bubble).toHaveAttribute("data-value", "ru");
+  await expect(page.getByTestId("shell-lang")).toHaveAttribute("data-value", "ru");
+  await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Поднять руку");
+  await bubble.click();
+  await sheet.getByTestId("shell-person-lang-en").click();
+  await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
+
+  // The viewer's name opens the same account as anyone else is shown it: no money, no settings,
+  // no way out, the sentence that only the address is known; one quiet word leads back.
+  const name = sheet.getByTestId("shell-person-as-others");
+  const called = (await name.innerText()).split(",")[0]!.trim();
+  await expect(name).toHaveAccessibleName(`${called} , how others see you`);
+  await name.click();
+  await expect(sheet).toHaveAttribute("data-who", "other");
+  await expect(page.getByRole("dialog", { name: "How others see you" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(called);
+  await expect(sheet.getByTestId("shell-person-address")).toHaveAttribute("data-value", account(1).address);
+  await expect(sheet.getByTestId("shell-person-balance")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-log-out")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-lang")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address");
+  await sheet.getByTestId("shell-person-back").click();
+  await expect(sheet).toHaveAttribute("data-who", "me");
+  await expect(sheet.getByTestId("shell-person-balance")).toBeVisible();
 
   // A row that leads to a screen closes the sheet and goes there.
   await sheet.getByTestId("shell-person-raise").click();

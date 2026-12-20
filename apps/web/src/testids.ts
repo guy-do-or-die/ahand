@@ -26,7 +26,7 @@ export const TID = {
     oldNumber: "shell-old-number", // a number alone that named another Hand while the site stood on the other network
     header: "shell-header",
     logo: "shell-logo",
-    lang: "shell-lang", // the header's language bubble; data-value: the language in use; it opens the list
+    lang: "shell-lang", // the footer's language bubble; data-value: the language in use; it opens the list
     langEn: "shell-lang-en", // an item of the opened list
     langRu: "shell-lang-ru",
     lens: "shell-lens",
@@ -79,6 +79,9 @@ export const TID = {
     personHands: "shell-person-hands",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
+    personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
+    personBack: "shell-person-back", // from that view back to the viewer's own sheet
     personAdd: "shell-person-add", // "Add money" under the balance; aria-pressed while its ways are open
     personOut: "shell-person-out", // "Take out" under the balance; aria-pressed while its form is open
     personAddWays: "shell-person-add-ways",

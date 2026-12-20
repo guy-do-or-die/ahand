@@ -82,6 +82,8 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.open": "Вы: аккаунт, деньги, ваши руки, настройки",
   "common.person.sheet.me": "Аккаунт и это устройство",
   "common.person.sheet.other": "Человек",
+  "common.person.sheet.asOthers": "Так вас видят другие",
+  "common.person.asOthers": "как вас видят другие",
   "common.person.me": "Вы",
   "common.person.other": "Кто-то",
   "common.person.loggedOut": "На этом устройстве вход не выполнен.",

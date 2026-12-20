@@ -1024,6 +1024,20 @@
 .ah-linkrow--field .ah-linkrow__value {
   user-select: all;
 }
+/* The theme switch's glyph (ui/ThemeToggle.tsx): a half-filled disc that turns over sideways with
+   the theme, as a coin does, so its dark half changes sides. Edge-on at the middle of the turn it
+   is a line, which is the whole of the move. With less motion asked for it changes sides at once. */
+.ah-theme-glyph {
+  transition: transform 420ms var(--ease-gesture);
+}
+.ah-theme-glyph[data-dark] {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-theme-glyph {
+    transition: none;
+  }
+}
 /* The copy row as one quiet line (`compact`): the value, and a glyph that says it copies. */
 .ah-copy {
   display: inline-flex;

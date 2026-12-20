@@ -10,8 +10,12 @@ import { useWords } from "./words";
  * A half-filled disc, the usual contrast glyph, and not a sun or a moon: emoji are kept for
  * the brand's gestures.
  *
- * It shows the theme on <html>, not one of its own: the person sheet has the same choice in
- * words, and each follows whichever was pressed.
+ * The glyph turns over sideways with the theme, as a coin does: its dark half goes to the other
+ * side (`.ah-theme-glyph` in design/components.css). Where the device asks for less motion it
+ * changes sides at once.
+ *
+ * It shows the theme on <html>, not one of its own: the person sheet draws the same switch, and
+ * each follows whichever was pressed.
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const words = useWords();
@@ -41,7 +45,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         color: "var(--ink)",
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: theme === "dark" ? "rotate(180deg)" : "none" }}>
+      <svg className="ah-theme-glyph" data-dark={theme === "dark" ? "" : undefined} width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M10 2.5 A7.5 7.5 0 0 1 10 17.5 Z" fill="currentColor" />
       </svg>
