@@ -21,6 +21,11 @@ export interface PayeePickerProps {
   purpose: "give" | "shake";
   /** Nobody may be named: a pass that keeps nothing. Core refuses a share, or an answer, with nobody to pay. */
   allowNone?: boolean;
+  /**
+   * Where nobody may be named: start on "Me" for an account that is in, until the person chooses
+   * for themselves. Once false, a choice nobody made goes back to "No one".
+   */
+  meFirst?: boolean;
   /** pass: a share is kept, so the line under the account says where it lands. */
   share?: boolean;
   /** The connected account, if there is one. "Me" then names it, and the choice is complete. With none, pressing "Me" logs in. */
@@ -48,7 +53,8 @@ export interface PayeePickerProps {
  *
  * The choices are a row of chips, the kit's own way of choosing one of a few (ui/ChipRow.tsx):
  *
- * - No one (`allowNone`): chosen at first where it is allowed.
+ * - No one (`allowNone`): chosen at first where it is allowed, unless the screen asks to start on
+ *   "Me" (`meFirst`) and an account is in.
  * - Me: the person's own account. With one connected it names it and the choice is complete. With
  *   none the chip is the way to log in: pressing it opens that, and it is chosen once there is an
  *   account, so the screen never shows "Me" chosen with nobody behind it.
@@ -58,14 +64,16 @@ export interface PayeePickerProps {
  * More kinds of payee (a cause, an address used before) are more chips: each ends in a `Landing`.
  * No key is ever made here for the money: someone with no account gets one by logging in.
  */
-export function PayeePicker({ purpose, allowNone = false, share = false, account, onConnect, ctx, labelledBy, initialAddress = "", onChange }: PayeePickerProps) {
+export function PayeePicker({ purpose, allowNone = false, meFirst = false, share = false, account, onConnect, ctx, labelledBy, initialAddress = "", onChange }: PayeePickerProps) {
   const words = useWords().payee;
-  // A picker restarted with an address to offer opens on it; else nobody where that is allowed (a
-  // pass that keeps nothing names nobody unless asked, logged in or not); else the person's own
-  // account when there is one; else nothing is chosen yet.
-  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : allowNone ? "none" : account ? "account" : undefined);
+  // A picker restarted with an address to offer opens on it; else nobody where that is allowed and
+  // the screen does not start on "Me"; else the person's own account when there is one; else nothing
+  // is chosen yet.
+  const [choice, setChoice] = useState<Choice>(!account && initialAddress ? "address" : allowNone && !(meFirst && account) ? "none" : account ? "account" : undefined);
   // "Me" was pressed with no account: it is chosen as soon as the log-in brings one.
   const wantsMe = useRef(false);
+  // The person chose for themselves: what the screen would start on no longer moves the choice.
+  const chose = useRef(false);
   const [reading, setReading] = useState<AddressReading>(() => readAddress(initialAddress, ctx));
   const [keep, setKeep] = useState(false);
 
@@ -96,11 +104,18 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
   // "Me" names nobody any more, so nothing is chosen (or nobody, where that is allowed).
   useEffect(() => {
     if (account) {
-      setChoice((now) => (wantsMe.current || now === undefined ? "account" : now));
+      setChoice((now) => (wantsMe.current || now === undefined || (now === "none" && meFirst && !chose.current) ? "account" : now));
       wantsMe.current = false;
     } else setChoice((now) => (now === "account" ? (allowNone ? "none" : undefined) : now));
-    // `allowNone` is read as it stands when the account changes.
+    // `allowNone` and `meFirst` are read as they stand when the account changes.
   }, [account]);
+
+  // What the screen starts on changes (the pass is made anonymous, or not): a choice nobody made follows it.
+  useEffect(() => {
+    if (!allowNone || !account || chose.current) return;
+    setChoice((now) => (now === "none" || now === "account" ? (meFirst ? "account" : "none") : now));
+    // `allowNone` and `account` have effects of their own above.
+  }, [meFirst]);
 
   // Report the choice when what it says changes, not on every render.
   const report = useRef(onChange);
@@ -113,6 +128,7 @@ export function PayeePicker({ purpose, allowNone = false, share = false, account
   }, [signature]);
 
   const choose = (next: Choice) => {
+    chose.current = true;
     // "Me" with no account is not a choice yet: pressing it logs in (`onPress` below).
     if (next === choice || (next === "account" && !account)) return;
     setChoice(next);

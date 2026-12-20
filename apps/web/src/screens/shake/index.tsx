@@ -31,7 +31,10 @@ import { handKey, put, type Mode } from "../../store/db";
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the raiser's
  * minimum for the giver leaves; "Who gets the thanks?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
- * nobody, and that is how it starts; a share needs someone. An account that is in
+ * nobody. With no account in, that is how it starts; with one it starts on "Me", since only a pass
+ * that names somebody can ever bring a 🤝 (AHandSignals `mintShake`) and no address can be put into
+ * a signed Shake later. It starts on nobody all the same on a hidden Hand, for a pass made
+ * anonymously, and for the Hand's own raiser, who gets no 🤝 on it. A share needs someone. An account that is in
  * is also asked whether the pass goes under its name (names.ts): the account then signs this very
  * Shake, and everyone further down reads the name. On a hidden Hand it starts anonymous. With nobody
  * in, nothing is asked and "someone" passed it on. Who can see the words is the raiser's
@@ -168,6 +171,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const named = typeof picked === "object" ? picked.payee : undefined;
   const claim = opened.end.claimBps;
   const max = marginMax(claim, opened.hand.minClaimBps);
+  const meFirst = !hidden && !anonymous && wallet.address?.toLowerCase() !== view.raiser.toLowerCase();
   const ctx = { core: opened.head.core, raiser: view.raiser, token: view.token, ...PAYEE_CONTRACTS };
   const closed = state === "thanked" || state === "refunded";
 
@@ -388,6 +392,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
             <PayeePicker
               purpose="shake"
               allowNone={keep === 0}
+              meFirst={meFirst}
               share={keep > 0}
               labelledBy="shake-payee-title"
               {...(wallet.address ? { account: wallet.address } : {})}

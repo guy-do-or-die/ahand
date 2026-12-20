@@ -98,7 +98,10 @@ test("an account with a name passes a Hand on under it or anonymously, and the n
     await expect(choice).toHaveText(["mila.eth", "Anonymously"]);
     await expect(choice.first()).toHaveAttribute("aria-checked", "true");
     if (anonymous) await choice.last().click();
+    // At 0% the address goes with the name: an anonymous pass writes none into the link.
+    await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-value", anonymous ? "" : MILA);
     await page.getByTestId("shake-swipe").click();
+    await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-payee", anonymous ? "" : MILA);
     const link = await linkIn(page.getByTestId("shake-copy").getByTestId("short-row"));
     const next = await reader(browser, link, "ru-RU");
     await expect(you(next.page)).toHaveText(anonymous ? "Дошло до вас" : "Дошло до вас через mila.eth");

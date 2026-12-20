@@ -131,6 +131,6 @@ When you reply in the chat, the app signs that you replied to this helper while 
 
 Both cost gas alone, so their numbers are cheap to raise. A ✋ goes to the raiser of any Hand, also one nobody answered, so anyone can fill a row of ✋ for the gas of raising Hands with no reward. A 🤝 is one for an account on a Hand, however many of its Shakes name it, but a route can pass through several addresses of one person, and each of them can take one.
 
-A 🤝 goes only to an address a Shake of the thanked route names. A pass that names nobody can never bring one (`NoShaker`): the Shake is signed, and no address can be added to it later. In this app a pass that keeps nothing names nobody unless the one who passes the Hand on asks for it, so by default such a pass brings no 🤝. Nor does the raiser get one on its own Hand.
+A 🤝 goes only to an address a Shake of the thanked route names. A pass that names nobody can never bring one (`NoShaker`): the Shake is signed, and no address can be added to it later. In this app a pass that keeps nothing names the account that is in unless the one who passes the Hand on chooses "No one"; with no account in, on a hidden Hand and for a pass made anonymously it names nobody unless asked, and such a pass brings no 🤝. Nor does the raiser get one on its own Hand.
 
 A 🤝 ties an address to the Hand in public, for good. Core's `Shaken` event already did that at the thank, for every address the route names and whether a margin was kept or not, so whoever does not want to be seen on a route names nobody, or an address not known as theirs.

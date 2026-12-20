@@ -157,7 +157,7 @@ for (const form of ["bare", "open"] as const) test(`a short link (${form}) no re
   await expect(error).not.toContainText(/устарел/i);
 });
 
-test("a shaker who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
+test("on a hidden Hand a shaker who is logged in passes on at 0% naming nobody, as one who is not: 'No one' is the choice until asked otherwise", async ({ page }) => {
   const hidden = fixture("hidden");
   await page.goto(hidden.address);
   await expect(page.getByTestId("hand-card")).toContainText(hidden.title);
@@ -172,6 +172,31 @@ test("a shaker who is logged in passes on at 0% naming nobody, as one who is not
   await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   // The new link names no one: the account's address does not travel to strangers unless asked.
   await expect(readBack).toHaveAttribute("data-payee", "");
+});
+
+test("a shaker who is logged in passes an unlisted Hand on at 0% under 'Me', with a line that the address stays public; 'No one' is one press away", async ({ page }) => {
+  const unlisted = fixture("unlisted");
+  const payeeSection = page.locator("#shake-payee");
+  const me = payeeSection.getByRole("radio", { name: "Me", exact: true });
+  const nobody = payeeSection.getByRole("radio", { name: "No one" });
+  await page.goto(unlisted.address);
+  await expect(page.getByTestId("hand-card")).toContainText(unlisted.title);
+  await page.getByTestId("hand-shake").click();
+  // With no account in nobody is named, and nothing waits for one.
+  await expect(nobody).toBeChecked({ timeout: 15_000 });
+  // The account arrives: the choice nobody made goes to it.
+  await pickDevAccount(page, 3);
+  await expect(me).toBeChecked({ timeout: 15_000 });
+  await expect(payeeSection).toContainText("After the thanks, your address is public for good.");
+  await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-value", account(3).address);
+  await nobody.click();
+  await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-none", "true");
+  await me.click();
+  await expect(me).toBeChecked();
+  await page.getByTestId("shake-swipe").click();
+  const readBack = page.getByTestId("shake-read-back");
+  await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
+  await expect(readBack).toHaveAttribute("data-payee", account(3).address);
 });
 
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {
