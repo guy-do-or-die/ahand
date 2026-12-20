@@ -89,8 +89,8 @@ interface ISwapRouter02 {
 ///         The ERC-1155 interface is for wallets and explorers; a Signal never moves: transfers
 ///         and the approval always revert (`DefaultLocked` at deployment). A mint calls no
 ///         receiver hook, though ERC-1155 asks it of a mint to a contract: no account can refuse a
-///         Signal that Core's record alone shows; a `SIGNAL_SHAKE` waits for its account's consent. `uri` and `name` come from a metadata contract the
-///         owner names; nothing else reads it.
+///         Signal that Core's record alone shows; a `SIGNAL_SHAKE` waits for its account's consent.
+///         `uri` and `name` come from a metadata contract the owner names; nothing else reads it.
 ///         The owner can only name the metadata contract, keep the list of donees, name the
 ///         measure (the token donations are measured in), hand Signals over in two steps or give
 ///         it up for good (Ownable2Step). Once given up, all three stay as last left, for good.
@@ -134,7 +134,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
         V4Pool midPool;
     }
 
-    /// @notice Which Signals of a thanked Hand were minted, in one slot.
+    /// @notice Whether the `SIGNAL_THANK` and the `SIGNAL_GIVE` of a thanked Hand were minted, in
+    ///         one slot.
     struct Minted {
         /// @notice The account its `SIGNAL_THANK` went to; zero until it is minted.
         address asker;
@@ -283,7 +284,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice How many Signals of each id each account holds.
     mapping(address account => mapping(uint256 id => uint256)) public balanceOf;
 
-    /// @notice Which Signals of each thanked Hand were minted: the account its `SIGNAL_THANK` went
+    /// @notice Whether the two Signals of each Hand's thank were minted: the account its `SIGNAL_THANK` went
     ///         to, zero until it is minted, and whether its `SIGNAL_GIVE` was.
     mapping(uint256 handId => Minted) public minted;
 
@@ -471,7 +472,7 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     /// @notice The token moved another amount than asked, on one side or the other.
     error InexactTransfer();
     /// @notice A donation or a Down is running: code that a token or a pool's hook runs while
-    ///         it is moved can neither donate, nor mint a thank's Signals, nor put a Down.
+    ///         it is moved can neither donate, nor mint, nor put a Down.
     error Reentered();
 
     // donateV3
@@ -711,7 +712,8 @@ contract AHandSignals is IERC1155MetadataURI, Ownable2Step, IUnlockCallback, EIP
     ///         route, as Core's `Shaken` events show it. The payee consents: it calls itself, or
     ///         anyone brings its `consent`, its signature of `Shaker(hand, account, position,
     ///         nextKey)` under Signals' domain. At any time after the thank; a Shake that kept no
-    ///         margin counts as one that did.
+    ///         margin counts as one that did. The giver, or an author the Hand's data names, may be
+    ///         such a payee too; the raiser may not.
     function mintShake(
         uint256 handId,
         Give calldata give,

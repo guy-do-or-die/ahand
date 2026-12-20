@@ -1073,12 +1073,15 @@ contract SignalsTest is Test {
     /// the token in the middle of a donation are refused, and the donation mints each Signal
     /// once itself.
     function test_mints_refusedWhileADonationRuns() public {
-        for (uint256 index; index < 2; ++index) {
+        for (uint256 index; index < 4; ++index) {
             (uint256 id, Give memory give, HookToken token) = _hookedHand(bytes32(0));
-            bytes memory mint = index == 0
-                ? abi.encodeCall(AHandSignals.mintThank, (id, give, none, none))
-                : abi.encodeCall(AHandSignals.mintGive, (id, give));
-            token.setReentry(address(signals), mint, true, false, false);
+            bytes[4] memory mints = [
+                abi.encodeCall(AHandSignals.mintThank, (id, give, none, none)),
+                abi.encodeCall(AHandSignals.mintGive, (id, give)),
+                abi.encodeCall(AHandSignals.mintRaise, (id)),
+                abi.encodeCall(AHandSignals.mintShake, (id, give, new Shake[](2), 0, ""))
+            ];
+            token.setReentry(address(signals), mints[index], true, false, false);
 
             vm.recordLogs();
             _donate(id, give);
