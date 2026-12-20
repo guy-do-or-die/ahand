@@ -84,7 +84,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-4UeJg+IVxPoCMigi62Yp6rg/1JDZ79PcGxv8tyuu6ao='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org https://base-sepolia-rpc.publicnode.com https://base-sepolia.gateway.tenderly.co wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus https://public.pimlico.io https://api.web3.bio https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-rMV0x1m+hip4Rfqg4uNsaKJajyYBwGFOLToIZq1ZVHg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://sepolia.base.org https://base-sepolia-rpc.publicnode.com https://base-sepolia.gateway.tenderly.co wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus https://public.pimlico.io https://api.web3.bio https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     },
