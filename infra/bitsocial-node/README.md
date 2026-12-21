@@ -8,7 +8,7 @@ A public Hand can stand in an open list for readers of another network (`lists` 
 - lets a post in only if its link opens a live public Hand in Core and its title and details are the Hand's own (`check.ts`), whichever way the post came;
 - closes the post when Core says the Hand was thanked, refunded or ran out of time (`watch.ts`);
 - gives the open Hands it holds at `GET /hands` and what is said under one at `GET /comments?hand=<chain>/<core>/<number>`, for the site's page of open Hands and its comments;
-- takes a comment under an open Hand at `POST /comment`, signed by its author, and from any other Bitsocial client the usual way (`talk.ts`). A comment is plain text of at most 1,000 characters, right under the post. A rewritten one is refused, so what people answered to stays what it was. Its author may delete it.
+- takes a comment under an open Hand at `POST /comment`, signed by its author, and from any other Bitsocial client the usual way (`talk.ts`). A comment is plain text of at most 1,000 characters. Another client may put it under another comment, and the site shows all of them in the order of time. A rewritten one is refused, so what people answered to stays what it was. Its author may delete it.
 
 An answer for the reward is not a comment: it goes privately through the Hand's link.
 

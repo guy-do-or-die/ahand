@@ -155,7 +155,9 @@ export function ChatBox({
           }}
         />
       </div>
-      <button type="submit" className="ah-chatbox__send" aria-label={words.send} data-testid={sendTestId} disabled={busy || value.trim() === ""}>
+      {/* The press leaves the caret in the field: with it gone a pinned bar would come back and move the
+          button from under the finger, and a phone would put its keyboard away between two messages. */}
+      <button type="submit" className="ah-chatbox__send" onMouseDown={(event) => event.preventDefault()} aria-label={words.send} data-testid={sendTestId} disabled={busy || value.trim() === ""}>
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
           <path d="M10 16V4.5M4.5 10 10 4.5 15.5 10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

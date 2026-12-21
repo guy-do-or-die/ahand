@@ -10,6 +10,7 @@ import { listingOf, refKey, type Comment, type Listing, type Thread } from "../.
 import { deviceClock, get, handKey, put } from "../../store/db";
 import { TID } from "../../testids";
 import { Chat, ChatBox, ErrorBand, Proof, shortAddress, useWords } from "../../ui";
+import { Section } from "../../ui/Sectioned";
 
 /**
  * What everyone says of a public Hand (src/lists.ts): on the Hand's own page and on its raiser's.
@@ -134,12 +135,12 @@ function Talk({ listing, thread, hand, raiser, silent, again }: { listing: Listi
     ...(comments[index - 1]?.author === one.author ? {} : { who: nameOf(one) }),
   }));
   return (
-    <section className="flex flex-col gap-4 border-t border-solid border-[color:var(--ink-a10)] pt-5" aria-labelledby="hand-comments" data-testid={TID.hand.comments} data-open={thread.open}>
-      <h2 id="hand-comments" className="m-0 text-[length:var(--fs-card-title)] font-extrabold tracking-[-0.02em]">
-        {t("hand.comments.title")}
-      </h2>
-      <Chat lines={going ? [...lines, { id: "going", mine: true, text: going.text, at: going.at, state: "waiting" as const }] : lines} label={t("hand.comments.title")} their="" peer="other" />
-      {comments.length === 0 && !going ? <p className="ah-label ah-label--dim m-0">{t("hand.comments.none")}</p> : null}
+    <Section rule label={t("hand.comments.title")} testId={TID.hand.comments} state={thread.open ? "open" : "closed"}>
+      {comments.length === 0 && !going ? (
+        <p className="ah-label ah-label--dim m-0">{t("hand.comments.none")}</p>
+      ) : (
+        <Chat lines={going ? [...lines, { id: "going", mine: true, text: going.text, at: going.at, state: "waiting" as const }] : lines} label={t("hand.comments.title")} their="" peer="other" />
+      )}
       {thread.open && !silent ? (
         <div className="flex flex-col gap-2">
           <p className="ah-label m-0">{t(raiser ? "hand.comments.public" : "hand.comments.howto")}</p>
@@ -153,6 +154,6 @@ function Talk({ listing, thread, hand, raiser, silent, again }: { listing: Listi
           {[...new Set(comments.map((one) => one.author))].map((author) => ` · ${shortAddress(author as Address)}`)}
         </p>
       </Proof>
-    </section>
+    </Section>
   );
 }

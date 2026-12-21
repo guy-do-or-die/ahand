@@ -344,7 +344,7 @@ export const TID = {
 
   /** Hand view `/#…`, `/<chain>/<hand>`. */
   hand: {
-    comments: "hand-comments", // what everyone says of a public Hand; data-open: whether it takes more
+    comments: "hand-comments", // what everyone says of a public Hand; data-state: open | closed, whether it takes more
     commentInput: "hand-comment-input",
     commentSend: "hand-comment-send",
     checking: "hand-checking",
