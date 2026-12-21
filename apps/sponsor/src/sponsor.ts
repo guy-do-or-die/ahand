@@ -57,10 +57,13 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
     if (!paying) return false;
     if (!opened || now() - opened.at >= OPEN_KEPT_MS) {
       const { chain, store } = paying;
-      // Everybody who asks meanwhile waits for this one reading. Not known is closed: the app then pays as it does anywhere else.
-      const open = Promise.all([spentOn(store, dayOf(now())), chain.held()]).then(
+      // Everybody who asks meanwhile waits for this one reading. Not known is closed, and is not kept: the next one asks again.
+      const open: Promise<boolean> = Promise.all([spentOn(store, dayOf(now())), chain.held()]).then(
         ([spent, held]) => spent + ONE_GWEI <= dayGwei && held >= BigInt(ONE_GWEI) * 1_000_000_000n,
-        () => false,
+        () => {
+          if (opened?.open === open) opened = undefined;
+          return false;
+        },
       );
       opened = { at: now(), open };
     }

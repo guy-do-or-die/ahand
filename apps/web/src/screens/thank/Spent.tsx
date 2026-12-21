@@ -1,5 +1,6 @@
+import { usdcGasOf } from "@ahand/abi";
 import { useEffect, useState } from "react";
-import { formatEther, formatGwei, type Hex, type TransactionReceipt } from "viem";
+import { formatEther, formatGwei, type Address, type Hex, type TransactionReceipt } from "viem";
 
 import { clientOf } from "../../chain";
 import { config } from "../../config";
@@ -20,12 +21,14 @@ type Reading = { status: "reading" } | { status: "read"; rows: Row[] } | { statu
  * already in hand (the one the send waited for) is used as it is; any other is asked of the
  * chain by its hash. Each block is read once more for its time: the chain's, never the device's.
  */
-function useSpent(sent: readonly Hex[], inHand: TransactionReceipt | undefined, chainId: number): Reading {
+function useSpent(sent: readonly Hex[], inHand: TransactionReceipt | undefined, chainId: number, raiser: Address): Reading {
   const [reading, setReading] = useState<Reading>({ status: "reading" });
   const hashes = sent.join(",");
   useEffect(() => {
     let live = true;
     const client = clientOf(chainId);
+    const entryPoint = usdcGasOf(chainId)?.entryPoint;
+    const own = entryPoint ? { raiser, entryPoint } : undefined;
     setReading({ status: "reading" });
     Promise.all(
       (hashes ? (hashes.split(",") as Hex[]) : []).map(async (hash): Promise<Row> => {
@@ -34,7 +37,7 @@ function useSpent(sent: readonly Hex[], inHand: TransactionReceipt | undefined, 
           (block) => Number(block.timestamp),
           () => undefined, // the cost stands without its time
         );
-        return { ...spentOf(receipt), ...(timestamp !== undefined ? { timestamp } : {}) };
+        return { ...spentOf(receipt, own), ...(timestamp !== undefined ? { timestamp } : {}) };
       }),
     ).then(
       (rows) => live && setReading({ status: "read", rows }),
@@ -43,7 +46,7 @@ function useSpent(sent: readonly Hex[], inHand: TransactionReceipt | undefined, 
     return () => {
       live = false;
     };
-  }, [hashes, inHand, chainId]);
+  }, [hashes, inHand, chainId, raiser]);
   return reading;
 }
 
@@ -54,9 +57,9 @@ function useSpent(sent: readonly Hex[], inHand: TransactionReceipt | undefined, 
  * estimate shown before sending is gone by now; every number here is what the chain recorded.
  * A thanks that took two steps (the giver's account set up first) shows both and their sum.
  */
-export function ThankSpent({ sent, inHand, chainId }: { sent: readonly Hex[]; inHand?: TransactionReceipt; chainId: number }) {
+export function ThankSpent({ sent, inHand, chainId, raiser }: { sent: readonly Hex[]; inHand?: TransactionReceipt; chainId: number; raiser: Address }) {
   const lang = useLang();
-  const reading = useSpent(sent, inHand, chainId);
+  const reading = useSpent(sent, inHand, chainId, raiser);
   if (sent.length === 0) return null;
   if (reading.status !== "read") {
     return (

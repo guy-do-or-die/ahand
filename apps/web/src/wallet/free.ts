@@ -13,6 +13,8 @@ const WAIT_MS = 3_000;
 let asked: Promise<boolean> | undefined;
 let open = false;
 let forget: ReturnType<typeof setTimeout> | undefined;
+/** The person had their day's share: the server says "open" to everybody and no to them, so this tab asks no more. */
+let hadTheirs = false;
 const listeners = new Set<() => void>();
 
 function say(answer: boolean): void {
@@ -32,6 +34,7 @@ function keep(answer: Promise<boolean>): Promise<boolean> {
 }
 
 function sponsorOpen(): Promise<boolean> {
+  if (hadTheirs) return Promise.resolve(false);
   if (asked) return asked;
   const quiet = new AbortController();
   const late = setTimeout(() => quiet.abort(), WAIT_MS);
@@ -43,8 +46,9 @@ function sponsorOpen(): Promise<boolean> {
   );
 }
 
-/** The server turned this person down: no screen says "free" for a while, whatever the server says to everybody. */
-export function notFree(): void {
+/** The server turned this person down: no screen says "free" for a while, whatever the server says to everybody. `theirs`: they had their share of the day. */
+export function notFree(theirs = false): void {
+  hadTheirs ||= theirs;
   void keep(Promise.resolve(false));
   say(false);
 }

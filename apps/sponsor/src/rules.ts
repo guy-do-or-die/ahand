@@ -14,13 +14,13 @@ export const EXECUTE = parseAbi(["function execute(address target, uint256 value
 
 /**
  * The most the call may use, by what it is: the app asks some 220 000 for a raise, and for a thanks some
- * 200 000 and 65 000 more for each pass. What an operation may use is what it can make the server pay,
+ * 200 000 and 23 000 more for each pass. What an operation may use is what it can make the server pay,
  * whatever it does in the end, so the room above that is small.
  */
 export const RAISE_GAS = 300_000n;
 export const THANK_GAS = 400_000n;
-export const PASS_GAS = 70_000n;
-export const MAX_CALL_GAS = 1_500_000n;
+export const PASS_GAS = 30_000n;
+export const MAX_CALL_GAS = 1_000_000n;
 export const thankGas = (passes: number) => {
   const gas = THANK_GAS + PASS_GAS * BigInt(passes);
   return gas < MAX_CALL_GAS ? gas : MAX_CALL_GAS;

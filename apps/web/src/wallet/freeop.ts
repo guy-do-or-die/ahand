@@ -31,7 +31,7 @@ export interface FreeRoute {
 /** The gas the check of a plain key's signature may use; it takes some 30 000. The server takes no more than this. */
 export const FREE_VERIFICATION_GAS = 100_000n;
 /** The most the call may be given: the server's own bound (apps/sponsor/src/rules.ts). */
-export const FREE_CALL_GAS_CAP = 1_500_000n;
+export const FREE_CALL_GAS_CAP = 1_000_000n;
 
 export interface FreePorts extends WatchPorts, Pick<UserOpPorts, "signAuthorization" | "signOp" | "hashOf" | "send"> {
   read(): Promise<{ code: Hex | undefined; txNonce: number; opNonce: bigint; block: number }>;
@@ -46,6 +46,13 @@ export function freeRouteOf(config: Pick<AppConfig, "chain" | "sponsor">, gas: U
 /** What the call may use: half as much again as the chain said it takes as a transaction, and the account's own share. */
 export const freeCallGas = (callGas: bigint) => (callGas * 3n) / 2n + EXECUTE_OVERHEAD_GAS;
 
+/**
+ * A few gas more or less, another each time, so that no two operations have one hash. A person who gave up
+ * on a lost one and presses again then sends one the server has not seen; of the two, by their one
+ * EntryPoint nonce, only one can ever run.
+ */
+const odd = () => BigInt(crypto.getRandomValues(new Uint16Array(1))[0]! % 1_000);
+
 /** Everything before the server is asked. Sends nothing. */
 export async function prepareFreeOp(
   ports: FreePorts,
@@ -55,7 +62,7 @@ export async function prepareFreeOp(
   onSigning: (signing: Signing | undefined) => void,
 ): Promise<{ ok: true; prepared: PreparedSend } | { ok: false; failure: OpFailure }> {
   const back = (why: string): { ok: false; failure: OpFailure } => ({ ok: false, failure: { kind: "fallback", why } });
-  const callGasLimit = freeCallGas(callsGas);
+  const callGasLimit = freeCallGas(callsGas) + odd();
   if (calls.length !== 1 || callGasLimit > FREE_CALL_GAS_CAP) return back("more than aHand pays for");
   let before: Awaited<ReturnType<FreePorts["read"]>>;
   let callData: Hex;

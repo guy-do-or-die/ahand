@@ -71,7 +71,9 @@ export function txGas(op: SponsoredOp, data: Hex, first: boolean): bigint {
 type SimulatedCall = { status: Hex; gasUsed: Hex; logs: { address: Address; topics: [Hex, ...Hex[]]; data: Hex }[]; returnData?: Hex };
 
 /** What a node says of a transaction it looked at and will not take, whatever comes after. */
-const NEVER = /insufficient funds|intrinsic gas|gas limit|underpriced|less than block base fee|fee cap|max fee per gas|invalid sender|invalid chain|nonce too low/i;
+const NEVER = /insufficient funds|intrinsic gas|gas limit|underpriced|less than block base fee|fee cap|max fee per gas|invalid sender|invalid chain|txpool is full|nonce too low/i;
+/** Certain of the transaction it names, unless a gateway asked twice: the first node behind it took this very one, and the second says so. */
+const USED = /nonce too low/i;
 /** A limit that stands before the node: it was not even read. */
 const LIMITS = new Set([-32005, -32016]);
 
@@ -179,6 +181,7 @@ export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): 
         : await account.signTransaction({ ...plain, type: "eip1559" });
       const hash = keccak256(raw);
       let maybe = false;
+      let used = false;
       for (const client of [...clients]) {
         try {
           if ((await client.sendRawTransaction({ serializedTransaction: raw })) === hash) return "sent";
@@ -186,15 +189,18 @@ export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): 
         } catch (error) {
           if (alreadyThere(error)) return "sent";
           // After a node that may have taken it, "nonce too low" of the next one may be said of this very transaction.
-          if (!refusedByNode(error)) maybe = true;
+          if (!refusedByNode(error)) {
+            maybe = true;
+            behind(client);
+          } else if (USED.test(`${(error as { details?: unknown }).details}`)) used = true;
         }
       }
-      if (!maybe) return "refused";
+      if (!maybe && !used) return "refused";
       for (let i = 0; i < LOOKS; i++) {
         await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
         if (await ask((client) => client.getTransaction({ hash })).then(() => true, () => false)) return "sent";
       }
-      return "unknown";
+      return maybe ? "unknown" : "refused";
     },
   };
 }

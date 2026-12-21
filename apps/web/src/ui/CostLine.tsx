@@ -6,8 +6,9 @@ import { Disclose } from "./Disclose";
 import { count, day } from "./format";
 import { useWords } from "./words";
 
-/** What sending through aHand's server takes beside the call's own gas: measured on a fork (apps/web/tests/sponsor-fork.ts). */
+/** What sending through aHand's server takes beside the call's own gas, and what an address's first one adds: measured on a fork (apps/web/tests/sponsor-fork.ts). */
 const FREE_OVERHEAD_GAS = 42_000n;
+const FREE_FIRST_GAS = 40_000n;
 
 export interface CostLineProps {
   /** The SDK's `costOf(gas, prices, l1Fee)`. */
@@ -43,7 +44,7 @@ export function CostLine({ cost, prices, gas, usdc, free = false, className }: C
     return (
       <div className={clsx("ah-cost", className)} data-paid="ahand">
         <p className="ah-label" style={{ margin: 0 }}>
-          {lens ? words.freeLine(point(gas === undefined ? cost.base.usd : costOf(gas + FREE_OVERHEAD_GAS, prices).base.usd)) : words.free}
+          {lens ? words.freeLine(point(gas === undefined ? cost.base.usd : costOf(gas + FREE_OVERHEAD_GAS + (usdc?.first ? FREE_FIRST_GAS : 0n), prices).base.usd)) : words.free}
         </p>
       </div>
     );

@@ -274,6 +274,14 @@ describe("the server", () => {
     expect(read).toBe(1);
   });
 
+  test("a reading that failed is not kept: the next one who asks is told how it is", async () => {
+    let down = true;
+    const { open } = server({ held: async () => { if (down) throw new Error("no node"); return 10n ** 16n; } });
+    expect(await open()).toBe(false);
+    down = false;
+    expect(await open()).toBe(true);
+  });
+
   test("two at once take turns, each with a nonce of its own", async () => {
     const { send, sent } = server();
     await Promise.all([send(wire({ ...signed(1), sender: CORE }), "good1"), send(wire(signed(2)), "good2")]);
@@ -352,11 +360,24 @@ describe("the network's answers to a transaction", () => {
   const said = (code: number, message: string, status?: number) => new RpcRequestError({ body: {}, url, error: { code, message }, ...(status ? { status } : {}) } as never);
 
   test("a node's own no and a limit before it are certain; a gateway's error, with a code or without, is not", () => {
-    for (const no of [said(-32000, "insufficient funds for gas * price + value"), said(-32000, "nonce too low"), said(-32000, "transaction underpriced"), said(-32005, "rate limited"), said(-32016, "over the limit"), said(1, "anything", 429), new HttpRequestError({ url, status: 429 })]) {
+    for (const no of [said(-32000, "insufficient funds for gas * price + value"), said(-32000, "nonce too low"), said(-32000, "transaction underpriced"), said(-32003, "txpool is full"), said(-32005, "rate limited"), said(-32016, "over the limit"), said(1, "anything", 429), new HttpRequestError({ url, status: 429 })]) {
       expect({ no: no.message, certain: refusedByNode(no) }).toEqual({ no: no.message, certain: true });
     }
     for (const maybe of [said(-32015, "gateway timeout", 504), said(-32603, "internal error"), said(-32011, "no backend is currently healthy", 503), said(-32000, "nonce too low", 502), new HttpRequestError({ url, status: 502 }), new Error("timeout")]) {
       expect({ maybe: maybe.message, certain: refusedByNode(maybe) }).toEqual({ maybe: maybe.message, certain: false });
+    }
+  });
+
+  test("a gateway that asked twice says \"nonce too low\" of the very transaction it took: it is looked for first", async () => {
+    for (const there of [true, false]) {
+      const node = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
+        const { id, method } = (await request.json()) as { id: number; method: string };
+        if (method === "eth_sendRawTransaction") return Response.json({ jsonrpc: "2.0", id, error: { code: -32000, message: "nonce too low" } });
+        return Response.json({ jsonrpc: "2.0", id, result: there ? { hash: HASH, type: "0x2" } : null });
+      } });
+      const chain = viemChain({ chainId: 8453, rpcUrls: [node.url.href], core: CORE, entryPoint: ENTRY_POINT, implementation: CORE }, privateKeyToAccount(WORD));
+      expect(await chain.send({ data: "0x", gas: 21_000n, nonce: 1, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n })).toBe(there ? "sent" : "refused");
+      node.stop(true);
     }
   });
 

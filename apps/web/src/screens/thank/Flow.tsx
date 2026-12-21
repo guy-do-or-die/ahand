@@ -120,6 +120,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const busy = useRef(false);
   /** "Stop waiting" was pressed: the look for a lost thanks ends, and its intent goes. */
   const gaveUp = useRef(false);
+  /** The press is taken and nothing is asked of the wallet yet: whether aHand pays is being asked. */
+  const [starting, setStarting] = useState(false);
   // The Hand's whole root list, which Signals is shown before a donation on a Hand with data.
   const list = useMemo(() => (view ? rootListOf(view.dataHash, opened.ofHand) : undefined), [view?.dataHash, opened]);
   const probe = useMemo(() => thankedProbe(core, hand.handId), [core, hand.handId]);
@@ -266,10 +268,13 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const sayThanks = async () => {
     if (busy.current || !ready) return;
     busy.current = true;
+    gaveUp.current = false;
     tally("thank-begun");
     setOutcome(undefined);
+    setStarting(true);
     // Asked at the press too: the line may not have had its answer yet, or it is out of date.
     const paid = view?.reward === 0n && !needsSetup && (await freeNow());
+    setStarting(false);
     if (free && !paid) {
       notFree();
       setOutcome(failureOf({ ok: false, reason: "not-free", step: 0, sent: [], message: "closed" }, calls.length));
@@ -293,7 +298,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     busy.current = false;
   };
 
-  const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
+  const sending = starting || (send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed");
   // A Hand the site does not show is thanked as any other, and its card has no words.
   const description = notShown(opened.head) ? undefined : readDescription(opened);
   const noReward = view !== undefined && view.reward === 0n;
@@ -413,7 +418,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       ) : null}
 
       {/* A thanks whose answer was lost and which the network has not seen: leaving the wait sends nothing. */}
-      {unknown || send.state.unseen ? (
+      {unknown || (send.state.unseen && send.state.phase === "watching") ? (
         <div className="flex flex-col items-start gap-2">
           <QuietButton
             compact
@@ -592,6 +597,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             before={outcome.before === true}
             chainId={chainId}
             handId={hand.handId}
+            raiser={hand.raiser}
           />
         ) : null}
         {/* Under the receipt, shut until it is pressed: the thanks is done without it. */}

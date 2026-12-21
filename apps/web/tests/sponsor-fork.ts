@@ -203,7 +203,7 @@ try {
   const thanks = await thankOf(hand!.handId, first);
   const thanked = await sendFree(person, thanks, token);
   check("the thanks for it goes too", thanked.ok, thanked.ok ? `${thanked.receipt.gasUsed} gas, ${formatEther((await paidSoFar()) - before)} ETH from aHand` : text(thanked));
-  check("its receipt says who paid", thanked.ok && spentOf(thanked.receipt).byAHand === true);
+  check("its receipt says who paid", thanked.ok && spentOf(thanked.receipt, { raiser: person.address, entryPoint: gas.entryPoint }).byAHand === true && spentOf(thanked.receipt, { raiser: payer.address, entryPoint: gas.entryPoint }).byAHand === undefined);
   check("the Hand is closed", (await readHand(client, core, hand!.handId)).coreHand.closedAt !== 0);
 
   const second = await sendFree(person, raiseOf().call, token);

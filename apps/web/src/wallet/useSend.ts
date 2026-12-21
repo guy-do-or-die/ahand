@@ -172,7 +172,7 @@ export function useSend(): UseSend {
       // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
       const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
       const result = await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(free ? { free } : {}), ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }));
-      if (!result.ok && result.reason === "not-free") notFree();
+      if (!result.ok && result.reason === "not-free") notFree(/person's day/.test(result.message));
       return finish(result, options.steps?.at(-1)?.action);
     },
     [begin, finish, onProgress],

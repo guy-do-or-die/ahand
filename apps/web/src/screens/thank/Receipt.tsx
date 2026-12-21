@@ -1,5 +1,5 @@
 import { castLine, type Call, type Receipt } from "@ahand/sdk";
-import type { Hex, TransactionReceipt } from "viem";
+import type { Address, Hex, TransactionReceipt } from "viem";
 
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
@@ -30,6 +30,7 @@ export function ThankReceipt({
   before,
   chainId,
   handId,
+  raiser,
 }: {
   receipt: Receipt;
   landed: boolean[] | undefined;
@@ -45,6 +46,8 @@ export function ThankReceipt({
   /** The thanks transaction's receipt, when the send that waited for it is this screen's own. */
   inHand?: TransactionReceipt;
   before: boolean;
+  /** Whose thanks it is: the account whose operation it went as, when it went as one. */
+  raiser: Address;
   chainId: number;
   handId: bigint;
 }) {
@@ -117,7 +120,7 @@ export function ThankReceipt({
         </Proof>
       ) : null}
 
-      <ThankSpent sent={sent} {...(inHand ? { inHand } : {})} chainId={chainId} />
+      <ThankSpent sent={sent} {...(inHand ? { inHand } : {})} chainId={chainId} raiser={raiser} />
 
       <Disclose label={t("thank.lens.events")} summary={block !== undefined ? `#${count(block)}` : undefined}>
         <ol className="m-0 flex list-none flex-col gap-1 p-0">

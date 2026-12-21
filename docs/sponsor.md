@@ -15,13 +15,13 @@ It works for a wallet Privy keeps. A crypto wallet, and the account a Farcaster 
 
 The server can send what was signed, once, or not send it. It cannot change the call, act for the person or hold anything of theirs. If it is closed, out of money or gone, the line under the button says what the action costs, and the person pays as everyone did before.
 
-A person who was told it is free is never charged by the same press. When the server turns them down, the app says so and that nothing was sent, the line shows the cost, and the next press is theirs to make. A lost thanks can be given up ("Stop waiting"): Core takes one thanks for a Hand, so another press is safe.
+A person who was told it is free is never charged by the same press. When the server turns them down, the app says so and that nothing was sent, the line shows the cost, and the next press is theirs to make. Who had their share of the day is not asked again in that tab. A lost thanks can be given up ("Stop waiting"): Core takes one thanks for a Hand, so another press is safe.
 
 ## What it checks
 
 In this order, the cheapest first:
 
-- the operation holds only fields it reads: no paymaster, no other factory; its fees are zero, and its gas limits within the bounds of what it does: 300 000 for a raise, 400 000 for a thanks and 70 000 more for each pass, 1 500 000 at the most (`src/rules.ts`);
+- the operation holds only fields it reads: no paymaster, no other factory; its fees are zero, and its gas limits within the bounds of what it does: 300 000 for a raise, 400 000 for a thanks and 30 000 more for each pass, 1 000 000 at the most (`src/rules.ts`);
 - its call is one `execute` to Core with no ether, whose call is `raise` with a zero reward or `thank`, byte for byte, and after it at most a Builder Code;
 - the token is Privy's for this app, by the public keys Privy serves, and not past its time (`src/login.ts`);
 - the operation was not taken before, and the person and the address have room left in their day;
@@ -40,13 +40,13 @@ What the trial shows can differ in the block. A sender can change their account'
 - A day has a bound for everybody, counted at the most each transaction may cost, about three times what it does: `DAY_ETH`, 0.00135 ETH, about two dollars on 2026-12-21, some four hundred first Hands. A full day then really spends some 70 cents.
 - The server's account holds a few dollars. That is the one bound nothing can get past, whatever is wrong with the rest: keep little on it.
 
-Accounts by email are free to make, so the first bound only slows somebody down. A person who wants to can use up a day; others then pay their own gas until midnight in UTC. It takes some 60 accounts to use up a day.
+Accounts by email are free to make, so the first bound only slows somebody down. A person who wants to can use up a day; others then pay their own gas until midnight in UTC. It takes some 20 to 60 accounts to use up a day.
 
 On a fork of Base Sepolia (2026-12-21) a first raise took 207 000 gas, a later one 167 000 and a thanks with no passes 154 000. At Base's 0.006 gwei and 1 477 dollars an ether that is $0.0018, $0.0015 and $0.0014, and Ethereum's part of the cost is a small addition.
 
 ## Its answers
 
-`eth_sendUserOperation` as ERC-7769 has it. An error in JSON-RPC means the operation was certainly not sent, and the app may go another way. Only a node's own word on the transaction, or a limit before the node, counts as such; a gateway's error may come after it was passed on, so the server looks for the transaction by its hash first. When it still may have been sent, the answer is a bare 502: the app then looks for it by its hash and sends nothing again. The same operation asked again is not sent again. The two lookups of a bundler answer `null`; the app reads the chain.
+`eth_sendUserOperation` as ERC-7769 has it. An error in JSON-RPC means the operation was certainly not sent, and the app may go another way. Only a node's own word on the transaction, or a limit before the node, counts as such; a gateway's error may come after it was passed on, so the server looks for the transaction by its hash first. When it still may have been sent, the answer is a bare 502: the app then looks for it by its hash and sends nothing again. The same operation asked again is not sent again; each press of the app's makes another one with the same nonce, and only one of them can run. The two lookups of a bundler answer `null`; the app reads the chain.
 
 ## What it keeps
 

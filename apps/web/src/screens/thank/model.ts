@@ -275,14 +275,24 @@ export interface ReceiptFacts {
   gasUsed: bigint;
   effectiveGasPrice: bigint;
   l1Fee?: unknown;
-  logs?: readonly { topics: readonly Hex[] }[];
+  logs?: readonly { address: Address; topics: readonly Hex[]; data: Hex }[];
 }
 
-/** EntryPoint's record of an operation; its fourth topic is who paid: a paymaster, or nobody but the sender of the transaction. */
+/** EntryPoint's record of an operation: its sender and its paymaster are its second and third topics, what it was charged the third word of its data. */
 const OPERATION = toEventSelector("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)");
 
-function paidByAHand(logs: ReceiptFacts["logs"] = []): boolean {
-  return logs.some(({ topics }) => topics[0] === OPERATION && topics[3] !== undefined && BigInt(topics[3]) === 0n);
+/** Whether `raiser`'s operation went with nobody charged for it: only a server that pays for the whole transaction sends such a one. */
+function paidByAHand(logs: ReceiptFacts["logs"] = [], { raiser, entryPoint }: OwnOperation): boolean {
+  return logs.some(
+    ({ address, topics, data }) =>
+      isAddressEqual(address, entryPoint) && topics[0] === OPERATION && BigInt(topics[2] ?? 0) === BigInt(raiser) && BigInt(topics[3] ?? 1) === 0n && data.length >= 194 && BigInt(`0x${data.slice(130, 194)}`) === 0n,
+  );
+}
+
+/** Whose operation to look for in a receipt, and at which EntryPoint. */
+export interface OwnOperation {
+  raiser: Address;
+  entryPoint: Address;
 }
 
 /** A receipt's extra quantity as wei: a client that knows the chain gives a bigint, another the node's hex. */
@@ -292,10 +302,10 @@ function quantity(value: unknown): bigint | undefined {
   return BigInt(value);
 }
 
-export function spentOf(receipt: ReceiptFacts): Spent {
+export function spentOf(receipt: ReceiptFacts, own?: OwnOperation): Spent {
   const l1Fee = quantity(receipt.l1Fee);
   return {
-    ...(paidByAHand(receipt.logs) ? { byAHand: true as const } : {}),
+    ...(own && paidByAHand(receipt.logs, own) ? { byAHand: true as const } : {}),
     hash: receipt.transactionHash,
     from: getAddress(receipt.from),
     block: receipt.blockNumber,

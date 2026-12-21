@@ -39,8 +39,13 @@ describe("an operation aHand pays for", () => {
     expect(signed).toEqual(["delegation 3", "operation"]);
     expect(made).toMatchObject({ ok: true, prepared: { opHash: HASH, fromBlock: 100, prefund: 0n } });
     const op = made.ok ? made.prepared.op : ({} as PreparedOp);
-    expect(op).toMatchObject({ nonce: 2n, callData: "0xabcd", callGasLimit: freeCallGas(130_000n), preVerificationGas: 0n, maxFeePerGas: 0n, maxPriorityFeePerGas: 0n, factory: "0x7702", authorization: signedAuthorization, signature: "0x99" });
+    expect(op).toMatchObject({ nonce: 2n, callData: "0xabcd", preVerificationGas: 0n, maxFeePerGas: 0n, maxPriorityFeePerGas: 0n, factory: "0x7702", authorization: signedAuthorization, signature: "0x99" });
     expect("paymaster" in op).toBe(false);
+    const more = op.callGasLimit - freeCallGas(130_000n);
+    expect(more >= 0n && more < 1_000n).toBe(true);
+    // Pressed again after a lost one, it is another operation: the server has not seen its hash.
+    const limits = await Promise.all(Array.from({ length: 8 }, async () => ((again) => (again.ok ? again.prepared.op.callGasLimit : 0n))(await prepare(ports))));
+    expect(new Set(limits).size).toBeGreaterThan(1);
   });
 
   test("a later one is the operation alone", async () => {

@@ -197,6 +197,18 @@ describe("spentOf: what a transaction cost its sender, from its receipt", () => 
   });
 
   test("two steps add up: gas and fee of both", () => {
+    // Who paid is read from EntryPoint's own record of the raiser's operation, with nobody charged for it.
+    const ENTRY = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108" as const;
+    const word = (value: bigint | string) => BigInt(value).toString(16).padStart(64, "0");
+    const topic = (value: bigint | string) => `0x${word(value)}` as const;
+    const operation = (sender: string, paymaster: bigint, charged: bigint, address: string = ENTRY) => ({
+      ...receipt,
+      logs: [{ address: address as typeof ENTRY, topics: ["0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f" as const, topic(1n), topic(sender), topic(paymaster)], data: `0x${word(0n)}${word(1n)}${word(charged)}${word(9n)}` as const }],
+    });
+    const own = { raiser: RAISER, entryPoint: ENTRY };
+    expect(spentOf(operation(RAISER, 0n, 0n), own).byAHand).toBe(true);
+    // A smart account that paid in ETH, one paid in USDC, a stranger's in the same bundle, another contract's log, and a plain transaction.
+    for (const other of [operation(RAISER, 0n, 5n), operation(RAISER, 7n, 0n), operation(TX.slice(0, 42), 0n, 0n), operation(RAISER, 0n, 0n, RAISER), receipt]) expect(spentOf(other, own).byAHand).toBeUndefined();
     const setup = spentOf({ ...receipt, gasUsed: 100_000n, effectiveGasPrice: 2n });
     const thanks = spentOf({ ...receipt, gasUsed: 50_000n, effectiveGasPrice: 4n, l1Fee: 7n });
     expect(totalSpent([setup, thanks])).toEqual({ gasUsed: 150_000n, fee: 400_007n });
