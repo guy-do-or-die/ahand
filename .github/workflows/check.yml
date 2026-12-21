@@ -267,6 +267,10 @@ jobs:
       - name: Watcher tests
         run: bun run test:watch
 
+      # The node of the Bitsocial community: its doors, its limits, and which posts it closes when.
+      - name: Bitsocial node tests
+        run: bun run test:bitsocial-node
+
       - name: Core is still unchanged
         run: |
           echo "$CORE_SHA256  contracts/src/AHandCore.sol" | sha256sum --check --strict

@@ -47,6 +47,7 @@ export const PROJECTS = [
   "infra/relay",
   "infra/short-relay",
   "infra/watch",
+  "infra/bitsocial-node",
   "infra/gate",
 ] as const;
 
@@ -62,7 +63,7 @@ export const LANES: readonly (readonly string[])[] = [
   ["test:view", "test:notify", "test:count"],
   ["test:web", "build"],
   ["test:stand"],
-  ["test:tools", "test:watch"],
+  ["test:tools", "test:watch", "test:bitsocial-node"],
   ["check:catalogue", "check:atlas", "test:gate", "test:docs", "test:records"],
 ];
 
