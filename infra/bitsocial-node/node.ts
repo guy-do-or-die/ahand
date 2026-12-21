@@ -10,7 +10,7 @@ import { join } from "node:path";
 import PKC from "@pkcprotocol/pkc-js";
 
 import { bsoResolver, handsOf, type Checked } from "./check.ts";
-import { keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
+import { domainOf, keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
 import { watcher, type Kept, type Post } from "./watch.ts";
 
@@ -40,7 +40,7 @@ const save = () => {
 };
 
 /* ── the check, asked at most twice a second over time and once for the same post ── */
-const hands = handsOf({ site: app.site, rpcs: app.chain.rpcUrls, chainId: app.chain.id, core: app.cores.canonical, relays: app.relays });
+const hands = handsOf({ site: app.site, ...(test ? { also: domainOf(app.site) } : {}), rpcs: app.chain.rpcUrls, chainId: app.chain.id, core: app.cores.canonical, relays: app.relays });
 const budget = new Bucket(60, 500);
 const check = remembered((post: { link: string; title: string; content: string }): Promise<Checked> => (budget.take() ? hands.check(post) : Promise.resolve({ ok: false, reason: "busy" })), 20_000, (checked) => checked.ok || !["busy", "chain-unreachable"].includes(checked.reason));
 const taking = new Set<string>();

@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 
 import type { Checked, CoreEvent, HandNow } from "../check.ts";
-import { MAX_BODY, pagesOf, publicDoor, type Doors } from "../http.ts";
+import { MAX_BODY, domainOf, pagesOf, publicDoor, type Doors } from "../http.ts";
 import { Bucket, remembered } from "../limits.ts";
 import { watcher, type Kept, type Post } from "../watch.ts";
 
@@ -160,6 +160,7 @@ describe("the public door", () => {
     const live = pagesOf("https://ahand.in", false);
     expect([live("https://ahand.in"), live("https://exp.ahand.in"), live("https://other.in")]).toEqual([true, false, false]);
     expect(pagesOf("https://ahand.in", true)("https://other.in")).toBe(false);
+    expect([domainOf("https://test.ahand.in"), domainOf("https://ahand.in"), domainOf("http://127.0.0.1:28402")]).toEqual(["https://ahand.in", undefined, undefined]);
   });
 
   test("a post goes through, its words to the check, and only the site's pages may read the answer", async () => {

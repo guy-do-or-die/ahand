@@ -23,17 +23,23 @@ export const MAX_BODY = 32 * 1024;
 /** Posts handled at the same time. */
 const AT_ONCE = 8;
 
-/**
- * Whose pages may post: the site's own, and for a test site its neighbours under the same domain too,
- * so a branch's preview (`https://<branch>.ahand.in`) can be tried whole. The post's link names the
- * site itself either way; the check holds that.
- */
-export function pagesOf(site: string, test: boolean): (origin: string) => boolean {
+/** The domain a test site stands under, as an address (`https://test.ahand.in`: `https://ahand.in`), or undefined when it has none. */
+export function domainOf(site: string): string | undefined {
   const { protocol, host } = new URL(site);
   const domain = host.slice(host.indexOf(".") + 1);
+  return protocol === "https:" && host.includes(".") && domain.includes(".") ? `https://${domain}` : undefined;
+}
+
+/**
+ * Whose pages may post: the site's own, and for a test site its neighbours under the same domain too,
+ * so a branch's preview (`https://<branch>.ahand.in`) can be tried whole. Whatever page it comes from,
+ * the check asks the same of the post.
+ */
+export function pagesOf(site: string, test: boolean): (origin: string) => boolean {
+  const domain = test ? domainOf(site)?.slice(8) : undefined;
   return (origin) => {
     if (origin === site) return true;
-    if (!test || protocol !== "https:" || !domain.includes(".")) return false;
+    if (!domain) return false;
     const name = origin.startsWith("https://") && origin.endsWith(`.${domain}`) ? origin.slice(8, -domain.length - 1) : "";
     return /^[a-z0-9-]+$/.test(name);
   };

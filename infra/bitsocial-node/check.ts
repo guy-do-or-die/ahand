@@ -11,6 +11,8 @@ import { CORE_ABI, LinkError, addressFromRest, chainNow, openAddress, openKeyIn,
 export interface CheckConfig {
   /** The aHand site whose addresses are accepted, without a slash at the end. */
   site: string;
+  /** Another address whose links are accepted: aHand's own domain, while a branch's preview of it stands on this network. */
+  also?: string;
   /** RPC addresses of the chain, asked in order until one answers. */
   rpcs: readonly string[];
   chainId: number;
@@ -71,7 +73,7 @@ export function handsOf(config: CheckConfig): Hands {
   async function check(post: { link?: string; title?: string; content?: string }): Promise<Checked> {
     const { link } = post;
     if (!link) return { ok: false, reason: "no-link" };
-    if (!link.startsWith(`${config.site}/`)) return { ok: false, reason: "not-ahand", detail: `the link is not an address on ${config.site}` };
+    if (![config.site, config.also].some((site) => site && link.startsWith(`${site}/`))) return { ok: false, reason: "not-ahand", detail: `the link is not an address on ${config.site}` };
     const hash = link.indexOf("#");
     let reading: Promise<[Awaited<ReturnType<typeof readHand>>, { number: bigint; timestamp: number }]> | undefined;
     const getHand = async ({ chainId, core, handId }: { chainId?: number; core?: Address; handId?: bigint }): Promise<Hand> => {
