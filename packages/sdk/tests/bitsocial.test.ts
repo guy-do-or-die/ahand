@@ -1,5 +1,6 @@
 import { bytesToHex, hexToBytes } from "viem";
 import { ed25519 } from "@noble/curves/ed25519";
+import { schnorr } from "@noble/curves/secp256k1";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +8,12 @@ import {
   bitsocialAuthorOf,
   bitsocialWalletProofText,
   cborOf,
+  handPostContent,
+  isRaiserMark,
+  readHandComment,
+  signHandComment,
   signHandPost,
+  signRaiserMark,
 } from "../src/bitsocial.js";
 
 // A test seed (bytes 1..32) and a post: the bytes and signature below are what cborg and
@@ -127,5 +133,49 @@ describe("a Hand's Bitsocial post", () => {
     ).toBe(
       '{"domainSeparator":"bitsocial-author-wallet","authorPublicKey":"12D3KooWJ1Ts","walletAddress":"0xe5a171ea420bb289e8b62897125bd07492f44eb1","timestamp":7}',
     );
+  });
+
+  it("names the reward and the day in one line over the details, dollars only for a token known to be dollars", () => {
+    const expiry = Date.UTC(2027, 0, 20, 23, 59) / 1000;
+    expect(handPostContent("Two sets.", { reward: 1_000_000n, decimals: 6, expiry })).toBe("Reward $1 · open until 20 Jan 2027\n\nTwo sets.");
+    expect(handPostContent("", { reward: 2_500_000n, decimals: 6, expiry })).toBe("Reward $2.50 · open until 20 Jan 2027");
+    expect(handPostContent("", { reward: 1_234_567n, decimals: 6, expiry })).toBe("Reward $1.234567 · open until 20 Jan 2027");
+    expect(handPostContent("", { reward: 0n, decimals: 6, expiry })).toBe("Open until 20 Jan 2027");
+    expect(handPostContent("", { reward: 5n, expiry })).toBe("Open until 20 Jan 2027");
+  });
+
+  describe("a comment", () => {
+    const at = { communityPublicKey: post.communityPublicKey, communityName: "ahand.bso", postCid: "QmPost" };
+    const comment = signHandComment(secret, { ...at, content: "Is Sunday fixed?", timestamp: 7 });
+
+    it("is read back as its author signed it, whichever way the community is named", () => {
+      expect(comment).toMatchObject({ postCid: "QmPost", parentCid: "QmPost" });
+      expect(readHandComment(comment, at)).toEqual({ ...{ content: "Is Sunday fixed?", timestamp: 7, author: bitsocialAuthorOf(secret).address }, publicKey: bitsocialAuthorOf(secret).publicKey });
+      const { communityName: _, ...unnamed } = at;
+      expect(readHandComment(signHandComment(secret, { ...unnamed, content: "x" }), at)).toBeDefined();
+      // What a community adds to a stored comment is not the author's and changes nothing.
+      expect(readHandComment({ ...comment, depth: 1, previousCid: "QmBefore" }, at)?.content).toBe("Is Sunday fixed?");
+    });
+
+    it("is not read once a word, its post or its community is another's, or it is no comment at all", () => {
+      expect(readHandComment({ ...comment, content: "Yes, fixed." }, at)).toBeUndefined();
+      expect(readHandComment(comment, { ...at, postCid: "QmOther" })).toBeUndefined();
+      expect(readHandComment(comment, { ...at, communityPublicKey: "12D3Other" })).toBeUndefined();
+      expect(readHandComment(comment, { ...at, communityName: "other.bso" })).toBeUndefined();
+      // A name of a signed field cannot be dropped to pass a changed one.
+      const names = comment.signature.signedPropertyNames.filter((name) => name !== "content");
+      expect(readHandComment({ ...comment, content: "changed", signature: { ...comment.signature, signedPropertyNames: names } }, at)).toBeUndefined();
+      for (const other of [undefined, null, {}, "x", { signature: {} }]) expect(readHandComment(other, at)).toBeUndefined();
+    });
+  });
+
+  it("the raiser's mark holds for one author under one Hand, by the Hand's own inbox key", () => {
+    const inbox = bytesToHex(schnorr.getPublicKey(secret.slice(2)));
+    const mark = { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: 62n, author: "12D3KooWJ1Ts" } as const;
+    const signature = signRaiserMark(secret, mark);
+    expect(isRaiserMark(signature, inbox, mark)).toBe(true);
+    for (const other of [{ ...mark, author: "12D3Other" }, { ...mark, handId: 63n }, { ...mark, chainId: 8453 }]) expect(isRaiserMark(signature, inbox, other)).toBe(false);
+    expect(isRaiserMark(signature, bytesToHex(schnorr.getPublicKey("03".repeat(32))), mark)).toBe(false);
+    for (const bad of [undefined, "", "0x", 5]) expect(isRaiserMark(bad, inbox, mark)).toBe(false);
   });
 });
