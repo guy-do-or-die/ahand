@@ -7,8 +7,8 @@ import { Bucket } from "./limits.ts";
 export type Relayed = { ok: true; cid: string } | { ok: false; reason: string };
 
 export interface Doors {
-  /** The one site whose pages may post from a browser. */
-  site: string;
+  /** Whether pages of this origin may post from a browser (`pagesOf`). */
+  from(origin: string): boolean;
   /** The community's public key: a post signed for another one is refused before anything is read. */
   community: string;
   paused(): boolean;
@@ -22,6 +22,22 @@ export interface Doors {
 export const MAX_BODY = 32 * 1024;
 /** Posts handled at the same time. */
 const AT_ONCE = 8;
+
+/**
+ * Whose pages may post: the site's own, and for a test site its neighbours under the same domain too,
+ * so a branch's preview (`https://<branch>.ahand.in`) can be tried whole. The post's link names the
+ * site itself either way; the check holds that.
+ */
+export function pagesOf(site: string, test: boolean): (origin: string) => boolean {
+  const { protocol, host } = new URL(site);
+  const domain = host.slice(host.indexOf(".") + 1);
+  return (origin) => {
+    if (origin === site) return true;
+    if (!test || protocol !== "https:" || !domain.includes(".")) return false;
+    const name = origin.startsWith("https://") && origin.endsWith(`.${domain}`) ? origin.slice(8, -domain.length - 1) : "";
+    return /^[a-z0-9-]+$/.test(name);
+  };
+}
 
 class Answer extends Error {
   readonly status: number;
@@ -68,10 +84,8 @@ export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000)): Server
   let busy = 0;
   const server = createServer(async (req, res) => {
     try {
-      if (req.headers.origin === doors.site) {
-        res.setHeader("access-control-allow-origin", doors.site);
-        res.setHeader("vary", "origin");
-      }
+      res.setHeader("vary", "origin");
+      if (req.headers.origin && doors.from(req.headers.origin)) res.setHeader("access-control-allow-origin", req.headers.origin);
       const path = (req.url ?? "").split("?")[0];
       if (path === "/health" && req.method === "GET") {
         const health = doors.health();

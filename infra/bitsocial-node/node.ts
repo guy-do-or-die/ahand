@@ -10,7 +10,7 @@ import { join } from "node:path";
 import PKC from "@pkcprotocol/pkc-js";
 
 import { bsoResolver, handsOf, type Checked } from "./check.ts";
-import { keeperDoor, publicDoor, type Relayed } from "./http.ts";
+import { keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
 import { watcher, type Kept, type Post } from "./watch.ts";
 
@@ -237,7 +237,7 @@ await community.start();
 await round();
 setInterval(round, 4_000);
 publicDoor({
-  site: app.site,
+  from: pagesOf(app.site, test),
   community: publicKey,
   paused: () => state.paused === true,
   check,

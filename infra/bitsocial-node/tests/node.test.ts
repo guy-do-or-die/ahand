@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 
 import type { Checked, CoreEvent, HandNow } from "../check.ts";
-import { MAX_BODY, publicDoor, type Doors } from "../http.ts";
+import { MAX_BODY, pagesOf, publicDoor, type Doors } from "../http.ts";
 import { Bucket, remembered } from "../limits.ts";
 import { watcher, type Kept, type Post } from "../watch.ts";
 
@@ -135,7 +135,7 @@ describe("the public door", () => {
     const asked: unknown[] = [];
     server = publicDoor(
       {
-        site,
+        from: pagesOf(site, false),
         community: "12D3Koo",
         paused: () => false,
         check: async (post): Promise<Checked> => (asked.push(post), { ok: true, key: "k", handId: "1", expiry: 1, block: "1", raiser: "0x0000000000000000000000000000000000000001" }),
@@ -152,6 +152,15 @@ describe("the public door", () => {
     const reason = async (answer: Promise<Response>) => [(await answer).status, ((await (await answer).json()) as { reason?: string }).reason];
     return { base, post, reason, asked };
   }
+
+  test("a test site's node hears its neighbours' pages too, a branch's preview; a live site's hears its own alone", () => {
+    const test = pagesOf("https://test.ahand.in", true);
+    for (const ours of ["https://test.ahand.in", "https://exp-some-branch.ahand.in", "https://www.ahand.in"]) expect(test(ours)).toBe(true);
+    for (const other of ["http://exp.ahand.in", "https://ahand.in.example", "https://evilahand.in", "https://a.b.ahand.in", "https://x@y.ahand.in", "https://.ahand.in", "null", ""]) expect(test(other)).toBe(false);
+    const live = pagesOf("https://ahand.in", false);
+    expect([live("https://ahand.in"), live("https://exp.ahand.in"), live("https://other.in")]).toEqual([true, false, false]);
+    expect(pagesOf("https://ahand.in", true)("https://other.in")).toBe(false);
+  });
 
   test("a post goes through, its words to the check, and only the site's pages may read the answer", async () => {
     const { base, post, asked } = await open();
