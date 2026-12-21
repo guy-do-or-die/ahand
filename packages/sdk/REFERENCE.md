@@ -483,10 +483,10 @@ The reply secret of the raiser's Hand number `n` in `book`: 32 bytes, another HK
 ### `postSecretOf`
 
 ```ts
-postSecretOf(master: Hex, book: Hex, n: number): Promise<Hex>
+postSecretOf(master: Hex, book: Hex, n: number, list: string): Promise<Hex>
 ```
 
-The post secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It is the ed25519 seed of the key that signs the Hand's post in a Bitsocial community, so the raiser is the post's author and the community's node only checks and passes it on. One key per Hand: two posts of one raiser do not share an author. It signs nothing else, and no other key follows from it. (`src/keys.ts`)
+The post secret of the raiser's Hand number `n` in `book` for one kind of open list (`list`, such as "bitsocial"): 32 bytes, another HKDF info. It is the secret of the key that signs the Hand's entry there, on the curve that list uses (an ed25519 seed for Bitsocial, bitsocial.ts), so the raiser is the entry's author and whoever keeps the list only checks and passes it on. One key per Hand and kind of list: two entries of one raiser do not share an author, and no secret is used on two curves. It signs nothing else, and no other key follows from it. (`src/keys.ts`)
 
 ### `storeKeyOf`
 
@@ -859,7 +859,7 @@ What the raiser's post says: the Hand's own words and its link. (`src/bitsocial.
 ### `SignedHandPost`
 
 ```ts
-interface SignedHandPost { communityPublicKey: string; protocolVersion: string; timestamp: number; title: string; content: string; link: string; author?: HandPost["author"]; signature: { signature: string; publicKey: string; type: "ed25519"; signedPropertyNames: string[]; }; }
+interface SignedHandPost { communityPublicKey: string; protocolVersion: string; timestamp: number; title: string; content?: string; link: string; author?: HandPost["author"]; signature: { signature: string; publicKey: string; type: "ed25519"; signedPropertyNames: string[]; }; }
 ```
 
 A post signed for a community: what a node's relay route takes as it is. (`src/bitsocial.ts`)

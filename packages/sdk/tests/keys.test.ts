@@ -122,15 +122,17 @@ describe("master, root seed and inbox secret", () => {
     await expect(keysMarkOf("0x1234")).rejects.toThrow(/32 bytes/);
   });
 
-  it("postSecretOf is HKDF-SHA256 with its own info, 32 bytes, and no other key of the Hand", async () => {
+  it("postSecretOf is HKDF-SHA256 with its own info and the list's name, 32 bytes, and no other key of the Hand", async () => {
     const signature = await signatureOf();
     const master = await masterOf(signature, message());
     for (const n of [0, 1, 300]) {
-      const secret = await postSecretOf(master, book, n);
-      expect(secret).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", infoOf("aHand.post/1", n), 32));
+      const secret = await postSecretOf(master, book, n, "bitsocial");
+      expect(secret).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", infoOf("aHand.post/1 bitsocial", n), 32));
       expect(secret).not.toBe(await inboxSecretOf(master, book, n));
-      expect(secret).not.toBe(await postSecretOf(master, book, n + 1));
+      expect(secret).not.toBe(await postSecretOf(master, book, n + 1, "bitsocial"));
+      expect(secret).not.toBe(await postSecretOf(master, book, n, "nostr"));
     }
+    for (const list of ["", "Bitsocial", "a b", "1st", "a".repeat(33)]) await expect(postSecretOf(master, book, 0, list)).rejects.toThrow(/list's name/);
   });
 
   it("rootSeedOf and inboxSecretOf differ, and the inbox secret is 32 bytes", async () => {

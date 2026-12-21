@@ -11,7 +11,8 @@ import { toCoreSignature } from "./sign.js";
  *   master                         = HKDF-Extract(salt = "aHand.keys/1", signature)
  *   rootSeedOf(master, book, n)    = HKDF-Expand(master, "aHand.root/1"  ‖ book ‖ n, 16)
  *   inboxSecretOf(master, book, n) = HKDF-Expand(master, "aHand.inbox/1" ‖ book ‖ n, 32)
- *   postSecretOf(master, book, n)  = HKDF-Expand(master, "aHand.post/1"  ‖ book ‖ n, 32)
+ *   postSecretOf(master, book, n, list)
+ *                                  = HKDF-Expand(master, "aHand.post/1 " ‖ list ‖ book ‖ n, 32)
  *   storeKeyOf(master)             = HKDF-Expand(master, "aHand.store/1", 32)
  *
  * HKDF-SHA256 as RFC 5869 defines it, computed with WebCrypto's HMAC-SHA256 so that the master can
@@ -173,13 +174,16 @@ export async function replySecretOf(master: Hex, book: Hex, n: number): Promise<
 }
 
 /**
- * The post secret of the raiser's Hand number `n` in `book`: 32 bytes, another HKDF info. It is the
- * ed25519 seed of the key that signs the Hand's post in a Bitsocial community, so the raiser is the
- * post's author and the community's node only checks and passes it on. One key per Hand: two posts
- * of one raiser do not share an author. It signs nothing else, and no other key follows from it.
+ * The post secret of the raiser's Hand number `n` in `book` for one kind of open list (`list`, such
+ * as "bitsocial"): 32 bytes, another HKDF info. It is the secret of the key that signs the Hand's
+ * entry there, on the curve that list uses (an ed25519 seed for Bitsocial, bitsocial.ts), so the
+ * raiser is the entry's author and whoever keeps the list only checks and passes it on. One key per
+ * Hand and kind of list: two entries of one raiser do not share an author, and no secret is used on
+ * two curves. It signs nothing else, and no other key follows from it.
  */
-export async function postSecretOf(master: Hex, book: Hex, n: number): Promise<Hex> {
-  return expand(master, infoOf(POST_INFO, book, n), 32);
+export async function postSecretOf(master: Hex, book: Hex, n: number, list: string): Promise<Hex> {
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(list)) throw new Error("a list's name is 1 to 32 small letters, digits and dashes, a letter first");
+  return expand(master, infoOf(`${POST_INFO} ${list}`, book, n), 32);
 }
 
 /**
