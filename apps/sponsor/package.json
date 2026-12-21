@@ -1,0 +1,21 @@
+{
+  "name": "@ahand/sponsor",
+  "version": "0.1.0",
+  "description": "The sponsor server: pays the gas of raising a Hand with no reward and of thanking for one, within a day's bounds",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "fork": "bun tests/fork.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@ahand/abi": "workspace:*",
+    "viem": "2.58.4"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "5.9.3"
+  }
+}

@@ -41,6 +41,18 @@
         "typescript": "5.9.3",
       },
     },
+    "apps/sponsor": {
+      "name": "@ahand/sponsor",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ahand/abi": "workspace:*",
+        "viem": "2.58.4",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "5.9.3",
+      },
+    },
     "apps/view": {
       "name": "@ahand/view",
       "version": "0.1.0",
@@ -241,6 +253,8 @@
     "@ahand/sdk": ["@ahand/sdk@workspace:packages/sdk"],
 
     "@ahand/short-relay": ["@ahand/short-relay@workspace:infra/short-relay"],
+
+    "@ahand/sponsor": ["@ahand/sponsor@workspace:apps/sponsor"],
 
     "@ahand/stand": ["@ahand/stand@workspace:infra/stand"],
 

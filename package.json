@@ -17,6 +17,7 @@
     "apps/view",
     "apps/notify",
     "apps/count",
+    "apps/sponsor",
     "apps/web",
     "tools"
   ],
@@ -37,6 +38,7 @@
     "test:view": "bun run --cwd apps/view test",
     "test:notify": "bun run --cwd apps/notify test",
     "test:count": "bun run --cwd apps/count test",
+    "test:sponsor": "bun run --cwd apps/sponsor test",
     "test:web": "bun run --cwd apps/web test",
     "test:stand": "bun run --cwd infra/stand test",
     "test:watch": "bun run --cwd infra/watch test",

@@ -267,6 +267,10 @@ jobs:
       - name: Notice server tests
         run: bun run test:notify
 
+      # The sponsor server: what it pays for and what it refuses, the login, the day's bounds.
+      - name: Sponsor server tests
+        run: bun run test:sponsor
+
       # The command-line tool against local chains: inspect, pass, thank-calldata, verify, find, recover.
       - name: Command-line tool tests
         run: bun run test:tools
