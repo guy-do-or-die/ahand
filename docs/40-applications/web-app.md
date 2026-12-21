@@ -1,5 +1,7 @@
 # Web app
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The app now: [the app](../app.md).
+
 The web app is the reference client for aHand: a TanStack Start (Vinxi) application deployed on Vercel at https://ahand.in. It reads chain state directly over RPC via viem (`getHand`, `handsCount`, Signals `balanceOf`, Witness `witnessedAt`) with no indexer (the [subgraph](../30-architecture/subgraph.md) was removed). Production targets Base Sepolia; local development runs against anvil (chain id 31337), selected via `VITE_CHAIN`. Styling is Tailwind v4; all copy goes through Lingui i18n with an English-only catalog.
 
 ## Routes
@@ -12,7 +14,7 @@ The web app is the reference client for aHand: a TanStack Start (Vinxi) applicat
 - `/pocket` — personal dashboard: incoming Gives (XMTP inbox), payout claims, and activity; includes a dev faucet when running on anvil.
 - `/dev/gallery` — component gallery, development only.
 
-Discovery reads use `https://gateway.pinata.cloud` by default. Set the public build variable `VITE_IPFS_GATEWAY` to another gateway origin (without `/ipfs`); failed configured-gateway reads fall back to Pinata within the same timeout. Documents are always checked against their on-chain commitment. The shared default timeout is 10 seconds; SSR previews can use a shorter budget. `ipfs.io` is [retiring its HTTP retrieval service in September 2026](https://gatewaychanges.ipfs.io/) and is no longer the default. Direct board RPC reads honor `VITE_RPC_URL`.
+Discovery reads use `https://gateway.pinata.cloud` by default. Set the public build variable `VITE_IPFS_GATEWAY` to another gateway origin (without `/ipfs`); failed configured-gateway reads fall back to Pinata within the same timeout. Documents are always checked against their on-chain commitment. The shared default timeout is 10 seconds; SSR previews can use a shorter budget. `ipfs.io` is retiring its HTTP retrieval service in September 2026 and is no longer the default. Direct board RPC reads honor `VITE_RPC_URL`.
 
 ## Server routes
 

@@ -1,5 +1,7 @@
 # Scope and non-goals
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. What is built now: [Core](../core.md), [Signals](../signals.md), [the app](../app.md). What is left out on purpose: [limits](../limits.md) and [what Core leaves to an app](../app-duties.md).
+
 ## In scope (built and deployed)
 
 - Three contracts on Base Sepolia — `AHandCore` (escrow and settlement), `AHandSignals` (soulbound receipt ledger), `AHandWitness` (peripheral timestamping) — plus a local anvil stand with MockUSD.

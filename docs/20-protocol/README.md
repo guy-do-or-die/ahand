@@ -1,5 +1,7 @@
 # Protocol
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The contract now: [Core](../core.md). The signed links: [links](../links.md).
+
 The contract-facing specification of aHand as implemented in `contracts/src`: `AHandCore.sol` (escrow and settlement), `AHandSignals.sol` (soulbound receipts and Up), `AHandWitness.sol` (peripheral timestamping), and `AHandTypes.sol` (shared types plus the `AHandSig` EIP-712 library).
 
 - [Core state machine](core-state-machine.md) — the `Hand` struct as stored, the `Status` lifecycle, `raise` / `thank` / `reclaim` / `withdraw`, the policy admin surface, and the frozen constants.

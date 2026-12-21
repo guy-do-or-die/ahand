@@ -1,5 +1,7 @@
 # Tags, context, and Signals
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. Core has no tags. Signals are another contract now ([Signals](../signals.md)).
+
 ## Public tags
 
 A Public or Preview Raise may declare up to eight (`MAX_PUBLIC_TAGS`) permanent tag ids:

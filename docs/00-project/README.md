@@ -1,5 +1,7 @@
 # Project orientation
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. What aHand is now: [how it works](../how-it-works.md), its words: [glossary](../glossary.md), what it can't promise: [limits](../limits.md).
+
 This section explains what aHand is, what it deliberately is not, and which questions remain genuinely open.
 
 - [Vision and principles](vision.md)

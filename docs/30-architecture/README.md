@@ -1,5 +1,7 @@
 # System architecture
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The parts now are on [the map](../README.md).
+
 Escrow and authorization live in three small contracts on Base Sepolia. Everything around them — the web client, the SDK, naming, storage, messaging — is replaceable and cannot authorize or block Core money.
 
 - [System overview](system-overview.md) — components, data flows, failure independence

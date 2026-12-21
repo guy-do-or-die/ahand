@@ -1,5 +1,7 @@
 # Privacy and metadata
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The three modes are now Public, Unlisted and Hidden, and live in the link alone: Core keeps one hash ([links](../links.md#three-modes-and-who-sees-what)).
+
 ## Three visibility modes
 
 | Mode | On-chain requirements | Discovery document | Tags | Route body |

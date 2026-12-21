@@ -1,5 +1,7 @@
 # Economics
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. There is no charity share now, and a payee signs no consent in Core. The split now: [how it works](../how-it-works.md#5-thanks) and [Core](../core.md).
+
 ## Current policy
 
 - Core charges no maintenance, application, or protocol fee.

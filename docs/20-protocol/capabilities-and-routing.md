@@ -1,5 +1,7 @@
 # Capabilities and routing
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The route of signed Shakes stayed, its fields, limits and signatures changed: [Core](../core.md), [links](../links.md).
+
 ## Why capabilities
 
 A Hand travels among strangers through arbitrary channels without writing every pass to the chain. A capability is an address whose holder may extend the route: sign the next `Shake` or sign the terminal `Give`. Identity answers "who is this?"; a capability answers "may this holder extend this route?" — the two stay separate.

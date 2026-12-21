@@ -1,6 +1,8 @@
 # ADR-0006: Keep one global Up with contextual provenance
 
-Status: accepted
+Status: superseded
+
+Superseded by the current `AHandSignals`: 👍 comes from donations and cannot be spent on another account, 👎 is minted, and Signals has an owner who lists the donees ([Signals](../signals.md)).
 
 ## Context
 

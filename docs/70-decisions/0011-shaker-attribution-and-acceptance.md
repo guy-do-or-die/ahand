@@ -1,6 +1,8 @@
 # ADR-0011: Bind Shaker consent to the exact Shake
 
-Status: accepted
+Status: superseded
+
+Superseded by the current Core: a Shake names a payee without that account's signature, and Core records the address as named, not as consenting. Consent moved to where it means something: 🤝 is minted only with it ([Signals](../signals.md)), and a name stands on a route only where its account signed ([SDK](../sdk.md#a-shakers-own-signature-on-a-shake)).
 
 ## Context
 

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Now: the decision holds. The app no longer reads ENS from Ethereum: it asks one index for a name, and shows it only beside an account that signed ([the app](../app.md#getting-around)).
+
 ## Context
 
 Raw addresses make actors hard to recognize across independent clients, but putting name resolution inside settlement would introduce a mutable cross-chain dependency into escrow.

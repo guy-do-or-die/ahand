@@ -1,5 +1,7 @@
 # ENS
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. How the app finds a name now: [the app](../app.md#getting-around), "A name stands only where its account signed the pass".
+
 ENS is an optional, client-side display layer. Nothing in the contracts reads, writes, or depends on ENS, and no protocol action requires a name.
 
 ## What is built

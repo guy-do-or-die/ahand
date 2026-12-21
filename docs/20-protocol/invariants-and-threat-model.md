@@ -1,5 +1,7 @@
 # Invariants and threat model
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. What is checked now and by which test: [evidence](../evidence.md). What Core can't promise: [limits](../limits.md).
+
 The invariants below are enforced by the code in `contracts/src` and verified by the Foundry suite in `contracts/test`; the file map at the end names which test covers what.
 
 ## Value invariants

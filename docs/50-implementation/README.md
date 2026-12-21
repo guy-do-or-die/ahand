@@ -1,6 +1,4 @@
 # Implementation
 
-The protocol is implemented and running: contracts on Base Sepolia, a TypeScript SDK, the web app at https://ahand.in, and local tooling.
-
-- [Status](status.md) — what is built and deployed today, and what is not.
-- [Testing](testing.md) — the contract and SDK test suites and how to run them.
+- [Status](status.md): history, what was built and deployed with the earlier Core. Now: [the map](../README.md) and [deployments](../../contracts/deployments/README.md).
+- [Testing](testing.md): the test suites of the contracts, the SDK and the app, and how to run them.

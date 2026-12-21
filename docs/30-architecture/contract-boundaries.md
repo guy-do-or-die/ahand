@@ -1,5 +1,7 @@
 # Contract boundaries
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The contracts now: [Core](../core.md), [Signals](../signals.md) and AHandTip ([deployments](../../contracts/deployments/README.md)). `AHandWitness` and `AHandTypes` are not in the tree.
+
 Four Solidity files in `contracts/src`: `AHandCore.sol`, `AHandSignals.sol`, `AHandWitness.sol`, and `AHandTypes.sol` (shared structs and the EIP-712 library).
 
 ## AHandCore

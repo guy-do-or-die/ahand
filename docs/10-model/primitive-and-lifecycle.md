@@ -1,5 +1,7 @@
 # Primitive and lifecycle
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The life of a Hand now: [how it works](../how-it-works.md). Its states: [Core](../core.md).
+
 ## Hand identity
 
 Every Hand has a monotonic local `handId`. External references include chain and Core deployment:

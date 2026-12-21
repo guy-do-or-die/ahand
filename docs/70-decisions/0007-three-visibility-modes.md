@@ -1,6 +1,8 @@
 # ADR-0007: Use three explicit visibility modes
 
-Status: accepted
+Status: accepted, in the link and no longer in Core
+
+Now: the three modes stayed, as Public, Unlisted and Hidden. Core knows none of them: the mode is the link's shape and what its public part shows ([links](../links.md#three-modes-and-who-sees-what)).
 
 ## Context
 
