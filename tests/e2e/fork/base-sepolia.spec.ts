@@ -292,8 +292,19 @@ test.describe("the life on the fork", () => {
         await fund.click();
         const send = page.getByTestId("thank-fund-send");
         await expect(send).toHaveText("Send $0.05", { timeout: 30_000 });
+        await expect(page.getByTestId("thank-fund-cost")).toContainText(/costs about/, { timeout: 30_000 });
         await expect(send).toBeEnabled({ timeout: 30_000 });
         await expect(send).toHaveAttribute("data-hold", "idle");
+        // The press brings the section up under the strip: held once the button has come to rest.
+        await send.evaluate((node) => node.scrollIntoView({ block: "center" }));
+        let top = Number.NaN;
+        await expect
+          .poll(async () => {
+            const [was, now] = [top, (await send.boundingBox())!.y];
+            top = now;
+            return was === now;
+          }, { intervals: [300] })
+          .toBe(true);
         await send.click({ delay: HOLD_PRESS_MS });
         await expect(page.getByTestId("thank-fund-done")).toBeVisible({ timeout: 90_000 });
         expect(await balanceOf(FUND)).toBe(before.fund + USD / 20n);
