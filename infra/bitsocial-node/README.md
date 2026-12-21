@@ -48,11 +48,11 @@ On the server, in `/srv/ahand-bitsocial`:
 
 | | |
 |---|---|
-| `docker compose exec node node keeper.js posts` | every post and its state |
+| `sudo docker compose exec node node keeper.js posts` | every post and its state |
 | `… keeper.js remove <hand's number>` | a complaint: out of the list, and the Hand cannot be posted again. `restore` puts it back |
 | `… keeper.js purge <hand's number>` | the node also stops serving it. Copies others made stay. There is no way back |
 | `… keeper.js pause`, `resume` | takes no new posts, keeps the ones there |
-| `docker compose logs -f node` | what it does, one JSON line each |
+| `sudo docker compose logs -f node` | what it does, one JSON line each |
 
 `https://<host>/health` answers 200 while Core is read, 503 once it has not been for two minutes.
 
