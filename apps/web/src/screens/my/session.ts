@@ -1,4 +1,4 @@
-import { inboxSecretOf, replyAddressOf, replySecretOf, rootSeedOf } from "@ahand/sdk";
+import { inboxSecretOf, postSecretOf, replyAddressOf, replySecretOf, rootSeedOf } from "@ahand/sdk";
 import { publicKeyOf } from "@ahand/deliver";
 import type { Address, Hex } from "viem";
 
@@ -41,6 +41,8 @@ export interface HandSecrets {
   checking?: true;
   /** A kept inbox secret is not the one the Hand names, so it is not used: nothing is read or written with it. */
   inboxRefused?: true;
+  /** The key the Hand was offered to a list of this kind with, so the raiser's comments there have the post's own author. Only a derived one. */
+  post?: (kind: string) => Promise<Hex>;
   /** Why there is no seed, when there is none. */
   noSeed?: "no-book" | "copy-dropped";
   /** The seed came from the raise's locked copy, which lives until "I saved the link" (or the sweep). */
@@ -62,7 +64,7 @@ export async function secretsOf(record: HandRecord, session: Unlocked): Promise<
     if (!hasBook(record)) return { noSeed: "no-book" };
     const secret = await inboxSecretOf(session.master, record.book, record.n);
     const reply = await replySecretOf(session.master, record.book, record.n);
-    return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) } };
+    return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) }, post: (kind) => postSecretOf(session.master!, record.book, record.n, kind) };
   }
   const out: HandSecrets = {};
   if (record.inboxSecret) {

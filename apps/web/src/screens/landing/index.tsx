@@ -277,6 +277,12 @@ export default function LandingScreen() {
             <p id="landing-raise-note" className="lp-hero__note m-0">
               {t("landing.raise.note")}
             </p>
+            {/* Someone who came to help rather than to ask. Only where the build has a list to show. */}
+            {config.lists?.length ? (
+              <a href="/hands" className="ah-head-link self-start" data-testid={TID.landing.hands}>
+                {t("landing.hands")}
+              </a>
+            ) : null}
           </div>
         </div>
         <Sample />

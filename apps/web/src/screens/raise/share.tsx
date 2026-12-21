@@ -14,6 +14,7 @@ import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
 import { listingOf, offerToLists, outcomeOf, type Answered } from "../../lists";
 import { config } from "../../config";
+import { knownToken } from "../hand/useHeld";
 
 /**
  * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
@@ -55,7 +56,12 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   const lists = useLists(up, written ? shortOrLong(short, written.address) : undefined);
   const listLine = lists ? (
     <p className={`ah-label m-0${lists.value === "listed" ? "" : " ah-label--dim"}`} data-testid={TID.raise.listed} data-value={lists.value} role="status">
-      {t(LIST_LINE[lists.value], { lists: lists.names.join(", ") })}
+      {t(LIST_LINE[lists.value], { lists: lists.names.join(", ") })}{" "}
+      {lists.value === "listed" && !mustSave ? (
+        <a href="/hands" data-testid={TID.raise.listedOpen} className="underline underline-offset-[3px]">
+          {t("raise.share.listed.open")}
+        </a>
+      ) : null}
     </p>
   ) : null;
 
@@ -220,12 +226,14 @@ function useLists(up: Up, link: string | undefined): { value: keyof typeof LIST_
   const wanted = LISTINGS.length > 0 && secrets !== undefined && link !== undefined;
   const key = `${up.record.chainId}/${up.record.core}/${up.raised.hand.handId}`;
   const [state, setState] = useState<{ for: string; answers: Answered[] }>();
+  const { reward, expiry, hand } = up.raised;
+  const decimals = knownToken(hand.token)?.decimals;
   useEffect(() => {
     if (!wanted) return;
     let live = true;
     let offer = offers.get(key);
     if (!offer) {
-      offer = offerToLists(LISTINGS, { title: up.record.title, content: up.record.content ?? "", link }, secrets);
+      offer = offerToLists(LISTINGS, { title: up.record.title, content: up.record.content ?? "", link, terms: { reward, ...(decimals !== undefined ? { decimals } : {}), expiry } }, secrets);
       offers.set(key, offer);
     }
     void offer.then((answers) => live && setState({ for: key, answers }));

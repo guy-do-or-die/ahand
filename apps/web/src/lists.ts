@@ -1,3 +1,4 @@
+import type { HandRef } from "@ahand/deliver";
 import type { Hex } from "viem";
 
 import { bitsocialListing } from "./bitsocial";
@@ -9,6 +10,11 @@ import type { ListConfig, ListKind } from "./config/schema";
  * link, so a list that refuses, does not answer or is taken out of the configuration changes
  * nothing about the Hand.
  *
+ * A list is also read: the page of open Hands (screens/hands) shows what stands in it, and a Hand's
+ * own page the comments under it. What a list says is checked here before it is shown: a Hand by its
+ * address against Core, a comment by its author's signature. So a list can leave something out and
+ * can make nothing up.
+ *
  * Another kind of list is another entry in `ListConfig`, its adapter (bitsocial.ts is one) and its
  * case in `listingOf`. The raise flow and the screens stay as they are.
  */
@@ -19,6 +25,47 @@ export interface HandWords {
   /** Empty for a Hand without details. */
   content: string;
   link: string;
+  /** The Hand's terms as Core has them, for a list whose readers see no card; `decimals` only for a token this build lists. */
+  terms: { reward: bigint; decimals?: number; expiry: number };
+}
+
+/** A Hand as a list names it: nothing of it is believed before its address is checked against Core. */
+export interface ListedHand {
+  hand: HandRef;
+  /** Its link, as a path of this site. */
+  link: string;
+  /** Its own address with its public words, as a path of this site. */
+  address: string;
+  comments: number;
+}
+
+/** A comment whose author's signature was checked. */
+export interface Comment {
+  id: string;
+  /** The author's address in the list. */
+  author: string;
+  /** The author's public key, for the default name. */
+  publicKey: Uint8Array;
+  /** The Hand's own inbox key says the author is the raiser. */
+  raiser: boolean;
+  text: string;
+  /** Unix seconds, by the author's clock. */
+  at: number;
+}
+
+/** What is said of a Hand in a list. */
+export interface Thread {
+  /** The Hand's entry in the list, which a comment names. */
+  entry: string;
+  /** Whether it takes comments now. */
+  open: boolean;
+  comments: Comment[];
+}
+
+/** What a comment is signed with: a key of its own for each Hand, and the Hand's inbox secret when the raiser writes. */
+export interface Voice {
+  secret: Hex;
+  inboxSecret?: Hex;
 }
 
 /** What became of one offer: the entry's own id and its author there, or why there is none. */
@@ -32,6 +79,14 @@ export interface Listing {
   name: string;
   /** Offers the Hand, signed with the Hand's own key for this kind of list. */
   offer(words: HandWords, secret: Hex): Promise<Offered>;
+  /** Where else the list is read, for the page of open Hands to lead to. */
+  elsewhere: { name: string; at: string; url: string };
+  /** The open Hands in it, the newest first. Rejects when the list does not answer. */
+  hands(): Promise<ListedHand[]>;
+  /** What is said of a Hand, by its inbox key; undefined when the list does not have the Hand. */
+  thread(hand: HandRef, inbox: Hex | undefined): Promise<Thread | undefined>;
+  /** Says a comment under the Hand's entry. */
+  say(hand: HandRef, entry: string, text: string, voice: Voice): Promise<Offered>;
 }
 
 /** The Hand's keys for its lists, one per kind. In memory only. */
@@ -50,6 +105,9 @@ export function listingOf(list: ListConfig): Listing {
       return bitsocialListing(list);
   }
 }
+
+/** A Hand's name in a list, the same however its Core's address is written. */
+export const refKey = ({ chainId, core, handId }: HandRef): string => `${chainId}/${core.toLowerCase()}/${handId}`;
 
 /** The kinds a configuration names, each once: the raise makes one key for each. */
 export function kindsOf(lists: readonly ListConfig[] = []): ListKind[] {

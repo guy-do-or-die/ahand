@@ -93,6 +93,7 @@ const ru: Record<keyof typeof en, string> = {
   "raise.share.tabOnly": "Ответы придут на страницу этой руки. Там же можно снова показать ссылку.",
   "raise.share.listing": "Добавляем её в список aHand на {lists}…",
   "raise.share.listed": "Она есть и в списке aHand на {lists}.",
+  "raise.share.listed.open": "Все открытые руки",
   "raise.share.notListed": "В список aHand на {lists} не попала.",
   "raise.share.lens.listed": "{list}: {id} · автор {author}",
   "raise.share.own": "Открыть эту руку",

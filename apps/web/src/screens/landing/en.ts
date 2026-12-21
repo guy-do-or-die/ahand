@@ -90,6 +90,7 @@ const en = {
   "landing.open.here": "Open it here",
 
   "landing.raise": "Raise a hand",
+  "landing.hands": "See who needs help",
   "landing.raise.note": "The reward is paid only when you thank.",
 };
 

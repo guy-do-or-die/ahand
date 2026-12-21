@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { publicKeyOf } from "@ahand/deliver";
-import { describeHand, inboxSecretOf, rootSeedOf, replyAddressOf, replySecretOf } from "@ahand/sdk";
+import { describeHand, inboxSecretOf, postSecretOf, rootSeedOf, replyAddressOf, replySecretOf } from "@ahand/sdk";
 import { PUBLIC_PART_MAX_CHARS } from "@ahand/sdk/app";
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Hex } from "viem";
@@ -22,7 +22,9 @@ describe("a Hand's keys are found the way they were made", () => {
     fresh();
     const secret = await inboxSecretOf(master, book, 3);
     const reply = await replySecretOf(master, book, 3);
-    expect(await secretsOf(record(), { master, repeats: true })).toEqual({ seed: await rootSeedOf(master, book, 3), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) } });
+    const { post, ...kept } = await secretsOf(record(), { master, repeats: true });
+    expect(await post!("bitsocial")).toBe(await postSecretOf(master, book, 3, "bitsocial"));
+    expect(kept).toEqual({ seed: await rootSeedOf(master, book, 3), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) } });
   });
 
   test("one raised while the account gave no master keeps its own, also when a master is here", async () => {

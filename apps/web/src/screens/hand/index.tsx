@@ -1,7 +1,7 @@
-import { marginOf, shakesLeft, readDescriptionOf, viewOf, type Hand, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, shakesLeft, readDescription, readDescriptionOf, viewOf, type Hand, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { isAddressEqual, type Address } from "viem";
+import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -16,10 +16,12 @@ import { openOpenShort } from "../../short";
 import { addressOf, remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
+import { seenAs } from "../shake/seen";
 import { notShown, SITE_NAME } from "../../not-shown";
 import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
+import { Comments } from "./Comments";
 import { arrivalOf, failureOf, notShownFailure, shakerStatements, type Failure, type Held } from "./held";
 import { OldNumber } from "../../shell/OldNumber";
 import { OtherNetwork } from "../../shell/OtherNetwork";
@@ -138,10 +140,13 @@ function LinkView({ held }: { held: Held }) {
   if (opening.status === "unreachable") return <Unreachable retry={opening.retry} held />;
   if (opening.status === "failed") return <Refused failure={opening.failure} onRetry={opening.retry} />;
   const { opened } = opening;
-  return <HandBody key={again} core={opened.head.core} hand={opened.hand} opened={opened} description={cardDescription(opened)} onRetry={reread} />;
+  return <HandBody key={again} core={opened.head.core} hand={opened.hand} opened={opened} description={cardDescription(opened)} {...(seenAs(opened) === "public" ? { talk: { inbox: readDescription(opened).inbox } } : {})} onRetry={reread} />;
 }
 
-type PublicRead = { status: "checking" } | { status: "unreachable" } | { status: "failed"; failure: Failure } | { status: "ok"; hand: Hand; description: HandDescription; own: boolean };
+type PublicRead = { status: "checking" } | { status: "unreachable" } | { status: "failed"; failure: Failure } | { status: "ok"; hand: Hand; description: HandDescription; own: boolean; talk?: Talked };
+
+/** A public Hand is talked about in the open lists (Comments.tsx); `inbox` tells its raiser there. Never set for a Hand that hides something. */
+type Talked = { inbox: Hex | undefined };
 
 /**
  * A numbered or described address with no link. The Core in the path, or the main contract when none
@@ -168,11 +173,11 @@ function PublicView({ chainId, core, handId, path, search, onRead }: { chainId: 
       // A Hand the site does not show: refused by its number, before its words or its terms are read.
       if (notShown({ chainId, core: named, handId })) return { status: "failed", failure: notShownFailure({ chainId, core: named, handId }, SITE_NAME) };
       if (!/(^\?|&)d=/.test(search)) return { status: "ok", hand: await getHand({ chainId, core: named, handId }), description: { status: "none" }, own: false };
-      const { hand, publicPart } = await viewOf(`${originHere()}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
+      const { seen, hand, publicPart } = await viewOf(`${originHere()}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
       if (!hand) return { status: "failed", failure: { id: "link.malformed", code: "LINK · MALFORMED", label: { id: "hand.code.link.malformed" } } };
       const read = publicPart ? readDescriptionOf(hand, publicPart) : undefined;
       const description: HandDescription = handDescriptionOf(read);
-      return { status: "ok", hand, description, own: publicPart !== undefined };
+      return { status: "ok", hand, description, own: publicPart !== undefined, ...(publicPart && seenAs({ seen, publicPart }) === "public" ? { talk: { inbox: read?.inbox } } : {}) };
     })()
       .catch((error: unknown): PublicRead => {
         const failure = failureOf(error, { held: false, site: config.chain, there: (to) => placeThere(config.elsewhere, to, path + search) });
@@ -193,14 +198,14 @@ function PublicView({ chainId, core, handId, path, search, onRead }: { chainId: 
   if (value.status === "checking") return <Checking />;
   if (value.status === "unreachable") return <Unreachable retry={retry} held={false} />;
   if (value.status === "failed") return <Refused failure={value.failure} onRetry={retry} />;
-  return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} onRetry={reread} />;
+  return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} {...(value.talk ? { talk: value.talk } : {})} onRetry={reread} />;
 }
 
 /**
  * The Hand itself: the Hand card, the route, and what can be done from here at the network's
  * time. `opened` is the proven link; without it this is the public view.
  */
-function HandBody({ core, hand, opened, description, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; onRetry: () => void }) {
+function HandBody({ core, hand, opened, description, talk, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; talk?: Talked; onRetry: () => void }) {
   const inMiniApp = useInMiniApp();
   const read = useHand(core, hand.handId);
   const now = useNow();
@@ -326,9 +331,10 @@ function HandBody({ core, hand, opened, description, onRetry }: { core: Address;
         ) : null}
       </aside>
 
-      {opened ? (
+      {opened || talk ? (
         <div className="flex min-w-0 flex-col gap-6 md:col-start-1 md:row-start-2">
-          <Evidence opened={opened} left={left ?? 0} proof={proof} check={state === "open"} />
+          {talk ? <Comments hand={{ chainId: opened?.head.chainId ?? config.chain.id, core, handId: hand.handId.toString() }} inbox={talk.inbox} /> : null}
+          {opened ? <Evidence opened={opened} left={left ?? 0} proof={proof} check={state === "open"} /> : null}
         </div>
       ) : null}
     </div>

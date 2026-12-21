@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 
 import { bytesToHex } from "viem";
 
-import { offerHandPost } from "./bitsocial";
+import { publicKeyOf } from "@ahand/deliver";
+import { bitsocialAuthorOf, signHandComment, signRaiserMark } from "@ahand/sdk";
+
+import { listedHands, offerHandPost, sayComment, threadOf } from "./bitsocial";
 
 const config = {
   node: "https://node.example",
@@ -14,6 +17,7 @@ const words = {
   title: "Who can review a one-page privacy notice?",
   content: "About 30 minutes.",
   link: "https://ahand.in/Ia1v_JwDIVtM",
+  terms: { reward: 5_000_000n, decimals: 6, expiry: 1_800_000_000 },
 };
 
 function node(
@@ -48,7 +52,10 @@ test("the node gets the Hand's own words and link, signed by the Hand's post key
     communityPublicKey: config.community,
     protocolVersion: "1.0.0",
     timestamp: 1_797_537_000,
-    ...words,
+    title: words.title,
+    // Who reads it there sees no card: the reward and the term go first.
+    content: "Reward $5 · open until 15 Jan 2027\n\nAbout 30 minutes.",
+    link: words.link,
   });
   expect(signature.type).toBe("ed25519");
   expect(signature.publicKey).toBe(
@@ -95,4 +102,58 @@ test("a refusal says the node's reason; a node that does not answer is unreachab
     reason: "unreachable",
     detail: "Failed to fetch",
   });
+});
+
+const core = "0x00000000000000000000000000000000000000aa";
+const hand = { chainId: 84532, core, handId: "62" } as const;
+const key = `84532/${core}/62`;
+const inboxSecret = `0x${"22".repeat(32)}` as const;
+const inbox = publicKeyOf(inboxSecret);
+const entry = "QmSkN2Nxdu9vYBAQCJVHomhizdRVHWHKSf93sov7vD4Ptq";
+
+test("the board is Hands by number, their paths on this site and nothing that leads away", async () => {
+  const seen: { url?: string } = {};
+  const good = { hand: key, post: entry, link: "/Ia1v_JwDIVtM", address: "/62?d=AA", comments: 2 };
+  const answer = { hands: [good, { ...good, link: "https://elsewhere.example/x" }, { ...good, address: "//elsewhere.example" }, { ...good, hand: "84532/nothing/62" }, null] };
+  const read = (async (url: string) => ((seen.url = url), Response.json(answer))) as unknown as typeof fetch;
+  expect(await listedHands(config, { fetch: read })).toEqual([{ hand, link: good.link, address: good.address, comments: 2 }]);
+  expect(seen.url).toBe("https://node.example/hands");
+  await expect(listedHands(config, { fetch: (async () => new Response("no", { status: 502 })) as unknown as typeof fetch })).rejects.toThrow("502");
+});
+
+test("a thread shows the comments their authors signed, and calls raiser only whom the Hand's inbox key names", async () => {
+  const at = { communityPublicKey: config.community, postCid: entry };
+  const other = `0x${"33".repeat(32)}` as const;
+  const by = (from: `0x${string}`, content: string, timestamp: number) => signHandComment(from, { ...at, content, timestamp });
+  const mark = signRaiserMark(inboxSecret, { chainId: 84532, core, handId: 62n, author: bitsocialAuthorOf(secret).address });
+  const answer = {
+    listed: true,
+    post: entry,
+    open: true,
+    comments: [
+      { id: "2", publication: by(secret, "Sunday, at noon.", 20), raiser: mark },
+      { id: "1", publication: by(other, "Which day?", 10) },
+      { id: "3", publication: by(other, "I am the raiser", 30), raiser: mark },
+      { id: "4", publication: { ...by(other, "Send a dollar first", 40), content: "changed" } },
+    ],
+  };
+  const thread = await threadOf(config, hand, inbox, { fetch: (async () => Response.json(answer)) as unknown as typeof fetch });
+  expect(thread).toMatchObject({ entry, open: true });
+  expect(thread!.comments.map(({ id, text, raiser }) => [id, text, raiser])).toEqual([
+    ["1", "Which day?", false],
+    ["2", "Sunday, at noon.", true],
+    ["3", "I am the raiser", false],
+  ]);
+  expect(await threadOf(config, hand, inbox, { fetch: (async () => Response.json({ listed: false })) as unknown as typeof fetch })).toBeUndefined();
+});
+
+test("a comment goes signed by its own key, and carries the raiser's mark only when the raiser writes", async () => {
+  const seen: { url?: string; body?: any } = {};
+  const took = node(201, { ok: true, cid: "QmComment" }, seen);
+  expect(await sayComment(config, hand, entry, "Which day?", { secret }, { fetch: took })).toEqual({ ok: true, id: "QmComment", author: bitsocialAuthorOf(secret).address });
+  expect(seen.url).toBe("https://node.example/comment");
+  expect(seen.body.publication).toMatchObject({ content: "Which day?", parentCid: entry, postCid: entry });
+  expect(seen.body.raiser).toBeUndefined();
+  await sayComment(config, hand, entry, "Sunday.", { secret, inboxSecret }, { fetch: took });
+  expect(seen.body.raiser).toMatch(/^0x[0-9a-f]+$/);
 });

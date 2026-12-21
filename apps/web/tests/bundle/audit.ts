@@ -94,6 +94,7 @@ export const READING_LINKS: Readonly<Record<string, string>> = {
   "https://creativecommons.org": "the whitepaper's licence, CC BY 4.0 (screens/paper, LICENCE_HREF)",
   "https://github.com": "\"What was checked, and what it found →\" under \"Unaudited\" on /core (screens/core, REVIEWS_HREF): the repository's reviews page",
   "https://farcaster.xyz": "\"Message\" under a link inside Farcaster's own client (miniapp.ts, MESSAGES): the client is asked to open its messages",
+  "https://seedit.app": "\"Read it in Seedit\" at the foot of the open Hands (src/bitsocial.ts, elsewhere): the same community in its own reader",
 };
 
 /** exit.html's own text: the one-line local web server command it prints for a page opened from disk. */

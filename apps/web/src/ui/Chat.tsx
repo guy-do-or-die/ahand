@@ -10,6 +10,8 @@ import { useWords } from "./words";
 export interface ChatLine {
   id: string;
   mine: boolean;
+  /** Who wrote it, over the message, where more than two people talk. */
+  who?: string;
   text: string;
   /** When it was written, in seconds, by its writer's own clock. */
   at?: number;
@@ -30,6 +32,8 @@ export interface ChatLine {
  * A conversation between the two people a Hand brought together, drawn the way a messenger draws
  * one and the same way on both sides (design/components.css, "Chat"): the reader's own messages
  * on the right, the other person's on the left, messages of one person in a row close together.
+ * Where everyone talks (a public Hand's comments) each message may carry its author's name (`who`),
+ * and `their` is empty.
  * Which side a message stands on says whose it is, so no name is written over each one; a screen
  * reader hears the name before the words.
  *
@@ -54,8 +58,9 @@ export function Chat({ lines, label, their, peer, testId, replies }: { lines: re
         return (
           <li key={line.id} className="ah-chat__line" data-from={line.mine ? "you" : peer} data-state={line.state}>
             {newDay ? <span className="ah-chat__day">{date}</span> : null}
+            {line.who && !line.mine ? <span className="ah-chat__who">{line.who}</span> : null}
             <p className="ah-chat__bubble">
-              <span className="sr-only">{line.mine ? words.you : their}: </span>
+              {line.mine || their ? <span className="sr-only">{line.mine ? words.you : their}: </span> : null}
               {line.writing ? (
                 <span className="ah-chat__writing" role="img" aria-label={words.writing}>
                   <i />

@@ -91,6 +91,13 @@ const ru: Record<keyof typeof en, string> = {
   "hand.code.notShown": "НЕ ПОКАЗЫВАЕТСЯ",
   "hand.notShown": "{site} не показывает эту руку.",
   "hand.notShown.lens": "Рука {n} остаётся в сети.",
+
+  "hand.comments.title": "Комментарии",
+  "hand.comments.none": "Комментариев пока нет.",
+  "hand.comments.write": "Написать комментарий",
+  "hand.comments.howto": "Комментарии видят все. Чтобы получить награду, нажмите «Могу помочь».",
+  "hand.comments.public": "Комментарии видят все.",
+  "hand.comments.failed": "Комментарий не отправлен. Попробуйте ещё раз.",
 };
 
 export default ru;

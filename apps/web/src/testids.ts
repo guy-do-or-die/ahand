@@ -90,6 +90,7 @@ export const TID = {
   /** Landing `/`. */
   landing: {
     why: "landing-why", // the three old habits the product stands on; each line's item has data-value: mouth | six | forward, and data-open
+    hands: "landing-hands", // the way to the open Hands, in a build with a list
     paper: "landing-paper", // the statement's last line, a link to the whitepaper
     hero: "landing-hero",
     gesture: "landing-gesture", // data-value: raise | pass | help | thank (a flip card)
@@ -105,6 +106,13 @@ export const TID = {
   },
 
   /** Raise `/raise`. */
+  hands: {
+    list: "hands-list", // the open Hands of the configuration's lists
+    item: "hands-item", // data-value: <chain>/<core>/<number>
+    empty: "hands-empty",
+    failed: "hands-failed",
+    elsewhere: "hands-elsewhere", // the same list in its own reader
+  },
   raise: {
     nav: "raise-nav", // the strip of sections; each item carries data-section
     what: "raise-what",
@@ -145,6 +153,7 @@ export const TID = {
     lockedCopy: "raise-locked-copy",
     savedTick: "raise-saved-tick",
     copyGone: "raise-copy-gone",
+    listedOpen: "raise-listed-open", // from there to the open Hands
     listed: "raise-listed", // whether a public Hand is in the open lists; data-value: offering | listed | not-listed
     error: "raise-error",
     cost: "raise-cost",
@@ -335,6 +344,9 @@ export const TID = {
 
   /** Hand view `/#…`, `/<chain>/<hand>`. */
   hand: {
+    comments: "hand-comments", // what everyone says of a public Hand; data-open: whether it takes more
+    commentInput: "hand-comment-input",
+    commentSend: "hand-comment-send",
     checking: "hand-checking",
     card: "hand-card",
     route: "hand-route",

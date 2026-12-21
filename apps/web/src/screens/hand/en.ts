@@ -94,6 +94,13 @@ const en = {
   "hand.code.notShown": "NOT SHOWN",
   "hand.notShown": "{site} doesn't show this hand.",
   "hand.notShown.lens": "Hand {n} stays on the network.",
+
+  "hand.comments.title": "Comments",
+  "hand.comments.none": "No comments yet.",
+  "hand.comments.write": "Write a comment",
+  "hand.comments.howto": "Everyone sees comments. To get the reward, press “I can help”.",
+  "hand.comments.public": "Everyone sees comments.",
+  "hand.comments.failed": "The comment wasn't sent. Try again.",
 };
 
 export default en;

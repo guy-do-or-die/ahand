@@ -27,6 +27,7 @@ import type { Intent } from "../wallet/send";
  * | links   | the relays' copies of short links made here, under the `vault` key     | random id      |
  * | watches | the watch for notifications on one of my keys, and what it lacks yet   | the key        |
  * | cursors | how far a log read got: the last block read and what it summed      | read + place   |
+ * | voices  | the key this device comments with under one public Hand, and no other  | the Hand       |
  *
  * A conversation's own side is in `outbox` (each message written down before it is sent); the
  * other person's side is in `heard`.
@@ -43,8 +44,8 @@ import type { Intent } from "../wallet/send";
 
 export const DB_NAME = "ahand";
 /** A new store is a new version. An upgrade makes whichever stores are missing, so it starts from any earlier version. */
-export const DB_VERSION = 9;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors"] as const;
+export const DB_VERSION = 10;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors", "voices"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "hidden";
@@ -336,6 +337,17 @@ export interface CursorRecord {
   give?: { signer: Address; payee: Address };
 }
 
+/**
+ * The key this device signs its public comments under one Hand with (src/lists.ts), so a second
+ * comment there comes from the same author. Each Hand has its own: nothing public ties a person's
+ * comments under two Hands together. It signs no Shake, no Give and moves no money.
+ */
+export interface VoiceRecord {
+  /** `handKey` of the Hand. */
+  hand: string;
+  secret: Hex;
+}
+
 interface EscrowRecord {
   intent: string;
   iv: Uint8Array;
@@ -423,6 +435,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("links")) db.createObjectStore("links", { keyPath: "id" });
   if (!has("watches")) db.createObjectStore("watches", { keyPath: "pubkey" });
   if (!has("cursors")) db.createObjectStore("cursors", { keyPath: "id" });
+  if (!has("voices")) db.createObjectStore("voices", { keyPath: "hand" });
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -490,6 +503,7 @@ interface Records {
   held: HeldRecord;
   watches: WatchRecord;
   cursors: CursorRecord;
+  voices: VoiceRecord;
 }
 type Keyed = keyof Records;
 

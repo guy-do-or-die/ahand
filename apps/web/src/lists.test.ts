@@ -3,12 +3,20 @@ import { describe, expect, test } from "bun:test";
 import type { ListKind } from "./config/schema";
 import { kindsOf, listingOf, offerToLists, outcomeOf, type HandWords, type Listing, type Offered } from "./lists";
 
-const words: HandWords = { title: "A bass player for Saturday", content: "", link: "https://ahand.example/AbCdEfGhIjKl" };
+const words: HandWords = { title: "A bass player for Saturday", content: "", link: "https://ahand.example/AbCdEfGhIjKl", terms: { reward: 0n, expiry: 1_800_000_000 } };
 const secrets = { bitsocial: `0x${"11".repeat(32)}` } as const;
 const community = "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN";
 
 /** A list that is not Bitsocial's: the seam asks for a name and one call, nothing else. */
-const listing = (name: string, offer: Listing["offer"], kind = "bitsocial"): Listing => ({ kind: kind as ListKind, name, offer });
+const listing = (name: string, offer: Listing["offer"], kind = "bitsocial"): Listing => ({
+  kind: kind as ListKind,
+  name,
+  offer,
+  elsewhere: { name: "Reader", at: name, url: "https://reader.example/" },
+  hands: async () => [],
+  thread: async () => undefined,
+  say: async () => ({ ok: false, reason: "refused" }),
+});
 const took = (id: string): Offered => ({ ok: true, id, author: "author" });
 
 describe("the open lists a public Hand is offered to", () => {

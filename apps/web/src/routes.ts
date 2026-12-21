@@ -97,6 +97,8 @@ export const ROUTES: readonly Route[] = [
   // The whitepaper: what aHand stands on, in the language the site speaks, with its PDF.
   { name: "paper", pattern: "/paper", screen: screen(() => import("./screens/paper/index.tsx")) },
   { name: "without-us", pattern: "/without-us", screen: screen(() => import("./screens/without-us/index.tsx")) },
+  // The open Hands of the configuration's lists (src/lists.ts); a build with no list says there is no such page.
+  { name: "hands", pattern: "/hands", screen: screen(() => import("./screens/hands/index.tsx")) },
   // Handy, the reference agent, at full size: where its corner's "Open in a window" leads.
   { name: "handy", pattern: "/handy", screen: screen(() => import("./screens/handy/index.tsx")) },
   ...(LOCAL

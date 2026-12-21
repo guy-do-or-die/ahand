@@ -13,7 +13,7 @@ export const COUNT_PATH = "/api/count";
 export const DETAILS_PATH = "/api/count/details";
 
 /** The screens by the names of the app's route table (apps/web/src/routes.ts), never an address. */
-export const SCREENS = ["landing", "hand", "proof", "shake", "give", "raise", "my", "thank", "down", "tip", "waiting", "care", "print", "check", "core", "paper", "without-us", "handy", "not-found"] as const;
+export const SCREENS = ["landing", "hand", "proof", "shake", "give", "raise", "my", "thank", "down", "tip", "waiting", "care", "print", "check", "core", "paper", "without-us", "hands", "handy", "not-found"] as const;
 export type Screen = (typeof SCREENS)[number];
 
 /** Why an action was not sent, or was lost: the app's own reasons (apps/web/src/wallet/send.ts `SendResult`). */

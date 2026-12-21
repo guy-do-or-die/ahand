@@ -11,6 +11,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { isListed, useDecimals } from "../hand/useHeld";
+import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
@@ -203,6 +204,16 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             />
           ))}
         </Section>
+      ) : null}
+
+      {/* What everyone says of a public Hand. The raiser writes as the raiser, so the field waits for the Hand's keys. */}
+      {record?.mode === "public" && core ? (
+        <Comments
+          hand={{ chainId, core, handId: handId.toString() }}
+          inbox={secrets?.inbox?.pub}
+          raiser={secrets?.inbox ? { inboxSecret: secrets.inbox.secret, ...(secrets.post ? { post: secrets.post } : {}) } : undefined}
+          silent={!secrets?.inbox}
+        />
       ) : null}
 
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
