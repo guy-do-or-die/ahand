@@ -3,8 +3,7 @@
 # The node stops for the few seconds this takes, so the database is whole. Whoever holds the file holds
 # the community: keep it as a key.
 set -euo pipefail
-# As root there, whether SSH comes in as root or as a user with sudo (OVHcloud's images: ubuntu).
-on() { ssh "$SERVER" "\$([ \$(id -u) = 0 ] || echo sudo -n) bash -c $(printf %q "$1")"; }
+. "$(dirname "$0")/remote.sh"
 SERVER=${1:?backup.sh user@server file.tar.gz} FILE=${2:?a file}
 [ ! -e "$FILE" ] || { echo "$FILE is there already" >&2; exit 1; }
 AT=/srv/ahand-bitsocial

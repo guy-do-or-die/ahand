@@ -23,7 +23,7 @@ Three programs on one server (`compose.yml`), each started again after a fault o
 
 Limits: 32 KB a request, 20 posts at once from one address and one more every ten seconds, 8 handled together, at most two checks a second over time. Addresses are kept in memory for the limit alone. Nothing logs them.
 
-It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. OVHcloud's VPS-1 (2 cores, 4 GB, 40 GB) fits with room to spare: from $4.54 a month by its page as read on 2026-12-21. Look at the hoster's rules on peer-to-peer programs first, and at whether UDP reaches the machine: a platform that passes HTTP and TCP alone (Railway) leaves the node half its addresses.
+It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. A cloud instance with one core and 2 GB fits (Vultr's `vc2-1c-2gb`, $10 a month on 2026-12-21, by its public list of plans). Look at the hoster's rules on peer-to-peer programs first, and at whether UDP reaches the machine: a platform that passes HTTP and TCP alone (Railway) leaves the node half its addresses.
 
 ## Putting it on a server
 

@@ -33,4 +33,4 @@ services:
     environment: { HOST: "${HOST}", TLS: "${TLS:-}" }
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "./data/caddy:/data"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "./sites:/etc/caddy/sites:ro", "./data/caddy:/data"]

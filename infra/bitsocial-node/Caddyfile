@@ -23,3 +23,5 @@
 		respond 404
 	}
 }
+# Another program of this server under its own name (infra/own-relay puts its file here).
+import /etc/caddy/sites/*.caddy
