@@ -23,8 +23,14 @@ const ROOT = resolve(import.meta.dir, "../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const README = read("README.md");
 
-/** The current pages: the README and the pages at the top of docs/. The numbered folders describe the earlier Core. */
+/** The current pages: the README and the pages at the top of docs/. The numbered folders are the history of the design. */
 const PAGES = ["README.md", ...readdirSync(join(ROOT, "docs")).filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`)].sort();
+
+/** Every page of the repository, the numbered folders and the READMEs of its parts among them. */
+const EVERY_PAGE = Bun.spawnSync(["git", "ls-files", "-z", "*.md"], { cwd: ROOT }).stdout.toString().split("\0").filter((path) => path !== "" && existsSync(join(ROOT, path)));
+
+/** The pages in the numbered folders that say what holds now. */
+const CURRENT_IN_FOLDERS = ["docs/30-architecture/sdk-and-link-protocol.md", "docs/30-architecture/subgraph.md", "docs/40-applications/README.md", "docs/50-implementation/README.md", "docs/50-implementation/testing.md", "docs/70-decisions/README.md"];
 
 /** The pages that name every path from the repository's root. */
 const FROM_ROOT = ["README.md", "docs/limits.md", "docs/defaults.md", "docs/runbook.md", "docs/deploy.md", "docs/core.md", "docs/glossary.md", "docs/how-it-works.md", "docs/app-duties.md", "docs/without-the-site.md", "docs/evidence.md", "docs/reviews.md"];
@@ -163,7 +169,8 @@ describe("the tree", () => {
 describe("pages", () => {
   test("every relative link points at a file that exists, and every anchor into a page at a heading of it", () => {
     const broken: string[] = [];
-    for (const page of PAGES) {
+    expect(EVERY_PAGE).toContain("docs/README.md");
+    for (const page of EVERY_PAGE) {
       for (const [, target] of read(page).matchAll(/\]\(([^)\s]+)\)/g)) {
         if (/^(https?:|mailto:)/.test(target!)) continue;
         const [path, hash] = target!.split("#") as [string, string | undefined];
@@ -176,6 +183,19 @@ describe("pages", () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  test("the map names every page at the top of docs/, and a page in a numbered folder says at its top that it is history or, a decision, what of it holds", () => {
+    const map = read("docs/README.md");
+    expect(PAGES.filter((page) => page.startsWith("docs/") && page !== "docs/README.md" && !map.includes(`](${page.slice("docs/".length)})`))).toEqual([]);
+
+    const folders = EVERY_PAGE.filter((page) => /^docs\/\d\d-/.test(page));
+    expect(folders.length).toBeGreaterThan(CURRENT_IN_FOLDERS.length);
+    const silent = folders.filter((page) => {
+      const top = read(page).split("\n").slice(0, 6).join("\n");
+      return !(page.includes("/70-decisions/0") ? /^(Now: |Superseded by )/m : /^> \*\*History\.\*\* /m).test(top);
+    });
+    expect(silent).toEqual(CURRENT_IN_FOLDERS);
   });
 
   test("a path named from the root exists, and a quoted test title stands in the test file of its cell", () => {
