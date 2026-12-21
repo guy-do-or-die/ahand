@@ -77,7 +77,7 @@ const en = {
   "give.delivered.many": "Delivered to {acks} of {of} relays.",
   "give.relay.what": "What is a relay?",
   "give.relay.body":
-    "A relay is a small server that holds sealed messages until the raiser's device picks them up. It cannot read what a message says, but it sees which inbox the message is for, when it was sent and picked up, and the IP addresses of the devices that send and fetch it. If none can be reached, the answer can travel as a link instead, back along the people the hand came through.",
+    "A relay is a small server that holds sealed messages until the raiser's device picks them up. It cannot read what a message says, but it sees which inbox the message is for, when it was sent and picked up, and the IP addresses of the devices that send and fetch it. aHand itself runs one of the relays. If none can be reached, the answer can travel as a link instead, back along the people the hand came through.",
   "give.fallback":
     "We couldn't reach them directly. Send this back to whoever sent you the link — each person knows the one before.",
   "give.retrying": "We keep trying on this device while this page is open.",
