@@ -41,7 +41,19 @@ What needs the project owner's own account or domain is marked **owner**.
    bun packages/deliver/scripts/probe.ts wss://relay.ahand.in --own
    ```
 
-How long it keeps is ours to set. Nothing is deleted by age now: a short link's blob (180 days) and a watch go when the expiration they name comes, an answer names none and stays. The bound is the disk: 10 GB is about two million messages, and a full disk takes no new ones. There is no backup, as the other relays hold copies.
+## How long it keeps
+
+| What | How long |
+|---|---|
+| An answer or a message (kind 1059) | 365 days from when it came |
+| A short link's blob (kind 1059) | 180 days: the expiration it names |
+| A watch (kind 30078) | up to 90 days: the expiration it names; replaced by a newer one at once |
+| A watch its author asked to delete | hidden from everyone at once, off the disk within about a day |
+| The request to delete it (kind 5) | 365 days from when it came |
+
+365 days cover a Hand's 180 and one full extension. nostr-rs-relay deletes what is past its own expiration and has no setting for the rest, so `sweep.py` does that once a day (`ahand-relay-sweep.timer`, installed by `deploy.sh`). A Hand extended further may lose its oldest answers here; the devices that read them keep them.
+
+The other bound is the disk: 10 GB is about two million messages, and a full one takes no new ones. There is no backup, as the other relays hold copies.
 
 ## Its place in the list
 
@@ -49,4 +61,4 @@ It is the last in `RECOMMENDED_RELAYS` (`packages/deliver/src/relays.ts`), in bo
 
 ## Watching it
 
-On the server, in `/srv/ahand-relay`: `sudo docker compose logs -f relay`, and `df -h /srv/ahand-relay/data` for how full its disk is. The database grows by about 5 kB per message; at ten thousand messages a month that is about 50 MB.
+On the server, in `/srv/ahand-relay`: `sudo docker compose logs -f relay`, `journalctl -u ahand-relay-sweep` for what the last clearings took away, and `df -h /srv/ahand-relay/data` for how full its disk is. The database grows by about 5 kB per message; at ten thousand messages a month that is about 50 MB.

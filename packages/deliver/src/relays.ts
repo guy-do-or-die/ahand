@@ -143,7 +143,7 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     maxMessageBytes: 131_072,
     publishMs: 483,
     readMs: 384,
-    notes: "aHand's own (infra/own-relay), running since 2026-12-21; how long it keeps is a setting of ours: no limit now, and an event that names its expiration goes then; from the same machine that day nos.lol took 582 / 427 ms and relay.ditto.pub 1091 / 974; kinds 1059, 30078 and 5 alone, and a filter that names nobody brings nothing; took a blob of 22 000 characters and 120 wraps in a row and served them back, kept the newest watch alone and dropped it when asked; its log names no addresses",
+    notes: "aHand's own (infra/own-relay), running since 2026-12-21; how long it keeps is ours to set: 365 days from when it came, or less when the event names its expiration; from the same machine that day nos.lol took 582 / 427 ms and relay.ditto.pub 1091 / 974; kinds 1059, 30078 and 5 alone, and a filter that names nobody brings nothing; took a blob of 22 000 characters and 120 wraps in a row and served them back, kept the newest watch alone and served it no more once asked to delete it; its log names no addresses",
   },
 ];
 

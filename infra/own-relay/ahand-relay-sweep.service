@@ -1,0 +1,7 @@
+[Unit]
+Description=Clears aHand's own relay of what is over a year old or was asked to be deleted
+RequiresMountsFor=/srv/ahand-relay/data
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /srv/ahand-relay/sweep.py /srv/ahand-relay/data/nostr.db 365

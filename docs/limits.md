@@ -81,7 +81,7 @@ An raiser's link keys and inbox key come from one signature of a fixed message (
 
 Someone who logs in with email, a social account or a passkey gets a wallet that Privy keeps ([app](app.md#logging-in-through-privy)). Using it needs Privy's service. Money already in Core waits for that account as for any other.
 
-### 18. Answers travel through public relays
+### 18. Answers travel through relays, five public ones and aHand's own
 
 An answer goes sealed to six Nostr relays: five public ones of different operators and aHand's own. They can't read it, but they see which inbox it is for, when it was sent and fetched, and the IP addresses of the devices that send and fetch it ([delivery](delivery.md#what-a-relay-sees)). When none of them can be reached, the answer travels as a link instead.
 

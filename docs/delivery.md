@@ -95,7 +95,7 @@ With 200 keys (two subscriptions per connection) every key was read within 0.5 /
 | `wss://relay.ditto.pub` | Soapbox | Cloudflare | ditto-relay 2.5.1 | 4 000 000 bytes | 387 / 206 | 300 days or more |
 | `wss://relay.coinos.io` | Coinos | Cloudflare | strfry 1.1.0-beta5 | 2 097 152 bytes | 378 / 294 | 250 days or more |
 | `wss://nostr.data.haus` | data.haus | Hetzner | strfry 1.1.3 | 131 072 bytes | 285 / 292 | 300 days or more |
-| `wss://relay.ahand.in` | aHand | AWS | nostr-rs-relay 0.10.0 | 131 072 bytes | 483 / 384 (2026-12-21) | as long as aHand sets: no limit now, an event that names its expiration goes then |
+| `wss://relay.ahand.in` | aHand | AWS | nostr-rs-relay 0.10.0 | 131 072 bytes | 483 / 384 (2026-12-21) | 365 days from when it came, set by aHand ([own-relay](../infra/own-relay/README.md#how-long-it-keeps)); an event that names its expiration goes then |
 
 Each accepted the gift wrap from anyone, asked for no authentication, and gave it back intact by id and by `#p`, again 5 minutes later and again 21 days later. The five public ones: five operators on three hosting networks, all keeping events on disk; one runs a different relay program, so one strfry fault cannot take out all five. Losing any two still leaves three operators, and losing a whole hosting network leaves at least three relays. A relay may refuse an event well below its message limit (nos.lol refused an 87 769-byte test event); a 2 000-byte give link wraps to about 5 kB.
 

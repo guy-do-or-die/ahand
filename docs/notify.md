@@ -45,7 +45,7 @@ the sender's page (anywhere)
 
 ## The relays
 
-Measured on 2026-12-13 on the public configuration's five relays with one throwaway key (three events of its own data, 944 characters, and a request to delete): `nos.lol`, `relay.ditto.pub`, `relay.coinos.io` and `nostr.data.haus` served each event back by its author, kept the newest alone, four minutes later too, and refused an older one. `relay.nos.social` refuses the kind. aHand's own relay, `relay.ahand.in`, tried on 2026-12-21, served an event back by its author, kept the newest alone and deleted it when asked. So a watch stands on four relays of four operators. All five answered OK to the request to delete. Whether one heeds it was not seen, since the newer event had already taken the place of the one it named. How long they keep a watch was not measured.
+Measured on 2026-12-13 on the public configuration's five relays with one throwaway key (three events of its own data, 944 characters, and a request to delete): `nos.lol`, `relay.ditto.pub`, `relay.coinos.io` and `nostr.data.haus` served each event back by its author, kept the newest alone, four minutes later too, and refused an older one. `relay.nos.social` refuses the kind. aHand's own relay, `relay.ahand.in`, tried on 2026-12-21, served an event back by its author, kept the newest alone and stopped serving it when asked to delete it; it goes off the disk with the next daily clearing. So a watch stands on four relays of four operators. All five answered OK to the request to delete. Whether one heeds it was not seen, since the newer event had already taken the place of the one it named. How long they keep a watch was not measured.
 
 ## Who learns what
 
