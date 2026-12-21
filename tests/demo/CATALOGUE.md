@@ -26,12 +26,12 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | uc:permissionless Permissionless finalization: strangers refund and withdraw to the payee | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
-| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ⬜ |  |  |
+| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ✅ | [fund-after-thank](#fund-after-thank), [shaker-records-shake](#shaker-records-shake), [signed-reply](#signed-reply) |  |
 | uc:negative A 👎 on the other side of an ended hand, with its price | ⬜ |  |  |
 | uc:eas EAS-timestamped Give | — not built |  |  |
 | uc:relayed-thank Relayed thank / auto-refund: only the raiser thanks, and a refund waits for somebody's press | — not built |  |  |
 | uc:paymaster Gas paid in USDC, for a wallet Privy keeps on a network with a bundler (no stand or fork has one) | ⚙️ Core/SDK |  |  |
-| uc:charity 1 % of the reward to a fund from the list Signals keeps | ⬜ |  |  |
+| uc:charity 1 % of the reward to a fund from the list Signals keeps | ✅ | [fund-after-thank](#fund-after-thank) |  |
 | uc:replay Chain fork / cross-core replay | ⚙️ Core/SDK |  |  |
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
@@ -42,13 +42,13 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
 | flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
 | flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp) |  |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [privy-email](#privy-email) | give-words-survive-social-login |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [privy-email](#privy-email), [signed-reply](#signed-reply) | give-words-survive-social-login |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
-| flow:tip Tip: an answer and its route, the hand open or closed | ⬜ |  |  |
-| flow:fund Send money to a fund: under the receipt, or from one's own answer | ⬜ |  |  |
+| flow:tip Tip: an answer and its route, the hand open or closed | ✅ | [tip-without-closing](#tip-without-closing) |  |
+| flow:fund Send money to a fund: under the receipt, or from one's own answer | ✅ | [fund-after-thank](#fund-after-thank) |  |
 | flow:down Put a 👎: the days left, the price, where the money goes | ⬜ |  |  |
-| flow:person A person's sheet: their Signals, and recording a 🤝 | ⬜ |  |  |
+| flow:person A person's sheet: their Signals, and recording a 🤝 | ✅ | [shaker-records-shake](#shaker-records-shake) |  |
 | flow:about-pages Print, the page about the contract, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
 
 ✅ a scenario shows it · 📝 planned · ⬜ no scenario yet · ⚙️ tested below the browser only · — not built
@@ -77,14 +77,14 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reache
 | End | | Reached by | Shortest path (generated scenario) |
 |---|---|---|---|
 | refunded p0 g0 f0 e0 | ✅ | [life (tent)](#life), [expired-refund](#expired-refund) | raise → expire → refund (`model-expire-refund`) |
-| thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email) | raise → answer → thank (`model-give-thank`) |
+| thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email), [fund-after-thank](#fund-after-thank), [signed-reply](#signed-reply) | raise → answer → thank (`model-give-thank`) |
 | refunded p0 g0 f0 e1 | ⬜ |  | raise → extend → expire → refund (`model-extend-expire-refund`) |
 | refunded p0 g0 f1 e0 | ⬜ |  | raise → top up → expire → refund (`model-fund-expire-refund`) |
 | refunded p0 g1 f0 e0 | ⬜ |  | raise → answer → expire → refund (`model-give-expire-refund`) |
 | refunded p1 g0 f0 e0 | ⬜ |  | raise → shake → expire → refund (`model-shake-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
-| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-giver](#not-set-up-giver), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit) | raise → shake → answer → thank (`model-shake-give-thank`) |
+| thanked p1 g1 f0 e0 | ✅ | [first-loop](#first-loop), [life (bike)](#life), [life (book)](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [zero-reward](#zero-reward), [app-shake-margin](#app-shake-margin), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw), [not-set-up-giver](#not-set-up-giver), [proof-and-check](#proof-and-check), [site-down-exit](#site-down-exit), [shaker-records-shake](#shaker-records-shake), [tip-without-closing](#tip-without-closing) | raise → shake → answer → thank (`model-shake-give-thank`) |
 | refunded p0 g0 f1 e1 | ⬜ |  | raise → top up → extend → expire → refund (`model-fund-extend-expire-refund`) |
 | refunded p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → expire → refund (`model-give-extend-expire-refund`) |
 | refunded p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → expire → refund (`model-give-fund-expire-refund`) |
@@ -1137,6 +1137,150 @@ Runs on: fork · covers: uc:smart-wallets, flow:give · tags: privy, email, wall
 Checked on the chain at the end:
 
 - Hand "cat" is thanked
+- Aiko received 20 test dollars
+
+### fund-after-thank
+
+**Thanked, then 1 % of the reward goes to a fund, from each side**
+
+Aiko knows where to have an old accordion repaired, and Maya thanks her. Under the receipt stands one quiet row: send money to the fund. Maya opens it and sends 1 % of the reward, 0.2. The thank is recorded with it: 🙏 for Maya, 🙌 for Aiko, and half of the money is counted for each. Then Aiko opens her own answer and sends 1 % too. It is her own money, and half of it is counted for her.
+
+Runs on: stand · covers: uc:charity, uc:signals, flow:fund · tags: signals, fund
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Who repairs old accordions?”, 20 test dollars, unlisted
+2. Maya sends Aiko the link
+3. Aiko can help and answers
+4. Maya thanks the answer: one transaction pays everyone
+   - balance of @gina: changes by 20
+   - Signals recorded for @nina: nothing
+   - Signals recorded for @gina: nothing
+5. Under the receipt Maya sends 1 % of the reward to the fund
+   - before the swipe: screen: `thank.fundMarks` shows, says thank.fund.once, data-value=🙏 | 🙌
+   - before the swipe: screen: `thank.fundSend` shows, says thank.fund.send (amount=$0.2), enabled
+   - screen: `thank.fundDone` shows, data-value=200000
+   - balance of @nina: changes by -0.2
+   - balance of @fund: changes by 0.2
+   - Signals recorded for @nina: 1 🙏, 0.1 counted
+   - Signals recorded for @gina: 1 🙌, 0.1 counted
+6. Aiko opens her answer: she was thanked for it. She sends 1 % too
+   - screen: `thank.fundDone` shows, data-value=200000
+   - balance of @gina: changes by -0.2
+   - balance of @fund: changes by 0.2
+   - Signals recorded for @gina: 0.1 counted
+   - Signals recorded for @nina: nothing
+
+Checked on the chain at the end:
+
+- Hand "accordion" is thanked
+- the fund received 0.4 test dollars
+- Aiko received 19.8 test dollars
+
+### shaker-records-shake
+
+**The one who passed it on records their 🤝**
+
+Alex passes Maya's link on to Aiko and names his own account for his 10%. Maya thanks Aiko, and Alex gets his 2 at once. His 🤝 waits in his own sheet: the hand on the disc says one can be recorded, and one quiet press records it. It costs the network fee alone.
+
+Runs on: stand · covers: uc:signals, flow:person · tags: signals, margins
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Alex | shaker | dev account 2 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Who can teach me to sail this summer?”, 20 test dollars, unlisted
+2. Maya sends Alex the link
+3. Alex shakes it on with a 10% margin
+4. Alex sends the link on to Aiko
+5. Aiko can help and answers
+6. Maya thanks the answer: one transaction pays everyone
+   - balance of @alex: changes by 2
+   - Signals recorded for @alex: nothing
+7. Alex records their 🤝
+   - before the swipe: screen: `shell.personShakeWaiting` shows, data-value=1
+   - Signals recorded for @alex: 1 🤝
+   - Signals recorded for @nina: nothing
+   - Signals recorded for @gina: nothing
+
+Checked on the chain at the end:
+
+- Hand "sail" is thanked
+- Alex received 2 test dollars
+- Aiko received 18 test dollars
+
+### tip-without-closing
+
+**A tip for an answer that helped in part; the hand stays open**
+
+Aiko's answer helps Maya with half of what she asked. Maya tips it 5 from her own money without closing the hand: the tip goes the way the answer came, 0.5 to Alex, who passed the link on with 10%, and 4.5 to Aiko. The reward has not moved, and the hand waits on. Later Maya thanks the same answer, and the reward goes the same way.
+
+Runs on: stand · covers: flow:tip · tags: tip, margins
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Alex | shaker | dev account 2 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Who can translate my grandmother's letters from Georgian?”, 20 test dollars, unlisted
+2. Maya sends Alex the link
+3. Alex shakes it on with a 10% margin
+4. Alex sends the link on to Aiko
+5. Aiko can help and answers
+6. Maya opens My hands on the device that raised it and reads the answer
+7. Maya tips the answer 5 from her own money, without closing the hand
+   - before the swipe: screen: `thank.predictedRow` shows, data-payee=@alex, data-amount=500000
+   - before the swipe: screen: `thank.tipSwipe` shows, says thank.tip.swipe (amount=$5)
+   - screen: `thank.tipDone` shows, says thank.tip.done (amount=$5)
+   - balance of @nina: changes by -5
+   - balance of @alex: changes by 0.5
+   - balance of @gina: changes by 4.5
+   - Core: Hand "letters" state open, reward 20
+8. Maya thanks the answer: one transaction pays everyone
+   - balance of @alex: changes by 2
+   - balance of @gina: changes by 18
+
+Checked on the chain at the end:
+
+- Hand "letters" is thanked
+- Alex received 2.5 test dollars
+- Aiko received 22.5 test dollars
+
+### signed-reply
+
+**The details wait for the raiser's reply, and the reply can be proved**
+
+Aiko writes her answer in two parts. The first line goes to Maya at once; the details stay on Aiko's phone. When Maya replies, the details go by themselves. With the reply Aiko holds the raiser's signed reply: she saves it as a file, and Signals itself accepts it, for her and for nobody else. So if Maya takes the details and never thanks her, Aiko can put a 👎. Here Maya thanks her.
+
+Runs on: stand · covers: uc:signals, flow:give · tags: signals, signed-reply, chat
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Where can I work near the station before nine?”, 20 test dollars, unlisted
+2. Maya sends Aiko the link
+3. Aiko answers in two parts: the first line goes now, the details wait on her phone
+   - screen: `give.gistState` shows, says give.gist.waits, data-value=waiting
+4. Maya reads the first line and nothing more
+   - details-held-back (Café Lumen, the lane behind platform 2. …)
+5. Maya replies, and the details come by themselves
+   - giver-reached-raiser (Café Lumen, the lane behind platform 2. …)
+6. Aiko holds Maya's signed reply: it leaves her the right to a 👎
+   - screen: `give.gistState` shows, says give.gist.good, data-value=sent
+   - saved-reply-checks
+7. Maya thanks the answer: one transaction pays everyone
+
+Checked on the chain at the end:
+
+- Hand "cafe" is thanked
 - Aiko received 20 test dollars
 
 ## Planned
