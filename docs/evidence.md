@@ -36,6 +36,8 @@ What shows each property of the system, and what that does not show. Every row n
 | Property | Shown by | What it does not show |
 |---|---|---|
 | Every screen and flow | `tests/e2e/smoke/` against a stand | A real wallet extension: the stand's dev wallet stands in |
+| When it goes wrong between the press and the end, money moves once and the screen says what is true | `tests/e2e/smoke/lost.spec.ts` (a lost answer, a reload, a second tab, the network gone, a no at the second step), `why.spec.ts` (a no to the first), `fund.spec.ts`, `money.spec.ts` | An account whose gas is paid in USDC: its sends are the unit tests of `apps/web/src/wallet` |
+| Handy's place in the app | `tests/e2e/smoke/handy.spec.ts`, against a server the test plays | Handy's own server and the truth of its answers |
 | People in separate browsers, a Hand's whole life | the demo engine's scenarios (`tests/demo`, its README) | |
 | Time is the chain's, not the device's | `tests/e2e/clock.spec.ts`, `tests/e2e/guards/wallclock.spec.ts`, `apps/web/tests/guards/clock.test.ts` | |
 | Fail closed on a bad link, another Core or a newer format | `tests/e2e/guards/failclosed.spec.ts` | |

@@ -115,9 +115,11 @@ The view server's own tests (`apps/view`) take free ports. The server itself rea
 ## Browser suites
 
 The Playwright suites in `tests/e2e` run against a running stand, by hand (CI does not run them).
-Chromium only; the first time, `bunx playwright install chromium`. For the guards and the whole suite
+They open Chromium; with `AHAND_PW_ENGINE=webkit` in front, Safari's engine. The first time,
+`bunx playwright install chromium` (or `webkit`). For the guards and the whole suite
 bring the stand up with `--count`, so the app sends its [numbers](docs/count.md) as the public build
-does: on a stand without it the guards that read them fail.
+does: on a stand without it the guards that read them fail. `keeps.spec.ts`, the site kept in the
+browser, runs on a stand brought up with `--keep` and skips on any other.
 
 ```sh
 bun infra/stand/stand.ts up --slot 3 --count                     # and the same for each slot of STAND_SLOTS
