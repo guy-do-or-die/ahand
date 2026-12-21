@@ -8,14 +8,14 @@ name = "aHand relay"
 description = "Carries aHand's private messages (NIP-17 gift wraps) and short-link blobs (kind 1059), watches for notifications (kind 30078) and requests to delete them (kind 5). Anyone may write and read them; nothing else is kept."
 
 [database]
-# The volume fly.toml mounts (the Dockerfile passes the same path as --db).
+# The folder compose.yml mounts (the Dockerfile passes the same path as --db).
 data_directory = "/usr/src/app/db"
 
 [network]
 address = "0.0.0.0"
 port = 8080
-# Fly's proxy names the visitor's address here; without it every limit would see the proxy.
-remote_ip_header = "fly-client-ip"
+# Caddy names the visitor's address here; without it every limit would see the proxy.
+remote_ip_header = "x-forwarded-for"
 
 [options]
 # A wrap is back-dated up to two days (NIP-59); one dated ahead of the clock by more than this is refused.

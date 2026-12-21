@@ -1,6 +1,6 @@
 # The node of aHand's Bitsocial community
 
-**Nothing here is deployed.** This folder is the program and the steps. The server, its payment and the DNS record are the project owner's (marked **owner** below).
+**It runs at `https://list-test.ahand.in` since 2026-12-21**, with the community of the test site, and no site posts to it yet. This folder is the program and the steps. The server, its payment and the DNS record are the project owner's (marked **owner** below).
 
 A public Hand can stand in an open list for readers of another network (`lists` in the site's configuration, `apps/web/src/lists.ts`). For the Bitsocial kind that list is a community, and a community lives on a node. This one:
 

@@ -1,0 +1,16 @@
+# aHand's own relay beside the Bitsocial node on one server. It listens on the server's loopback; the
+# node's Caddy gives it its name and certificate (relay.caddy). It starts again by itself.
+name: ahand-relay
+services:
+  relay:
+    build: .
+    image: ahand-own-relay
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./data:/usr/src/app/db"]
+    # Its log names the address of everyone who connects; warnings alone do not.
+    environment: { RUST_LOG: warn }
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }

@@ -36,11 +36,11 @@ What it does not change: it is one more copy beside the public relays, not inste
 
 ## Cost
 
-As the own relay: one `shared-cpu-1x` machine with 256 MB and a 1 GB volume, **about $2.35 a month** (Fly.io's prices read on 2026-12-12 for that folder). A million records of the largest size would need a 2 GB volume, $0.15 a month more.
+One `shared-cpu-1x` machine with 256 MB and a 1 GB volume, **about $2.35 a month** (Fly.io's prices read on 2026-12-12). A million records of the largest size would need a 2 GB volume, $0.15 a month more.
 
 ## Deploying
 
-1. **owner** — a Fly.io account with a payment card, `flyctl` installed, `fly auth login` (the same as for the own relay).
+1. **owner** — a Fly.io account with a payment card, `flyctl` installed, `fly auth login`.
 2. From this folder:
 
    ```
