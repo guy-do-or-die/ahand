@@ -41,7 +41,7 @@ What needs the project owner's own account or domain is marked **owner**.
    bun packages/deliver/scripts/probe.ts wss://relay.ahand.in --own
    ```
 
-5. How long it keeps is read after a day and after a week, as the others' was (`docs/delivery.md`, "How long they keep").
+How long it keeps is ours to set. Nothing is deleted by age now: a short link's blob (180 days) and a watch go when the expiration they name comes, an answer names none and stays. The bound is the disk: 10 GB is about two million messages, and a full disk takes no new ones. There is no backup, as the other relays hold copies.
 
 ## Its place in the list
 
