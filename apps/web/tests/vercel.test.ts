@@ -27,6 +27,9 @@ import {
   COUNT_DIR,
   COUNT_ENTRY,
   COUNT_URL,
+  SPONSOR_DIR,
+  SPONSOR_ENTRY,
+  SPONSOR_URL,
   exitProblem,
   expectedVercelJson,
   formatJson,
@@ -44,6 +47,7 @@ import {
   publicConfig,
   projectProblem,
   stageCount,
+  stageSponsor,
   stageFunction,
   stageNotify,
   PUBLIC_NETWORKS,
@@ -211,7 +215,7 @@ describe("the test site (apps/test-site): the same commit on the test network, a
     expect(existsSync(join(testSite.dist, ".well-known/farcaster.json"))).toBe(false);
   });
 
-  test("it has no function that needs a key or a store: no notifications, no counts", () => {
+  test("it has no function that needs a key or a store: no notifications, no counts, no paying of gas", () => {
     expect(Object.keys(settings.functions)).toEqual([FUNCTION_ENTRY]);
     expect(serve("/api/notify/ready", settings, testSite.dist).notify).toBeUndefined();
     expect(serve("/api/count", settings, testSite.dist).count).toBeUndefined();
@@ -500,7 +504,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
     expect(readFileSync(join(VERCEL_ROOT, FUNCTION_ENTRY), "utf8")).toContain(`export { default } from "../${FUNCTION_DIR}/handler.mjs";`);
     expect(JSON.parse(readFileSync(join(VERCEL_ROOT, "api/package.json"), "utf8"))).toEqual({ private: true, type: "module", engines: { node: "24.x" } });
     expect(config.previews).toBe(true);
-    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 60 }, [COUNT_ENTRY]: { includeFiles: `${COUNT_DIR}/**`, maxDuration: 5 } });
+    expect(vercel.functions).toEqual({ [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: 10 }, [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: 60 }, [COUNT_ENTRY]: { includeFiles: `${COUNT_DIR}/**`, maxDuration: 5 }, ...(config.sponsor ? { [SPONSOR_ENTRY]: { includeFiles: `${SPONSOR_DIR}/**`, maxDuration: 30 } } : {}) });
   });
 
   test("Vercel's route compiler sends Hands' addresses and cards to the function, with the app's headers; everything else stays as before", () => {
@@ -521,7 +525,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
 
   test("a static-only host (previews false) has no function and no rewrite to it", () => {
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const off = vercelJson({ ...config, previews: false, handy: null, notify: false, count: false }, exit);
+    const off = vercelJson({ ...config, previews: false, handy: null, notify: false, count: false, sponsor: false }, exit);
     expect(off.rewrites).toEqual([{ source: APP_PATHS, destination: "/index.html" }]);
     expect("functions" in off).toBe(false);
     const on = vercelJson({ ...config, previews: undefined, handy: null, notify: undefined, count: undefined }, exit);
@@ -760,7 +764,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     }
     for (const path of ["/api/notifyx", "/api/notified/sent", "/raise"]) expect({ path, notify: serve(path).notify }).toEqual({ path, notify: undefined });
     const exit = readFileSync(join(dist, "exit.html"), "utf8");
-    const off = vercelJson({ ...config, notify: false, count: false }, exit);
+    const off = vercelJson({ ...config, notify: false, count: false, sponsor: false }, exit);
     expect(off.rewrites.some((rule) => rule.destination === NOTIFY_URL)).toBe(false);
     expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY]);
   });
@@ -911,7 +915,7 @@ describe("the count server's Vercel Function: its addresses, and the function al
     for (const path of ["/api/counted", "/api/count/other", "/raise"]) expect({ path, count: serve(path).count }).toEqual({ path, count: undefined });
     const off = vercelJson({ ...config, count: false }, readFileSync(join(dist, "exit.html"), "utf8"));
     expect(off.rewrites.some((rule) => rule.destination === COUNT_URL)).toBe(false);
-    expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY, NOTIFY_ENTRY]);
+    expect(Object.keys(off.functions ?? {})).toEqual([FUNCTION_ENTRY, NOTIFY_ENTRY, ...(config.sponsor ? [SPONSOR_ENTRY] : [])]);
   });
 
   test("the app's page names its commit; exit.html and the copy people keep name none and hold no code that counts", () => {
@@ -978,6 +982,33 @@ describe("the count server's Vercel Function: its addresses, and the function al
       { token: "Bearer a-token", args: [1, day, `crash|TypeError|${main}:1:2|hand|${commit}`, 5_000, expect.any(Number)] },
       { token: "Bearer a-token", args: [1, day, `TypeError\nbuild ${commit}\nChrome 143`, 50, expect.any(Number)] },
     ]);
+  }, 120_000);
+});
+
+describe("the sponsor server's Vercel Function, alone under node", () => {
+  test("its address is its file's own; with no key it is closed and pays for nothing", async () => {
+    // The site has it only where its configuration says so; a file left in api/ would be a function without its folder.
+    expect(existsSync(join(VERCEL_ROOT, SPONSOR_ENTRY))).toBe(config.sponsor === true);
+    expect(`/${SPONSOR_ENTRY}`).toBe(`${SPONSOR_URL}.mjs`);
+    const repo = join(scratch, "repo-sponsor");
+    await stageSponsor(configFile, join(repo, "apps/web"));
+    const { traced, files } = await functionFileList(repo, join(repo, "apps/web"), SPONSOR_ENTRY, SPONSOR_DIR);
+    expect(traced).toContain(`apps/web/${SPONSOR_DIR}/handler.mjs`);
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", SPONSOR_DIR, "sponsor.json"), "utf8"))).toEqual({ chainId: config.chain.id, rpcUrls: config.chain.rpcUrls, core: config.cores.canonical, privyAppId: config.privy.appId });
+    const lambda = copyFunction(repo, files, join(scratch, "lambda-sponsor"));
+    const script = join(scratch, "call-sponsor.mjs");
+    writeFileSync(script, `
+      const { default: handler } = await import(process.argv[2]);
+      const at = "https://ahand.in/api/sponsor";
+      const open = await (await handler.fetch(new Request(at))).json();
+      const sent = await (await handler.fetch(new Request(at, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_sendUserOperation", params: [] }) }))).json();
+      console.log("answer " + JSON.stringify({ open, sent }));
+    `);
+    const { SPONSOR_KEY: _key, UPSTASH_REDIS_REST_URL: _url, UPSTASH_REDIS_REST_TOKEN: _token, ...env } = process.env;
+    const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", SPONSOR_ENTRY)], { encoding: "utf8", cwd: lambda, timeout: 60_000, env });
+    expect(run.stderr).toBe("");
+    const line = run.stdout.split("\n").find((text) => text.startsWith("answer "))!;
+    expect(JSON.parse(line.slice(7))).toEqual({ open: { open: false }, sent: { jsonrpc: "2.0", id: 1, error: { code: -32000, message: "nothing is paid here" } } });
   }, 120_000);
 });
 

@@ -102,6 +102,10 @@ describe("the public test network's fields", () => {
     expect(config.count).toBe(true);
     expect(parseConfig({ ...sepolia, count: false }).count).toBe(false);
     expect(() => parseConfig({ ...sepolia, count: "yes" })).toThrow("count");
+    // aHand pays the gas of Hands with no reward where the build says so, and only for the wallets Privy keeps.
+    expect(parseConfig({ ...sepolia, sponsor: true }).sponsor).toBe(true);
+    expect(() => parseConfig({ ...sepolia, sponsor: "yes" })).toThrow("sponsor");
+    expect(() => parseConfig({ ...sepolia, sponsor: true, gas: undefined, privy: undefined })).toThrow("sponsor");
   });
 
   test("its RPC is the chain's own with two other providers behind it, each of which takes the log window in one read", () => {
@@ -126,6 +130,7 @@ describe("the public test network's fields", () => {
     expect(config.keep).toBeUndefined();
     expect(config.notify).toBeUndefined();
     expect(config.count).toBeUndefined();
+    expect(config.sponsor).toBeUndefined();
   });
 
   test("a faucet is an https URL, and faucets belong to a test network", () => {
@@ -180,7 +185,7 @@ describe("sign-in through Privy", () => {
       expect(() => parseConfig({ ...sepolia, privy: { appId: "clt69jwp204btq1o3q72cupji", origins: [bad] } })).toThrow(/privy.origins\[0\]/);
     }
     expect(parseConfig(example).privy).toBeUndefined();
-    expect(parseConfig({ ...sepolia, privy: null, gas: null }).privy).toBeUndefined();
+    expect(parseConfig({ ...sepolia, sponsor: undefined, privy: null, gas: null }).privy).toBeUndefined();
   });
 
   test("base.json logs in through a Privy app of its own, which allows only the site's addresses and Farcaster's web client, never a branch's or this machine's", () => {

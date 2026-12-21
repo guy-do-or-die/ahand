@@ -10,7 +10,7 @@ import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
-import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { ConnectSheet, ownWindow, thankedProbe, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Donate } from "./Donate";
@@ -153,6 +153,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   // What it costs stands by the button for as long as it can be pressed, after a press that came to nothing too.
   const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
   const cost = useCost(priced ? calls : undefined, ready ? wallet.address : undefined, chainId);
+  const free = useFree(ready && view?.reward === 0n && !needsSetup && wallet.email === true);
 
   /** Reads this Hand's logs in the receipt's block again and flags each row as the chain shows it. */
   const flagLanded = useCallback(
@@ -259,6 +260,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     tally("thank-begun");
     setOutcome(undefined);
     let result = await send.send(calls, {
+      free,
       onIntent: keep,
       between: () => recheck(clientOf(chainId), checked),
       steps: needsSetup ? [{ action: "setup" }, { action: "thank", probe }] : [{ action: "thank", probe }],
@@ -372,7 +374,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           {priced && cost.status !== "refused" && cost.status !== "offline" ? (
             <div data-testid={TID.thank.cost}>
               {cost.status === "ok" ? (
-                <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
+                <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} free={free} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
               ) : (
                 <p className="ah-meta m-0">{t("thank.costChecking")}</p>
               )}

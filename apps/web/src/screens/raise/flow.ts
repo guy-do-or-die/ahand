@@ -78,6 +78,8 @@ export interface Ports {
    * the balance must hold the reward and `gasUsdc` (the screen's estimate), or the reward beside some ETH.
    */
   usdcGas?: { gasUsdc?: bigint };
+  /** aHand pays the gas of this one, a Hand with no reward (wallet/freeop.ts): no money is asked for first, and the send says so if the person has to pay after all. */
+  free?: boolean;
   /** The raise's hash or batch id is kept on the device: from here a reload resumes instead of sending again. */
   onSent(record: RaiseRecord): void;
 }
@@ -291,7 +293,9 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   } catch {
     return { ok: false, problem: { id: "common.error.offline" } };
   }
-  if (ports.usdcGas) {
+  if (ports.free && draft.reward === 0n) {
+    // Nothing to have.
+  } else if (ports.usdcGas) {
     const gas = ports.usdcGas.gasUsdc ?? 0n;
     // With some ETH the send itself says whether it covers the cost (wallet/send.ts).
     // The cost is named only when it is known: a raise the balance cannot pay for cannot be priced

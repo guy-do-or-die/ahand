@@ -15,7 +15,7 @@ import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
-import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
+import { ConnectSheet, connectedWallet, freeNow, ownWindow, useFree, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
@@ -400,6 +400,7 @@ export default function RaiseScreen() {
       keysAsked.current = 0;
       setKeysAgain(false);
       const draft: Draft = { title, content, reward, days, mode, minClaimBps, payoutGasK };
+      const paid = reward === 0n && (await freeNow());
       const outcome = await raise(draft, { ...ctx, maxExpiryPeriod: facts.cap }, {
         raiser,
         account: async () => (await connectedWallet())?.account.address,
@@ -408,7 +409,8 @@ export default function RaiseScreen() {
           setKeysAgain(keysAsked.current > 1);
           return signer.sign(typed);
         },
-        send: (calls, options) => tx.send(calls, options),
+        send: (calls, options) => tx.send(calls, { ...options, free: paid }),
+        free: paid,
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
         ...(wallet.usdcGas ? { usdcGas: priced.status === "ok" && priced.usdc ? { gasUsdc: priced.usdc.amount } : {} } : {}),
         onSent: () => setRaiseSent(true),
@@ -437,6 +439,7 @@ export default function RaiseScreen() {
 
   /* ── what the swipe would send, tried and priced before anything is sent ── */
   const priced = usePriced(reward, expiry, minClaimBps, payoutGasK, wallet.address);
+  const free = useFree(reward === 0n && wallet.email === true);
 
   const reached: TxReached = (tx.state.reached ?? "sent") as TxReached;
   const sentence = (p: Problem) =>
@@ -676,7 +679,7 @@ export default function RaiseScreen() {
         {waitingFor ? null : <p className="ah-label m-0">{t("raise.steps.tried")}</p>}
         {priced.status === "ok" ? (
           <div data-testid={TID.raise.cost}>
-            <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} {...(priced.usdc ? { usdc: priced.usdc } : {})} />
+            <CostLine cost={priced.cost} prices={config.prices} gas={priced.gas} free={free} {...(priced.usdc ? { usdc: priced.usdc } : {})} />
           </div>
         ) : priced.status === "checking" ? (
           // It holds the line the cost will stand on: a page at its end is kept there, so a line that

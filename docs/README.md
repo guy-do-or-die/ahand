@@ -45,6 +45,7 @@ What aHand is made of, how to use it and how to change it. The code is the sourc
 | [Delivery](delivery.md) | how an answer reaches the raiser over Nostr relays | `packages/deliver`, `infra/relay` |
 | [Notifications](notify.md) | how a person in a Farcaster client is told | `apps/notify` |
 | [Counts](count.md) | the numbers the app sends to its own site | `apps/count` |
+| [Gas paid by aHand](sponsor.md) | for whom the site would pay the gas, what bounds it and what it keeps; off until switched on | `apps/sponsor` |
 | [The view server](view.md) | link previews in messengers | `apps/view`, `packages/card` |
 | [The site and the test site](public-test-deployment.md) | how they are built and served | `apps/web/deploy.ts` |
 | [Deploy](deploy.md) | how Core gets its address, and how to check it | `contracts/script` |

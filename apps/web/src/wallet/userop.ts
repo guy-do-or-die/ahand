@@ -92,6 +92,8 @@ export interface GasOwner {
   address: Address;
   provider: EIP1193Provider;
   signAuthorization(request: { contractAddress: Address; chainId: number; nonce: number }): Promise<SignedAuthorization>;
+  /** The person's Privy access token, which the sponsor server checks (wallet/freeop.ts); null when there is none. */
+  accessToken?(): Promise<string | null>;
 }
 
 /** Where gas in USDC goes on this build: the bundler, and the network's USDC and gas addresses. */
@@ -377,6 +379,21 @@ export interface PreparedSend {
   prefund: bigint;
 }
 
+/** Asks the person for one signature: tells which window opens, and reads their no and a failure apart. */
+export function asker(onSigning: (signing: Signing | undefined, amount?: bigint) => void) {
+  return async <T>(signing: Signing, run: () => Promise<T>, amount?: bigint): Promise<{ ok: true; value: T } | { ok: false; failure: OpFailure }> => {
+    onSigning(signing, amount);
+    try {
+      return { ok: true, value: await run() };
+    } catch (error) {
+      const answer = walletSaid(error);
+      return { ok: false, failure: { ...(refusedByPerson(error) ? { kind: "rejected" } : { kind: "error", message: said(error) }), ...(answer ? { said: answer } : {}) } };
+    } finally {
+      onSigning(undefined);
+    }
+  };
+}
+
 /**
  * Everything before the bundler is asked: the reads, the checks, the person's signatures and the
  * operation's hash. Sends nothing; a failure here never needs settling.
@@ -404,18 +421,7 @@ export async function prepareUserOp(
   const gasOnly = before.usdc >= spent;
   if (before.usdc < spent + usual) return { ok: false, failure: { kind: "short", gas: usual, gasOnly } };
 
-  const ask = async <T>(signing: Signing, run: () => Promise<T>, amount?: bigint): Promise<{ ok: true; value: T } | { ok: false; failure: OpFailure }> => {
-    onSigning(signing, amount);
-    try {
-      return { ok: true, value: await run() };
-    } catch (error) {
-      const answer = walletSaid(error);
-      return { ok: false, failure: { ...(refusedByPerson(error) ? { kind: "rejected" } : { kind: "error", message: said(error) }), ...(answer ? { said: answer } : {}) } };
-    } finally {
-      onSigning(undefined);
-    }
-  };
-
+  const ask = asker(onSigning);
   let authorization: SignedAuthorization | undefined;
   if (!delegated) {
     const signed = await ask("delegation", () => ports.signAuthorization(before.txNonce));
@@ -493,7 +499,7 @@ export type SendAnswer = { ok: true; opHash: Hex } | { ok: false; failure: OpFai
  * it down (it did not take it); a lost connection or a timeout may come after it took it: unknown.
  * Read from the kind of the error, never from its text (`notTaken`).
  */
-export async function handOver(ports: UserOpPorts, prepared: PreparedSend): Promise<SendAnswer> {
+export async function handOver(ports: Pick<UserOpPorts, "send">, prepared: PreparedSend): Promise<SendAnswer> {
   try {
     const opHash = await ports.send(prepared.op);
     return { ok: true, opHash };
@@ -604,7 +610,7 @@ const EXECUTE_ERROR = parseAbi(["error ExecuteError(uint256 index, bytes reason)
 const ENTRY_POINT_08 = "0.8" as const;
 
 /** A viem account over the person's EIP-1193 provider: it signs typed data (the permit, the operation) and messages, never a transaction. */
-function signerOf(owner: GasOwner) {
+export function signerOf(owner: GasOwner) {
   return toAccount({
     address: owner.address,
     async signMessage({ message }) {

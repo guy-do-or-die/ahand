@@ -84,7 +84,7 @@ interface Site {
 /**
  * The two public sites, each a Vercel project that builds `main`. An address is written once, as
  * `site` of its home configuration: the test site's is apps/web/src/config/base-sepolia.json's.
- * The notify server and the counts are the site's alone: a Farcaster client knows the mini app by
+ * The notify server, the counts and the paying of gas are the site's alone: a Farcaster client knows the mini app by
  * the one address its manifest is signed for, and numbers of play are not numbers of use. So the
  * test site needs no key and no store in its project's environment.
  */
@@ -157,6 +157,20 @@ export const COUNT_DIR = "count";
 export const COUNT_MAX_SECONDS = 5;
 export const COUNT_SRC = join(REPO_ROOT, "apps/count");
 
+/**
+ * The sponsor server's Vercel Function (the configuration's `sponsor`): apps/web/api/sponsor.mjs
+ * re-exports apps/web/sponsor/handler.mjs, which the build bundles from apps/sponsor
+ * (src/function-entry.ts) beside sponsor.json: the chain, its RPCs, Core and Privy's app. Vercel answers
+ * /api/sponsor with it as a file of api/. Its account's key (SPONSOR_KEY) and its store's address and
+ * token are in the project's environment, never in a file here; without them it pays for nothing.
+ */
+export const SPONSOR_ENTRY = "api/sponsor.mjs";
+export const SPONSOR_URL = "/api/sponsor";
+export const SPONSOR_DIR = "sponsor";
+/** Its checks (some 2 s), then its turn to send (5 s at most) and the sending; a node that is silent is given up on after 5 s. */
+export const SPONSOR_MAX_SECONDS = 30;
+export const SPONSOR_SRC = join(REPO_ROOT, "apps/sponsor");
+
 interface PublicConfig {
   chain: { id: number; local?: boolean; rpcUrls: string[] };
   cores: { trusted: { chainId: number; core: string }[]; canonical?: string };
@@ -183,6 +197,8 @@ interface PublicConfig {
   notify?: boolean;
   /** Numbers leave the app's pages for the count server, a Vercel Function of this site. */
   count?: boolean;
+  /** aHand pays the gas of Hands with no reward, through a Vercel Function of this site. */
+  sponsor?: boolean;
   /** The Hands the site does not show, by their paths: the view server draws them the generic card. */
   notShown?: string[] | null;
 }
@@ -200,6 +216,11 @@ export function notifyOn(config: Pick<PublicConfig, "notify">): boolean {
 /** Whether this build counts (absent means no). */
 export function countOn(config: Pick<PublicConfig, "count">): boolean {
   return config.count === true;
+}
+
+/** Whether this build has the server that pays the gas of Hands with no reward (absent means no). */
+export function sponsorOn(config: Pick<PublicConfig, "sponsor">): boolean {
+  return config.sponsor === true;
 }
 
 /** Whether this build logs in through Privy. */
@@ -246,12 +267,13 @@ export function vercelJson(config: PublicConfig, exitHtml: string, name: SiteNam
     buildCommand: `cd ../.. && npx -y bun@${BUN} apps/web/deploy.ts build${name === "main" ? "" : ` ${name}`}`,
     outputDirectory: VERCEL_OUT,
     ...(name === "test" ? { git: { deploymentEnabled: { "**": false, main: true } } } : {}),
-    ...(previewsOn(config) || notifyOn(config) || countOn(config)
+    ...(previewsOn(config) || notifyOn(config) || countOn(config) || sponsorOn(config)
       ? {
           functions: {
             ...(previewsOn(config) ? { [FUNCTION_ENTRY]: { includeFiles: `${FUNCTION_DIR}/**`, maxDuration: FUNCTION_MAX_SECONDS } } : {}),
             ...(notifyOn(config) ? { [NOTIFY_ENTRY]: { includeFiles: `${NOTIFY_DIR}/**`, maxDuration: NOTIFY_MAX_SECONDS } } : {}),
             ...(countOn(config) ? { [COUNT_ENTRY]: { includeFiles: `${COUNT_DIR}/**`, maxDuration: COUNT_MAX_SECONDS } } : {}),
+            ...(sponsorOn(config) ? { [SPONSOR_ENTRY]: { includeFiles: `${SPONSOR_DIR}/**`, maxDuration: SPONSOR_MAX_SECONDS } } : {}),
           },
         }
       : {}),
@@ -334,7 +356,7 @@ export function siteConfig(name: SiteName, main: Network = SITES.main.network): 
   return {
     ...publicConfig(configFileOf(network), deploymentFileOf(network)),
     site: siteAddress(name),
-    ...(name === "test" ? { notify: false, count: false } : {}),
+    ...(name === "test" ? { notify: false, count: false, sponsor: false } : {}),
     ...(networkOf(other) === network ? {} : { elsewhere }),
   };
 }
@@ -473,12 +495,20 @@ export const COUNT_SOURCE = `// The Vercel Function of the public test deploymen
 export { default } from "../${COUNT_DIR}/handler.mjs";
 `;
 
+/** apps/web/api/sponsor.mjs: the sponsor server's function, a thin re-export of the bundle the build makes. */
+export const SPONSOR_SOURCE = `// The Vercel Function of the public test deployment: the sponsor server, which pays the gas of raising a Hand
+// with no reward and of thanking for one (docs/sponsor.md). Written by \`bun apps/web/deploy.ts write\`;
+// ../sponsor/ is made by the build command (apps/web/deploy.ts buildSponsor) before Vercel traces this file.
+export { default } from "../${SPONSOR_DIR}/handler.mjs";
+`;
+
 /** The files under a Root Directory that `write` makes besides vercel.json, and what they hold: an entry for each function the configuration has. */
-export function functionFiles(config: Pick<PublicConfig, "notify" | "count"> = { notify: true, count: true }): Record<string, string> {
+export function functionFiles(config: Pick<PublicConfig, "notify" | "count" | "sponsor"> = { notify: true, count: true, sponsor: true }): Record<string, string> {
   return {
     [FUNCTION_ENTRY]: FUNCTION_SOURCE,
     ...(notifyOn(config) ? { [NOTIFY_ENTRY]: NOTIFY_SOURCE } : {}),
     ...(countOn(config) ? { [COUNT_ENTRY]: COUNT_SOURCE } : {}),
+    ...(sponsorOn(config) ? { [SPONSOR_ENTRY]: SPONSOR_SOURCE } : {}),
     [join(dirname(FUNCTION_ENTRY), "package.json")]: FUNCTION_PACKAGE,
   };
 }
@@ -585,6 +615,31 @@ export async function buildCount(distDir: string, outDir: string): Promise<void>
   writeFileSync(join(outDir, "count.json"), formatJson(countedBuildOf(distDir)));
 }
 
+/** The sponsor server's settings (apps/sponsor/src/config.ts) from the public configuration: its chain, RPCs, Core and Privy's app. */
+export function sponsorSettingsOf(config: PublicConfig): { chainId: number; rpcUrls: string[]; core: string; privyAppId: string } {
+  if (!config.cores.canonical) throw new Error("the sponsor server pays for calls to one Core: the public configuration names none");
+  if (!config.privy) throw new Error("the sponsor server knows people by their Privy login: the public configuration has none");
+  return { chainId: config.chain.id, rpcUrls: config.chain.rpcUrls, core: config.cores.canonical, privyAppId: config.privy.appId };
+}
+
+/** The sponsor server's folder (apps/web/sponsor on Vercel): apps/sponsor bundled for Node.js by Bun, and sponsor.json. */
+export async function buildSponsor(configFile: string, outDir: string): Promise<void> {
+  const config = JSON.parse(readFileSync(configFile, "utf8")) as PublicConfig;
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  const built = await Bun.build({
+    entrypoints: [join(SPONSOR_SRC, "src/function-entry.ts")],
+    target: "node",
+    format: "esm",
+    outdir: outDir,
+    naming: { entry: "handler.mjs", chunk: "[name]-[hash].mjs" },
+    conditions: ["source"],
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  });
+  if (!built.success) throw new Error(`the sponsor server's function did not bundle: ${built.logs.map(String).join("\n")}`);
+  writeFileSync(join(outDir, "sponsor.json"), formatJson(sponsorSettingsOf(config)));
+}
+
 /** The generated api files, written under `webDir`. */
 function writeFunctionFiles(webDir: string): void {
   for (const [path, text] of Object.entries(functionFiles())) {
@@ -602,6 +657,12 @@ export async function stageNotify(configFile: string, webDir: string): Promise<v
 /** The same for the count function, of the build in `distDir`. */
 export async function stageCount(distDir: string, webDir: string): Promise<void> {
   await buildCount(distDir, join(webDir, COUNT_DIR));
+  writeFunctionFiles(webDir);
+}
+
+/** The same for the sponsor function. */
+export async function stageSponsor(configFile: string, webDir: string): Promise<void> {
+  await buildSponsor(configFile, join(webDir, SPONSOR_DIR));
   writeFunctionFiles(webDir);
 }
 
@@ -687,6 +748,11 @@ async function build(name: SiteName): Promise<number> {
     const countDir = join(folder, COUNT_DIR);
     await buildCount(out, countDir);
     console.log(`vercel: the count server's function bundled into ${countDir} for ${COUNT_ENTRY}`);
+  }
+  if (sponsorOn(config)) {
+    const sponsorDir = join(folder, SPONSOR_DIR);
+    await buildSponsor(configFile, sponsorDir);
+    console.log(`vercel: the sponsor server's function bundled into ${sponsorDir} for ${SPONSOR_ENTRY}`);
   }
   const want = { "vercel.json": formatJson(expectedVercelJson(out, configFile, name)), ...functionFiles(config) };
   rmSync(scratch, { recursive: true, force: true });

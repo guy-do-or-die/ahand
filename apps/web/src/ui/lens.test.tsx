@@ -315,6 +315,14 @@ describe("progress, cost and errors", () => {
     expect(lensed).not.toContain("EIP-7702 delegation");
   });
 
+  test("gas aHand pays: the calm view says it is free, the lens what it takes and who pays", () => {
+    const prices = { date: "2026-11-10", source: "test", ethUsd: 3000, base: { gwei: "0.01" }, ethereum: { gwei: "1" } } as never;
+    const cost = { base: { usd: "0.003", eth: "0.000001" }, ethereum: { usd: "0.21", eth: "0.00007" } } as never;
+    const usdc = { amount: 4_533n, perEther: 3_000_000_000n, first: true };
+    expect(text(draw(false, <CostLine cost={cost} prices={prices} usdc={usdc} free />))).toBe("sending it is free for you");
+    expect(text(draw(true, <CostLine cost={cost} prices={prices} usdc={usdc} free />))).toBe("costs about $0.003 on Base, paid by aHand");
+  });
+
   test("an error's sentence and what was not lost stand in both views; Core's name for it only under the lens", () => {
     const band = <ErrorBand what="This hand is closed." kept="Nothing was sent." code="CORE · NotOpen" />;
     const calm = text(draw(false, band));

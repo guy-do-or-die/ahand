@@ -189,6 +189,11 @@ describe("too little to pay the cost with", () => {
     // A Hand with no reward needs the cost alone, and the sentence names nothing else.
     expect(await raise(draft({ reward: 0n }), holding(0n, 0n), paying())).toEqual({ ok: false, problem: { id: "common.error.shortGas", gas: 5_000n } });
     expect(sends).toBe(0);
+    // Where aHand pays, such a Hand is sent with nothing held; a Hand with a reward never is.
+    expect(await raise(draft({ reward: 0n }), holding(0n, 0n), { ...paying(), free: true })).toMatchObject({ ok: false, problem: { id: "common.error.refused" } });
+    expect(sends).toBe(1);
+    expect(await raise(draft(), holding(20_004_000n, 0n), { ...paying(), free: true })).toMatchObject(short);
+    sends = 0;
     expect(await raise(draft(), holding(20_004_000n, 10n ** 18n), paying())).toMatchObject({ ok: false, problem: { id: "common.error.refused" } });
     expect(sends).toBe(1);
   });

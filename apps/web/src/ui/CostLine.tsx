@@ -19,6 +19,8 @@ export interface CostLineProps {
    * dated ETH figure, which is not what this person pays.
    */
   usdc?: { amount: bigint; perEther: bigint; first: boolean };
+  /** aHand pays the gas (wallet/freeop.ts): the person pays nothing, and the lens says what it takes. */
+  free?: boolean;
   className?: string;
 }
 
@@ -27,13 +29,22 @@ export interface CostLineProps {
  * "network fee about $0.003"; the lens adds what it would cost on Ethereum, the date of the
  * prices and, behind a disclosure, the gas units and gwei in mono.
  */
-export function CostLine({ cost, prices, gas, usdc, className }: CostLineProps) {
+export function CostLine({ cost, prices, gas, usdc, free = false, className }: CostLineProps) {
   const lang = useLang();
   const words = useWords().cost;
   const lens = useLens();
   const point = (text: string) => (lang === "ru" ? text.replace(".", ",") : text);
   // The snapshot's date is a calendar day; noon UTC keeps it the same day in every time zone.
   const date = day(Date.parse(`${prices.date}T12:00:00Z`) / 1000, lang, "UTC");
+  if (free) {
+    return (
+      <div className={clsx("ah-cost", className)} data-paid="ahand">
+        <p className="ah-label" style={{ margin: 0 }}>
+          {lens ? words.freeLine(point(cost.base.usd)) : words.free}
+        </p>
+      </div>
+    );
+  }
   if (usdc) {
     const amount = point(usdText(Number(usdc.amount) / 1e6));
     if (!lens) {

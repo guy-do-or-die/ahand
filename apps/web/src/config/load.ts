@@ -223,6 +223,7 @@ export function parseExitConfig(input: unknown): AppConfig {
     ...(root.keep === undefined ? {} : { keep: boolean(root.keep, "keep") }),
     ...(root.notify === undefined ? {} : { notify: boolean(root.notify, "notify") }),
     ...(root.count === undefined ? {} : { count: boolean(root.count, "count") }),
+    ...(root.sponsor === undefined ? {} : { sponsor: boolean(root.sponsor, "sponsor") }),
     ...(root.attribution === undefined ? {} : { attribution: boolean(root.attribution, "attribution") }),
     ...(root.privy === undefined || root.privy === null
       ? {}
@@ -299,6 +300,8 @@ export function parseExitConfig(input: unknown): AppConfig {
   if (localProblem) throw new ConfigError(localProblem);
   if (config.privy && config.chain.local) throw new ConfigError("privy belongs to a public network: Privy's wallets cannot reach a local chain");
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
+  if (config.sponsor && !config.privy) throw new ConfigError("sponsor is for the wallets Privy keeps: it needs privy");
+  if (config.sponsor && !usdcGasOf(config.chain.id)) throw new ConfigError(`sponsor: @ahand/abi has no EntryPoint for chain ${config.chain.id}`);
   if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
   if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
   const named = new Set(config.funds?.map((fund) => fund.address.toLowerCase()));

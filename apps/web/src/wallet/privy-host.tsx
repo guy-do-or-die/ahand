@@ -98,6 +98,8 @@ interface Live {
   linkPasskey: () => Promise<void>;
   /** Privy's `useSign7702Authorization`: the delegation of a wallet Privy keeps, for gas paid in USDC. */
   signAuthorization: ReturnType<typeof useSign7702Authorization>["signAuthorization"];
+  /** Privy's token that says who is in: read when aHand is asked to pay the gas, and kept nowhere. */
+  getAccessToken: ReturnType<typeof usePrivy>["getAccessToken"];
   depositFunds: ReturnType<typeof useDepositFunds>["depositFunds"];
   /** The headless ways in (no window of Privy's): the app's own first screen drives them (LoginWays.tsx). */
   email: ReturnType<typeof useLoginWithEmail>;
@@ -161,7 +163,7 @@ function when<T>(pick: (now: Live) => T | undefined, ms: number, onTimeout: () =
 }
 
 function Bridge() {
-  const { ready, authenticated, user, isModalOpen } = usePrivy();
+  const { ready, authenticated, user, isModalOpen, getAccessToken } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
   const { logout } = useLogout();
   const { createWallet } = useCreateWallet();
@@ -216,6 +218,7 @@ function Bridge() {
       newPasskey,
       connectWallet,
       signAuthorization,
+      getAccessToken,
       depositFunds,
     });
   });
@@ -480,6 +483,7 @@ async function sessionOf(wallet: ConnectedWallet): Promise<PrivySession> {
               return authorizationOf(await live.signAuthorization(request, { address }));
             });
           },
+          accessToken: async () => (live?.authenticated ? live.getAccessToken() : null),
         }
       : {}),
   };

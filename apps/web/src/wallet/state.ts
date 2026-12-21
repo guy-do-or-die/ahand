@@ -597,11 +597,11 @@ export async function connectedWallet(): Promise<SignedInWallet | undefined> {
   return walletOver(provider, connection.address, chainOf(app.chain), pollMsOf(app.chain), DATA_SUFFIX);
 }
 
-/** What paying gas in USDC needs of the connected account: a wallet Privy keeps, on a build with `gas`; undefined otherwise. */
+/** What a user operation needs of the connected account (gas in USDC, or paid by aHand): a wallet Privy keeps; undefined otherwise. */
 export async function connectedGasOwner(): Promise<GasOwner | undefined> {
   const config = await start();
   const connection = getConnection(config);
-  if (connection.status !== "connected" || !usdcRoute()) return undefined;
+  if (connection.status !== "connected") return undefined;
   return privyGasOwnerOf(connection.connector);
 }
 

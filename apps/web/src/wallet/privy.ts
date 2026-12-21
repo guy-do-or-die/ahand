@@ -70,6 +70,8 @@ export interface PrivySession {
    * its own window for it; with it off it signs headless, like every other request.
    */
   signAuthorization?(request: { contractAddress: Address; chainId: number; nonce: number }): Promise<SignedAuthorization>;
+  /** A wallet Privy keeps only: the person's Privy access token, for the site's sponsor server alone (wallet/freeop.ts). */
+  accessToken?(): Promise<string | null>;
 }
 
 /** A wallet Privy keeps, as gas in USDC needs it (wallet/userop.ts `GasOwner`). */
@@ -77,6 +79,7 @@ export interface PrivyGasOwner {
   address: Address;
   provider: EIP1193Provider;
   signAuthorization: NonNullable<PrivySession["signAuthorization"]>;
+  accessToken?: PrivySession["accessToken"];
 }
 
 /**
@@ -380,7 +383,7 @@ export function privyConnector(settings: PrivyConfig, chain: ChainConfig, load: 
       /** What gas in USDC needs of the account: a wallet Privy keeps, its provider and its EIP-7702 authorization; undefined for any other. */
       privyGasOwner(): PrivyGasOwner | undefined {
         if (!session?.embedded || !session.signAuthorization) return undefined;
-        return { address: session.address, provider: session.provider, signAuthorization: session.signAuthorization };
+        return { address: session.address, provider: session.provider, signAuthorization: session.signAuthorization, accessToken: session.accessToken };
       },
       /**
        * The passkeys of an account whose wallet Privy keeps; undefined for a crypto wallet logged in

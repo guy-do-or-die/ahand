@@ -7,7 +7,8 @@ import { config as app } from "../config";
 import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
 import { canBatch, resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
-import { usdcRoute } from "./route";
+import { freePorts } from "./freeop";
+import { freeRoute, usdcRoute } from "./route";
 import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain, withClientNetworks } from "./state";
 import { viemPorts, type Signing } from "./userop";
 import { setOpenWindow } from "./window-note";
@@ -63,7 +64,8 @@ const IDLE: SendState = { phase: "idle", step: 0, of: 0, atomic: false };
 
 export interface UseSend {
   state: SendState;
-  send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps">): Promise<SendResult>;
+  /** `free`: aHand is asked to pay the gas first, for a Hand with no reward (wallet/freeop.ts). */
+  send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps"> & { free?: boolean }): Promise<SendResult>;
   /** Watches a stored intent, or settles an "unknown" one by its nonce and `probe`; sends nothing. */
   resume(intent: Intent, options?: Pick<SendOptions, "onIntent"> & { probe?: Probe }): Promise<SendResult>;
   reset(): void;
@@ -144,7 +146,7 @@ export function useSend(): UseSend {
   }, []);
 
   const send = useCallback<UseSend["send"]>(
-    async (calls, options = {}) => {
+    async (calls, { free: asked, ...options } = {}) => {
       const env = begin();
       setState({ ...IDLE, phase: "checking", of: calls.length });
       let wallet = await connectedWallet();
@@ -158,9 +160,12 @@ export function useSend(): UseSend {
       const owner = await connectedGasOwner();
       const route = usdcRoute();
       const usdc = owner && route ? { route, ports: () => viemPorts(env.client, owner, route) } : undefined;
+      const paid = asked ? freeRoute() : undefined;
+      const token = paid && owner?.accessToken ? await owner.accessToken().catch(() => null) : null;
+      const free = owner && paid && token ? { route: paid, ports: () => freePorts(env.client, owner, paid, token) } : undefined;
       // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
       const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
-      return finish(await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) })), options.steps?.at(-1)?.action);
+      return finish(await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(free ? { free } : {}), ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) })), options.steps?.at(-1)?.action);
     },
     [begin, finish, onProgress],
   );

@@ -1,0 +1,120 @@
+import type { UsdcGas } from "@ahand/abi";
+import type { Call } from "@ahand/sdk";
+import { concat, http, type Address, type Hex, type PublicClient, type SignedAuthorization } from "viem";
+import { createBundlerClient, getUserOperationHash, toSimple7702SmartAccount, type UserOperation } from "viem/account-abstraction";
+
+import type { AppConfig } from "../config/schema";
+import { asker, delegatedTo, EXECUTE_OVERHEAD_GAS, signerOf, watchPorts, type GasOwner, type OpFailure, type PreparedOp, type PreparedSend, type Signing, type UserOpPorts, type WatchPorts } from "./userop";
+
+/**
+ * A Hand with no reward, raised or thanked for with aHand paying the gas (docs/sponsor.md). The same
+ * user operation from the person's own address as gas in USDC sends (userop.ts), with no paymaster
+ * and no fee of its own: the site's sponsor server (apps/sponsor) puts it in a transaction of its own
+ * and pays for that. The person signs the delegation, once per address, and the operation.
+ *
+ * What the server may do with it is what was signed and nothing else: this one call, once. It may
+ * also not send it at all; then the operation is looked for on the chain, like any other.
+ *
+ * Whatever keeps it from going this way (the day's bounds, a server with no key) is a `fallback`:
+ * nothing was sent, and the person pays the cost as for any other Hand.
+ */
+
+/** Where aHand's own payment goes on this build. */
+export interface FreeRoute {
+  chainId: number;
+  /** The sponsor server's address, whole. */
+  server: string;
+  gas: Pick<UsdcGas, "entryPoint" | "account">;
+  dataSuffix?: Hex;
+}
+
+/** The gas the check of a plain key's signature may use; it takes some 30 000. The server takes no more than this. */
+export const FREE_VERIFICATION_GAS = 100_000n;
+/** The most the call may be given: the server's own bound (apps/sponsor/src/rules.ts). */
+export const FREE_CALL_GAS_CAP = 1_500_000n;
+
+export interface FreePorts extends WatchPorts, Pick<UserOpPorts, "signAuthorization" | "signOp" | "hashOf" | "send"> {
+  read(): Promise<{ code: Hex | undefined; txNonce: number; opNonce: bigint; block: number }>;
+  callData(call: Call): Promise<Hex>;
+}
+
+export function freeRouteOf(config: Pick<AppConfig, "chain" | "sponsor">, gas: UsdcGas | undefined, origin: string, dataSuffix?: Hex): FreeRoute | undefined {
+  if (!config.sponsor || !gas) return undefined;
+  return { chainId: config.chain.id, server: `${origin}/api/sponsor`, gas, ...(dataSuffix ? { dataSuffix } : {}) };
+}
+
+/** What the call may use: half as much again as the chain said it takes as a transaction, and the account's own share. */
+export const freeCallGas = (callGas: bigint) => (callGas * 3n) / 2n + EXECUTE_OVERHEAD_GAS;
+
+/** Everything before the server is asked. Sends nothing. */
+export async function prepareFreeOp(
+  ports: FreePorts,
+  route: FreeRoute,
+  calls: readonly Call[],
+  callsGas: bigint,
+  onSigning: (signing: Signing | undefined) => void,
+): Promise<{ ok: true; prepared: PreparedSend } | { ok: false; failure: OpFailure }> {
+  const back = (why: string): { ok: false; failure: OpFailure } => ({ ok: false, failure: { kind: "fallback", why } });
+  const callGasLimit = freeCallGas(callsGas);
+  if (calls.length !== 1 || callGasLimit > FREE_CALL_GAS_CAP) return back("more than aHand pays for");
+  let before: Awaited<ReturnType<FreePorts["read"]>>;
+  let callData: Hex;
+  try {
+    [before, callData] = await Promise.all([ports.read(), ports.callData(calls[0]!)]);
+  } catch {
+    return back("the network did not answer");
+  }
+  const delegated = delegatedTo(before.code, route.gas.account);
+  if (!delegated && before.code !== undefined && before.code !== "0x") return back("the address has code of its own");
+  const ask = asker(onSigning);
+  let authorization: SignedAuthorization | undefined;
+  if (!delegated) {
+    const signed = await ask("delegation", () => ports.signAuthorization(before.txNonce));
+    if (!signed.ok) return signed;
+    authorization = signed.value;
+  }
+  const filled: PreparedOp = {
+    sender: undefined as never,
+    nonce: before.opNonce,
+    callData,
+    callGasLimit,
+    verificationGasLimit: FREE_VERIFICATION_GAS,
+    preVerificationGas: 0n,
+    maxFeePerGas: 0n,
+    maxPriorityFeePerGas: 0n,
+    ...(authorization ? { authorization, factory: "0x7702" as Address, factoryData: "0x" as Hex } : {}),
+  };
+  const signed = await ask("operation", () => ports.signOp(filled));
+  if (!signed.ok) return signed;
+  const op = { ...filled, signature: signed.value };
+  return { ok: true, prepared: { op, opHash: ports.hashOf(op), fromBlock: before.block, prefund: 0n } };
+}
+
+/** The ports over viem: the chain through `client`, the server at `route.server`, the signatures through Privy. */
+export async function freePorts(client: PublicClient, owner: GasOwner, route: FreeRoute, token: string): Promise<FreePorts> {
+  const { entryPoint } = route.gas;
+  const account = await toSimple7702SmartAccount({ client, owner: signerOf(owner) as never, implementation: route.gas.account });
+  const raw = createBundlerClient({ client, transport: http(route.server, { retryCount: 0, timeout: 30_000, fetchOptions: { headers: { authorization: `Bearer ${token}` } } }) });
+  const watch = watchPorts(client, route.server, entryPoint, owner.address);
+  const own = <T extends PreparedOp>(op: T): T => ({ ...op, sender: owner.address });
+  return {
+    ...watch,
+    async read() {
+      const [code, txNonce, opNonce, block] = await Promise.all([
+        client.getCode({ address: owner.address }),
+        client.getTransactionCount({ address: owner.address, blockTag: "pending" }),
+        watch.opNonce(),
+        client.getBlockNumber({ cacheTime: 0 }),
+      ]);
+      return { code, txNonce, opNonce, block: Number(block) };
+    },
+    async callData(call) {
+      const data = await account.encodeCalls([{ to: call.to, data: call.data, value: 0n }]);
+      return route.dataSuffix ? concat([data, route.dataSuffix]) : data;
+    },
+    signAuthorization: (nonce) => owner.signAuthorization({ contractAddress: route.gas.account, chainId: route.chainId, nonce }),
+    signOp: (op) => account.signUserOperation({ ...own(op), chainId: route.chainId } as never),
+    hashOf: (op) => getUserOperationHash({ chainId: route.chainId, entryPointAddress: entryPoint, entryPointVersion: "0.8", userOperation: own(op) as UserOperation<"0.8"> }),
+    send: (op) => raw.sendUserOperation({ ...(own(op) as UserOperation<"0.8">), entryPointAddress: entryPoint } as never),
+  };
+}

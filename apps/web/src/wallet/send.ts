@@ -6,6 +6,7 @@ import { stopWith } from "../lib/abort";
 import { isNetworkError } from "../chain/errors";
 import { simulateAll, simulateOne } from "../chain/simulate";
 import { walletSaid } from "./said";
+import { prepareFreeOp, type FreePorts, type FreeRoute } from "./freeop";
 import { handOver, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 /**
@@ -225,6 +226,8 @@ export interface SendOptions {
   noBatches?: boolean;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
   usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
+  /** aHand pays the gas (wallet/freeop.ts): tried first, and what may not go so goes the person's own way. */
+  free?: { ports: () => Promise<FreePorts>; route: FreeRoute };
 }
 
 function codeOf(error: unknown): number | undefined {
@@ -402,8 +405,18 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
 
   let fallback: string | undefined;
   let shortGas: SendResult | undefined;
+  const callsGas = simulation.gas.reduce((sum, gas) => sum + gas, 0n);
+  if (options.free) {
+    const { ports, route } = options.free;
+    const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(open, route, calls, callsGas, onSigning) };
+    const viaOp = await sendUserOperation(env, from, calls, options, way);
+    if (!("fallback" in viaOp)) return viaOp;
+    ({ fallback } = viaOp);
+  }
   if (options.usdc) {
-    const viaOp = await sendUserOperation(env, from, calls, simulation.gas.reduce((sum, gas) => sum + gas, 0n), options);
+    const { ports, route } = options.usdc;
+    const way: OpWay<UserOpPorts> = { ports, server: route.bundler, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareUserOp(open, route, calls, callsGas, onSigning) };
+    const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
     // The ETH way, when the account has ETH to pay with (checked next).
     ({ fallback, shortGas } = viaOp);
@@ -563,24 +576,32 @@ function opFailed(failure: OpFailure): SendResult | EthWay {
   }
 }
 
+/** Who takes a user operation and how it is made ready: the bundler, its gas in USDC, or aHand's own server. */
+interface OpWay<P extends WatchPorts & Pick<UserOpPorts, "send">> {
+  ports: () => Promise<P>;
+  /** The JSON-RPC address that takes it, kept with the intent. */
+  server: string;
+  entryPoint: Address;
+  prepare(ports: P, onSigning: (signing: Signing | undefined, amount?: bigint) => void): ReturnType<typeof prepareUserOp>;
+}
+
 /**
  * The whole action as one user operation: signed (with the delegation and the permit when they
  * are needed), its intent kept with its hash, handed to the bundler, then followed by its receipt.
  * `{ fallback }` when it may not go this way and nothing was handed over.
  */
-async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Call[], callsGas: bigint, options: SendOptions): Promise<SendResult | EthWay> {
+async function sendUserOperation<P extends WatchPorts & Pick<UserOpPorts, "send">>(env: SendEnv, from: Address, calls: readonly Call[], options: SendOptions, way: OpWay<P>): Promise<SendResult | EthWay> {
   const { onIntent, onProgress, steps } = options;
-  const { route } = options.usdc!;
   const of = calls.length;
   const last = steps?.[of - 1];
-  let ports: UserOpPorts;
+  let ports: P;
   try {
-    ports = await options.usdc!.ports();
+    ports = await way.ports();
   } catch (error) {
     return { fallback: messageOf(error) };
   }
   onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true });
-  const made = await prepareUserOp(ports, route, calls, callsGas, (signing, amount) =>
+  const made = await way.prepare(ports, (signing, amount) =>
     onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true, ...(signing ? { signing } : {}), ...(signing && amount !== undefined ? { amount } : {}) }),
   );
   if (!made.ok) return opFailed(made.failure);
@@ -593,8 +614,8 @@ async function sendUserOperation(env: SendEnv, from: Address, calls: readonly Ca
     fromBlock: prepared.fromBlock,
     opHash: prepared.opHash,
     opNonce: Number(prepared.op.nonce),
-    bundler: route.bundler,
-    entryPoint: route.gas.entryPoint,
+    bundler: way.server,
+    entryPoint: way.entryPoint,
     ...(last ? { action: last.action, ...(last.effect ? { effect: last.effect } : {}) } : {}),
   };
   await onIntent?.(asked);

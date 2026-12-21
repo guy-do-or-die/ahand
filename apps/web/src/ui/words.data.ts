@@ -249,6 +249,9 @@ const EN = {
     calmUsdc: (usd: string) => `sending it costs about $${usd} from your balance`,
     /** The lens's line where the cost is paid in USDC. */
     usdcLine: (usdc: string) => `costs about ${usdc} USDC on Base, paid in USDC`,
+    /** Where aHand pays it: a Hand with no reward. */
+    free: "sending it is free for you",
+    freeLine: (base: string) => `costs about $${base} on Base, paid by aHand`,
   },
   qr: {
     alt: "A code that carries this link",
@@ -479,6 +482,8 @@ const RU: Words = {
     calm: (base: string) => `отправка стоит около $${base}`,
     calmUsdc: (usd: string) => `отправка стоит около $${usd} с вашего баланса`,
     usdcLine: (usdc: string) => `стоит около ${usdc} USDC на Base, оплата в USDC`,
+    free: "отправка для вас бесплатна",
+    freeLine: (base: string) => `стоит около $${base} на Base, платит aHand`,
   },
   qr: {
     alt: "Код, в котором лежит эта ссылка",

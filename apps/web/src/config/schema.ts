@@ -219,6 +219,12 @@ export interface AppConfig {
    * browser with nobody in; every other code carries the site's own address. Absent means all do.
    */
   miniApp?: { link: string };
+  /**
+   * aHand pays the gas of raising a Hand with no reward and of thanking for one, for a wallet Privy
+   * keeps, through the site's own server at /api/sponsor (apps/sponsor). The server pays only where its
+   * host gives it a key. Absent means no: a stand or a static host has no such server.
+   */
+  sponsor?: boolean;
   /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
   gas?: GasConfig;
   /**
