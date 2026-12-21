@@ -23,16 +23,16 @@ Three programs on one server (`compose.yml`), each started again after a fault o
 
 Limits: 32 KB a request, 20 posts at once from one address and one more every ten seconds, 8 handled together, at most two checks a second over time. Addresses are kept in memory for the limit alone. Nothing logs them.
 
-It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. Hetzner's CX23 (2 cores, 4 GB) fits with room to spare: €5.49 a month and €0.50 for the address, by its price list as read on 2026-12-21.
+It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. OVHcloud's VPS-1 (2 cores, 4 GB, 40 GB) fits with room to spare: from $4.54 a month by its page as read on 2026-12-21. Look at the hoster's rules on peer-to-peer programs first, and at whether UDP reaches the machine: a platform that passes HTTP and TCP alone (Railway) leaves the node half its addresses.
 
 ## Putting it on a server
 
-1. **owner**: rent a server with Ubuntu 24.04 or Debian 13 and an SSH key for `root`.
+1. **owner**: rent a server with Ubuntu 24.04 or Debian 13 and an SSH key for a user who is `root` or may `sudo` without a password.
 2. **owner**: in the DNS of `ahand.in`, an A record for the host the site's configuration names (`lists[].node`), pointing at the server.
 3. One command, from the repository, with `bun install` done:
 
    ```
-   infra/bitsocial-node/deploy.sh root@<server> base-sepolia --community <folder>
+   infra/bitsocial-node/deploy.sh <user>@<server> base-sepolia --community <folder>
    ```
 
    `<folder>` is an existing community: `node-state.json` and `pkc/`, its key among them. **Stop that node first and never start it again: two nodes must never run one community.** The script refuses a database that was not closed, a server that already keeps a community, and a name that does not point at the server.
@@ -56,7 +56,7 @@ On the server, in `/srv/ahand-bitsocial`:
 
 `https://<host>/health` answers 200 while Core is read, 503 once it has not been for two minutes.
 
-The community's key is in `data/community`. Whoever has it is the community, and losing it loses the address. `infra/bitsocial-node/backup.sh root@<server> <file.tar.gz>` makes a copy. Keep it as a key, off the server.
+The community's key is in `data/community`. Whoever has it is the community, and losing it loses the address. `infra/bitsocial-node/backup.sh <user>@<server> <file.tar.gz>` makes a copy. Keep it as a key, off the server.
 
 ## Checking it here
 
