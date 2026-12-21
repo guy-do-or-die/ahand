@@ -177,7 +177,7 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
   const { world, notes } = ctx;
   const { page } = actor;
   switch (name) {
-    case "raise-rail-four-states": {
+    case "raise-rail-to-final": {
       await expect(page.getByTestId(TID.raise.txRail)).toHaveAttribute("data-value", "final", { timeout: 30_000 });
       const rail = await page.evaluate(() => (window as unknown as { __demoRail?: string[] }).__demoRail ?? []);
       // In order, from sent to final. On a local chain one poll can bring two states at once (a block
@@ -188,8 +188,8 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
       expect(rail.map((v) => ORDER.indexOf(v)), "the raise's rail, in order").toEqual([...rail.map((v) => ORDER.indexOf(v))].sort((a, b) => a - b));
       expect(new Set(rail).size, "no state twice").toBe(rail.length);
       const steps = page.getByTestId(TID.raise.txRail).locator("li.ah-tx__step");
-      await expect(steps).toHaveCount(4);
-      for (let i = 0; i < 4; i++) await expect(steps.nth(i)).toHaveAttribute("data-state", "done");
+      await expect(steps).toHaveCount(3);
+      for (let i = 0; i < 3; i++) await expect(steps.nth(i)).toHaveAttribute("data-state", "done");
       return;
     }
     case "raise-terms-on-chain": {

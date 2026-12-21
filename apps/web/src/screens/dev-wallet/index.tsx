@@ -17,7 +17,7 @@ import { sayNoNext, willSayNo } from "../../wallet/dev";
  * smoke. Connect a test account, ask it for the same typed message twice (equal for a key,
  * different for account 5, ERC-6492-wrapped for "not set up yet"), see the network's clock beside
  * this device's (the stand runs 40 days ahead), and send a test approve through `useSend` with the
- * four states. The device's clock is read through `store/db.ts deviceClock()`, labelled as such.
+ * steps. The device's clock is read through `store/db.ts deviceClock()`, labelled as such.
  */
 
 const DAY = 86_400;

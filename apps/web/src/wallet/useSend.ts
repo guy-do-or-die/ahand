@@ -15,7 +15,7 @@ import { setOpenWindow } from "./window-note";
 /**
  * `useSend()`: what a screen calls to move money. It simulates first,
  * sends one atomic batch or steps, hands the intent to `onIntent` before waiting, never resends,
- * resumes a stored intent after a reload, and reports the four states for `TxRail`.
+ * resumes a stored intent after a reload, and reports how far it has got for `TxRail`.
  *
  *   const tx = useSend();
  *   const result = await tx.send([approveCall(…), raiseCall(…)], { onIntent: store, between: recheck });

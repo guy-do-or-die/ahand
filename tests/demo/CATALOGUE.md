@@ -174,7 +174,7 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 1. Maya raises a hand: “Who can lend a ladder in Batumi this weekend?”, 50 test dollars, unlisted
    - before the swipe: screen: `raise.minClaim` shows, data-value=7000
    - screen: `raise.up` shows, says raise.up
-   - raise-rail-four-states
+   - raise-rail-to-final
    - the SDK reads ladder as open
    - the address of ladder has the unlisted shape
    - Core's checkRoute on ladder: no Shakes

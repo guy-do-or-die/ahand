@@ -266,13 +266,20 @@ describe("who, in words", () => {
 });
 
 describe("progress, cost and errors", () => {
-  test("a send's progress is one sentence in the calm view and four steps under the lens", () => {
+  test("a send's progress is one sentence in the calm view and three steps under the lens", () => {
     const calm = text(draw(false, <TxRail reached="in-block" local />));
     expect(calm).toContain("It went through.");
-    expect(calm).not.toContain("Recorded on Ethereum");
+    expect(calm).not.toContain("In a block");
     expect(calm).not.toContain("Local stand-in");
     const lensed = text(draw(true, <TxRail reached="in-block" local />));
-    for (const step of ["Sent", "In a block", "Recorded on Ethereum", "Final", "Local stand-in"]) expect(lensed).toContain(step);
+    for (const step of ["Sent", "In a block", "Final", "Local stand-in"]) expect(lensed).toContain(step);
+    expect(lensed).not.toContain("Recorded on Ethereum");
+  });
+
+  test("the chain's safe tag is no step of its own: until Final the block is the one reached", () => {
+    expect(draw(true, <TxRail reached="safe" />)).toBe(draw(true, <TxRail reached="in-block" />));
+    expect(text(draw(false, <TxRail reached="safe" />))).toContain("It went through.");
+    expect(draw(true, <TxRail reached="final" />).match(/data-state="done"/g)).toHaveLength(3);
   });
 
   test("the network's offline line stands in both views", () => {

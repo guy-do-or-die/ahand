@@ -41,7 +41,7 @@ The file names its chain by id only. Everything else about the chain comes from 
 | test network | yes | the header's ribbon says "Base Sepolia (test network) · Test dollars" («Base Sepolia (тестовая сеть) · Тестовые доллары»), the wallet is told the chain is a testnet, USDC is called "Test USDC" («Тестовые USDC») and /raise starts at the $5 chip |
 | explorer | `https://sepolia.basescan.org` | handed to the wallet as `blockExplorerUrls`; every transaction a screen shows (raise, send back, a closed Hand, thanks, /waiting, the passport) and Core's address on `/core` and `/without-us` link to it |
 | pace | 200 ms | Base makes a block every 200 ms (blocks 61 429 229 and 61 441 608 are 2 476 s apart). The SDK's `findBlockAt` guesses a block from a time with it: five reads find a Hand's block, where 2 000 took 35. viem says 200 since 2.58.1 (before, Base took the OP Stack's 2 000); a test in `apps/web/src/chain/clients.test.ts` holds it |
-| settles on Ethereum | yes (`sourceId`) | the transaction rail shows "Recorded on Ethereum" |
+| settles on Ethereum | yes (`sourceId`) | a block is final once Ethereum has it, and the transaction's line goes on to "Final" |
 | Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` | the forwarder, when the file names none |
 
 Two optional fields describe a public test site (a stand's configuration has neither):

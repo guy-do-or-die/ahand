@@ -465,7 +465,7 @@ export function Kit() {
         <Case name="sent">
           <TxRail reached="sent" />
         </Case>
-        <Case name="recorded on Ethereum">
+        <Case name="in a block">
           <TxRail reached="safe" />
         </Case>
         <Case name="final">
