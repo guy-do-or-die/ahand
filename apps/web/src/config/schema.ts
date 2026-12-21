@@ -280,6 +280,8 @@ export interface BitsocialListConfig {
   node: string;
   /** The community's public key, its `12D3KooW…` address. */
   community: string;
+  /** The community's name (`ahand.bso`), when it has one: a post to it is signed with the name too. */
+  name?: string;
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */

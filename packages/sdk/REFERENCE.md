@@ -851,7 +851,7 @@ A value a post's signed fields may hold. (`src/bitsocial.ts`)
 ### `HandPost`
 
 ```ts
-interface HandPost { communityPublicKey: string; title: string; content: string; link: string; timestamp?: number; author?: { readonly [key: string]: CborValue | undefined; }; }
+interface HandPost { communityPublicKey: string; communityName?: string; title: string; content: string; link: string; timestamp?: number; author?: { readonly [key: string]: CborValue | undefined; }; }
 ```
 
 What the raiser's post says: the Hand's own words and its link. (`src/bitsocial.ts`)
@@ -859,7 +859,7 @@ What the raiser's post says: the Hand's own words and its link. (`src/bitsocial.
 ### `SignedHandPost`
 
 ```ts
-interface SignedHandPost { communityPublicKey: string; protocolVersion: string; timestamp: number; title: string; content?: string; link: string; author?: HandPost["author"]; signature: { signature: string; publicKey: string; type: "ed25519"; signedPropertyNames: string[]; }; }
+interface SignedHandPost { communityPublicKey: string; communityName?: string; protocolVersion: string; timestamp: number; title: string; content?: string; link: string; author?: HandPost["author"]; signature: { signature: string; publicKey: string; type: "ed25519"; signedPropertyNames: string[]; }; }
 ```
 
 A post signed for a community: what a node's relay route takes as it is. (`src/bitsocial.ts`)

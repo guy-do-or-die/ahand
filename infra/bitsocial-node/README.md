@@ -37,7 +37,7 @@ It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. A cloud ins
 
    `<folder>` is an existing community: `node-state.json` and `pkc/`, its key among them. **Stop that node first and never start it again: two nodes must never run one community.** The script refuses a database that was not closed, a server that already keeps a community, and a name that does not point at the server.
 
-   For a new community leave `--community` out: the node stops and logs the key it made. Put that key into the configuration's `lists` and run the command again.
+   For a new community leave `--community` out: the node stops and logs the key it made. Put that key into the configuration's `lists` and run the command again. A community with a name (`ahand.bso`) has it there too, as `name`: a post is signed with it, and the node does not start when the two differ.
 4. The script ends with `It is up.` once `https://<host>/health` answers. Only then may a site whose configuration names this node be deployed.
 
 A new version goes the same way, without `--community`.

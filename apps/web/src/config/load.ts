@@ -112,7 +112,9 @@ function listOf(entry: unknown, at: string, local: boolean): ListConfig {
   if (list.kind !== "bitsocial") throw new ConfigError(`${at}.kind must be "bitsocial"`);
   const node = new URL(url(list.node, `${at}.node`, ["https:", ...(local ? ["http:"] : [])])).origin;
   if (typeof list.community !== "string" || !/^12D3KooW[1-9A-HJ-NP-Za-km-z]{44}$/.test(list.community)) throw new ConfigError(`${at}.community must be a community's public key (12D3KooW…)`);
-  return { kind: "bitsocial", node, community: list.community };
+  if (list.name === undefined || list.name === null) return { kind: "bitsocial", node, community: list.community };
+  if (typeof list.name !== "string" || !/^(?:[a-z0-9-]+\.)+(?:bso|eth)$/.test(list.name)) throw new ConfigError(`${at}.name must be a community's name (name.bso)`);
+  return { kind: "bitsocial", node, community: list.community, name: list.name };
 }
 
 export function parseConfig(input: unknown): AppConfig {

@@ -223,6 +223,8 @@ describe("sign-in through Privy", () => {
     const community = "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN";
     const kind = "bitsocial";
     expect(parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example/relay/", community }] }).lists).toEqual([{ kind, node: "https://node.example", community }]);
+    expect(parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community, name: "ahand.bso" }] }).lists).toEqual([{ kind, node: "https://node.example", community, name: "ahand.bso" }]);
+    expect(() => parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community, name: "aHand" }] })).toThrow(/lists\[0\].name/);
     for (const none of [undefined, null, []]) expect(parseConfig({ ...sepolia, lists: none }).lists).toBeUndefined();
     expect(parseConfig({ ...example, lists: [{ kind, node: "http://127.0.0.1:18500", community }] }).lists).toEqual([{ kind, node: "http://127.0.0.1:18500", community }]);
     expect(() => parseConfig({ ...sepolia, lists: { kind, node: "https://node.example", community } })).toThrow(/lists must be a list/);

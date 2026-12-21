@@ -95,9 +95,11 @@ state.community = community.address;
 // Kept before the question below: a new community asked about twice is the same one.
 save();
 const publicKey: string = community.publicKey ?? community.signer?.address ?? community.address;
-if (publicKey !== list.community) {
-  // Started with another folder's data, or with none: the site's posts are signed for a key this node does not hold.
-  const message = `this node holds the community ${publicKey}, the site's configuration names ${list.community}`;
+// A community with a name answers by it, and takes only a post signed with it.
+const name: string | undefined = community.address === publicKey ? undefined : community.address;
+if (publicKey !== list.community || name !== list.name) {
+  // Started with another folder's data, or with none: the site's posts are signed for a community this node does not hold.
+  const message = `this node holds the community ${publicKey} (${name ?? "no name"}), the site's configuration names ${list.community} (${list.name ?? "no name"})`;
   if (process.env.NEW_COMMUNITY !== "1") throw new Error(`${message}. NEW_COMMUNITY=1 starts it all the same`);
   log("other-community", { message });
 }
@@ -144,7 +146,7 @@ function verified(publication: Publication): Promise<Verified> {
 const whyNot = (answer: Verified) => String(Object.values(answer.challengeErrors ?? {})[0] ?? answer.reason ?? "refused").slice(0, 200);
 
 /** What the app's signed post is made of (packages/sdk/src/bitsocial.ts); anything else in the request is dropped. */
-const FIELDS = ["communityPublicKey", "protocolVersion", "timestamp", "title", "content", "link", "author", "signature"];
+const FIELDS = ["communityPublicKey", "communityName", "protocolVersion", "timestamp", "title", "content", "link", "author", "signature"];
 
 async function publish(publication: Record<string, unknown>): Promise<Relayed> {
   let post: Publication;

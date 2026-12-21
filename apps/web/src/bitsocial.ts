@@ -25,13 +25,14 @@ export const POST_MS = 20_000;
 
 /** Signs the Hand's post with its post secret and hands it to the community's node. */
 export async function offerHandPost(
-  config: Pick<BitsocialListConfig, "node" | "community">,
+  config: Pick<BitsocialListConfig, "node" | "community" | "name">,
   secret: Hex,
   words: HandWords,
   ports: { fetch?: typeof fetch; now?: () => number } = {},
 ): Promise<Offered> {
   const publication = signHandPost(secret, {
     communityPublicKey: config.community,
+    communityName: config.name,
     title: words.title,
     content: words.content,
     link: words.link,

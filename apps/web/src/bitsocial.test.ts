@@ -56,6 +56,17 @@ test("the node gets the Hand's own words and link, signed by the Hand's post key
   );
 });
 
+test("a post to a named community carries its name, signed", async () => {
+  const seen: { url?: string; body?: any } = {};
+  await offerHandPost({ ...config, name: "ahand.bso" }, secret, words, {
+    fetch: node(201, { ok: true, cid: "QmPost" }, seen),
+  });
+  expect(seen.body.publication.communityName).toBe("ahand.bso");
+  expect(seen.body.publication.signature.signedPropertyNames).toContain(
+    "communityName",
+  );
+});
+
 test("a refusal says the node's reason; a node that does not answer is unreachable", async () => {
   expect(
     await offerHandPost(config, secret, words, {

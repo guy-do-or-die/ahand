@@ -30,6 +30,8 @@ export type CborValue =
 export interface HandPost {
   /** The community's public key (its `12D3KooW…` address). */
   communityPublicKey: string;
+  /** The community's name (`ahand.bso`), when it has one: a node refuses a post to a named community that is not signed with its name. */
+  communityName?: string;
   title: string;
   content: string;
   /** The Hand's address to open: its open short link (`<site>/<open key>`). */
@@ -43,6 +45,7 @@ export interface HandPost {
 /** A post signed for a community: what a node's relay route takes as it is. */
 export interface SignedHandPost {
   communityPublicKey: string;
+  communityName?: string;
   protocolVersion: string;
   timestamp: number;
   title: string;
@@ -191,6 +194,7 @@ export function bitsocialWalletProofText(
 export function signHandPost(secret: Hex, post: HandPost): SignedHandPost {
   const fields = {
     communityPublicKey: post.communityPublicKey,
+    ...(post.communityName ? { communityName: post.communityName } : {}),
     protocolVersion: BITSOCIAL_PROTOCOL_VERSION,
     timestamp: post.timestamp ?? Math.floor(Date.now() / 1000),
     title: post.title,
