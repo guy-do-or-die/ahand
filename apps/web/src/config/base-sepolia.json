@@ -30,6 +30,7 @@
   "notify": true,
   "count": true,
   "privy": { "appId": "clt69jwp204btq1o3q72cupji", "origins": ["https://ahand.in", "https://*.ahand.in", "http://localhost:3000", "http://localhost:3001", "http://localhost:3300", "http://localhost:3400", "http://localhost:3411", "http://localhost:5173"] },
+  "lists": [{ "kind": "bitsocial", "node": "https://list-test.ahand.in", "community": "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN" }],
   "names": { "resolver": "https://api.web3.bio" },
   "gas": { "bundler": "https://public.pimlico.io/v2/84532/rpc" },
   "faucets": [

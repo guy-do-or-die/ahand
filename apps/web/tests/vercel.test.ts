@@ -84,8 +84,10 @@ const VERCEL_ROOT = rootOf("main");
 const vercel = JSON.parse(readFileSync(vercelFileOf("main"), "utf8"));
 /** The configuration's bundler: both networks pay gas in USDC. */
 const bundlerOf = (): { bundler?: string } => (config.gas ? { bundler: config.gas.bundler } : {});
+/** The nodes of the open lists the public configuration names, if it names any. */
+const listsOf = () => (config.lists?.length ? { lists: config.lists.map((list: { node: string }) => list.node) } : {});
 /** The app's headers for the public configuration: its RPCs, relays, bundler if it names one, and Privy (email), which it has. */
-const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver });
+const appOf = () => appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf() });
 
 beforeAll(() => {
   buildApp(configFile, dist, join(scratch, "vite"));
@@ -298,7 +300,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     const connect = connectSourcesOf(config);
     expect(readFileSync(join(dist, "index.html"), "utf8").match(/<script\b(?![^>]*\bsrc=)[^>]*>[^<]/g)).toBeNull();
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
-    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, ...bundlerOf(), names: config.names.resolver })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
+    expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, ...bundlerOf(), names: config.names.resolver, ...listsOf() })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
     const app = appOf();
     for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
       const answer = serve(path);
@@ -344,7 +346,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
   test("logging in through Privy: the app's pages name Privy's and WalletConnect's sources and nothing else of them; exit.html and the stand never do", () => {
     expect(config.privy).toEqual({ appId: "clt69jwp204btq1o3q72cupji", origins: ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)] });
     const page = serve("/raise").headers["Content-Security-Policy"]!;
-    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, ...bundlerOf(), names: config.names.resolver }, "header");
+    const plain = appCsp({ rpcUrls: config.chain.rpcUrls, relays: config.relays, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf() }, "header");
     // Exactly two directives more, img-src and connect-src longer by Privy's sources; every other directive as before.
     expect(page).toBe(
       plain
@@ -592,7 +594,7 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     index = readFileSync(join(dist, "index.html"), "utf8");
     // The view server reads the test chain through its client; everything else is the public configuration's,
     // so the CSP it writes is the one vercel.json sends for the same path.
-    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], rpcs: config.chain.rpcUrls, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, tokens: tokensOf(viewTokensOf(chain.tokens)) };
+    const fn: FunctionConfig = { rpc: config.chain.rpcUrls[0], rpcs: config.chain.rpcUrls, chainId: chain.chainId, trusted: [chain.core], canonical: chain.core, relays: config.relays, privy: true, keep: true, ...bundlerOf(), names: config.names.resolver, ...listsOf(), tokens: tokensOf(viewTokensOf(chain.tokens)) };
     handle = viewFunction(fn, index, { client: chain.client, previewTtlMs: 0 });
   }, 60_000);
 
@@ -983,7 +985,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
     expect(readFileSync(join(web, FUNCTION_DIR, "index.html"))).toEqual(readFileSync(join(dist, "index.html")));
     // What is the network's own, written out for each the public build can be made for.
     const network = {
-      84532: { VIEW_RPC: "https://sepolia.base.org,https://base-sepolia-rpc.publicnode.com,https://base-sepolia.gateway.tenderly.co", VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/84532/rpc" },
+      84532: { VIEW_RPC: "https://sepolia.base.org,https://base-sepolia-rpc.publicnode.com,https://base-sepolia.gateway.tenderly.co", VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/84532/rpc", VIEW_LISTS: "https://list-test.ahand.in" },
       8453: { VIEW_RPC: "https://base-rpc.publicnode.com,https://base.gateway.tenderly.co,https://mainnet.base.org", VIEW_TOKENS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/8453/rpc" },
     }[config.chain.id as 84532 | 8453];
     expect(JSON.parse(readFileSync(join(web, FUNCTION_DIR, "view.json"), "utf8"))).toEqual({

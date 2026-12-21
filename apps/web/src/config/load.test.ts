@@ -152,7 +152,7 @@ describe("Base mainnet's configuration", () => {
   });
 
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
-    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown" && key !== "signals"); // each network's own list of Hands, and its Signals, held below
+    const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown" && key !== "signals" && key !== "lists"); // each network's own list of Hands, its Signals, held below, and its open lists: a list's node reads one network
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
     expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "site", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
