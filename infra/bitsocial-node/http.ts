@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { Checked } from "./check.ts";
 import { Bucket } from "./limits.ts";
+import type { Listed, Thread } from "./talk.ts";
 
 /** What became of a signed post handed to the community. */
 export type Relayed = { ok: true; cid: string } | { ok: false; reason: string };
@@ -14,6 +15,10 @@ export interface Doors {
   paused(): boolean;
   check(post: { link: string; title: string; content: string }): Promise<Checked>;
   publish(publication: Record<string, unknown>): Promise<Relayed>;
+  /** Passes on a comment, with the raiser's mark when it came with one. */
+  say(publication: Record<string, unknown>, raiser?: string): Promise<Relayed>;
+  board(): Listed[];
+  thread(hand: string): Thread;
   health(): { ok: boolean } & Record<string, unknown>;
   log(event: string, fields?: Record<string, unknown>): void;
 }
@@ -82,22 +87,28 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 const askerOf = (req: IncomingMessage) => String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() || (req.socket.remoteAddress ?? "");
 
 /**
- * The public door: `POST /relay {publication}` and `GET /health`, nothing else. Twenty posts at once
- * from one address and one more every ten seconds: a room behind one address can raise Hands
- * together, a script cannot spend the node's reads of the chain.
+ * The public door: `POST /relay {publication}` takes a Hand's post, `POST /comment {publication, raiser?}`
+ * a comment under one, `GET /hands` gives the board, `GET /comments?hand=<chain>/<core>/<number>` what is
+ * said of a Hand, and `GET /health`. Nothing else. Twenty posts or comments at once from one address and
+ * one more every ten seconds: a room behind one address can raise Hands together, a script cannot spend
+ * the node's reads of the chain. Reading costs the node no chain, and is held to 120 at once, two a second.
  */
-export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000)): Server {
+export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000), reads = new Bucket(120, 500)): Server {
   let busy = 0;
   const server = createServer(async (req, res) => {
     try {
       res.setHeader("vary", "origin");
       if (req.headers.origin && doors.from(req.headers.origin)) res.setHeader("access-control-allow-origin", req.headers.origin);
-      const path = (req.url ?? "").split("?")[0];
+      const [path, query] = (req.url ?? "").split("?");
       if (path === "/health" && req.method === "GET") {
         const health = doors.health();
         return send(res, health.ok ? 200 : 503, health);
       }
-      if (path !== "/relay") throw new Answer(404, "no-such-route");
+      if ((path === "/hands" || path === "/comments") && req.method === "GET") {
+        if (!reads.take(askerOf(req))) throw new Answer(429, "too-many");
+        return send(res, 200, path === "/hands" ? { hands: doors.board() } : doors.thread(new URLSearchParams(query).get("hand")?.toLowerCase() ?? ""));
+      }
+      if (path !== "/relay" && path !== "/comment") throw new Answer(404, "no-such-route");
       if (req.method === "OPTIONS") {
         res.writeHead(204, { "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "600" });
         return res.end();
@@ -108,7 +119,15 @@ export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000)): Server
       if (busy >= AT_ONCE) throw new Answer(503, "busy");
       busy++;
       try {
-        const publication = (await jsonOf(req)).publication as Record<string, unknown> | undefined;
+        const body = await jsonOf(req);
+        const publication = body.publication as Record<string, unknown> | undefined;
+        if (path === "/comment") {
+          if (typeof publication?.content !== "string" || typeof publication.postCid !== "string") throw new Answer(400, "not-a-comment");
+          if (publication.communityPublicKey !== doors.community) throw new Answer(422, "other-community");
+          const said = await doors.say(publication, typeof body.raiser === "string" && /^0x[0-9a-f]{128}$/.test(body.raiser) ? body.raiser : undefined);
+          doors.log("commented", { ok: said.ok, ...(said.ok ? {} : { reason: said.reason }) });
+          return send(res, said.ok ? 201 : 422, said);
+        }
         const { title, content = "", link, communityPublicKey } = publication ?? {};
         if (typeof title !== "string" || typeof content !== "string" || typeof link !== "string") throw new Answer(400, "not-a-post");
         if (communityPublicKey !== doors.community) throw new Answer(422, "other-community");

@@ -5,6 +5,8 @@ export interface Post {
   handId: string;
   cid: string;
   link: string;
+  /** The Hand's own address without the site, its public words in it (`Hands.addressOf`). */
+  address?: string;
   /** What the post says of its Hand; "removed" once a moderator took it out of the list. */
   state: string;
   expiry?: number;

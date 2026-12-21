@@ -1,4 +1,4 @@
-# The one address of the node, on TCP 443: a Hand's post and the health of the node, and the WebSocket
+# The one address of the node, on TCP 443: a Hand's post, its comments, the board and the health of the node, and the WebSocket
 # browsers speak libp2p over. UDP 443 is Kubo's, so no HTTP/3. No access log, and an error is noted without
 # the visitor: nobody's address is kept.
 {
@@ -27,7 +27,7 @@
 	handle @p2p {
 		reverse_proxy 127.0.0.1:4102
 	}
-	@door path /relay /health
+	@door path /relay /comment /hands /comments /health
 	handle @door {
 		reverse_proxy 127.0.0.1:18500
 	}

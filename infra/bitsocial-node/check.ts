@@ -6,7 +6,7 @@
 import { createPublicClient, decodeEventLog, fallback, http, isAddressEqual, namehash, type Address, type PublicClient } from "viem";
 
 import { fetchBlob } from "@ahand/deliver";
-import { CORE_ABI, LinkError, addressFromRest, chainNow, openAddress, openKeyIn, openPartOf, openReader, readDescriptionOf, readHand, restInOpenRecord, viewOf, type Hand, type HandState } from "@ahand/sdk";
+import { CORE_ABI, LinkError, addressFromRest, chainNow, openAddress, openKeyIn, openPartOf, openReader, readDescriptionOf, readHand, restInOpenRecord, viewOf, handPostContent, type Hand, type HandState } from "@ahand/sdk";
 
 export interface CheckConfig {
   /** The aHand site whose addresses are accepted, without a slash at the end. */
@@ -20,10 +20,12 @@ export interface CheckConfig {
   core: Address;
   /** The relays the app keeps its short links on. */
   relays: readonly string[];
+  /** The tokens whose amounts are dollars: a post may name such a reward. */
+  tokens?: readonly { address: Address; decimals: number }[];
 }
 
 export type Checked =
-  | { ok: true; key: string; handId: string; expiry: number; block: string; raiser: Address }
+  | { ok: true; key: string; handId: string; expiry: number; block: string; raiser: Address; address: string }
   | { ok: false; reason: string; detail?: string };
 
 export interface CoreEvent {
@@ -41,10 +43,14 @@ export interface HandNow {
 /** What the node asks of the chain. */
 export interface Hands {
   check(post: { link?: string; title?: string; content?: string }): Promise<Checked>;
+  /** The Hand's own address without the site (`/12?d=…`), from a post's link: whoever has it can check the Hand's words with Core. */
+  addressOf(link: string): Promise<string>;
   latest(): Promise<{ number: bigint; timestamp: number }>;
   now(handId: string): Promise<HandNow>;
   events(from: bigint, to: bigint): Promise<CoreEvent[]>;
 }
+
+const withoutSite = (address: string) => new URL(address).pathname + new URL(address).search;
 
 class Refused extends Error {
   readonly reason: string;
@@ -85,7 +91,8 @@ export function handsOf(config: CheckConfig): Hands {
     };
     try {
       const short = await longOf(hash < 0 ? link : link.slice(0, hash), hash < 0 ? undefined : link.slice(hash + 1));
-      const { seen, hand, publicPart } = await viewOf(short ?? (hash < 0 ? link : link.slice(0, hash)), getHand, options);
+      const open = short ?? (hash < 0 ? link : link.slice(0, hash));
+      const { seen, hand, publicPart } = await viewOf(open, getHand, options);
       if (seen.shape === "bare") return { ok: false, reason: "hidden", detail: "a bare address says nothing of its Hand" };
       if (seen.shape === "numbered" || !publicPart || !hand) return { ok: false, reason: "no-description", detail: "the address carries no d" };
       // The part after `#`, when the post carries a long address whole, must be this Hand's link too.
@@ -97,8 +104,10 @@ export function handsOf(config: CheckConfig): Hands {
       const state = stateAt(now.timestamp);
       if (state !== "open") return { ok: false, reason: `hand-${state}`, detail: `Core says ${state} at block ${now.number}` };
       if (post.title !== read.title) return { ok: false, reason: "title-mismatch" };
-      if ((post.content ?? "") !== (read.content ?? "")) return { ok: false, reason: "content-mismatch" };
-      return { ok: true, key: `${seen.chainId}/${seen.core!.toLowerCase()}/${seen.handId}`, handId: String(seen.handId), expiry: coreHand.expiry, block: String(now.number), raiser: coreHand.raiser };
+      const [details, said] = [read.content ?? "", post.content ?? ""];
+      const decimals = config.tokens?.find(({ address }) => isAddressEqual(address, coreHand.token))?.decimals;
+      if (said !== details && said !== handPostContent(details, { reward: coreHand.reward, decimals, expiry: coreHand.expiry })) return { ok: false, reason: "content-mismatch" };
+      return { ok: true, key: `${seen.chainId}/${seen.core!.toLowerCase()}/${seen.handId}`, handId: String(seen.handId), expiry: coreHand.expiry, block: String(now.number), raiser: coreHand.raiser, address: withoutSite(open) };
     } catch (error) {
       if (error instanceof Refused) return { ok: false, reason: error.reason, detail: error.message };
       if (error instanceof LinkError) return { ok: false, reason: `link-${error.code}`, detail: error.message };
@@ -108,6 +117,10 @@ export function handsOf(config: CheckConfig): Hands {
 
   return {
     check,
+    async addressOf(link) {
+      const [before = "", fragment] = link.split("#");
+      return withoutSite((await longOf(before, fragment)) ?? before);
+    },
     latest: () => chainNow(client),
     async now(handId) {
       const [{ coreHand, stateAt }, now] = await Promise.all([readHand(client, config.core, BigInt(handId)), chainNow(client)]);

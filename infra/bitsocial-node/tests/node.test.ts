@@ -5,6 +5,7 @@ import type { Server } from "node:http";
 import type { Checked, CoreEvent, HandNow } from "../check.ts";
 import { MAX_BODY, domainOf, pagesOf, publicDoor, type Doors } from "../http.ts";
 import { Bucket, remembered } from "../limits.ts";
+import { boardOf, keepSaid, MOST, saidOf, threadOf, whyNotSaid, type Talk } from "../talk.ts";
 import { watcher, type Kept, type Post } from "../watch.ts";
 
 describe("limits", () => {
@@ -126,6 +127,51 @@ describe("the watcher", () => {
   });
 });
 
+const talk = (more: Partial<Talk> = {}): Talk => ({
+  posts: {
+    "84532/0xc0/1": { handId: "1", cid: "QmOne", link: "https://site.example/AbCdEfGhIjKl", address: "/1?d=x", state: "open" },
+    "84532/0xc0/2": { handId: "2", cid: "QmTwo", link: "https://site.example/2?d=y#zz", address: "/2?d=y", state: "open" },
+    "84532/0xc0/3": { handId: "3", cid: "QmOver", link: "https://site.example/3?d=z", address: "/3?d=z", state: "thanked" },
+    "84532/0xc0/4": { handId: "4", cid: "QmOut", link: "https://site.example/4?d=z", address: "/4?d=z", state: "removed" },
+  },
+  comments: { QmOne: [{ id: "a", publication: { content: "hi" }, raiser: "0x1" }, { id: "b", publication: { content: "rude" }, gone: true }], QmOver: [{ id: "c", publication: {} }] },
+  ...more,
+});
+
+describe("the board and its comments", () => {
+  test("the board is the open Hands, the newest first, with what is still said under them", () => {
+    expect(boardOf(talk())).toEqual([
+      { hand: "84532/0xc0/2", post: "QmTwo", link: "/2?d=y#zz", address: "/2?d=y", comments: 0 },
+      { hand: "84532/0xc0/1", post: "QmOne", link: "/AbCdEfGhIjKl", address: "/1?d=x", comments: 1 },
+    ]);
+  });
+
+  test("a thread is read while its post stands, and written while its Hand is open and the keeper lets it", () => {
+    expect(threadOf(talk(), "84532/0xc0/1")).toEqual({ listed: true, post: "QmOne", open: true, comments: [{ id: "a", publication: { content: "hi" }, raiser: "0x1" }] });
+    expect(threadOf(talk(), "84532/0xc0/3")).toMatchObject({ listed: true, open: false, comments: [{ id: "c" }] });
+    expect(threadOf(talk({ quiet: true }), "84532/0xc0/1")).toMatchObject({ open: false });
+    for (const other of ["84532/0xc0/4", "84532/0xc0/9", "", "constructor"]) expect(threadOf(talk(), other)).toEqual({ listed: false });
+  });
+
+  test("a comment is words alone, short, under an open Hand's post", () => {
+    const why = (more: Record<string, unknown>, kept = talk()) => whyNotSaid(kept, { postCid: "QmOne", content: "ok", ...more });
+    expect(why({})).toBeUndefined();
+    expect(why({ postCid: "QmNone" })).toBe("no-such-post");
+    expect([why({ postCid: "QmOver" }), why({ postCid: "QmOut" }), why({}, talk({ quiet: true }))]).toEqual(["comments-closed", "comments-closed", "comments-closed"]);
+    expect([why({ content: " \n" }), why({ content: undefined }), why({ content: "x".repeat(1_001) })]).toEqual(["no-words", "no-words", "too-long"]);
+    expect([why({ link: "https://a.example" }), why({ title: "" }), why({ gallery: [] })]).toEqual(["words-only", "words-only", "words-only"]);
+    expect(why({}, talk({ comments: { QmOne: Array.from({ length: MOST }, (_, n) => ({ id: String(n), publication: {} })) } }))).toBe("thread-full");
+  });
+
+  test("a comment that comes twice is kept once", () => {
+    const kept = talk({ comments: undefined });
+    for (const _ of [1, 2]) keepSaid(kept, "d", { postCid: "QmTwo", content: "once" });
+    expect(kept.comments).toEqual({ QmTwo: [{ id: "d", publication: { postCid: "QmTwo", content: "once" } }] });
+    expect(saidOf(kept, "d")?.publication.content).toBe("once");
+    expect(saidOf(kept, "e")).toBeUndefined();
+  });
+});
+
 describe("the public door", () => {
   let server: Server | undefined;
   afterEach(() => void server?.close());
@@ -138,8 +184,11 @@ describe("the public door", () => {
         from: pagesOf(site, false),
         community: "12D3Koo",
         paused: () => false,
-        check: async (post): Promise<Checked> => (asked.push(post), { ok: true, key: "k", handId: "1", expiry: 1, block: "1", raiser: "0x0000000000000000000000000000000000000001" }),
+        check: async (post): Promise<Checked> => (asked.push(post), { ok: true, key: "k", handId: "1", expiry: 1, block: "1", raiser: "0x0000000000000000000000000000000000000001", address: "/1?d=x" }),
         publish: async () => ({ ok: true, cid: "Qm" }),
+        say: async (publication, raiser) => (asked.push({ publication, raiser }), { ok: true, cid: "QmSaid" }),
+        board: () => boardOf(talk()),
+        thread: (hand) => threadOf(talk(), hand),
         health: () => ({ ok: true }),
         log: () => undefined,
         ...more,
@@ -185,6 +234,24 @@ describe("the public door", () => {
     expect(await reason(post({ publication: { ...publication, content: "x".repeat(MAX_BODY) } }))).toEqual([413, "too-large"]);
     for (const path of ["/moderate", "/posts", "/community", "/"]) expect((await fetch(base + path, { method: "POST" })).status).toBe(404);
     expect(asked).toEqual([]);
+  });
+
+  test("the board and a thread are read, a comment goes through with the raiser's mark, each held to a limit", async () => {
+    const { base, asked } = await open({}, new Bucket(2, 60_000));
+    const read = async (path: string) => (await fetch(base + path, { headers: { origin: site } })).json();
+    expect(((await read("/hands")) as { hands: unknown[] }).hands).toHaveLength(2);
+    expect(await read("/comments?hand=84532%2F0xC0%2F1")).toMatchObject({ listed: true, post: "QmOne" });
+    expect(await read("/comments")).toEqual({ listed: false });
+    const say = async (body: unknown) => {
+      const answer = await fetch(`${base}/comment`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      return [answer.status, ((await answer.json()) as { reason?: string }).reason];
+    };
+    const comment = { communityPublicKey: "12D3Koo", postCid: "QmOne", content: "hi" };
+    const raiser = `0x${"ab".repeat(64)}`;
+    expect(await say({ publication: comment, raiser })).toEqual([201, undefined]);
+    expect(await say({ publication: { ...comment, communityPublicKey: "other" } })).toEqual([422, "other-community"]);
+    expect(await say({ publication: comment })).toEqual([429, "too-many"]);
+    expect(asked).toEqual([{ publication: comment, raiser }]);
   });
 
   test("the check's reason is told, its detail is not; a chain that does not answer is the node's fault", async () => {

@@ -7,7 +7,10 @@ A public Hand can stand in an open list for readers of another network (`lists` 
 - takes a Hand's post at `POST /relay`, already signed by the raiser's own key for that Hand. It cannot change a word and is not the post's author;
 - lets a post in only if its link opens a live public Hand in Core and its title and details are the Hand's own (`check.ts`), whichever way the post came;
 - closes the post when Core says the Hand was thanked, refunded or ran out of time (`watch.ts`);
-- refuses every reply: an answer goes privately through the Hand's link.
+- gives the open Hands it holds at `GET /hands` and what is said under one at `GET /comments?hand=<chain>/<core>/<number>`, for the site's page of open Hands and its comments;
+- takes a comment under an open Hand at `POST /comment`, signed by its author, and from any other Bitsocial client the usual way (`talk.ts`). A comment is plain text of at most 1,000 characters, right under the post. A rewritten one is refused, so what people answered to stays what it was. Its author may delete it.
+
+An answer for the reward is not a comment: it goes privately through the Hand's link.
 
 The Hand does not depend on it. With the node off, a raise ends as always and one quiet line says the Hand is not in the list.
 
@@ -17,11 +20,11 @@ Three programs on one server (`compose.yml`), each started again after a fault o
 
 | Program | What for | Open to the world |
 |---|---|---|
-| Caddy | the node's one address over HTTPS, its certificate from Let's Encrypt | TCP 80 and 443: `POST /relay`, `GET /health` and the WebSocket browsers speak libp2p over. Every other path is 404 |
+| Caddy | the node's one address over HTTPS, its certificate from Let's Encrypt | TCP 80 and 443: `POST /relay`, `POST /comment`, `GET /hands`, `GET /comments`, `GET /health` and the WebSocket browsers speak libp2p over. Every other path is 404 |
 | Kubo (pkcprotocol's build) | the peer-to-peer side, reachable from a browser as pkc-js asks (`docs/reachability.md` there) | TCP and UDP 4001, UDP 443 |
 | the node (`node.ts`) | the community, the check, the watcher | nothing: loopback and a socket file |
 
-Limits: 32 KB a request, 20 posts at once from one address and one more every ten seconds, 8 handled together, at most two checks a second over time. Addresses are kept in memory for the limit alone. Nothing logs them.
+Limits: 32 KB a request, 20 posts and comments at once from one address and one more every ten seconds, 120 reads at once and two more a second, 30 comments at once from all other clients together and one more every 20 seconds (they come with nobody's address), 500 comments under one Hand, 8 handled together, at most two checks a second over time. Addresses are kept in memory for the limit alone. Nothing logs them.
 
 It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. A cloud instance with one core and 2 GB fits (Vultr's `vc2-1c-2gb`, $10 a month on 2026-12-21, by its public list of plans). Look at the hoster's rules on peer-to-peer programs first, and at whether UDP reaches the machine: a platform that passes HTTP and TCP alone (Railway) leaves the node half its addresses.
 
@@ -51,6 +54,9 @@ On the server, in `/srv/ahand-bitsocial`:
 | `sudo docker compose exec node node keeper.js posts` | every post and its state |
 | `… keeper.js remove <hand's number>` | a complaint: out of the list, and the Hand cannot be posted again. `restore` puts it back |
 | `… keeper.js purge <hand's number>` | the node also stops serving it. Copies others made stay. There is no way back |
+| `… keeper.js comments <hand's number>` | what is said under a Hand, with each comment's id |
+| `… keeper.js remove <comment's id>` | a comment out of the list. `restore` and `purge` work with it too |
+| `… keeper.js quiet`, `talk` | takes no comments, takes them again. Those there stay |
 | `… keeper.js pause`, `resume` | takes no new posts, keeps the ones there |
 | `sudo docker compose logs -f node` | what it does, one JSON line each |
 
@@ -64,4 +70,4 @@ The community's key is in `data/community`. Whoever has it is the community, and
 cd infra/bitsocial-node && bun test && bunx tsc -p .
 ```
 
-pkc-js and Kubo (about 700 MB) are installed in the image alone, so this folder is not a workspace and `bun run check` has nothing to run in it. `OFFLINE=1` in `.env` keeps both from every tracker and gateway, and `NETWORK=container:<one with no network>` runs all three with no network at all.
+pkc-js and Kubo (about 700 MB) are installed in the image alone, so this folder is not a workspace. `bun run check` typechecks and tests it without them. `OFFLINE=1` in `.env` keeps both from every tracker and gateway, and `NETWORK=container:<one with no network>` runs all three with no network at all.

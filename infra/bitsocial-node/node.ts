@@ -12,7 +12,8 @@ import PKC from "@pkcprotocol/pkc-js";
 import { bsoResolver, handsOf, type Checked } from "./check.ts";
 import { domainOf, keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
-import { watcher, type Kept, type Post } from "./watch.ts";
+import { boardOf, keepSaid, saidOf, threadOf, whyNotSaid, type Talk } from "./talk.ts";
+import { watcher, type Post } from "./watch.ts";
 
 const DATA = process.env.DATA ?? "/data";
 const PORT = Number(process.env.PORT ?? 18500);
@@ -25,7 +26,7 @@ const log = (event: string, fields: Record<string, unknown> = {}) => console.log
 const said = (error: unknown) => String((error as Error)?.message ?? error).slice(0, 300);
 
 /* ── what the node keeps: the community's database and key are pkc-js's, in pkc/communities ── */
-interface State extends Kept {
+interface State extends Talk {
   community?: string;
   botKey?: string;
   paused?: boolean;
@@ -40,13 +41,13 @@ const save = () => {
 };
 
 /* ── the check, asked at most twice a second over time and once for the same post ── */
-const hands = handsOf({ site: app.site, ...(test ? { also: domainOf(app.site) } : {}), rpcs: app.chain.rpcUrls, chainId: app.chain.id, core: app.cores.canonical, relays: app.relays });
+const hands = handsOf({ site: app.site, ...(test ? { also: domainOf(app.site) } : {}), rpcs: app.chain.rpcUrls, chainId: app.chain.id, core: app.cores.canonical, relays: app.relays, tokens: app.tokens });
 const budget = new Bucket(60, 500);
 const check = remembered((post: { link: string; title: string; content: string }): Promise<Checked> => (budget.take() ? hands.check(post) : Promise.resolve({ ok: false, reason: "busy" })), 20_000, (checked) => checked.ok || !["busy", "chain-unreachable"].includes(checked.reason));
 const taking = new Set<string>();
 
-const NOT_COMMENTS = { vote: true, commentEdit: true, commentModeration: true, communityEdit: true };
-type Request = { challengeRequestMessage: { comment?: { link?: string; title?: string; content?: string; author?: { wallets?: Record<string, { address: string }> } } } };
+const NOT_WORDS = { vote: true, commentModeration: true, communityEdit: true };
+type Request = { challengeRequestMessage: { comment?: { link?: string; title?: string; content?: string; author?: { wallets?: Record<string, { address: string }> } }; commentEdit?: Record<string, unknown> } };
 
 const publicHand = () => ({
   type: "ahand/public-hand",
@@ -62,14 +63,31 @@ const publicHand = () => ({
     if (state.posts[checked.key] || taking.has(checked.key)) return no("already-posted");
     taking.add(checked.key);
     setTimeout(() => taking.delete(checked.key), 120_000);
-    return { success: true, comment: { ahand: { key: checked.key, handId: checked.handId, expiry: checked.expiry } }, commentUpdate: { flairs: [{ text: "open" }] } };
+    return { success: true, comment: { ahand: { key: checked.key, handId: checked.handId, expiry: checked.expiry, address: checked.address } }, commentUpdate: { flairs: [{ text: "open" }] } };
   },
 });
-const noReplies = () => ({
-  type: "ahand/no-replies",
-  description: "Answers to a Hand go privately through its link, not into this thread.",
+/** Comments from other clients come with nobody's address to count by, so all of them share one limit. The door counts its own. */
+const strangers = new Bucket(30, 20_000);
+const fromDoor = new Set<string>();
+const words = () => ({
+  type: "ahand/comment",
+  description: "A comment is words alone, under an open Hand. An answer for the reward goes privately through the Hand's link.",
   optionInputs: [],
-  getChallenge: async () => ({ success: false, error: "aHand: replies are closed here, answer the Hand through its link" }),
+  async getChallenge({ challengeRequestMessage: { comment } }: Request) {
+    const said = comment as (Record<string, unknown> & { signature?: { signature?: string } }) | undefined;
+    const reason = whyNotSaid(state, said) ?? (fromDoor.has(said?.signature?.signature ?? "") || strangers.take() ? undefined : "too-many");
+    return reason ? { success: false, error: `aHand: ${reason}` } : { success: true };
+  },
+});
+/** An author may take their words back. Changing them after others answered is what this refuses. */
+const takeBack = () => ({
+  type: "ahand/take-back",
+  description: "A post or a comment can be deleted by its author, not rewritten.",
+  optionInputs: [],
+  async getChallenge({ challengeRequestMessage: { commentEdit } }: Request) {
+    const changes = Object.keys(commentEdit ?? {}).filter((field) => ["content", "flairs", "spoiler", "nsfw"].includes(field));
+    return commentEdit?.deleted === true && changes.length === 0 ? { success: true } : { success: false, error: "aHand: delete it and write again" };
+  },
 });
 
 /* ── the community ── */
@@ -80,7 +98,7 @@ const pkc = await PKC({
   dataPath: join(DATA, "pkc"),
   resolveAuthorNames: false,
   nameResolvers: [bsoResolver(process.env.ETH_RPC ?? "https://ethereum-rpc.publicnode.com")],
-  challenges: { "ahand-public-hand": publicHand, "ahand-no-replies": noReplies },
+  challenges: { "ahand-public-hand": publicHand, "ahand-comment": words, "ahand-take-back": takeBack },
 });
 pkc.on("error", (error: unknown) => log("pkc-error", { message: said(error) }));
 const bot = await pkc.createSigner(state.botKey ? { type: "ed25519", privateKey: state.botKey } : undefined);
@@ -88,7 +106,7 @@ state.botKey = bot.privateKey;
 
 const about = {
   title: test ? "aHand: open Hands (test)" : "aHand: open Hands",
-  description: `Open asks with a reward on aHand${test ? ", on a test network with test money" : ""}. Each post links a live public Hand. The node checks it against the contract and closes the post when the Hand is over. Answer through the Hand's link, not here.`,
+  description: `Open asks with a reward on aHand${test ? ", on a test network with test money" : ""}. Each post links a live public Hand. The node checks it against the contract and closes the post when the Hand is over. Ask and discuss in the comments, everyone sees them. An answer for the reward goes through the Hand's link.`,
 };
 const community = await pkc.createCommunity(state.community ? { address: state.community } : about);
 state.community = community.address;
@@ -110,19 +128,48 @@ await community.edit({
     // The card of a Hand's page, by its og:image.
     fetchThumbnailUrls: true,
     challenges: [
-      { name: "ahand-public-hand", exclude: [{ publicationType: { reply: true, ...NOT_COMMENTS } }] },
-      { name: "ahand-no-replies", exclude: [{ publicationType: { post: true, ...NOT_COMMENTS } }] },
+      { name: "ahand-public-hand", exclude: [{ publicationType: { reply: true, commentEdit: true, ...NOT_WORDS } }] },
+      { name: "ahand-comment", exclude: [{ publicationType: { post: true, commentEdit: true, ...NOT_WORDS } }] },
+      { name: "ahand-take-back", exclude: [{ publicationType: { post: true, reply: true, ...NOT_WORDS } }] },
     ],
   },
 });
 save();
 community.on("error", (error: unknown) => log("community-error", { message: said(error) }));
 
-// Every post let in, by whichever way it came, is written down here: from the app or from any other client.
-community.on("challengeverification", (answer: { challengeSuccess: boolean; comment?: { link?: string; ahand?: { key: string; handId: string; expiry: number } }; commentUpdate?: { cid?: string } }) => {
+/** What authors asked to delete and is not settled yet, by the exchange's own id. */
+const deleting = new Map<string, string>();
+community.on("challengerequest", ({ challengeRequestId, commentEdit }: { challengeRequestId: Uint8Array; commentEdit?: { commentCid: string } }) => {
+  if (!commentEdit) return;
+  if (deleting.size >= 1_000) deleting.delete(deleting.keys().next().value!);
+  deleting.set(String(challengeRequestId), commentEdit.commentCid);
+});
+
+// Everything let in, by whichever way it came, is written down here: from the app or from any other client.
+type Taken = { challengeRequestId: Uint8Array; challengeSuccess: boolean; comment?: Record<string, unknown> & { link?: string; postCid?: string; parentCid?: string; ahand?: { key: string; handId: string; expiry: number; address: string } }; commentUpdate?: { cid?: string } };
+community.on("challengeverification", (answer: Taken) => {
+  const deleted = deleting.get(String(answer.challengeRequestId));
+  deleting.delete(String(answer.challengeRequestId));
+  if (!answer.challengeSuccess) return;
+  if (deleted) {
+    const said = saidOf(state, deleted);
+    const post = Object.values(state.posts).find(({ cid }) => cid === deleted);
+    if (said) said.gone = true;
+    if (post) post.state = "removed";
+    save();
+    log("deleted", { cid: deleted });
+    return;
+  }
   const [hand, cid] = [answer.comment?.ahand, answer.commentUpdate?.cid];
-  if (!answer.challengeSuccess || !hand || !cid) return;
-  state.posts[hand.key] = { handId: hand.handId, cid, link: answer.comment?.link ?? "", state: "open", expiry: hand.expiry };
+  if (!cid) return;
+  if (answer.comment?.parentCid) {
+    keepSaid(state, cid, answer.comment);
+    save();
+    log("said", { cid });
+    return;
+  }
+  if (!hand) return;
+  state.posts[hand.key] = { handId: hand.handId, cid, link: answer.comment?.link ?? "", address: hand.address, state: "open", expiry: hand.expiry };
   taking.delete(hand.key);
   watch.added(hand.key);
   save();
@@ -146,7 +193,25 @@ function verified(publication: Publication): Promise<Verified> {
 const whyNot = (answer: Verified) => String(Object.values(answer.challengeErrors ?? {})[0] ?? answer.reason ?? "refused").slice(0, 200);
 
 /** What the app's signed post is made of (packages/sdk/src/bitsocial.ts); anything else in the request is dropped. */
-const FIELDS = ["communityPublicKey", "communityName", "protocolVersion", "timestamp", "title", "content", "link", "author", "signature"];
+const FIELDS = ["communityPublicKey", "communityName", "protocolVersion", "timestamp", "title", "content", "link", "postCid", "parentCid", "author", "signature"];
+
+async function say(publication: Record<string, unknown>, raiser?: string): Promise<Relayed> {
+  const signature = String((publication.signature as { signature?: string } | undefined)?.signature ?? "");
+  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication) : "not-a-comment";
+  if (why) return { ok: false, reason: why };
+  fromDoor.add(signature);
+  try {
+    const relayed = await publish(publication);
+    const said = relayed.ok ? saidOf(state, relayed.cid) : undefined;
+    if (said && raiser) {
+      said.raiser = raiser;
+      save();
+    }
+    return relayed;
+  } finally {
+    fromDoor.delete(signature);
+  }
+}
 
 async function publish(publication: Record<string, unknown>): Promise<Relayed> {
   let post: Publication;
@@ -214,9 +279,26 @@ async function keep(command: string, which: string | undefined): Promise<unknown
       save();
       log(command);
       return { paused: state.paused };
+    case "quiet":
+    case "talk":
+      state.quiet = command === "quiet";
+      save();
+      log(command);
+      return { quiet: state.quiet };
+    case "comments":
+      return state.comments?.[postOf(which).cid] ?? [];
     case "remove":
     case "purge":
     case "restore": {
+      const said = saidOf(state, which);
+      if (said) {
+        const ok = await moderate(said.id, command === "purge" ? { purged: true } : { removed: command === "remove" });
+        if (ok && command === "restore") delete said.gone;
+        else if (ok) said.gone = true;
+        save();
+        log(command, { cid: said.id, ok });
+        return { ok, cid: said.id };
+      }
       const post = postOf(which);
       const ok = await moderate(post.cid, command === "purge" ? { purged: true } : { removed: command === "remove" });
       if (ok) {
@@ -229,12 +311,19 @@ async function keep(command: string, which: string | undefined): Promise<unknown
       return { ok, handId: post.handId, cid: post.cid };
     }
     default:
-      throw new Error("posts, remove <hand>, restore <hand>, purge <hand>, pause, resume");
+      throw new Error("posts, comments <hand>, remove <hand or comment>, restore <…>, purge <…>, pause, resume, quiet, talk");
   }
 }
 
+// Posts taken before the board was kept have no address yet. One that cannot be read now is tried at the next start.
+const addresses = Promise.all(
+  Object.values(state.posts)
+    .filter((post) => post.state === "open" && !post.address)
+    .map(async (post) => (post.address = await hands.addressOf(post.link))),
+).then(save, (error) => log("address-error", { message: said(error) }));
+
 await community.start();
-await round();
+await Promise.all([round(), addresses]);
 setInterval(round, 4_000);
 publicDoor({
   from: pagesOf(app.site, test),
@@ -242,6 +331,9 @@ publicDoor({
   paused: () => state.paused === true,
   check,
   publish,
+  say,
+  board: () => boardOf(state),
+  thread: (hand) => threadOf(state, hand),
   // Not well once Core has not been read for two minutes: posts would stay open past their Hands.
   health: () => ({ ok: Date.now() - readAt < 120_000, community: publicKey, paused: state.paused === true, block: state.lastBlock ?? null, updatedAt: community.updatedAt ?? null }),
   log,
