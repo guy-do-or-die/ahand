@@ -127,7 +127,7 @@ A reply signed for a giver names the Hand's number, the giver, the reward and th
 
 When you reply in the chat, the app signs that you replied to this helper while the reward stood at what it was then. If you then thank someone else, or let the Hand run out, the helper may put a 👎 on you and choose its price: 1 % of the reward your reply named, or 1 % of the Hand's whole reward in Core, which is what it ended with. So adding to the reward after replying raises the 👎 a helper you passed over can put, even on a Hand raised with no reward. All the 👎 from helpers on one Hand together still take at most 1 % of its reward. Who comes first takes the room: anyone you replied to, at any reward, may take all of it by paying all of it, and nothing of it reaches you or the helpers. The app prices a 👎 by the reply's reward.
 
-A 👎 on the raiser shows Signals the whole list of the Hand's data, and nothing in the contracts bounds that list. Past about 2 030 statements the 👎 no longer fits a transaction, though `checkReply` still accepts the reply. This SDK reads no reply key from a list of more than 256, so the app says before the first word that such a hand leaves no 👎. Another application has to look at the length itself.
+A 👎 on the raiser shows Signals the whole list of the Hand's data, and nothing in the contracts bounds that list. Past about 2 030 statements the 👎 no longer fits a plain transaction, only one of an account with code of its own, though `checkReply` still accepts the reply. This SDK reads no reply key from a list of more than 256, so the app says before the first word that such a hand leaves no 👎. Another application has to look at the length itself.
 
 ### 28. ✋ and 🤝 count Hands, not people or merit
 
