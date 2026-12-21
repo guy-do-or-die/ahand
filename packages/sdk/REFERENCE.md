@@ -864,6 +864,86 @@ interface SignedHandPost { communityPublicKey: string; communityName?: string; p
 
 A post signed for a community: what a node's relay route takes as it is. (`src/bitsocial.ts`)
 
+### `handPostContent`
+
+```ts
+handPostContent(details: string, terms: PostTerms): string
+```
+
+A post's text: the Hand's terms in one line, then its details. The raiser's app writes it and a community's node, which reads the same terms from Core, expects this text or the details alone. (`src/bitsocial.ts`)
+
+### `signHandComment`
+
+```ts
+signHandComment(secret: Hex, comment: HandComment): Signed<HandComment & { parentCid: string; timestamp: number; }>
+```
+
+Signs a comment under a Hand's post: the publication a community's node passes on as it is. (`src/bitsocial.ts`)
+
+### `readHandComment`
+
+```ts
+readHandComment(publication: unknown, at: Pick<HandComment, "communityPublicKey" | "communityName" | "postCid">): ReadComment | undefined
+```
+
+Reads a comment somebody else handed over (a community's node): undefined unless its author signed these very words, for this community and under this post. So a node can leave a comment out, and cannot write or change one. (`src/bitsocial.ts`)
+
+### `signRaiserMark`
+
+```ts
+signRaiserMark(inboxSecret: Hex, mark: RaiserMark): Hex
+```
+
+The raiser's word that a comment's author is the raiser: a signature by the Hand's inbox secret, whose public half the Hand's description names. Anybody may post a public Hand into a list, so being the post's author proves nothing. (`src/bitsocial.ts`)
+
+### `isRaiserMark`
+
+```ts
+isRaiserMark(signature: unknown, inbox: Hex, mark: RaiserMark): boolean
+```
+
+Whether the mark is the raiser's, by the inbox key of the Hand's own description. (`src/bitsocial.ts`)
+
+### `COMMENT_MAX`
+
+```ts
+const COMMENT_MAX: 1000
+```
+
+The longest comment a node of an aHand community takes. (`src/bitsocial.ts`)
+
+### `PostTerms`
+
+```ts
+interface PostTerms { reward: bigint; decimals?: number; expiry: number; }
+```
+
+What a post says of its Hand's terms, in one line: a list's own reader sees no card. (`src/bitsocial.ts`)
+
+### `HandComment`
+
+```ts
+interface HandComment { communityPublicKey: string; communityName?: string; postCid: string; content: string; timestamp?: number; }
+```
+
+A public comment under a Hand's post. (`src/bitsocial.ts`)
+
+### `ReadComment`
+
+```ts
+interface ReadComment { author: string; publicKey: Uint8Array; content: string; timestamp: number; }
+```
+
+What a comment's own signature stands for. (`src/bitsocial.ts`)
+
+### `RaiserMark`
+
+```ts
+interface RaiserMark { chainId: number; core: Address; handId: bigint; author: string; }
+```
+
+The Hand and the comment's author a raiser's mark binds. (`src/bitsocial.ts`)
+
 ## Shaker
 
 Passes the link on, with or without a margin and with or without a name.
