@@ -10,17 +10,20 @@ them is needed to get money out.
 
 ## State
 
-- Core and Tip are on Base and on Base Sepolia, a test network, at the same addresses: their
-  addresses and blocks are in [`contracts/deployments/8453.json`](contracts/deployments/8453.json)
-  and [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check
-  that the code there is the Core this tree builds ([deploy](docs/deploy.md)).
+- Core and Tip are on Base Sepolia, a test network: their addresses and blocks are in
+  [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check that
+  the code there is the Core this tree builds ([deploy](docs/deploy.md)). On Base they take the same
+  addresses, and [`contracts/deployments/8453.json`](contracts/deployments/8453.json) says whether
+  they are there: a `core` of zeros means not yet.
 - Core is unaudited. What was checked: [reviews](docs/reviews.md). What it can't promise, by design:
   [limits](docs/limits.md).
-- The app at `https://ahand.in` is served against Base, and its rewards are in real USDC
-  ([`apps/web/src/config/base.json`](apps/web/src/config/base.json)).
-- To try aHand or to build on it, use `https://test.ahand.in`: the same commit as `https://ahand.in`, and always on
-  Base Sepolia. Test USDC comes from [Circle's faucet](https://faucet.circle.com). Links, the SDK and the
-  addresses of Core and Tip are the same on both networks; only the chain differs.
+- This tree builds the app of `https://ahand.in` against Base, with rewards in real USDC
+  ([`apps/web/src/config/base.json`](apps/web/src/config/base.json)). The `/core` page of a served
+  site names the network it is on.
+- `https://test.ahand.in` is the address of the test site: the same commit, always on Base Sepolia,
+  for trying aHand and building on it. Test USDC comes from [Circle's faucet](https://faucet.circle.com).
+  Links, the SDK and the addresses of Core and Tip are the same on both networks; only the chain differs.
+- [The local stand](#the-local-stand) runs the whole of aHand on your computer, with no network and no money.
 
 ## What you need
 
@@ -51,13 +54,15 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-`bun run check` is the whole gate, the same steps as CI: Core's source unchanged byte for byte, the
+`bun run check` is the whole gate: Core's source unchanged byte for byte, the
 typecheck, `forge build`, the ABI package equal to the build, every forge test, the SDK vectors and
 gas fixtures unchanged after Core rewrote them, the exit kit's self-test, the tests of every package
 and app, and the web app's build. Each step is also a script of its own in `package.json`
 (`test:sdk`, `test:web`, `test:view` and the rest). `infra/gate/gate.ts` runs them: the steps that
 rewrite generated files first, then the rest in lanes side by side, each step's output printed
-whole when it ends, and a table of the times at the end. The stand's tests take slots 6 and 7
+whole when it ends, and a table of the times at the end. CI (`.github/workflows/check.yml`) adds what
+needs a network or a browser: the recorded contracts on Base Sepolia, both public builds, and the demo
+scenarios. The stand's tests take slots 6 and 7
 (`STAND_TEST_SLOTS="a,b"` picks others).
 
 ## The local stand
@@ -137,28 +142,13 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 
 ## Where to read on
 
-- [docs/how-it-works.md](docs/how-it-works.md): one Hand from raise to thanks, step by step.
-- [docs/core.md](docs/core.md): the contract, its functions, events, errors and check order.
-- [docs/app.md](docs/app.md): the web app, `apps/web`.
-- [packages/sdk/README.md](packages/sdk/README.md): using the SDK: a whole round in one program, and every name by role.
-- [docs/sdk.md](docs/sdk.md): how the SDK, `packages/sdk`, works.
-- [docs/links.md](docs/links.md): the link format, and the command-line tool `tools/ahand.ts`.
-- [docs/delivery.md](docs/delivery.md): how an answer reaches the raiser over Nostr relays.
-- [docs/count.md](docs/count.md): the numbers the app sends to its own site, `apps/count`.
-- [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
-- [docs/public-test-deployment.md](docs/public-test-deployment.md): how the site is served, and the build against Base Sepolia.
-- [docs/watch.md](docs/watch.md): the watcher of the public site and of the money in Core, `infra/watch`.
-- [docs/limits.md](docs/limits.md): what Core, the token and this site can't promise.
-- [docs/defaults.md](docs/defaults.md): the choices the app makes that Core leaves open.
-- [docs/deploy.md](docs/deploy.md): how Core gets its address, and checking that it is this Core.
-- [docs/runbook.md](docs/runbook.md): what still works when a part is down.
-- [docs/app-duties.md](docs/app-duties.md): what Core leaves to any app, with the code and tests that meet it.
-- [docs/without-the-site.md](docs/without-the-site.md): moving money with `exit.html`, `ahand.sh` or a block explorer.
-- [docs/evidence.md](docs/evidence.md): which check shows each property, and what it does not show.
-- [docs/glossary.md](docs/glossary.md): one concept, one word, in English and Russian.
-- [contracts/exit/README.md](contracts/exit/README.md): getting money out with nothing but `cast`.
-- [CONTRIBUTING.md](CONTRIBUTING.md): building, checking, and the rules for text and commits.
-- [SECURITY.md](SECURITY.md): reporting a vulnerability.
+[The map of the documentation](docs/README.md) lists every page. The first ones to open:
+
+- New to aHand: [how it works](docs/how-it-works.md), one Hand from raise to thanks, then [limits](docs/limits.md).
+- Building on it: [the SDK's README](packages/sdk/README.md), a whole round in one program.
+- Working on this repository: [CONTRIBUTING.md](CONTRIBUTING.md), then [the app](docs/app.md) or [Core](docs/core.md).
+- Getting money out with nothing but `cast`: [the exit kit](contracts/exit/README.md).
+- Reporting a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Licences
 
@@ -167,7 +157,8 @@ package (`packages/deliver`) and the command-line tools (`tools`) are under the 
 `LICENSE`, which holds for every part without a `LICENSE` of its own. The web
 app (`apps/web`), the view server (`apps/view`), the notify and count servers (`apps/notify`,
 `apps/count`), the preview card (`packages/card`), the local stand (`infra/stand`), the test relay
-(`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), the watcher
+(`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), its short-link relay
+(`infra/short-relay`), the watcher
 (`infra/watch`) and the demo engine (`tests/demo`) are under the GNU Affero General Public License,
 version 3 only (AGPL-3.0-only); each of them carries its `LICENSE` file.
 The whitepaper (`docs/whitepaper`, its text and figures, and the copies the web app builds from them
