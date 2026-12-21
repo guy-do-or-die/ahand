@@ -1136,6 +1136,14 @@ const ANSWER_STATEMENT: "answer"
 
 The statement's name in the Give's list. (`src/answer.ts`)
 
+### `MOST_STATEMENTS_FOR_REPLY`
+
+```ts
+const MOST_STATEMENTS_FOR_REPLY: 256
+```
+
+The longest root list whose reply key is read. A Down on the raiser shows Signals the whole list, 64 bytes a statement, and `checkReply` says nothing of its length: past about 2 030 statements no transaction carries that Down, so the replies such a key signs promise what cannot be done. This stands far below, with room for a smart account's own bytes, and far above any list written here. (`src/describe.ts`)
+
 ### `ANSWER_SALT_BYTES`
 
 ```ts
