@@ -166,7 +166,7 @@ package (`packages/deliver`) and the command-line tools (`tools`) are under the 
 `LICENSE`, which holds for every part without a `LICENSE` of its own. The web
 app (`apps/web`), the view server (`apps/view`), the notify and count servers (`apps/notify`,
 `apps/count`), the preview card (`packages/card`), the local stand (`infra/stand`), the test relay
-(`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), the watcher
+(`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), the node of its Bitsocial community (`infra/bitsocial-node`), the watcher
 (`infra/watch`) and the demo engine (`tests/demo`) are under the GNU Affero General Public License,
 version 3 only (AGPL-3.0-only); each of them carries its `LICENSE` file.
 The whitepaper (`docs/whitepaper`, its text and figures, and the copies the web app builds from them

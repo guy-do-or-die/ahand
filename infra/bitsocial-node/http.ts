@@ -1,0 +1,127 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+
+import type { Checked } from "./check.ts";
+import { Bucket } from "./limits.ts";
+
+/** What became of a signed post handed to the community. */
+export type Relayed = { ok: true; cid: string } | { ok: false; reason: string };
+
+export interface Doors {
+  /** The one site whose pages may post from a browser. */
+  site: string;
+  /** The community's public key: a post signed for another one is refused before anything is read. */
+  community: string;
+  paused(): boolean;
+  check(post: { link: string; title: string; content: string }): Promise<Checked>;
+  publish(publication: Record<string, unknown>): Promise<Relayed>;
+  health(): { ok: boolean } & Record<string, unknown>;
+  log(event: string, fields?: Record<string, unknown>): void;
+}
+
+/** A Hand's words fit in far less: 160 and 1,000 characters, a link and a signature. */
+export const MAX_BODY = 32 * 1024;
+/** Posts handled at the same time. */
+const AT_ONCE = 8;
+
+class Answer extends Error {
+  readonly status: number;
+  constructor(status: number, reason: string) {
+    super(reason);
+    this.status = status;
+  }
+}
+
+async function jsonOf(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) throw new Answer(415, "not-json");
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of req as AsyncIterable<Buffer>) {
+    size += part.length;
+    if (size > MAX_BODY) throw new Answer(413, "too-large");
+    parts.push(part);
+  }
+  try {
+    const value: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+  } catch {
+    // Said below.
+  }
+  throw new Answer(400, "not-json");
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  // What is left of a body nobody reads is not waited for.
+  if (status === 413) res.setHeader("connection", "close");
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+/** Who asks, by the proxy in front (Caddy writes the address it saw last). Kept in memory for the limit alone, never logged. */
+const askerOf = (req: IncomingMessage) => String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() || (req.socket.remoteAddress ?? "");
+
+/**
+ * The public door: `POST /relay {publication}` and `GET /health`, nothing else. Twenty posts at once
+ * from one address and one more every ten seconds: a room behind one address can raise Hands
+ * together, a script cannot spend the node's reads of the chain.
+ */
+export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000)): Server {
+  let busy = 0;
+  const server = createServer(async (req, res) => {
+    try {
+      if (req.headers.origin === doors.site) {
+        res.setHeader("access-control-allow-origin", doors.site);
+        res.setHeader("vary", "origin");
+      }
+      const path = (req.url ?? "").split("?")[0];
+      if (path === "/health" && req.method === "GET") {
+        const health = doors.health();
+        return send(res, health.ok ? 200 : 503, health);
+      }
+      if (path !== "/relay") throw new Answer(404, "no-such-route");
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, { "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "600" });
+        return res.end();
+      }
+      if (req.method !== "POST") throw new Answer(405, "post-only");
+      if (doors.paused()) throw new Answer(503, "paused");
+      if (!limit.take(askerOf(req))) throw new Answer(429, "too-many");
+      if (busy >= AT_ONCE) throw new Answer(503, "busy");
+      busy++;
+      try {
+        const publication = (await jsonOf(req)).publication as Record<string, unknown> | undefined;
+        const { title, content = "", link, communityPublicKey } = publication ?? {};
+        if (typeof title !== "string" || typeof content !== "string" || typeof link !== "string") throw new Answer(400, "not-a-post");
+        if (communityPublicKey !== doors.community) throw new Answer(422, "other-community");
+        const checked = await doors.check({ link, title, content });
+        if (!checked.ok) {
+          doors.log("refused", { reason: checked.reason });
+          return send(res, checked.reason === "chain-unreachable" || checked.reason === "busy" ? 503 : 422, { ok: false, reason: checked.reason });
+        }
+        const relayed = await doors.publish(publication!);
+        doors.log("relayed", { handId: checked.handId, ...relayed });
+        return send(res, relayed.ok ? 201 : 422, relayed);
+      } finally {
+        busy--;
+      }
+    } catch (error) {
+      if (error instanceof Answer) return send(res, error.status, { ok: false, reason: error.message });
+      doors.log("door-error", { message: String((error as Error)?.message ?? error).slice(0, 300) });
+      return send(res, 500, { ok: false, reason: "broken" });
+    }
+  });
+  server.requestTimeout = 15_000;
+  server.headersTimeout = 10_000;
+  return server;
+}
+
+/** The keeper's door, on a socket file only this machine's keeper can open: one command, one answer. */
+export function keeperDoor(run: (command: string, argument: string | undefined) => Promise<unknown>): Server {
+  return createServer(async (req, res) => {
+    try {
+      const { command, argument } = await jsonOf(req);
+      send(res, 200, await run(String(command), argument === undefined ? undefined : String(argument)));
+    } catch (error) {
+      send(res, 400, { error: String((error as Error)?.message ?? error) });
+    }
+  });
+}

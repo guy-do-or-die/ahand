@@ -1,0 +1,36 @@
+# Three programs on the server's own network (Kubo has to see and announce the real address). Only
+# 80, 443 and 4001 are open to the world: everything else listens on loopback. Each starts again by
+# itself, after a fault and after a reboot.
+name: ahand-bitsocial
+x-common: &common
+  network_mode: ${NETWORK:-host}
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+services:
+  kubo:
+    <<: *common
+    build: .
+    image: ahand-bitsocial-node
+    command: ["sh", "kubo.sh"]
+    environment: { HOST: "${HOST}", OFFLINE: "${OFFLINE:-}" }
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    volumes: ["./data/kubo:/data"]
+    mem_limit: 1g
+  node:
+    <<: *common
+    image: ahand-bitsocial-node
+    depends_on: [kubo]
+    environment: { OFFLINE: "${OFFLINE:-}", NEW_COMMUNITY: "${NEW_COMMUNITY:-}" }
+    cap_drop: [ALL]
+    volumes: ["./data/community:/data"]
+    mem_limit: 1g
+    stop_grace_period: 30s
+  caddy:
+    <<: *common
+    image: caddy:2.10-alpine
+    environment: { HOST: "${HOST}", TLS: "${TLS:-}" }
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "./data/caddy:/data"]

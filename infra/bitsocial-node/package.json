@@ -1,0 +1,10 @@
+{
+  "name": "ahand-bitsocial-node",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "@pkcprotocol/kubo": "0.43.2-pkc.11",
+    "@pkcprotocol/pkc-js": "0.0.190"
+  }
+}

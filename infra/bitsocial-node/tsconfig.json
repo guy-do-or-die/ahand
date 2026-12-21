@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true, "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["bun"], "paths": { "@ahand/sdk": ["../../packages/sdk/src/index.ts"], "@ahand/deliver": ["../../packages/deliver/src/index.ts"] } },
+  "include": ["*.ts", "tests/*.ts"]
+}

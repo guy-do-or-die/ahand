@@ -1,0 +1,202 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+
+import type { Checked, CoreEvent, HandNow } from "../check.ts";
+import { MAX_BODY, publicDoor, type Doors } from "../http.ts";
+import { Bucket, remembered } from "../limits.ts";
+import { watcher, type Kept, type Post } from "../watch.ts";
+
+describe("limits", () => {
+  test("a bucket gives its size at once, then one every so often, each asker its own", () => {
+    let now = 0;
+    const bucket = new Bucket(2, 1_000, () => now);
+    expect([bucket.take("a"), bucket.take("a"), bucket.take("a"), bucket.take("b")]).toEqual([true, true, false, true]);
+    now = 999;
+    expect(bucket.take("a")).toBe(false);
+    now = 1_000;
+    expect([bucket.take("a"), bucket.take("a")]).toEqual([true, false]);
+  });
+
+  test("the same question is asked once for a while; an answer that does not last, and a failure, are asked again", async () => {
+    let now = 0;
+    let asked = 0;
+    const ask = remembered(async (question: string) => (asked++, question === "throw" ? Promise.reject(new Error("no")) : question), 100, (answer) => answer !== "busy", 10, () => now);
+    expect(await Promise.all([ask("a"), ask("a")])).toEqual(["a", "a"]);
+    expect(asked).toBe(1);
+    now = 100;
+    await ask("a");
+    expect(asked).toBe(2);
+    await ask("busy");
+    await ask("busy");
+    expect(asked).toBe(4);
+    await ask("throw").catch(() => undefined);
+    await ask("throw").catch(() => undefined);
+    expect(asked).toBe(6);
+  });
+});
+
+describe("the watcher", () => {
+  const post = (handId: string, more: Partial<Post> = {}): Post => ({ handId, cid: `cid${handId}`, link: "", state: "open", expiry: 1_000, ...more });
+  function world(kept: Kept, start: { block: bigint; time?: number }) {
+    const w = { block: start.block, time: start.time ?? 0, events: [] as (CoreEvent & { at: bigint })[], hands: {} as Record<string, HandNow>, calls: [] as string[], closed: [] as string[], closes: true };
+    const hands = {
+      latest: async () => ({ number: w.block, timestamp: w.time }),
+      now: async (handId: string) => (w.calls.push(`now ${handId}`), w.hands[handId] ?? { state: "open" as const, expiry: 1_000, block: String(w.block) }),
+      events: async (from: bigint, to: bigint) => (w.calls.push(`events ${from}-${to}`), w.events.filter(({ at }) => at >= from && at <= to)),
+    };
+    const watch = watcher(hands, kept, async (closing, now) => (w.closed.push(`${closing.handId} ${now.state}`), w.closes), () => undefined);
+    return { w, watch };
+  }
+  const thanked: HandNow = { state: "thanked", expiry: 1_000, block: "9" };
+
+  test("a thanked Hand's post is closed once, though the RPC names the event before its state shows it", async () => {
+    const kept: Kept = { posts: { a: post("1"), b: post("2") }, lastBlock: "100" };
+    const { w, watch } = world(kept, { block: 110n });
+    w.events.push({ handId: "1", event: "Thanked", at: 105n });
+    await watch.round();
+    expect(w.closed).toEqual([]);
+    w.hands["1"] = thanked;
+    await watch.round();
+    await watch.round();
+    expect(w.closed).toEqual(["1 thanked"]);
+    expect(kept.posts.a!.state).toBe("thanked");
+    expect(kept.posts.b!.state).toBe("open");
+  });
+
+  test("a node that never read Core starts at the latest block and reads on from there", async () => {
+    const kept: Kept = { posts: { a: post("1") } };
+    const { w, watch } = world(kept, { block: 100n });
+    await watch.round();
+    expect(kept.lastBlock).toBe("100");
+    w.block = 105n;
+    w.events.push({ handId: "1", event: "Thanked", at: 103n });
+    w.hands["1"] = thanked;
+    await watch.round();
+    expect(w.calls).toEqual(["events 101-105", "now 1"]);
+    expect(w.closed).toEqual(["1 thanked"]);
+  });
+
+  test("a post that could not be closed is tried again", async () => {
+    const kept: Kept = { posts: { a: post("1") }, lastBlock: "100" };
+    const { w, watch } = world(kept, { block: 110n });
+    w.events.push({ handId: "1", event: "Thanked", at: 105n });
+    w.hands["1"] = thanked;
+    w.closes = false;
+    await watch.round();
+    expect(kept.posts.a!.state).toBe("open");
+    w.closes = true;
+    await watch.round();
+    expect(w.closed).toEqual(["1 thanked", "1 thanked"]);
+    expect(kept.posts.a!.state).toBe("thanked");
+  });
+
+  test("time runs out by the chain's clock; an extended Hand stays; a thank after that still closes", async () => {
+    const kept: Kept = { posts: { a: post("1"), b: post("2") }, lastBlock: "100" };
+    const { w, watch } = world(kept, { block: 110n, time: 1_000 });
+    w.events.push({ handId: "2", event: "Extended", expiry: 5_000, at: 101n });
+    w.hands["1"] = { state: "expired", expiry: 1_000, block: "110" };
+    await watch.round();
+    expect(w.closed).toEqual(["1 expired"]);
+    expect(kept.posts.b).toMatchObject({ state: "open", expiry: 5_000 });
+    w.block = 120n;
+    w.events.push({ handId: "1", event: "Refunded", at: 115n });
+    w.hands["1"] = { state: "refunded", expiry: 1_000, block: "115" };
+    await watch.round();
+    expect(w.closed).toEqual(["1 expired", "1 refunded"]);
+  });
+
+  test("after a long stop it reads the open Hands, not every block missed", async () => {
+    const kept: Kept = { posts: { a: post("1"), done: post("3", { state: "thanked" }), gone: post("4", { state: "removed" }) }, lastBlock: "100" };
+    const { w, watch } = world(kept, { block: 1_000_000n });
+    w.hands["1"] = thanked;
+    await watch.round();
+    expect(w.calls).toEqual(["now 1"]);
+    expect(w.closed).toEqual(["1 thanked"]);
+    expect(kept.lastBlock).toBe("1000000");
+  });
+
+  test("a short gap is read in windows of 200 blocks, and a post just taken is read once", async () => {
+    const kept: Kept = { posts: { a: post("1") }, lastBlock: "100" };
+    const { w, watch } = world(kept, { block: 450n });
+    watch.added("a");
+    await watch.round();
+    await watch.round();
+    expect(w.calls).toEqual(["events 101-300", "events 301-450", "now 1"]);
+  });
+});
+
+describe("the public door", () => {
+  let server: Server | undefined;
+  afterEach(() => void server?.close());
+  const site = "https://site.example";
+  const publication = { communityPublicKey: "12D3Koo", title: "A", link: `${site}/AbCdEfGhIjKl`, signature: {} };
+  async function open(more: Partial<Doors> = {}, limit?: Bucket) {
+    const asked: unknown[] = [];
+    server = publicDoor(
+      {
+        site,
+        community: "12D3Koo",
+        paused: () => false,
+        check: async (post): Promise<Checked> => (asked.push(post), { ok: true, key: "k", handId: "1", expiry: 1, block: "1", raiser: "0x0000000000000000000000000000000000000001" }),
+        publish: async () => ({ ok: true, cid: "Qm" }),
+        health: () => ({ ok: true }),
+        log: () => undefined,
+        ...more,
+      },
+      limit,
+    ).listen(0, "127.0.0.1");
+    await new Promise((done) => server!.once("listening", done));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const post = (body: unknown, headers: Record<string, string> = {}) => fetch(`${base}/relay`, { method: "POST", headers: { "content-type": "application/json", origin: site, ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+    const reason = async (answer: Promise<Response>) => [(await answer).status, ((await (await answer).json()) as { reason?: string }).reason];
+    return { base, post, reason, asked };
+  }
+
+  test("a post goes through, its words to the check, and only the site's pages may read the answer", async () => {
+    const { base, post, asked } = await open();
+    const answer = await post({ publication });
+    expect(answer.status).toBe(201);
+    expect(await answer.json()).toEqual({ ok: true, cid: "Qm" });
+    expect(answer.headers.get("access-control-allow-origin")).toBe(site);
+    expect(asked).toEqual([{ link: publication.link, title: "A", content: "" }]);
+    const other = await fetch(`${base}/relay`, { method: "OPTIONS", headers: { origin: "https://other.example" } });
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+    expect((await fetch(`${base}/health`)).status).toBe(200);
+  });
+
+  test("what is refused before the chain is read: another community, no post, too large, not JSON, every other path", async () => {
+    const { base, post, reason, asked } = await open();
+    expect(await reason(post({ publication: { ...publication, communityPublicKey: "12D3Other" } }))).toEqual([422, "other-community"]);
+    expect(await reason(post({ publication: { ...publication, title: 5 } }))).toEqual([400, "not-a-post"]);
+    expect(await reason(post({}))).toEqual([400, "not-a-post"]);
+    expect(await reason(post("{"))).toEqual([400, "not-json"]);
+    expect(await reason(post({ publication }, { "content-type": "text/plain" }))).toEqual([415, "not-json"]);
+    expect(await reason(post({ publication: { ...publication, content: "x".repeat(MAX_BODY) } }))).toEqual([413, "too-large"]);
+    for (const path of ["/moderate", "/posts", "/community", "/"]) expect((await fetch(base + path, { method: "POST" })).status).toBe(404);
+    expect(asked).toEqual([]);
+  });
+
+  test("the check's reason is told, its detail is not; a chain that does not answer is the node's fault", async () => {
+    const refused = await open({ check: async () => ({ ok: false, reason: "title-mismatch", detail: "inside" }) });
+    const answer = await refused.post({ publication });
+    expect([answer.status, await answer.json()]).toEqual([422, { ok: false, reason: "title-mismatch" }]);
+    server!.close();
+    const unread = await open({ check: async () => ({ ok: false, reason: "chain-unreachable" }) });
+    expect(await unread.reason(unread.post({ publication }))).toEqual([503, "chain-unreachable"]);
+    server!.close();
+    const broken = await open({ publish: () => Promise.reject(new Error("/secret/path")) });
+    expect(await broken.reason(broken.post({ publication }))).toEqual([500, "broken"]);
+  });
+
+  test("one address is held to its limit, by what the proxy saw last; paused takes nothing", async () => {
+    const { post, reason } = await open({}, new Bucket(1, 60_000));
+    const from = (address: string) => reason(post({ publication }, { "x-forwarded-for": address }));
+    expect(await from("made-up, 192.0.2.1")).toEqual([201, undefined]);
+    expect(await from("another, 192.0.2.1")).toEqual([429, "too-many"]);
+    expect(await from("192.0.2.2")).toEqual([201, undefined]);
+    server!.close();
+    const paused = await open({ paused: () => true });
+    expect(await paused.reason(paused.post({ publication }))).toEqual([503, "paused"]);
+  });
+});

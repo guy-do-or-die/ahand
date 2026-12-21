@@ -1,0 +1,67 @@
+# The node of aHand's Bitsocial community
+
+**Nothing here is deployed.** This folder is the program and the steps. The server, its payment and the DNS record are the project owner's (marked **owner** below).
+
+A public Hand can stand in an open list for readers of another network (`lists` in the site's configuration, `apps/web/src/lists.ts`). For the Bitsocial kind that list is a community, and a community lives on a node. This one:
+
+- takes a Hand's post at `POST /relay`, already signed by the raiser's own key for that Hand. It cannot change a word and is not the post's author;
+- lets a post in only if its link opens a live public Hand in Core and its title and details are the Hand's own (`check.ts`), whichever way the post came;
+- closes the post when Core says the Hand was thanked, refunded or ran out of time (`watch.ts`);
+- refuses every reply: an answer goes privately through the Hand's link.
+
+The Hand does not depend on it. With the node off, a raise ends as always and one quiet line says the Hand is not in the list.
+
+## What runs
+
+Three programs on one server (`compose.yml`), each started again after a fault or a reboot:
+
+| Program | What for | Open to the world |
+|---|---|---|
+| Caddy | the node's one address over HTTPS, its certificate from Let's Encrypt | TCP 80 and 443: `POST /relay`, `GET /health` and the WebSocket browsers speak libp2p over. Every other path is 404 |
+| Kubo (pkcprotocol's build) | the peer-to-peer side, reachable from a browser as pkc-js asks (`docs/reachability.md` there) | TCP and UDP 4001, UDP 443 |
+| the node (`node.ts`) | the community, the check, the watcher | nothing: loopback and a socket file |
+
+Limits: 32 KB a request, 20 posts at once from one address and one more every ten seconds, 8 handled together, at most two checks a second over time. Addresses are kept in memory for the limit alone. Nothing logs them.
+
+It asks for 2 GB of memory, 10 GB of disk and a public IPv4 address. Hetzner's CX23 (2 cores, 4 GB) fits with room to spare: €5.49 a month and €0.50 for the address, by its price list as read on 2026-12-21.
+
+## Putting it on a server
+
+1. **owner**: rent a server with Ubuntu 24.04 or Debian 13 and an SSH key for `root`.
+2. **owner**: in the DNS of `ahand.in`, an A record for the host the site's configuration names (`lists[].node`), pointing at the server.
+3. One command, from the repository, with `bun install` done:
+
+   ```
+   infra/bitsocial-node/deploy.sh root@<server> base-sepolia --community <folder>
+   ```
+
+   `<folder>` is an existing community: `node-state.json` and `pkc/`, its key among them. **Stop that node first and never start it again: two nodes must never run one community.** The script refuses a database that was not closed, a server that already keeps a community, and a name that does not point at the server.
+
+   For a new community leave `--community` out: the node stops and logs the key it made. Put that key into the configuration's `lists` and run the command again.
+4. The script ends with `It is up.` once `https://<host>/health` answers. Only then may a site whose configuration names this node be deployed.
+
+A new version goes the same way, without `--community`.
+
+## Keeping it
+
+On the server, in `/srv/ahand-bitsocial`:
+
+| | |
+|---|---|
+| `docker compose exec node node keeper.js posts` | every post and its state |
+| `… keeper.js remove <hand's number>` | a complaint: out of the list, and the Hand cannot be posted again. `restore` puts it back |
+| `… keeper.js purge <hand's number>` | the node also stops serving it. Copies others made stay. There is no way back |
+| `… keeper.js pause`, `resume` | takes no new posts, keeps the ones there |
+| `docker compose logs -f node` | what it does, one JSON line each |
+
+`https://<host>/health` answers 200 while Core is read, 503 once it has not been for two minutes.
+
+The community's key is in `data/community`. Whoever has it is the community, and losing it loses the address. `infra/bitsocial-node/backup.sh root@<server> <file.tar.gz>` makes a copy. Keep it as a key, off the server.
+
+## Checking it here
+
+```
+cd infra/bitsocial-node && bun test && bunx tsc -p .
+```
+
+pkc-js and Kubo (about 700 MB) are installed in the image alone, so this folder is not a workspace and `bun run check` has nothing to run in it. `OFFLINE=1` in `.env` keeps both from every tracker and gateway, and `NETWORK=container:<one with no network>` runs all three with no network at all.
