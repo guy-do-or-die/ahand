@@ -47,6 +47,8 @@ function common(result: Exclude<SendResult, { ok: true }>): { what: string; code
       return { what: t("common.error.refused"), ...said };
     case "short-gas":
       return { what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }) };
+    case "not-free":
+      return { what: t("common.error.notFree"), code: result.message };
     case "short-eth":
       return { what: t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) }) };
     case "offline":

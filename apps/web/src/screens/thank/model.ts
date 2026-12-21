@@ -14,7 +14,7 @@ import {
   type Receipt,
   type SignedShake,
 } from "@ahand/sdk";
-import { decodeEventLog, getAddress, isAddressEqual, parseEventLogs, zeroAddress, type Address, type Hex, type Log } from "viem";
+import { decodeEventLog, getAddress, isAddressEqual, parseEventLogs, toEventSelector, zeroAddress, type Address, type Hex, type Log } from "viem";
 
 /**
  * The thank screen's arithmetic and judgements, without React and without the network, so each
@@ -263,6 +263,8 @@ export interface Spent {
   l1Fee?: bigint;
   /** `gasUsed × gasPrice`, plus the L1 data fee where there is one, in wei. */
   fee: bigint;
+  /** aHand paid it: the thanks went as an operation in a transaction of its server's (docs/sponsor.md). */
+  byAHand?: true;
 }
 
 /** The fields of a transaction receipt this reads; `l1Fee` is there on OP Stack chains only. */
@@ -273,6 +275,14 @@ export interface ReceiptFacts {
   gasUsed: bigint;
   effectiveGasPrice: bigint;
   l1Fee?: unknown;
+  logs?: readonly { topics: readonly Hex[] }[];
+}
+
+/** EntryPoint's record of an operation; its fourth topic is who paid: a paymaster, or nobody but the sender of the transaction. */
+const OPERATION = toEventSelector("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)");
+
+function paidByAHand(logs: ReceiptFacts["logs"] = []): boolean {
+  return logs.some(({ topics }) => topics[0] === OPERATION && topics[3] !== undefined && BigInt(topics[3]) === 0n);
 }
 
 /** A receipt's extra quantity as wei: a client that knows the chain gives a bigint, another the node's hex. */
@@ -285,6 +295,7 @@ function quantity(value: unknown): bigint | undefined {
 export function spentOf(receipt: ReceiptFacts): Spent {
   const l1Fee = quantity(receipt.l1Fee);
   return {
+    ...(paidByAHand(receipt.logs) ? { byAHand: true as const } : {}),
     hash: receipt.transactionHash,
     from: getAddress(receipt.from),
     block: receipt.blockNumber,

@@ -95,6 +95,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.lens.event": "{event} · блок {block} · лог {index}",
 
   "thank.spent": "Спасибо стоило около ${usd}",
+  "thank.spent.ahand": "Для вас бесплатно. aHand заплатил около ${usd}",
   "thank.spent.steps": "Оба шага вместе стоили около ${usd}",
   "thank.spent.reading": "Читаем из сети, сколько это стоило…",
   "thank.spent.unread": "Сейчас не удалось прочитать из сети, сколько это стоило.",

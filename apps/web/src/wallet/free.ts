@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { config } from "../config";
 import { connectedKeptByPrivy } from "./state";
@@ -6,19 +6,47 @@ import { connectedKeptByPrivy } from "./state";
 /**
  * Whether aHand pays the gas now, asked of the site's sponsor server (docs/sponsor.md) by a screen
  * that would send something it pays for. A server that has no key, has spent its day or does not answer
- * says no, and the screen then speaks of the cost as it does anywhere else.
+ * in time says no, and the screen then speaks of the cost as it does anywhere else.
  */
 const KEPT_MS = 60_000;
-let last: Promise<boolean> | undefined;
+const WAIT_MS = 3_000;
+let asked: Promise<boolean> | undefined;
+let open = false;
+let forget: ReturnType<typeof setTimeout> | undefined;
+const listeners = new Set<() => void>();
+
+function say(answer: boolean): void {
+  if (open === answer) return;
+  open = answer;
+  for (const listener of [...listeners]) listener();
+}
+
+function keep(answer: Promise<boolean>): Promise<boolean> {
+  asked = answer;
+  clearTimeout(forget);
+  forget = setTimeout(() => (asked = undefined), KEPT_MS);
+  void answer.then((now) => {
+    if (asked === answer) say(now);
+  });
+  return answer;
+}
 
 function sponsorOpen(): Promise<boolean> {
-  if (!last) {
-    last = fetch("/api/sponsor", { credentials: "omit", cache: "no-store" })
+  if (asked) return asked;
+  const quiet = new AbortController();
+  const late = setTimeout(() => quiet.abort(), WAIT_MS);
+  return keep(
+    fetch("/api/sponsor", { credentials: "omit", cache: "no-store", signal: quiet.signal })
       .then(async (answer) => answer.ok && ((await answer.json()) as { open?: unknown }).open === true)
-      .catch(() => false);
-    setTimeout(() => (last = undefined), KEPT_MS);
-  }
-  return last;
+      .catch(() => false)
+      .finally(() => clearTimeout(late)),
+  );
+}
+
+/** The server turned this person down: no screen says "free" for a while, whatever the server says to everybody. */
+export function notFree(): void {
+  void keep(Promise.resolve(false));
+  say(false);
 }
 
 /** The same, asked at the press: the account may have come in by that very press, after the screen last read it. */
@@ -26,19 +54,19 @@ export async function freeNow(): Promise<boolean> {
   return config.sponsor === true && (await connectedKeptByPrivy().catch(() => false)) && sponsorOpen();
 }
 
-/** `asked`: the screen has something aHand could pay for, and an account that can take it. */
-export function useFree(asked: boolean): boolean {
-  const ask = asked && config.sponsor === true;
-  const [open, setOpen] = useState(false);
+/** `could`: the screen has something aHand could pay for, and an account that can take it. */
+export function useFree(could: boolean): boolean {
+  const ask = could && config.sponsor === true;
+  const now = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => open,
+    () => false,
+  );
   useEffect(() => {
-    if (!ask) return;
-    let live = true;
-    void sponsorOpen().then((answer) => {
-      if (live) setOpen(answer);
-    });
-    return () => {
-      live = false;
-    };
+    if (ask) void sponsorOpen();
   }, [ask]);
-  return ask && open;
+  return ask && now;
 }

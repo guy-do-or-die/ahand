@@ -46,6 +46,7 @@ import { sponsorFunction } from "../../sponsor/src/sponsor.ts";
 import { dayKey, dayOf } from "../../sponsor/src/store.ts";
 import { memoryStore } from "../../sponsor/tests/store.ts";
 import { freePorts, type FreeRoute } from "../src/wallet/freeop";
+import { spentOf } from "../src/screens/thank/model";
 import { sendCalls, type SendResult, type SignedInWallet } from "../src/wallet/send";
 import type { GasOwner } from "../src/wallet/userop";
 
@@ -93,14 +94,16 @@ const lines: string[] = [];
 // anvil asks a whole gwei for a tip, some two hundred times Base's price: the day here is as much larger.
 const DAY = 200_000_000;
 let dayGwei = DAY;
+let nodes = [RPC];
 const make = () =>
   sponsorFunction({
     core,
     entryPoint: gas.entryPoint,
     whoAsks,
     dayGwei,
+    mostGwei: DAY,
     log: (line) => void lines.push(line),
-    paying: { chain: viemChain({ chainId: CHAIN, rpcUrls: [RPC], core, entryPoint: gas.entryPoint, implementation: gas.account }, payer), store: store.command, secret: "a secret of this run" },
+    paying: { chain: viemChain({ chainId: CHAIN, rpcUrls: nodes, core, entryPoint: gas.entryPoint, implementation: gas.account }, payer), store: store.command, secret: "a secret of this run" },
   });
 let handle = make();
 const front = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => handle(request) });
@@ -200,6 +203,7 @@ try {
   const thanks = await thankOf(hand!.handId, first);
   const thanked = await sendFree(person, thanks, token);
   check("the thanks for it goes too", thanked.ok, thanked.ok ? `${thanked.receipt.gasUsed} gas, ${formatEther((await paidSoFar()) - before)} ETH from aHand` : text(thanked));
+  check("its receipt says who paid", thanked.ok && spentOf(thanked.receipt).byAHand === true);
   check("the Hand is closed", (await readHand(client, core, hand!.handId)).coreHand.closedAt !== 0);
 
   const second = await sendFree(person, raiseOf().call, token);
@@ -227,10 +231,10 @@ try {
   const plain = encodeFunctionData({ abi: parseAbi(["function execute(address target, uint256 value, bytes data)"]), functionName: "execute", args: [core, 0n, free.data] });
   await refused("a long tail after the call", post(fresh(), free, good, { callData: concat([plain, `0x${"00".repeat(65)}`]) }), /not one call/);
   await refused("ether sent along", post(fresh(), free, good, { callData: encodeFunctionData({ abi: parseAbi(["function execute(address target, uint256 value, bytes data)"]), functionName: "execute", args: [core, 1n, free.data] }) }), /ether/);
-  await refused("a gas limit past the bound", post(fresh(), free, good, { before: { callGasLimit: 1_500_001n } }), /too high/);
+  await refused("a gas limit past the bound", post(fresh(), free, good, { before: { callGasLimit: 300_001n } }), /too high/);
   await refused("a fee of the operation's own", post(fresh(), free, good, { before: { maxFeePerGas: 1n } }), /fee/);
   await refused("a paymaster", post(fresh(), free, good, { after: { paymaster: gas.paymaster } }), /not an operation/);
-  await refused("a call changed after it was signed", post(fresh(), free, good, { after: { callGasLimit: "0x493e1" } }), /refuses the operation/);
+  await refused("a call changed after it was signed", post(fresh(), free, good, { after: { callGasLimit: "0x493df" } }), /refuses the operation/);
   await refused("a delegation to another contract", (async () => {
     const account = fresh();
     const authorization = await account.signAuthorization({ contractAddress: usdc, chainId: CHAIN, nonce: 0 });
@@ -285,6 +289,35 @@ try {
     await Bun.sleep(50);
   }
   check("one person has six a day, whatever the address", went === 6 && /person's day/.test(last?.body.error?.message ?? ""), `${went} went`);
+
+  const seventh = privateKeyToAccount(generatePrivateKey());
+  await rpc("anvil_setBalance", [seventh.address, numberToHex(parseEther("1"))]);
+  const turnedDown = await sendFree(seventh, raiseOf().call, busy);
+  check("a person turned down pays nothing by that press, though they could", !turnedDown.ok && turnedDown.reason === "not-free" && (await client.getBalance({ address: seventh.address })) === parseEther("1"), text(turnedDown));
+
+  /* ── nodes that fail ── */
+  // It takes the transaction and then answers as a gateway does when the node behind it is slow.
+  let lie = false;
+  const gateway = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
+    const body = await request.text();
+    const answer = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body });
+    const { id, method } = JSON.parse(body) as { id: number; method: string };
+    if (!lie || method !== "eth_sendRawTransaction") return answer;
+    return Response.json({ jsonrpc: "2.0", id, error: { code: -32015, message: "gateway timeout" } }, { status: 504 });
+  } });
+  nodes = [gateway.url.href, RPC];
+  handle = make();
+  lie = true;
+  const lied = await sendFree(fresh(), raiseOf().call, await tokenOf("did:privy:lied"));
+  check("a gateway that took it and says it did not: the Hand is up, and nobody is told otherwise", lied.ok, lied.ok ? "" : text(lied));
+  gateway.stop(true);
+  // Nobody listens there: it is tried once.
+  nodes = ["http://127.0.0.1:9", RPC];
+  handle = make();
+  const past = await sendFree(fresh(), raiseOf().call, await tokenOf("did:privy:past"));
+  check("a dead node first: the next one is used", past.ok, past.ok ? "" : text(past));
+  nodes = [RPC];
+  handle = make();
 
   const many = await Promise.all(Array.from({ length: 5 }, async (_, i) => post(fresh(), raiseOf().call, await tokenOf(`did:privy:many${i}`))));
   check("five people at once all go, one after another", many.every(({ body }) => body.result !== undefined), many.map(({ status, body }) => body.error?.message ?? status).join(", "));

@@ -107,6 +107,7 @@ const en = {
 
   // What it cost, from the receipt (the contract takes nothing; this went to the network)
   "thank.spent": "Saying thanks cost about ${usd}",
+  "thank.spent.ahand": "Free for you. aHand paid about ${usd}",
   "thank.spent.steps": "Both steps together cost about ${usd}",
   "thank.spent.reading": "Reading what it cost from the network…",
   "thank.spent.unread": "Couldn't read what it cost from the network just now.",

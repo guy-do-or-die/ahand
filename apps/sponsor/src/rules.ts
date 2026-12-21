@@ -12,8 +12,20 @@ import type { UserOperation } from "viem/account-abstraction";
 /** The account's `execute`, as Simple7702Account has it. */
 export const EXECUTE = parseAbi(["function execute(address target, uint256 value, bytes data)"]);
 
-/** The most the calls and the signature's check may use. A free raise takes about 130 000, a thanks about 50 000 more for each pass. */
+/**
+ * The most the call may use, by what it is: the app asks some 220 000 for a raise, and for a thanks some
+ * 200 000 and 65 000 more for each pass. What an operation may use is what it can make the server pay,
+ * whatever it does in the end, so the room above that is small.
+ */
+export const RAISE_GAS = 300_000n;
+export const THANK_GAS = 400_000n;
+export const PASS_GAS = 70_000n;
 export const MAX_CALL_GAS = 1_500_000n;
+export const thankGas = (passes: number) => {
+  const gas = THANK_GAS + PASS_GAS * BigInt(passes);
+  return gas < MAX_CALL_GAS ? gas : MAX_CALL_GAS;
+};
+/** The most the signature's check may use; it takes some 30 000. */
 export const MAX_VERIFICATION_GAS = 100_000n;
 /** The longest call data taken, in bytes: a thanks of some twenty passes. */
 export const MAX_CALL_DATA = 8_192;
@@ -81,7 +93,7 @@ export function paidFor(op: SponsoredOp, core: Address): Paid | { refused: strin
   if (op.maxFeePerGas !== 0n || op.maxPriorityFeePerGas !== 0n || op.preVerificationGas !== 0n) return { refused: "the operation names a fee of its own" };
   // EntryPoint keeps a nonce for each key: with key 0 alone, an operation is one of a line.
   if (op.nonce >> 64n !== 0n) return { refused: "the nonce has a key" };
-  if (op.callGasLimit > MAX_CALL_GAS || op.verificationGasLimit > MAX_VERIFICATION_GAS) return { refused: "the gas limits are too high" };
+  if (op.verificationGasLimit > MAX_VERIFICATION_GAS) return { refused: "the gas limits are too high" };
   if (size(op.signature) !== 65) return { refused: "the signature is not a plain key's" };
   if (size(op.callData) > MAX_CALL_DATA) return { refused: "the call is too long" };
   let target: Address, value: bigint, data: Hex;
@@ -104,6 +116,7 @@ export function paidFor(op: SponsoredOp, core: Address): Paid | { refused: strin
   }
   if (call.functionName !== "raise" && call.functionName !== "thank") return { refused: "not a raise or a thanks" };
   if (encodeFunctionData({ abi: aHandCoreAbi, functionName: call.functionName, args: call.args } as never) !== data.toLowerCase()) return { refused: "a loose encoding" };
+  if (op.callGasLimit > (call.functionName === "raise" ? RAISE_GAS : thankGas(call.args[1].length))) return { refused: "the gas limits are too high" };
   if (call.functionName === "raise") return call.args[1] === 0n ? { action: "raise" } : { refused: "the Hand has a reward" };
   return { action: "thank", handId: call.args[0] };
 }

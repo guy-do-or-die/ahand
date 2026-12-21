@@ -3,7 +3,7 @@ import { isAddressEqual, type Address, type Hex } from "viem";
 import type { SponsorChain } from "./chain.ts";
 import type { WhoAsks } from "./login.ts";
 import { paidFor, readOp } from "./rules.ts";
-import { dayOf, giveBack, hadBefore, inTurn, markOf, spentOn, take, type Command, type Room } from "./store.ts";
+import { before, dayOf, giveBack, inTurn, markOf, spentOn, take, type Command, type Room } from "./store.ts";
 
 /**
  * The sponsor server as one web-standard handler (docs/sponsor.md). It speaks the part of a bundler's
@@ -28,6 +28,8 @@ export interface SponsorConfig {
   whoAsks: WhoAsks;
   /** The most a day may cost, in gwei. */
   dayGwei: number;
+  /** The most one transaction may cost, in gwei: past it the network is too dear, or a node's word on the fee is wrong. */
+  mostGwei?: number;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -40,25 +42,29 @@ const CODES = { parse: -32700, request: -32600, method: -32601, params: -32602, 
 
 /** What a day has to have left for the server to say it is open: about one raise. */
 const ONE_GWEI = 4_000;
+/** Several raises at the fees of 2026-12-21, and more than a thanks at its largest. */
+export const MOST_GWEI = 25_000;
+/** How long the checks may take: past it nothing is sent, so the sending always has the rest of the function's time (apps/web/deploy.ts). */
+const CHECKS_MS = 12_000;
 /** How long the answer to "is it open" is kept in this function. */
-const OPEN_KEPT_MS = 10_000;
+const OPEN_KEPT_MS = 30_000;
 
 export function sponsorFunction(config: SponsorConfig): (request: Request) => Promise<Response> {
-  const { core, entryPoint, paying, whoAsks, dayGwei, now = Date.now, log = () => undefined } = config;
-  let opened: { at: number; open: boolean } | undefined;
+  const { core, entryPoint, paying, whoAsks, dayGwei, mostGwei = MOST_GWEI, now = Date.now, log = () => undefined } = config;
+  let opened: { at: number; open: Promise<boolean> } | undefined;
 
   const isOpen = async (): Promise<boolean> => {
     if (!paying) return false;
-    if (opened && now() - opened.at < OPEN_KEPT_MS) return opened.open;
-    let open = false;
-    try {
-      const [spent, { held }] = await Promise.all([spentOn(paying.store, dayOf(now())), paying.chain.price(0n, "0x")]);
-      open = spent + ONE_GWEI <= dayGwei && held >= BigInt(ONE_GWEI) * 1_000_000_000n;
-    } catch {
-      // Not known: the app then pays as it does anywhere else.
+    if (!opened || now() - opened.at >= OPEN_KEPT_MS) {
+      const { chain, store } = paying;
+      // Everybody who asks meanwhile waits for this one reading. Not known is closed: the app then pays as it does anywhere else.
+      const open = Promise.all([spentOn(store, dayOf(now())), chain.held()]).then(
+        ([spent, held]) => spent + ONE_GWEI <= dayGwei && held >= BigInt(ONE_GWEI) * 1_000_000_000n,
+        () => false,
+      );
+      opened = { at: now(), open };
     }
-    opened = { at: now(), open };
-    return open;
+    return opened.open;
   };
 
   return async (request) => {
@@ -94,17 +100,21 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
     const paid = paidFor(op, core);
     if ("refused" in paid) return refuse(CODES.refused, paid.refused);
 
-    let person: string | undefined;
+    const began = now();
     let room: Room;
     let tx: { data: Hex; gas: bigint; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint };
     let authorization;
     const opHash = chain.hashOf(op);
     try {
       const token = /^Bearer ([\w.-]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-      person = token ? await whoAsks(token) : undefined;
+      const person = token ? await whoAsks(token) : undefined;
       if (!person) return refuse(CODES.refused, "nobody is logged in");
+      const [day, yesterday] = [dayOf(began), dayOf(began - 86_400_000)];
+      const marks = { day, person: markOf(secret, day, "person", person), address: markOf(secret, day, "address", op.sender.toLowerCase()), op: markOf(secret, day, "op", opHash) };
+      const had = await before(store, marks, { day: yesterday, op: markOf(secret, yesterday, "op", opHash) });
       // Sent already, perhaps in a block by now: the checks below would call it refused, and it is not.
-      if (await hadBefore(store, now(), opHash)) return answer(opHash);
+      if (had === "again") return answer(opHash);
+      if (had === "person") return refuse(CODES.limit, "this person's day is full");
       if (paid.action === "thank") {
         const hand = await chain.hand(paid.handId);
         if (hand.reward !== 0n) return refuse(CODES.refused, "the Hand has a reward");
@@ -120,9 +130,11 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
         log("sponsor: the account has too little left");
         return refuse(CODES.closed, "nothing is left to pay with");
       }
+      const gwei = Number((most + 999_999_999n) / 1_000_000_000n);
+      if (gwei > mostGwei) return refuse(CODES.closed, "the network is too dear now");
+      if (now() - began > CHECKS_MS) return refuse(CODES.closed, "the checks took too long");
       tx = { ...tried, ...fees };
-      const day = dayOf(now());
-      room = { day, person: markOf(secret, day, "person", person), address: markOf(secret, day, "address", op.sender.toLowerCase()), opHash, gwei: Number((most + 999_999_999n) / 1_000_000_000n) };
+      room = { ...marks, gwei };
     } catch (error) {
       log(`sponsor: a check failed, ${error instanceof Error ? error.name : "unknown"}`);
       return refuse(CODES.closed, "the checks could not be made");
@@ -145,9 +157,11 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
 
     let went: "sent" | "refused" | "unknown" | undefined;
     try {
-      went = await inTurn(store, chain.nonce, async (nonce) => {
+      went = await inTurn(store, chain.nonce, async (nonce, stay) => {
+        // The turn may have run out while the nonce was read: then another sends by it, and this one does not.
+        if (!(await stay())) return { went: false, value: "refused" as const };
         const value = await chain.send({ ...tx, nonce, ...(authorization ? { authorization } : {}) }).catch(() => "unknown" as const);
-        return { went: value !== "refused", value };
+        return { went: value === "sent", value };
       });
     } catch {
       // The store or the nonce did not answer before anything was signed.

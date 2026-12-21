@@ -6,7 +6,7 @@ import { useOpenWindow } from "./window-note";
 import { useWalletWords } from "./words";
 
 /**
- * The lens's words beside Privy's window while a send that pays gas in USDC has one open
+ * The lens's words beside Privy's window while a send that goes as a user operation has one open
  * (window-note.ts): what is signed, in amounts a person reads. A line at the top, above Privy's
  * backdrop, so it stands next to the window and not under it. Nothing with the lens off: Privy
  * then shows no window at all.
@@ -23,7 +23,9 @@ export function WindowNote() {
       ? words.window.delegation
       : open.signing === "permit"
         ? words.window.permit(usdc(open.amount), String(open.amount ?? ""))
-        : words.window.operation(usdc(open.amount));
+        : open.amount === undefined
+          ? words.window.free
+          : words.window.operation(usdc(open.amount));
   return (
     <p
       role="status"

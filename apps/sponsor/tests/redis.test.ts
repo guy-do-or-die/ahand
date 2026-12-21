@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { commandOf, dayKey, dayOf, giveBack, inTurn, LOCK, markOf, NONCE, PER_DAY, spentOn, take, type Command, type Room } from "../src/store.ts";
+import { before, commandOf, dayKey, dayOf, giveBack, inTurn, LOCK, markOf, NONCE, PER_DAY, spentOn, take, type Command, type Room } from "../src/store.ts";
 import { memoryStore } from "./store.ts";
 
 /**
@@ -12,17 +12,22 @@ import { memoryStore } from "./store.ts";
  */
 const program = Bun.which("redis-server");
 const DAY = dayOf(Date.now());
-const room = (i: number, more: Partial<Room> = {}): Room => ({ day: DAY, person: `person:${i}`, address: `address:${i}`, opHash: `0x${i}`, gwei: 100, ...more });
+const room = (i: number, more: Partial<Room> = {}): Room => ({ day: DAY, person: `person:${i}`, address: `address:${i}`, op: `op:${i}`, gwei: 100, ...more });
 
 async function checks(command: Command): Promise<void> {
   expect(await spentOn(command, DAY)).toBe(0);
   expect(await take(command, room(1), 1_000)).toBe("taken");
   expect(await take(command, room(1), 1_000)).toBe("again");
+  const none = { day: "2020-01-01", op: "op:0" };
+  expect(await before(command, room(1), none)).toBe("again");
+  expect(await before(command, room(2), { day: DAY, op: "op:1" })).toBe("again");
+  expect(await before(command, room(2), none)).toBeUndefined();
   await giveBack(command, room(1));
   await giveBack(command, room(1));
   expect(await spentOn(command, DAY)).toBe(0);
   for (let i = 0; i < PER_DAY; i++) expect(await take(command, room(i, { person: "person:a" }), 1_000)).toBe("taken");
   expect(await take(command, room(20, { person: "person:a" }), 1_000)).toBe("person");
+  expect(await before(command, room(20, { person: "person:a" }), none)).toBe("person");
   expect(await take(command, room(21, { gwei: 401 }), 1_000)).toBe("day");
   expect(await take(command, room(21, { gwei: 400 }), 1_000)).toBe("taken");
   expect(await take(command, room(22, { gwei: 1 }), 1_000)).toBe("day");
@@ -41,7 +46,11 @@ async function checks(command: Command): Promise<void> {
     }, 5);
   await Promise.all([one(), one(), one()]);
   expect(nonces).toEqual([7, 8, 9]);
-  // One that did not go leaves the next its nonce, and one that threw leaves the turn free.
+  // The turn is still this one's until another took it: asked before anything is sent.
+  expect(await inTurn(command, async () => 7, async (_, stay) => ({ went: false, value: await stay() }), 5)).toBe(true);
+  expect(await inTurn(command, async () => 7, async (_, stay) => (await command("SET", LOCK, "another"), { went: false, value: await stay() }), 5)).toBe(false);
+  await command("DEL", LOCK);
+  // One that did not go, or perhaps did, leaves the next its nonce, and one that threw leaves the turn free.
   await inTurn(command, async () => 7, async () => ({ went: false, value: 0 }), 5);
   await inTurn(command, () => Promise.reject(new Error("no node")), async () => ({ went: true, value: 0 }), 5).catch(() => undefined);
   expect(await inTurn(command, async () => 7, async (nonce) => ({ went: false, value: nonce }), 5)).toBe(10);

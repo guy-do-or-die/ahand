@@ -321,6 +321,8 @@ describe("progress, cost and errors", () => {
     const usdc = { amount: 4_533n, perEther: 3_000_000_000n, first: true };
     expect(text(draw(false, <CostLine cost={cost} prices={prices} usdc={usdc} free />))).toBe("sending it is free for you");
     expect(text(draw(true, <CostLine cost={cost} prices={prices} usdc={usdc} free />))).toBe("costs about $0.003 on Base, paid by aHand");
+    // With the gas known, what aHand's own transaction adds is counted too: 100 000 and 42 000 at 0.01 gwei and 3 000 dollars.
+    expect(text(draw(true, <CostLine cost={cost} prices={prices} gas={100_000n} free />))).toBe("costs about $0.0043 on Base, paid by aHand");
   });
 
   test("an error's sentence and what was not lost stand in both views; Core's name for it only under the lens", () => {

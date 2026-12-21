@@ -43,9 +43,10 @@ const EN = {
    * in USDC. Privy shows a permit as raw fields and a user operation as hex.
    */
   window: {
-    delegation: "Privy's window: an EIP-7702 authorization. This address starts paying network fees in USDC. Same address, same key.",
+    delegation: "Privy's window: an EIP-7702 authorization. This address acts through Simple7702Account, which lets its network fee be paid in USDC or by aHand. Same address, same key.",
     permit: (cap: string, raw: string) => `Privy's window: a permit for Circle's paymaster. Up to ${cap} USDC for network fees. value ${raw} is ${cap} USDC, with no deadline.`,
     operation: (most: string) => `Privy's window: this action as one user operation. Its network fee is at most ${most} USDC.`,
+    free: "Privy's window: this action as one user operation. aHand pays its network fee, you pay nothing.",
   },
   /** The app's own first screen of logging in (LoginWays.tsx): every way in, in the app's words. */
   ways: {
@@ -132,9 +133,10 @@ const RU: WalletWords = {
     linkAgain: "Вход выполнен. Вход через соцсеть перезагружает страницу, а ссылка живёт только в памяти этой вкладки, поэтому откройте присланную ссылку ещё раз.",
   },
   window: {
-    delegation: "Окно Privy: авторизация EIP-7702. Адрес начнёт платить за сеть в USDC. Адрес и ключ те же.",
+    delegation: "Окно Privy: авторизация EIP-7702. Адрес действует через Simple7702Account, и плату сети можно внести в USDC или за счёт aHand. Адрес и ключ те же.",
     permit: (cap, raw) => `Окно Privy: разрешение для paymaster Circle. До ${cap} USDC на плату сети. value ${raw} — это ${cap} USDC, без срока.`,
     operation: (most) => `Окно Privy: это действие одной user operation. Плата сети не больше ${most} USDC.`,
+    free: "Окно Privy: это действие одной user operation. Плату сети вносит aHand, вы не платите ничего.",
   },
   ways: {
     title: "Войдите любым удобным способом",

@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "test": "bun test",
-    "fork": "bun tests/fork.ts",
+    "fork": "bun ../web/tests/sponsor-fork.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

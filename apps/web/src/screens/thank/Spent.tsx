@@ -79,7 +79,7 @@ export function ThankSpent({ sent, inHand, chainId }: { sent: readonly Hex[]; in
     <div className="flex flex-col" data-testid={TID.thank.spent} data-status="read" data-count={rows.length} data-gas-used={total.gasUsed.toString()} data-fee={total.fee.toString()}>
       <p className="ah-label m-0" data-testid={TID.thank.spentSentence}>
         {/* The price snapshot's date is the lens's, like the estimate's before sending. */}
-        {t(steps ? "thank.spent.steps" : "thank.spent", { usd: usd(total.fee) })}
+        {t(steps ? "thank.spent.steps" : rows[0]?.byAHand ? "thank.spent.ahand" : "thank.spent", { usd: usd(total.fee) })}
         <Proof>, {t("thank.spent.asOf", { date })}</Proof>
       </p>
       <Disclose label={t("thank.lens.tx")}>

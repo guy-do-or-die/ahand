@@ -17,7 +17,7 @@ export const SCREENS = ["landing", "hand", "proof", "shake", "give", "raise", "m
 export type Screen = (typeof SCREENS)[number];
 
 /** Why an action was not sent, or was lost: the app's own reasons (apps/web/src/wallet/send.ts `SendResult`). */
-export const SEND_FAILURES = ["refused", "failed-check", "rejected", "cannot-send", "reverted", "unknown", "dropped", "wrong-network", "short-gas", "short-eth", "offline", "error", "needs-wallet"] as const;
+export const SEND_FAILURES = ["refused", "failed-check", "rejected", "cannot-send", "reverted", "unknown", "dropped", "wrong-network", "short-gas", "short-eth", "not-free", "offline", "error", "needs-wallet"] as const;
 export type SendFailure = (typeof SEND_FAILURES)[number];
 
 /** The kind of a login, never the account. `social`: Google, Apple or X, one word for the three. */

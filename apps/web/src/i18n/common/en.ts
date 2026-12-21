@@ -226,6 +226,7 @@ const en = {
   // Gas paid in ETH (wallet/send.ts "short-eth"): the account's ETH does not cover the cost.
   "common.error.shortEth": "You need about {extra} ETH more for the cost. Nothing was sent.",
   // Gas paid in USDC (wallet/send.ts "short-gas"): the balance does not cover the action and its cost.
+  "common.error.notFree": "aHand can't pay for this one now. Nothing was sent.",
   "common.error.shortGas": "You need {extra} more for the cost. Nothing was sent.",
   "common.error.nothingSent": "Nothing was sent.",
   "common.error.nothingLeft": "Nothing left your account.",

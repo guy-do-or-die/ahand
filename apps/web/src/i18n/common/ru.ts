@@ -207,6 +207,7 @@ const ru: Record<keyof typeof en, string> = {
   // ── Общие строки ошибок ───────────────────────────────────────────────
   "common.error.offline": "Сеть сейчас недоступна. Ничего не отправлено.",
   "common.error.shortEth": "На стоимость нужно ещё около {extra} ETH. Ничего не отправлено.",
+  "common.error.notFree": "Сейчас aHand не может оплатить эту отправку. Ничего не отправлено.",
   "common.error.shortGas": "Нужно ещё {extra} на стоимость. Ничего не отправлено.",
   "common.error.refused": "Вы отказались. Ничего не отправлено.",
   "common.error.nothingSent": "Ничего не отправлено.",

@@ -158,8 +158,8 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 The contracts (`contracts`), the SDK (`packages/sdk`), the ABI package (`packages/abi`), the delivery
 package (`packages/deliver`) and the command-line tools (`tools`) are under the MIT licence, the root
 `LICENSE`, which holds for every part without a `LICENSE` of its own. The web
-app (`apps/web`), the view server (`apps/view`), the notify and count servers (`apps/notify`,
-`apps/count`), the preview card (`packages/card`), the local stand (`infra/stand`), the test relay
+app (`apps/web`), the view server (`apps/view`), the notify, count and sponsor servers (`apps/notify`,
+`apps/count`, `apps/sponsor`), the preview card (`packages/card`), the local stand (`infra/stand`), the test relay
 (`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), its short-link relay
 (`infra/short-relay`), the node of its Bitsocial community (`infra/bitsocial-node`), the watcher
 (`infra/watch`) and the demo engine (`tests/demo`) are under the GNU Affero General Public License,

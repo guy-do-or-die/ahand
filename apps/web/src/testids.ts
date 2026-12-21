@@ -313,6 +313,7 @@ export const TID = {
     done: "down-done", // data-value: the 👎 the other side holds after it
   },
   thank: {
+    stopWaiting: "thank-stop-waiting",
     nav: "thank-nav", // the strip of the screen's sections
     input: "thank-input",
     open: "thank-open",

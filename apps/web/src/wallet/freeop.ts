@@ -15,8 +15,8 @@ import { asker, delegatedTo, EXECUTE_OVERHEAD_GAS, signerOf, watchPorts, type Ga
  * What the server may do with it is what was signed and nothing else: this one call, once. It may
  * also not send it at all; then the operation is looked for on the chain, like any other.
  *
- * Whatever keeps it from going this way (the day's bounds, a server with no key) is a `fallback`:
- * nothing was sent, and the person pays the cost as for any other Hand.
+ * Whatever keeps it from going this way (the day's bounds, a server with no key) ends the send with
+ * nothing sent (send.ts "not-free"): the screen says so and what it costs, and the person decides.
  */
 
 /** Where aHand's own payment goes on this build. */

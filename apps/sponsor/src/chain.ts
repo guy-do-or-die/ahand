@@ -3,12 +3,12 @@ import {
   createPublicClient,
   encodeFunctionData,
   http,
+  HttpRequestError,
   isAddressEqual,
   keccak256,
   numberToHex,
   parseAbi,
   parseEventLogs,
-  parseTransaction,
   RpcRequestError,
   size,
   type Address,
@@ -34,6 +34,8 @@ export interface SponsorChain {
   tryOut(op: SponsoredOp, paid: Paid, opHash: Hex, first: boolean): Promise<{ refused: string } | { gas: bigint; data: Hex }>;
   /** The fees now, the most `gas` with this call data may cost by them, and what the server's account holds. */
   price(gas: bigint, data: Hex): Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; most: bigint; held: bigint }>;
+  /** What the server's account holds. */
+  held(): Promise<bigint>;
   nonce(): Promise<number>;
   /** Signs and hands the transaction to the network. */
   send(tx: { data: Hex; gas: bigint; nonce: number; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; authorization?: SignedAuthorization }): Promise<"sent" | "refused" | "unknown">;
@@ -55,6 +57,9 @@ const RPC_MS = 5_000;
 /** The OP Stack's price oracle: the part of a transaction's cost that pays for its bytes on Ethereum. */
 const GAS_ORACLE: Address = "0x420000000000000000000000000000000000000F";
 const ORACLE = parseAbi(["function getL1FeeUpperBound(uint256 unsignedTxSize) view returns (uint256)"]);
+/** How often, and how far apart, a transaction that may have gone is looked for before that is all that can be said. */
+const LOOKS = 3;
+const LOOK_MS = 400;
 /** The envelope and the delegation around the call data, in bytes. */
 const ENVELOPE = 350;
 
@@ -65,13 +70,27 @@ export function txGas(op: SponsoredOp, data: Hex, first: boolean): bigint {
 
 type SimulatedCall = { status: Hex; gasUsed: Hex; logs: { address: Address; topics: [Hex, ...Hex[]]; data: Hex }[]; returnData?: Hex };
 
-/** The node certainly did not take it: its own JSON-RPC error with a code. Anything else may come after it did. */
-function refusedByNode(error: unknown): boolean {
+/** What a node says of a transaction it looked at and will not take, whatever comes after. */
+const NEVER = /insufficient funds|intrinsic gas|gas limit|underpriced|less than block base fee|fee cap|max fee per gas|invalid sender|invalid chain|nonce too low/i;
+/** A limit that stands before the node: it was not even read. */
+const LIMITS = new Set([-32005, -32016]);
+
+/**
+ * Whether the node certainly did not take the transaction: its own word on the transaction, or a
+ * limit before it. Any other error, one with a code too, may come after it was passed on: a gateway
+ * answers a node's silence with a code of its own.
+ */
+export function refusedByNode(error: unknown): boolean {
   let node: unknown = error;
   const seen = new Set<unknown>();
   while (node && typeof node === "object" && !seen.has(node)) {
     seen.add(node);
-    if (node instanceof RpcRequestError) return typeof node.code === "number";
+    if (node instanceof RpcRequestError) {
+      const { status } = node as { status?: number };
+      if (status === 429 || LIMITS.has(node.code)) return true;
+      return (status === undefined || status === 400) && NEVER.test(`${node.details}`);
+    }
+    if (node instanceof HttpRequestError) return node.status === 429;
     node = (node as { cause?: unknown }).cause;
   }
   return false;
@@ -82,14 +101,20 @@ const alreadyThere = (error: unknown) => /already known|known transaction|alread
 export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): SponsorChain {
   const { chainId, core, entryPoint, implementation } = settings;
   const clients = settings.rpcUrls.map((url) => createPublicClient({ transport: http(url, { timeout: RPC_MS, retryCount: 0 }) }) as PublicClient);
-  /** The first node that answers. A node's own refusal is an answer only where `final` says so. */
+  /** A node that failed goes behind the others, so its silence is waited for once and not at each step. */
+  const behind = (client: PublicClient) => {
+    const at = clients.indexOf(client);
+    if (at >= 0 && at < clients.length - 1) clients.push(...clients.splice(at, 1));
+  };
+  /** The first node that answers. */
   const ask = async <T>(run: (client: PublicClient) => Promise<T>): Promise<T> => {
     let last: unknown;
-    for (const client of clients) {
+    for (const client of [...clients]) {
       try {
         return await run(client);
       } catch (error) {
         last = error;
+        behind(client);
       }
     }
     throw last;
@@ -145,6 +170,7 @@ export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): 
       const { maxFeePerGas, maxPriorityFeePerGas } = fees;
       return { maxFeePerGas, maxPriorityFeePerGas, most: gas * maxFeePerGas + l1, held };
     },
+    held: () => ask((client) => client.getBalance({ address: account.address })),
     nonce: () => ask((client) => client.getTransactionCount({ address: account.address, blockTag: "pending" })),
     async send({ authorization, ...tx }) {
       const plain = { chainId, to: entryPoint, value: 0n, ...tx };
@@ -152,19 +178,23 @@ export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): 
         ? await account.signTransaction({ ...plain, type: "eip7702", authorizationList: [authorization] })
         : await account.signTransaction({ ...plain, type: "eip1559" });
       const hash = keccak256(raw);
-      if (parseTransaction(raw).to?.toLowerCase() !== entryPoint.toLowerCase()) return "refused";
       let maybe = false;
-      for (const client of clients) {
+      for (const client of [...clients]) {
         try {
           if ((await client.sendRawTransaction({ serializedTransaction: raw })) === hash) return "sent";
           maybe = true;
         } catch (error) {
           if (alreadyThere(error)) return "sent";
+          // After a node that may have taken it, "nonce too low" of the next one may be said of this very transaction.
           if (!refusedByNode(error)) maybe = true;
         }
       }
-      // One node that may have taken it is enough to never call it refused.
-      return maybe ? "unknown" : "refused";
+      if (!maybe) return "refused";
+      for (let i = 0; i < LOOKS; i++) {
+        await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
+        if (await ask((client) => client.getTransaction({ hash })).then(() => true, () => false)) return "sent";
+      }
+      return "unknown";
     },
   };
 }

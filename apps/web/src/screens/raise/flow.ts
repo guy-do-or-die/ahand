@@ -520,6 +520,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
         return { ok: false, problem: { id: "common.error.refused", ...said } };
       case "short-gas":
         return { ok: false, problem: shortOfUsdc(draft.reward, result.gas) };
+      case "not-free":
+        return { ok: false, problem: { id: "common.error.notFree" } };
       case "short-eth":
         return { ok: false, problem: { id: "common.error.shortEth", eth: result.need - result.have } };
       case "cannot-send":

@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
 import { aHandCoreAbi } from "@ahand/abi";
-import { concat, encodeFunctionData, numberToHex, zeroAddress, type Address, type Hex } from "viem";
+import { concat, encodeFunctionData, HttpRequestError, numberToHex, RpcRequestError, zeroAddress, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 
-import type { SponsorChain } from "../src/chain.ts";
+import { refusedByNode, viemChain, type SponsorChain } from "../src/chain.ts";
 import { checkSettings, configOf, DAY_ETH } from "../src/config.ts";
 import { privyLogin } from "../src/login.ts";
-import { EXECUTE, MAX_CALL_GAS, MAX_SUFFIX, paidFor, readOp } from "../src/rules.ts";
-import { MAX_BODY, sponsorFunction, type SponsorConfig } from "../src/sponsor.ts";
+import { EXECUTE, MAX_CALL_GAS, MAX_SUFFIX, PASS_GAS, paidFor, RAISE_GAS, readOp, THANK_GAS, thankGas } from "../src/rules.ts";
+import { MAX_BODY, MOST_GWEI, sponsorFunction, type SponsorConfig } from "../src/sponsor.ts";
 import { dayKey, NONCE, PER_DAY } from "../src/store.ts";
 import { memoryStore } from "./store.ts";
 
@@ -56,6 +57,7 @@ function chainOf(more: Partial<SponsorChain> = {}) {
     delegation: async () => ({}),
     tryOut: async () => ({ gas: 400_000n, data: "0x1234" }),
     price: async () => ({ maxFeePerGas: 7_000_000n, maxPriorityFeePerGas: 1n, most: 3_000_000_000_000n, held: 10n ** 16n }),
+    held: async () => 10n ** 16n,
     nonce: async () => 5,
     send: async (tx) => {
       sent.push(tx);
@@ -99,6 +101,10 @@ describe("what aHand pays for", () => {
     expect(paid({ callData: concat([execute(raise()), `0x${"80".repeat(MAX_SUFFIX)}`]) })).toEqual({ action: "raise" });
   });
 
+  test("a thanks may use more with each pass, up to a bound", () => {
+    expect([thankGas(0), thankGas(3), thankGas(100)]).toEqual([THANK_GAS, THANK_GAS + 3n * PASS_GAS, MAX_CALL_GAS]);
+  });
+
   test("nothing else", () => {
     const others: [Record<string, unknown>, RegExp][] = [
       [{ callData: execute(raise(1n)) }, /reward/],
@@ -112,7 +118,8 @@ describe("what aHand pays for", () => {
       [{ callData: raise() }, /not one call/],
       [{ callData: concat([execute(raise()), `0x${"80".repeat(MAX_SUFFIX + 1)}`]) }, /not one call/],
       [{ callData: `0x${"00".repeat(8_193)}` }, /too long/],
-      [{ callGasLimit: numberToHex(MAX_CALL_GAS + 1n) }, /too high/],
+      [{ callGasLimit: numberToHex(RAISE_GAS + 1n) }, /too high/],
+      [{ callData: execute(thank()), callGasLimit: numberToHex(THANK_GAS + 1n) }, /too high/],
       [{ verificationGasLimit: "0x186a1" }, /too high/],
       [{ maxFeePerGas: "0x1" }, /fee/],
       [{ maxPriorityFeePerGas: "0x1" }, /fee/],
@@ -172,8 +179,8 @@ describe("the server", () => {
     const { send, store, lines } = server();
     await send(wire(signed(1)));
     const kept = [...store.days.values()].flatMap((day) => [...day.keys()]);
-    expect(kept.filter((key) => /^(person|address):[0-9a-f]{32}$/.test(key))).toHaveLength(2);
-    expect(JSON.stringify([kept.filter((key) => !key.startsWith("op:")), lines])).not.toMatch(/did:|good|0x|a1/i);
+    expect(kept.filter((key) => /^(person|address|op):[0-9a-f]{32}$/.test(key))).toHaveLength(3);
+    expect(JSON.stringify([kept.filter((key) => key !== "spent"), lines])).not.toMatch(/did:|good|0x|a1/i);
   });
 
   test("what does not belong here ends before anybody is asked", async () => {
@@ -200,6 +207,7 @@ describe("the server", () => {
       [server({ delegation: async () => ({ refused: "no" }) }), wire(), "good", "no"],
       [server({ tryOut: async () => ({ refused: "the call would fail" }) }), wire(), "good", "the call would fail"],
       [server({ price: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 1n, most: 2n, held: 1n }) }), wire(), "good", "nothing is left to pay with"],
+      [server({ price: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 1n, most: BigInt(MOST_GWEI + 1) * 1_000_000_000n, held: 10n ** 18n }) }), wire(), "good", "the network is too dear now"],
       [server({ tryOut: () => Promise.reject(new Error("down")) }), wire(), "good", "the checks could not be made"],
     ];
     for (const [{ send, sent, store }, op, token, why] of cases) {
@@ -235,6 +243,35 @@ describe("the server", () => {
       // Asked again, it is on its way as far as this server knows.
       expect((await maybe.send(wire(signed(1)))).result).toBeDefined();
     }
+  });
+
+  test("slow checks end before anything is counted or sent", async () => {
+    let at = NOW;
+    const { send, sent, store } = server({ tryOut: async () => ((at += 13_000), { gas: 1n, data: "0x" }) }, { now: () => at });
+    expect((await send(wire(signed(1)))).error?.message).toBe("the checks took too long");
+    expect([sent, store.days.size]).toEqual([[], 0]);
+  });
+
+  test("a turn that ran out sends nothing", async () => {
+    const { send, sent, store } = server({ nonce: async () => (store.values.set("ahand:sponsor:turn", "another's"), 5) });
+    expect((await send(wire(signed(1)))).error?.message).toBe("the network did not take it");
+    expect(sent).toEqual([]);
+    expect(store.values.get("ahand:sponsor:turn")).toBe("another's");
+  });
+
+  test("after one that was perhaps sent, the next uses the chain's own count: no gap is left", async () => {
+    let first = true;
+    const { send, sent } = server({ send: async (tx) => (sent.push(tx), first ? ((first = false), "unknown") : "sent") });
+    await send(wire(signed(1)));
+    await send(wire({ ...signed(2), sender: CORE }), "good2");
+    expect(sent.map((tx) => tx.nonce)).toEqual([5, 5]);
+  });
+
+  test("however many ask whether it is open, one reading answers them", async () => {
+    let read = 0;
+    const { open } = server({ held: async () => (read++, 10n ** 16n) });
+    expect(new Set(await Promise.all(Array.from({ length: 20 }, open)))).toEqual(new Set([true]));
+    expect(read).toBe(1);
   });
 
   test("two at once take turns, each with a nonce of its own", async () => {
@@ -307,5 +344,38 @@ describe("the login", () => {
     for (const value of bad) expect({ value: value.slice(0, 40), who: await who(value) }).toEqual({ value: value.slice(0, 40), who: undefined });
     // The unknown key asked for nothing new: the keys had just come.
     expect(asked).toBe(1);
+  });
+});
+
+describe("the network's answers to a transaction", () => {
+  const url = "https://rpc.example";
+  const said = (code: number, message: string, status?: number) => new RpcRequestError({ body: {}, url, error: { code, message }, ...(status ? { status } : {}) } as never);
+
+  test("a node's own no and a limit before it are certain; a gateway's error, with a code or without, is not", () => {
+    for (const no of [said(-32000, "insufficient funds for gas * price + value"), said(-32000, "nonce too low"), said(-32000, "transaction underpriced"), said(-32005, "rate limited"), said(-32016, "over the limit"), said(1, "anything", 429), new HttpRequestError({ url, status: 429 })]) {
+      expect({ no: no.message, certain: refusedByNode(no) }).toEqual({ no: no.message, certain: true });
+    }
+    for (const maybe of [said(-32015, "gateway timeout", 504), said(-32603, "internal error"), said(-32011, "no backend is currently healthy", 503), said(-32000, "nonce too low", 502), new HttpRequestError({ url, status: 502 }), new Error("timeout")]) {
+      expect({ maybe: maybe.message, certain: refusedByNode(maybe) }).toEqual({ maybe: maybe.message, certain: false });
+    }
+  });
+
+  test("a silent node is asked once and then stands behind the others", async () => {
+    const asked = { silent: 0, good: 0 };
+    const node = (name: "silent" | "good") =>
+      Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
+        asked[name]++;
+        const { id } = (await request.json()) as { id: number };
+        return name === "silent" ? new Response(null, { status: 503 }) : Response.json({ jsonrpc: "2.0", id, result: "0x5" });
+      } });
+    const [silent, good] = [node("silent"), node("good")];
+    try {
+      const chain = viemChain({ chainId: 8453, rpcUrls: [silent.url.href, good.url.href], core: CORE, entryPoint: ENTRY_POINT, implementation: CORE }, privateKeyToAccount(WORD));
+      for (let i = 0; i < 4; i++) expect(await chain.nonce()).toBe(5);
+      expect(asked).toEqual({ silent: 1, good: 4 });
+    } finally {
+      silent.stop(true);
+      good.stop(true);
+    }
   });
 });

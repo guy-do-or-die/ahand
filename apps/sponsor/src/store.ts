@@ -5,7 +5,7 @@ import { createHmac, randomUUID } from "node:crypto";
  * the same two names in the environment as the count server's (apps/count/src/store.ts).
  *
  * A day is one hash: `spent` in gwei, how many operations each person and each address had, by a mark
- * of that day alone (`markOf`), and the hashes of the operations taken. It ends a day after its day.
+ * of that day alone (`markOf`), and a mark of each operation taken. It ends a day after its day.
  */
 export type Command = (...args: (string | number)[]) => Promise<unknown>;
 
@@ -30,6 +30,10 @@ redis.call('HINCRBY', day, ARGV[2], 1)
 redis.call('HSET', day, ARGV[3], 1)
 redis.call('EXPIREAT', day, ARGV[7])
 return 1`;
+
+/** Keeps the turn a while longer, only if it is still this one's: asked right before something is sent. */
+export const STAY = `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
+return 0`;
 
 /** Gives the room back, for an operation that was certainly not sent. */
 export const GIVE_BACK = `local day = KEYS[1]
@@ -66,8 +70,11 @@ export function commandOf(env: Record<string, string | undefined>): Command | un
 
 export const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
 
-/** A mark of someone for one day: it cannot be read back, nor told to be the same person's on another day. */
-export function markOf(secret: string, day: string, kind: "person" | "address", who: string): string {
+/**
+ * A mark of someone, or of an operation, for one day. Without the server's key it cannot be read back,
+ * matched to what stands on the chain, nor told to be the same one's on another day.
+ */
+export function markOf(secret: string, day: string, kind: "person" | "address" | "op", who: string): string {
   return `${kind}:${createHmac("sha256", secret).update(`${day}|${kind}|${who}`).digest("hex").slice(0, 32)}`;
 }
 
@@ -75,12 +82,12 @@ export interface Room {
   day: string;
   person: string;
   address: string;
-  opHash: string;
+  op: string;
   /** The most the transaction may cost. */
   gwei: number;
 }
 
-const roomArgs = (room: Room) => [1, dayKey(room.day), room.person, room.address, `op:${room.opHash}`, room.gwei] as const;
+const roomArgs = (room: Room) => [1, dayKey(room.day), room.person, room.address, room.op, room.gwei] as const;
 
 export async function take(command: Command, room: Room, dayGwei: number): Promise<"taken" | "again" | "day" | "person"> {
   const ends = Date.parse(`${room.day}T00:00:00Z`) / 1_000 + 2 * 86_400;
@@ -92,10 +99,16 @@ export async function take(command: Command, room: Room, dayGwei: number): Promi
   throw new Error("the store gave no answer that is known");
 }
 
-/** Whether the operation was taken on this day or the one before: its key outlives its day by one. */
-export async function hadBefore(command: Command, now: number, opHash: string): Promise<boolean> {
-  const days = [now, now - 86_400_000].map((at) => command("HGET", dayKey(dayOf(at)), `op:${opHash}`));
-  return (await Promise.all(days)).some((value) => value !== null && value !== undefined);
+/** What the day already says, before any node is asked: the operation was taken (today or the day before, whose key still stands), or the person or the address had theirs. */
+export async function before(command: Command, room: Pick<Room, "day" | "person" | "address" | "op">, yesterday: { day: string; op: string }): Promise<"again" | "person" | undefined> {
+  const [op, old, person, address] = await Promise.all([
+    command("HGET", dayKey(room.day), room.op),
+    command("HGET", dayKey(yesterday.day), yesterday.op),
+    command("HGET", dayKey(room.day), room.person),
+    command("HGET", dayKey(room.day), room.address),
+  ]);
+  if (op != null || old != null) return "again";
+  return Number(person ?? 0) >= PER_DAY || Number(address ?? 0) >= PER_DAY ? "person" : undefined;
 }
 
 export async function giveBack(command: Command, room: Room): Promise<void> {
@@ -115,24 +128,32 @@ const NONCE_MS = 20_000;
 
 /**
  * One transaction at a time from the server's one account: runs `send` with the nonce to use, and
- * keeps it when `send` says it went. Undefined when no turn came in time.
+ * keeps it when `send` says it went. One that may have gone is not kept: if a node holds it, the
+ * chain's own count is past it, and if none does its nonce is used again, so no gap is left before
+ * those that come after. `stay` is asked right before the sending: false when the turn is another's by
+ * now. Undefined when no turn came in time.
  */
-export async function inTurn<T>(command: Command, nonceNow: () => Promise<number>, send: (nonce: number) => Promise<{ went: boolean; value: T }>, pauseMs = TURN_PAUSE_MS): Promise<T | undefined> {
+export async function inTurn<T>(
+  command: Command,
+  nonceNow: () => Promise<number>,
+  send: (nonce: number, stay: () => Promise<boolean>) => Promise<{ went: boolean; value: T }>,
+  pauseMs = TURN_PAUSE_MS,
+): Promise<T | undefined> {
   const own = randomUUID();
-  let mine = false;
-  for (let i = 0; i < TURN_TRIES && !mine; i++) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
-    mine = (await command("SET", LOCK, own, "NX", "PX", TURN_MS)) === "OK";
-  }
-  if (!mine) return undefined;
   try {
+    let mine = false;
+    for (let i = 0; i < TURN_TRIES && !mine; i++) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+      mine = (await command("SET", LOCK, own, "NX", "PX", TURN_MS)) === "OK";
+    }
+    if (!mine) return undefined;
     const [chain, last] = await Promise.all([nonceNow(), command("GET", NONCE)]);
     const nonce = last === null || last === undefined ? chain : Math.max(chain, Number(last) + 1);
-    const { went, value } = await send(nonce);
-    // Not kept when it did not go: the last one that went still stands, so no nonce is ever used over a transaction on its way.
+    const { went, value } = await send(nonce, async () => Number(await command("EVAL", STAY, 1, LOCK, own, TURN_MS)) === 1);
     if (went) await command("SET", NONCE, nonce, "PX", NONCE_MS).catch(() => undefined);
     return value;
   } finally {
+    // Also when the answer to taking the turn was lost: it is let go only if it is this one's.
     await command("EVAL", LET_GO, 1, LOCK, own).catch(() => undefined);
   }
 }

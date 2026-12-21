@@ -10,7 +10,7 @@ import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
-import { ConnectSheet, ownWindow, thankedProbe, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { ConnectSheet, ownWindow, thankedProbe, freeNow, notFree, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Donate } from "./Donate";
@@ -60,6 +60,8 @@ export function failureOf(result: Exclude<SendResult, { ok: true }>, of: number)
       return { kind: "failed", what: t("common.error.refused"), kept: firstLanded ? kept : "", ...said };
     case "short-gas":
       return { kind: "failed", what: t("common.error.shortGas", { extra: costMoney(result.gas, 6, currentLang()) }), kept: "" };
+    case "not-free":
+      return { kind: "failed", what: t("common.error.notFree"), kept: "" };
     case "short-eth":
       return { kind: "failed", what: t("common.error.shortEth", { extra: ethText(result.need - result.have, currentLang()) }), kept: "" };
     case "offline":
@@ -116,6 +118,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [answered, setAnswered] = useState(false);
   const needsSetup = setup !== undefined && !setupDone;
   const busy = useRef(false);
+  /** "Stop waiting" was pressed: the look for a lost thanks ends, and its intent goes. */
+  const gaveUp = useRef(false);
   // The Hand's whole root list, which Signals is shown before a donation on a Hand with data.
   const list = useMemo(() => (view ? rootListOf(view.dataHash, opened.ofHand) : undefined), [view?.dataHash, opened]);
   const probe = useMemo(() => thankedProbe(core, hand.handId), [core, hand.handId]);
@@ -179,7 +183,12 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     async (result: SendResult): Promise<boolean> => {
       if (!result.ok) {
         // The screen was left: the thanks may still land, and the intent stays for the next visit.
-        if (result.reason === "stopped" && result.intent) return false;
+        if (result.reason === "stopped" && result.intent) {
+          // Unless the person said to stop looking: Core takes one thanks for a Hand, so sending another is safe.
+          if (gaveUp.current) await keepIntent(checked.record, undefined).catch(() => undefined);
+          gaveUp.current = false;
+          return false;
+        }
         if (calls.length > 1 && result.step > 0 && result.sent.length > 0) setSetupDone(true);
         setOutcome(failureOf(result, calls.length));
         await keepIntent(checked.record, undefined).catch(() => undefined);
@@ -259,8 +268,16 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     busy.current = true;
     tally("thank-begun");
     setOutcome(undefined);
+    // Asked at the press too: the line may not have had its answer yet, or it is out of date.
+    const paid = view?.reward === 0n && !needsSetup && (await freeNow());
+    if (free && !paid) {
+      notFree();
+      setOutcome(failureOf({ ok: false, reason: "not-free", step: 0, sent: [], message: "closed" }, calls.length));
+      busy.current = false;
+      return;
+    }
     let result = await send.send(calls, {
-      free,
+      free: paid,
       onIntent: keep,
       between: () => recheck(clientOf(chainId), checked),
       steps: needsSetup ? [{ action: "setup" }, { action: "thank", probe }] : [{ action: "thank", probe }],
@@ -393,6 +410,24 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </Go>
+      ) : null}
+
+      {/* A thanks whose answer was lost and which the network has not seen: leaving the wait sends nothing. */}
+      {unknown || send.state.unseen ? (
+        <div className="flex flex-col items-start gap-2">
+          <QuietButton
+            compact
+            className="self-start"
+            data-testid={TID.thank.stopWaiting}
+            onClick={() => {
+              gaveUp.current = true;
+              send.reset();
+            }}
+          >
+            {t("common.send.stopWaiting")}
+          </QuietButton>
+          <p className="ah-label ah-label--dim m-0">{t("common.send.stopWaitingNote")}</p>
+        </div>
       ) : null}
 
       <WithoutUs calls={calls} />

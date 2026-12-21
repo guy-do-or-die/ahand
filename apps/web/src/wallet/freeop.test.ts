@@ -75,7 +75,7 @@ describe("what its server answers", () => {
   const url = route.server;
   const answered = (error: unknown) => handOver({ send: () => Promise.reject(error) }, prepared);
 
-  test("a refusal in JSON-RPC sends the action the person's own way: nothing left", async () => {
+  test("a refusal in JSON-RPC: certainly not sent, and the send ends there (send.ts \"not-free\")", async () => {
     for (const code of [-32500, -32505, -32000]) expect(await answered(new RpcRequestError({ body: {}, url, error: { code, message: "the day is full" } }))).toMatchObject({ ok: false, failure: { kind: "fallback" } });
   });
 

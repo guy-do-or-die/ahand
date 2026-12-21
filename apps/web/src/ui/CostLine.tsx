@@ -1,10 +1,13 @@
-import { usdText, type Cost, type PriceSnapshot } from "@ahand/sdk";
+import { costOf, usdText, type Cost, type PriceSnapshot } from "@ahand/sdk";
 
 import { clsx } from "../lib/clsx";
 import { useLang, useLens } from "./ambient";
 import { Disclose } from "./Disclose";
 import { count, day } from "./format";
 import { useWords } from "./words";
+
+/** What sending through aHand's server takes beside the call's own gas: measured on a fork (apps/web/tests/sponsor-fork.ts). */
+const FREE_OVERHEAD_GAS = 42_000n;
 
 export interface CostLineProps {
   /** The SDK's `costOf(gas, prices, l1Fee)`. */
@@ -40,7 +43,7 @@ export function CostLine({ cost, prices, gas, usdc, free = false, className }: C
     return (
       <div className={clsx("ah-cost", className)} data-paid="ahand">
         <p className="ah-label" style={{ margin: 0 }}>
-          {lens ? words.freeLine(point(cost.base.usd)) : words.free}
+          {lens ? words.freeLine(point(gas === undefined ? cost.base.usd : costOf(gas + FREE_OVERHEAD_GAS, prices).base.usd)) : words.free}
         </p>
       </div>
     );

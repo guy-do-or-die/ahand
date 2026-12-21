@@ -144,6 +144,8 @@ export type SendResult =
   | Failed<"wrong-network">
   /** Gas is paid in USDC and the account has too little of it for the action and about `gas` more (USDC units): nothing was sent. */
   | (Failed<"short-gas"> & { gas: bigint })
+  /** aHand was to pay the gas and does not, for a reason of its server's or this address's; nothing was sent, and the next press is the person's own to pay for. */
+  | (Failed<"not-free"> & { message: string })
   /** Gas is paid in ETH and the account has `have` of the about `need` the cost takes (wei): nothing was sent. */
   | (Failed<"short-eth"> & { need: bigint; have: bigint; message?: string })
   | (Failed<"offline" | "error" | "needs-wallet"> & { message: string });
@@ -226,7 +228,7 @@ export interface SendOptions {
   noBatches?: boolean;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
   usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
-  /** aHand pays the gas (wallet/freeop.ts): tried first, and what may not go so goes the person's own way. */
+  /** aHand pays the gas (wallet/freeop.ts), or nothing is sent ("not-free"): a person told that it is free is never charged by the same press. */
   free?: { ports: () => Promise<FreePorts>; route: FreeRoute };
 }
 
@@ -411,7 +413,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(open, route, calls, callsGas, onSigning) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
-    ({ fallback } = viaOp);
+    return { ok: false, reason: "not-free", step: 0, sent: [], message: viaOp.fallback };
   }
   if (options.usdc) {
     const { ports, route } = options.usdc;

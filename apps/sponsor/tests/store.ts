@@ -1,4 +1,4 @@
-import { GIVE_BACK, LET_GO, TAKE, type Command } from "../src/store.ts";
+import { GIVE_BACK, LET_GO, STAY, TAKE, type Command } from "../src/store.ts";
 
 /** A store in memory that answers the commands this package sends, as Redis does; redis.test.ts runs the same checks on a real one. */
 export function memoryStore(): { command: Command; days: Map<string, Map<string, number>>; values: Map<string, string> } {
@@ -28,6 +28,8 @@ export function memoryStore(): { command: Command; days: Map<string, Map<string,
       return 1;
     }
     if (name === "EVAL" && rest[0] === LET_GO) return values.get(rest[2]!) === rest[3] ? Number(values.delete(rest[2]!)) : 0;
+    if (name === "EVAL" && rest[0] === STAY) return values.get(rest[2]!) === rest[3] ? 1 : 0;
+    if (name === "DEL") return Number(values.delete(rest[0]!));
     if (name === "HGET") {
       const value = days.get(rest[0]!)?.get(rest[1]!);
       return value === undefined ? null : String(value);
