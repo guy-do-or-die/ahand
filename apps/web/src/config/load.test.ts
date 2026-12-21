@@ -219,14 +219,16 @@ describe("sign-in through Privy", () => {
     expect(() => parseConfig(elsewhere)).toThrow(/no EntryPoint and paymaster for chain 11155111/);
   });
 
-  test("bitsocial: the node's origin (https off this machine) and the community's public key; absent means no post is offered", () => {
+  test("lists: each open list by its kind, a Bitsocial one with its node's origin (https off this machine) and its community's public key; absent or empty means no Hand is offered", () => {
     const community = "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN";
-    expect(parseConfig({ ...sepolia, bitsocial: { node: "https://node.example/relay/", community } }).bitsocial).toEqual({ node: "https://node.example", community });
-    expect(parseConfig(sepolia).bitsocial).toBeUndefined();
-    expect(parseConfig({ ...sepolia, bitsocial: null }).bitsocial).toBeUndefined();
-    expect(parseConfig({ ...example, bitsocial: { node: "http://127.0.0.1:18500", community } }).bitsocial).toEqual({ node: "http://127.0.0.1:18500", community });
-    expect(() => parseConfig({ ...sepolia, bitsocial: { node: "http://node.example", community } })).toThrow(/bitsocial.node/);
-    expect(() => parseConfig({ ...sepolia, bitsocial: { node: "https://node.example", community: "ahand.bso" } })).toThrow(/bitsocial.community/);
+    const kind = "bitsocial";
+    expect(parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example/relay/", community }] }).lists).toEqual([{ kind, node: "https://node.example", community }]);
+    for (const none of [undefined, null, []]) expect(parseConfig({ ...sepolia, lists: none }).lists).toBeUndefined();
+    expect(parseConfig({ ...example, lists: [{ kind, node: "http://127.0.0.1:18500", community }] }).lists).toEqual([{ kind, node: "http://127.0.0.1:18500", community }]);
+    expect(() => parseConfig({ ...sepolia, lists: { kind, node: "https://node.example", community } })).toThrow(/lists must be a list/);
+    expect(() => parseConfig({ ...sepolia, lists: [{ kind: "nostr", node: "https://node.example" }] })).toThrow(/lists\[0\].kind/);
+    expect(() => parseConfig({ ...sepolia, lists: [{ kind, node: "http://node.example", community }] })).toThrow(/lists\[0\].node/);
+    expect(() => parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community: "ahand.bso" }] })).toThrow(/lists\[0\].community/);
   });
 
   test("an app id is letters and digits only, and a local chain cannot have Privy", () => {

@@ -192,12 +192,11 @@ export interface AppConfig {
    */
   names?: NamesConfig;
   /**
-   * A Bitsocial community that lists open Hands (src/bitsocial.ts): after a Public Hand is raised
-   * and its short link made, the app signs the Hand's post with the Hand's own post key (the raiser
-   * is its author) and hands it to the community's node, which checks it against Core and passes it
-   * on. Absent means no post is offered anywhere.
+   * The open lists a public Hand is offered to once it is raised and its short link made
+   * (src/lists.ts): each gets the Hand's own words and link, signed with the Hand's own key for that
+   * kind of list, so the raiser is the entry's author. Absent means no Hand is offered anywhere.
    */
-  bitsocial?: BitsocialConfig;
+  lists?: ListConfig[];
   /**
    * The site runs the notify server at /api/notify (apps/notify): inside a Farcaster client a
    * raiser and a giver can be told of an answer, a reply or a thanks, from a watch their page keeps
@@ -268,15 +267,22 @@ export interface ElsewhereConfig {
   oldHands?: number;
 }
 
-/** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */
-/** The community a Public Hand is posted to, and the node that takes the post. */
-export interface BitsocialConfig {
-  /** The node's origin: it takes a signed post at `POST /relay`. */
+/** One open list, by its kind. Its `node` is the origin the page talks to: the CSP names it. */
+export type ListConfig = BitsocialListConfig;
+
+/** The kinds of open list the app can offer a Hand to. */
+export type ListKind = ListConfig["kind"];
+
+/** A Bitsocial community (src/bitsocial.ts) and the node that takes its posts. */
+export interface BitsocialListConfig {
+  kind: "bitsocial";
+  /** The node's origin: it takes a signed post at `POST /relay`, checks it against Core and passes it on. */
   node: string;
   /** The community's public key, its `12D3KooW…` address. */
   community: string;
 }
 
+/** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */
 export interface NamesConfig {
   resolver: string;
 }

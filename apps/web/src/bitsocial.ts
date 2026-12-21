@@ -1,43 +1,35 @@
 import { bitsocialAuthorOf, signHandPost } from "@ahand/sdk";
 import type { Hex } from "viem";
 
-import type { BitsocialConfig } from "./config/schema";
+import type { BitsocialListConfig } from "./config/schema";
+import type { HandWords, Listing, Offered } from "./lists";
 
 /**
- * A Public Hand's post in the configured Bitsocial community (`config.bitsocial`). The raiser's own
- * post key for the Hand (`postSecretOf` of the SDK, from the same master as the Hand's inbox key)
- * signs it here, so the raiser is its author; the community's node takes it at `POST /relay`, checks
- * that its link opens a live Public Hand whose words are these, and passes it on unchanged. The node
- * cannot change a word of it, and holds no key of the raiser's.
+ * The Bitsocial kind of open list (lists.ts): a community and the node that takes its posts. The
+ * raiser's own post key for the Hand (`postSecretOf` of the SDK, list "bitsocial") signs the post
+ * here, so the raiser is its author; the community's node takes it at `POST /relay`, checks that its
+ * link opens a live public Hand whose words are these, and passes it on unchanged. The node cannot
+ * change a word of it, and holds no key of the raiser's.
  *
- * Only the Hand's title, details and link leave the page, the same words its public address already
- * carries in `d`; the link is the Hand's open short link (`<site>/<open key>`), so a reader of the
- * community sees the Hand's card and opens it on this site. The post is a copy for readers there:
- * the Hand lives in Core and in its link, and a build without `bitsocial` offers no post at all.
+ * The link is the Hand's open short link (`<site>/<open key>`), so a reader of the community sees
+ * the Hand's card and opens it on this site.
  */
+
+/** A configured community as a list. */
+export function bitsocialListing(config: BitsocialListConfig): Listing {
+  return { kind: "bitsocial", name: "Bitsocial", offer: (words, secret) => offerHandPost(config, secret, words) };
+}
 
 /** How long the page waits for the node before it says the post was not taken. */
 export const POST_MS = 20_000;
 
-/** What became of the offered post. */
-export type Posted =
-  | { ok: true; cid: string; author: string }
-  | { ok: false; reason: "refused" | "unreachable"; detail?: string };
-
-/** The words and link of the post: the Hand's own. */
-export interface HandWords {
-  title: string;
-  content: string;
-  link: string;
-}
-
 /** Signs the Hand's post with its post secret and hands it to the community's node. */
 export async function offerHandPost(
-  config: BitsocialConfig,
+  config: Pick<BitsocialListConfig, "node" | "community">,
   secret: Hex,
   words: HandWords,
   ports: { fetch?: typeof fetch; now?: () => number } = {},
-): Promise<Posted> {
+): Promise<Offered> {
   const publication = signHandPost(secret, {
     communityPublicKey: config.community,
     title: words.title,
@@ -86,7 +78,7 @@ export async function offerHandPost(
   }
   return {
     ok: true,
-    cid: answer.cid,
+    id: answer.cid,
     author: bitsocialAuthorOf(secret).address,
   };
 }

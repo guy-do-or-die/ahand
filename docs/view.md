@@ -54,6 +54,7 @@ Every setting is public; nothing here is a secret.
 | `VIEW_KEEP` | optional: `1` when the site keeps itself in the browser (the app configuration's `keep`); the CSP then lets the app's pages register the site's own worker, `/sw.js` |
 | `VIEW_BUNDLER` | optional: the bundler the app sends user operations to when it pays gas in USDC (the configuration's `gas.bundler`, an https address); the CSP then names its origin |
 | `VIEW_NAMES` | optional: the index the app asks for the names of accounts on a route (the configuration's `names.resolver`); the CSP then names its origin |
+| `VIEW_LISTS` | optional: the nodes of the open lists the app offers a public Hand to (the configuration's `lists`), comma-separated; the CSP then names their origins |
 | `VIEW_NOT_SHOWN` | optional: the Hands the site does not show (the app configuration's `notShown`), comma-separated, each by its path as its address writes it (`/12`, `/84532/12`, `/0x…/12`); `viewEnvOf` writes it only when the list names one. Such a Hand gets the generic card by its number, with `d` and by its short link, and its chain is not read ([app](app.md#a-hand-the-site-does-not-show)) |
 | `VIEW_TOKENS` | optional: the tokens the app lists, comma-separated, each `<address>:<decimals>:<symbol>`, with `:$` after a dollar token; `viewTokensOf` writes it from the app's token list. Left out, no token is listed and every reward reads "A reward in a token aHand does not list" |
 

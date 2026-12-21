@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { erc20Abi, keccak256, stringToBytes, type Address } from "viem";
 
 import { config, PREVIEWS, TESTNET } from "../../config";
+import { kindsOf } from "../../lists";
 import { tally } from "../../count";
 import { navigate, placeNow, usePlace } from "../../router";
 import { cameBack, keepInTab, keptInTab } from "../../tab-kept";
@@ -214,7 +215,7 @@ export default function RaiseScreen() {
       maxExpiryPeriod: facts?.cap ?? 0,
       site: config.site,
       options: LINK_OPTIONS,
-      ...(config.bitsocial ? { posts: true } : {}),
+      lists: kindsOf(config.lists),
     }),
     [facts?.cap],
   );

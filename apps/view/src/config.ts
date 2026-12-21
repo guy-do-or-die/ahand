@@ -30,7 +30,8 @@ export { DOLLAR_KINDS } from "@ahand/card";
  * And VIEW_BUNDLER, the bundler the app sends user operations to when it pays gas in USDC (the
  * configuration's `gas.bundler`): the CSP then names it beside VIEW_RPC. VIEW_NAMES, the index the
  * app asks for names (the configuration's `names.resolver`), stands in the CSP the same way, and so
- * does VIEW_BITSOCIAL, the node a public Hand's post is offered to (the configuration's `bitsocial.node`).
+ * do VIEW_LISTS, the nodes of the open lists a public Hand is offered to, comma-separated (the
+ * configuration's `lists`).
  *
  * And VIEW_TOKENS, the tokens the app's configuration lists, comma-separated, each
  * `<address>:<decimals>:<symbol>`, with `:$` after a dollar token (`viewTokensOf` writes it from the
@@ -94,8 +95,8 @@ export interface ViewConfig {
   bundler?: string;
   /** The index the app asks for the names of accounts on a route (VIEW_NAMES): the CSP names it. */
   names?: string;
-  /** The node a public Hand's post is offered to (VIEW_BITSOCIAL): the CSP names it. */
-  bitsocial?: string;
+  /** The nodes of the open lists a public Hand is offered to (VIEW_LISTS): the CSP names them. */
+  lists?: string[];
   /** The tokens the app lists (VIEW_TOKENS); an amount in any other token is not written. */
   tokens: ListedToken[];
   /** The Hands the site does not show (VIEW_NOT_SHOWN), each as `notShownKey` writes it: the generic card, and no read of the chain. */
@@ -187,8 +188,7 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
   }
   const namesText = env.VIEW_NAMES?.trim();
   const names = namesText ? origin(namesText, "VIEW_NAMES") : undefined;
-  const bitsocialText = env.VIEW_BITSOCIAL?.trim();
-  const bitsocial = bitsocialText ? origin(bitsocialText, "VIEW_BITSOCIAL") : undefined;
+  const lists = list(env.VIEW_LISTS).map((node) => origin(node, "VIEW_LISTS"));
   const relays = list(env.VIEW_RELAYS);
   for (const relay of relays) {
     let url: URL;
@@ -216,7 +216,7 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     ...(keep === "1" ? { keep: true } : {}),
     ...(bundler ? { bundler } : {}),
     ...(names ? { names } : {}),
-    ...(bitsocial ? { bitsocial } : {}),
+    ...(lists.length > 0 ? { lists } : {}),
     ...(notShown.length > 0 ? { notShown } : {}),
   };
 }

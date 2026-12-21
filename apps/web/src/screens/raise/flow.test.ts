@@ -298,9 +298,9 @@ describe("a batch that never reached the wallet's hands", () => {
   });
 });
 
-describe("the post key of a public Hand, for a Bitsocial community", () => {
-  test("a build with a community gets it for a public Hand, in memory only; never for an unlisted Hand, never without a community", async () => {
-    const posting = { ...ctx, posts: true };
+describe("a public Hand's keys for the open lists", () => {
+  test("a build with a list gets one per kind for a public Hand, in memory only; never for an unlisted Hand, never without a list", async () => {
+    const posting: RaiseContext = { ...ctx, lists: ["bitsocial"] };
     const raiseAs = async (key: Hex, mode: Draft["mode"], context: RaiseContext, repeats: boolean) => {
       const double = batchingWallet(key);
       double.report("landed");
@@ -309,17 +309,17 @@ describe("the post key of a public Hand, for a Bitsocial community", () => {
       return outcome.up;
     };
     const up = await raiseAs(ANVIL_KEYS[4]!, "public", posting, true);
-    expect(up.postSecret).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(up.listSecrets?.bitsocial).toMatch(/^0x[0-9a-f]{64}$/);
     // Fresh for an account whose confirmations differ, and still one per Hand.
     const locked = await raiseAs(ANVIL_KEYS[5]!, "public", posting, false);
-    expect(locked.postSecret).toMatch(/^0x[0-9a-f]{64}$/);
-    expect(locked.postSecret).not.toBe(up.postSecret);
+    expect(locked.listSecrets?.bitsocial).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(locked.listSecrets?.bitsocial).not.toBe(up.listSecrets?.bitsocial);
     // Nothing the device keeps holds it.
     const kept = JSON.stringify(await all("hands"));
-    expect(kept).not.toContain(up.postSecret!.slice(2));
-    expect(kept).not.toContain(locked.postSecret!.slice(2));
-    expect((await raiseAs(ANVIL_KEYS[4]!, "unlisted", posting, true)).postSecret).toBeUndefined();
-    expect((await raiseAs(ANVIL_KEYS[4]!, "public", ctx, true)).postSecret).toBeUndefined();
+    expect(kept).not.toContain(up.listSecrets!.bitsocial!.slice(2));
+    expect(kept).not.toContain(locked.listSecrets!.bitsocial!.slice(2));
+    expect((await raiseAs(ANVIL_KEYS[4]!, "unlisted", posting, true)).listSecrets).toBeUndefined();
+    expect((await raiseAs(ANVIL_KEYS[4]!, "public", ctx, true)).listSecrets).toBeUndefined();
   });
 });
 

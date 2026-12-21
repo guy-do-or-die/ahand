@@ -39,7 +39,7 @@ test("the node gets the Hand's own words and link, signed by the Hand's post key
   });
   expect(posted).toEqual({
     ok: true,
-    cid: "QmPost",
+    id: "QmPost",
     author: "12D3KooWJ1TsijH7H5F74hfAD5XishQz3sxrmAtVY37GtNd9CqYf",
   });
   expect(seen.url).toBe("https://node.example/relay");

@@ -3,7 +3,7 @@ import { seenIn } from "@ahand/sdk";
 
 import { chainConfigOf, chainFacts, knownChain, KNOWN_CHAIN_IDS } from "./chains";
 import { localChainProblem } from "./local";
-import { isTestnet, type Address, type AppConfig, type ElsewhereConfig, type Hex } from "./schema";
+import { isTestnet, type Address, type AppConfig, type ElsewhereConfig, type Hex, type ListConfig } from "./schema";
 
 /** A configuration that does not match the schema. The message names the first wrong field. */
 export class ConfigError extends Error {
@@ -106,6 +106,15 @@ function elsewhereIn(value: unknown, config: AppConfig): ElsewhereConfig {
 }
 
 /** Checks a parsed configuration field by field and returns it typed, with the other site and the Hands the site does not show. Throws `ConfigError`. */
+/** One open list a public Hand is offered to; a kind the app has no adapter for stops the build. */
+function listOf(entry: unknown, at: string, local: boolean): ListConfig {
+  const list = object(entry, at);
+  if (list.kind !== "bitsocial") throw new ConfigError(`${at}.kind must be "bitsocial"`);
+  const node = new URL(url(list.node, `${at}.node`, ["https:", ...(local ? ["http:"] : [])])).origin;
+  if (typeof list.community !== "string" || !/^12D3KooW[1-9A-HJ-NP-Za-km-z]{44}$/.test(list.community)) throw new ConfigError(`${at}.community must be a community's public key (12D3KooW…)`);
+  return { kind: "bitsocial", node, community: list.community };
+}
+
 export function parseConfig(input: unknown): AppConfig {
   const read = parseExitConfig(input);
   const { elsewhere, notShown: listed } = object(input, "config");
@@ -224,14 +233,12 @@ export function parseExitConfig(input: unknown): AppConfig {
           if (origin.startsWith("http:") && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new ConfigError("handy.origin must be https, or http on this machine");
           return { handy: { origin } };
         })()),
-    ...(root.bitsocial === undefined || root.bitsocial === null
-      ? {}
-      : (() => {
-          const b = object(root.bitsocial, "bitsocial");
-          const node = new URL(url(b.node, "bitsocial.node", ["https:", ...(chain.local === true ? ["http:"] : [])])).origin;
-          if (typeof b.community !== "string" || !/^12D3KooW[1-9A-HJ-NP-Za-km-z]{44}$/.test(b.community)) throw new ConfigError("bitsocial.community must be a community's public key (12D3KooW…)");
-          return { bitsocial: { node, community: b.community } };
-        })()),
+    ...(() => {
+      if (root.lists === undefined || root.lists === null) return {};
+      if (!Array.isArray(root.lists)) throw new ConfigError("lists must be a list");
+      const lists = root.lists.map((entry, i) => listOf(entry, `lists[${i}]`, chain.local === true));
+      return lists.length > 0 ? { lists } : {};
+    })(),
     ...(root.names === undefined || root.names === null ? {} : { names: { resolver: new URL(url(object(root.names, "names").resolver, "names.resolver", ["https:", ...(chain.local === true ? ["http:"] : [])])).origin } }),
     ...(root.gas === undefined || root.gas === null ? {} : { gas: { bundler: url(object(root.gas, "gas").bundler, "gas.bundler", ["https:"]) } }),
     ...(root.signals === undefined || root.signals === null

@@ -184,8 +184,8 @@ interface PublicConfig {
   gas?: { bundler: string } | null;
   /** The index asked for names: the app's pages name it in their CSP. */
   names?: { resolver: string } | null;
-  /** A Bitsocial community for public Hands: the app's pages name its node in their CSP. */
-  bitsocial?: { node: string } | null;
+  /** The open lists for public Hands: the app's pages name their nodes in their CSP. */
+  lists?: { node: string }[] | null;
   /** The notify server as a Vercel Function: a person in a Farcaster client is told of an answer, a reply or a thanks. */
   notify?: boolean;
   /** Numbers leave the app's pages for the count server, a Vercel Function of this site. */
@@ -225,7 +225,7 @@ export function allRelaysOf(config: Pick<PublicConfig, "relays" | "firstRelays">
 }
 
 function sourcesOf(config: PublicConfig): CspSources {
-  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}), ...(config.bitsocial?.node ? { bitsocial: config.bitsocial.node } : {}) };
+  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}), ...(config.lists?.length ? { lists: config.lists.map((list) => list.node) } : {}) };
 }
 
 type Header = { key: string; value: string };
@@ -448,7 +448,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     ...(keepOn(config) ? { VIEW_KEEP: "1" } : {}),
     ...(config.gas?.bundler ? { VIEW_BUNDLER: config.gas.bundler } : {}),
     ...(config.names?.resolver ? { VIEW_NAMES: config.names.resolver } : {}),
-    ...(config.bitsocial?.node ? { VIEW_BITSOCIAL: config.bitsocial.node } : {}),
+    ...(config.lists?.length ? { VIEW_LISTS: config.lists.map((list) => list.node).join(",") } : {}),
     ...(config.notShown?.length ? { VIEW_NOT_SHOWN: config.notShown.join(",") } : {}),
   };
 }

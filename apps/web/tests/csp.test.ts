@@ -69,11 +69,11 @@ describe("the app's CSP", () => {
     expect(cspMetaTag(sources)).toStartWith('<meta http-equiv="Content-Security-Policy" content="default-src');
   });
 
-  test("a Bitsocial node is one more address to connect to, the same in the app and the view server", () => {
-    const bitsocial = "https://node.example";
-    expect(appCsp({ ...sources, bitsocial })).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${bitsocial};`));
-    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], bitsocial })).toBe(appCsp({ ...sources, bitsocial }, "header"));
-    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, bitsocial: { node: bitsocial, community: "12D3KooW" } })).toEqual({ ...sources, bitsocial });
+  test("the nodes of the open lists are more addresses to connect to, once each, the same in the app and the view server", () => {
+    const lists = ["https://node.example", "https://other.example"];
+    expect(appCsp({ ...sources, lists: [...lists, lists[0]!] })).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${lists.join(" ")};`));
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], lists })).toBe(appCsp({ ...sources, lists }, "header"));
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, lists: lists.map((node) => ({ kind: "bitsocial", node, community: "12D3KooW" })) })).toEqual({ ...sources, lists });
   });
 
   test("connect-src names origins only, once each", () => {
