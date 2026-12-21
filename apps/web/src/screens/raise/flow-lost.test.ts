@@ -186,6 +186,9 @@ describe("too little to pay the cost with", () => {
     expect(await raise(draft(), holding(20_004_000n, 0n), paying())).toMatchObject(short);
     expect(await raise(draft(), holding(19_999_999n, 10n ** 18n), paying())).toMatchObject(short);
     expect(sends).toBe(0);
+    // A Hand with no reward needs the cost alone, and the sentence names nothing else.
+    expect(await raise(draft({ reward: 0n }), holding(0n, 0n), paying())).toEqual({ ok: false, problem: { id: "common.error.shortGas", gas: 5_000n } });
+    expect(sends).toBe(0);
     expect(await raise(draft(), holding(20_004_000n, 10n ** 18n), paying())).toMatchObject({ ok: false, problem: { id: "common.error.refused" } });
     expect(sends).toBe(1);
   });
@@ -216,6 +219,8 @@ describe("a user operation the bundler turned down before taking it", () => {
     const out = await raise(draft(), ctx, ports(afterHandOver({ ok: false, reason: "short-gas", step: 0, sent: [], gas: 59_000n }), { onSent: (record) => void sent.push(record) }));
     expect(sent).toHaveLength(1);
     expect(out).toEqual({ ok: false, problem: { id: "raise.error.shortUsdc", amount: 20_000_000n, gas: 59_000n } });
+    const free = await raise(draft({ reward: 0n }), ctx, ports(afterHandOver({ ok: false, reason: "short-gas", step: 0, sent: [], gas: 59_000n })));
+    expect(free).toEqual({ ok: false, problem: { id: "common.error.shortGas", gas: 59_000n } });
     expect(await all("hands")).toEqual([]);
     expect(await lockedIntents()).toEqual([]);
     expect(await unfinished(ctx)).toBeUndefined();

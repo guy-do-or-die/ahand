@@ -256,6 +256,15 @@ function short(address: Address): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
+/**
+ * Too little USDC, gas paid in it too: a Hand with no reward is short of the cost alone, and a cost
+ * not known (a raise the balance cannot pay for cannot be priced) is "a little more", never "$0".
+ */
+function shortOfUsdc(reward: bigint, gas: bigint): Problem {
+  if (reward === 0n) return { id: "common.error.shortGas", gas };
+  return gas > 0n ? { id: "raise.error.shortUsdc", amount: reward, gas } : { id: "raise.error.shortUsdcSome", amount: reward };
+}
+
 function problemOfRefusal(refusal: CoreRefusal | undefined): Problem {
   if (!refusal) return { id: "common.error.unknown" };
   const id = messageIdOf(refusal);
@@ -287,7 +296,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     // With some ETH the send itself says whether it covers the cost (wallet/send.ts).
     // The cost is named only when it is known: a raise the balance cannot pay for cannot be priced
     // either, and "$0 more for the cost" would say the cost is nothing.
-    if (balance < draft.reward || (balance < draft.reward + gas && eth === 0n)) return { ok: false, problem: gas > 0n ? { id: "raise.error.shortUsdc", amount: draft.reward, gas } : { id: "raise.error.shortUsdcSome", amount: draft.reward } };
+    if (balance < draft.reward || (balance < draft.reward + gas && eth === 0n)) return { ok: false, problem: shortOfUsdc(draft.reward, gas) };
   } else if (balance < draft.reward) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
   // The reward is there, and only the cost has nothing to be paid with: the sentence names that alone.
   else if (eth === 0n) return { ok: false, problem: { id: "raise.error.noEth" } };
@@ -506,7 +515,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       case "rejected":
         return { ok: false, problem: { id: "common.error.refused", ...said } };
       case "short-gas":
-        return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas: result.gas } };
+        return { ok: false, problem: shortOfUsdc(draft.reward, result.gas) };
       case "short-eth":
         return { ok: false, problem: { id: "common.error.shortEth", eth: result.need - result.have } };
       case "cannot-send":
