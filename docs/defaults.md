@@ -31,7 +31,7 @@ The chain's clock is "now": the latest block's timestamp, in the SDK, the app, `
 ## Links and answers
 
 - **A link is read once and taken out of the address bar** (`apps/web/src/link-intake.ts`). A reload forgets it, with one exception: a login with Google, Apple or X leaves the page and comes back, and an opened link, with an answer typed on `/give`, is carried across that one trip in the tab's `sessionStorage` for at most ten minutes (`apps/web/src/link-carry.ts`).
-- **Answers go to the five relays `@ahand/deliver` recommends**, then, when none can be reached, back along the route as a link ([delivery](delivery.md)).
+- **Answers go to the six relays `@ahand/deliver` recommends**, five public ones and aHand's own, then, when none can be reached, back along the route as a link ([delivery](delivery.md)).
 
 ## Logging in and the look
 

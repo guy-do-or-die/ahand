@@ -1,5 +1,5 @@
 /**
- * Which public relays to use, and when a message counts as delivered. The app's configuration names
+ * Which relays to use, and when a message counts as delivered. The app's configuration names
  * the relays it actually uses; this package builds none in. What is here is the measured
  * recommendation that configuration starts from (docs/delivery.md has the same table).
  */
@@ -23,7 +23,7 @@ export function acksNeeded(relays: number, need: number = DELIVERED_ACKS): numbe
   return Math.max(1, Math.min(need, relays));
 }
 
-/** What was measured about one public relay. */
+/** What was measured about one relay. */
 export interface RelayNote {
   url: string;
   /**
@@ -51,14 +51,16 @@ export interface RelayNote {
 }
 
 /**
- * Five public relays of five operators, on three hosting networks, in two relay programs; all keep
- * events on disk, none asks for authentication. Measured from one machine on 2026-11-22 with what
+ * Five public relays of five operators, on three hosting networks, in two relay programs, and last
+ * aHand's own (infra/own-relay), on a fourth network and in a third program; all keep events on
+ * disk, none asks for authentication. The public ones were measured from one machine on 2026-11-22 with what
  * delivery sends: one NIP-17 gift wrap (kind 1059, 4 605 bytes, back-dated up to two days as NIP-59
  * does, random payload, to a fresh recipient key) published to each anonymously, then read back on
  * a new connection by `ids` and by `{kinds: [1059], "#p": [recipient]}` (the listener's filter),
  * opened, and its payload compared: intact everywhere, again 5 minutes later, and again 21 days
  * later. With five, losing any two still leaves three operators, and losing a whole hosting network
- * leaves at least three relays.
+ * leaves at least three relays. aHand's own is one more copy, on a machine the project watches, and
+ * no answer depends on it: two of the others are enough without it.
  *
  * How long each keeps gift wraps was measured on 2026-12-13, as a short link's blob is meant to
  * live 180 days (short.ts `BLOB_LIFETIME`): the ids of wraps of one age, taken from two relays that
@@ -131,6 +133,17 @@ export const RECOMMENDED_RELAYS: readonly RelayNote[] = [
     publishMs: 285,
     readMs: 292,
     notes: "still serves wraps 300 days old; took the largest blob a short link can have (22 381 bytes) and 30 wraps in a row, and served them all back (2026-12-13)",
+  },
+  {
+    url: "wss://relay.ahand.in",
+    operator: "aHand",
+    hosting: "AWS",
+    software: "nostr-rs-relay 0.10.0",
+    storage: "disk",
+    maxMessageBytes: 131_072,
+    publishMs: 483,
+    readMs: 384,
+    notes: "aHand's own (infra/own-relay), running since 2026-12-21, so how long it keeps is not measured yet; from the same machine that day nos.lol took 582 / 427 ms and relay.ditto.pub 1091 / 974; kinds 1059, 30078 and 5 alone, and a filter that names nobody brings nothing; took a blob of 22 000 characters and 120 wraps in a row and served them back, kept the newest watch alone and dropped it when asked, and drops an event once it expires; its log names no addresses",
   },
 ];
 

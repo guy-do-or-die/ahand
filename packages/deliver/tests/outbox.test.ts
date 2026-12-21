@@ -51,11 +51,11 @@ describe("the delivered rule", () => {
     expect(() => openOutbox(nostrTransport([]), new Map(), { need: 0 })).toThrow(/need/);
   });
 
-  test("the recommended relays: five operators, all on disk, more than one hosting network and relay program, each a valid relay address, none of the unsuitable ones", () => {
+  test("the recommended relays: five public operators and aHand, all on disk, more than one hosting network and relay program, each a valid relay address, none of the unsuitable ones", () => {
     const urls = RECOMMENDED_RELAYS.map((r) => r.url);
     expect(nostrTransport(urls).relays).toEqual(urls);
     expect(new Set(urls.map((u) => new URL(u).hostname.split(".").slice(-2).join("."))).size).toBe(urls.length);
-    expect(new Set(RECOMMENDED_RELAYS.map((r) => r.operator)).size).toBe(5);
+    expect(new Set(RECOMMENDED_RELAYS.map((r) => r.operator)).size).toBe(6);
     expect(RECOMMENDED_RELAYS.every((r) => r.storage === "disk")).toBe(true);
     expect(new Set(RECOMMENDED_RELAYS.map((r) => r.hosting)).size).toBeGreaterThanOrEqual(3);
     expect(new Set(RECOMMENDED_RELAYS.map((r) => r.software.split(" ")[0])).size).toBeGreaterThanOrEqual(2);

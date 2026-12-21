@@ -73,7 +73,7 @@ export const LOGS_FOR = 240;
 /**
  * How many looks in a row a check must fail before it rings, by its name before the colon. Not
  * named here: 2, so a service that stumbles once is not an alarm. Money rings at the first look:
- * two nodes agreed on it. One relay of five may be away for two hours before anyone need know, and
+ * two nodes agreed on it. One relay of several may be away for two hours before anyone need know, and
  * reading old thanks again may take as long.
  */
 export const LOOKS: Readonly<Record<string, number>> = {

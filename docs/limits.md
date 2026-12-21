@@ -83,7 +83,7 @@ Someone who logs in with email, a social account or a passkey gets a wallet that
 
 ### 18. Answers travel through public relays
 
-An answer goes sealed to five public Nostr relays of different operators. They can't read it, but they see which inbox it is for, when it was sent and fetched, and the IP addresses of the devices that send and fetch it ([delivery](delivery.md#what-a-relay-sees)). When none of them can be reached, the answer travels as a link instead.
+An answer goes sealed to six Nostr relays: five public ones of different operators and aHand's own. They can't read it, but they see which inbox it is for, when it was sent and fetched, and the IP addresses of the devices that send and fetch it ([delivery](delivery.md#what-a-relay-sees)). When none of them can be reached, the answer travels as a link instead.
 
 ### 19. The preview server sees what stands before `#`
 

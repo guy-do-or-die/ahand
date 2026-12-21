@@ -1,6 +1,6 @@
 # aHand's own relay
 
-**It runs at `wss://relay.ahand.in` since 2026-12-21, and the app does not use it yet**: it is not in the list of relays ("Putting it in the list" below).
+**It runs at `wss://relay.ahand.in` since 2026-12-21** and is the sixth of the relays the app uses.
 
 One more relay beside the five public ones delivery uses ([docs/delivery.md](../../docs/delivery.md#recommended-relays)): a copy of every gift wrap, short-link blob and watch on a machine the project pays for and watches. The public relays keep what they like for as long as they like; this one keeps what aHand writes, and nothing else.
 
@@ -41,32 +41,11 @@ What needs the project owner's own account or domain is marked **owner**.
    bun packages/deliver/scripts/probe.ts wss://relay.ahand.in --own
    ```
 
-5. Measure it as the others were: the probe's publish and read times go into its entry in `RECOMMENDED_RELAYS`, and its retention is read again after a day and after a week (`DELIVER_LIVE_PUBLISH=1` and `DELIVER_LIVE_RELAYS=1`, `packages/deliver/tests/live.test.ts`, once it is in the list).
+5. How long it keeps is read after a day and after a week, as the others' was (`docs/delivery.md`, "How long they keep").
 
-## Putting it in the list
+## Its place in the list
 
-Only once the probe passes on `wss://relay.ahand.in`. Four files change together, as for any relay (`docs/delivery.md`: the relay list and the CSP change together):
-
-1. `packages/deliver/src/relays.ts`: append to `RECOMMENDED_RELAYS`
-
-   ```ts
-   {
-     url: "wss://relay.ahand.in",
-     operator: "aHand",
-     hosting: "AWS",
-     software: "nostr-rs-relay 0.10.0",
-     storage: "disk",
-     maxMessageBytes: 131_072,
-     publishMs: /* the probe's publish time */,
-     readMs: /* the probe's read time */,
-     notes: "the project's own relay (infra/own-relay): kinds 1059, 30078 and 5 only, no authentication, a filter must name ids, or two of authors, kinds and tags",
-   },
-   ```
-
-2. `apps/web/src/config/base-sepolia.json` and `apps/web/src/config/base.json`: append `"wss://relay.ahand.in"` to `relays` (a test holds each configuration to the recommended list, in order).
-3. `bun apps/web/deploy.ts write`: the CSP's `connect-src` in `apps/web/vercel.json` gains the relay.
-
-Then `bun run test:deliver`, `bun run --cwd apps/web test`, and the docs' table of recommended relays in `docs/delivery.md` gets its row.
+It is the last in `RECOMMENDED_RELAYS` (`packages/deliver/src/relays.ts`), in both of the site's configurations (`apps/web/src/config/base.json`, `base-sepolia.json`) and in the table of `docs/delivery.md`. To take it out, take it out of all four and run `bun apps/web/deploy.ts write`: the CSP's `connect-src` names every relay. Copies on the other relays stay readable.
 
 ## Watching it
 
