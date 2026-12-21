@@ -16,22 +16,22 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:app-shaker Apps as shakers with a disclosed margin | ✅ | [app-shake-margin](#app-shake-margin) |  |
 | uc:contract-raisers Contract raisers, pools, DAOs | ⚙️ Core/SDK |  |  |
 | uc:zero-reward Zero-reward asks | ✅ | [life](#life), [zero-reward](#zero-reward), [lost-and-found-tag](#lost-and-found-tag) |  |
-| uc:any-token Any ERC-20 token | — not built |  |  |
+| uc:any-token Another ERC-20 token: Core and the SDK take it, the app shows it in units; the raise screen offers one token | ⚙️ Core/SDK |  |  |
 | uc:long-route Long routes | ✅ | [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public), [hiring](#hiring), [route-full](#route-full) |  |
 | uc:one-give Exactly one Give: several winners means several Hands | ✅ | [branching](#branching) |  |
 | uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-refund](#expired-refund) |  |
 | uc:hidden Private / hidden asks, anonymous shakers | ✅ | [long-chain-3-hidden](#long-chain-3-hidden), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
-| uc:boards Public boards and catalogues | — not built |  |  |
+| uc:boards Public boards and catalogues: no list of public hands | — not built |  |  |
 | uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [first-thanks-email](#first-thanks-email), [not-set-up-giver](#not-set-up-giver), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | uc:permissionless Permissionless finalization: strangers refund and withdraw to the payee | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
-| uc:signals Signals, badges, voting interpreters | — not built |  |  |
-| uc:negative Down / negative statement | — not built |  |  |
+| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ⬜ |  |  |
+| uc:negative A 👎 on the other side of an ended hand, with its price | ⬜ |  |  |
 | uc:eas EAS-timestamped Give | — not built |  |  |
-| uc:relayed-thank Relayed thank / auto-refund | — not built |  |  |
-| uc:paymaster Paymaster / self-paid gas | — not built |  |  |
-| uc:charity Curated charity allowlist | — not built |  |  |
+| uc:relayed-thank Relayed thank / auto-refund: only the raiser thanks, and a refund waits for somebody's press | — not built |  |  |
+| uc:paymaster Gas paid in USDC, for a wallet Privy keeps on a network with a bundler (no stand or fork has one) | ⚙️ Core/SDK |  |  |
+| uc:charity 1 % of the reward to a fund from the list Signals keeps | ⬜ |  |  |
 | uc:replay Chain fork / cross-core replay | ⚙️ Core/SDK |  |  |
 | uc:branching Leaked capability key, truncated route: branching | ✅ | [branching](#branching), [resigned-route](#resigned-route) |  |
 | uc:cross-language Cross-language SDK signing | ⚙️ Core/SDK |  |  |
@@ -41,13 +41,17 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | flow:care Care: add to the reward, extend | ✅ | [care-fund-extend](#care-fund-extend) |  |
 | flow:thank Thank: verdict, re-signed route, predicted receipt | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [zero-reward](#zero-reward), [resigned-route](#resigned-route), [not-set-up-giver](#not-set-up-giver) |  |
 | flow:hand-view Hand view: expired, refund | ✅ | [life](#life), [expired-refund](#expired-refund), [reload-forgets](#reload-forgets), [offline-rpc](#offline-rpc) |  |
-| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [privy-email](#privy-email) | give-words-survive-social-login |
-| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down) |  |
+| flow:shake Shake: margin, payee | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp) |  |
+| flow:give Give: payee choices, delivery, thread | ✅ | [first-loop](#first-loop), [life](#life), [first-thanks](#first-thanks), [first-thanks-injected-giver](#first-thanks-injected-giver), [first-thanks-email](#first-thanks-email), [miniapp](#miniapp), [relay-down](#relay-down), [privy-email](#privy-email) | give-words-survive-social-login |
 | flow:waiting Waiting: withdraw, or withdraw to the payee for someone else | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
-| flow:about-pages Print, defaults, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
+| flow:tip Tip: an answer and its route, the hand open or closed | ⬜ |  |  |
+| flow:fund Send money to a fund: under the receipt, or from one's own answer | ⬜ |  |  |
+| flow:down Put a 👎: the days left, the price, where the money goes | ⬜ |  |  |
+| flow:person A person's sheet: their Signals, and recording a 🤝 | ⬜ |  |  |
+| flow:about-pages Print, the page about the contract, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
 
-✅ a scenario shows it · 📝 planned · ⬜ no scenario yet · ⚙️ tested below the browser only · — no screen for it
+✅ a scenario shows it · 📝 planned · ⬜ no scenario yet · ⚙️ tested below the browser only · — not built
 
 ## The Hand model
 
@@ -408,9 +412,9 @@ Runs on: stand · covers: uc:chain, uc:household, flow:raise, flow:shake, flow:g
 
 | Persona | Role | Wallet |
 |---|---|---|
-| Maya | raiser | none |
-| Alex | shaker | none |
-| Aiko | giver | none |
+| Maya | raiser | a Farcaster client's own account (test account 1) |
+| Alex | shaker | a Farcaster client's own account (test account 2) |
+| Aiko | giver | a Farcaster client's own account (test account 4) |
 
 1. Three people, three phones. In each, a Farcaster client with aHand inside, already in with its own account.
 2. Maya raises a hand: “Who knows an English-speaking dentist who can see me this weekend?”, 20 test dollars, unlisted
@@ -1092,7 +1096,7 @@ Checked on the chain at the end:
 
 **A visitor with no wallet reads the contract page and a Hand's passport**
 
-Sam has no wallet and no link. He opens the page about the contract, which names the Core this site trusts, and the passport of the first Hand on this network, which checks itself against Core. Nothing is sent, so this runs on any target, a branch site included, with no test money.
+Sam has no wallet and no link. He opens the page about the contract, which names the Core this site trusts, and the passport of the first Hand on this network, which checks itself against Core. Then the page about going on without this site, which gives the whole app as one file to keep. Nothing is sent, so this runs on any target, a branch site included, with no test money.
 
 Runs on: stand, fork, site · covers: flow:proof, flow:about-pages · tags: read-only, evidence
 
@@ -1105,6 +1109,8 @@ Runs on: stand, fork, site · covers: flow:proof, flow:about-pages · tags: read
    - screen: 0 × `core.absent`
 2. Sam opens the passport of Hand 1
    - screen: `proof.tally` shows, data-done=true
+3. Sam opens the page about going on without this site
+   - screen: `about.getApp` shows
 
 Checked on the chain at the end:
 
@@ -1115,7 +1121,7 @@ Checked on the chain at the end:
 
 Maya raises 20 test dollars for a lost cat and sends the link to Aiko. Aiko has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Maya thanks it, and the 20 land in Aiko's Privy wallet.
 
-Runs on: fork · covers: uc:smart-wallets, flow:shake · tags: privy, email, walletless-giver
+Runs on: fork · covers: uc:smart-wallets, flow:give · tags: privy, email, walletless-giver
 
 | Persona | Role | Wallet |
 |---|---|---|
@@ -1136,5 +1142,5 @@ Checked on the chain at the end:
 ## Planned
 
 - **answers-on-a-new-device**: On a fresh browser the raiser adds her Hand by number: the page says this device holds no reply key, and the device code brings the answers back (flow:my-hands). Waits for a verb for My hands' add-by-number. The reply key comes from the raiser's master with this device's book (IndexedDB, screens/my/session.ts), so a Hand added by number on a fresh browser cannot read its answers and says so; rebuild-other-device shows the way back through the device code.
-- **give-words-survive-social-login**: A giver types the answer, then logs in with a social account from Give; back on Give, the words are still there (uc:smart-wallets, flow:shake). Waits for a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one).
+- **give-words-survive-social-login**: A giver types the answer, then logs in with a social account from Give; back on Give, the words are still there (uc:smart-wallets, flow:give). Waits for a social login the engine can drive (Privy's test accounts sign in by email only; a social account needs a real one).
 - **privy-passkey**: A giver signs in to Privy with a passkey from a virtual authenticator (CDP WebAuthn) on Base Sepolia (uc:smart-wallets). Waits for privy-email's wallet kind (privy-test) with a passkey instead of the email, and whether Privy's window accepts a CDP virtual authenticator.
