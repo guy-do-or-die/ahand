@@ -8,18 +8,35 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
 ## `84532.json`: Base Sepolia
 
-Base Sepolia records the Core this tree builds, after the audit's fixes: `initcodeHash` `0xd852…cbf4`,
-so `core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`, `script/check-deployment.sh` and
-`packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it, deployed with it
-(`DEPLOY_TIP=true`). `84532-signals.json` is AHandSignals over this Core, `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A`, built from the `commit` it records and not from this tree's source: its `donate`, `donateV3` and `donateV4` take an amount, so this tree's donation calls do not reach it, it has no `mintRaise` and no `mintShake`, so no ✋ and no 🤝, and `script/check-signals-deployment.sh` fails on it here. It lists no donee, and the app's configuration does not name it. The earlier Core it replaced,
-built before the audit's fixes, is the last entry of `84532-history.json` (`history.md`), with its
-record, and its Tip in that record.
+The Core this tree builds: `initcodeHash` `0xd852…cbf4`, so `core`
+`0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`,
+`script/check-deployment.sh` and `packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it,
+deployed with it (`DEPLOY_TIP=true`).
 
-## `11155111.json`: Ethereum Sepolia
+`84532-signals.json` is AHandSignals over this Core, `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A`. It
+was built from the `commit` it records, not from this tree's source:
 
-The Core this tree builds is pinned there too: `initcodeHash` `0xd852…cbf4`, so
-`core` `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`. `DeploymentRecordTest` fails when Core's source
-or build settings move away from that pin; `11155111.json`, once committed, must name it.
+- its `donate`, `donateV3` and `donateV4` take an amount, so this tree's donation calls do not reach it;
+- it has no `mintRaise` and no `mintShake`, so no ✋ and no 🤝;
+- `script/check-signals-deployment.sh` fails on it here;
+- it lists no donee, and the app's configuration does not name it.
+
+The earlier Core it replaced, built before the fixes that followed the AI reviews
+([reviews](../../docs/reviews.md)), is the last entry of `84532-history.json` ([history](history.md)),
+with its record and its Tip in that record.
+
+## `8453.json`: Base
+
+A file whose `core` is the zero address is a placeholder: Core is not on that chain yet
+([deploy](../../docs/deploy.md#the-deployment-file)). The deploy to Base writes the real record over it,
+with the same `core` and `tip` as on Base Sepolia.
+
+## Ethereum Sepolia: no file
+
+Core is not there. `DeploymentRecordTest` holds the Core this tree builds to the same pin for that
+chain (11155111), so a file for it, once there is one, must name the same `core`.
+
+## The fields
 
 | Field | Meaning |
 |---|---|
