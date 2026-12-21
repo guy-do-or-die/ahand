@@ -97,6 +97,7 @@ The tests that start their own chains, relays or servers read these variables fo
 | Variable | Tests | Default |
 |---|---|---|
 | `SDK_TEST_PORT_BASE` | `packages/sdk` (B to B + 3) | 15051, 15052, 16201, 16202 |
+| `SDK_CAMPAIGN_PORT` | `packages/sdk/tests/campaign.test.ts` | a free port |
 | `DELIVER_TEST_PORTS` | `packages/deliver` | 15120-15149 |
 | `RELAY_TEST_PORTS` | `infra/relay` | 15100-15119 |
 | `NOTIFY_TEST_PORTS` | `apps/notify` (a relay and a stand-in for a Farcaster client) | 15150-15159 |
