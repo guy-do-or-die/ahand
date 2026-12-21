@@ -14,13 +14,13 @@ import { Stage } from "./campaign/stage.js";
  * contracts then say the same or the test fails, naming the seed, the life and the shortest list of
  * steps that shows it.
  *
- *   SDK_CAMPAIGN_LIVES=2000   how many lives (three when left out)
+ *   SDK_CAMPAIGN_LIVES=2000   how many lives (four when left out)
  *   SDK_CAMPAIGN_SEED=night   another seed, other lives
  *   SDK_CAMPAIGN_FROM=57      the first life: with SDK_CAMPAIGN_LIVES=1, one life alone
  *   SDK_CAMPAIGN_PORT=33001   anvil's port (a free one when left out)
  */
 
-const LIVES = Number(process.env.SDK_CAMPAIGN_LIVES ?? 3);
+const LIVES = Number(process.env.SDK_CAMPAIGN_LIVES ?? 4);
 const FROM = Number(process.env.SDK_CAMPAIGN_FROM ?? 0);
 const SEED = process.env.SDK_CAMPAIGN_SEED ?? "tip";
 const PORT = process.env.SDK_CAMPAIGN_PORT ? Number(process.env.SDK_CAMPAIGN_PORT) : undefined;
@@ -57,7 +57,7 @@ describe.skipIf(!ready)("the SDK's word against the contracts", () => {
 
     // Both answers came up: a run in which everything is refused, or nothing is, would show little.
     const both = ["raise", "a broken route or Give", "thank", ...(LONG && LIVES >= 50 ? ["tip", "withdraw", "donate", "a signed reply", "a Down on a raiser", "a Down on a giver"] : [])];
-    if (LIVES >= 3) {
+    if (LIVES >= 4) {
       for (const kind of both) {
         expect(tally.count(kind, "ok"), `${kind}, taken`).toBeGreaterThan(0);
         expect(tally.count(kind) - tally.count(kind, "ok"), `${kind}, refused`).toBeGreaterThan(0);
