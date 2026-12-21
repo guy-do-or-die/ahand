@@ -19,14 +19,14 @@ const ETH_FLOOR = parseEther("0.0005");
 const FAUCETS = "test USDC: https://faucet.circle.com (Base Sepolia); ETH: https://docs.base.org/base-chain/tools/network-faucets";
 
 /** Verbs whose persona sends a transaction and so pays gas; the rest only read or sign. */
-const SENDS = new Set(["raise", "thank", "refund", "withdraw-to-payee", "withdraw", "fund", "extend", "exit-thank"]);
+const SENDS = new Set(["raise", "thank", "refund", "withdraw-to-payee", "withdraw", "fund", "extend", "exit-thank", "donate", "down", "record", "tip"]);
 
-/** Per persona: the test dollars its steps put in (rewards raised, amounts added on Care) and whether it pays gas. */
+/** Per persona: the test dollars its steps put in (rewards raised, amounts added on Care, tips) and whether it pays gas. */
 export function spendOf(scenario: Scenario): Map<string, { usd: bigint; gas: boolean }> {
   const spend = new Map<string, { usd: bigint; gas: boolean }>();
   for (const step of scenario.steps) {
     if (!step.who) continue;
-    const add = step.do === "raise" ? dollars(typeof step.reward === "string" ? step.reward : step.reward.custom) : step.do === "fund" ? dollars(step.amount) : 0n;
+    const add = step.do === "raise" ? dollars(typeof step.reward === "string" ? step.reward : step.reward.custom) : step.do === "fund" || step.do === "tip" ? dollars(step.amount) : 0n;
     const now = spend.get(step.who) ?? { usd: 0n, gas: false };
     spend.set(step.who, { usd: now.usd + add, gas: now.gas || SENDS.has(step.do) });
   }

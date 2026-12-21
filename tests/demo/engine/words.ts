@@ -10,6 +10,8 @@ import care from "../../../apps/web/src/screens/care/en";
 import careRu from "../../../apps/web/src/screens/care/ru";
 import check from "../../../apps/web/src/screens/check/en";
 import checkRu from "../../../apps/web/src/screens/check/ru";
+import down from "../../../apps/web/src/screens/down/en";
+import downRu from "../../../apps/web/src/screens/down/ru";
 import give from "../../../apps/web/src/screens/give/en";
 import giveRu from "../../../apps/web/src/screens/give/ru";
 import hand from "../../../apps/web/src/screens/hand/en";
@@ -31,9 +33,9 @@ import waitingRu from "../../../apps/web/src/screens/waiting/ru";
 import { WORDS } from "../../../apps/web/src/ui/words.data";
 import { LANG } from "./lang";
 
-const SCREENS = { ...common, ...care, ...check, ...give, ...hand, ...my, ...shake, ...print, ...proof, ...raise, ...thank, ...waiting };
+const SCREENS = { ...common, ...care, ...check, ...down, ...give, ...hand, ...my, ...shake, ...print, ...proof, ...raise, ...thank, ...waiting };
 /** The same keys in Russian, for a show with DEMO_LANG=ru (the app opens in Russian then). */
-const SCREENS_RU = { ...commonRu, ...careRu, ...checkRu, ...giveRu, ...handRu, ...myRu, ...shakeRu, ...printRu, ...proofRu, ...raiseRu, ...thankRu, ...waitingRu } as Record<string, unknown>;
+const SCREENS_RU = { ...commonRu, ...careRu, ...checkRu, ...downRu, ...giveRu, ...handRu, ...myRu, ...shakeRu, ...printRu, ...proofRu, ...raiseRu, ...thankRu, ...waitingRu } as Record<string, unknown>;
 const screen = (key: string): unknown => (LANG === "ru" ? SCREENS_RU[key] : (SCREENS as Record<string, unknown>)[key]);
 
 type KitWords = typeof WORDS.en;
@@ -70,6 +72,7 @@ export function sentence(key: WordKey, values: Record<string, string>): string {
   const template = screen(key) as string;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => {
     if (!(name in values)) throw new Error(`${key} needs a value for {${name}}`);
-    return values[name]!;
+    // An amount is written "$0.2" in a scenario; the app in Russian says "$0,2".
+    return LANG === "ru" ? values[name]!.replace(/^(\$\d+)\.(\d+)$/, "$1,$2") : values[name]!;
   });
 }

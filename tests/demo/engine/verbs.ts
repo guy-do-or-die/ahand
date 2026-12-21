@@ -206,6 +206,17 @@ async function payeeAt(ctx: Ctx, actor: Actor, address: Address): Promise<void> 
   await expect(page.locator('[data-reading="ok"], [data-reading="flagged"]')).toBeVisible();
 }
 
+/** Opens the page of the answer this device sent (the newest), from the list of Given, with the persona's account in. */
+async function openGiven(ctx: Ctx, actor: Actor): Promise<void> {
+  const { page } = actor;
+  await page.goto("/my/given");
+  const item = page.getByTestId(TID.my.givenItem).first();
+  await expect(item).toBeVisible({ timeout: 30_000 });
+  await connected(actor);
+  await press(ctx, item.locator("a").first());
+  await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/my\/given\/[0-9a-f-]+$/);
+}
+
 /** Records every value the raise's tx rail takes, in order (window.__demoRail). */
 async function recordRail(page: Page): Promise<void> {
   await page.evaluate((testId) => {
@@ -411,6 +422,11 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await press(ctx, page.getByTestId(TID.hand.give));
       await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/give$/);
       await type(ctx, page.getByTestId(TID.give.words), words);
+      if (action.details) {
+        const details = LANG === "ru" ? (action.detailsRu ?? action.details) : action.details;
+        ctx.notes.said[action.details] = details;
+        await type(ctx, page.getByTestId(TID.give.gist), details);
+      }
       const choice = action.payee ?? "wallet";
       const payee = payeeAddress(ctx, actor, choice);
       if (choice === "wallet") {
@@ -546,6 +562,112 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await press(ctx, page.getByTestId(TID.hand.refund), true);
       await expect(page.getByTestId(TID.hand.closed)).toHaveAttribute("data-value", "refunded", { timeout: 30_000 });
       return ctx.director.beat(1_200);
+    }
+
+    case "donate": {
+      const actor = who!;
+      const { page } = actor;
+      if (actor.persona.role === "giver") {
+        await openGiven(ctx, actor);
+        await expect(page.getByTestId(TID.my.givenThanked)).toBeVisible({ timeout: 30_000 });
+      } else if (action.hand) {
+        await page.goto(`/my/raised/${world.handId(action.hand)}`);
+        await connected(actor);
+      }
+      // The row names the fund and is shut: nothing is asked of anyone who does not open it.
+      const row = page.getByTestId(TID.thank.fundRow);
+      await expect(row).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
+      await press(ctx, row);
+      await expect(page.getByTestId(TID.thank.fundCost)).toBeVisible({ timeout: 30_000 });
+      await ctx.form();
+      const send = page.getByTestId(TID.thank.fundSend);
+      await expect(send).toBeEnabled({ timeout: 20_000 });
+      await press(ctx, send, true);
+      await expect(page.getByTestId(TID.thank.fundDone)).toBeVisible({ timeout: 60_000 });
+      return ctx.director.beat(1_500);
+    }
+
+    case "down": {
+      const actor = who!;
+      const { page } = actor;
+      const words = LANG === "ru" ? (action.wordsRu ?? action.words) : action.words;
+      if (actor.persona.role === "giver") {
+        await openGiven(ctx, actor);
+        await expect(page.getByTestId(TID.down.line)).toBeVisible({ timeout: 30_000 });
+        await press(ctx, page.getByTestId(TID.down.go));
+      } else {
+        if (!action.hand) throw new Error("down: name the hand whose helper the raiser thanked");
+        await page.goto(`/my/raised/${world.handId(action.hand)}`);
+        await connected(actor);
+        const row = page.getByTestId(TID.down.askerRow);
+        await expect(row).toBeVisible({ timeout: 30_000 });
+        await press(ctx, row);
+      }
+      await expect.poll(() => page.url(), { timeout: 15_000 }).toContain("/down/");
+      await type(ctx, page.getByTestId(TID.down.text), words);
+      await expect(page.getByTestId(TID.down.cost)).toBeVisible({ timeout: 30_000 });
+      await ctx.director.point(page.getByTestId(TID.down.price));
+      await ctx.form();
+      const swipe = page.getByTestId(TID.down.swipe);
+      await expect(swipe).toBeEnabled({ timeout: 20_000 });
+      await press(ctx, swipe, true);
+      await expect(page.getByTestId(TID.down.done)).toBeVisible({ timeout: 60_000 });
+      return ctx.director.beat(1_500);
+    }
+
+    case "record": {
+      const actor = who!;
+      const { page } = actor;
+      const account = walletOf(actor.persona.wallet).address(actor.persona.wallet as never)!;
+      const ids = action.signal === "✋" ? { waiting: TID.shell.personRaiseWaiting, take: TID.shell.personRaiseTake, taken: TID.shell.personRaiseTaken } : { waiting: TID.shell.personShakeWaiting, take: TID.shell.personShakeTake, taken: TID.shell.personShakeTaken };
+      await connected(actor);
+      const before = (await world.held(account))[action.signal];
+      await press(ctx, page.getByTestId(TID.shell.personOpen).first());
+      const disc = page.getByTestId(TID.shell.personSignals).locator(`button[data-signal="${action.signal}"]`);
+      // The figure on the disc's edge says something waits; the disc opens the line that records it.
+      await expect(disc.locator(".ah-signal__more")).toBeVisible({ timeout: 30_000 });
+      await press(ctx, disc);
+      await expect(page.getByTestId(ids.waiting)).toBeVisible();
+      await ctx.form();
+      await expect(page.getByTestId(ids.take)).toBeEnabled({ timeout: 20_000 });
+      await press(ctx, page.getByTestId(ids.take));
+      const taken = page.getByTestId(ids.taken);
+      await expect(taken).toBeVisible({ timeout: 60_000 });
+      const said = BigInt((await taken.innerText()).match(/\d+/)?.[0] ?? "0");
+      expect((await world.held(account))[action.signal] - before, `the ${action.signal} the sheet says it recorded are on the chain`).toBe(said);
+      await ctx.director.beat(1_500);
+      await page.locator("dialog[open] .ah-sheet__close").click();
+      await expect(page.getByTestId(TID.shell.person)).toBeHidden();
+      return ctx.director.beat(800);
+    }
+
+    case "tip": {
+      const actor = who!;
+      const { page } = actor;
+      if (action.link) {
+        await page.goto("/tip");
+        await type(ctx, page.getByTestId(TID.thank.input), world.link(action.link));
+        await press(ctx, page.getByTestId(TID.thank.open));
+      } else {
+        const answer = ctx.notes.answer;
+        if (!answer) throw new Error("tip: read the answers first (read-answers), or name the give link");
+        await press(ctx, answer.getByTestId(TID.my.answerTipOpen).or(answer.getByTestId(TID.my.answerTip)));
+        ctx.notes.answer = undefined;
+      }
+      await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/tip$/);
+      const amount = page.getByTestId(TID.thank.tipAmount).locator("input");
+      await expect(amount).toBeVisible({ timeout: 30_000 });
+      await connected(actor);
+      await type(ctx, amount, action.amount);
+      await expect(page.getByTestId(TID.thank.predicted)).toBeVisible({ timeout: 30_000 });
+      ctx.notes.predicted = (await rows(page, TID.thank.predictedRow)).map(({ kind, payee, amount }) => ({ kind, payee, amount }));
+      await expect(page.getByTestId(TID.thank.cost)).toContainText(phrase("kit.cost.line"), { timeout: 30_000 });
+      await ctx.form();
+      const swipe = page.getByTestId(TID.thank.tipSwipe);
+      await expect(swipe).toBeEnabled({ timeout: 20_000 });
+      await press(ctx, swipe, true);
+      await expect(page.getByTestId(TID.thank.tipDone)).toBeVisible({ timeout: 60_000 });
+      return ctx.director.beat(1_500);
     }
 
     case "review-thank": {
@@ -784,6 +906,14 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name}, a stranger, delivers the money waiting for ${action.for.replace(/^@/, "")}`;
     case "look":
       return `${name} looks`;
+    case "donate":
+      return `${name} sends 1 % of the reward to a fund`;
+    case "down":
+      return `${name} puts a 👎: “${action.words}”`;
+    case "record":
+      return `${name} records their ${action.signal}`;
+    case "tip":
+      return `${name} sends a tip of ${action.amount} test dollars`;
     case "review-thank":
       return `${name} pastes an answer on Thank and reads what it would pay`;
     case "shake-sdk":

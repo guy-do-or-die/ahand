@@ -76,6 +76,14 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name}, посторонний человек, доставляет деньги, которые ждут ${action.for.replace(/^@/, "")}`;
     case "look":
       return `${name} смотрит`;
+    case "donate":
+      return `${name} отправляет в фонд 1 % награды`;
+    case "down":
+      return `${name} ставит 👎: «${action.wordsRu ?? action.words}»`;
+    case "record":
+      return `${name} записывает свои ${action.signal}`;
+    case "tip":
+      return `${name} отправляет чаевые: ${ru(action.amount)}`;
     case "review-thank":
       return `${name} вставляет ответ на странице благодарности и смотрит, что он заплатит`;
     case "shake-sdk":
