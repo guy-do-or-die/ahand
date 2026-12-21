@@ -1161,7 +1161,7 @@ Runs on: stand · covers: uc:charity, uc:signals, flow:fund · tags: signals, fu
    - Signals recorded for @gina: nothing
 5. Under the receipt Maya sends 1 % of the reward to the fund
    - before the swipe: screen: `thank.fundMarks` shows, says thank.fund.once, data-value=🙏 | 🙌
-   - before the swipe: screen: `thank.fundSend` shows, says thank.fund.send (amount=$0.2), enabled
+   - before the swipe: screen: `thank.fundSend` shows, says thank.fund.send (amount=$0.20), enabled
    - screen: `thank.fundDone` shows, data-value=200000
    - balance of @nina: changes by -0.2
    - balance of @fund: changes by 0.2

@@ -34,7 +34,7 @@ export const fundAfterThank = defineScenario({
       captionRu: "Под квитанцией Майя отправляет в фонд 1 % награды",
       form: [
         { see: "thank.fundMarks", says: "thank.fund.once", attr: { "data-value": "🙏 | 🙌" } },
-        { see: "thank.fundSend", says: ["thank.fund.send", { amount: "$0.2" }], enabled: true },
+        { see: "thank.fundSend", says: ["thank.fund.send", { amount: "$0.20" }], enabled: true },
       ],
       expect: [
         { see: "thank.fundDone", attr: { "data-value": "200000" } },
