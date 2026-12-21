@@ -84,7 +84,7 @@ Bring a stand up on a free slot (slot 9 is left for a long-lived local stand, an
 STAND_PORT_BASE=47000 bun infra/stand/stand.ts up --slot 5
 ```
 
-Every scenario, headless (25 scenarios, about 6 minutes):
+Every scenario a stand can play, headless:
 
 ```bash
 STAND_PORT_BASE=47000 STAND_SLOT=5 bunx playwright test -c playwright.demo.config.ts
@@ -303,6 +303,11 @@ in plain words.
 | `scenarios/ru.ts` | the scenarios' titles, stories and captions in Russian |
 | `atlas.ts` | every screen in every seeded state, as pictures with live links |
 | `gallery.ts` | the catalogue as a page with a video of every scenario |
+| `catalogue.ts` | writes `CATALOGUE.md` from the scenarios |
+| `stitch.ts` | the personas' videos of one run side by side in one file |
+| `fork.ts` | the `fork` target up and down |
+| `burners.ts` | the burner wallets of the `site` target |
+| `player/` | a page that plays recordings of the app's own page (`engine/dom.ts`) instead of video |
 | `engine/lang.ts` | the show's language: locale, Russian captions, names, the director's words |
 | `model/` | the Hand model, its paths, a scenario per path |
 | `model.spec.ts` | the model's paths as Playwright tests (`DEMO_MODEL`) |

@@ -15,7 +15,7 @@ The raiser writes a title and details, chooses a reward of 40, and keeps the [de
 - The link's first key, the root key, comes from one signature of the raiser's account over a fixed message, with the raiser's own Hand number on this device (`packages/sdk/src/keys.ts`, [links](links.md#the-root-key)).
 - `raise(token, 40000000, expiry, rootKey, 250, 7000, dataHash)` locks the 40 in Core. The expiry is the chain's latest block time plus 30 days.
 
-The app does this on `/raise`. A test does it with `bun tests/e2e/lib/craft.ts raise --slot 2 --reward 40 --min-claim 7000 --gas-k 250 --title …`, through the same SDK.
+The app does this on `/raise`. A test does it with `bun tests/e2e/lib/craft.ts raise --slot 2 --reward 40 --min-claim 7000 --gas-k 250 --title …`, through the same SDK. It prints JSON, and `… | jq -r .address > link.txt` keeps the link for step 3.
 
 ## 2. Share
 
@@ -23,7 +23,7 @@ The raiser sends the address. Unlisted is the default: the title stands before `
 
 ## 3. Two passes
 
-Someone opens the link and passes it on, keeping 10% for an address of theirs. The next person passes it on and keeps 5%. Each Shake is a Shake signed in the page by the link's key: no account, no transaction, nothing on chain.
+Someone opens the link and passes it on, keeping 10% for an address of theirs. The next person passes it on and keeps 5%. Each pass is a Shake, signed in the page by the link's key: no account, no transaction, nothing on chain.
 
 ```sh
 bun tools/ahand.ts shake - --rpc $RPC --margin-bps 1000 --payee <first address>  < link.txt  > link2.txt
@@ -35,7 +35,7 @@ A link goes in on standard input, so it stays out of shell history. After the tw
 
 ## 4. The answer
 
-Someone who knows a room presses "I can help". The page builds a Give for the share the route left, 85%. The link's last key signs it, and so does the giver's own account. Before the page calls it an answer, it asks Core's `checkGive`, which costs nothing. The answer travels sealed to the raiser's inbox over Nostr relays ([delivery](delivery.md)), or, when none can be reached, back along the route as a link. That link holds no secret.
+Someone who knows a room presses "I can help". The page builds a Give for the share the route left, 85%. The link's last key signs it, and so does the giver's own account. Before the page calls it an answer, it asks Core's `checkGive`, which costs nothing. The answer travels sealed to the raiser's inbox over Nostr relays ([delivery](delivery.md)), or, when none can be reached, back along the route as a link. That link holds no secret. On the stand `bun tests/e2e/lib/craft.ts give "$(cat link3.txt)" --slot 2` makes an answer without the page, and its address is the `address` it prints.
 
 ## 5. Thanks
 

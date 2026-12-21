@@ -6,7 +6,7 @@ Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and 
 
 ### 1. Thanking is voluntary
 
-Only the raiser can call `thank`. An raiser can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
+Only the raiser can call `thank`. A raiser can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
 
 ### 2. Whoever passes it on relies on the raiser and the giver
 
@@ -14,7 +14,7 @@ A Give is signed by the last key of a route and by the giver. Anyone who held an
 
 ### 3. A second address is invisible
 
-`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: an raiser who answers from a second address looks like any other giver.
+`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: a raiser who answers from a second address looks like any other giver.
 
 ### 4. A very long route can't be thanked
 
@@ -75,7 +75,7 @@ A server never receives what follows `#` in an address, but the code this site s
 
 ### 16. Another site can ask for the same keys confirmation
 
-An raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
+A raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
 
 ### 17. A login account depends on Privy
 

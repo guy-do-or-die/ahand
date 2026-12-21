@@ -32,7 +32,7 @@
 | `/without-us` | `without-us` | the app itself to keep (one action: `ahand.html`), and under the lens `exit.html`, a command or an explorer |
 | `/gallery`, `/dev/wallet` | local builds only | the UI kit; the dev wallet with anvil's public test accounts |
 
-The app has no "About these defaults" screen: the page that listed every default of the build as not the project owner's decision was a note about the build, not something a person asking or helping needs, so it and its footer link are removed and an old `/defaults` link gets the not-found page.
+The app has no "About these defaults" screen: the page that listed every default of the build was a note about the build, not something a person asking or helping needs, so it and its footer link are removed and an old `/defaults` link gets the not-found page.
 
 When something is in the way, the screen says it once and next to what it stops. A Hand that can't be read because the network is away shows one band ("Can't reach the network right now. Nothing was sent."), the button to try again, and, with a link held in the tab, one line on keeping the message that carried it. The page still tries again by itself and does not say so: when the network answers, the Hand appears. On /raise the reason the action waits (no title yet, too many words, no network) stands over the action in its pinned bar, as on the answer form, and the line about the check before sending shows only when nothing is in the way. An empty "My hands" is one phrase and the action to raise a hand: the way in and the note on where the list lives appear once there is a hand in the list. The landing's paste box has no line under it: its heading already says what to paste, and the code's digits it also accepts are never shown to a person.
 

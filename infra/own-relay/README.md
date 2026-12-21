@@ -54,7 +54,7 @@ None of these steps has been taken. What needs the project owner's own account o
    bun packages/deliver/scripts/probe.ts wss://ahand-relay.fly.dev --own
    ```
 
-5. The address people's browsers will meet: `relay.ahand.in`. **owner** — in the DNS of `ahand.in` (Vercel), add a CNAME `relay` → `ahand-relay.fly.dev`. Then:
+5. The address people's browsers will meet: `relay.ahand.in`. **owner** — in the DNS of `ahand.in`, add a CNAME `relay` → `ahand-relay.fly.dev`. Then:
 
    ```
    fly certs add relay.ahand.in --app ahand-relay

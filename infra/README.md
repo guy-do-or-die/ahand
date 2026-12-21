@@ -2,6 +2,7 @@
 
 - **`stand`**: the local stand (`bun run stand`): a whole aHand on this machine, one per slot. A
   workspace; `bun run check` typechecks and tests it.
+- **`gate`**: `gate.ts`, the steps of `bun run check` and the order they run in ([the gate](../README.md#install-and-check)).
 - **`watch`**: the watcher of the public site and of the money in Core ([what it checks](../docs/watch.md)).
   A workspace; `bun run check` typechecks and tests it, `.github/workflows/watch.yml` runs it.
 - **`relay`**: the local test relay for stands and tests, never for real users. A workspace;
