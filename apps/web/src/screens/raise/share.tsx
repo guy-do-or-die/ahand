@@ -53,6 +53,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   // The short link of the written address, made once it is on screen (short-view.tsx): open for a public Hand.
   const short = useShort(written?.address ?? "", up.record.mode === "public");
   const lists = useLists(up, written ? shortOrLong(short, written.address) : undefined);
+  const listLine = lists ? (
+    <p className={`ah-label m-0${lists.value === "listed" ? "" : " ah-label--dim"}`} data-testid={TID.raise.listed} data-value={lists.value} role="status">
+      {t(LIST_LINE[lists.value], { lists: lists.names.join(", ") })}
+    </p>
+  ) : null;
 
   // The first time the link is on screen, by the chain's clock: the sweep deletes the locked copy
   // a day later at the latest, ticked or not (sweep.ts).
@@ -124,11 +129,8 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
               <Mark kind="checked" source={<span className="ah-meta ah-meta--exact">{t("raise.share.lens.size", { bytes: written.linkBytes, shape: written.shape, qrBytes: written.qrBytes })}</span>} />
             </p>
           </Proof>
-          {lists ? (
-            <p className={`ah-label m-0${lists.value === "listed" ? "" : " ah-label--dim"}`} data-testid={TID.raise.listed} data-value={lists.value} role="status">
-              {t(LIST_LINE[lists.value], { lists: lists.names.join(", ") })}
-            </p>
-          ) : null}
+          {/* Said once it is so. That it is on its way, or that a list did not take it, asks nothing of the raiser: the lens says it. */}
+          {lists?.value === "listed" ? listLine : listLine ? <Proof>{listLine}</Proof> : null}
           {!locked ? <p className="ah-label ah-label--dim m-0">{t("raise.share.tabOnly")}</p> : null}
         </div>
       ) : onShow ? (
@@ -174,7 +176,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
             <span key={offered.id} className="ah-meta ah-meta--exact break-all">
               {t("raise.share.lens.listed", { list: name, id: offered.id, author: offered.author })}
             </span>
-          ) : null,
+          ) : (
+            <span key={name} className="ah-meta ah-meta--exact break-all">
+              {name}: {offered.detail ?? offered.reason}
+            </span>
+          ),
         )}
         <Mark kind="chain" />
       </Disclose>

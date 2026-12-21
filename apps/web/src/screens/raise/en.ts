@@ -101,7 +101,7 @@ const en = {
   "raise.share.tabOnly": "Answers come to this hand's own page. Its link can be shown there again.",
   "raise.share.listing": "Adding it to the aHand list on {lists}…",
   "raise.share.listed": "It is also in the aHand list on {lists}.",
-  "raise.share.notListed": "Not added to the aHand list on {lists}. Your link works the same.",
+  "raise.share.notListed": "Not added to the aHand list on {lists}.",
   "raise.share.lens.listed": "{list}: {id} · author {author}",
   "raise.share.own": "Open this hand",
   "raise.share.again": "Raise another hand",
