@@ -285,8 +285,7 @@ test.describe("the life on the fork", () => {
       await test.step("from the page of the thank, 1 % of the reward goes to the fund, and the Raiser holds a 🙏", async () => {
         const { page } = raiser;
         const signs = async (id: bigint) => rpc(RPC).client.readContract({ address: SIGNALS, abi: parseAbi(["function balanceOf(address account, uint256 id) view returns (uint256)"]), functionName: "balanceOf", args: [wallet.address, id] });
-        const before = { fund: await balanceOf(FUND), raiser: await balanceOf(wallet.address) };
-        expect(await signs(4n)).toBe(0n);
+        const before = { fund: await balanceOf(FUND), raiser: await balanceOf(wallet.address), thanks: await signs(4n), ups: await signs(5n) };
         await page.getByTestId("thank-fund-row").click();
         const fund = page.getByTestId("thank-fund-pick").getByText(process.env.FORK_FUND_NAME ?? "", { exact: false }).first();
         await fund.click();
@@ -309,9 +308,9 @@ test.describe("the life on the fork", () => {
         await expect(page.getByTestId("thank-fund-done")).toBeVisible({ timeout: 90_000 });
         expect(await balanceOf(FUND)).toBe(before.fund + USD / 20n);
         expect(await balanceOf(wallet.address)).toBe(before.raiser - USD / 20n);
-        expect(await signs(4n)).toBe(1n);
+        expect(await signs(4n)).toBe(before.thanks + 1n);
         // 👍 comes with a whole dollar counted, and this counts two and a half cents.
-        expect(await signs(5n)).toBe(0n);
+        expect(await signs(5n)).toBe(before.ups);
       });
 
     await test.step("/core reads Core on the fork: its code, its domain, the derivation and the served build", async () => {
