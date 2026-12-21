@@ -1003,13 +1003,12 @@ class Life {
     const call: Call = { ...calls.at(-1)!, ...(suffix ? { data: `${calls.at(-1)!.data}${suffix.slice(2)}` as Hex } : {}) };
     const detail = { id: raised.id, hand: raised.hand, reward: raised.reward, token: raised.token.name, signedShakes, signedGive, giver: giver.kind };
     let gas: number | undefined;
-    let counted = false;
     if (said === "ok") {
       const giverCodeGas = await giverCodeGasOf(client, chain, raised.hand, written.signedGive, setup);
       const worst = worstThankGas(raised.hand, written.signedShakes, written.signedGive, { giverCodeGas, ...(stated ? { dataHash: stated } : {}), ...(suffix ? { dataSuffix: suffix } : {}) });
-      counted = worst.gasLimit <= BLOCK_GAS;
-      gas = Math.min(worst.gasLimit, BLOCK_GAS);
       this.tally.note("a thank for one transaction", worst.fits ? "fits" : "does not fit");
+      if (worst.gasLimit > BLOCK_GAS) return; // more than this chain's block holds
+      gas = worst.gasLimit;
     }
     if (setup) {
       await stage.must(this.caller(), setupCall(setup), this.now);
@@ -1021,7 +1020,7 @@ class Life {
     const before = await this.standing(raised.token, payees);
     // What the payouts come to with gas to spare: with the gas the SDK counted they must be the same.
     const spare =
-      said === "ok" && counted && gas! < BLOCK_GAS / 1.2
+      gas !== undefined && gas < BLOCK_GAS / 1.2
         ? await stage.aside(async () => {
             const sent = await stage.send(from, call, at, BLOCK_GAS);
             return sent.ok ? this.payouts(raised.id, sent.blockNumber) : [];
@@ -1029,7 +1028,7 @@ class Life {
         : undefined;
     const sent = await this.attempt("thank", from, call, said, { at, detail, ...(gas === undefined ? {} : { gas }), ask: raised.token.kind !== "calls-payees" && giver.kind !== "silent" });
     if (!sent.ok) return;
-    if (counted) this.tally.nearestGas = Math.max(this.tally.nearestGas, sent.gasUsed / gas!);
+    if (gas !== undefined) this.tally.nearestGas = Math.max(this.tally.nearestGas, sent.gasUsed / gas);
     raised.state = "thanked";
     raised.closedAt = at;
     raised.thanked = { ...route, signedShakes: written.signedShakes, signedGive: written.signedGive };
@@ -1049,7 +1048,7 @@ class Life {
     const payouts = await this.payouts(raised.id, sent.blockNumber);
     if (spare) this.held("the payouts with the gas the SDK counted", spare, payouts, { ...detail, gas });
     // A payout goes through where the token takes it and the Hand gives it gas enough.
-    if (raised.hand.payoutGasK >= 100 && counted) {
+    if (raised.hand.payoutGasK >= 100) {
       let has = before.get(lower(stage.core))!.has;
       for (const { eventName, payee, amount } of payouts) {
         const end = this.moves(raised.token, payee, amount, has, "sender", stage.core, "transfer");
