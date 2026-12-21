@@ -92,6 +92,8 @@ const about = {
 };
 const community = await pkc.createCommunity(state.community ? { address: state.community } : about);
 state.community = community.address;
+// Kept before the question below: a new community asked about twice is the same one.
+save();
 const publicKey: string = community.publicKey ?? community.signer?.address ?? community.address;
 if (publicKey !== list.community) {
   // Started with another folder's data, or with none: the site's posts are signed for a key this node does not hold.
