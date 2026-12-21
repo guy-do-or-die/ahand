@@ -9,7 +9,7 @@
  * 2. a short link's blob: stored (the store reads it back by id itself), then read by author and
  *    `#p` and opened;
  * 3. with `--own` only, for aHand's own relay (infra/own-relay/config.toml): a kind 1 note and a
- *    filter of a kind alone must both be refused. Never against a public relay: a relay that takes
+ *    filter that names nobody must bring nothing. Never against a public relay: a relay that takes
  *    the note publishes it.
  *
  * Prints each step's time in ms (publish and read, as RECOMMENDED_RELAYS records them) and exits 1
@@ -83,25 +83,42 @@ if (noteAnswer) {
   say(`a kind 1 note: ${noteAnswer.ok ? "taken" : `refused (${noteAnswer.reason})`}`);
   if (noteAnswer.ok) failures.push("aHand's own relay took a kind 1 note");
 }
-const kindOnly = !own ? "not asked" : await new Promise<string>((resolve) => {
-  const ws = new WebSocket(url);
-  const timer = setTimeout(() => {
-    ws.close();
-    resolve("no answer");
-  }, 8000);
-  ws.onopen = () => ws.send(JSON.stringify(["REQ", "probe", { kinds: [1059], limit: 1 }]));
-  ws.onmessage = (m) => {
-    const msg = JSON.parse(String(m.data)) as unknown[];
-    if (msg[1] !== "probe") return;
-    clearTimeout(timer);
-    ws.close();
-    resolve(msg[0] === "CLOSED" ? `refused (${String(msg[2])})` : `answered (${String(msg[0])})`);
-  };
-  ws.onerror = () => resolve("connection failed");
-});
+/** What a filter that names nobody brings: the events stored, and one published while it listens. A relay may close it or say nothing, but it hands over no event. */
+async function given(filter: Record<string, unknown>): Promise<string> {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(url!);
+    let events = 0;
+    let said = "no answer";
+    const end = (text: string) => {
+      ws.close();
+      resolve(text);
+    };
+    const timer = setTimeout(() => end(said), 8000);
+    ws.onopen = () => ws.send(JSON.stringify(["REQ", "probe", filter]));
+    ws.onmessage = async (m) => {
+      const msg = JSON.parse(String(m.data)) as unknown[];
+      if (msg[1] !== "probe") return;
+      if (msg[0] === "EVENT") events++;
+      if (msg[0] === "CLOSED") said = `closed (${String(msg[2])})`;
+      if (msg[0] !== "EOSE" && msg[0] !== "CLOSED") return;
+      if (msg[0] === "EOSE") {
+        said = "answered with nothing";
+        const live = wrapEnvelope(newChatKey().pub, { v: 1, kind: "note", hand: { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "1" }, text: crypto.randomUUID(), replyTo: sender.pub }, sender.secret, Math.floor(Date.now() / 1000));
+        await nostrTransport([url!], { timeoutMs: 5000 }).publish(live.wrap);
+        await new Promise((done) => setTimeout(done, 1000));
+      }
+      clearTimeout(timer);
+      end(events > 0 ? `gave ${events} events` : said);
+    };
+    ws.onerror = () => end("connection failed");
+  });
+}
 if (own) {
-  say(`a filter of a kind alone: ${kindOnly}`);
-  if (!kindOnly.startsWith("refused")) failures.push("aHand's own relay answered a filter of a kind alone");
+  for (const [name, filter] of Object.entries({ "a kind alone": { kinds: [1059] }, "a kind and a time": { kinds: [1059], since: 1 }, "nothing at all": { limit: 100 } })) {
+    const answer = await given(filter);
+    say(`a filter of ${name}: ${answer}`);
+    if (answer.startsWith("gave") || answer === "no answer" || answer === "connection failed") failures.push(`aHand's own relay, asked for ${name}: ${answer}`);
+  }
 }
 
 say(failures.length === 0 ? `OK: publish ${publishMs} ms, read ${readMs} ms` : `FAILED:\n- ${failures.join("\n- ")}`);
