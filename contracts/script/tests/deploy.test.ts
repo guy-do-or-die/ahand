@@ -55,7 +55,7 @@ describe("deploy-signals.sh stopped half way", () => {
     const out = join(dir, "8453-signals.json");
     if (before !== undefined) writeFileSync(out, before);
     writeFileSync(join(dir, "forge"), `#!/usr/bin/env bash\nprintf '%s' '${later}' >"$DEPLOY_OUT"\n${then}\n`, { mode: 0o755 });
-    writeFileSync(join(dir, "cast"), "#!/usr/bin/env bash\ncase $1 in chain-id) echo 8453;; block-number) echo 777;; *) exit 1;; esac\n", { mode: 0o755 });
+    writeFileSync(join(dir, "cast"), "#!/usr/bin/env bash\ncase $1 in chain-id) echo 8453;; block-number) echo 777;; to-check-sum-address) echo $2;; *) exit 1;; esac\n", { mode: 0o755 });
     const run = Bun.spawnSync(["bash", join(CONTRACTS, "script/deploy-signals.sh"), "http://127.0.0.1:1"], {
       env: { ...process.env, FOUNDRY_BIN: dir, DEPLOY_OUT: out, DEPLOY_OVERWRITE: "true", SIGNALS_OWNER: `0x${"3".repeat(40)}` },
     });
@@ -79,4 +79,57 @@ describe("deploy-signals.sh stopped half way", () => {
       expect(fresh.said).toContain("removed");
     });
   }
+});
+
+describe("the owner of Signals is checked before anything is sent", () => {
+  const owner = "0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434";
+  const typo = "0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8435";
+
+  /** `script` with a forge that leaves a mark when it is run, writes the record and fails at Signals. */
+  function run(script: string, name: string, given: string) {
+    const dir = join(scratch, `owner-${name}`);
+    mkdirSync(dir);
+    const core = join(dir, "8453.json");
+    const mark = join(dir, "sent");
+    writeFileSync(join(dir, "forge"), `#!/usr/bin/env bash\necho "$2" >>"${mark}"\nexit 1\n`, { mode: 0o755 });
+    writeFileSync(
+      join(dir, "cast"),
+      `#!/usr/bin/env bash\ncase $1 in chain-id) echo 8453;; block-number) echo 777;; to-check-sum-address) echo ${owner};; *) exit 1;; esac\n`,
+      { mode: 0o755 },
+    );
+    const done = Bun.spawnSync(["bash", join(CONTRACTS, "script", script), "http://127.0.0.1:1"], {
+      env: { ...process.env, FOUNDRY_BIN: dir, CORE_OUT: core, SIGNALS_OUT: join(dir, "8453-signals.json"), DEPLOY_OUT: join(dir, "8453-signals.json"), SIGNALS_OWNER: given },
+    });
+    return { code: done.exitCode, said: done.stderr.toString(), sent: existsSync(mark) };
+  }
+
+  for (const script of ["deploy-signals.sh", "deploy-core-and-signals.sh"]) {
+    test(`${script}: an address with a wrong digit stops it, the right one does not`, () => {
+      const wrong = run(script, `${script}-wrong`, typo);
+      expect(wrong.code).toBe(1);
+      expect(wrong.said).toContain("not an address with its checksum");
+      expect(wrong.sent).toBe(false);
+      expect(run(script, `${script}-right`, owner).sent).toBe(true);
+    });
+  }
+});
+
+describe("deploy-core-and-signals.sh stopped at Signals", () => {
+  test("says to run deploy-signals.sh alone, since the Core step refuses its own record", () => {
+    // The two scripts it runs are stand-ins in a copy of the folder: Core is recorded, Signals fails.
+    const dir = join(scratch, "combined");
+    mkdirSync(join(dir, "script"), { recursive: true });
+    writeFileSync(join(dir, "script/deploy-core-and-signals.sh"), readFileSync(join(CONTRACTS, "script/deploy-core-and-signals.sh")));
+    writeFileSync(join(dir, "script/deploy.sh"), `printf '%s' '${record}' >"$DEPLOY_OUT"\n`);
+    writeFileSync(join(dir, "script/deploy-signals.sh"), "exit 1\n");
+    writeFileSync(join(dir, "cast"), "#!/usr/bin/env bash\ncase $1 in chain-id) echo 8453;; to-check-sum-address) echo $2;; esac\n", { mode: 0o755 });
+    const core = join(dir, "8453.json");
+    const done = Bun.spawnSync(["bash", join(dir, "script/deploy-core-and-signals.sh"), "http://127.0.0.1:1"], {
+      env: { ...process.env, FOUNDRY_BIN: dir, CORE_OUT: core, SIGNALS_OUT: join(dir, "8453-signals.json"), SIGNALS_OWNER: "0x830bc5551e429DDbc4E9Ac78436f8Bf13Eca8434" },
+    });
+    expect(done.exitCode).toBe(1);
+    expect(done.stderr.toString()).toContain("run script/deploy-signals.sh alone");
+    expect(done.stderr.toString()).toContain("SIGNALS_CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(readFileSync(core, "utf8")).toBe(record);
+  });
 });

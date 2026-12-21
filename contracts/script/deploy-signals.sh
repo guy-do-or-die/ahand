@@ -34,6 +34,12 @@ if [[ $chain_id != 31337 && -z ${SIGNALS_OWNER:-} ]]; then
   exit 1
 fi
 
+# One wrong digit would give Signals to an owner nobody holds: the checksum of the address catches it.
+if [[ -n ${SIGNALS_OWNER:-} && $("$FOUNDRY_BIN/cast" to-check-sum-address "$SIGNALS_OWNER" 2>/dev/null) != "$SIGNALS_OWNER" ]]; then
+  echo "deploy-signals: SIGNALS_OWNER=$SIGNALS_OWNER is not an address with its checksum (cast to-check-sum-address): nothing was sent" >&2
+  exit 1
+fi
+
 if commit=$(git rev-parse HEAD 2>/dev/null); then
   export DEPLOY_COMMIT=$commit
   if [[ -n $(git status --porcelain -- src foundry.toml) ]]; then export DEPLOY_DIRTY=true; else export DEPLOY_DIRTY=false; fi
