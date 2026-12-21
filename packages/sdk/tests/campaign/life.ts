@@ -800,7 +800,7 @@ class Life {
         () => `0x${r}${word(0n)}${v}`,
         () => `0x${word(CURVE_ORDER)}${word(s)}${v}`,
         () => `0x${"ff".repeat(32)}${word(s)}${v}`,
-        () => signature.slice(0, -2) as Hex,
+        () => `0x${signature.slice(2, -2)}`,
         () => `${signature}00`,
         () => "0x",
         () => chance.hex(65),
