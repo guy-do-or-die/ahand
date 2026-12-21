@@ -312,7 +312,7 @@ in plain words.
 | `show.ts` | a show in one command (`bun run show`) |
 | `launcher.ts` | the launcher page (`bun run show` with no scenario) |
 | `videos.ts` | a recorded video's name and the stamp of the code it shows |
-| `scenarios/signals.ts` | a fund after the thank, the 🤝 recorded, a tip, the signed reply |
+| `scenarios/signals.ts` | a fund after the thank, the 🤝 recorded, a tip, the signed reply, a 👎 from either side |
 | `scenarios/ru.ts` | the scenarios' titles, stories and captions in Russian |
 | `atlas.ts` | every screen in every seeded state, as pictures with live links |
 | `gallery.ts` | the catalogue as a page with a video of every scenario |

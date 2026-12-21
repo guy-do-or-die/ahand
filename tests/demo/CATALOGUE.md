@@ -19,15 +19,15 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:any-token Another ERC-20 token: Core and the SDK take it, the app shows it in units; the raise screen offers one token | ⚙️ Core/SDK |  |  |
 | uc:long-route Long routes | ✅ | [long-chain-3-hidden](#long-chain-3-hidden), [long-chain-2-public](#long-chain-2-public), [hiring](#hiring), [route-full](#route-full) |  |
 | uc:one-give Exactly one Give: several winners means several Hands | ✅ | [branching](#branching) |  |
-| uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-refund](#expired-refund) |  |
+| uc:no-disputes No disputes: the raiser decides; anyone refunds after expiry | ✅ | [life](#life), [expired-refund](#expired-refund), [helper-puts-down](#helper-puts-down) |  |
 | uc:hidden Private / hidden asks, anonymous shakers | ✅ | [long-chain-3-hidden](#long-chain-3-hidden), [reload-forgets](#reload-forgets), [lost-and-found-tag](#lost-and-found-tag) |  |
 | uc:boards Public boards and catalogues: no list of public hands | — not built |  |  |
 | uc:smart-wallets Smart-contract wallets (Safe, Privy, 7702) | ✅ | [first-thanks-email](#first-thanks-email), [not-set-up-giver](#not-set-up-giver), [entropy-signer](#entropy-signer), [privy-email](#privy-email) | give-words-survive-social-login, privy-passkey |
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | uc:permissionless Permissionless finalization: strangers refund and withdraw to the payee | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
-| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ✅ | [fund-after-thank](#fund-after-thank), [shaker-records-shake](#shaker-records-shake), [signed-reply](#signed-reply) |  |
-| uc:negative A 👎 on the other side of an ended hand, with its price | ⬜ |  |  |
+| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ✅ | [fund-after-thank](#fund-after-thank), [shaker-records-shake](#shaker-records-shake), [signed-reply](#signed-reply), [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
+| uc:negative A 👎 on the other side of an ended hand, with its price | ✅ | [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
 | uc:eas EAS-timestamped Give | — not built |  |  |
 | uc:relayed-thank Relayed thank / auto-refund: only the raiser thanks, and a refund waits for somebody's press | — not built |  |  |
 | uc:paymaster Gas paid in USDC, for a wallet Privy keeps on a network with a bundler (no stand or fork has one) | ⚙️ Core/SDK |  |  |
@@ -47,7 +47,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | flow:proof Proof passport and check any link | ✅ | [proof-and-check](#proof-and-check), [public-pages](#public-pages) |  |
 | flow:tip Tip: an answer and its route, the hand open or closed | ✅ | [tip-without-closing](#tip-without-closing) |  |
 | flow:fund Send money to a fund: under the receipt, or from one's own answer | ✅ | [fund-after-thank](#fund-after-thank) |  |
-| flow:down Put a 👎: the days left, the price, where the money goes | ⬜ |  |  |
+| flow:down Put a 👎: the days left, the price, where the money goes | ✅ | [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
 | flow:person A person's sheet: their Signals, and recording a 🤝 | ✅ | [shaker-records-shake](#shaker-records-shake) |  |
 | flow:about-pages Print, the page about the contract, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
 
@@ -72,15 +72,15 @@ stateDiagram-v2
   refunded --> [*]
 ```
 
-Ends of a Hand (state, Shakes, answers, top-ups, extensions): **4 of 36** reached by a scenario above; transitions taken: 13 of 105. Every end has a generated scenario (`DEMO_MODEL=gaps` plays the ones marked ⬜).
+Ends of a Hand (state, Shakes, answers, top-ups, extensions): **5 of 36** reached by a scenario above; transitions taken: 15 of 105. Every end has a generated scenario (`DEMO_MODEL=gaps` plays the ones marked ⬜).
 
 | End | | Reached by | Shortest path (generated scenario) |
 |---|---|---|---|
 | refunded p0 g0 f0 e0 | ✅ | [life (tent)](#life), [expired-refund](#expired-refund) | raise → expire → refund (`model-expire-refund`) |
-| thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email), [fund-after-thank](#fund-after-thank), [signed-reply](#signed-reply) | raise → answer → thank (`model-give-thank`) |
+| thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email), [fund-after-thank](#fund-after-thank), [signed-reply](#signed-reply), [raiser-puts-down](#raiser-puts-down) | raise → answer → thank (`model-give-thank`) |
 | refunded p0 g0 f0 e1 | ⬜ |  | raise → extend → expire → refund (`model-extend-expire-refund`) |
 | refunded p0 g0 f1 e0 | ⬜ |  | raise → top up → expire → refund (`model-fund-expire-refund`) |
-| refunded p0 g1 f0 e0 | ⬜ |  | raise → answer → expire → refund (`model-give-expire-refund`) |
+| refunded p0 g1 f0 e0 | ✅ | [helper-puts-down](#helper-puts-down) | raise → answer → expire → refund (`model-give-expire-refund`) |
 | refunded p1 g0 f0 e0 | ⬜ |  | raise → shake → expire → refund (`model-shake-expire-refund`) |
 | thanked p0 g1 f0 e1 | ⬜ |  | raise → answer → extend → thank (`model-give-extend-thank`) |
 | thanked p0 g1 f1 e0 | ⬜ |  | raise → answer → top up → thank (`model-give-fund-thank`) |
@@ -1282,6 +1282,84 @@ Checked on the chain at the end:
 
 - Hand "cafe" is thanked
 - Aiko received 20 test dollars
+
+### helper-puts-down
+
+**The raiser took the details and never thanked; the helper puts a 👎**
+
+Maya replies to Aiko's answer, gets the details, and lets the hand run out. Nobody is thanked. Aiko's list of answers says how many days she has, and her answer's page leads to the 👎. It takes 1 % of the reward, 0.2 of her own money, and the money goes to the fund, never to Maya. Maya's reward is still hers: Aiko sends it back to her, as anyone could.
+
+Runs on: stand · covers: uc:negative, uc:signals, uc:no-disputes, flow:down · tags: signals, down, signed-reply, expiry, clock
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Which allotment near the river has a free plot?”, 20 test dollars, unlisted
+2. Maya sends Aiko the link
+3. Aiko can help and answers
+4. Maya opens My hands on the device that raised it and reads the answer
+5. Maya replies: “Where is it?”
+   - giver-reached-raiser (Willow Lane, plot 14. Ask Tomas at the g…)
+6. Maya has the details and says nothing more. Eight days pass, and the hand runs out
+   - Core: Hand "plot" state expired
+7. Aiko's list says how long she can put a 👎
+   - screen: `down.note` shows, data-value=29
+8. Aiko puts a 👎: “Took the address and never wrote back.”
+   - before the swipe: screen: `down.against` shows, says down.against.raiser, data-value=@nina
+   - before the swipe: screen: `down.price` shows, data-value=200000
+   - before the swipe: screen: `down.goes` shows
+   - screen: `down.done` shows
+   - balance of @gina: changes by -0.2
+   - balance of @fund: changes by 0.2
+   - balance of @nina: changes by 0
+   - Signals recorded for @nina: 0.2 counted against
+   - Signals recorded for @gina: nothing
+9. Aiko opens the link once more: time's up
+10. Aiko refunds the reward to the raiser
+   - balance of @nina: changes by 20
+   - Core: Hand "plot" state refunded
+
+Checked on the chain at the end:
+
+- Hand "plot" is refunded
+- the raiser of "plot" has the whole reward back
+- the fund received 0.2 test dollars
+
+### raiser-puts-down
+
+**Thanked too early; the raiser puts a 👎 on the helper**
+
+Maya thanks Aiko at once, and the help never comes. The thank stands: nobody can take the 20 back. What Maya can do for 30 days is a 👎 on the helper she thanked, from the hand's own page. It takes 1 % of the reward, 0.2, and the money goes to the fund. The thank is recorded with it, so both hold its marks too.
+
+Runs on: stand · covers: uc:negative, uc:signals, flow:down · tags: signals, down
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Who can water my plants while I am away?”, 20 test dollars, unlisted
+2. Maya sends Aiko the link
+3. Aiko can help and answers
+4. Maya thanks her before she leaves
+   - balance of @gina: changes by 20
+5. The plants are dry. From the hand's page Maya puts a 👎 on the helper she thanked
+   - before the swipe: screen: `down.against` shows, says down.against.giver, data-value=@gina
+   - before the swipe: screen: `down.price` shows, data-value=200000
+   - screen: `down.done` shows
+   - balance of @nina: changes by -0.2
+   - balance of @fund: changes by 0.2
+   - balance of @gina: changes by 0
+   - Signals recorded for @gina: 1 🙌, 0.2 counted against
+   - Signals recorded for @nina: 1 🙏
+
+Checked on the chain at the end:
+
+- Hand "plants" is thanked
+- Aiko received 20 test dollars
+- the fund received 0.2 test dollars
 
 ## Planned
 
