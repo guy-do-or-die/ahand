@@ -13,7 +13,7 @@ import { notShown } from "../../not-shown";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, stepOf, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { exactMoney } from "../raise/exact";
@@ -530,7 +530,7 @@ function Sent({ kept, action, label, steps, why }: { kept: KeptSend; action: "fu
   const listed = steps && tx.of > 1 && !tx.atomic ? steps : undefined;
   return (
     // Over the page while a send pressed here is carried out, in the page once it has ended.
-    <Carried busy={pressedNow(kept)} label={label} testId={TID.care.busy}>
+    <Carried busy={pressedNow(kept)} at={stepOf(tx)} asking={asking} label={label} testId={TID.care.busy}>
       {listed ? (
         <StepList items={listed.map((step, i) => ({ key: String(i), label: step.label, why: step.why }))} at={tx.phase === "done" ? listed.length : tx.step} asking={asking} />
       ) : asking && why ? (

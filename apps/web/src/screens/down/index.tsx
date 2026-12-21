@@ -9,7 +9,7 @@ import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
+import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, stepOf, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
@@ -361,7 +361,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           ) : null}
 
           {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
-            <Carried busy={sending && !kept.unknown} label={t("down.working")}>
+            <Carried busy={sending && !kept.unknown} at={stepOf(send.state)} asking={windowOpen} label={t("down.working")}>
               {send.state.of > 1 && !send.state.atomic ? <StepList items={steps} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} /> : windowOpen ? <WindowWhy>{steps.at(-1)!.why}</WindowWhy> : null}
               <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
             </Carried>

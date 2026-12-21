@@ -305,7 +305,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       </Go>
       {/* While the link is made the page is covered: the Shake kept and the name on it are what was pressed. */}
       {making ? (
-        <Busy label={t("shake.working")} testId={TID.shake.busy}>
+        <Busy asking={ownWindow(wallet) && typed.asking} label={t("shake.working")} testId={TID.shake.busy}>
           <p className="ah-label m-0" role="status">
             {t("shake.making")}
           </p>

@@ -25,6 +25,7 @@ import { addrsIn,
   Proof,
   QuietButton,
   ActButton,
+  stepOf,
   TxRail,
   WindowWhy,
   count,
@@ -414,7 +415,7 @@ function TokenRow({
       {offer ? null : why}
       {/* Over the page while a send pressed here is carried out, in the row once it has ended. */}
       {(reached && phase !== "failed") || pressedNow(kept) ? (
-        <Carried busy={pressedNow(kept)} label={t("waiting.working")} testId={TID.waiting.busy}>
+        <Carried busy={pressedNow(kept)} at={stepOf(kept.tx.state)} asking={ownWindow(wallet) && phase === "asking"} label={t("waiting.working")} testId={TID.waiting.busy}>
           {ownWindow(wallet) && phase === "asking" ? <WindowWhy>{t("waiting.why")}</WindowWhy> : null}
           {reached ? (
             <div data-testid={TID.waiting.txRail} data-value={reached} data-phase={kept.tx.state.phase}>

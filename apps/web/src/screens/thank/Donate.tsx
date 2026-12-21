@@ -12,7 +12,7 @@ import { SendNote } from "../../shell/SendNote";
 import { UpNext } from "../../shell/signals";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, TxRail, WindowWhy } from "../../ui";
+import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, stepOf, TxRail, WindowWhy } from "../../ui";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { baresTitle, countAfter } from "../down/model";
@@ -322,7 +322,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
           ) : null}
 
           {under ? (
-            <Carried busy={sending && !kept.unknown && !kept.resumed} label={t(pays ? "thank.fund.working" : "thank.signals.working")}>
+            <Carried busy={sending && !kept.unknown && !kept.resumed} at={stepOf(send.state)} asking={windowOpen} label={t(pays ? "thank.fund.working" : "thank.signals.working")}>
               <div className="flex flex-col gap-4" data-testid={TID.thank.fundRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of} data-atomic={String(send.state.atomic)}>
                 {send.state.of > 1 && !send.state.atomic && !kept.resumed && send.state.of === steps.length ? (
                   <StepList items={steps.map(({ step }) => ({ key: step, ...words[step] }))} at={send.state.step} asking={windowOpen} />

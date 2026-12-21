@@ -3,8 +3,19 @@ import { createPortal } from "react-dom";
 
 import { useWords } from "./words";
 
-/** How long the page stays covered before the person is offered to uncover it, in milliseconds. */
+/** How long one step may take before the layer says it is long and offers to uncover the page, in milliseconds. */
 export const BUSY_PATIENCE_MS = 20_000;
+/** The same while the account's own window is open: the time is the person's, so only the way out is offered, and later. */
+export const ASKED_PATIENCE_MS = 60_000;
+
+export interface BusyProps {
+  label: string;
+  /** The step carried out now, by any name that changes when the step does. */
+  at?: string;
+  /** The account's own window is open and the person is asked there. */
+  asking?: boolean;
+  testId?: string;
+}
 
 /**
  * The page while its one action is carried out: a layer over all of it, with what is being done
@@ -14,7 +25,10 @@ export const BUSY_PATIENCE_MS = 20_000;
  *
  * It goes when the action ends, either way. An action that takes long must not hold the person:
  * after a while the layer says so and offers to uncover the page. What is being done then stands
- * in the page where the screen put this component, and the action goes on as before.
+ * in the page where the screen put this component, and the action goes on as before. The while is
+ * one step's (`at`), not the whole action's: three quick steps are not a long one. It does not run
+ * while the account's own window is open (`asking`), since the person may read there for as long
+ * as they like; a wallet that never answers still leaves a way out, with no word of its being long.
  *
  * It is a layer of the page and not a native modal dialog, on purpose: an account's own window (a
  * log-in, a confirmation) may have to open over it, and a native modal makes everything else on
@@ -24,15 +38,16 @@ export const BUSY_PATIENCE_MS = 20_000;
  * The form's own lock (ui/Sectioned.tsx `locked`) stays under it for the keyboard; this layer
  * takes the focus when it comes and gives it back when it goes.
  */
-export function Busy({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
+export function Busy({ label, at, asking = false, testId, children }: BusyProps & { children: ReactNode }) {
   const words = useWords().busy;
   const card = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
+  const [waited, setWaited] = useState(false);
   const [uncovered, setUncovered] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setLong(true), BUSY_PATIENCE_MS);
+    setWaited(false);
+    const timer = setTimeout(() => setWaited(true), asking ? ASKED_PATIENCE_MS : BUSY_PATIENCE_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [at, asking]);
   useEffect(() => {
     if (uncovered) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
@@ -55,9 +70,9 @@ export function Busy({ label, testId, children }: { label: string; testId?: stri
       <div ref={card} className="ah-busy__card" role="dialog" aria-modal="true" aria-label={label} aria-busy="true" tabIndex={-1}>
         <h2 className="ah-busy__title">{label}</h2>
         {children}
-        {long ? (
+        {waited ? (
           <div className="flex flex-col items-start gap-1">
-            <p className="ah-label m-0">{words.long}</p>
+            {asking ? null : <p className="ah-label m-0">{words.long}</p>}
             <button type="button" className="ah-person-link" onClick={() => setUncovered(true)}>
               {words.uncover}
             </button>
@@ -76,14 +91,19 @@ export function Busy({ label, testId, children }: { label: string; testId?: stri
  * it is only followed (a send from before a reload). One piece of markup for both, so what the
  * layer showed is what stays on the page afterwards.
  */
-export function Carried({ busy, label, testId, children }: { busy: boolean; label: string; testId?: string; children: ReactNode }) {
+export function Carried({ busy, children, ...busyProps }: BusyProps & { busy: boolean; children: ReactNode }) {
   return busy ? (
-    <Busy label={label} {...(testId ? { testId } : {})}>
+    <Busy {...busyProps}>
       {children}
     </Busy>
   ) : (
     <>{children}</>
   );
+}
+
+/** A send's step by name, for the layer's clock (`at`): which call it is at and what is done with it. */
+export function stepOf(send: { step: number; phase: string }): string {
+  return `${send.step} ${send.phase}`;
 }
 
 /** Whether a send is being carried out now: asked for, on its way or watched, and not yet ended. */
