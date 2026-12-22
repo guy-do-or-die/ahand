@@ -176,6 +176,11 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(sheet.getByTestId("shell-person-hands")).toBeVisible();
   // The rows say their words, not their catalogue ids.
   await expect(sheet.getByTestId("shell-person-hands")).toContainText("Raised on this device");
+  // The other two lists stand beside it whatever they hold: a device that passed nothing on and answered nothing says so with a zero.
+  await expect(sheet.getByTestId("shell-person-shaken")).toHaveText(/^Passed on from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-shaken")).toHaveAttribute("href", "/my/shaken");
+  await expect(sheet.getByTestId("shell-person-given")).toHaveText(/^Answers sent from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-given")).toHaveAttribute("href", "/my/given");
   await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
   expect(await serious(page)).toEqual([]);
 

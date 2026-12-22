@@ -76,6 +76,8 @@ export const TID = {
     personBalance: "shell-person-balance", // data-value: the token's balance in its smallest units
     personWaiting: "shell-person-waiting",
     personHands: "shell-person-hands",
+    personShaken: "shell-person-shaken",
+    personGiven: "shell-person-given",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
