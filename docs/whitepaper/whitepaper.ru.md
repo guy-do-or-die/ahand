@@ -205,9 +205,9 @@ aHand меняет $q$, а не $L$: у каждого, кто передал и
 
 | Контракт | Адрес в Base Sepolia |
 |---|---|
-| Core | `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` |
+| Core | `0x313469E9EC48AaEAE9470496841c50446E28dB49` |
 | Signals | `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A` |
-| Tip | `0xe12Cc0ced85226da8b88d1045d6b21474ab688d6` |
+| Tip | `0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb` |
 
 ### 3.1 Основание: Core платит за знакомство
 

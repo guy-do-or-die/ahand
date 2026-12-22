@@ -2117,21 +2117,21 @@ export const DEPLOYMENTS: {
 } = Object.freeze({
   84532: freezeDeployment({
     chainId: 84532,
-    core: '0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7',
+    core: '0x313469E9EC48AaEAE9470496841c50446E28dB49',
     factory: '0x4e59b44847b379578588920cA78FbF26c0B4956C',
     salt: '0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d',
     initcodeHash:
-      '0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4',
+      '0xfb38f4a5906c9f8f3017bc65a30619d69c03b257fcf6ff57cace3c8f7db8c8ea',
     runtimeHash:
-      '0x7140fedcc0757e4678fa334df05543755ffa8bead4799dfc26ea47906c1928eb',
-    deployBlock: 67913766,
+      '0x4bf09132293d67672c57e09fa35b82a536e28022894a26b7c42f9c4f4f136467',
+    deployBlock: 75173344,
     tokens: [],
     forwarder: null,
     accountFactory: null,
-    tip: '0xe12Cc0ced85226da8b88d1045d6b21474ab688d6',
-    commit: '5e521c8f66c4237bd963ccaa6557ffdecc8b6b9d',
+    tip: '0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb',
+    commit: '83ef85c9e0bbaea9fa5fc2ebaf89c1c1dac3f24a',
     dirty: false,
-    solc: '0.8.35',
+    solc: '0.8.39',
     optimizerRuns: 200,
     evmVersion: 'prague',
     oz: '5.6.1',
