@@ -383,6 +383,18 @@ describe("what was read lets the bell ring again", () => {
     expect(await onRelays(inbox)).toMatchObject({ to: [placeOf()], read: [2, 1].map((n) => readMark(wrap(n))) });
   });
 
+  test("the last comment seen is said in the watch that stands, from any page, and stays when another says something else", async () => {
+    const inbox = secret();
+    const browser = stand({ inside: false });
+    await browser.notify.watchKey("raiser", inbox, { said: "QmOne" });
+    expect(await onRelays(inbox)).toBeUndefined();
+    await stand({ details: DETAILS }).notify.watchKey("raiser", inbox);
+    await stand({ inside: false }).notify.watchKey("raiser", inbox, { said: "QmTwo" });
+    expect(await onRelays(inbox)).toMatchObject({ to: [placeOf()], said: "QmTwo" });
+    await stand({ details: DETAILS }).notify.watchKey("raiser", inbox, { read: wrap(1) });
+    expect(await onRelays(inbox)).toMatchObject({ said: "QmTwo", read: [readMark(wrap(1))] });
+  });
+
   test("what was read is the device's before anything is waited for, and the next page says it, in a client or not", async () => {
     for (const inside of [true, false]) {
       const inbox = secret();

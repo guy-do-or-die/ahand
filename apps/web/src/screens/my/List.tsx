@@ -7,6 +7,7 @@ import { config } from "../../config";
 import { notShown } from "../../not-shown";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
+import { refKey } from "../../lists";
 import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
@@ -16,6 +17,7 @@ import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
 import { handsFor, listChanged, useAnswers, useInboxSight, useMyHands, useSecrets } from "./hooks";
 import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
+import { useNewSaid, useSaid } from "./said";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
 import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
@@ -33,6 +35,7 @@ export default function MyList() {
   const { mine, others } = handsFor(hands.status === "ok" ? hands.value : [], account);
   // With no hand in the list there is nothing to unlock and nothing to explain: one phrase, one action.
   const some = mine.length > 0;
+  const said = useSaid(mine);
 
   return (
     <div className="flex flex-col gap-8">
@@ -48,7 +51,7 @@ export default function MyList() {
       {some ? (
         <ul className="ah-hand-rows" data-testid={TID.my.list}>
           {mine.map((record) => (
-            <ListItem key={record.intent} record={record} account={account} />
+            <ListItem key={record.intent} record={record} account={account} said={said} />
           ))}
         </ul>
       ) : hands.status === "loading" ? (
@@ -137,7 +140,7 @@ export function StateLine({ state, expiry, closedAt, funded }: { state: string |
   return <span>{t("common.time.offline")}</span>;
 }
 
-function ListItem({ record, account }: { record: HandRecord; account: Address | undefined }) {
+function ListItem({ record, account, said }: { record: HandRecord; account: Address | undefined; /** Comments the open lists count, by the Hand. */ said: ReadonlyMap<string, number> | undefined }) {
   const core = record.core as Address;
   const handId = record.handId ? BigInt(record.handId) : undefined;
   const read = useHand(handId !== undefined ? core : undefined, handId, record.chainId);
@@ -149,6 +152,8 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
   const sight = useInboxSight(record, account, secrets, answers.settled, useOpensItself(account));
   const count = countLine(sight, answered);
   const settling = useSettleStuck(record);
+  const ref = record.mode === "public" && handId !== undefined ? { chainId: record.chainId, core, handId: handId.toString() } : undefined;
+  const comments = useNewSaid(ref, ref && said?.get(refKey(ref)));
 
   if (handId === undefined || !key) {
     return (
@@ -186,6 +191,11 @@ function ListItem({ record, account }: { record: HandRecord; account: Address | 
           <span data-testid={TID.my.answerCount} data-value={answered} data-state={sight} data-new={answered > 0 ? "" : undefined} hidden={closed}>
             {t(count.id, count.values)}
           </span>
+          {comments > 0 && !closed ? (
+            <span data-new="" data-testid={TID.my.commentsNew} data-value={comments}>
+              {t("my.comments.new", { n: comments })}
+            </span>
+          ) : null}
           {coreHand ? <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} /> : null}
         </span>
         <svg className="ah-hand-row__go" width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">

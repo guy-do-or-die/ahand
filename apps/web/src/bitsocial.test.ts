@@ -139,7 +139,7 @@ test("a thread shows the comments their authors signed, and calls raiser only wh
     ],
   };
   const thread = await threadOf(config, hand, inbox, { fetch: (async () => Response.json(answer)) as unknown as typeof fetch });
-  expect(thread).toMatchObject({ entry, open: true });
+  expect(thread).toMatchObject({ entry, open: true, count: answer.comments.length, last: answer.comments.at(-1)!.id });
   expect(thread!.comments.map(({ id, text, raiser }) => [id, text, raiser])).toEqual([
     ["1", "Which day?", false],
     ["2", "Sunday, at noon.", true],

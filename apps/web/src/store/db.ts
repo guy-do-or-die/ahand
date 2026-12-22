@@ -298,6 +298,8 @@ export interface Prefs {
   signedReplySaid?: boolean;
   /** A Farcaster client has been asked once on this device to add the app, for notifications (notify.ts). */
   notifyAsked?: boolean;
+  /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
+  said?: Record<string, number>;
 }
 
 /**

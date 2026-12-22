@@ -225,6 +225,7 @@ export const TID = {
     rebuildOpen: "my-rebuild-open",
     linkRefused: "my-link-refused",
     answerCount: "my-answer-count", // data-value: accepted answers
+    commentsNew: "my-comments-new", // data-value: comments not seen on this device
     proofLink: "my-proof-link",
     givenList: "my-given-list",
     givenItem: "my-given-item",

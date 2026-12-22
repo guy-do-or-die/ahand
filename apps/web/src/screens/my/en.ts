@@ -9,6 +9,7 @@ const en = {
   "my.raise": "Raise a hand",
   "my.deviceOnly": "This list lives on this device only. Your own link still opens your hand.",
   "my.answers.count": "{n, plural, =0 {No answers yet} one {# answer} other {# answers}}",
+  "my.comments.new": "{n, plural, one {# new comment} other {# new comments}}",
   "my.left.days": "{n, plural, one {# day left} other {# days left}}",
   "my.left.underDay": "Less than a day left",
   "my.notUp": "Not up yet: the network hasn't taken it in.",

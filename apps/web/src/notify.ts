@@ -71,6 +71,8 @@ export interface WatchOptions {
   thanks?: ThanksWatch | null;
   /** The gift wrap of a genuine message this device read for the first time. */
   read?: string;
+  /** The newest comment under the raiser's public Hand they have seen here, by its id. */
+  said?: string;
 }
 
 /** One key this page wants watched, and what its watch does not say yet. */
@@ -79,6 +81,7 @@ interface Want {
   secret: Hex;
   key: string;
   thanks?: ThanksWatch | null;
+  said?: string;
   /** Marks no relay is known to hold, the newest last; the device keeps them too. */
   read: Set<string>;
   /** Tokens taken back. */
@@ -122,7 +125,8 @@ export function notifier(ports: NotifyPorts) {
     for (const copy of copies) if (copy.id !== base!.id) before = joinedMarks(before, openWatch(copy, want.secret, server)?.read ?? []);
     const read = [...[...want.read].reverse().filter((mark) => !before.includes(mark)), ...before].slice(0, MAX_READ);
     const thanks = want.thanks === undefined ? was?.thanks : want.thanks;
-    const next: Watch | undefined = to.length > 0 ? { v: 1, role: want.role, to, read, ...(thanks ? { thanks } : {}) } : undefined;
+    const said = want.said ?? was?.said;
+    const next: Watch | undefined = to.length > 0 ? { v: 1, role: want.role, to, read, ...(said ? { said } : {}), ...(thanks ? { thanks } : {}) } : undefined;
     // Only a token taken back empties a watch: one this page cannot open is not its to take away.
     if (!next && (!base || want.gone.size === 0)) return undefined;
     const old = anew && base !== undefined && (blobUntil(base) ?? 0) - seconds() < RENEW_LEFT_SECONDS;
@@ -269,6 +273,10 @@ export function notifier(ports: NotifyPorts) {
         want.thanks = options.thanks;
         want.done = false;
       }
+      if (options.said !== undefined && options.said !== want.said) {
+        want.said = options.said;
+        want.done = false;
+      }
       wanted.set(key, want);
       const client = await ports.client();
       if (client) await follow(client);
@@ -282,7 +290,7 @@ export function notifier(ports: NotifyPorts) {
         }
       }
       // A page with no place of its own comes only with what was read, now or on an earlier page.
-      const tells = details !== undefined || want.read.size > 0 || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
+      const tells = details !== undefined || want.read.size > 0 || options.said !== undefined || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
       if (tells && !want.done) await queue(want, options.read !== undefined);
     },
 

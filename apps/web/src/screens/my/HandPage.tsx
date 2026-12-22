@@ -1,5 +1,5 @@
 import { readDescription, openAddress } from "@ahand/sdk";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Address, Hex } from "viem";
 
 import { clientOf, useHand, useNow } from "../../chain";
@@ -29,6 +29,8 @@ import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
 import { hasBook, replyNamed, type HandSecrets } from "./session";
+import { sawSaid } from "./said";
+import { watchKey } from "../../notify";
 import { raiseSettled } from "../give/signed-reply";
 import { Section, Title, UnlockBar, useOpensItself } from "./parts";
 
@@ -74,6 +76,16 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const opening = useOpensItself(account);
   const sight = useInboxSight(record, account, secrets, settled, opening);
   const lens = useLens();
+  // Comments on this page are seen: the list says them new no more, and the next one may ring (notify.ts).
+  const inboxSecret = secrets?.inbox?.secret;
+  const onSeen = useCallback(
+    (count: number, newest: string | undefined) => {
+      if (!core || document.visibilityState !== "visible") return;
+      void sawSaid({ chainId, core, handId: handId.toString() }, count);
+      if (inboxSecret && newest) void watchKey("raiser", inboxSecret, { said: newest });
+    },
+    [chainId, core, handId, inboxSecret],
+  );
   // The long link once "Show the link again" has made it: the lens's evidence keeps it beside the number.
   const [long, setLong] = useState<string>();
 
@@ -214,6 +226,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           inbox={secrets?.inbox?.pub}
           raiser={secrets?.inbox ? { inboxSecret: secrets.inbox.secret, ...(secrets.post ? { post: secrets.post } : {}) } : undefined}
           silent={!secrets?.inbox}
+          onSeen={onSeen}
           asker={view ? { account: view.raiser, onPerson: () => showPerson(view.raiser, { role: "raiser" }) } : undefined}
         />
       ) : null}

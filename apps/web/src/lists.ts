@@ -64,6 +64,10 @@ export interface Thread {
   entry: string;
   /** Whether it takes comments now. */
   open: boolean;
+  /** How many the list counts, as its `ListedHand.comments` does. */
+  count: number;
+  /** The id of the last one that came to the list. */
+  last?: string;
   comments: Comment[];
 }
 

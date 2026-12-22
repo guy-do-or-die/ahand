@@ -107,13 +107,15 @@ export async function threadOf(config: Place, hand: HandRef, inbox: Hex | undefi
   const thread = await read(`${config.node}/comments?hand=${encodeURIComponent(refKey(hand))}`, ports);
   if (thread.listed !== true || typeof thread.post !== "string") return undefined;
   const at = { communityPublicKey: config.community, ...(config.name ? { communityName: config.name } : {}), postCid: thread.post };
-  const comments = (Array.isArray(thread.comments) ? thread.comments : []).flatMap(({ id, publication, raiser }: Record<string, unknown>): Comment[] => {
+  const all = Array.isArray(thread.comments) ? thread.comments : [];
+  const last = (all.at(-1) as { id?: unknown } | undefined)?.id;
+  const comments = all.flatMap(({ id, publication, raiser }: Record<string, unknown>): Comment[] => {
     const said = readHandComment(publication, at);
     if (!said || typeof id !== "string") return [];
     const mark = { chainId: hand.chainId, core: hand.core, handId: BigInt(hand.handId), author: said.author };
     return [{ id, author: said.author, publicKey: said.publicKey, ...(said.wallet ? { account: said.wallet } : {}), raiser: inbox !== undefined && isRaiserMark(raiser, inbox, mark), text: said.content, at: said.timestamp }];
   });
-  return { entry: thread.post, open: thread.open === true, comments: comments.sort((a, b) => a.at - b.at) };
+  return { entry: thread.post, open: thread.open === true, count: all.length, ...(typeof last === "string" ? { last } : {}), comments: comments.sort((a, b) => a.at - b.at) };
 }
 
 /** BSIP-22: the account signs a fixed text that names the comment key, itself and the time. */

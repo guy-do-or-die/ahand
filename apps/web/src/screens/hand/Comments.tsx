@@ -64,7 +64,7 @@ export interface AsRaiser {
   post?: (kind: string) => Promise<Hex>;
 }
 
-export function Comments({ hand, inbox, raiser, asker, silent = false }: { hand: HandRef; inbox?: Hex | undefined; raiser?: AsRaiser | undefined; asker?: Asker | undefined; /** Read only: this page is the raiser's and the raiser is not let in yet. */ silent?: boolean }) {
+export function Comments({ hand, inbox, raiser, asker, silent = false, onSeen }: { hand: HandRef; /** What stands on screen now: how many the list counts, and the newest one's id. */ onSeen?: ((count: number, newest: string | undefined) => void) | undefined; inbox?: Hex | undefined; raiser?: AsRaiser | undefined; asker?: Asker | undefined; /** Read only: this page is the raiser's and the raiser is not let in yet. */ silent?: boolean }) {
   const [found, setFound] = useState<{ listing: Listing; thread: Thread }>();
   const key = refKey(hand);
   const read = useCallback(async () => {
@@ -86,6 +86,10 @@ export function Comments({ hand, inbox, raiser, asker, silent = false }: { hand:
       clearInterval(timer);
     };
   }, [read]);
+  const [count, newest] = [found?.thread.count, found?.thread.last];
+  useEffect(() => {
+    if (count !== undefined) onSeen?.(count, newest);
+  }, [count, newest, onSeen]);
   if (!found) return null;
   return <Talk key={key} {...found} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} />;
 }
