@@ -249,6 +249,10 @@ jobs:
       - name: Test relay tests
         run: bun run test:relay
 
+      # The project's own relay for short links: what it takes and refuses, and how long it keeps it.
+      - name: Short-link relay tests
+        run: bun run test:short-relay
+
       # The preview server: tags and cards against local chains, its own client against scripted
       # nodes (one batch, CCIP-Read off, the deadline), the function form, and the server as a program.
       - name: View server tests
@@ -257,6 +261,10 @@ jobs:
       # The count server: the closed lists, what it keeps of a request, the bound on a day.
       - name: Count server tests
         run: bun run test:count
+
+      # The notice server: a ring only for a wrap a relay really holds, and nothing kept of a person.
+      - name: Notice server tests
+        run: bun run test:notify
 
       # The command-line tool against local chains: inspect, pass, thank-calldata, verify, find, recover.
       - name: Command-line tool tests
