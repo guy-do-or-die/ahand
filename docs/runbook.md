@@ -62,11 +62,10 @@ A money action already sent is never sent a second time. The device keeps each o
 
 The public services count requests by internet address, and a hall on one Wi-Fi is one address. On a local stand with the public configuration's pace an open Hand page asked the RPC about once a second, and the page of an answer just sent about twice a second. With a hundred people asking and each of the three RPCs answering 20 requests a second, a quarter of the reads failed and a phone still opened the Hand in two to four seconds.
 
-The page where a raiser reads the answers asks far more: each new answer has every kept one checked again. In the same conditions, reloading it with 30 answers left them without the button to thank for over 20 seconds, and with 130 none was shown in four minutes. Before a large meeting:
+The page where a raiser reads the answers asks about each answer once, four at a time, and again only about those the network did not answer for. In the same conditions 30 answers were all shown within 10 seconds of opening the page, 133 good ones among 200 messages within 35, and one more that came while the page was open within two. Before a large meeting:
 
-- Open the raiser's page early, on its own connection (a phone's hotspot), and leave it open. Answers that came one every three seconds were shown within seconds up to about 80, and then only once the last had come. Do not reload it.
-- Raise a few Hands rather than one, so each has fewer answers.
-- If "This couldn't be checked with the contract." stands under an answer you expect to be good, the RPC may have refused the question. Open the page again on another connection.
+- Open the raiser's page early, on its own connection (a phone's hotspot), and leave it open.
+- Answers stand in the order they came, the newest last. A few Hands rather than one keep each list short.
 
 ## The sequencer stops near an expiry
 
