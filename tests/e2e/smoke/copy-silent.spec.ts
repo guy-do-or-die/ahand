@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
+import { ACCOUNTS } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
 import { readStand, seed, standSlot, type StandInfo } from "../lib/stand";
 
@@ -58,18 +59,21 @@ async function shot(page: Page, name: string): Promise<void> {
 
 /**
  * Someone with only the copy: the page's own file and `typed` reach out, everything else is
- * refused and listed (the build's own network address first of all).
+ * refused and listed (the build's own network address first of all; what the index of names was
+ * asked, apart).
  */
-async function cutOff(browser: Browser): Promise<{ context: BrowserContext; page: Page; refused: string[] }> {
+async function cutOff(browser: Browser): Promise<{ context: BrowserContext; page: Page; refused: string[]; names: string[] }> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const refused: string[] = [];
+  const names: string[] = [];
   const typed = new URL(ownRpc).origin;
   await context.route(
     () => true,
     (route) => {
       const url = route.request().url();
       if (url.startsWith("file:") || url.startsWith("data:") || url.startsWith("blob:") || new URL(url).origin === typed) return route.continue();
-      refused.push(new URL(url).origin);
+      if (new URL(url).pathname.startsWith("/ns/batch/")) names.push(url);
+      else refused.push(new URL(url).origin);
       return route.abort("blockedbyclient");
     },
   );
@@ -80,7 +84,7 @@ async function cutOff(browser: Browser): Promise<{ context: BrowserContext; page
       socket.close({ code: 1011, reason: "cut off" });
     },
   );
-  return { context, page: await context.newPage(), refused };
+  return { context, page: await context.newPage(), refused, names };
 }
 
 async function openLink(page: Page, link: string): Promise<void> {
@@ -101,7 +105,7 @@ test("with its network silent, the copy links from the failure line to a network
   test.setTimeout(120_000);
   expect(onDisk, "the first test saved no copy").toBeTruthy();
   const expired = run.fixtures.expired;
-  const { context, page, refused } = await cutOff(browser);
+  const { context, page, refused, names } = await cutOff(browser);
   const errors: string[] = [];
   // WebKit at times reports a request refused above as an error of the page. Only the refused address passes.
   const ofTheRefused = (text: string) => text.includes("due to access control checks") && text.includes(`/${new URL(stand.rpc).host}/`);
@@ -159,8 +163,10 @@ test("with its network silent, the copy links from the failure line to a network
   await expect(page.getByTestId("shell-other-network")).toHaveCount(0);
   await shot(page, "copy-silent-hand-opened");
 
-  // Only the build's own network address was refused: the copy asked for nothing else.
+  // Only the build's own network address was refused, and the index of names for this Hand's raiser: the copy asked for nothing else.
   expect([...new Set(refused)]).toEqual([new URL(stand.rpc).origin]);
+  const accounts = names.flatMap((url) => decodeURIComponent(url).toLowerCase().match(/0x[0-9a-f]{40}/g) ?? []);
+  expect([...new Set(accounts)]).toEqual([ACCOUNTS.find(({ index }) => index === 1)!.address.toLowerCase()]);
   expect(errors).toEqual([]);
   await context.close();
 });
