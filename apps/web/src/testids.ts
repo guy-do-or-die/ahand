@@ -23,7 +23,6 @@ export const TID = {
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them
     ribbon: "shell-ribbon",
     openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it
-    oldNumber: "shell-old-number", // a number alone that named another Hand while the site stood on the other network
     header: "shell-header",
     logo: "shell-logo",
     lang: "shell-lang", // the footer's language bubble; data-value: the language in use; it opens the list

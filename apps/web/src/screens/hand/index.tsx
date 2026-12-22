@@ -21,7 +21,6 @@ import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Ro
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { arrivalOf, failureOf, notShownFailure, shakerStatements, type Failure, type Held } from "./held";
-import { OldNumber } from "../../shell/OldNumber";
 import { OtherNetwork } from "../../shell/OtherNetwork";
 import { showPerson } from "../../shell/person";
 import { handPath } from "../../chain/paths";
@@ -58,29 +57,22 @@ export default function HandViewScreen({ params }: ScreenProps) {
   const arrival = arrivalOf({ path: place.path, search: place.search, params }, held, peekHeld);
   // A link on screen is carried across a social login's reload (link-carry.ts).
   useHoldsLink(arrival.kind === "link");
-  // An old number is told of once this Hand is read, and never over one whose own words are in the address.
-  const at = place.path + place.search;
-  const [read, setRead] = useState<{ at: string; own: boolean }>();
-  const onRead = useCallback((own: boolean) => setRead({ at, own }), [at]);
 
   return (
-    <>
-      {arrival.kind === "public" && read?.at === at && !read.own ? <OldNumber place={place} params={params} /> : null}
-      <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="hand" data-arrival={arrival.kind}>
-        {arrival.kind === "link" ? <LinkView held={arrival.held} /> : null}
-        {arrival.kind === "short" ? <OpenShortView openKey={arrival.openKey} path={place.path} /> : null}
-        {arrival.kind === "public" ? <PublicView chainId={arrival.chainId} core={arrival.core} handId={arrival.handId} path={place.path} search={arrival.search} onRead={onRead} /> : null}
-        {arrival.kind === "nothing" ? (
-          <div className="mx-auto flex max-w-[620px] flex-col gap-4">
-            <Title>{t("hand.nothing.title")}</Title>
-            <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{t("hand.nothing.body")}</p>
-            <QuietButton onClick={() => navigate("/")} className="self-start">
-              {t("hand.toStart")}
-            </QuietButton>
-          </div>
-        ) : null}
-      </section>
-    </>
+    <section className="mx-auto w-full max-w-[1040px] px-6 pb-14 pt-8 md:px-10 md:pt-12" data-screen="hand" data-arrival={arrival.kind}>
+      {arrival.kind === "link" ? <LinkView held={arrival.held} /> : null}
+      {arrival.kind === "short" ? <OpenShortView openKey={arrival.openKey} path={place.path} /> : null}
+      {arrival.kind === "public" ? <PublicView chainId={arrival.chainId} core={arrival.core} handId={arrival.handId} path={place.path} search={arrival.search} /> : null}
+      {arrival.kind === "nothing" ? (
+        <div className="mx-auto flex max-w-[620px] flex-col gap-4">
+          <Title>{t("hand.nothing.title")}</Title>
+          <p className="m-0 text-[length:var(--fs-body-md)] leading-snug">{t("hand.nothing.body")}</p>
+          <QuietButton onClick={() => navigate("/")} className="self-start">
+            {t("hand.toStart")}
+          </QuietButton>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -141,16 +133,14 @@ function LinkView({ held }: { held: Held }) {
   return <HandBody key={again} core={opened.head.core} hand={opened.hand} opened={opened} description={cardDescription(opened)} onRetry={reread} />;
 }
 
-type PublicRead = { status: "checking" } | { status: "unreachable" } | { status: "failed"; failure: Failure } | { status: "ok"; hand: Hand; description: HandDescription; own: boolean };
+type PublicRead = { status: "checking" } | { status: "unreachable" } | { status: "failed"; failure: Failure } | { status: "ok"; hand: Hand; description: HandDescription };
 
 /**
  * A numbered or described address with no link. The Core in the path, or the main contract when none
  * is named, must be one this build trusts. With `d`, the words shown are the ones that matched
  * the dataHash Core keeps; an unlisted Hand's details are not in `d` and are not looked for.
- * `onRead` is told, once the network answered, whether the address carried this Hand's own words:
- * a number without them, or with another Hand's, may be an old one (shell/OldNumber.tsx).
  */
-function PublicView({ chainId, core, handId, path, search, onRead }: { chainId: number; core?: Address; handId: bigint; path: string; search: string; onRead: (own: boolean) => void }) {
+function PublicView({ chainId, core, handId, path, search }: { chainId: number; core?: Address; handId: bigint; path: string; search: string }) {
   const [shown, setShown] = useState<{ key: string; value: PublicRead }>();
   const [attempt, setAttempt] = useState(0);
   const [again, reread] = useReread();
@@ -167,12 +157,12 @@ function PublicView({ chainId, core, handId, path, search, onRead }: { chainId: 
       if (!named) return { status: "failed", failure: { id: "link.no-canonical-core", code: "NO MAIN CONTRACT", label: { id: "hand.code.noCanonical" } } };
       // A Hand the site does not show: refused by its number, before its words or its terms are read.
       if (notShown({ chainId, core: named, handId })) return { status: "failed", failure: notShownFailure({ chainId, core: named, handId }, SITE_NAME) };
-      if (!/(^\?|&)d=/.test(search)) return { status: "ok", hand: await getHand({ chainId, core: named, handId }), description: { status: "none" }, own: false };
+      if (!/(^\?|&)d=/.test(search)) return { status: "ok", hand: await getHand({ chainId, core: named, handId }), description: { status: "none" } };
       const { hand, publicPart } = await viewOf(`${originHere()}${path}${search}`, (seen) => getHand(seen), LINK_OPTIONS);
       if (!hand) return { status: "failed", failure: { id: "link.malformed", code: "LINK · MALFORMED", label: { id: "hand.code.link.malformed" } } };
       const read = publicPart ? readDescriptionOf(hand, publicPart) : undefined;
       const description: HandDescription = handDescriptionOf(read);
-      return { status: "ok", hand, description, own: publicPart !== undefined };
+      return { status: "ok", hand, description };
     })()
       .catch((error: unknown): PublicRead => {
         const failure = failureOf(error, { held: false, site: config.chain, there: (to) => placeThere(config.elsewhere, to, path + search) });
@@ -182,7 +172,6 @@ function PublicView({ chainId, core, handId, path, search, onRead }: { chainId: 
         if (!live) return;
         busy.current = false;
         setShown({ key, value });
-        if (value.status !== "unreachable") onRead(value.status === "ok" && value.own);
       });
     return () => {
       live = false;

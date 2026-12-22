@@ -27,7 +27,7 @@ Which site a project serves is decided by that Root Directory and nothing else, 
 While both stand on Base Sepolia the two are the same app at two addresses. Once the site is on Base each names the other (`elsewhere`, written by `siteConfig`):
 
 - A link names its network in its own bytes, so one to a Hand on the other network is refused, and the refusal leads on: the same path, `d` and link at the other address ([app](app.md#the-other-site)).
-- A number alone (`/12`, `/12/proof`, `/care/12`) names none. At `https://ahand.in` it named a Hand on Base Sepolia until the site left it and names Base's since. `OLD_HANDS` is how many there were, and up to that number the page says where the other Hand is. Read it again in the commit that moves the site.
+- A number alone (`/12`, `/12/proof`, `/care/12`) names none. At `https://ahand.in` it named a Hand on Base Sepolia until the site left it and names Base's since. Those Hands are in an earlier Core that no site reads any more.
 - Everything a browser keeps is kept for one address: the lists of My hands, answers on their way, a login, the kept copy of the site. Nothing of it moves to the other site.
 - A passkey works at the address it was made at and no other: the one of aHand's own keys, and Privy's, unless Privy is asked to use the root domain for the app ([passkeys](https://docs.privy.io/authentication/user-authentication/login-methods/passkey)).
 

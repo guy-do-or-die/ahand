@@ -1,4 +1,3 @@
-import { plugin } from "bun";
 import { describe, expect, test } from "bun:test";
 import { seenIn, type LinkOptions } from "@ahand/sdk";
 import { readFileSync } from "node:fs";
@@ -8,17 +7,11 @@ import { parseConfig } from "./config/load";
 import { linkThere, pathFromThere, placeThere } from "./elsewhere";
 
 const example = readFileSync(join(import.meta.dir, "config/config.example.json"), "utf8");
-plugin({
-  name: "ahand-config",
-  setup(build) {
-    build.module("virtual:ahand-config", () => ({ contents: `export default ${example};`, loader: "js" }));
-  },
-});
 
 /** The site on Base, and the test site, as each names the other. */
 const BASE = 8453;
 const SEPOLIA = 84532;
-const TEST = { chainId: SEPOLIA, site: "https://play.example", oldHands: 53 };
+const TEST = { chainId: SEPOLIA, site: "https://play.example" };
 const MAIN = { chainId: BASE, site: "https://site.example" };
 const OTHER_CORE = `0x${"ab".repeat(20)}`;
 const LINK = "AQIDBAUGBwgJCgsMDQ4PEA";
@@ -82,7 +75,7 @@ describe("the other site in the configuration", () => {
   test("it is another chain aHand knows, at another site's origin", () => {
     expect(parseConfig({ ...raw, elsewhere: TEST }).elsewhere).toEqual(TEST);
     expect(parseConfig(raw).elsewhere).toBeUndefined();
-    for (const bad of [{ ...TEST, chainId: raw.chain.id }, { ...TEST, chainId: 10 }, { ...TEST, site: raw.site }, { ...TEST, site: "nowhere" }, { ...TEST, oldHands: -1 }]) {
+    for (const bad of [{ ...TEST, chainId: raw.chain.id }, { ...TEST, chainId: 10 }, { ...TEST, site: raw.site }, { ...TEST, site: "nowhere" }]) {
       expect(() => parseConfig({ ...raw, elsewhere: bad })).toThrow(/elsewhere/);
     }
   });
@@ -90,30 +83,5 @@ describe("the other site in the configuration", () => {
     const sepolia = JSON.parse(readFileSync(join(import.meta.dir, "config/base-sepolia.json"), "utf8"));
     expect(parseConfig({ ...sepolia, elsewhere: MAIN }).elsewhere).toEqual(MAIN);
     expect(() => parseConfig({ ...sepolia, elsewhere: { ...MAIN, site: "http://site.example" } })).toThrow(/https/);
-  });
-});
-
-describe("a number alone, from before the site moved (shell/OldNumber.tsx)", async () => {
-  const { isOldNumber } = await import("./shell/OldNumber");
-  const site = { chain: BASE, oldHands: 53 };
-  const at = (path: string) => ({ path });
-  const params = (hand: string, more = {}) => ({ chain: String(BASE), hand, ...more });
-
-  test("is told apart up to the number the site had when it moved", () => {
-    expect(isOldNumber(at("/12"), params("12"), at("/12"), undefined, site)).toBe(true);
-    expect(isOldNumber(at("/12/proof"), params("12"), at("/12/proof"), undefined, site)).toBe(true);
-    expect(isOldNumber(at("/53"), params("53"), at("/53"), undefined, site)).toBe(true);
-    for (const hand of ["0", "54", "9".repeat(78)]) expect(isOldNumber(at(`/${hand}`), params(hand), at(`/${hand}`), undefined, site)).toBe(false);
-  });
-
-  test("never for an address that says which Hand it means: a link, a chain, another contract", () => {
-    expect(isOldNumber(at("/12"), params("12"), at("/12"), "https://site.example/12?d=AA", site)).toBe(false);
-    expect(isOldNumber(at("/84532/12"), { chain: String(SEPOLIA), hand: "12" }, at("/84532/12"), undefined, site)).toBe(false);
-    expect(isOldNumber(at(`/${OTHER_CORE}/12`), params("12", { core: OTHER_CORE }), at(`/${OTHER_CORE}/12`), undefined, site)).toBe(false);
-  });
-
-  test("nor for a page the app itself led to, nor on a site that never moved", () => {
-    expect(isOldNumber(at("/care/12"), params("12"), at("/my/raised"), undefined, site)).toBe(false);
-    expect(isOldNumber(at("/12"), params("12"), at("/12"), undefined, { chain: SEPOLIA })).toBe(false);
   });
 });

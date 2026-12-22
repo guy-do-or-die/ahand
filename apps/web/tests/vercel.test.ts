@@ -40,7 +40,6 @@ import {
   NOTIFY_ENTRY,
   NOTIFY_PATHS,
   NOTIFY_URL,
-  OLD_HANDS,
   PUBLIC_CONFIG,
   publicConfig,
   projectProblem,
@@ -233,8 +232,8 @@ describe("the two sites name each other once they are on two networks", () => {
     expect(siteConfig("test", "base-sepolia").elsewhere).toBeUndefined();
   });
 
-  test.if(recorded)("and the site leads to the test site for the test network's, and knows how many its old numbers named", () => {
-    expect(siteConfig("main", "base").elsewhere).toEqual({ chainId: 84532, site: siteAddress("test"), oldHands: OLD_HANDS });
+  test.if(recorded)("and the site leads to the test site for the test network's", () => {
+    expect(siteConfig("main", "base").elsewhere).toEqual({ chainId: 84532, site: siteAddress("test") });
   });
 });
 
