@@ -6,7 +6,7 @@ const SLIVER = 0.05;
 /**
  * The round a Signal stands in, the one drawing of a Signal wherever it stands. In a person's
  * sheet the count keeps the middle of the round and the hand stands out of it, over its upper
- * left edge (`out`), as a gesture's hand stands out of its button: the two read as one piece and
+ * left edge (`out`; over the upper right in the right half of a row, design/talk.css), as a gesture's hand stands out of its button: the two read as one piece and
  * the hand is not shut in a frame. Under a donation the hand alone is inside. A Signal that is
  * only counted (the gestures: ✋, 🤝, 🙌, 🙏) is given no `part` and stands on a disc of tone:
  * nothing is on its way. A Signal that comes at a sum (👍, 👎) is given `part`, how far the next

@@ -532,7 +532,14 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signal .ah-ring {
   width: 100%;
 }
-/* What waits to be recorded: a small figure in ink on the disc's upper edge. */
+/* The right half of the row is turned round as 👎 is over it: its hands stand out over the upper
+   right edge. With every hand on the left the row's weight stood a third of a disc left of its
+   middle, and only its left end reached past the block's edge. */
+.ah-signal[data-turned] .ah-ring__out {
+  right: -12%;
+  left: auto;
+}
+/* What waits to be recorded: a small figure in ink on the disc's upper edge, on the side its hand is not. */
 .ah-signal__more {
   position: absolute;
   top: -3px;
@@ -549,6 +556,10 @@ dialog.ah-sheet .ah-sheet__panel {
   line-height: 1;
   color: var(--paper);
   text-align: center;
+}
+.ah-signal[data-turned] .ah-signal__more {
+  right: auto;
+  left: -5px;
 }
 /* The line that records them: its words, one quiet action and the fee, on one baseline where they fit. */
 .ah-take {
