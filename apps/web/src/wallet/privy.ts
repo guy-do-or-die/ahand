@@ -248,6 +248,56 @@ export function watchPrivyPhase(listener: () => void): () => void {
 
 type Listener = (...args: unknown[]) => void;
 
+/** How long to wait before a signature is asked again, once per try. */
+const AGAIN_MS = [600, 2_000];
+
+/** What a wallet Privy keeps is asked for that leaves no trace when it fails: a signature, never a transaction. */
+const SIGNATURES = new Set(["eth_signTypedData_v4", "personal_sign", "secp256k1_sign"]);
+
+/**
+ * Privy's frame lost a request of its own on the way to Privy's server: no answer at all, a limit
+ * (429) or a server's failure (5xx), in the words its fetch puts into the message; or 4900, the
+ * one code Privy's provider gives whatever went wrong under a raw signature.
+ */
+function lostOnTheWay(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let node = error; node && typeof node === "object" && !seen.has(node); node = (node as { cause?: unknown }).cause) {
+    seen.add(node);
+    const { code, message } = node as { code?: unknown; message?: unknown };
+    if (code === 4001) return false;
+    if (code === 4900) return true;
+    if (typeof message === "string" && /<no response>|Failed to fetch|Load failed|NetworkError|^\[[A-Z]+\] "[^"]*": (429|5\d\d)\b/.test(message)) return true;
+  }
+  return false;
+}
+
+/**
+ * A signature by a wallet Privy keeps, asked again when the network dropped it. The first one on a
+ * device fetches the wallet's key from Privy's server, and Privy gives up at the first lost
+ * request: on a phone's network that would end a whole raise before anything is sent.
+ */
+export async function signSteadily<T>(ask: () => Promise<T>, waits: readonly number[] = AGAIN_MS): Promise<T> {
+  for (const wait of waits) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (!lostOnTheWay(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return ask();
+}
+
+/** The provider of a wallet Privy keeps, with its signatures asked steadily; everything else passes through. */
+export function steadyProvider(inner: EIP1193Provider, waits?: readonly number[]): EIP1193Provider {
+  return {
+    request: ((args: { method: string; params?: unknown }) =>
+      SIGNATURES.has(args.method) ? signSteadily(() => inner.request(args as never), waits) : inner.request(args as never)) as EIP1193Provider["request"],
+    on: ((event: string, listener: Listener) => inner.on(event as never, listener as never)) as EIP1193Provider["on"],
+    removeListener: ((event: string, listener: Listener) => inner.removeListener(event as never, listener as never)) as EIP1193Provider["removeListener"],
+  };
+}
+
 /**
  * The person's provider as the app sees it: every request passes through unchanged while the
  * session lasts, and after "Log out" every request is refused with 4100, so a screen that kept an

@@ -970,6 +970,7 @@
   padding: 14px 18px;
 }
 .ah-alert__label {
+  overflow-wrap: anywhere;
   font-size: var(--fs-body-xs);
   color: var(--paper-a75);
 }

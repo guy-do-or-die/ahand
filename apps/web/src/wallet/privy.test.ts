@@ -29,6 +29,7 @@ import {
   type PrivyHost,
   type PrivyLoader,
   type PrivyLoginMethod,
+  steadyProvider,
 } from "./privy";
 import { markPrivy, privyMarked, privyReturning } from "./privy-mark";
 import { canBatch } from "./send";
@@ -597,5 +598,41 @@ describe("adding a passkey to a Privy account (the person sheet's \"Add a passke
     expect(privyPasskeysOf(undefined)).toBeUndefined();
     expect(privyPasskeysOf({ type: "injected" })).toBeUndefined();
     expect(await privyAddPasskeyOf({ type: "injected" })).toBe("failed");
+  });
+});
+
+describe("a signature the network dropped", () => {
+  const LOST = '[POST] "/api/v1/embedded_wallets/0x00/recovery/key_material": <no response> Failed to fetch';
+  const failing = (errors: unknown[]) => {
+    let asked = 0;
+    const request = async () => {
+      const error = errors[asked++];
+      if (error) throw error;
+      return "0xsigned";
+    };
+    return { provider: { request, on: () => undefined, removeListener: () => undefined } as unknown as EIP1193Provider, asked: () => asked };
+  };
+  const sign = (provider: EIP1193Provider, method = "eth_signTypedData_v4") => steadyProvider(provider, [0, 0]).request({ method, params: [] } as never) as Promise<unknown>;
+
+  test("is asked again, twice at most", async () => {
+    const twice = failing([new Error(LOST), Object.assign(new Error("Disconnected"), { code: 4900 })]);
+    expect(await sign(twice.provider)).toBe("0xsigned");
+    expect(twice.asked()).toBe(3);
+    const always = failing([1, 2, 3, 4].map(() => new Error('[POST] "/api/v1/x": 503 Service Unavailable')));
+    expect(sign(always.provider)).rejects.toThrow("503");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(always.asked()).toBe(3);
+  });
+
+  test("a no, a refusal and a transaction are never asked twice", async () => {
+    for (const [error, method] of [
+      [Object.assign(new Error("User rejected the request."), { code: 4001 }), "eth_signTypedData_v4"],
+      [new Error('[POST] "/api/v1/x": 401 Unauthorized'), "eth_signTypedData_v4"],
+      [new Error(LOST), "eth_sendTransaction"],
+    ] as const) {
+      const once = failing([error]);
+      await sign(once.provider, method).then(() => { throw new Error("it went through"); }, (e) => expect(e).toBe(error));
+      expect(once.asked()).toBe(1);
+    }
   });
 });
