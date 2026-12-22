@@ -147,6 +147,8 @@ function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
     };
   }, [coreHand, signals, give, list, asker.data, asker.loading, chainId, handId]);
 
+  // Only a thanked Hand has an answer to put a 👎 on: any other state says so instead of waiting for one.
+  if (coreHand && read.data?.state !== undefined && read.data.state !== "thanked") return <Frame><p className="ah-note m-0" data-testid={TID.down.none}>{t("down.closedWindow")}</p></Frame>;
   return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={undefined} />;
 }
 
@@ -203,7 +205,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const doneeId = fund?.doneeId ?? 0n;
   const isSpeaker = account !== undefined && prepared !== undefined && isAddressEqual(account, prepared.speaker);
 
-  const allowance = useBlockRead(account && signals && coreHand && payNow === "money" ? `${account}:${coreHand.token}:${signals.address}` : undefined, () => clientOf(prepared!.chainId).readContract({ address: coreHand!.token, abi: erc20Abi, functionName: "allowance", args: [account!, signals!.address] }), prepared?.chainId);
+  const allowance = useBlockRead(prepared && account && signals && coreHand && payNow === "money" ? `${account}:${coreHand.token}:${signals.address}` : undefined, () => clientOf(prepared!.chainId).readContract({ address: coreHand!.token, abi: erc20Abi, functionName: "allowance", args: [account!, signals!.address] }), prepared?.chainId);
   const needsApprove = payNow === "money" && allowance.data !== undefined && allowance.data < takes;
   const calls = useMemo<Call[] | undefined>(() => {
     if (!prepared || !signals || !coreHand || takes === 0n || none) return undefined;

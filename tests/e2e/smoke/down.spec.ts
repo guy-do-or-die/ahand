@@ -57,7 +57,7 @@ async function downOpen(page: Page, handId: string): Promise<void> {
   await expect(page.getByTestId("down-against")).toBeVisible({ timeout: 30_000 });
 }
 
-test("a second 👎 on the same hand is not offered, and another account is told it is not theirs to put", async ({ browser }) => {
+test("a second 👎 on the same hand is not offered, and on another device there is no answer to put one on", async ({ browser }) => {
   const [asking, helping, other] = [await newcomer(chain, stand, 20n * USD), await newcomer(chain, stand, 0n), await newcomer(chain, stand, 10n * USD)];
   const { context, page, wallet } = await phoneOf(browser, stand, asking);
   const handId = await thanked(page, asking, helping, "5");
@@ -128,8 +128,6 @@ test("a 👎 paid out of what the account has counted: no money leaves, and the 
 });
 
 test("the way in from the hand's own page, by an account already logged in, opens the screen with its 👎 to put", async ({ browser }) => {
-  // Fails today: the screen reads the allowance before it knows which 👎 it prepares, and stops. Drop this line with the fix.
-  test.fail();
   const [asking, helping] = [await newcomer(chain, stand, 20n * USD), await newcomer(chain, stand, 0n)];
   const { context, page } = await phoneOf(browser, stand, asking);
   const handId = await thanked(page, asking, helping, "5");
@@ -148,8 +146,6 @@ test("the way in from the hand's own page, by an account already logged in, open
 });
 
 test("before the hand's end the screen says there is no 👎 to put, logged in or not", async ({ browser }) => {
-  // Fails today: the screen says "Loading…" for good, and stops once somebody logs in. Drop this line with the fix.
-  test.fail();
   const asking = await newcomer(chain, stand, 20n * USD);
   const { context, page } = await phoneOf(browser, stand, asking);
   await page.goto(`/down/raised/${raisedBy(asking, "5").handId}`);
