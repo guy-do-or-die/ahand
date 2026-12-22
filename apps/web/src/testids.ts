@@ -124,7 +124,6 @@ export const TID = {
     empty: "hands-empty",
     failed: "hands-failed",
     elsewhere: "hands-elsewhere", // the same list in its own reader
-    report: "hands-report", // the mail address for a complaint
   },
   raise: {
     nav: "raise-nav", // the strip of sections; each item carries data-section
@@ -361,6 +360,7 @@ export const TID = {
     comments: "hand-comments", // what everyone says of a public Hand; data-state: open | closed, whether it takes more
     commentInput: "hand-comment-input",
     commentSend: "hand-comment-send",
+    report: "hand-report", // the mail address for a complaint about this Hand
     commentAs: "hand-comment-as", // under whose name a comment goes; data-value: own | none
     checking: "hand-checking",
     card: "hand-card",

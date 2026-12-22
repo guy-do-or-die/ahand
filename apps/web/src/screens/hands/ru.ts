@@ -9,7 +9,6 @@ const ru = {
   "hands.comments": "{n, plural, one {# комментарий} few {# комментария} many {# комментариев} other {# комментария}}",
   "hands.where": "Этот список хранится в {list}.",
   "hands.elsewhere": "Открыть в {reader}",
-  "hands.report": "Пожаловаться на руку:",
 };
 
 export default ru;

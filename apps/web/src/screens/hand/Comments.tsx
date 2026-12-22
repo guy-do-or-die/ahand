@@ -5,6 +5,7 @@ import { bytesToHex, isAddressEqual, keccak256, sliceHex, type Address, type Hex
 
 import { config } from "../../config";
 import { nameLabel, nameOnScreen, routeNames } from "../../default-name";
+import { originHere } from "../../here";
 import { t } from "../../i18n";
 import { listingOf, refKey, type Comment, type Listing, type Thread } from "../../lists";
 import { useNames } from "../../names";
@@ -242,6 +243,19 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again }: { listing
           <ChatBox value={draft} onChange={setDraft} onSend={() => void send()} busy={going !== undefined} label={t("hand.comments.write")} maxLength={MOST} inputTestId={TID.hand.commentInput} sendTestId={TID.hand.commentSend} />
           {asking && ownWindow(wallet) ? <WindowWhy>{t("hand.comments.window")}</WindowWhy> : null}
         </div>
+      ) : null}
+      {/* A list is open to anyone's words, so whoever reads one can say that it is wrong. The letter names the Hand itself. */}
+      {listing.report && !raiser && !silent ? (
+        <p className="ah-label ah-label--dim m-0">
+          {t("hand.comments.report")}{" "}
+          <a
+            href={`mailto:${listing.report}?subject=${encodeURIComponent(`aHand #${hand.handId}`)}&body=${encodeURIComponent(`${originHere()}/${hand.handId}\n\n`)}`}
+            className="text-[color:var(--ink-a70)] underline underline-offset-[3px]"
+            data-testid={TID.hand.report}
+          >
+            {listing.report}
+          </a>
+        </p>
       ) : null}
       <Proof>
         <p className="ah-meta ah-meta--exact m-0 break-all">

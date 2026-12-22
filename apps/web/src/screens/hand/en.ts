@@ -97,6 +97,7 @@ const en = {
 
   "hand.comments.title": "Comments",
   "hand.comments.none": "No comments yet.",
+  "hand.comments.report": "Report this hand:",
   "hand.comments.write": "Write a comment",
   "hand.comments.howto": "Everyone sees comments. To get the reward, press “I can help”.",
   "hand.comments.public": "Everyone sees comments.",
