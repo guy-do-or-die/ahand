@@ -101,6 +101,11 @@ const en = {
   "hand.comments.howto": "Everyone sees comments. To get the reward, press “I can help”.",
   "hand.comments.public": "Everyone sees comments.",
   "hand.comments.failed": "The comment wasn't sent. Try again.",
+  "hand.comments.as": "Comment under your name?",
+  "hand.comments.as.own": "Everyone can open your profile from the comment.",
+  "hand.comments.as.none": "You get a made-up name, a new one under every hand.",
+  "hand.comments.window": "Your account confirms that the name is yours. Nothing is paid.",
+  "hand.comments.noName": "This kind of account can't put its name on a comment. Choose “Anonymously”.",
 };
 
 export default en;

@@ -1,9 +1,9 @@
 import type { HandRef } from "@ahand/deliver";
-import { bitsocialAuthorOf, handPostContent, isRaiserMark, readHandComment, signHandComment, signHandPost, signRaiserMark } from "@ahand/sdk";
+import { bitsocialAuthorOf, bitsocialWalletOf, bitsocialWalletProofText, handPostContent, isRaiserMark, readHandComment, signHandComment, signHandPost, signRaiserMark } from "@ahand/sdk";
 import { isAddress, type Address, type Hex } from "viem";
 
 import type { BitsocialListConfig } from "./config/schema";
-import { refKey, type Comment, type HandWords, type ListedHand, type Listing, type Offered, type Thread, type Voice } from "./lists";
+import { refKey, type Claim, type Comment, type HandWords, type ListedHand, type Listing, type Offered, type Thread, type Voice } from "./lists";
 
 /**
  * The Bitsocial kind of open list (lists.ts): a community and the node that takes its posts. The
@@ -30,6 +30,7 @@ export function bitsocialListing(config: BitsocialListConfig): Listing {
     elsewhere: { name: "Seedit", at, url: `https://seedit.app/#/s/${at}` },
     hands: () => listedHands(config),
     thread: (hand, inbox) => threadOf(config, hand, inbox),
+    claim: claimOf,
     say: (hand, entry, text, voice) => sayComment(config, hand, entry, text, voice),
   };
 }
@@ -76,6 +77,7 @@ export async function offerHandPost(config: Place, secret: Hex, words: HandWords
     title: words.title,
     content: handPostContent(words.content, words.terms),
     link: words.link,
+    ...(words.by ? { author: { displayName: words.by } } : {}),
     timestamp: Math.floor((ports.now ?? Date.now)() / 1000),
   });
   return hand(`${config.node}/relay`, { publication }, bitsocialAuthorOf(secret).address, ports);
@@ -109,9 +111,16 @@ export async function threadOf(config: Place, hand: HandRef, inbox: Hex | undefi
     const said = readHandComment(publication, at);
     if (!said || typeof id !== "string") return [];
     const mark = { chainId: hand.chainId, core: hand.core, handId: BigInt(hand.handId), author: said.author };
-    return [{ id, author: said.author, publicKey: said.publicKey, raiser: inbox !== undefined && isRaiserMark(raiser, inbox, mark), text: said.content, at: said.timestamp }];
+    return [{ id, author: said.author, publicKey: said.publicKey, ...(said.wallet ? { account: said.wallet } : {}), raiser: inbox !== undefined && isRaiserMark(raiser, inbox, mark), text: said.content, at: said.timestamp }];
   });
   return { entry: thread.post, open: thread.open === true, comments: comments.sort((a, b) => a.at - b.at) };
+}
+
+/** BSIP-22: the account signs a fixed text that names the comment key, itself and the time. */
+export function claimOf(secret: Hex, account: Address, now: () => number = Date.now): Claim {
+  const { address } = bitsocialAuthorOf(secret);
+  const timestamp = Math.floor(now() / 1000);
+  return { text: bitsocialWalletProofText(address, account, timestamp), read: (signature) => bitsocialWalletOf(address, account, timestamp, signature) };
 }
 
 /** Signs a comment and hands it to the node, with the raiser's mark when the raiser writes. */
@@ -122,6 +131,7 @@ export async function sayComment(config: Place, to: HandRef, entry: string, text
     ...(config.name ? { communityName: config.name } : {}),
     postCid: entry,
     content: text,
+    ...(voice.name || voice.wallet ? { author: { ...(voice.name ? { displayName: voice.name } : {}), ...(voice.wallet ? { wallets: { eth: voice.wallet } } : {}) } } : {}),
     timestamp: Math.floor((ports.now ?? Date.now)() / 1000),
   });
   const raiser = voice.inboxSecret ? signRaiserMark(voice.inboxSecret, { chainId: to.chainId, core: to.core, handId: BigInt(to.handId), author }) : undefined;

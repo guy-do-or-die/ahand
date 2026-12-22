@@ -20,7 +20,8 @@ import { connectedWallet, switchToAppChain, withClientNetworks } from "./state";
 
 export type TypedOutcome = ({ ok: true } & TypedAnswer) | { ok: false; reason: "no-wallet" | "rejected" | "failed" | "wrong-network"; message?: string; /** What the wallet answered, for the lens (wallet/said.ts). */ said?: string };
 
-function rejected(error: unknown): boolean {
+/** The person said no, wherever in the error it is written. */
+export function rejected(error: unknown): boolean {
   let node: unknown = error;
   const seen = new Set<unknown>();
   while (node && typeof node === "object" && !seen.has(node)) {

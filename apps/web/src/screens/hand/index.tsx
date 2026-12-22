@@ -30,7 +30,7 @@ import { handPath } from "../../chain/paths";
 import { Refund } from "./Refund";
 import { Refused } from "./Refused";
 import { Unreachable } from "./Unreachable";
-import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, useDecimals, useGiveCheck, useOpening, useReread, useRouteHands, type GiveCheck } from "./useHeld";
+import { LINK_OPTIONS, cardDescription, getHand, isListed, peekHeld, pollNow, raiserOf, useDecimals, useGiveCheck, useNameOf, useOpening, useReread, useRouteHands, type GiveCheck } from "./useHeld";
 
 /**
  * The Hand view: the screen most people will ever see. It serves every
@@ -198,14 +198,14 @@ function PublicView({ chainId, core, handId, path, search, onRead }: { chainId: 
   if (value.status === "checking") return <Checking />;
   if (value.status === "unreachable") return <Unreachable retry={retry} held={false} />;
   if (value.status === "failed") return <Refused failure={value.failure} onRetry={retry} />;
-  return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} {...(value.talk ? { talk: value.talk } : {})} onRetry={reread} />;
+  return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} own={value.own} {...(value.talk ? { talk: value.talk } : {})} onRetry={reread} />;
 }
 
 /**
  * The Hand itself: the Hand card, the route, and what can be done from here at the network's
  * time. `opened` is the proven link; without it this is the public view.
  */
-function HandBody({ core, hand, opened, description, talk, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; talk?: Talked; onRetry: () => void }) {
+function HandBody({ core, hand, opened, description, own = false, talk, onRetry }: { core: Address; hand: Hand; opened?: OpenedAddress; description: HandDescription; /** Without a link: the address carried this Hand's own public words. */ own?: boolean; talk?: Talked; onRetry: () => void }) {
   const inMiniApp = useInMiniApp();
   const read = useHand(core, hand.handId);
   const now = useNow();
@@ -218,6 +218,9 @@ function HandBody({ core, hand, opened, description, talk, onRetry }: { core: Ad
   const decimals = useDecimals(read.data?.coreHand.token);
   const left = useMemo(() => (opened ? shakesLeft(opened.hand, opened.signedShakes) : undefined), [opened]);
   const people = useRouteHands(opened);
+  // A public view has no route, and its raiser is asked for by name only where the address itself says the Hand is not hidden.
+  const alone = useNameOf(opened ? undefined : hand.raiser, own);
+  const raiserName = opened ? raiserOf(people) : alone;
   const giveCheck = useGiveCheck(core, opened?.head.kind === "give" ? opened : undefined);
   const there = read.data !== undefined && read.data.state !== "missing";
   useEffect(() => {
@@ -262,6 +265,8 @@ function HandBody({ core, hand, opened, description, talk, onRetry }: { core: Ad
     if (who) showPerson(who, { role: hand.role === "raiser" ? "raiser" : "onRoute", ...(hand.name ? { name: hand.name, nameFrom: hand.nameFrom! } : {}) });
   };
 
+  const onRaiser = () => showPerson(view.raiser, { role: "raiser", ...(raiserName ? { name: raiserName.name, nameFrom: raiserName.source } : {}) });
+
   const card = (
     <div data-testid={TID.hand.card} data-state={shown ?? "unknown"} data-offline={cut} data-description={description.status} data-reward={view.reward.toString()}>
       <HandCard
@@ -275,7 +280,8 @@ function HandBody({ core, hand, opened, description, talk, onRetry }: { core: Ad
         {...(closed ? { closedAt: view.closedAt } : {})}
         {...(claimBps !== undefined ? { claimBps } : {})}
         raiser={view.raiser}
-        onRaiser={() => showPerson(view.raiser, { role: "raiser" })}
+        {...(raiserName ? { raiserName } : {})}
+        onRaiser={onRaiser}
         handId={view.handId}
         offlineSaid={cut && !closed}
         {...(block ? { block } : {})}
@@ -333,7 +339,7 @@ function HandBody({ core, hand, opened, description, talk, onRetry }: { core: Ad
 
       {opened || talk ? (
         <div className="flex min-w-0 flex-col gap-6 md:col-start-1 md:row-start-2">
-          {talk ? <Comments hand={{ chainId: opened?.head.chainId ?? config.chain.id, core, handId: hand.handId.toString() }} inbox={talk.inbox} /> : null}
+          {talk ? <Comments hand={{ chainId: opened?.head.chainId ?? config.chain.id, core, handId: hand.handId.toString() }} inbox={talk.inbox} asker={{ account: hand.raiser, onPerson: onRaiser }} /> : null}
           {opened ? <Evidence opened={opened} left={left ?? 0} proof={proof} check={state === "open"} /> : null}
         </div>
       ) : null}

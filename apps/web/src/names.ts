@@ -18,7 +18,8 @@ import { useInMiniApp } from "./miniapp";
  * together, and a name of somebody's other address is not this one's.
  *
  * What the index learns is the reader's network address and the accounts asked about, together. So
- * only accounts that signed their pass themselves are asked, and none for a hidden Hand.
+ * only accounts that showed themselves are asked: the raiser, whose account Core records, whoever
+ * signed their own pass and whoever put their account on a public comment. None for a hidden Hand.
  */
 
 /** Where a name was read. */
@@ -126,15 +127,16 @@ async function readNames(resolver: string, accounts: readonly string[]): Promise
 
 /**
  * Every account's name, by account in lower case: the one it was `found` under, or its default name.
- * `accounts` stand in the route's order, so of two alike the later is "another". Before the index
- * has `settled` only what was found is given.
+ * `accounts` stand in the route's order, so of two alike the later is "another". Only those the
+ * index is done with are given here: a name is never swapped under the reader's eyes.
  */
-export function namesOf(accounts: readonly Address[], found: ReadonlyMap<string, AccountName>, settled: boolean): Map<string, AccountName> {
+export function namesOf(accounts: readonly Address[], found: ReadonlyMap<string, AccountName>): Map<string, AccountName> {
   const names = new Map(found);
-  if (!settled) return names;
   for (const [account, { name, another }] of routeNames(accounts.filter((each) => !found.has(each.toLowerCase())))) names.set(account, { name, source: "address", ...(another ? { another } : {}) });
   return names;
 }
+
+const NOBODY: ReadonlySet<string> = new Set();
 
 /**
  * The names of `accounts`, in the route's order, by account in lower case. With `ask` false (a
@@ -145,12 +147,14 @@ export function useNames(accounts: readonly Address[], ask: boolean): ReadonlyMa
   const inFarcaster = useInMiniApp();
   const resolver = ask ? config.names?.resolver : undefined;
   const key = accounts.map((account) => account.toLowerCase()).join(",");
-  const [answered, setAnswered] = useState<string>();
+  // Whom the index has answered or failed for. It only grows: when one more account is met, the names already on screen stay.
+  const [settled, setSettled] = useState<ReadonlySet<string>>(NOBODY);
   useEffect(() => {
     if (!resolver || key === "") return;
     let live = true;
-    const settle = () => live && setAnswered(key);
-    readNames(resolver, key.split(",")).then(settle, settle);
+    const all = key.split(",");
+    const settle = () => live && setSettled((before) => new Set([...before, ...all]));
+    readNames(resolver, all).then(settle, settle);
     return () => {
       live = false;
     };
@@ -164,6 +168,6 @@ export function useNames(accounts: readonly Address[], ask: boolean): ReadonlyMa
         if (name) found.set(account, name);
       }
     }
-    return namesOf(all, found, !resolver || answered === key || all.every((account) => read.has(account)));
-  }, [key, resolver, answered, inFarcaster]);
+    return namesOf(resolver ? all.filter((account) => settled.has(account) || read.has(account)) : all, found);
+  }, [key, resolver, settled, inFarcaster]);
 }

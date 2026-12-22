@@ -1,4 +1,5 @@
 import type { NostrEvent } from "@ahand/deliver";
+import type { BitsocialWallet } from "@ahand/sdk";
 import { bytesToHex, hexToBytes, isHex, type Address, type Hex } from "viem";
 
 import type { Intent } from "../wallet/send";
@@ -340,12 +341,16 @@ export interface CursorRecord {
 /**
  * The key this device signs its public comments under one Hand with (src/lists.ts), so a second
  * comment there comes from the same author. Each Hand has its own: nothing public ties a person's
- * comments under two Hands together. It signs no Shake, no Give and moves no money.
+ * comments under two Hands together. Comments an account put its name on have a key of their own, so
+ * what the same person wrote there without a name stays without one. It signs no Shake, no Give and
+ * moves no money.
  */
 export interface VoiceRecord {
-  /** `handKey` of the Hand. */
+  /** `handKey` of the Hand; with `#` and an account after it, the key that account put its name on there. */
   hand: string;
   secret: Hex;
+  /** That account's own word that the key is its, asked for once. */
+  wallet?: BitsocialWallet;
 }
 
 interface EscrowRecord {

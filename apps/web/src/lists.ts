@@ -1,5 +1,6 @@
 import type { HandRef } from "@ahand/deliver";
-import type { Hex } from "viem";
+import type { BitsocialWallet } from "@ahand/sdk";
+import type { Address, Hex } from "viem";
 
 import { bitsocialListing } from "./bitsocial";
 import type { ListConfig, ListKind } from "./config/schema";
@@ -25,6 +26,8 @@ export interface HandWords {
   /** Empty for a Hand without details. */
   content: string;
   link: string;
+  /** The raiser's name as this site shows it, for the list's other clients to write too. */
+  by?: string;
   /** The Hand's terms as Core has them, for a list whose readers see no card; `decimals` only for a token this build lists. */
   terms: { reward: bigint; decimals?: number; expiry: number };
 }
@@ -46,6 +49,8 @@ export interface Comment {
   author: string;
   /** The author's public key, for the default name. */
   publicKey: Uint8Array;
+  /** The account whose own signature says the author is it, where one does. */
+  account?: Address;
   /** The Hand's own inbox key says the author is the raiser. */
   raiser: boolean;
   text: string;
@@ -66,6 +71,17 @@ export interface Thread {
 export interface Voice {
   secret: Hex;
   inboxSecret?: Hex;
+  /** The name this site shows its author under, for the list's other clients to write too. */
+  name?: string;
+  /** The account the author put on the comment, by that account's own signature (`claim`). */
+  wallet?: BitsocialWallet;
+}
+
+/** What an account signs to put itself on a comment key: a text the list's network fixed, and how its answer is read. */
+export interface Claim {
+  text: string;
+  /** The account's answer as a comment carries it; undefined when this kind of account cannot say it there. */
+  read(signature: Hex): BitsocialWallet | undefined;
 }
 
 /** What became of one offer: the entry's own id and its author there, or why there is none. */
@@ -85,6 +101,8 @@ export interface Listing {
   hands(): Promise<ListedHand[]>;
   /** What is said of a Hand, by its inbox key; undefined when the list does not have the Hand. */
   thread(hand: HandRef, inbox: Hex | undefined): Promise<Thread | undefined>;
+  /** What `account` signs to say the comments of `secret` are its own. */
+  claim(secret: Hex, account: Address): Claim;
   /** Says a comment under the Hand's entry. */
   say(hand: HandRef, entry: string, text: string, voice: Voice): Promise<Offered>;
 }

@@ -264,6 +264,14 @@ export function devProvider(options: DevProviderOptions): EIP1193Provider & { ad
         const setup = devUnsetSetup(accountFactory!);
         return serializeErc6492Signature({ address: setup.factory, data: setup.factoryData, signature });
       }
+      case "personal_sign": {
+        const [raw, from] = list as [Hex, string];
+        const me = await addressOf();
+        if (typeof from !== "string" || from.toLowerCase() !== me.toLowerCase()) throw new UnsupportedProviderMethodError(new Error("That is not this account."));
+        await onLocalChain();
+        if (personSaysNo()) throw no("this message");
+        return signer.signMessage({ message: { raw } });
+      }
       case "eth_sendTransaction": {
         if (role === "unset") throw cannot("sending: it is not set up yet");
         await onLocalChain();

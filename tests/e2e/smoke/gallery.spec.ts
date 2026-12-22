@@ -118,7 +118,7 @@ test("the Hand card shows each state in words, and a hand with no reward never s
     // The lead-in is a whole sentence, so a question reads after it as well as a noun phrase.
     await expect(card("open").locator(".ah-hand__intro")).toHaveText("Someone raised a hand:");
     await expect(card("open").locator(".ah-hand__title")).toHaveText("Who knows of a sublet in Yerevan for June?");
-    await expect(card("public").locator(".ah-hand__intro")).toHaveText("Someone raised a hand:");
+    await expect(card("public").locator(".ah-hand__intro")).toHaveText(/^\S+\.eth raised a hand:$/);
     await expect(card("public").locator(".ah-hand__title")).toHaveText("A sublet in Yerevan, June.");
     await expect(card("open")).not.toContainText("is looking for");
     // The card is the route: the whole reward and the date stand at the raiser, and at the

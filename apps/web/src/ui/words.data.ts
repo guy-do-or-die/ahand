@@ -112,6 +112,9 @@ const EN = {
      */
     intro: "Someone raised a hand:",
     bare: "Someone raised a hand.",
+    /** The same two with the raiser's name. */
+    introOf: (name: string) => `${name} raised a hand:`,
+    bareOf: (name: string) => `${name} raised a hand.`,
     lost: "The description didn't arrive with this link. Ask whoever sent it.",
     /** The amount's name where no condition stands over it: a hand that is over, or the lens. It
      *  stands in its own column beside the amount and starts its line, capitalised by the card's
@@ -355,6 +358,9 @@ const RU: Words = {
   hand: {
     intro: "Кто-то поднял руку:",
     bare: "Кто-то поднял руку.",
+    // In the present: a past verb would have to agree with a name nobody knows the gender of.
+    introOf: (name: string) => `${name} поднимает руку:`,
+    bareOf: (name: string) => `${name} поднимает руку.`,
     lost: "Описание не дошло вместе со ссылкой. Спросите у того, кто её прислал.",
     rewardWord: "награда",
     ofWhole: (whole: string, kept: string) => `из ${whole}: ${kept} оставили себе по пути`,

@@ -34,12 +34,14 @@ test("Russian has a sentence for every English one, and none is left in English"
 
 test("the Hand card's lead-in is a whole sentence, so a title of any shape can follow it", () => {
   // "Someone is looking for" / «Кто-то ищет» needs a title that completes it; people type
-  // questions (the raise screen's own placeholder is one). The raiser is always "Someone".
+  // questions (the raise screen's own placeholder is one). A raiser with no name here is "Someone".
   expect(WORDS.en.hand.intro).toBe("Someone raised a hand:");
   expect(WORDS.ru.hand.intro).toBe("Кто-то поднял руку:");
   // It is the bare card's own sentence, with a colon where that one ends.
   expect(WORDS.en.hand.intro).toBe(WORDS.en.hand.bare.replace(/\.$/, ":"));
   expect(WORDS.ru.hand.intro).toBe(WORDS.ru.hand.bare.replace(/\.$/, ":"));
+  expect(WORDS.en.hand.introOf("mila.eth")).toBe("mila.eth raised a hand:");
+  for (const { hand } of [WORDS.en, WORDS.ru]) expect(hand.introOf("X")).toBe(hand.bareOf("X").replace(/\.$/, ":"));
 });
 
 test("the receipt says what was sent, never what somebody got", () => {

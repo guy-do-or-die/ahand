@@ -11,7 +11,9 @@ export interface ChatLine {
   id: string;
   mine: boolean;
   /** Who wrote it, over the message, where more than two people talk. */
-  who?: string;
+  who?: ReactNode;
+  /** Opens the one who wrote it as a person; the name is then a button. */
+  onWho?: () => void;
   text: string;
   /** When it was written, in seconds, by its writer's own clock. */
   at?: number;
@@ -58,7 +60,17 @@ export function Chat({ lines, label, their, peer, testId, replies }: { lines: re
         return (
           <li key={line.id} className="ah-chat__line" data-from={line.mine ? "you" : peer} data-state={line.state}>
             {newDay ? <span className="ah-chat__day">{date}</span> : null}
-            {line.who && !line.mine ? <span className="ah-chat__who">{line.who}</span> : null}
+            {line.who && !line.mine ? (
+              <span className="ah-chat__who">
+                {line.onWho ? (
+                  <button type="button" className="ah-person-link" onClick={line.onWho}>
+                    {line.who}
+                  </button>
+                ) : (
+                  line.who
+                )}
+              </span>
+            ) : null}
             <p className="ah-chat__bubble">
               {line.mine || their ? <span className="sr-only">{line.mine ? words.you : their}: </span> : null}
               {line.writing ? (

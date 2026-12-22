@@ -11,6 +11,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { isListed, useDecimals } from "../hand/useHeld";
+import { showPerson } from "../../shell/person";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
@@ -213,6 +214,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
           inbox={secrets?.inbox?.pub}
           raiser={secrets?.inbox ? { inboxSecret: secrets.inbox.secret, ...(secrets.post ? { post: secrets.post } : {}) } : undefined}
           silent={!secrets?.inbox}
+          asker={view ? { account: view.raiser, onPerson: () => showPerson(view.raiser, { role: "raiser" }) } : undefined}
         />
       ) : null}
 

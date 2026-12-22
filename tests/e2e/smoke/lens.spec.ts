@@ -48,8 +48,8 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   await expect(page.getByTestId("kit-hand-words-label")).toHaveCount(0);
   const text = await mainText(page);
   expect(text).toContain("$50");
-  // "Someone raised a hand" names the raiser; no separate row repeats it without the lens.
-  expect(text).toContain("Someone raised a hand");
+  // The line over the words names the raiser; no separate row repeats it without the lens.
+  expect(text).toContain(" raised a hand");
   expect(text).not.toContain("Asked by");
   for (const evidence of EVIDENCE) expect(text).not.toMatch(evidence);
   // The route names people in words and nothing on it turns over.

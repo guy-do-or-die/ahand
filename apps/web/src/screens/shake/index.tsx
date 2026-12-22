@@ -20,7 +20,7 @@ import { useKept } from "../../tab-kept";
 import { failureOf, marginMax, makeShake, shareOf, ShakeNotConfirmed, KEEP_STEP, NOT_SHOWN, type Failure, type Held, type Made } from "../hand/held";
 import { Refused } from "../hand/Refused";
 import { Unreachable } from "../hand/Unreachable";
-import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, useRouteHands } from "../hand/useHeld";
+import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, raiserOf, useRouteHands } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
 import { seenAs } from "./seen";
 import { handKey, put, type Mode } from "../../store/db";
@@ -146,6 +146,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const [own, setOwn] = useState(false);
   const [picked, setPicked] = useState<Picked>();
   const people = useRouteHands(opened);
+  const raiserName = raiserOf(people);
   // The viewer's own name, as the next reader will see it.
   const hidden = seenAs(opened) === "hidden";
   const me = useMemo(() => (wallet.address ? [wallet.address] : []), [wallet.address]);
@@ -228,6 +229,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       claimBps={claim}
       route={{ hands: people, shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={view.raiser}
+      {...(raiserName ? { raiserName } : {})}
       handId={view.handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
     />

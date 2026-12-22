@@ -338,7 +338,7 @@ export function Kit() {
           <HandCard {...handProps} block={undefined} state={undefined} description={described} reward={dollars(40)} claimBps={7000} />
         </Case>
         <Case name="the public view: no place on a route, a proved name, a title that is no question" id="public">
-          <HandCard {...handProps} state="open" description={{ status: "attached", title: HAND_NOUN[lang] }} reward={dollars(1234.5)} raiserName={say.identityName} />
+          <HandCard {...handProps} state="open" description={{ status: "attached", title: HAND_NOUN[lang] }} reward={dollars(1234.5)} raiserName={{ name: say.identityName, source: "ens" }} />
         </Case>
         <Case name="a reader in Tbilisi (UTC+4): a date opens in their zone, then in UTC" id="zone">
           <HandCard {...handProps} timeZone="Asia/Tbilisi" state="open" description={described} reward={dollars(40)} claimBps={7000} />

@@ -16,7 +16,8 @@ export interface RouteHand {
   /**
    * The account whose own signature covers this Shake (the SDK's `readShaker`): the one the app may
    * say passed the Hand on. Absent where nobody signed, whatever address the Shake names: that one
-   * was written in by whoever made the Shake, and could be anyone's.
+   * was written in by whoever made the Shake, and could be anyone's. The raiser's is the account
+   * Core records as having raised the Hand.
    */
   account?: Address;
   /** A name people know the `account` by (names.ts), as written on screen. Never set without an account. */
@@ -49,12 +50,15 @@ export interface LeftOut {
   margin?: string;
 }
 
-/** `hands` with the accounts that signed their own Shake, by the Shake's place, and the names found for them. */
+/**
+ * `hands` with the accounts that signed their own Shake, by the Shake's place, and the names found
+ * for them. The raiser needs no signature here: Core records the account that raised the Hand.
+ */
 export function withPeople(hands: readonly RouteHand[], accounts: readonly (Address | undefined)[], names: ReadonlyMap<string, AccountName>): RouteHand[] {
   let place = 0;
   return hands.map((hand) => {
-    if (hand.role !== "shaker" || hand.dropped) return hand;
-    const account = accounts[place++];
+    if (hand.role === "giver" || hand.dropped) return hand;
+    const account = hand.role === "raiser" ? hand.address : accounts[place++];
     if (!account) return hand;
     const found = names.get(account.toLowerCase());
     return { ...hand, account, ...(found ? { name: found.name, nameFrom: found.source, ...(found.another ? { another: found.another } : {}) } : {}) };

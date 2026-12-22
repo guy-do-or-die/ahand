@@ -58,8 +58,8 @@ describe("which name stands", () => {
 describe("an account nobody named", () => {
   const found = new Map([[MILA.toLowerCase(), { name: "mila.eth", source: "ens" as const }]]);
   test("goes by the default name of its address, once the index has answered and not before", () => {
-    expect(namesOf([MILA, RAVI], found, false)).toEqual(found);
-    const names = namesOf([MILA, RAVI], found, true);
+    expect(namesOf([], found)).toEqual(found);
+    const names = namesOf([MILA, RAVI], found);
     expect(names.get(MILA.toLowerCase())).toEqual({ name: "mila.eth", source: "ens" });
     expect(names.get(RAVI.toLowerCase())).toEqual({ name: nameOnScreen(nameLabel(RAVI)), source: "address" });
   });
@@ -73,11 +73,11 @@ describe("an account nobody named", () => {
       if (before) pair = [before, account];
       seen.set(nameLabel(account), account);
     }
-    const names = namesOf(pair, new Map(), true);
+    const names = namesOf(pair, new Map());
     expect(names.get(pair[0])!.another).toBeUndefined();
     expect(names.get(pair[1])).toEqual({ name: names.get(pair[0])!.name, source: "address", another: true });
     // The earlier one is known by another name: nobody on the route shares the default name then.
-    expect(namesOf(pair, new Map([[pair[0] as string, { name: "@ann", source: "farcaster" as const }]]), true).get(pair[1])!.another).toBeUndefined();
+    expect(namesOf(pair, new Map([[pair[0] as string, { name: "@ann", source: "farcaster" as const }]])).get(pair[1])!.another).toBeUndefined();
   });
 });
 

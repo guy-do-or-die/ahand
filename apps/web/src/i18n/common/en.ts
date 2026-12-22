@@ -165,6 +165,7 @@ const en = {
   "common.person.nameIndex": "As read through {index}.",
   "common.person.role.raiser": "Asked for help in the hand on this screen.",
   "common.person.role.onRoute": "On the route of the hand on this screen.",
+  "common.person.role.comment": "Wrote a comment under the hand on this screen.",
 
   // ── Vocabulary: one concept, one word ────────────────────
   "common.word.raise": "Raise a hand",

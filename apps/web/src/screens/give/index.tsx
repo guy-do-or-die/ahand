@@ -53,7 +53,7 @@ import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { Refused } from "../hand/Refused";
-import { isListed, useDecimals, useRouteHands } from "../hand/useHeld";
+import { isListed, useDecimals, raiserOf, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
 import { AnswerThread } from "./Thread";
@@ -216,6 +216,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const claim = claimAmount(reward, claimBps);
 
   const people = useRouteHands(opened);
+  const raiserName = raiserOf(people);
   const wallet = useWallet();
   const typed = useTypedSigner();
   const [text, setText] = useState("");
@@ -369,6 +370,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       claimBps={claimBps}
       route={{ hands: people, shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
       raiser={opened.hand.raiser}
+      {...(raiserName ? { raiserName } : {})}
       handId={handId}
       {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
       lang={lang}
@@ -401,6 +403,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
           {...(thankedYou !== undefined ? { thankedYou } : {})}
           route={{ hands: [...people, { role: "giver" }], shares: opened.signedShakes.map(({ shake }) => marginOf(view.reward, shake.claimBps, shake.nextClaimBps)) }}
           raiser={opened.hand.raiser}
+          {...(raiserName ? { raiserName } : {})}
           handId={handId}
           {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
           lang={lang}

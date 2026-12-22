@@ -14,7 +14,7 @@ import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
 import { listingOf, offerToLists, outcomeOf, type Answered } from "../../lists";
 import { config } from "../../config";
-import { knownToken } from "../hand/useHeld";
+import { knownToken, useNameOf } from "../hand/useHeld";
 
 /**
  * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
@@ -228,12 +228,13 @@ function useLists(up: Up, link: string | undefined): { value: keyof typeof LIST_
   const [state, setState] = useState<{ for: string; answers: Answered[] }>();
   const { reward, expiry, hand } = up.raised;
   const decimals = knownToken(hand.token)?.decimals;
+  const by = useNameOf(wanted ? hand.raiser : undefined, true)?.name;
   useEffect(() => {
     if (!wanted) return;
     let live = true;
     let offer = offers.get(key);
     if (!offer) {
-      offer = offerToLists(LISTINGS, { title: up.record.title, content: up.record.content ?? "", link, terms: { reward, ...(decimals !== undefined ? { decimals } : {}), expiry } }, secrets);
+      offer = offerToLists(LISTINGS, { title: up.record.title, content: up.record.content ?? "", link, ...(by ? { by } : {}), terms: { reward, ...(decimals !== undefined ? { decimals } : {}), expiry } }, secrets);
       offers.set(key, offer);
     }
     void offer.then((answers) => live && setState({ for: key, answers }));

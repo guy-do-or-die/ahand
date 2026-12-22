@@ -22,7 +22,7 @@ import { CLIENTS, clientOf, trusts, useBlockRead, watcherOf } from "../../chain"
 import { config } from "../../config";
 import { linkThere } from "../../elsewhere";
 import { LINK_OPTIONS } from "../../chain/paths";
-import { useNames } from "../../names";
+import { useNames, type AccountName } from "../../names";
 import { notShown, SITE_NAME } from "../../not-shown";
 import { navigate } from "../../router";
 import { openShort, shortHeld } from "../../short";
@@ -214,8 +214,8 @@ export function setupOf(giverSig: `0x${string}`): AccountSetup | undefined {
 }
 
 /**
- * The hands of an opened link's route with the people on it: each account that signed its own
- * Shake, and the name it is known by. An account's key proves its Shake here with no network; a
+ * The hands of an opened link's route with the people on it: the raiser, each account that signed
+ * its own Shake, and the name each is known by. An account's key proves its Shake here with no network; a
  * contract's is asked of its code, and one that cannot be asked now stays "someone". Names are
  * read only for those accounts. On a hidden Hand nobody outside is told which route is being read,
  * so there everyone goes by the default name of their address (names.ts).
@@ -238,13 +238,27 @@ export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
       live = false;
     };
   }, [opened]);
-  const accounts = opened && signed?.of === opened ? signed.accounts : NOBODY;
-  const asked = useMemo(() => accounts.filter((account): account is Address => account !== undefined), [accounts]);
+  const checked = opened !== undefined && (opened.signedShakes.length === 0 || signed?.of === opened);
+  const accounts = checked && signed?.of === opened ? signed.accounts : NOBODY;
+  // Everyone in one request, so the raiser waits for the signatures too.
+  const asked = useMemo(() => (checked ? [opened.hand.raiser, ...accounts.filter((account): account is Address => account !== undefined)] : []), [checked, opened, accounts]);
   const names = useNames(asked, opened !== undefined && seenAs(opened) !== "hidden");
   return opened ? withPeople(routeHandsOf(opened), accounts, names) : [];
 }
 
 const NOBODY: (Address | undefined)[] = [];
+
+/** The name of one account a screen knows by itself: `ask` as for `useNames`. */
+export function useNameOf(account: Address | undefined, ask: boolean): AccountName | undefined {
+  const one = useMemo(() => (account ? [account] : []), [account]);
+  return useNames(one, ask).get(account?.toLowerCase() ?? "");
+}
+
+/** The raiser's name on a route, for the card's line over the words. */
+export function raiserOf(hands: readonly RouteHand[]): AccountName | undefined {
+  const raiser = hands[0];
+  return raiser?.role === "raiser" && raiser.name ? { name: raiser.name, source: raiser.nameFrom! } : undefined;
+}
 
 export type GiveCheck = { status: "none" | "checking" | "ok" | "unknown" } | { status: "refused"; refusal: CoreRefusal };
 

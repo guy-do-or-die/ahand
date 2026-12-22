@@ -9,10 +9,12 @@ import type { NameSource } from "../names";
  * any screen can open it and the shell draws it once. The sheet is a layer, not a place: it
  * changes no address and no history, so a link held in this tab and a half-filled form stay.
  */
+/** How this screen knows them: the raiser of the hand on it, someone on its route, or the author of a comment under it. */
+export type PersonRole = "raiser" | "onRoute" | "comment";
+
 export type PersonShown =
   | { who: "me" }
-  /** `role` says how this screen knows them: the raiser of the hand on screen, or someone on its route. */
-  | { who: "other"; address: Address; name?: string; nameFrom?: NameSource; role?: "raiser" | "onRoute" };
+  | { who: "other"; address: Address; name?: string; nameFrom?: NameSource; role?: PersonRole };
 
 let shown: PersonShown | undefined;
 const listeners = new Set<() => void>();
@@ -26,7 +28,7 @@ export function showMe(): void {
   set({ who: "me" });
 }
 
-export function showPerson(address: Address, about: { name?: string; nameFrom?: NameSource; role?: "raiser" | "onRoute" } = {}): void {
+export function showPerson(address: Address, about: { name?: string; nameFrom?: NameSource; role?: PersonRole } = {}): void {
   set({ who: "other", address, ...about });
 }
 

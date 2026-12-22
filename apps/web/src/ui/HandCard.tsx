@@ -7,10 +7,10 @@ import { Ambient, useLang, useLens, type Lang } from "./ambient";
 import { Flip, useTwistWords } from "./Flip";
 import { atLeast, count, day, inBothZones, minute, money, moneyExact, percent, span, unitsText } from "./format";
 import { GestureEmoji } from "./Gesture";
-import { Identity } from "./Identity";
 import { amountsIn, readRaiserWords, type MentionedAmount, type WordsReading } from "./judge";
 import { Addr } from "./Addr";
 import { useOpenOne } from "./open-one";
+import type { AccountName } from "../names";
 import type { RouteHand } from "./route-hands";
 import { RouteBack, routeFits, type SignedRoute } from "./RouteProofs";
 import { Figure, Source } from "./Source";
@@ -92,8 +92,8 @@ export interface HandCardProps {
    * then says the address comes once one is, never a zero address.
    */
   raiser?: Address;
-  /** A name proved for the raiser's address (ENS both ways); the card still says "Someone". */
-  raiserName?: string;
+  /** The name of the raiser's account (names.ts), for the line over the words; "Someone" without it. */
+  raiserName?: AccountName;
   /** Opens the raiser as a person (the shell's person sheet); the line over the words is then a button. */
   onRaiser?: () => void;
   /**
@@ -279,16 +279,28 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
       {otherAmounts.length > 0 ? <AmountFlag differing={otherAmounts} reward={reward} decimals={decimals} listed={listed} /> : null}
     </>
   );
-  // The line over the words already says someone asked, and under the lens the address stands
-  // beside it: the row stands only for a proved name, or to say the address comes once an account
-  // is connected.
-  const foot =
-    raiser && !(raiserName && !own) ? null : (
-      <div className="ah-hand__foot" data-raiser={raiser ? "known" : "later"}>
-        <span className="ah-label">{own ? own.askedBy : words.askedBy}</span>
-        {raiser ? <Identity address={raiser} name={raiserName} /> : <span className="ah-label">{words.askedByLater}</span>}
-      </div>
+  // The line over the words says who asked, and under the lens the address stands beside it: the
+  // row stands only to say the address comes once an account is connected.
+  const foot = raiser ? null : (
+    <div className="ah-hand__foot" data-raiser="later">
+      <span className="ah-label">{own ? own.askedBy : words.askedBy}</span>
+      <span className="ah-label">{words.askedByLater}</span>
+    </div>
+  );
+  // Who asks, by name where the account has one here. A name worked out from the address has its mark beside it.
+  const lead = (line: "intro" | "bare"): ReactNode => {
+    if (own) return own[line];
+    if (!raiserName) return words[line];
+    const [before, after] = around(line === "intro" ? words.introOf : words.bareOf);
+    return (
+      <>
+        {before}
+        {raiserName.source === "address" ? <PersonDisc address={raiser} size={20} className="ah-route__mark" /> : null}
+        {raiserName.name}
+        {after}
+      </>
     );
+  };
 
   const hands = route?.hands ?? [];
   const shakers = hands.filter((hand) => hand.role === "shaker" && !hand.dropped);
@@ -367,7 +379,7 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
                 reading={raiserWords}
                 titleId={titleId}
                 heading={Heading}
-                intro={own ? own.intro : words.intro}
+                intro={lead("intro")}
                 beside={raiserAddress}
                 label={wary ? (own ? own.wordsLabel : words.wordsLabel) : undefined}
                 onRaiser={onRaiser}
@@ -376,7 +388,7 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
             ) : (
               <>
                 <Heading id={titleId} className="ah-hand__title ah-route__bare">
-                  {own ? own.bare : words.bare}
+                  {lead("bare")}
                 </Heading>
                 {raiserAddress}
               </>
@@ -651,7 +663,7 @@ function RaiserWords({
   titleId: string;
   heading: "h1" | "h2";
   /** The line over the words: the shaker's, or the raiser's own on their screens. */
-  intro: string;
+  intro: ReactNode;
   /** What the lens sets beside that line: the raiser's address. */
   beside: ReactNode;
   /** Whose words these are, and that nobody checked them; left out where the bubble says enough. */

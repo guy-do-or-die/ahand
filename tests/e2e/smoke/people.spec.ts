@@ -44,10 +44,19 @@ async function reader(browser: Browser, at: string, locale = "en-US"): Promise<{
 
 const you = (page: Page) => page.getByTestId("kit-route-you");
 
-test("a Hand straight from the raiser says so, and asks nobody for names", async ({ browser }) => {
+const RAISER = nameOnScreen(nameLabel(account(1).address));
+
+test("a Hand straight from the raiser says so, and names the raiser, who opens as a person", async ({ browser }) => {
   const { page, asked } = await reader(browser, address("unlisted"));
   await expect(you(page)).toHaveText("It reached you straight from the raiser");
-  expect(asked).toEqual([]);
+  // The fixtures' raiser has no name elsewhere: the default name of the account Core records, with its mark.
+  const raiser = page.getByTestId("kit-hand-raiser");
+  await expect(raiser).toHaveText(`${RAISER} raised a hand:`);
+  await expect(raiser.locator("svg")).toHaveCount(1);
+  expect(asked).toHaveLength(1);
+  await raiser.click();
+  await expect(page.getByTestId("shell-person")).toContainText(RAISER);
+  await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address");
   await page.context().close();
 });
 
@@ -55,7 +64,11 @@ test("passes nobody signed stay someone's, though one names an address", async (
   const { page, asked } = await reader(browser, address("twoShakes"));
   await expect(page.getByTestId("kit-route-fold")).toHaveText("2 people passed it on");
   await expect(you(page)).toHaveText("It reached you");
-  expect(asked).toEqual([]);
+  // Only the raiser is asked about: an address somebody wrote into a pass is nobody's word.
+  await expect(page.getByTestId("kit-hand-raiser")).toHaveText(`${RAISER} raised a hand:`);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.toLowerCase()).toContain(account(1).address.toLowerCase());
+  expect(asked[0]!.match(/ens,0x/g)).toHaveLength(1);
   await page.context().close();
 });
 
@@ -105,7 +118,8 @@ test("an account with a name passes a Hand on under it or anonymously, and the n
     const link = await linkIn(page.getByTestId("shake-copy").getByTestId("short-row"));
     const next = await reader(browser, link, "ru-RU");
     await expect(you(next.page)).toHaveText(anonymous ? "Дошло до вас" : "Дошло до вас через mila.eth");
-    expect(next.asked).toHaveLength(anonymous ? 0 : 1);
+    await expect.poll(() => next.asked.length).toBe(1);
+    expect(next.asked[0]!.toLowerCase().includes(MILA.toLowerCase())).toBe(!anonymous);
     await next.page.context().close();
     await page.context().close();
   }

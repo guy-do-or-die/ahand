@@ -16,6 +16,7 @@ import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
+import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
 import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
@@ -152,6 +153,8 @@ export default function RaiseScreen() {
   const lookSwipe = useSideSwipe((to) => setLook(to === "next" ? "page" : "chat"));
   const [days, setDays] = useState<number>(config.defaults.expiryDays || 30);
   const [mode, setMode] = useState<Mode>("unlisted");
+  // The preview names the raiser as the receiver's card will; asked for only where it is looked at, or goes with a public Hand.
+  const myName = useNameOf(look === "page" || mode === "public" ? wallet.address : undefined, mode !== "hidden");
   const [minClaimBps, setMinClaimBps] = useState<number>(config.defaults.minClaimBps);
   const [payoutGasK, setPayoutGasK] = useState<number>(config.defaults.payoutGasK || 250);
 
@@ -620,6 +623,7 @@ export default function RaiseScreen() {
                 heading="h2"
                 {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
                 {...(wallet.address ? { raiser: wallet.address } : {})}
+                {...(myName ? { raiserName: myName } : {})}
               />
             ) : (
               <p className="ah-note m-0">{t("common.time.offline")}</p>

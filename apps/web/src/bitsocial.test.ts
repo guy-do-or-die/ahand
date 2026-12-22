@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 
 import { bytesToHex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 
 import { publicKeyOf } from "@ahand/deliver";
 import { bitsocialAuthorOf, signHandComment, signRaiserMark } from "@ahand/sdk";
 
-import { listedHands, offerHandPost, sayComment, threadOf } from "./bitsocial";
+import { claimOf, listedHands, offerHandPost, sayComment, threadOf } from "./bitsocial";
 
 const config = {
   node: "https://node.example",
@@ -156,4 +157,18 @@ test("a comment goes signed by its own key, and carries the raiser's mark only w
   expect(seen.body.raiser).toBeUndefined();
   await sayComment(config, hand, entry, "Sunday.", { secret, inboxSecret }, { fetch: took });
   expect(seen.body.raiser).toMatch(/^0x[0-9a-f]+$/);
+});
+
+test("a name on a comment is the account's own word for that comment's key, and is read back as that account", async () => {
+  const me = privateKeyToAccount(`0x${"44".repeat(32)}`);
+  const seen: { url?: string; body?: any } = {};
+  const claim = claimOf(secret, me.address, () => 7_000);
+  const wallet = claim.read(await me.signMessage({ message: claim.text }))!;
+  await sayComment(config, hand, entry, "I play.", { secret, name: "mila.eth", wallet }, { fetch: node(201, { ok: true, cid: "QmComment" }, seen) });
+  // The name goes along for other clients to write; here only the account is believed.
+  expect(seen.body.publication.author).toMatchObject({ displayName: "mila.eth", wallets: { eth: { address: me.address, timestamp: 7 } } });
+  const thread = await threadOf(config, hand, inbox, { fetch: (async () => Response.json({ listed: true, post: entry, open: true, comments: [{ id: "1", publication: seen.body.publication }] })) as unknown as typeof fetch });
+  expect(thread!.comments[0]).toMatchObject({ account: me.address, raiser: false });
+  // Another account's answer puts no name on it.
+  expect(claim.read(await privateKeyToAccount(`0x${"55".repeat(32)}`).signMessage({ message: claim.text }))).toBeUndefined();
 });

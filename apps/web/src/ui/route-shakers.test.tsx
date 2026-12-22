@@ -127,6 +127,13 @@ describe("the receiver's card as the route", () => {
     expect(draw(false, card([...route(1), { ...worked, name: "mila.eth", nameFrom: "ens" }]))).not.toMatch(mark);
   });
 
+  test("the raiser is said by name where their account has one, with the mark beside a default name", () => {
+    const by = (raiserName: { name: string; source: "ens" | "address" }) => draw(false, <HandCard {...{ state: "open", description: { status: "attached", title: "A drummer for Sunday" }, reward: 0n, decimals: 6, expiry: 0, raiser: fx.ASKER, raiserName }} />);
+    expect(text(by({ name: "mila.eth", source: "ens" }))).toContain("mila.eth raised a hand: A drummer for Sunday");
+    expect(by({ name: "mila.eth", source: "ens" })).not.toContain("ah-person-disc");
+    expect(by({ name: "Mended Oar", source: "address" })).toContain("ah-person-disc");
+  });
+
   test("a pass that named the raiser's own address is said without opening anything", () => {
     const markup = draw(false, card(route(2, true)));
     expect(markup.match(/data-flag="raiser"/g)?.length).toBe(1);

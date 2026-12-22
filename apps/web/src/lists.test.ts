@@ -15,6 +15,7 @@ const listing = (name: string, offer: Listing["offer"], kind = "bitsocial"): Lis
   elsewhere: { name: "Reader", at: name, url: "https://reader.example/" },
   hands: async () => [],
   thread: async () => undefined,
+  claim: () => ({ text: "", read: () => undefined }),
   say: async () => ({ ok: false, reason: "refused" }),
 });
 const took = (id: string): Offered => ({ ok: true, id, author: "author" });

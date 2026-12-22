@@ -150,6 +150,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.nameIndex": "Прочитано через {index}.",
   "common.person.role.raiser": "Поднял руку, которая на этом экране.",
   "common.person.role.onRoute": "На пути руки на этом экране.",
+  "common.person.role.comment": "Комментирует руку на этом экране.",
   "common.gallery": "Открываем галерею компонентов…",
 
   // ── Словарь ──────────────────────────────────────────────

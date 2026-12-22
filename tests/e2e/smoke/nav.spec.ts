@@ -244,7 +244,7 @@ test("a hand that came through passes reads in three beats, each amount with who
   const route = page.getByTestId("hand-route");
   await expect(route).toHaveAttribute("data-value", "3");
   await expect(route.locator("> li")).toHaveCount(3);
-  await expect(route.locator('[data-role="raiser"]')).toContainText("Someone raised a hand:");
+  await expect(route.locator('[data-role="raiser"]')).toContainText(" raised a hand:");
   await expect(route.getByTestId("kit-route-whole")).toHaveText("Reward $60");
   await expect(route.getByTestId("kit-route-fold")).toHaveText("2 people passed it on");
   await expect(route.getByTestId("kit-route-margin")).toHaveText("kept $3");

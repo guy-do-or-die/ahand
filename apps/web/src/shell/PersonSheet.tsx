@@ -20,7 +20,7 @@ import { OnExplorer } from "./OnExplorer";
 import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LensToggle } from "./LensToggle";
-import { hidePerson, type PersonShown } from "./person";
+import { hidePerson, type PersonRole, type PersonShown } from "./person";
 import { readSignals, SignalsRow } from "./signals";
 import { Section } from "../ui/Sectioned";
 
@@ -302,7 +302,7 @@ function Settings() {
  * elsewhere or the one worked out from its address, and the sheet says which. The chain's own page
  * for the address is one line under them.
  */
-function Other({ address, name, nameFrom, role }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: "raiser" | "onRoute" | undefined }) {
+function Other({ address, name, nameFrom, role }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined }) {
   return (
     <>
       <div className="ah-person__who">
