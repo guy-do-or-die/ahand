@@ -225,8 +225,8 @@ async function publish(publication: Record<string, unknown>): Promise<Relayed> {
   try {
     answer = await verified(post);
   } catch (error) {
-    // Checked by pkc-js before anything is sent: the post was changed after it was signed.
-    if (/signature/i.test(`${(error as { code?: string }).code} ${said(error)}`)) return { ok: false, reason: "bad-signature" };
+    // Checked by pkc-js before anything is sent: changed after it was signed, or with an account that did not sign for this author.
+    if (/signature|wallet/i.test(`${(error as { code?: string }).code} ${said(error)}`)) return { ok: false, reason: "bad-signature" };
     throw error;
   }
   const cid = answer.commentUpdate?.cid;
