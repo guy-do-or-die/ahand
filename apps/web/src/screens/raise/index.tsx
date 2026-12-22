@@ -351,7 +351,7 @@ export default function RaiseScreen() {
   }, [wallet.address, phase, problem]);
 
   // Too little money for one reward says nothing about another: the reason goes with the amount it named.
-  useEffect(() => setProblem((before) => (before?.id === "raise.error.short" || before?.id === "raise.error.shortUsdc" ? undefined : before)), [reward]);
+  useEffect(() => setProblem((before) => (before?.id === "raise.error.short" || before?.id === "raise.error.shortUsdc" || before?.id === "raise.error.shortUsdcSome" ? undefined : before)), [reward]);
 
   /** "Stop waiting": the screen stops following; nothing is sent or cancelled, and the form comes back. */
   const giveUpWaiting = (record: RaiseRecord) => {
@@ -579,7 +579,7 @@ export default function RaiseScreen() {
   const why = problem ? (
     <>
       <Band problem={problem} sentence={sentence(problem)} />
-      {problem.id === "raise.error.short" || problem.id === "raise.error.noEth" || problem.id === "raise.error.shortUsdc" || problem.id === "common.error.shortEth" ? <Faucets /> : null}
+      {problem.id === "raise.error.short" || problem.id === "raise.error.noEth" || problem.id === "raise.error.shortUsdc" || problem.id === "raise.error.shortUsdcSome" || problem.id === "common.error.shortEth" ? <Faucets /> : null}
     </>
   ) : failed ? (
     <ErrorBand what={t("raise.error.facts")} />

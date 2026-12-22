@@ -285,7 +285,9 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   if (ports.usdcGas) {
     const gas = ports.usdcGas.gasUsdc ?? 0n;
     // With some ETH the send itself says whether it covers the cost (wallet/send.ts).
-    if (balance < draft.reward || (balance < draft.reward + gas && eth === 0n)) return { ok: false, problem: { id: "raise.error.shortUsdc", amount: draft.reward, gas } };
+    // The cost is named only when it is known: a raise the balance cannot pay for cannot be priced
+    // either, and "$0 more for the cost" would say the cost is nothing.
+    if (balance < draft.reward || (balance < draft.reward + gas && eth === 0n)) return { ok: false, problem: gas > 0n ? { id: "raise.error.shortUsdc", amount: draft.reward, gas } : { id: "raise.error.shortUsdcSome", amount: draft.reward } };
   } else if (balance < draft.reward) return { ok: false, problem: { id: "raise.error.short", amount: draft.reward } };
   // The reward is there, and only the cost has nothing to be paid with: the sentence names that alone.
   else if (eth === 0n) return { ok: false, problem: { id: "raise.error.noEth" } };

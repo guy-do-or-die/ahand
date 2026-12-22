@@ -368,6 +368,15 @@ describe("gas paid in USDC", () => {
       ok: false,
       problem: { id: "raise.error.shortUsdc", amount: held, gas: 5_000n },
     });
+    // A raise the balance cannot pay for cannot be priced, so the screen has no cost to hand over:
+    // the sentence names the reward and says "a little more", never "$0 for the cost".
+    const more = held + 1n;
+    for (const usdcGas of [{}, { gasUsdc: 0n }]) {
+      expect(await raise(draft("A ride to the airport", more), ctx, { ...ports, usdcGas })).toEqual({
+        ok: false,
+        problem: { id: "raise.error.shortUsdcSome", amount: more },
+      });
+    }
     expect(steps).toEqual([]);
     expect(await bookOf(double.address)).toBeUndefined();
   });
