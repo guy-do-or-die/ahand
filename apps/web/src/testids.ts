@@ -348,6 +348,9 @@ export const TID = {
     fundRow: "thank-fund-row",
     fundPick: "thank-fund-pick", // a fund to choose, only when more than one is listed; under the lens "thank-fund-pick-address"
     fundMarks: "thank-fund-marks", // what the press does; data-value: the marks of the one in | the helper's
+    fundWhy: "thank-fund-why", // on the shut row: what the money is counted toward
+    fundAbout: "thank-fund-about", // what the chosen fund does, in one line
+    fundToward: "thank-fund-toward", // before the press: what this side's count would come to / what its next 👍 comes at, in millionths
     fundNext: "thank-fund-next", // once sent: what is counted for this side / what its next 👍 comes at, in millionths
     fundLens: "thank-fund-lens", // under the lens: what is counted, the next 👍, whose the helper's marks are
     fundCost: "thank-fund-cost",

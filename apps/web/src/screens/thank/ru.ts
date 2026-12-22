@@ -125,6 +125,7 @@ const ru: Record<keyof typeof en, string> = {
   // Деньги в фонд после спасибо (пожертвование в Signals, Donate.tsx)
   "thank.fund.row": "Отправить деньги в {fund}",
   "thank.fund.row.any": "Отправить деньги в фонд",
+  "thank.fund.toward": "в счёт 👍",
   "thank.fund.thanked": "Поднявший руку поблагодарил вас за этот ответ.",
   "thank.fund.once": "1 % награды, один раз. Вернуть нельзя.",
   "thank.fund.marks.both": "Вам {you}, помощнику {helper}.",
@@ -132,8 +133,6 @@ const ru: Record<keyof typeof en, string> = {
   "thank.fund.marks.helper": "Помощнику {helper}.",
   "thank.fund.lens.half": "Половина, {half}, засчитается вам, половина помощнику.",
   "thank.fund.lens.halfOwn": "Половина, {half}, засчитается вам, половина никому.",
-  "thank.fund.lens.next": "Следующий 👍 при {next}.",
-  "thank.fund.lens.next.more": "Всего у вас будет {sum}, следующий 👍 при {next}.",
   "thank.fund.lens.key": "Сигналы помощника достанутся ключу, которым он отвечал.",
   "thank.fund.none": "У вас {have}, а нужно {amount}: это 1 % награды.",
   "thank.fund.who": "Войдите тем аккаунтом, с которым вы участвовали в этой руке.",

@@ -203,8 +203,10 @@ describe("sign-in through Privy", () => {
   test("funds: names by address, each once; with who passes the money on when the account is not the fund's own; absent means none, and base.json names Protocol Guild and GiveDirectly through Endaoment, while the test network, where those addresses hold nothing, names none", () => {
     expect(parseConfig(example).funds).toBeUndefined();
     expect(parseConfig({ ...sepolia, funds: null }).funds).toBeUndefined();
-    const guild = { address: "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", name: "Protocol Guild" } as const;
-    const direct = { address: "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", name: "GiveDirectly", via: "Endaoment" } as const;
+    const guild = { address: "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", name: "Protocol Guild", about: { en: "Pays the people who keep Ethereum running.", ru: "Платит тем, кто поддерживает работу Ethereum." } } as const;
+    const direct = { address: "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", name: "GiveDirectly", via: "Endaoment", about: { en: "Gives money straight to people living in extreme poverty.", ru: "Передаёт деньги напрямую людям в крайней бедности." } } as const;
+    // What a fund does is one short line a language.
+    for (const about of [{}, { en: "" }, { en: "a\nb" }, { english: "x" }, { en: "x".repeat(121) }, "x", 7]) expect(() => parseConfig({ ...sepolia, funds: [{ ...guild, about }] })).toThrow(/funds\[0\].about/);
     expect(parseConfig(JSON.parse(readFileSync(new URL("./base.json", import.meta.url), "utf8"))).funds).toEqual([guild, direct]);
     expect(parseConfig(sepolia).funds).toBeUndefined();
     for (const { address } of [guild, direct]) expect(isAddress(address, { strict: true })).toBe(true);

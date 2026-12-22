@@ -138,6 +138,7 @@ const en = {
   // Money to a fund after the thank (Signals' donation, Donate.tsx)
   "thank.fund.row": "Send money to {fund}",
   "thank.fund.row.any": "Send money to a fund",
+  "thank.fund.toward": "toward 👍",
   "thank.fund.thanked": "The raiser thanked you for this answer.",
   "thank.fund.once": "1 % of the reward, once. It doesn't come back.",
   "thank.fund.marks.both": "{you} for you, {helper} for the helper.",
@@ -145,8 +146,6 @@ const en = {
   "thank.fund.marks.helper": "{helper} for the helper.",
   "thank.fund.lens.half": "Half of it, {half}, is counted for you, and half for the helper.",
   "thank.fund.lens.halfOwn": "Half of it, {half}, is counted for you, and half for nobody.",
-  "thank.fund.lens.next": "The next 👍 comes at {next}.",
-  "thank.fund.lens.next.more": "That makes {sum} for you, and the next 👍 comes at {next}.",
   "thank.fund.lens.key": "The helper's Signals go to the key they answered with.",
   "thank.fund.none": "You have {have}, and it takes {amount}: 1 % of the reward.",
   "thank.fund.who": "Log in with the account you used for this hand.",

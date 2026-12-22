@@ -169,6 +169,7 @@ const en = {
   "common.person.signals.unrecorded": "It did not go. Nothing was recorded.",
   "common.signals.of": "{sum} of {next}",
   "common.signals.next": "{sum} of {next} to the next {hand}",
+  "common.signals.nextAfter": "After this: {sum} of {next} to your next {hand}",
   "common.person.signals.facts": "Hands raised: {raised}. Thanked {thanked}, went back {returned}.",
   "common.person.onlyAddress": "aHand knows an account by its address and nothing else.",
   "common.person.nameFrom": "The name is from {source}.",

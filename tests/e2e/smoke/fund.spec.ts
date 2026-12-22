@@ -270,7 +270,9 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await expect(raiser.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
 
   // The row names the fund and is shut: no button, nothing asked.
-  await expect(row(raiser)).toHaveText(`Send money to ${THE}`, { timeout: 20_000 });
+  await expect(row(raiser)).toContainText(`Send money to ${THE}`, { timeout: 20_000 });
+  // It says what the money is for on the row itself, and once open which fund this is.
+  await expect(raiser.getByTestId("thank-fund-why")).toHaveText("toward 👍");
   await expect(row(raiser)).toHaveAttribute("aria-expanded", "false");
   await expect(send(raiser)).toHaveCount(0);
   await keep(raiser, "1-after-the-thank", "thank-fund-row");
@@ -278,6 +280,8 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   const before = { fund: await held(FUND), money: await held(asking.address) };
   await opens(raiser, "🙏 | 🙌");
   await says(raiser, ONCE, "🙏 for you, 🙌 for the helper.");
+  await expect(raiser.getByTestId("thank-fund-about")).toHaveText("A stand's own fund: the money goes to a test account.");
+  await expect(raiser.getByTestId("thank-fund-toward")).toHaveText("After this: $0.025 of $1 to your next 👍");
   await expect(send(raiser)).toHaveText("Send $0.05");
   await expect(raiser.getByTestId("thank-fund")).toHaveAttribute("data-value", "money");
   await expect(lens(raiser)).toHaveCount(0);
@@ -325,7 +329,7 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await helper.goto("/my/given");
   await helper.getByTestId("my-given-item").first().locator("a").click();
   if (!(await helper.getByTestId("shell-person-open").isVisible())) await comesIn(helper);
-  await expect(row(helper)).toHaveText(`Send money to ${THE}`, { timeout: 30_000 });
+  await expect(row(helper)).toContainText(`Send money to ${THE}`, { timeout: 30_000 });
   await keep(helper, "4-helper", "thank-fund-row");
   await opens(helper, " | ");
   // Its 🙌 stands already, and the raiser's marks are not its business.
@@ -334,7 +338,9 @@ test("thanked, then 1 % of $5 to the fund: nothing opens by itself, three steps 
   await expect(send(helper)).toHaveText("Send $0.05");
   await keep(helper, "5-helper-open", "thank-fund-marks");
   await lensOn(helper);
-  await expect(lens(helper)).toHaveText("Half of it, $0.025, is counted for you, and half for nobody. That makes $0.05 for you, and the next 👍 comes at $1.");
+  await expect(lens(helper)).toHaveText("Half of it, $0.025, is counted for you, and half for nobody.");
+  // What the sum brings this side to stands in the form itself, beside the 👍 it goes toward.
+  await expect(helper.getByTestId("thank-fund-toward")).toHaveText("After this: $0.05 of $1 to your next 👍");
   await helper.getByTestId("shell-lens").click();
   await expect(lens(helper)).toHaveCount(0);
   await send(helper).click({ delay: HOLD_PRESS_MS });
@@ -396,7 +402,7 @@ test("left without giving, the thank is whole: the row waits on the raiser's pag
   await expect(row(page)).toBeVisible({ timeout: 20_000 });
   await page.goto(`/my/raised/${handId}`);
   // The answer was pasted on this device, so this device can name the thanked one.
-  await expect(row(page)).toHaveText(`Send money to ${THE}`, { timeout: 30_000 });
+  await expect(row(page)).toContainText(`Send money to ${THE}`, { timeout: 30_000 });
   // It comes after its own reads, so it stands under every row that was there before it.
   expect(await row(page).evaluate((button) => Array.from(document.querySelectorAll(".ah-rows .ah-row")).at(-1) === button)).toBe(true);
   await keep(page, "18-raisers-page", "thank-fund-row");
@@ -828,7 +834,7 @@ test("two funds: one is chosen, by its name or by its short address, and under t
     const short = `${other.slice(0, 6)}…${other.slice(-4)}`;
     await lensOn(page);
     await thanked(page);
-    await expect(row(page)).toHaveText("Send money to a fund", { timeout: 20_000 });
+    await expect(row(page)).toContainText("Send money to a fund", { timeout: 20_000 });
     await row(page).click();
     const funds = page.getByTestId("thank-fund-pick");
     await expect(funds).toHaveCount(2);
@@ -838,8 +844,10 @@ test("two funds: one is chosen, by its name or by its short address, and under t
     await expect(page.getByRole("radiogroup", { name: "Where the money goes" })).toBeVisible();
     await expect(page.getByTestId("thank-fund")).not.toContainText("Where the money goes");
     await expect(page.getByTestId("thank-fund-pick-address")).toContainText(FUND);
-    // The lens adds what is counted to whom and when the next 👍 comes.
-    await expect(lens(page)).toContainText(/^Half of it, \$0\.025, is counted for you, and half for the helper\. .*next 👍 comes at \$\d+\./);
+    // The lens adds how the sum is shared. How far it brings the 👍 stands in the form for everyone.
+    await expect(lens(page)).toContainText(/^Half of it, \$0\.025, is counted for you, and half for the helper\./);
+    await expect(lens(page)).not.toContainText("next 👍");
+    await expect(page.getByTestId("thank-fund-toward")).toHaveText(/^After this: \$[\d.]+ of \$\d+ to your next 👍$/);
     await funds.nth(1).click();
     await expect(page.getByTestId("thank-fund-pick-address")).toHaveAttribute("data-value", other);
     await expect(funds.nth(1)).toHaveAttribute("aria-checked", "true");
@@ -904,7 +912,7 @@ test("the chosen fund is taken off the list: no other takes its place, the line 
     await expect(left).toHaveAttribute("aria-checked", "false");
     const before = { fund: await held(FUND), other: await held(other) };
     await left.click();
-    await expect(row(page)).toHaveText(`Send money to ${THE}`);
+    await expect(row(page)).toContainText(`Send money to ${THE}`);
     await expect(send(page)).toHaveText("Send $0.05");
     await expect(send(page)).toBeEnabled({ timeout: 20_000 });
     await send(page).click({ delay: HOLD_PRESS_MS });

@@ -213,23 +213,26 @@ function partOf(sum: bigint): number {
   return Number(sum) / Number(countAfter(sum, 0n).next);
 }
 
-/** The same in words: "$0.025 of $1 to the next 👍", or, `short`, beside the Signal's own ring, "$0.025 of $1". */
-function NextWords({ sum, hand, testId, short = false }: { sum: bigint; hand: string; testId: string; short?: boolean }) {
+/** The same in words: "$0.025 of $1 to the next 👍", or, `short`, beside the Signal's own ring, "$0.025 of $1", or, `after`, what a send not yet made would bring it to. */
+function NextWords({ sum, hand, testId, short = false, after = false }: { sum: bigint; hand: string; testId: string; short?: boolean; after?: boolean }) {
   const lang = useLang();
   const { next } = countAfter(sum, 0n);
   return (
     <span data-testid={testId} data-value={`${sum}/${next}`}>
-      {t(short ? "common.signals.of" : "common.signals.next", { sum: exactMoney(sum, 6, lang), next: exactMoney(next, 6, lang), hand })}
+      {t(short ? "common.signals.of" : after ? "common.signals.nextAfter" : "common.signals.next", { sum: exactMoney(sum, 6, lang), next: exactMoney(next, 6, lang), hand })}
     </span>
   );
 }
 
-/** How far the next 👍 is, outside a sheet (under a donation just sent): its disc and the words. */
-export function UpNext({ sum, testId }: { sum: bigint; testId: string }) {
+/**
+ * How far the next 👍 is, outside a sheet: its disc and the words. Under a donation just sent it
+ * says where the count stands; `after`, before the press, where the send would bring it.
+ */
+export function UpNext({ sum, testId, after = false }: { sum: bigint; testId: string; after?: boolean }) {
   return (
     <span className="ah-label mt-1 inline-flex items-center gap-3">
       <SignalRing part={partOf(sum)}>👍</SignalRing>
-      <NextWords sum={sum} hand="👍" testId={testId} />
+      <NextWords sum={sum} hand="👍" testId={testId} after={after} />
     </span>
   );
 }

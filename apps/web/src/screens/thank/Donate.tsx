@@ -5,7 +5,7 @@ import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 import { CANONICAL_CORE, clientOf, useBlockRead, useChainStatus, useCost, useHand } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
-import { fundName, FundPick, useFund } from "../../shell/funds";
+import { fundAbout, fundName, FundPick, useFund } from "../../shell/funds";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
@@ -41,7 +41,7 @@ import { useOwnThanked, useThankedGive, type PlaceOfHand } from "./thanked";
  * Either stands only where the configuration names Signals, this side has somebody to do it
  * (donation.ts `donorOf`, `minterOf`), and that account is the one in, or nobody is in. An answer
  * confirmed by a one-time key gives its helper no row: the key that could pay, and that the 🙌
- * goes to, was thrown away. What is counted and whose key the helper's marks go to are the lens's.
+ * goes to, was thrown away. The shut row says what the money is for ("toward 👍"), and the open one which fund it is and how far the sum brings this side's 👍. How the sum is shared and whose key the helper's marks go to are the lens's.
  * What the page says while it goes is what was said at the press. The send is kept on the device
  * (wallet/useKeptSend.ts).
  */
@@ -263,11 +263,9 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   const appears = mine && helper ? t("thank.fund.marks.both", { you: mine, helper }) : mine ? t("thank.fund.marks.you", { you: mine }) : helper ? t("thank.fund.marks.helper", { helper }) : "";
   const millionths = (value: bigint) => exactMoney(value, 6, lang);
   const { count: counts } = plan;
+  // What the sum comes to for this side stands in the form, beside the 👍 it goes toward: the lens adds only how it is shared.
   const evidence = [
-    counts &&
-      `${t(side === "asking" ? "thank.fund.lens.half" : "thank.fund.lens.halfOwn", { half: millionths(counts.half) })} ${
-        counts.sum > counts.half ? t("thank.fund.lens.next.more", { sum: millionths(counts.sum), next: millionths(counts.next) }) : t("thank.fund.lens.next", { next: millionths(counts.next) })
-      }`,
+    counts && t(side === "asking" ? "thank.fund.lens.half" : "thank.fund.lens.halfOwn", { half: millionths(counts.half) }),
     strayed && (pays || theirs) && t("thank.fund.lens.key"),
     plan.title && t("common.fund.title"),
   ].filter(Boolean);
@@ -280,7 +278,8 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
   return (
     <div className="flex flex-col" data-testid={TID.thank.fund} data-value={pays ? "money" : "signals"}>
       <div ref={head} className={pressed ? "ah-rests" : undefined}>
-        <Row label={label} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
+        {/* Why anyone would: the money is counted toward the 👍 in their sheet. Said on the row itself, so the shut row is not a bare request for money. */}
+        <Row label={label} {...(pays && half > 0n ? { value: <span data-testid={TID.thank.fundWhy}>{t("thank.fund.toward")}</span> } : {})} expanded={open} onPress={toggle} testId={TID.thank.fundRow} disabled={sending} />
       </div>
       {open && formed && broke ? (
         <p className="ah-note m-0 pb-3 pt-2" data-testid={TID.thank.fundError} data-value="none">
@@ -302,11 +301,19 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
                 disabled={sending}
                 testId={TID.thank.fundPick}
               />
+              {/* Which fund this is, in one line: a name alone says nothing to someone who never heard it. */}
+              {plan.fund && fundAbout(plan.fund.account, lang) ? (
+                <p className="ah-label m-0" data-testid={TID.thank.fundAbout}>
+                  {fundAbout(plan.fund.account, lang)}
+                </p>
+              ) : null}
               {/* What follows the press, a line each: what leaves, done once and for good, and the marks that appear. */}
               <div className="flex flex-col gap-1" data-testid={TID.thank.fundMarks} data-value={[mine, theirs].join(" | ").replaceAll("\u00a0", " ")}>
                 {pays ? <p className="ah-label m-0">{t("thank.fund.once")}</p> : null}
                 {pays && !appears ? null : <p className="ah-label m-0">{[appears, pays ? "" : t("thank.signals.still")].filter(Boolean).join(" ")}</p>}
               </div>
+              {/* What it is for: the 👍 of the sheet, and how far this sum brings it. */}
+              {counts && counts.half > 0n ? <UpNext after sum={counts.sum} testId={TID.thank.fundToward} /> : null}
               {evidence.length > 0 ? (
                 <Proof>
                   <div className="flex flex-col gap-1" data-testid={TID.thank.fundLens}>

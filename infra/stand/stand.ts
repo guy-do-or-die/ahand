@@ -196,7 +196,7 @@ export const STAND_NAMES = {
 } as const;
 
 /** The fund Signals lists on a stand (`deploySignals`): the chain's ninth account, named so in the app's configuration. */
-export const STAND_FUND = { address: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f", name: "Test Guild" } as const;
+export const STAND_FUND = { address: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f", name: "Test Guild", about: { en: "A stand's own fund: the money goes to a test account.", ru: "Фонд стенда: деньги уходят на тестовый счёт." } } as const;
 /** A fund whose money somebody else receives and passes on, named in the configuration and not listed: a test lists it (the chain's tenth account). */
 export const STAND_FUND_VIA = { address: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720", name: "Test Relief", via: "Test Desk" } as const;
 

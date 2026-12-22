@@ -25,6 +25,12 @@ export function fundName(account: Address): string {
   return fund.via ? t("common.fund.named.via", { fund: fund.name, via: fund.via }) : t("common.fund.named", { fund: fund.name });
 }
 
+/** What the fund does, in the reader's language where the configuration has it, else in English; nothing for a fund it says nothing of. */
+export function fundAbout(account: Address, lang: string): string | undefined {
+  const about = fundAt(account)?.about;
+  return about?.[lang] ?? about?.en;
+}
+
 /** The fund on a chip, among others. */
 function fundChip(account: Address): string {
   const fund = fundAt(account);

@@ -43,8 +43,8 @@
   "gas": { "bundler": "https://public.pimlico.io/v2/8453/rpc" },
   "signals": { "address": "0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0", "measure": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
   "funds": [
-    { "address": "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", "name": "Protocol Guild" },
-    { "address": "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", "name": "GiveDirectly", "via": "Endaoment" }
+    { "address": "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", "name": "Protocol Guild", "about": { "en": "Pays the people who keep Ethereum running.", "ru": "Платит тем, кто поддерживает работу Ethereum." } },
+    { "address": "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", "name": "GiveDirectly", "via": "Endaoment", "about": { "en": "Gives money straight to people living in extreme poverty.", "ru": "Передаёт деньги напрямую людям в крайней бедности." } }
   ],
   "handy": { "origin": "https://handy-one-sandy.vercel.app" },
   "notShown": []

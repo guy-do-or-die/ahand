@@ -273,7 +273,17 @@ export function parseExitConfig(input: unknown): AppConfig {
               if (!name || name.length > 40 || /[\r\n]/.test(name)) throw new ConfigError(`${key} must be a name of 1 to 40 characters on one line`);
               return name;
             };
-            return { address: address(f.address, `${at}.address`), name: named(f.name, `${at}.name`), ...(f.via === undefined ? {} : { via: named(f.via, `${at}.via`) }) };
+            // What the fund does: one line a language, short enough to stand under the choice.
+            const about = (value: unknown): Record<string, string> => {
+              const lines = Object.entries(object(value, `${at}.about`)).map(([lang, line]) => {
+                const text = string(line, `${at}.about.${lang}`).trim();
+                if (!/^[a-z]{2}$/.test(lang) || !text || text.length > 120 || /[\r\n]/.test(text)) throw new ConfigError(`${at}.about.${lang} must be one line of 1 to 120 characters under a two-letter language`);
+                return [lang, text] as const;
+              });
+              if (lines.length === 0) throw new ConfigError(`${at}.about must hold a line in at least one language`);
+              return Object.fromEntries(lines);
+            };
+            return { address: address(f.address, `${at}.address`), name: named(f.name, `${at}.name`), ...(f.via === undefined ? {} : { via: named(f.via, `${at}.via`) }), ...(f.about === undefined ? {} : { about: about(f.about) }) };
           }),
         }),
   };

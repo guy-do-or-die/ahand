@@ -253,6 +253,8 @@ export interface FundName {
   address: Address;
   name: string;
   via?: string;
+  /** What the fund does, in one line a language, by the language's code ("en", "ru"): said under the choice of a fund. */
+  about?: Record<string, string>;
 }
 
 /** The other site: its network and its address. */

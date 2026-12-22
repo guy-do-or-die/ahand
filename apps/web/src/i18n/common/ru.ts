@@ -154,6 +154,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.signals.unrecorded": "Не получилось. Ничего не записано.",
   "common.signals.of": "{sum} из {next}",
   "common.signals.next": "{sum} из {next} до следующего {hand}",
+  "common.signals.nextAfter": "После этого: {sum} из {next} до вашего следующего {hand}",
   "common.person.signals.facts": "Поднято рук: {raised}. Поблагодарено {thanked}, вернулось {returned}.",
   "common.person.onlyAddress": "aHand знает об аккаунте только адрес и больше ничего.",
   "common.person.nameFrom": "Имя взято из {source}.",
