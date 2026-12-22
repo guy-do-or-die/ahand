@@ -56,7 +56,7 @@ export const MARKS: Readonly<Record<number, Marks>> = {
  * keccak256 of AHandTip's code over the canonical Core: the same on every chain, since its only
  * immutable is the Core. The deployment records have no field for it; a test holds it to the build.
  */
-export const TIP_CODE: Hex = "0x862dd779633aa138f7ec23a593f966aea58bdaba083feb52851a5e88ec01e4b1";
+export const TIP_CODE: Hex = "0xca1bfcd265c53b8f36589496fb26a9ce66fb26facefece1ab743f55a5d6e6498";
 
 /** How old an RPC's newest block may be, in seconds. */
 export const HEAD_AGE = 60;
