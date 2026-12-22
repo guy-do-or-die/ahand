@@ -75,6 +75,15 @@ function Habit({ idea }: { idea: (typeof WHY)[number] }) {
 /** When each card's gesture moves in the five-second round: after the raise button's hand, one after another. */
 const TURN: Record<Gesture, number> = { raise: 2.2, shake: 2.8, give: 3.4, thank: 4 };
 
+/** The way to the open Hands, on the card of whoever came to help. Only where the build has a list to show. */
+function ToHands() {
+  return (
+    <a href="/hands" className="lp-flip__link" data-testid={TID.landing.hands}>
+      {t("landing.hands")}
+    </a>
+  );
+}
+
 /** Core's own names, never translated: the call each gesture ends in. */
 const CORE_WORDS: Record<Gesture, string[]> = {
   raise: ["raise(token, reward, expiry, rootKey, payoutGasK, minClaimBps, dataHash)", "  → handId"],
@@ -92,6 +101,8 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
   const back = useRef<HTMLButtonElement>(null);
   // A press on a card plays its gesture again, at once: the card answers the hand that touched it.
   const [played, setPlayed] = useState(0);
+  // Beside the face, not in it: under the lens the face is a button, and a link cannot stand in one.
+  const link = gesture === "give" && !!config.lists?.length;
   const turn = (to: boolean) => {
     setOpen(to);
     // The side that was pressed turns away; the hand that pressed it lands on the other side.
@@ -100,7 +111,7 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
   // Core's call on the back is proof: in the calm view the card is its sentence and does not turn.
   if (!lens) {
     return (
-      <li className="lp-flip" data-open={false} data-testid={TID.landing.gesture} data-value={gesture} data-played={played}>
+      <li className="lp-flip" data-open={false} data-link={link || undefined} data-testid={TID.landing.gesture} data-value={gesture} data-played={played}>
         {/* The press is a pointer's small pleasure and nothing more: the card says the same to a keyboard and a screen reader without it. */}
         <div className="lp-flip__face lp-flip__front" onClick={() => setPlayed((n) => n + 1)}>
           {/* A new element each time, so the motion starts from its first frame; once pressed it moves at the start of its round. */}
@@ -111,11 +122,12 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
           <span className="text-[length:var(--fs-card-title)] font-extrabold leading-[1.15] tracking-[-0.015em]">{t(`landing.${gesture}.say`)}</span>
           <span className="lp-flip__more">{t(`landing.${gesture}.more`)}</span>
         </div>
+        {link ? <ToHands /> : null}
       </li>
     );
   }
   return (
-    <li className="lp-flip" data-open={open} data-testid={TID.landing.gesture} data-value={gesture}>
+    <li className="lp-flip" data-open={open} data-link={link || undefined} data-testid={TID.landing.gesture} data-value={gesture}>
       <button ref={front} type="button" className="lp-flip__face lp-flip__front" aria-expanded={open} aria-controls={backId} onClick={() => turn(!open)}>
         <GestureWord kind={gesture} />
         <GestureEmoji kind={gesture} turn={TURN[gesture]} className="lp-flip__emoji" />
@@ -127,6 +139,7 @@ function GestureCard({ gesture }: { gesture: Gesture }) {
           ↻ {t("landing.turn")}
         </span>
       </button>
+      {link && !open ? <ToHands /> : null}
       <div id={backId} className="lp-flip__face lp-flip__back" aria-hidden={!open}>
         <p className="ah-meta m-0">{t("landing.lens.back")}</p>
         <pre className="lp-flip__code">{CORE_WORDS[gesture].join("\n")}</pre>
@@ -277,12 +290,6 @@ export default function LandingScreen() {
             <p id="landing-raise-note" className="lp-hero__note m-0">
               {t("landing.raise.note")}
             </p>
-            {/* Someone who came to help rather than to ask. Only where the build has a list to show. */}
-            {config.lists?.length ? (
-              <a href="/hands" className="ah-head-link self-start" data-testid={TID.landing.hands}>
-                {t("landing.hands")}
-              </a>
-            ) : null}
           </div>
         </div>
         <Sample />

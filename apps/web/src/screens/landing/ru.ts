@@ -89,7 +89,7 @@ const ru: Record<keyof typeof en, string> = {
   "landing.open.here": "Открыть здесь",
 
   "landing.raise": "Поднять руку",
-  "landing.hands": "Посмотреть, кому нужна помощь",
+  "landing.hands": "Кому нужна помощь",
   "landing.raise.note": "Награду получат, только когда вы скажете спасибо.",
 };
 

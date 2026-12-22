@@ -258,6 +258,26 @@
   color: var(--ink-quiet);
   text-wrap: pretty;
 }
+/* The one card that leads somewhere: its link stands at the foot of the face, over room left for it. */
+.lp-flip__link {
+  position: absolute;
+  left: 18px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-body-md);
+  color: var(--ink);
+  text-decoration: underline var(--ink-a40);
+  text-underline-offset: 4px;
+}
+.lp-flip__link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.lp-flip[data-link] .lp-flip__front {
+  padding-bottom: 60px;
+}
 .lp-flip__code {
   margin: 0;
   font-family: var(--font-meta);
