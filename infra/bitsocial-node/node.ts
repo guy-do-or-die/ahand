@@ -107,7 +107,7 @@ state.botKey = bot.privateKey;
 
 const about = {
   title: test ? "aHand: open Hands (test)" : "aHand: open Hands",
-  description: `Open asks with a reward on aHand${test ? ", on a test network with test money" : ""}. Each post links a live public Hand. The node checks it against the contract and closes the post when the Hand is over. Ask and discuss in the comments, everyone sees them. An answer for the reward goes through the Hand's link.`,
+  description: `Open asks with a reward on aHand${test ? ", on a test network with test money" : ""}. Each post links a live public Hand. The node checks it against the contract and closes the post when the Hand is over. Ask and discuss in the comments, everyone sees them. An answer for the reward goes through the Hand's link.${list.report ? ` Report a post: ${list.report}` : ""}`,
 };
 const community = await pkc.createCommunity(state.community ? { address: state.community } : about);
 state.community = community.address;

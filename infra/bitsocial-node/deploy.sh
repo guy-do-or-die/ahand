@@ -14,7 +14,7 @@ SERVER=${1:?deploy.sh user@server [network] [--community folder]}; shift
 NETWORK=base-sepolia COMMUNITY=
 while [ $# -gt 0 ]; do case $1 in --community) COMMUNITY=${2:?a folder}; shift 2 ;; *) NETWORK=$1; shift ;; esac; done
 CONFIG=../../apps/web/src/config/$NETWORK.json
-HOST=$(bun -e 'const l=(await Bun.file(process.argv[1]).json()).lists?.find(l=>l.kind==="bitsocial"); if(!l) process.exit(1); console.log(new URL(l.node).host)' "$CONFIG") || { echo "$CONFIG names no Bitsocial list" >&2; exit 1; }
+HOST=$(list_host "$CONFIG")
 AT=/srv/ahand-bitsocial
 OUT=$(mktemp -d); ./bundle.sh "$CONFIG" "$OUT"
 echo "HOST=$HOST" > "$OUT/.env"

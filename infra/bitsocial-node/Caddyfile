@@ -18,6 +18,16 @@
 		protocols h1 h2
 	}
 }
+# What a node answers over HTTPS, by the port it listens on.
+(door) {
+	@door path /relay /comment /hands /comments /health
+	handle @door {
+		reverse_proxy 127.0.0.1:{args[0]}
+	}
+	handle {
+		respond 404
+	}
+}
 {$HOST} {
 	{$TLS}
 	@p2p {
@@ -27,13 +37,7 @@
 	handle @p2p {
 		reverse_proxy 127.0.0.1:4102
 	}
-	@door path /relay /comment /hands /comments /health
-	handle @door {
-		reverse_proxy 127.0.0.1:18500
-	}
-	handle {
-		respond 404
-	}
+	import door 18500
 }
-# Another program of this server under its own name (infra/own-relay puts its file here).
+# Another program of this server under its own name (beside.sh and infra/own-relay put their files here).
 import /etc/caddy/sites/*.caddy

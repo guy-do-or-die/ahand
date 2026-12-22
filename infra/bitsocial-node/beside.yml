@@ -1,0 +1,18 @@
+# A second community on the same server, for another network's Hands (beside.sh). It is the node alone:
+# the Kubo and the Caddy of compose.yml serve both, and each community keeps its own folder, key and door.
+x-node: &node
+  build: .
+  image: ${NAME}
+  network_mode: ${NETWORK:-host}
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+name: ${NAME}
+services:
+  node:
+    <<: *node
+    environment: { OFFLINE: "${OFFLINE:-}", NEW_COMMUNITY: "${NEW_COMMUNITY:-}", PORT: "${PORT}" }
+    cap_drop: [ALL]
+    volumes: ["./data/community:/data"]
+    mem_limit: 640m
+    stop_grace_period: 30s

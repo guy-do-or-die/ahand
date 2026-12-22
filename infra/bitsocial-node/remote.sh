@@ -1,4 +1,4 @@
-# What the scripts that reach the server share: deploy.sh and backup.sh here, ../own-relay/deploy.sh.
+# What the scripts that reach the server share: deploy.sh, beside.sh and backup.sh here, ../own-relay/deploy.sh.
 # SERVER is user@address. SSH_KEY, when set, is the one key to offer: an agent full of keys is turned
 # away before it comes to the right one.
 SSH=(ssh); [ -z "${SSH_KEY:-}" ] || SSH+=(-i "$SSH_KEY" -o IdentitiesOnly=yes)
@@ -12,4 +12,9 @@ named() {
   local address mine
   address=$(getent ahostsv4 "$1" | head -1 | cut -d' ' -f1) mine=$(getent ahostsv4 "${SERVER#*@}" | head -1 | cut -d' ' -f1)
   [ -n "$mine" ] && [ "$address" = "$mine" ] || { echo "$1 points at '${address:-nothing}', this server is at '$mine'. Set the DNS record first." >&2; return 1; }
+}
+
+# The host of the Bitsocial list a site's configuration names.
+list_host() {
+  bun -e 'const l=(await Bun.file(process.argv[1]).json()).lists?.find(l=>l.kind==="bitsocial"); if(!l) process.exit(1); console.log(new URL(l.node).host)' "$1" || { echo "$1 names no Bitsocial list" >&2; return 1; }
 }
