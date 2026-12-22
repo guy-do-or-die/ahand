@@ -1,3 +1,4 @@
+import { DEPLOYMENTS } from "@ahand/abi";
 import { getContractAddress, type Address, type Hex } from "viem";
 
 /**
@@ -14,9 +15,9 @@ import { getContractAddress, type Address, type Hex } from "viem";
  * another (`ProofOptions.coreBuild`): tests do, against a Core of their own, and so could a reader of
  * a future version.
  *
- * This Core is the one this tree builds, after the audit's fixes, recorded on Base Sepolia
- * (contracts/deployments/84532.json) and pinned for Ethereum Sepolia. The earlier Core of Base
- * Sepolia (contracts/deployments/84532-history.json) is not a default: a link that leaves the
+ * This Core is the one this tree builds, as its deployment record on Base Sepolia names it
+ * (contracts/deployments/84532.json, through `@ahand/abi`): nothing here is written by hand. An
+ * earlier Core (contracts/deployments/84532-history.json) is not a default: a link that leaves the
  * address out names this one.
  */
 
@@ -29,13 +30,11 @@ export interface CoreBuild {
   initcodeHash: Hex;
 }
 
-/** The canonical Core's CREATE2 inputs, as contracts/deployments/84532.json records them. */
+/** The canonical Core's CREATE2 inputs, from its record: the deterministic deployer every EVM chain has, and one salt everywhere, keccak256("aHand.core/1"). */
 export const CANONICAL_CORE_BUILD: CoreBuild = {
-  // The deterministic deployment proxy that every EVM chain and every anvil has.
-  factory: "0x4e59b44847b379578588920cA78FbF26c0B4956C",
-  // keccak256("aHand.core/1"): the same salt on every chain.
-  salt: "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
-  initcodeHash: "0xfb38f4a5906c9f8f3017bc65a30619d69c03b257fcf6ff57cace3c8f7db8c8ea",
+  factory: DEPLOYMENTS[84532].factory,
+  salt: DEPLOYMENTS[84532].salt,
+  initcodeHash: DEPLOYMENTS[84532].initcodeHash,
 };
 
 /** The address CREATE2 gives a Core built this way. */
@@ -44,4 +43,4 @@ export function coreAddressOf(build: CoreBuild): Address {
 }
 
 /** The canonical Core's address, the same on every chain (tests check it is `coreAddressOf(CANONICAL_CORE_BUILD)`). */
-export const CANONICAL_CORE: Address = "0x313469E9EC48AaEAE9470496841c50446E28dB49";
+export const CANONICAL_CORE: Address = DEPLOYMENTS[84532].core;
