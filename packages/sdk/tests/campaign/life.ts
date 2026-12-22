@@ -1,4 +1,4 @@
-import { decodeErrorResult, encodeFunctionData, hashTypedData, pad, parseEventLogs, recoverAddress, zeroAddress, zeroHash, type Address, type Hex } from "viem";
+import { decodeErrorResult, encodeFunctionData, hashTypedData, pad, parseEventLogs, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 
 import {
@@ -842,7 +842,7 @@ class Life {
   /** What the SDK says of a route and its Give without sending anything. */
   private async judge(raised: Raised, signedShakes: readonly SignedShake[], signedGive: SignedGive): Promise<{ end: string; hash?: Hex }> {
     try {
-      return { end: "ok", hash: await checkGive(this.chain, raised.hand, signedShakes, signedGive, (...asked) => this.ask(...asked)) };
+      return { end: "ok", hash: await checkGive(this.chain, raised.hand, signedShakes, signedGive, askSigner(this.client)) };
     } catch (error) {
       if (error instanceof Refusal) return { end: error.message };
       throw error;
@@ -857,18 +857,6 @@ class Life {
       if (typeof data !== "string") throw error; // a node that did not answer, not a contract that refused
       return { end: this.named(this.stage.core, { output: data }) };
     }
-  }
-
-  /**
-   * `askSigner`, less the one difference known: to a key with a delegation it says yes to the key's
-   * own signature in another form (the higher s, a `v` from 0), and Core says no.
-   */
-  private async ask(signer: Address, hash: Hex, signature: Hex): Promise<boolean> {
-    const yes = await askSigner(this.client)(signer, hash, signature);
-    const delegated = this.stage.people.some(({ kind, address }) => kind === "delegated" && same(address, signer));
-    if (!yes || !delegated || !same(await recoverAddress({ hash, signature }).catch(() => zeroAddress), signer)) return yes;
-    this.tally.note("a delegated key's signature in another form", "yes to the SDK, no to Core");
-    return false;
   }
 
   /** The SDK's word on a route and its Give, held to Core's: each way the SDK has of asking. */
@@ -890,7 +878,7 @@ class Life {
     if (giver.kind !== "undeployed") {
       const said = await this.judge(raised, signedShakes, signedGive);
       this.held(kind, said, { end: core.end, ...(core.result ? { hash: core.result } : {}) }, detail);
-      const steps = firstFailure(await runSteps(chain, hand, signedShakes, signedGive, (...asked) => this.ask(...asked)));
+      const steps = firstFailure(await runSteps(chain, hand, signedShakes, signedGive, askSigner(this.client)));
       this.held(`${kind}, step by step`, steps ? spoken({ name: steps.check, position: steps.position }) : "ok", core.end, detail);
     }
 

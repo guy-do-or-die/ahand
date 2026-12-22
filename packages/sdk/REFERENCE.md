@@ -1126,7 +1126,7 @@ viem's parser: the factory, its data and the inner signature; undefined for a pl
 askSigner(client: PublicClient): AskSignerCode
 ```
 
-The question the SDK's offline `checkGive` asks when the signer's own key did not sign: what the account's code says about the signature. Answered with viem's `verifyHash`, which asks a deployed account by ERC-1271 and an account that is not deployed yet by ERC-6492 (in one `eth_call` that deploys it in simulation first). A plain signature for an address without code is refused, as Core refuses it: there is no code to ask. (`src/wallet.ts`)
+The question the SDK's offline `checkGive` asks when the signer's own key did not sign: what the account's code says about the signature. An account with code is asked by ERC-1271 as Core asks it, and nothing else counts: a key's signature in a form Core does not take (the higher s, a `v` from 0) is not accepted for an account that delegates its code. An account that is not deployed yet is asked by ERC-6492, with viem's `verifyHash` (one `eth_call` that deploys it in simulation first). A plain signature for an address without code is refused, as Core refuses it: there is no code to ask. (`src/wallet.ts`)
 
 ### `ANSWER_STATEMENT`
 
@@ -1426,7 +1426,7 @@ The bytes of a signed transaction around its calldata, counted high. (`src/gas.t
 const LONGEST_ROUTE: number
 ```
 
-The longest route one transaction can carry by its size alone: no longer route can ever be thanked. (`src/gas.ts`)
+The longest route the SDK writes: what one transaction can carry by its size, with `TX_ENVELOPE_BYTES` kept for what stands around the calldata. (`src/gas.ts`)
 
 ### `FORWARDER_ABI`
 

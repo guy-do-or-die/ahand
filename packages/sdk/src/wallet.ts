@@ -1,4 +1,4 @@
-import { isErc6492Signature, parseErc6492Signature, size, type Address, type Hex } from "viem";
+import { encodeFunctionData, isErc6492Signature, parseAbi, parseErc6492Signature, size, slice, type Address, type Hex } from "viem";
 import { verifyHash } from "viem/actions";
 
 import type { PublicClient } from "./client.js";
@@ -42,12 +42,30 @@ export function unwrapErc6492(signature: Hex): { factory: Address; factoryData: 
   return { factory: parsed.address, factoryData: parsed.data, signature: parsed.signature };
 }
 
+const ERC1271 = parseAbi(["function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)"]);
+/** ERC-1271's yes as Core reads it: the whole word. */
+const ERC1271_YES = `0x1626ba7e${"00".repeat(28)}`;
+/** What nodes say when the called code itself failed, whatever code they give the error. */
+const CODE_FAILED = /revert|opcode|out ?of ?gas|stack ?(?:under|over)flow|jump destination|EVM error/i;
+
+/** Whether a call failed in the account's code, and not on the way to it. */
+function failedInCode(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let node: unknown = error; node && typeof node === "object" && !seen.has(node); node = (node as { cause?: unknown }).cause) {
+    seen.add(node);
+    const { name, code, details } = node as { name?: unknown; code?: unknown; details?: unknown };
+    if (name === "ExecutionRevertedError" || code === 3 || (typeof code === "number" && typeof details === "string" && CODE_FAILED.test(details))) return true;
+  }
+  return false;
+}
+
 /**
  * The question the SDK's offline `checkGive` asks when the signer's own key did not sign: what the
- * account's code says about the signature. Answered with viem's `verifyHash`, which asks a deployed
- * account by ERC-1271 and an account that is not deployed yet by ERC-6492 (in one `eth_call` that
- * deploys it in simulation first). A plain signature for an address without code is refused, as
- * Core refuses it: there is no code to ask.
+ * account's code says about the signature. An account with code is asked by ERC-1271 as Core asks it,
+ * and nothing else counts: a key's signature in a form Core does not take (the higher s, a `v` from 0)
+ * is not accepted for an account that delegates its code. An account that is not deployed yet is asked
+ * by ERC-6492, with viem's `verifyHash` (one `eth_call` that deploys it in simulation first). A plain
+ * signature for an address without code is refused, as Core refuses it: there is no code to ask.
  *
  * A yes for a wrapped signature means the account will accept it once it exists; Core itself does
  * not unwrap, so the thank sends the account's setup call first, through the forwarder
@@ -55,13 +73,18 @@ export function unwrapErc6492(signature: Hex): { factory: Address; factoryData: 
  */
 export function askSigner(client: PublicClient): AskSignerCode {
   return async (signer, hash, signature) => {
-    if (!isErc6492Signature(signature)) {
-      const code = await client.getCode({ address: signer });
-      if (code === undefined || code === "0x") return false;
-    }
     // A refusal by the account is `false`; a network that does not answer throws, so that it is
     // said as "can't reach the network" and never as a bad signature.
-    return verifyHash(client, { address: signer, hash, signature });
+    if (isErc6492Signature(signature)) return verifyHash(client, { address: signer, hash, signature });
+    const code = await client.getCode({ address: signer });
+    if (code === undefined || code === "0x") return false;
+    try {
+      const { data } = await client.call({ to: signer, data: encodeFunctionData({ abi: ERC1271, functionName: "isValidSignature", args: [hash, signature] }) });
+      return data !== undefined && size(data) >= 32 && slice(data, 0, 32) === ERC1271_YES;
+    } catch (error) {
+      if (failedInCode(error)) return false;
+      throw error;
+    }
   };
 }
 
