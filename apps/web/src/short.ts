@@ -44,8 +44,8 @@ export interface Short {
   qr: string;
 }
 
-/** How long a writer waits for two relays to serve the records back before it gives the long link only. */
-export const STORE_MS = 3_000;
+/** How long a writer waits, for each of the two steps, for two relays to take the records and serve them back before it gives the long link only: enough for a phone on a slow network. */
+export const STORE_MS = 8_000;
 /** How long a reader waits for any relay before it says the short link was not found. */
 export const FETCH_MS = 8_000;
 
