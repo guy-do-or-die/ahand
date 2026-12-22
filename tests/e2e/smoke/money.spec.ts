@@ -80,6 +80,8 @@ test("a wallet whose answer is lost: the address stands as it was sent until the
   await expect(sheet.getByTestId("shell-person-out-send")).toBeDisabled();
   await to.fill(TO.address);
   await sheet.getByLabel("How much").fill("3");
+  // The field starts with all there is: a "3" that did not get in would send that, and leave this account empty for every later file.
+  await expect(sheet.getByLabel("How much")).toHaveValue("3");
   await expect(sheet.getByTestId("kit-cost-line")).toBeVisible({ timeout: 20_000 });
 
   const release = wallet.hold("eth_sendTransaction");
