@@ -275,7 +275,7 @@ interface Draft {
 }
 
 const DAY = 86_400;
-const U16 = 65_535;
+const MOST_UINT16 = 65_535;
 
 class Life {
   private now = FIRST_SECOND;
@@ -577,7 +577,7 @@ class Life {
       reward: this.rewardIn(token),
       expiry: at + chance.weighted([[0.5, 0], [0.3, -1], [0.6, 1], [1, chance.int(2, 200)], [8, chance.int(1, 180) * DAY], [1, this.maxExpiryPeriod], [0.5, this.maxExpiryPeriod + 1]]),
       rootKey: chance.often(0.02) ? zeroAddress : privateKeyToAddress(keyOfSeed(seed)),
-      payoutGasK: chance.weighted([[1, 0], [1, 1], [1, 40], [3, 100], [4, 250], [1, 1_000], [0.5, U16]]),
+      payoutGasK: chance.weighted([[1, 0], [1, 1], [1, 40], [3, 100], [4, 250], [1, 1_000], [0.5, MOST_UINT16]]),
       minClaimBps: chance.weighted([[3, 7_000], [2, 0], [1, 1], [1, 5_000], [1, 9_999], [1, BPS], [0.5, BPS + 1], [1, chance.int(0, BPS)]]),
       dataHash,
     };
@@ -810,8 +810,8 @@ class Life {
     const change = (kinds: readonly (readonly [number, () => void])[]) => chance.weighted(kinds);
     for (let left = chance.weighted([[6, 1], [2, 2], [1, 3]]); left > 0; --left) {
       change([
-        [2, () => { const at = some(); if (at === undefined) return; what.push(`claim of Shake ${at}`); draft.shakes[at]!.claimBps = Math.max(0, Math.min(U16, draft.shakes[at]!.claimBps + chance.pick([-1, 1]))); }],
-        [2, () => { const at = some(); if (at === undefined) return; what.push(`next claim of Shake ${at}`); draft.shakes[at]!.nextClaimBps = chance.pick([Math.min(U16, draft.shakes[at]!.claimBps + 1), U16, 0, Math.max(0, draft.shakes[at]!.nextClaimBps - 1)]); }],
+        [2, () => { const at = some(); if (at === undefined) return; what.push(`claim of Shake ${at}`); draft.shakes[at]!.claimBps = Math.max(0, Math.min(MOST_UINT16, draft.shakes[at]!.claimBps + chance.pick([-1, 1]))); }],
+        [2, () => { const at = some(); if (at === undefined) return; what.push(`next claim of Shake ${at}`); draft.shakes[at]!.nextClaimBps = chance.pick([Math.min(MOST_UINT16, draft.shakes[at]!.claimBps + 1), MOST_UINT16, 0, Math.max(0, draft.shakes[at]!.nextClaimBps - 1)]); }],
         [2, () => { const at = some(); if (at === undefined) return; what.push(`no payee of Shake ${at}`); draft.shakes[at]!.payee = zeroAddress; }],
         [1, () => { const at = some(); if (at === undefined) return; what.push(`Shake ${at} left out`); draft.shakes.splice(at, 1); if (chance.often(0.5)) draft.keys.splice(at, 1); }],
         [1, () => { const at = some(); if (at === undefined) return; what.push(`Shake ${at} twice`); draft.shakes.splice(at, 0, { ...draft.shakes[at]! }); if (chance.often(0.5)) draft.keys.splice(at, 0, draft.keys[at]!); }],
@@ -821,7 +821,7 @@ class Life {
         [1, () => { what.push("the raiser gives"); draft.give.signer = raised.hand.raiser; }],
         [1, () => { what.push("another signer"); draft.give.signer = this.person().address; }],
         [1, () => { what.push("no payee of the Give"); draft.give.payee = zeroAddress; }],
-        [2, () => { what.push("claim of the Give"); draft.give.claimBps = chance.pick([Math.max(0, draft.give.claimBps - 1), Math.min(U16, draft.give.claimBps + 1), U16, 0]); }],
+        [2, () => { what.push("claim of the Give"); draft.give.claimBps = chance.pick([Math.max(0, draft.give.claimBps - 1), Math.min(MOST_UINT16, draft.give.claimBps + 1), MOST_UINT16, 0]); }],
         [1, () => { what.push("route of the Give"); draft.give.routeHash = chance.pick([zeroHash, chance.hex(32)]); }],
         [1.5, () => {
           what.push("signed over other terms");
