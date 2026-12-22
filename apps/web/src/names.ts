@@ -24,8 +24,8 @@ import { useInMiniApp } from "./miniapp";
 
 /** Where a name was read. */
 export type ReadSource = "farcaster" | "ens" | "basenames";
-/** "address": nobody gave the name, it is worked out from the address. */
-export type NameSource = ReadSource | "address";
+/** "address": nobody gave the name, it is worked out from the address. "list": an open list's shaker, named by this build's configuration. */
+export type NameSource = ReadSource | "address" | "list";
 
 export interface AccountName {
   /** As it is written on screen: "@mila", "mila.eth". */

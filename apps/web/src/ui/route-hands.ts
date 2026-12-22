@@ -1,6 +1,7 @@
 import { raiserShakes, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
 import { isAddressEqual, zeroAddress, type Address } from "viem";
 
+import type { ListShaker } from "../config/schema";
 import type { AccountName, NameSource } from "../names";
 
 /*
@@ -20,7 +21,10 @@ export interface RouteHand {
    * Core records as having raised the Hand.
    */
   account?: Address;
-  /** A name people know the `account` by (names.ts), as written on screen. Never set without an account. */
+  /**
+   * A name people know the `account` by (names.ts), as written on screen. Without an account only on
+   * the first pass of a Hand from an open list (`nameFrom` "list", `routeHandsOf` `lists`).
+   */
   name?: string;
   /** Where `name` is from. */
   nameFrom?: NameSource;
@@ -61,7 +65,9 @@ export function withPeople(hands: readonly RouteHand[], accounts: readonly (Addr
     const account = hand.role === "raiser" ? hand.address : accounts[place++];
     if (!account) return hand;
     const found = names.get(account.toLowerCase());
-    return { ...hand, account, ...(found ? { name: found.name, nameFrom: found.source, ...(found.another ? { another: found.another } : {}) } : {}) };
+    // Whoever signed the pass is who made it, whatever address it names.
+    const { name: _name, nameFrom: _from, ...bare } = hand;
+    return { ...bare, account, ...(found ? { name: found.name, nameFrom: found.source, ...(found.another ? { another: found.another } : {}) } : {}) };
   });
 }
 
@@ -71,15 +77,22 @@ export function withPeople(hands: readonly RouteHand[], accounts: readonly (Addr
  * its payee, or by its signer where the screen speaks about who answered). A Shake whose payee or
  * next key is the raiser's own address carries the "raiser" flag (`raiserShakes`). Shakers a
  * re-signed route left out are put back at their places, crossed out.
+ *
+ * `lists`: who stands first on Hands from the build's open lists. Anyone can write their address
+ * into a pass, so it names them on the first pass alone: that one is signed by the Hand's root key,
+ * which is the raiser's, so there it is the raiser's own word that the list has the Hand.
  */
 export function routeHandsOf(
   route: { hand: Pick<Hand, "raiser">; signedShakes: readonly SignedShake[]; signedGive?: SignedGive },
-  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[] } = {},
+  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[]; lists?: readonly ListShaker[] } = {},
 ): RouteHand[] {
   const flagged = new Set(raiserShakes(route.hand.raiser, route.signedShakes).map((shake) => shake.position));
+  const first = route.signedShakes[0]?.shake.payee;
+  const list = first && options.lists?.find(({ address }) => isAddressEqual(address, first));
   const passes: RouteHand[] = route.signedShakes.map(({ shake }, position) => ({
     role: "shaker",
     ...(isAddressEqual(shake.payee, zeroAddress) ? {} : { address: shake.payee }),
+    ...(list && position === 0 ? { name: list.name, nameFrom: "list" as const } : {}),
     ...(flagged.has(position) ? { flag: "raiser" as const } : {}),
   }));
   // Walk the earlier route's places: a left-out shaker stands at its own place, the later route's

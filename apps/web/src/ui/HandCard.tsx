@@ -313,10 +313,10 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
   // Whoever has answered stands at the giver's beat instead: the card says there what would reach them.
   const answered = viewer === "giver";
   const you = !own && !answered && claimBps !== undefined && (state === "open" || state === undefined);
-  // Whom it came through: the last Shake's signer, where one signed and has a name. A link with no
+  // Whom it came through: the last Shake's signer, where one signed and has a name, or the open list the raiser put it in. A link with no
   // Shake came straight from the raiser. Anything else says only that it arrived.
   const nearest = shakers[shakers.length - 1];
-  const through = nearest?.account && nearest.name ? around(kit.route.through) : undefined;
+  const through = nearest?.name && (nearest.account || nearest.nameFrom === "list") ? around(kit.route.through) : undefined;
   const nearestName = nearest?.name ? (
     <>
       {nearest.nameFrom === "address" ? <PersonDisc address={nearest.account} size={20} className="ah-route__mark" /> : null}

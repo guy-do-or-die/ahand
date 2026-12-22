@@ -121,6 +121,12 @@ function listOf(entry: unknown, at: string, local: boolean): ListConfig {
     if (typeof list.report !== "string" || !/^[a-z0-9._-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(list.report)) throw new ConfigError(`${at}.report must be a mail address`);
     read.report = list.report;
   }
+  if (list.shaker !== undefined && list.shaker !== null) {
+    const shaker = object(list.shaker, `${at}.shaker`);
+    const name = string(shaker.name, `${at}.shaker.name`).trim();
+    if (!name || name.length > 40 || /[\r\n]/.test(name)) throw new ConfigError(`${at}.shaker.name must be a name of 1 to 40 characters on one line`);
+    read.shaker = { address: address(shaker.address, `${at}.shaker.address`), name };
+  }
   return read;
 }
 

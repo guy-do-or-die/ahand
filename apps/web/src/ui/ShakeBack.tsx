@@ -71,11 +71,12 @@ export function ShakeBack({ route, position, account, name, nameFrom }: ShakeBac
         </Fact>
         <Fact label={words.payee} testId={TID.twist.payee} value={shake.payee}>
           {shake.payee === zeroAddress ? words.noPayee : <Exact>{shake.payee}</Exact>}
+          {nameFrom === "list" ? ` ${name}` : null}
         </Fact>
         {account ? (
           <Fact label={words.confirmedBy} testId={TID.twist.account} value={account}>
             <Exact>{account}</Exact>
-            {name && nameFrom ? (
+            {name && nameFrom && nameFrom !== "list" ? (
               <>
                 {" "}
                 {name} · {nameFrom === "address" ? words.nameFromAddress : NAME_SOURCE[nameFrom]}

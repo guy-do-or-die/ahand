@@ -95,6 +95,7 @@ const ru: Record<keyof typeof en, string> = {
   "raise.share.listed": "Она есть и в списке aHand на {lists}.",
   "raise.share.listed.open": "Все открытые руки",
   "raise.share.notListed": "В список aHand на {lists} не попала.",
+  "raise.share.lens.listShaker": "в ссылке списка {name} передаёт первым и оставляет себе 0% · {address}",
   "raise.share.lens.listed": "{list}: {id} · автор {author}",
   "raise.share.own": "Открыть эту руку",
   "raise.share.again": "Поднять ещё одну руку",

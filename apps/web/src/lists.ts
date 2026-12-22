@@ -3,7 +3,7 @@ import type { BitsocialWallet } from "@ahand/sdk";
 import type { Address, Hex } from "viem";
 
 import { bitsocialListing } from "./bitsocial";
-import type { ListConfig, ListKind } from "./config/schema";
+import type { ListConfig, ListKind, ListShaker } from "./config/schema";
 
 /**
  * The open lists a public Hand is offered to (config `lists`), as the screens know them: each is a
@@ -103,6 +103,8 @@ export interface Listing {
   elsewhere: { name: string; at: string; url: string };
   /** The mail address a complaint about a Hand in it goes to, when the configuration names one. */
   report?: string;
+  /** Who stands first on the route of a Hand found through it, when the configuration names one. */
+  shaker?: ListShaker;
   /** The open Hands in it, the newest first. Rejects when the list does not answer. */
   hands(): Promise<ListedHand[]>;
   /** What is said of a Hand, by its inbox key; undefined when the list does not have the Hand. */
@@ -138,13 +140,20 @@ export function kindsOf(lists: readonly ListConfig[] = []): ListKind[] {
   return [...new Set(lists.map((list) => list.kind))];
 }
 
-/** Offers the Hand to every list it has a key for, all at once. Never throws: a list that breaks did not answer. */
-export async function offerToLists(listings: readonly Listing[], words: HandWords, secrets: ListSecrets): Promise<Answered[]> {
+/**
+ * Offers the Hand to every list it has a key for, all at once. Never throws: a list that breaks did
+ * not answer. `through` makes the link of a list that has a `shaker`; where it gives none or fails,
+ * the list gets the raiser's own link.
+ */
+export async function offerToLists(listings: readonly Listing[], words: HandWords, secrets: ListSecrets, through?: (shaker: ListShaker) => Promise<string | undefined>): Promise<Answered[]> {
   return Promise.all(
     listings.flatMap((listing) => {
       const secret = secrets[listing.kind];
       if (!secret) return [];
-      const offered = (async () => listing.offer(words, secret))().catch((): Offered => ({ ok: false, reason: "unreachable" }));
+      const offered = (async () => {
+        const link = listing.shaker && (await through?.(listing.shaker).catch(() => undefined));
+        return listing.offer(link ? { ...words, link } : words, secret);
+      })().catch((): Offered => ({ ok: false, reason: "unreachable" }));
       return [offered.then((answer) => ({ name: listing.name, offered: answer }))];
     }),
   );

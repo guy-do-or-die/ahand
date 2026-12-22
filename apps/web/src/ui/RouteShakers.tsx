@@ -59,6 +59,9 @@ export function RouteShakers({
   const id = useId();
   const flagged = hands.some((hand) => hand.flag === "raiser");
   const from = Math.max(0, hands.length - NEAREST);
+  // An open list that stands first is no person, so it is named and not counted among them.
+  const list = hands[0]?.nameFrom === "list" ? hands[0].name : undefined;
+  const fold = list ? words.route.shakenFrom(list, hands.length - 1) : words.route.shaken(hands.length);
   return (
     <li className="ah-route__row" data-role="shakers">
       <span className="ah-route__node">
@@ -67,11 +70,11 @@ export function RouteShakers({
       <div className="ah-route__body">
         {fixed ? (
           <p className="ah-route__fold ah-route__fold--fixed" data-testid={TID.kit.routeFold} data-value={hands.length}>
-            {words.route.shaken(hands.length)}
+            {fold}
           </p>
         ) : (
           <button type="button" className="ah-route__fold" aria-expanded={open} aria-controls={open ? id : undefined} data-testid={TID.kit.routeFold} data-value={hands.length} onClick={() => setOpen(!open)}>
-            {words.route.shaken(hands.length)}
+            {fold}
           </button>
         )}
         {kept ? (

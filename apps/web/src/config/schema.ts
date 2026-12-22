@@ -279,6 +279,18 @@ export interface BitsocialListConfig {
   name?: string;
   /** Where a complaint about a Hand in the list goes: a mail address people read. Under the page of open Hands and in the community's own description. */
   report?: string;
+  /**
+   * Who stands first on the route of a Hand found through the list: the raiser's page makes the list
+   * a link of its own, passed on once with nothing kept, and names this address in that pass
+   * (screens/raise/listed.ts). `name` is how a route here says it. Absent: the list gets the raiser's own link.
+   */
+  shaker?: ListShaker;
+}
+
+/** An address and the name this site shows it under, where the raiser's own first pass names it. */
+export interface ListShaker {
+  address: Address;
+  name: string;
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */

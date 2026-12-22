@@ -85,6 +85,8 @@ const EN = {
   route: {
     reward: (amount: string) => `Reward ${amount}`,
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
+    /** The same where the raiser's own first pass went through an open list: its name, and how many people came after. */
+    shakenFrom: (list: string, n: number) => (n === 0 ? `${list} passed it on` : n === 1 ? `${list} and someone else passed it on` : `${list} and ${n} people passed it on`),
     margin: (amount: string, _n: number) => `kept ${amount}`,
     /** What one Shake kept, beside who made it: no verb that would give a name a gender. */
     share: (amount: string) => `kept ${amount}`,
@@ -342,6 +344,7 @@ const RU: Words = {
       const form = ruHands.select(n);
       return form === "one" ? `${n} человек передал дальше` : form === "few" ? `${n} человека передали дальше` : `${n} человек передали дальше`;
     },
+    shakenFrom: (list: string, n: number) => (n === 0 ? `Передано через ${list}` : n === 1 ? `${list} и ещё кто-то передали дальше` : `${list} и ещё ${n} ${ruHands.select(n) === "few" ? "человека" : "человек"} передали дальше`),
     margin: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
     share: (amount: string) => `себе ${amount}`,
     flagged: "Одна из передач назвала",

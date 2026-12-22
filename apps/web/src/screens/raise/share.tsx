@@ -13,8 +13,10 @@ import { Go } from "../../ui/Sectioned";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
 import { listingOf, offerToLists, outcomeOf, type Answered } from "../../lists";
-import { config } from "../../config";
-import { knownToken, useNameOf } from "../hand/useHeld";
+import { config, LIST_SHAKERS, type ListShaker } from "../../config";
+import { LINK_OPTIONS, knownToken, useNameOf } from "../hand/useHeld";
+import { makeShort } from "../../short";
+import { listLinkOf } from "./listed";
 
 /**
  * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
@@ -177,6 +179,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
         <span className="ah-meta ah-meta--exact">expiry {raised.expiry} · payoutGasK {raised.hand.payoutGasK} · minClaimBps {raised.hand.minClaimBps}</span>
         <span className="ah-meta ah-meta--exact break-all">rootKey {raised.hand.rootKey}</span>
         <span className="ah-meta ah-meta--exact break-all">dataHash {raised.hand.dataHash}</span>
+        {lists?.value === "listed" ? LIST_SHAKERS.map(({ name, address }) => (
+          <span key={address} className="ah-meta ah-meta--exact break-all">
+            {t("raise.share.lens.listShaker", { name, address })}
+          </span>
+        )) : null}
         {lists?.answers.map(({ name, offered }) =>
           offered.ok ? (
             <span key={offered.id} className="ah-meta ah-meta--exact break-all">
@@ -218,8 +225,9 @@ const offers = new Map<string, Promise<Answered[]>>();
 /**
  * A public Hand in the build's open lists (src/lists.ts), offered once its link is settled: the open
  * short link, or the long address where none could be kept. Nothing when the build names no list or
- * this tab holds no key for one (a Hand shown again, after a reload). Whatever the lists answer, the
- * Hand and its link stand.
+ * this tab holds no key for one (a Hand shown again, after a reload). A list with a `shaker` gets a
+ * link of its own, passed on through it (listed.ts). Whatever the lists answer, the Hand and its
+ * link stand.
  */
 function useLists(up: Up, link: string | undefined): { value: keyof typeof LIST_LINE; names: string[]; answers: Answered[] } | undefined {
   const secrets = up.listSecrets;
@@ -234,7 +242,9 @@ function useLists(up: Up, link: string | undefined): { value: keyof typeof LIST_
     let live = true;
     let offer = offers.get(key);
     if (!offer) {
-      offer = offerToLists(LISTINGS, { title: up.record.title, content: up.record.content ?? "", link, ...(by ? { by } : {}), terms: { reward, ...(decimals !== undefined ? { decimals } : {}), expiry } }, secrets);
+      const short = async (address: string) => (await makeShort(address, config.site, config.relays, { open: true, ...(config.firstRelays ? { first: config.firstRelays } : {}) }))?.link;
+      const through = async (shaker: ListShaker) => (up.written ? listLinkOf(up.written.address, hand, shaker, { site: config.site, options: LINK_OPTIONS, short }) : undefined);
+      offer = offerToLists(LISTINGS, { title: up.record.title, content: up.record.content ?? "", link, ...(by ? { by } : {}), terms: { reward, ...(decimals !== undefined ? { decimals } : {}), expiry } }, secrets, through);
       offers.set(key, offer);
     }
     void offer.then((answers) => live && setState({ for: key, answers }));

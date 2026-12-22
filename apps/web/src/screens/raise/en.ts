@@ -103,6 +103,7 @@ const en = {
   "raise.share.listed": "It is also in the aHand list on {lists}.",
   "raise.share.listed.open": "See open hands",
   "raise.share.notListed": "Not added to the aHand list on {lists}.",
+  "raise.share.lens.listShaker": "in the list's link {name} passed it on first and keeps 0% · {address}",
   "raise.share.lens.listed": "{list}: {id} · author {author}",
   "raise.share.own": "Open this hand",
   "raise.share.again": "Raise another hand",

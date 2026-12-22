@@ -12,7 +12,7 @@ import { refKey, type Claim, type Comment, type HandWords, type ListedHand, type
  * link opens a live public Hand whose words are these, and passes it on unchanged. The node cannot
  * change a word of it, and holds no key of the raiser's.
  *
- * The link is the Hand's open short link (`<site>/<open key>`), so a reader of the community sees
+ * The link is an open short link of the Hand (`<site>/<open key>`), so a reader of the community sees
  * the Hand's card and opens it on this site.
  *
  * The same node gives the community's open Hands (`GET /hands`) and what is said under one
@@ -29,6 +29,7 @@ export function bitsocialListing(config: BitsocialListConfig): Listing {
     offer: (words, secret) => offerHandPost(config, secret, words),
     elsewhere: { name: "Seedit", at, url: `https://seedit.app/#/s/${at}` },
     ...(config.report ? { report: config.report } : {}),
+    ...(config.shaker ? { shaker: config.shaker } : {}),
     hands: () => listedHands(config),
     thread: (hand, inbox) => threadOf(config, hand, inbox),
     claim: claimOf,

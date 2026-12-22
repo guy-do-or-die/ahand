@@ -24,6 +24,9 @@ export const config = withOwnRpc(BUILT, readOwnRpc());
  */
 export const PAYEE_CONTRACTS = { tip: config.tip ?? undefined, signals: config.signals?.address };
 
+/** Who stands first on the routes of Hands found through this build's open lists (`lists[].shaker`). */
+export const LIST_SHAKERS = (config.lists ?? []).flatMap(({ shaker }) => (shaker ? [shaker] : []));
+
 /** This build's chain is a test network (local, or a public one such as Base Sepolia): its money is test money. */
 export const TESTNET = isTestnet(config.chain);
 

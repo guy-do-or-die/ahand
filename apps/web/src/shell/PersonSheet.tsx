@@ -142,8 +142,8 @@ function useOwnName(address: Address | undefined) {
 function NameFrom({ from }: { from: NameSource }) {
   return (
     <p className="ah-label m-0" data-testid={TID.shell.personNameFrom} data-value={from}>
-      {from === "address" ? t("common.person.nameAddress") : t("common.person.nameFrom", { source: NAME_SOURCE[from] })}
-      {config.names && from !== "address" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
+      {from === "address" ? t("common.person.nameAddress") : from === "list" ? t("common.person.nameList") : t("common.person.nameFrom", { source: NAME_SOURCE[from] })}
+      {config.names && from !== "address" && from !== "list" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
     </p>
   );
 }

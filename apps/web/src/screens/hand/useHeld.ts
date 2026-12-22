@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CLIENTS, clientOf, trusts, useBlockRead, watcherOf } from "../../chain";
-import { config } from "../../config";
+import { config, LIST_SHAKERS } from "../../config";
 import { linkThere } from "../../elsewhere";
 import { LINK_OPTIONS } from "../../chain/paths";
 import { useNames, type AccountName } from "../../names";
@@ -243,7 +243,7 @@ export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
   // Everyone in one request, so the raiser waits for the signatures too.
   const asked = useMemo(() => (checked ? [opened.hand.raiser, ...accounts.filter((account): account is Address => account !== undefined)] : []), [checked, opened, accounts]);
   const names = useNames(asked, opened !== undefined && seenAs(opened) !== "hidden");
-  return opened ? withPeople(routeHandsOf(opened), accounts, names) : [];
+  return opened ? withPeople(routeHandsOf(opened, { lists: LIST_SHAKERS }), accounts, names) : [];
 }
 
 const NOBODY: (Address | undefined)[] = [];

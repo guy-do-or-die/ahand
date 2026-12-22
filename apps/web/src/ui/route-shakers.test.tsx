@@ -235,6 +235,22 @@ describe("the receiver's card as the route", () => {
     expect(calm).not.toContain("It reached you");
   });
 
+  test("an open list that stands first is named and not counted as a person", () => {
+    const listed = (people: number): RouteHand[] => {
+      const [raiser, ...passes] = route(people);
+      return [raiser!, { role: "shaker", address: fx.HOLDER_B, name: "aHand", nameFrom: "list" }, ...passes];
+    };
+    const alone = text(draw(false, card(listed(0), { claimBps: 10_000 })));
+    expect(alone).toContain("aHand passed it on");
+    expect(alone).toContain("It reached you through aHand");
+    const more = text(draw(false, card(listed(2))));
+    expect(more).toContain("aHand and 2 people passed it on");
+    expect(more).not.toContain("through aHand");
+    expect(text(draw(false, card(listed(1))))).toContain("aHand and someone else passed it on");
+    const ru = wordsOf("ru").route;
+    expect([0, 1, 2, 5, 21].map((n) => ru.shakenFrom("aHand", n))).toEqual(["Передано через aHand", "aHand и ещё кто-то передали дальше", "aHand и ещё 2 человека передали дальше", "aHand и ещё 5 человек передали дальше", "aHand и ещё 21 человек передали дальше"]);
+  });
+
   test("Russian counts people as Russian does", () => {
     const ru = wordsOf("ru").route;
     expect(ru.shaken(1)).toBe("Кто-то передал дальше");

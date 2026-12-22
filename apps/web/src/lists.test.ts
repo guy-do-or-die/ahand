@@ -50,6 +50,18 @@ describe("the open lists a public Hand is offered to", () => {
     ]);
   });
 
+  test("a list with a shaker gets the link passed on through it, and the raiser's own where there is none", async () => {
+    const shaker = { address: "0x90F79bf6EB2c4f870365E785982E1f101E93b906", name: "aHand" } as const;
+    const links: string[] = [];
+    const list = (named: boolean): Listing => ({ ...listing("One", async ({ link }) => (links.push(link), took("1"))), ...(named ? { shaker } : {}) });
+    await offerToLists([list(true)], words, secrets, async (one) => `https://ahand.example/through-${one.name}`);
+    await offerToLists([list(false)], words, secrets, async () => "https://ahand.example/never");
+    await offerToLists([list(true)], words, secrets, async () => undefined);
+    await offerToLists([list(true)], words, secrets, () => Promise.reject(new Error("no relay")));
+    await offerToLists([list(true)], words, secrets);
+    expect(links).toEqual(["https://ahand.example/through-aHand", words.link, words.link, words.link, words.link]);
+  });
+
   test("one line speaks for all: the lists that took it, or, when none did, those that did not", () => {
     const no: Offered = { ok: false, reason: "refused" };
     expect(outcomeOf([{ name: "One", offered: took("1") }, { name: "Two", offered: no }])).toEqual({ listed: true, names: ["One"] });
