@@ -778,7 +778,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     const copied = await lambda("lambda-notify");
     const { traced, files } = await staged!;
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
-    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted, lists: config.lists.map(({ node, community, name }: { node: string; community: string; name: string }) => ({ node, community, name })) });
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted, ...(config.lists ? { lists: config.lists.map(({ node, community, name }: { node: string; community: string; name?: string }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) });
     expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
     expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
     const script = join(scratch, "call-notify.mjs");
