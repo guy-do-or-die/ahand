@@ -131,7 +131,7 @@ export const VIEW_DIR = join(REPO_ROOT, "apps/view");
  * The notify server's Vercel Function (the configuration's `notify`): apps/web/api/notify.mjs
  * re-exports apps/web/notify/handler.mjs, which the build bundles from apps/notify
  * (src/function-entry.ts) beside notify.json, its settings from the public configuration. Its
- * four addresses (/api/notify/ready, sent, thanked, farcaster) are rewritten to it before the
+ * five addresses (/api/notify/ready, sent, thanked, commented, farcaster) are rewritten to it before the
  * app's own paths; any other /api/notify/… reaches it too and is its own 404. Its one secret, its
  * own key (NOTIFY_KEY), is in the project's environment, never in a file here.
  */
@@ -185,7 +185,7 @@ interface PublicConfig {
   /** The index asked for names: the app's pages name it in their CSP. */
   names?: { resolver: string } | null;
   /** The open lists for public Hands: the app's pages name their nodes in their CSP. */
-  lists?: { node: string }[] | null;
+  lists?: { node: string; community: string; name?: string }[] | null;
   /** The notify server as a Vercel Function: a person in a Farcaster client is told of an answer, a reply or a thanks. */
   notify?: boolean;
   /** Numbers leave the app's pages for the count server, a Vercel Function of this site. */
@@ -546,11 +546,11 @@ export async function buildFunction(configFile: string, distDir: string, outDir:
 }
 
 /** The notify server's settings (apps/notify/src/config.ts) from the public configuration: its relays, chain, one RPC and trusted Cores. */
-export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[] } {
+export function notifySettingsOf(config: PublicConfig): { relays: string[]; chainId: number; rpc: string; cores: string[]; lists?: { node: string; community: string; name?: string }[] } {
   const cores = config.cores.trusted.filter((entry) => entry.chainId === config.chain.id).map((entry) => entry.core);
   if (cores.length === 0) throw new Error(`the public configuration trusts no Core on chain ${config.chain.id}`);
   if (config.relays.length === 0) throw new Error("the notify server reads wraps and watches from relays: the public configuration names none");
-  return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores };
+  return { relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0]!, cores, ...(config.lists?.length ? { lists: config.lists.map(({ node, community, name }) => ({ node, community, ...(name ? { name } : {}) })) } : {}) };
 }
 
 /** The notify server's folder (apps/web/notify on Vercel): apps/notify bundled for Node.js by Bun, and notify.json. */

@@ -12,11 +12,12 @@ export type Lang = "en" | "ru";
 export const LANGS: readonly Lang[] = ["en", "ru"];
 
 /** What happened, for whom. */
-export type Happened = "answer" | "message" | "reply" | "thanks";
+export type Happened = "answer" | "message" | "comment" | "reply" | "thanks";
 
 export const PATHS: Record<Happened, string> = {
   answer: "/my/raised",
   message: "/my/raised",
+  comment: "/my/raised",
   reply: "/my/given",
   thanks: "/my/given",
 };
@@ -25,12 +26,14 @@ export const WORDS: Record<Lang, Record<Happened, { title: string; body: string 
   en: {
     answer: { title: "Your hand has an answer", body: "There may be more than one. Open aHand to read." },
     message: { title: "A new message on your hand", body: "Open aHand to read what came." },
+    comment: { title: "A new comment on your hand", body: "Open aHand to read what was said." },
     reply: { title: "The raiser wrote back", body: "Open aHand to read what came." },
     thanks: { title: "You were thanked", body: "The raiser thanked you for your answer. Your payout is in aHand." },
   },
   ru: {
     answer: { title: "На вашу руку ответили", body: "Ответов может быть несколько. Откройте aHand, чтобы прочитать." },
     message: { title: "Новое сообщение по руке", body: "Откройте aHand, чтобы прочитать, что пришло." },
+    comment: { title: "Новый комментарий к вашей руке", body: "Откройте aHand, чтобы прочитать." },
     reply: { title: "Поднявший руку ответил вам", body: "Откройте aHand, чтобы прочитать, что пришло." },
     thanks: { title: "Вас поблагодарили", body: "Поднявший руку поблагодарил вас за ответ. Ваша выплата видна в aHand." },
   },

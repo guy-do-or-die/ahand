@@ -76,6 +76,8 @@ export interface Watch {
   to: NotifyTo[];
   /** `readMark`s of the latest genuine messages read, the newest first. */
   read: string[];
+  /** The id of the last comment under the Hand its raiser has seen, for a public Hand in an open list. */
+  said?: string;
   thanks?: ThanksWatch;
 }
 
@@ -166,6 +168,7 @@ function isWatch(value: unknown): value is Watch {
   if (!Array.isArray(w.to) || w.to.length === 0 || w.to.length > MAX_PLACES) return false;
   if (!w.to.every((to) => to?.via === "farcaster" && isText(to.url, 1024) && isText(to.token, 256) && isText(to.lang, 16) && isText(to.site, 256))) return false;
   if (!Array.isArray(w.read) || w.read.length > MAX_READ || !w.read.every((mark) => typeof mark === "string" && /^[0-9a-f]{16}$/.test(mark))) return false;
+  if (w.said !== undefined && (w.role !== "raiser" || !isText(w.said, 128))) return false;
   if (w.thanks === undefined) return true;
   const t = w.thanks;
   return (
@@ -184,8 +187,20 @@ function isWatch(value: unknown): value is Watch {
  * the client that shows the notification cannot match it to a Hand, a message or a transaction.
  */
 export function bellOf(watch: Watch, secret: Hex, other: string, tx?: string): Promise<string> {
+  return bell(secret, other, tx ? `thanks ${tx}` : [...watch.read].sort().join(","));
+}
+
+/**
+ * The id of a notification about comments: the same until the raiser sees a newer one, and never an
+ * answer's. Anybody may comment, so comments must not stand in for an answer.
+ */
+export function commentsBellOf(watch: Watch, secret: Hex, other: string): Promise<string> {
+  return bell(secret, other, `comments ${watch.said ?? ""}`);
+}
+
+function bell(secret: Hex, other: string, about: string): Promise<string> {
   const shared = bytesToHex(getConversationKey(secretBytes(secret), bare(other, "other")));
-  return sha256Hex(`ahand/bell/v1\n${shared}\n${tx ? `thanks ${tx}` : [...watch.read].sort().join(",")}`);
+  return sha256Hex(`ahand/bell/v1\n${shared}\n${about}`);
 }
 
 /** The event that stands among copies of a watch: the newest, and of two of one second the one with the lower id (NIP-01). */

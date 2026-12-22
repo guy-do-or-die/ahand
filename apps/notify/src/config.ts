@@ -4,6 +4,7 @@ import type { Address } from "viem";
 import { chainThanks } from "./chain.ts";
 import { NOTIFY_HOSTS } from "./farcaster.ts";
 import type { NotifyConfig } from "./notify.ts";
+import { saidIn, type ListPlace } from "./said.ts";
 
 /**
  * The notify server's settings, from a deployment's public configuration (notify.json beside the
@@ -16,6 +17,8 @@ export interface NotifySettings {
   rpc: string;
   cores: Address[];
   hosts?: string[];
+  /** The open lists whose comments are told of. */
+  lists?: ListPlace[];
 }
 
 export function checkSettings(value: unknown): NotifySettings {
@@ -24,6 +27,7 @@ export function checkSettings(value: unknown): NotifySettings {
   if (!Number.isSafeInteger(s.chainId) || typeof s.rpc !== "string" || !/^https?:\/\//.test(s.rpc)) throw new Error("notify: a chain id and an RPC are needed");
   if (!Array.isArray(s.cores) || s.cores.length === 0 || !s.cores.every((c) => /^0x[0-9a-fA-F]{40}$/.test(c))) throw new Error("notify: the trusted Cores are needed");
   if (s.hosts !== undefined && (!Array.isArray(s.hosts) || !s.hosts.every((h) => typeof h === "string" && /^[a-z0-9.-]+$/.test(h)))) throw new Error("notify: hosts must be host names");
+  if (s.lists !== undefined && (!Array.isArray(s.lists) || !s.lists.every((l) => typeof l?.node === "string" && /^https?:\/\/[^/]+$/.test(l.node) && typeof l.community === "string"))) throw new Error("notify: a list needs its node's origin and its community");
   return s;
 }
 
@@ -46,6 +50,7 @@ export function configOf(settings: NotifySettings, env: Record<string, string | 
     hosts: settings.hosts ?? [...NOTIFY_HOSTS],
     key: keyOf(env.NOTIFY_KEY, log),
     readThanks: chainThanks(settings.rpc, settings.chainId, settings.cores),
+    ...(settings.lists?.length ? { readSaid: saidIn(settings.lists, settings.rpc, settings.chainId, settings.cores) } : {}),
     ...(log ? { log } : {}),
   };
 }

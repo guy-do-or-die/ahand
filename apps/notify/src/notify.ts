@@ -1,8 +1,9 @@
-import { bellOf, fetchWrap, newestOf, openWatch, publicKeyOf, readMark, readWatch, type Hex, type NotifyTo, type ThanksWatch, type Watch } from "@ahand/deliver";
+import { bellOf, commentsBellOf, fetchWrap, newestOf, openWatch, publicKeyOf, readMark, readWatch, type Hex, type NotifyTo, type ThanksWatch, type Watch } from "@ahand/deliver";
 import { keccak256, stringToBytes } from "viem";
 
 import type { ReadThanks, Thanks } from "./chain.ts";
 import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf, type Details, type Note } from "./farcaster.ts";
+import { COMMENT_ID, HAND_KEY, type ReadSaid } from "./said.ts";
 import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
 
 /**
@@ -12,7 +13,7 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  * (@ahand/deliver notify.ts), written by the person's page for this server's key alone, and what was
  * told already is the client's to know, by the notification's id. A running function only remembers
  * the latest ids it told, so the same thing said again does not reach the client each time: a client
- * may count every post against the person's limit. Four addresses under
+ * may count every post against the person's limit. Five addresses under
  * /api/notify/, the first asked with GET, the rest with POST:
  *
  *   ready      the server's public key, for which a page writes a watch. A page asks for it before
@@ -22,6 +23,9 @@ import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
  *   thanked    the raiser's page says transaction `tx` thanked the answer whose chat key is `to`. The
  *              server reads the receipt and the key's watch, and tells only when the Give the watch
  *              waits with is the one `Given` names.
+ *   commented  the node of an open list says comment `id` came under public Hand `hand`. The server
+ *              reads the comment from the list and the Hand's inbox key from its own address (said.ts),
+ *              and tells the raiser unless they wrote it or have seen it.
  *   farcaster  the manifest's webhookUrl: the client's events (added, removed, notifications on
  *              and off). Answered and dropped: the token comes from the watch, so nothing of
  *              these is needed, and the fid in them is never kept.
@@ -67,6 +71,8 @@ export interface NotifyConfig {
   key: Hex | undefined;
   /** Reads the thanks of the trusted Cores alone (chain.ts). */
   readThanks: ReadThanks;
+  /** Reads a comment of the open lists (said.ts). Undefined where the site has none. */
+  readSaid?: ReadSaid;
   fetch?: typeof fetch;
   /** Seconds. */
   now?: () => number;
@@ -226,10 +232,22 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     return tell(watch, "thanks", await bellOf(watch, key, to, tx), still);
   }
 
+  async function commented(key: Hex, body: Record<string, unknown>): Promise<Response> {
+    const { hand, id } = body;
+    if (typeof hand !== "string" || !HAND_KEY.test(hand) || typeof id !== "string" || !COMMENT_ID.test(id)) return json(400, { ok: false, why: "expected {hand, id}" });
+    const said = await config.readSaid?.(hand, id);
+    if (!said) return json(404, { ok: false, why: "no list of this site has this comment" });
+    if (said.own || said.at < now() - FRESH_SECONDS) return done();
+    const watch = await watchOf(key, said.to);
+    // Comments come in one order everywhere, so what stands up to the last one seen was seen.
+    if (watch?.role !== "raiser" || (watch.said !== undefined && said.ids.indexOf(id) <= said.ids.indexOf(watch.said))) return done();
+    return tell(watch, "comment", await commentsBellOf(watch, key, said.to));
+  }
+
   return async (request) => {
     const url = new URL(request.url);
     const what = url.pathname.startsWith(`${API}/`) ? url.pathname.slice(API.length + 1) : "";
-    if (!["ready", "sent", "thanked", "farcaster"].includes(what)) return json(404, { ok: false, why: "not here" });
+    if (!["ready", "sent", "thanked", "commented", "farcaster"].includes(what)) return json(404, { ok: false, why: "not here" });
     const method = what === "ready" ? "GET" : "POST";
     if (request.method !== method) return new Response(null, { status: 405, headers: { allow: method } });
     const key = config.key;
@@ -251,10 +269,10 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     if (!key) return json(503, { ok: false, why: "this server has no key" });
     try {
       const asked = (body ?? {}) as Record<string, unknown>;
-      return what === "sent" ? await sent(key, asked) : await thanked(key, asked);
+      return await { sent, thanked, commented }[what as "sent" | "thanked" | "commented"](key, asked);
     } catch (error) {
       log(`notify: ${what} failed (${error instanceof Error ? error.message.slice(0, 120) : "error"})`);
-      return json(502, { ok: false, why: "the chain or the relays did not answer" });
+      return json(502, { ok: false, why: "the chain, the relays or the list did not answer" });
     }
   };
 }

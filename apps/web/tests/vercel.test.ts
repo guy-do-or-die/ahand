@@ -773,7 +773,7 @@ describe("the notify server's Vercel Function: its addresses, and the function a
     const copied = await lambda("lambda-notify");
     const { traced, files } = await staged!;
     const trusted = config.cores.trusted.filter((entry: { chainId: number }) => entry.chainId === config.chain.id).map((entry: { core: string }) => entry.core);
-    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted });
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", NOTIFY_DIR, "notify.json"), "utf8"))).toEqual({ relays: config.relays, chainId: config.chain.id, rpc: config.chain.rpcUrls[0], cores: trusted, lists: config.lists.map(({ node, community, name }: { node: string; community: string; name: string }) => ({ node, community, name })) });
     expect(traced).toContain(`apps/web/${NOTIFY_DIR}/handler.mjs`);
     expect(files).toContain(`apps/web/${NOTIFY_DIR}/notify.json`);
     const script = join(scratch, "call-notify.mjs");
@@ -784,7 +784,8 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       const hook = await post("farcaster", event);
       const ready = await handler.fetch(new Request("https://ahand.in/api/notify/ready"));
       const other = await post("other", {});
-      console.log(JSON.stringify({ hook: hook.status, ready: [ready.status, await ready.json()], other: other.status }));
+      const commented = await post("commented", {});
+      console.log(JSON.stringify({ hook: hook.status, ready: [ready.status, await ready.json()], other: other.status, commented: commented.status }));
     `);
     const { NOTIFY_KEY: _own, ...env } = process.env;
     const call = (more: Record<string, string>) => {
@@ -792,9 +793,9 @@ describe("the notify server's Vercel Function: its addresses, and the function a
       expect(run.stderr).toBe("");
       return JSON.parse(run.stdout.trim().split("\n").pop()!) as unknown;
     };
-    expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404 });
+    expect(call({})).toEqual({ hook: 200, ready: [503, { ok: false, why: "this server has no key" }], other: 404, commented: 503 });
     const key = newChatKey();
-    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404 });
+    expect(call({ NOTIFY_KEY: key.secret.slice(2) })).toEqual({ hook: 200, ready: [200, { ok: true, key: key.pub }], other: 404, commented: 400 });
   }, 120_000);
 
   test("node hands the second try to the host's waitUntil, read from the request's context, and the second post goes; with no context it says so and the try runs on in the process", async () => {

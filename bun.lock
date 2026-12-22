@@ -33,6 +33,7 @@
       "dependencies": {
         "@ahand/abi": "workspace:*",
         "@ahand/deliver": "workspace:*",
+        "@ahand/sdk": "workspace:*",
         "viem": "2.58.4",
       },
       "devDependencies": {

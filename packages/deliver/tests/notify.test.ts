@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { NostrEvent } from "nostr-tools/pure";
 
-import { MAX_PLACES, MAX_READ, WATCH_KIND, WATCH_SECONDS, WATCH_SPREAD, WRAP_BACKDATE, bellOf, blobUntil, joinedMarks, newChatKey, newestOf, openWatch, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Watch } from "../src/index.ts";
+import { MAX_PLACES, MAX_READ, WATCH_KIND, WATCH_SECONDS, WATCH_SPREAD, WRAP_BACKDATE, bellOf, blobUntil, commentsBellOf, joinedMarks, newChatKey, newestOf, openWatch, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Watch } from "../src/index.ts";
 import { fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
 const NOW = Math.floor(Date.now() / 1000);
@@ -69,6 +69,8 @@ describe("a watch", () => {
       watch({ read: ["words"] }),
       watch({ read: Array.from({ length: MAX_READ + 1 }, () => "ab".repeat(8)) }),
       { ...watch(), v: 2 },
+      watch({ said: "" }),
+      watch({ role: "giver", said: "QmOne" }),
       "text",
     ];
     for (const one of bad) expect(openWatch(await signWatch(key.secret, server.pub, one as Watch, { now: NOW }), server.secret, key.pub)).toBeUndefined();
@@ -84,6 +86,15 @@ describe("the id of a notification", () => {
     expect(new Set([await bell([]), await bell([a!]), await bell([a!, b!]), await bell([], "cd".repeat(32))]).size).toBe(4);
     expect(await bell([a!], "cd".repeat(32))).toBe(await bell([], "cd".repeat(32)));
     expect(await bellOf(watch(), server.secret, newChatKey().pub)).not.toBe(await bell([]));
+  });
+});
+
+describe("the id of a notification of comments", () => {
+  it("changes with the last comment seen, not with what was read, and is never an answer's", async () => {
+    const key = newChatKey();
+    const bell = (over: Partial<Watch>) => commentsBellOf(watch(over), server.secret, key.pub);
+    expect(await bell({ said: "QmOne" })).toBe(await commentsBellOf(watch({ said: "QmOne", read: ["aa".repeat(8)] }), key.secret, server.pub));
+    expect(new Set([await bell({}), await bell({ said: "QmOne" }), await bell({ said: "QmTwo" }), await bellOf(watch(), server.secret, key.pub)]).size).toBe(4);
   });
 });
 

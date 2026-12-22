@@ -6,7 +6,8 @@ import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
 import { configOf } from "../src/config.ts";
 import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
-import { AGAIN_SLACK_MS, API, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
+import { AGAIN_SLACK_MS, API, FRESH_SECONDS, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
+import type { ReadSaid, SaidUnder } from "../src/said.ts";
 import { WORDS } from "../src/words.ts";
 import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
@@ -550,6 +551,44 @@ describe("the server", () => {
     expect((await handle(post("farcaster", { nope: 1 }))).status).toBe(400);
   });
 
+  const LISTED = `84532/${CORE.toLowerCase()}/12`;
+  const commentsOf = (inbox: ChatKey, over: Partial<SaidUnder> = {}) => {
+    const ids = ["QmFirst0000", "QmSecond000", "QmThird0000"];
+    const readSaid: ReadSaid = async (hand, id) => (hand === LISTED && ids.includes(id) ? { to: inbox.pub, own: false, at: NOW, ids, ...over } : undefined);
+    return { readSaid, ids };
+  };
+
+  it("tells a raiser of a comment once until they have seen a newer one, and never in an answer's place", async () => {
+    const inbox = newChatKey();
+    const { readSaid, ids } = commentsOf(inbox);
+    const on = serverWith({ readSaid });
+    const watch = await ask(inbox);
+    for (const id of ids.slice(0, 2)) expect(await say(on, "commented", { hand: LISTED, id })).toEqual([200, 1]);
+    expect(on.client.posted[0]!.body).toMatchObject({ ...WORDS.en.comment, targetUrl: `${SITE}/my/raised` });
+    const bells = () => on.client.posted.map((p) => p.body.notificationId);
+    expect(new Set(bells()).size).toBe(1);
+    expect(bells()[0]).not.toBe(`ahand-${await bellOf(watch, server.secret, inbox.pub)}`);
+    await ask(inbox, { said: ids[1]! });
+    expect(await say(on, "commented", { hand: LISTED, id: ids[0] })).toEqual([200, 0]);
+    expect(await say(on, "commented", { hand: LISTED, id: ids[1] })).toEqual([200, 0]);
+    expect(await say(on, "commented", { hand: LISTED, id: ids[2] })).toEqual([200, 1]);
+    expect(new Set(bells()).size).toBe(2);
+  });
+
+  it("the raiser's own comment, an old one, and one nobody waits for ring nothing; one no list has is said again", async () => {
+    const inbox = newChatKey();
+    const named = { hand: LISTED, id: "QmFirst0000" };
+    expect(await say(serverWith({ readSaid: commentsOf(inbox).readSaid }), "commented", named)).toEqual([200, 0]);
+    await ask(inbox);
+    expect(await say(serverWith({ readSaid: commentsOf(inbox, { own: true }).readSaid }), "commented", named)).toEqual([200, 0]);
+    expect(await say(serverWith({ readSaid: commentsOf(inbox, { at: NOW - FRESH_SECONDS - 1 }).readSaid }), "commented", named)).toEqual([200, 0]);
+    const on = serverWith({ readSaid: commentsOf(inbox).readSaid });
+    expect(await say(on, "commented", { ...named, id: "QmNobodys00" })).toEqual([404, 0]);
+    expect(await say(serverWith(), "commented", named)).toEqual([404, 0]);
+    expect(await say(on, "commented", { ...named, hand: "../../secret" })).toEqual([400, 0]);
+    expect(await say(serverWith({ readSaid: async () => Promise.reject(new Error("no answer")) }), "commented", named)).toEqual([502, 0]);
+  });
+
   it("takes its key from NOTIFY_KEY, and one that is no key for none, saying so", () => {
     const settings = { relays: [relay.url], chainId: 84532, rpc: "http://127.0.0.1:1", cores: [CORE] };
     const lines: string[] = [];
@@ -560,7 +599,7 @@ describe("the server", () => {
     expect(lines).toEqual(Array(2).fill("notify: NOTIFY_KEY is not 32 bytes of hex"));
   });
 
-  it("speaks POST and JSON only, at its three addresses, and GET at the fourth", async () => {
+  it("speaks POST and JSON only, at its addresses, and GET at the one that gives its key", async () => {
     const { handle } = serverWith();
     expect((await handle(post("ready", {}))).status).toBe(405);
     expect((await handle(new Request(`${SITE}${API}/sent`))).status).toBe(405);
