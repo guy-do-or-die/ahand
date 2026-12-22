@@ -73,6 +73,14 @@ test("a question from a Hand opened by its link: Handy hears the kind of screen 
   expect(Object.keys(got.asked[1]!).sort()).toEqual(["lens", "messages", "network", "page", "session"]);
 });
 
+test("Handy ends without a word: the page says it is not answering, and asks for no rating", async ({ page }) => {
+  await withHandy(page, says("CALM\n"));
+  await page.getByTestId("shell-handy-show").click();
+  await type(page, "What is a hand?");
+  await expect(chat(page)).toContainText("Handy is not answering right now. Try again a bit later.", { timeout: 20_000 });
+  await expect(page.getByTestId("shell-handy-helped")).toHaveCount(0);
+});
+
 test("Handy does not answer: one plain line says so, the question can be asked again, and the failed turn is not sent along", async ({ page }) => {
   let down = true;
   const got = await withHandy(page, (route) => (down ? route.fulfill({ status: 503, body: "" }) : says("CALM\nA hand is a request with a reward.")(route)));
