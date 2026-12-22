@@ -242,8 +242,8 @@ export function configOf(
     names: { resolver: `http://${HOST}:${ports.relay}` },
     site,
     prices,
-    // the giver gets at least 70%, room for each payout 250 thousand gas, 30 days.
-    defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
+    // the giver gets at least 70%, room for each payout 250 thousand gas, 7 days.
+    defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 7 },
     // Receipts measured in the stand's test dollars, as Signals measures in USDC.
     ...(usd ? { signals: { address: options.signals ?? STAND_SIGNALS, measure: usd.address }, funds: [{ ...STAND_FUND }, { ...STAND_FUND_VIA }] } : {}),
     ...(options.keep ? { keep: true } : {}),

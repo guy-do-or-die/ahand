@@ -9,11 +9,11 @@ export RPC=http://127.0.0.1:18565          # slot 2's chain
 
 ## 1. Raise
 
-The raiser writes a title and details, chooses a reward of 40, and keeps the [defaults](defaults.md): the giver keeps at least 70%, the Hand is open for 30 days, each payout may use 250 thousand gas.
+The raiser writes a title and details, chooses a reward of 40, and keeps the [defaults](defaults.md): the giver keeps at least 70%, the Hand is open for 7 days, each payout may use 250 thousand gas.
 
 - The words become a list of statements whose hash goes on chain as `dataHash`. The words themselves never go on chain (`packages/sdk/src/describe.ts`).
 - The link's first key, the root key, comes from one signature of the raiser's account over a fixed message, with the raiser's own Hand number on this device (`packages/sdk/src/keys.ts`, [links](links.md#the-root-key)).
-- `raise(token, 40000000, expiry, rootKey, 250, 7000, dataHash)` locks the 40 in Core. The expiry is the chain's latest block time plus 30 days.
+- `raise(token, 40000000, expiry, rootKey, 250, 7000, dataHash)` locks the 40 in Core. The expiry is the chain's latest block time plus 7 days.
 
 The app does this on `/raise`. A test does it with `bun tests/e2e/lib/craft.ts raise --slot 2 --reward 40 --min-claim 7000 --gas-k 250 --title …`, through the same SDK. It prints JSON, and `… | jq -r .address > link.txt` keeps the link for step 3.
 

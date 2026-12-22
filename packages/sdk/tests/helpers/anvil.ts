@@ -381,7 +381,7 @@ export function configOf(chain: Chain, site = "http://127.0.0.1", relays: string
     relays,
     site,
     prices: PRICES,
-    defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 },
+    defaults: { minClaimBps: 7000, payoutGasK: 250, expiryDays: 7 },
   };
 }
 

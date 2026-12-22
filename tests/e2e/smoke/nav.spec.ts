@@ -690,6 +690,8 @@ test("/raise, how long it stays open: bare numbers of days and beside them the d
   await strip.locator('.ah-strip__item[data-section="raise-expiry"]').click();
   const chips = page.getByTestId("raise-expiry-chip");
   expect(await chips.allInnerTexts()).toEqual(["7", "30", "90"]);
+  // The screen starts at the build's default: a week.
+  await expect(page.locator('[data-testid="raise-expiry-chip"][aria-checked="true"]')).toHaveText("7");
   const date = page.getByTestId("raise-expiry-date");
   // The date is said once in the row, and the strip says the same.
   await expect(date).toHaveText(/^until \d{1,2} \w{3,4}$/);

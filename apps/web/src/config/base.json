@@ -39,7 +39,7 @@
     "ethereum": { "gwei": 0.23 },
     "source": "2026-12-22, 16:47 UTC. Base and Ethereum: eth_gasPrice of PublicNode's RPCs; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70)"
   },
-  "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
+  "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 7 },
   "gas": { "bundler": "https://public.pimlico.io/v2/8453/rpc" },
   "signals": { "address": "0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0", "measure": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
   "funds": [

@@ -151,7 +151,7 @@ export default function RaiseScreen() {
   const [look, setLook] = useState<"chat" | "page">("chat");
   // A swipe to the side switches the look too: left for the page, right back to the chat.
   const lookSwipe = useSideSwipe((to) => setLook(to === "next" ? "page" : "chat"));
-  const [days, setDays] = useState<number>(config.defaults.expiryDays || 30);
+  const [days, setDays] = useState<number>(config.defaults.expiryDays || 7);
   const [mode, setMode] = useState<Mode>("unlisted");
   // The preview names the raiser as the receiver's card will; asked for only where it is looked at, or goes with a public Hand.
   const myName = useNameOf(look === "page" || mode === "public" ? wallet.address : undefined, mode !== "hidden");
@@ -168,7 +168,7 @@ export default function RaiseScreen() {
     setDetails("");
     setRewardKey(FIRST_REWARD);
     setCustom({ status: "empty" });
-    setDays(config.defaults.expiryDays || 30);
+    setDays(config.defaults.expiryDays || 7);
     setMode("unlisted");
     setMinClaimBps(config.defaults.minClaimBps);
     setPayoutGasK(config.defaults.payoutGasK || 250);

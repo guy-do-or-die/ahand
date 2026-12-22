@@ -147,7 +147,7 @@ describe("configuration and stand.json", () => {
     expect(config.relays).toEqual(["ws://127.0.0.1:18637"]);
     expect(config.site).toBe("http://127.0.0.1:18390");
     expect(config.prices.date).toBe("2026-11-10");
-    expect(config.defaults).toEqual({ minClaimBps: 7000, payoutGasK: 250, expiryDays: 30 });
+    expect(config.defaults).toEqual({ minClaimBps: 7000, payoutGasK: 250, expiryDays: 7 });
   });
   test("a deployment that left commit and dirty unset still makes a valid configuration", () => {
     const loose = configOf({ ...DEPLOYMENT, commit: null, dirty: null }, ports, "http://127.0.0.1:18390");

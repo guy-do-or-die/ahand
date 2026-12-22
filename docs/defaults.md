@@ -9,7 +9,7 @@ The build's configuration sets three of them, under `defaults` (`apps/web/src/co
 | Setting | Default | What it means | Decided |
 |---|---|---|---|
 | `minClaimBps` | 7000 | the giver keeps at least 70% of the reward, whatever the route | yes, by the project |
-| `expiryDays` | 30 | the Hand is open for 30 days, counted from the chain's time | yes, by the project |
+| `expiryDays` | 7 | the Hand is open for 7 days, counted from the chain's time | yes, by the project |
 | `payoutGasK` | 250 | each payout may use 250 thousand gas. Less leaves some tokens' payouts pending, more makes a long route cost more (see [limits](limits.md#4-a-very-long-route-cant-be-thanked)) | yes, by the project |
 
 Also on `/raise`:
