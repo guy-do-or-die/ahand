@@ -440,23 +440,37 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: 19px;
   line-height: 1;
 }
+/* The hand stands out of its round, over the upper left edge, as a gesture's hand stands out of
+   its button: the count keeps the middle. */
+.ah-ring__out {
+  position: absolute;
+  top: -20%;
+  left: -12%;
+  font-size: 24px;
+  line-height: 1;
+}
+/* Room over each row for the hands that rise out of it, and air between the two rows: a line of
+   words keeps close to the row it speaks of. */
 .ah-signals {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  padding-top: 20px;
 }
-/* 👍 and 👎, the larger row: two rings side by side, each with its words beside it; one under the
-   other where the screen is too narrow for two. */
+/* 👍 and 👎, the larger row, set from edge to edge: 👍 with its ring on the block's left edge and
+   its words after it, 👎 the same turned round, its ring on the right edge and its words before
+   it, so the two face each other and both edges of the block are held; one under the other where
+   the screen is too narrow for two. */
 .ah-signals__sums {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 14px;
+  gap: 26px 14px;
 }
 .ah-sum {
   display: flex;
   flex: 1 1 148px;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .ah-sum .ah-ring {
@@ -471,11 +485,11 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-sum .ah-ring__arc {
   r: 18.9px;
 }
-.ah-sum .ah-signal__hand {
-  font-size: 22px;
+.ah-sum .ah-ring__out {
+  font-size: 28px;
 }
 .ah-sum .ah-signal__count {
-  font-size: var(--fs-body-xl);
+  font-size: var(--fs-card-title);
 }
 .ah-sum p {
   min-width: 0;
@@ -484,14 +498,26 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-sum p > span {
   display: block;
 }
-/* The gestures: up to four discs of 56px from the block's left edge, which shrink together on a
-   screen too narrow for them. */
+.ah-sum + .ah-sum {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+/* Turned round, its hand stands out over the upper right edge. */
+.ah-sum + .ah-sum .ah-ring__out {
+  right: -12%;
+  left: auto;
+}
+/* The gestures, from edge to edge as well: the first disc under 👍's ring, the last under 👎's,
+   the two between at equal steps. Each disc is 56px and shrinks on a screen too narrow for four. */
 .ah-signals__row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 24px;
 }
 .ah-signal {
+  position: relative;
   display: flex;
   flex: 0 1 56px;
   min-width: 0;
@@ -506,17 +532,44 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-signal .ah-ring {
   width: 100%;
 }
+/* What waits to be recorded: a small figure in ink on the disc's upper edge. */
+.ah-signal__more {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  min-width: 20px;
+  border: 2px solid var(--paper);
+  border-radius: 10px;
+  padding: 2px 5px;
+  background: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--paper);
+  text-align: center;
+}
+/* The line that records them: its words, one quiet action and the fee, on one baseline where they fit. */
+.ah-take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.ah-take .ah-quiet {
+  min-height: 32px;
+}
+.ah-take .ah-cost {
+  flex-basis: 100%;
+}
 /* The gesture whose words stand under the row: a deeper disc. */
 .ah-signal[aria-pressed="true"] .ah-ring__disc {
   fill: var(--ink-a16);
 }
-.ah-signal__hand {
-  font-size: 18px;
-  line-height: 1;
-}
 .ah-signal__count {
   font-family: var(--font-display);
-  font-size: var(--fs-body-sm);
+  font-size: var(--fs-body-xl);
   font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -525,7 +578,7 @@ dialog.ah-sheet .ah-sheet__panel {
 }
 /* Four figures and more stand in the same round in smaller ones. */
 .ah-signal__count[data-long] {
-  font-size: var(--fs-mono-md);
+  font-size: var(--fs-body-xs);
 }
 .ah-signal__count[data-none] {
   font-weight: var(--fw-semibold);
@@ -544,6 +597,36 @@ dialog.ah-sheet .ah-sheet__panel {
   font-weight: var(--fw-heavy);
   line-height: 1.1;
   letter-spacing: -0.025em;
+}
+/* The viewer's own name is pressed: the name as it is set, and after its last word the mark a row
+   that opens something ends with, quiet until it is under the pointer. */
+.ah-person__as {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ah-person__as svg {
+  display: inline;
+  margin-left: 10px;
+  vertical-align: 0.02em;
+  color: var(--ink-a40);
+  transition: color var(--dur-tone-out) var(--ease-tone);
+}
+@media (hover: hover) {
+  .ah-person__as:hover svg {
+    color: var(--ink);
+    transition-duration: var(--dur-tone);
+  }
+}
+.ah-person__as:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 /* The groups are parted by room, not by rules: three lines down one sheet read as a form. Each is
    the app's one section (ui/Sectioned.tsx), its heading an h3 under the sheet's own. */
@@ -696,28 +779,9 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-person__glyph {
   margin-right: -14px;
 }
-/* Two or three words to choose between: one tone, the chosen one in ink. */
-.ah-person__choice {
-  display: inline-flex;
-  border-radius: var(--r-control);
-  padding: 3px;
-  background: var(--sunken);
-}
-.ah-person__choice button {
-  min-height: 38px;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 12px;
-  background: none;
-  font-family: var(--font-display);
-  font-size: var(--fs-body-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-quiet);
-  cursor: pointer;
-}
-.ah-person__choice button[aria-pressed="true"] {
-  background: var(--paper);
-  color: var(--ink);
+/* The language is the footer's own bubble: its word and mark end where the rows' arrows end. */
+.ah-person__lang {
+  margin-right: -10px;
 }
 
 /* The Hand screen's pinned actions stand on the page's colour under the same haze as a

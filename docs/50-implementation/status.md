@@ -1,5 +1,7 @@
 # Status
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. What is deployed now: [deployments](../../contracts/deployments/README.md). What was reviewed: [reviews](../reviews.md).
+
 ## Built and deployed
 
 The contracts (`contracts/src`, Foundry) are implemented and deployed to Base Sepolia (chain id 84532):

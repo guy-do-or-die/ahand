@@ -13,7 +13,7 @@ import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
+import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
@@ -637,7 +637,10 @@ export default function RaiseScreen() {
       {/* While the raise is carried out the page is covered and its progress stands in the middle:
           nothing under it can be changed, and the steps are where the eye is. */}
       {working ? (
-        <Busy label={t("raise.working")} testId={TID.raise.busy}>
+        <Busy
+          at={`${phase.step} ${stepOf(tx.state)}`}
+          asking={phase.step === "connect" || (ownWindow(wallet) && (signer.asking || tx.state.phase === "asking"))}
+          label={t("raise.working")} testId={TID.raise.busy}>
           <Steps
             phase={phase}
             needsConnect={wallet.status !== "connected"}

@@ -37,7 +37,7 @@ import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { devicePut, handKey } from "../lib/feat-my/store";
-import { BATCH_WALLET_NAME, injectBatchWallet, type BatchWallet } from "../lib/feat-raise/batch-wallet";
+import { BATCH_WALLET_NAME, injectBatchWallet, type BatchWallet, logInFrom } from "../lib/feat-raise/batch-wallet";
 import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { abiOf, balanceOf, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
@@ -167,8 +167,7 @@ async function thanks(page: Page, link: string, injectedWallet = false): Promise
   await page.getByTestId("thank-open").click();
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
   if (injectedWallet) {
-    await page.getByTestId("thank-swipe").click();
-    await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
+    await logInFrom(page, page.getByTestId("thank-swipe"));
   } else await pickDevAccount(page, 1);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
   await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
@@ -1158,5 +1157,199 @@ test("a small 👎 on the helper: the screen names the fund, says it is counted 
   await expect(page.getByTestId("down-done")).toContainText("$0.05 is counted against them. Their 👎 stays 0 until that reaches $1.");
   await keep(page, "12-down-done", "down-done");
   expect(await read<bigint>("downed", [helping.address])).toBe(50_000n);
+  await context.close();
+});
+
+test("a ✋ waits in the raiser's own sheet: the disc says how many, its line records them with one press, and Signals holds them", async ({ page }) => {
+  // A hand of account 1 nobody recorded a ✋ for.
+  const made = shakenAndGiven({ reward: "5" });
+  expect(await read<boolean>("raiseMinted", [made.handId])).toBe(false);
+  const raises = async () => (await read<bigint[]>("balanceOfBatch", [[RAISER.address], [1n]]))[0]!;
+  const before = await raises();
+
+  await page.goto("/");
+  await pickDevAccount(page, 1);
+  await page.getByTestId("shell-person-open").click();
+  const row = page.getByTestId("shell-person-signals");
+  const disc = row.locator('[data-signal="✋"]');
+  // Nothing opens by itself: the disc carries a small figure, and its line stands only once it is pressed.
+  await expect(disc.locator(".ah-signal__more")).toHaveText(/^\+\d+$/, { timeout: 30_000 });
+  await expect(page.getByTestId("shell-person-raise-take")).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/20-raise-waits.png` });
+  await disc.click();
+  const waiting = page.getByTestId("shell-person-raise-waiting");
+  await expect(waiting).toContainText(/\d+ ✋ to record/);
+  const count = Number(await waiting.getAttribute("data-value"));
+  expect(count).toBeGreaterThan(0);
+  // The test account's wallet asks about each call apart, so a press asks for three at most; the rest wait for the next.
+  const batch = Math.min(count, 3);
+  await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 20_000 });
+  if (shots) await page.screenshot({ path: `${shots}/21-raise-line.png` });
+  await page.getByTestId("shell-person-raise-take").click();
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveText(`Recorded: ${batch} ✋.`, { timeout: 45_000 });
+  await expect.poll(raises, { timeout: 20_000 }).toBe(before + BigInt(batch));
+  await expect(disc.locator(".ah-signal__count")).toHaveText(String(before + BigInt(batch)), { timeout: 20_000 });
+  if (shots) await page.screenshot({ path: `${shots}/22-raise-recorded.png` });
+  if (count <= 3) {
+    expect(await read<boolean>("raiseMinted", [made.handId])).toBe(true);
+    await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
+    await expect(waiting).toHaveCount(0);
+  }
+});
+
+test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the disc says how many, one press takes them, and Signals holds them", async ({ browser, page }) => {
+  // A hand of account 1 passed on by account 2, answered by account 4 and thanked.
+  const { handId } = await thanked(page);
+  const SHAKER = account(2);
+  expect(await read<boolean>("shakeMinted", [handId, SHAKER.address])).toBe(false);
+  const shakes = async () => (await read<bigint[]>("balanceOfBatch", [[SHAKER.address], [2n]]))[0]!;
+  const before = await shakes();
+
+  const context = await browser.newContext(PHONE);
+  const theirs = await context.newPage();
+  await theirs.goto("/");
+  // The device's own record of the pass: no log is searched for the Hands an account passed on.
+  await devicePut(theirs, [{ store: "shaken", value: { id: `fund-shaken-${handId}`, hand: handKey(stand.chainId, stand.core, handId), chainId: stand.chainId, core: stand.core, handId: handId.toString(), position: 0, payee: SHAKER.address } }]);
+  await theirs.reload();
+  await pickDevAccount(theirs, 2);
+  await theirs.getByTestId("shell-person-open").click();
+  const disc = theirs.getByTestId("shell-person-signals").locator('[data-signal="🤝"]');
+  await expect(disc.locator(".ah-signal__more")).toHaveText(/^\+\d+$/, { timeout: 30_000 });
+  await expect(theirs.getByTestId("shell-person-shake-take")).toHaveCount(0);
+  if (shots) await theirs.screenshot({ path: `${shots}/23-shake-waits.png` });
+  await disc.click();
+  const waiting = theirs.getByTestId("shell-person-shake-waiting");
+  await expect(waiting).toContainText(/\d+ 🤝 to record/);
+  const count = Number(await waiting.getAttribute("data-value"));
+  expect(count).toBeGreaterThan(0);
+  await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 30_000 });
+  if (shots) await theirs.screenshot({ path: `${shots}/24-shake-line.png` });
+  const batch = Math.min(count, 3);
+  await theirs.getByTestId("shell-person-shake-take").click();
+  await expect(theirs.getByTestId("shell-person-shake-taken")).toHaveText(`Recorded: ${batch} 🤝.`, { timeout: 45_000 });
+  await expect.poll(shakes, { timeout: 20_000 }).toBe(before + BigInt(batch));
+  await expect(disc.locator(".ah-signal__count")).toHaveText(String(before + BigInt(batch)), { timeout: 20_000 });
+  if (shots) await theirs.screenshot({ path: `${shots}/25-shake-recorded.png` });
+  if (count <= 3) {
+    expect(await read<boolean>("shakeMinted", [handId, SHAKER.address])).toBe(true);
+    await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
+  }
+  await context.close();
+
+  // A browser with no record of the pass is offered nothing: the counts stand, and no disc carries a figure.
+  const bare = await browser.newContext(PHONE);
+  const other = await bare.newPage();
+  await other.goto("/");
+  await pickDevAccount(other, 2);
+  await other.getByTestId("shell-person-open").click();
+  await expect(other.getByTestId("shell-person-signals")).toHaveAttribute("data-value", /\d/, { timeout: 30_000 });
+  await expect(other.getByTestId("shell-person-signals").locator('[data-signal="🤝"] .ah-signal__more')).toHaveCount(0);
+  await bare.close();
+});
+
+/** Somebody new who raised `n` hands with no reward, and whose ✋ nobody recorded. */
+async function raisedMany(n: number): Promise<Person> {
+  const who = await newcomer(0n);
+  for (let at = 0; at < n; at++) raisedBy(who, "0");
+  return who;
+}
+const raisesOf = async (who: Person) => (await read<bigint[]>("balanceOfBatch", [[who.address], [1n]]))[0]!;
+const take = (page: Page) => page.getByTestId("shell-person-raise-take");
+/** The viewer's own sheet with the line of their ✋ open, and so many waiting. */
+async function opensRaises(page: Page, waiting: number): Promise<void> {
+  await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-signals").locator('[data-signal="✋"]').click();
+  await expect(page.getByTestId("shell-person-raise-waiting")).toHaveAttribute("data-value", String(waiting), { timeout: 30_000 });
+}
+
+test("✋ with a wallet that takes batches: one confirmation records them all", async ({ browser }) => {
+  const who = await raisedMany(4);
+  const { context, page, wallet } = await injected(browser, { as: who });
+  await page.goto("/");
+  await comesIn(page);
+  await opensRaises(page, 4);
+  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await take(page).click();
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 4 ✋.", { timeout: 45_000 });
+  expect(wallet.batches()).toHaveLength(1);
+  expect(await raisesOf(who)).toBe(4n);
+  await context.close();
+});
+
+test("✋ one by one, a no at the second: what is recorded is said, never that nothing was, and only the rest is offered", async ({ browser }) => {
+  const who = await raisedMany(4);
+  const { context, page, wallet } = await injected(browser, { oneByOne: true, as: who });
+  await page.goto("/");
+  await comesIn(page);
+  await opensRaises(page, 4);
+  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+
+  // No at the first: nothing went.
+  wallet.refuse("eth_sendTransaction", { code: 4001, message: "User rejected the request." });
+  await take(page).click();
+  await expect(page.getByTestId("shell-person-raise-failed")).toContainText("You said no. Nothing was sent.", { timeout: 20_000 });
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveCount(0);
+
+  // Yes to one, no to the next.
+  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  const before = wallet.asked("eth_sendTransaction");
+  const first = wallet.hold("eth_sendTransaction");
+  await take(page).click();
+  await expect.poll(() => wallet.asked("eth_sendTransaction")).toBe(before + 1);
+  await expect(take(page)).toHaveText("Recording 1 of 3");
+  const second = wallet.hold("eth_sendTransaction");
+  first();
+  await expect.poll(() => wallet.asked("eth_sendTransaction"), { timeout: 20_000 }).toBe(before + 2);
+  await expect(take(page)).toHaveText("Recording 2 of 3");
+  wallet.refuse("eth_sendTransaction", { code: 4001, message: "User rejected the request." });
+  second();
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 1 ✋.", { timeout: 20_000 });
+  await expect(page.getByTestId("shell-person-raise-failed")).toContainText("Some steps went through, the last did not.");
+  await expect(page.getByTestId("shell-person-raise-waiting")).toHaveAttribute("data-value", "3", { timeout: 20_000 });
+  expect(await raisesOf(who)).toBe(1n);
+
+  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await take(page).click();
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 3 ✋.", { timeout: 45_000 });
+  await expect(page.getByTestId("shell-person-raise-failed")).toHaveCount(0);
+  expect(await raisesOf(who)).toBe(4n);
+  await context.close();
+});
+
+test("✋ with the wallet's answer lost at the first of three: it is found, and one is said to be recorded, not three", async ({ browser }) => {
+  const who = await raisedMany(3);
+  const { context, page, wallet } = await injected(browser, { oneByOne: true, as: who });
+  await page.goto("/");
+  await comesIn(page);
+  await opensRaises(page, 3);
+  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  wallet.lose("eth_sendTransaction", { code: -32603, message: "Internal JSON-RPC error." });
+  await take(page).click();
+  await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 1 ✋.", { timeout: 60_000 });
+  await expect(page.getByTestId("shell-person-raise-waiting")).toHaveAttribute("data-value", "2", { timeout: 20_000 });
+  expect(await raisesOf(who)).toBe(1n);
+  await context.close();
+});
+
+test("✋ on their way with the sheet closed: opened again it follows them, and nothing is asked twice", async ({ browser }) => {
+  const who = await raisedMany(2);
+  const { context, page, wallet } = await injected(browser, { as: who });
+  wallet.report("pending");
+  await page.goto("/");
+  await comesIn(page);
+  await opensRaises(page, 2);
+  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await take(page).click();
+  await expect.poll(() => wallet.batches().length, { timeout: 20_000 }).toBe(1);
+  await shutSheet(page);
+  await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-signals").locator('[data-signal="✋"]').click();
+  await expect(page.getByTestId("shell-person-raise-failed")).toHaveAttribute("data-value", "on-its-way", { timeout: 20_000 });
+  if ((await take(page).count()) > 0) await expect(take(page)).toBeDisabled();
+  wallet.report("landed");
+  await expect(page.getByTestId("shell-person-raise-failed")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId("shell-person-raise-waiting")).toHaveCount(0, { timeout: 20_000 });
+  expect(wallet.batches()).toHaveLength(1);
+  expect(await raisesOf(who)).toBe(2n);
   await context.close();
 });

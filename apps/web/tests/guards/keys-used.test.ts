@@ -35,7 +35,7 @@ const DYNAMIC: readonly { family: RegExp; file: string; template: string }[] = [
   { family: /^core\.[A-Z]\w*$/, file: "screens/thank/failure.ts", template: "`core.${refusal.name}`" },
   { family: /^link\.[a-z-]+$/, file: "screens/print/index.tsx", template: "`link.${named.code}`" },
   { family: /^common\.chain\.\d+$/, file: "i18n/common/chain.ts", template: "`common.chain.${chain.id}`" },
-  { family: /^common\.language\.\w+$/, file: "shell/Shell.tsx", template: "`common.language.${code}`" },
+  { family: /^common\.language\.\w+$/, file: "shell/LangSwitch.tsx", template: "`common.language.${code}`" },
   { family: /^common\.person\.role\.\w+$/, file: "shell/PersonSheet.tsx", template: "`common.person.role.${role}`" },
   { family: /^common\.token\.\w+$/, file: "screens/waiting/index.tsx", template: "`common.token.${token.kind}`" },
   { family: /^my\.places\.\w+$/, file: "screens/my/Places.tsx", template: "`my.places.${place}`" },

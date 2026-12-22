@@ -2,7 +2,7 @@
 
 aHand lets someone ask for help and put a reward behind the request. The request travels as a link
 from person to person; each person who passes it on can keep a share of the reward, and whoever
-helps sends an answer back along the route. When the raiser says thanks, one call to the contract pays
+helps sends an answer, sealed, to the one who asked. When the raiser says thanks, one call to the contract pays
 the giver and everyone on the route at once; without thanks, the whole reward goes back to the raiser
 after the end date. The contract (`contracts/src/AHandCore.sol`, "Core") holds the rewards and does
 the arithmetic; the web app, the SDK and the command-line tool are ways to talk to it, and none of
@@ -10,16 +10,20 @@ them is needed to get money out.
 
 ## State
 
-- Core is on Base Sepolia, a test network: its address and block are in
+- Core and Tip are on Base Sepolia, a test network: their addresses and blocks are in
   [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check that
-  the code there is the Core this tree builds ([deploy](docs/deploy.md)). It is on no main network.
+  the code there is the Core this tree builds ([deploy](docs/deploy.md)). On Base they take the same
+  addresses, and [`contracts/deployments/8453.json`](contracts/deployments/8453.json) says whether
+  they are there: a `core` of zeros means not yet.
 - Core is unaudited. What was checked: [reviews](docs/reviews.md). What it can't promise, by design:
   [limits](docs/limits.md).
-- The app is served against Base Sepolia as a test site ([public test deployment](docs/public-test-deployment.md)).
-  Its rewards are in test USDC, which is worth nothing.
-- To try aHand or to build on it, use `https://test.ahand.in`: the same commit as `https://ahand.in`, and always on
-  Base Sepolia. Test USDC comes from [Circle's faucet](https://faucet.circle.com). Links, the SDK and the
-  addresses of Core and Tip are the same on both networks; only the chain differs.
+- This tree builds the app of `https://ahand.in` against Base, with rewards in real USDC
+  ([`apps/web/src/config/base.json`](apps/web/src/config/base.json)). The `/core` page of a served
+  site names the network it is on.
+- `https://test.ahand.in` is the address of the test site: the same commit, always on Base Sepolia,
+  for trying aHand and building on it. Test USDC comes from [Circle's faucet](https://faucet.circle.com).
+  Links, the SDK and the addresses of Core and Tip are the same on both networks; only the chain differs.
+- [The local stand](#the-local-stand) runs the whole of aHand on your computer, with no network and no money.
 
 ## What you need
 
@@ -50,13 +54,15 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-`bun run check` is the whole gate, the same steps as CI: Core's source unchanged byte for byte, the
+`bun run check` is the whole gate: Core's source unchanged byte for byte, the
 typecheck, `forge build`, the ABI package equal to the build, every forge test, the SDK vectors and
 gas fixtures unchanged after Core rewrote them, the exit kit's self-test, the tests of every package
 and app, and the web app's build. Each step is also a script of its own in `package.json`
 (`test:sdk`, `test:web`, `test:view` and the rest). `infra/gate/gate.ts` runs them: the steps that
 rewrite generated files first, then the rest in lanes side by side, each step's output printed
-whole when it ends, and a table of the times at the end. The stand's tests take slots 6 and 7
+whole when it ends, and a table of the times at the end. CI (`.github/workflows/check.yml`) adds what
+needs a network or a browser: the recorded contracts on Base Sepolia, both public builds, and the demo
+scenarios. The stand's tests take slots 6 and 7
 (`STAND_TEST_SLOTS="a,b"` picks others).
 
 ## The local stand
@@ -91,6 +97,7 @@ The tests that start their own chains, relays or servers read these variables fo
 | Variable | Tests | Default |
 |---|---|---|
 | `SDK_TEST_PORT_BASE` | `packages/sdk` (B to B + 3) | 15051, 15052, 16201, 16202 |
+| `SDK_CAMPAIGN_PORT` | `packages/sdk/tests/campaign.test.ts` | a free port |
 | `DELIVER_TEST_PORTS` | `packages/deliver` | 15120-15149 |
 | `RELAY_TEST_PORTS` | `infra/relay` | 15100-15119 |
 | `NOTIFY_TEST_PORTS` | `apps/notify` (a relay and a stand-in for a Farcaster client) | 15150-15159 |
@@ -108,9 +115,11 @@ The view server's own tests (`apps/view`) take free ports. The server itself rea
 ## Browser suites
 
 The Playwright suites in `tests/e2e` run against a running stand, by hand (CI does not run them).
-Chromium only; the first time, `bunx playwright install chromium`. For the guards and the whole suite
+They open Chromium; with `AHAND_PW_ENGINE=webkit` in front, Safari's engine. The first time,
+`bunx playwright install chromium` (or `webkit`). For the guards and the whole suite
 bring the stand up with `--count`, so the app sends its [numbers](docs/count.md) as the public build
-does: on a stand without it the guards that read them fail.
+does: on a stand without it the guards that read them fail. `keeps.spec.ts`, the site kept in the
+browser, runs on a stand brought up with `--keep` and skips on any other.
 
 ```sh
 bun infra/stand/stand.ts up --slot 3 --count                     # and the same for each slot of STAND_SLOTS
@@ -136,28 +145,13 @@ live show (`bun run show <scenario>`, `--ru` in Russian) and an entry of `tests/
 
 ## Where to read on
 
-- [docs/how-it-works.md](docs/how-it-works.md): one Hand from raise to thanks, step by step.
-- [docs/core.md](docs/core.md): the contract, its functions, events, errors and check order.
-- [docs/app.md](docs/app.md): the web app, `apps/web`.
-- [packages/sdk/README.md](packages/sdk/README.md): using the SDK: a whole round in one program, and every name by role.
-- [docs/sdk.md](docs/sdk.md): how the SDK, `packages/sdk`, works.
-- [docs/links.md](docs/links.md): the link format, and the command-line tool `tools/ahand.ts`.
-- [docs/delivery.md](docs/delivery.md): how an answer reaches the raiser over Nostr relays.
-- [docs/count.md](docs/count.md): the numbers the app sends to its own site, `apps/count`.
-- [docs/view.md](docs/view.md): the view server for link previews, `apps/view`.
-- [docs/public-test-deployment.md](docs/public-test-deployment.md): the build served on Base Sepolia.
-- [docs/watch.md](docs/watch.md): the watcher of the public site and of the money in Core, `infra/watch`.
-- [docs/limits.md](docs/limits.md): what Core, the token and this site can't promise.
-- [docs/defaults.md](docs/defaults.md): the choices the app makes that Core leaves open.
-- [docs/deploy.md](docs/deploy.md): how Core gets its address, and checking that it is this Core.
-- [docs/runbook.md](docs/runbook.md): what still works when a part is down.
-- [docs/app-duties.md](docs/app-duties.md): what Core leaves to any app, with the code and tests that meet it.
-- [docs/without-the-site.md](docs/without-the-site.md): moving money with `exit.html`, `ahand.sh` or a block explorer.
-- [docs/evidence.md](docs/evidence.md): which check shows each property, and what it does not show.
-- [docs/glossary.md](docs/glossary.md): one concept, one word, in English and Russian.
-- [contracts/exit/README.md](contracts/exit/README.md): getting money out with nothing but `cast`.
-- [CONTRIBUTING.md](CONTRIBUTING.md): building, checking, and the rules for text and commits.
-- [SECURITY.md](SECURITY.md): reporting a vulnerability.
+[The map of the documentation](docs/README.md) lists every page. The first ones to open:
+
+- New to aHand: [how it works](docs/how-it-works.md), one Hand from raise to thanks, then [limits](docs/limits.md).
+- Building on it: [the SDK's README](packages/sdk/README.md), a whole round in one program.
+- Working on this repository: [CONTRIBUTING.md](CONTRIBUTING.md), then [the app](docs/app.md) or [Core](docs/core.md).
+- Getting money out with nothing but `cast`: [the exit kit](contracts/exit/README.md).
+- Reporting a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Licences
 
@@ -166,7 +160,8 @@ package (`packages/deliver`) and the command-line tools (`tools`) are under the 
 `LICENSE`, which holds for every part without a `LICENSE` of its own. The web
 app (`apps/web`), the view server (`apps/view`), the notify and count servers (`apps/notify`,
 `apps/count`), the preview card (`packages/card`), the local stand (`infra/stand`), the test relay
-(`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), the node of its Bitsocial community (`infra/bitsocial-node`), the watcher
+(`infra/relay`), the configuration of aHand's own relay (`infra/own-relay`), its short-link relay
+(`infra/short-relay`), the node of its Bitsocial community (`infra/bitsocial-node`), the watcher
 (`infra/watch`) and the demo engine (`tests/demo`) are under the GNU Affero General Public License,
 version 3 only (AGPL-3.0-only); each of them carries its `LICENSE` file.
 The whitepaper (`docs/whitepaper`, its text and figures, and the copies the web app builds from them

@@ -1,5 +1,7 @@
 # Core state machine
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The functions, states and errors now: [Core](../core.md).
+
 `AHandCore` is the escrow and settlement engine. One deployment binds a single immutable `rewardToken` (an ERC-20 whose `decimals` is read once at construction) and its `usdScale = 10**(18 - decimals)`, snapshotted into every Hand at raise. There is no proxy, no pause switch, no protocol fee, and no `receive()` or `fallback()`. Four entry points mutate state — `raise`, `thank`, `reclaim`, `withdraw` — and all four are guarded by a transient-storage reentrancy lock (`Reentrancy`).
 
 ## Constants

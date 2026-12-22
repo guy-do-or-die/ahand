@@ -8,7 +8,7 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, TxRail, WindowWhy } from "../../ui";
+import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, stepOf, TxRail, WindowWhy } from "../../ui";
 import { ConnectSheet, ownWindow, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { sendFailure } from "../../shell/send-failure";
@@ -105,7 +105,7 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
       )}
       {/* Over the page while a send pressed here is carried out, in the page once it has ended. */}
       {(tx.state.reached && tx.state.phase !== "failed") || pressedNow(kept) ? (
-        <Carried busy={pressedNow(kept)} label={t(funded ? "hand.refund.working" : "hand.refund.working.noReward")} testId={TID.hand.refundBusy}>
+        <Carried busy={pressedNow(kept)} at={stepOf(tx.state)} asking={ownWindow(wallet) && tx.state.phase === "asking"} label={t(funded ? "hand.refund.working" : "hand.refund.working.noReward")} testId={TID.hand.refundBusy}>
           {ownWindow(wallet) && tx.state.phase === "asking" ? <WindowWhy>{t(funded ? "hand.refund.why" : "hand.refund.why.noReward")}</WindowWhy> : null}
           {tx.state.reached ? (
             <div data-testid={TID.hand.refundRail} data-value={tx.state.reached} data-phase={tx.state.phase}>

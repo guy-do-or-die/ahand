@@ -168,8 +168,8 @@ export function usePending(core: Address | undefined, token: Address | undefined
 }
 
 /**
- * Where a landed action stands, looked at again on every block: In a block, Recorded on Ethereum
- * (safe), Final, or "reorged" when the block at its height is no longer the one it landed in.
+ * Where a landed action stands, looked at again on every block: in a block, safe,
+ * final, or "reorged" when the block at its height is no longer the one it landed in.
  * The block's hash is checked until it is safe.
  */
 export function useFinality(landed: { blockNumber: bigint; blockHash: Hex } | undefined, chainId: number = app.chain.id): BlockRead<Exclude<Reached, "sent"> | "reorged"> {

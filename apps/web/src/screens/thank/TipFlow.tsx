@@ -7,7 +7,7 @@ import { config, PAYEE_CONTRACTS } from "../../config";
 import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, TxRail, useLens, WindowWhy, type MoneyReading, ActButton } from "../../ui";
+import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, stepOf, TxRail, useLens, WindowWhy, type MoneyReading, ActButton } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
@@ -165,7 +165,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
       </Section>
       <section className="flex flex-col gap-4 empty:hidden">
         {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
-          <Carried busy={sending && !kept.unknown} label={t("thank.tip.working")} testId={TID.thank.busy}>
+          <Carried busy={sending && !kept.unknown} at={stepOf(send.state)} asking={windowOpen} label={t("thank.tip.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
               {done ? null : send.state.of > 1 && !send.state.atomic ? (
                 <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />

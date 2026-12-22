@@ -1,5 +1,7 @@
 # Settlement and Giver protection
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The payout now: [Core](../core.md). What protects a giver and what does not: [limits](../limits.md).
+
 ## Three separate risks
 
 "Protect the Giver" contains three different problems:

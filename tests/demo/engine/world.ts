@@ -9,15 +9,16 @@
  *   DEMO_TARGET=fork             tests/demo/.run/fork/stand.json, written by tests/demo/fork.ts
  *   DEMO_TARGET=site             DEMO_SITE, a branch site on Base Sepolia (target.ts)
  */
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { parseUnits, zeroHash, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 import { setBlocked } from "../../e2e/lib/feat-thank/fixtures";
-import { balanceOf, chainNow, hands, jump, pending, rpc, thanks, type Rpc } from "../../e2e/lib/rpc";
+import { abiOf, balanceOf, chainNow, hands, jump, pending, rpc, thanks, type Rpc } from "../../e2e/lib/rpc";
 import { REPO_ROOT, runProgram, standSlot, type StandInfo } from "../../e2e/lib/stand";
-import type { Persona, Scenario, Token } from "./scenario";
+import type { Persona, Scenario, SignalHand, Token } from "./scenario";
 import { standFileOf, targetOf, targetStand, type Target, type TargetStand } from "./target";
 import { walletOf } from "./wallets";
 
@@ -31,6 +32,12 @@ export interface Opened {
   route: { position: number; payee: Address | null; marginBps: number }[];
   give?: { signer: Address; payee: Address; claimBps: number; giveHash: Hex; core: string };
 }
+
+/** The number each Signal has in AHandSignals. */
+const SIGNAL_IDS: Record<SignalHand, bigint> = { "✋": 1n, "🤝": 2n, "🙌": 3n, "🙏": 4n, "👍": 5n, "👎": 6n };
+
+/** What Signals holds of an address: how many of each hand, and the two sums in millionths of a dollar. */
+export type Held = Record<SignalHand | "counted" | "downed", bigint>;
 
 export const DOLLAR = 1_000_000n;
 export const dollars = (text: string): bigint => parseUnits(text, 6);
@@ -135,6 +142,7 @@ export class World {
     const name = ref.replace(/^@/, "");
     const fresh = this.fresh.get(name);
     if (fresh) return fresh;
+    if (name === "fund") return this.fund();
     const persona = this.scenario.personas[name];
     if (!persona) throw new Error(`"${ref}" is neither a fresh address nor a persona`);
     return walletOf(persona.wallet).address(persona.wallet as never) ?? this.freshAddress(name);
@@ -148,6 +156,38 @@ export class World {
     return value;
   }
 
+  /** The configuration the stand's app was built with, which stands beside its stand file. */
+  private config(): { signals?: { address: Address }; funds?: { address: Address; name: string }[] } {
+    const file = join(dirname(standFileOf(this.target)), "config.json");
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  }
+
+  /** Signals, as the app of this target names it; a target whose configuration names none has no page for it. */
+  signals(): Address {
+    const address = this.config().signals?.address;
+    if (!address) throw new Error(`the ${this.target}'s configuration names no Signals: this scenario belongs on the stand`);
+    return address;
+  }
+
+  /** The first fund the configuration names. */
+  fund(): Address {
+    const address = this.config().funds?.[0]?.address;
+    if (!address) throw new Error(`the ${this.target}'s configuration names no fund`);
+    return address;
+  }
+
+  /** What Signals holds of an address now. */
+  async held(address: Address): Promise<Held> {
+    const at = { address: this.signals(), abi: abiOf("AHandSignals") } as const;
+    const hands = Object.keys(SIGNAL_IDS) as SignalHand[];
+    const [counts, counted, downed] = await Promise.all([
+      this.chain.client.readContract({ ...at, functionName: "balanceOfBatch", args: [hands.map(() => address), hands.map((hand) => SIGNAL_IDS[hand])] }) as Promise<bigint[]>,
+      this.chain.client.readContract({ ...at, functionName: "counted", args: [address] }) as Promise<bigint>,
+      this.chain.client.readContract({ ...at, functionName: "downed", args: [address] }) as Promise<bigint>,
+    ]);
+    return { ...(Object.fromEntries(hands.map((hand, i) => [hand, counts[i]!])) as Record<SignalHand, bigint>), counted, downed };
+  }
+
   balance(token: Token, address: Address): Promise<bigint> {
     return balanceOf(this.chain, this.token(token), address);
   }
@@ -156,8 +196,9 @@ export class World {
     return pending(this.chain, this.core, this.token(token), address);
   }
 
-  /** Notes every persona wallet's balance in every token: called before the first step. */
+  /** Notes every persona wallet's balance in every token, and the fund's in dollars: called before the first step. */
   async rememberPersonas(): Promise<void> {
+    if (this.config().funds?.length) await this.remember("usd", this.fund());
     for (const persona of Object.values(this.scenario.personas)) {
       const address = walletOf(persona.wallet).address(persona.wallet as never);
       if (address) for (const token of Object.keys(this.tokens) as Token[]) await this.remember(token, address);

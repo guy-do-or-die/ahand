@@ -40,11 +40,21 @@ if [[ $chain_id != 31337 && -z ${SIGNALS_OWNER:-} ]]; then
   exit 1
 fi
 
+# One wrong digit would give Signals to an owner nobody holds: the checksum of the address catches it.
+if [[ -n ${SIGNALS_OWNER:-} && $("$FOUNDRY_BIN/cast" to-check-sum-address "$SIGNALS_OWNER" 2>/dev/null) != "$SIGNALS_OWNER" ]]; then
+  echo "deploy-core-and-signals: SIGNALS_OWNER=$SIGNALS_OWNER is not an address with its checksum (cast to-check-sum-address): nothing was sent" >&2
+  exit 1
+fi
+
 echo "== Core, into $core_out"
 DEPLOY_OUT=$core_out bash script/deploy.sh "$rpc" "$@"
 
 core=$(jq -r .core "$core_out")
 echo "== Signals over Core $core, into $signals_out"
-DEPLOY_OUT=$signals_out SIGNALS_CORE=$core bash script/deploy-signals.sh "$rpc" "$@"
+if ! DEPLOY_OUT=$signals_out SIGNALS_CORE=$core bash script/deploy-signals.sh "$rpc" "$@"; then
+  # The Core step would refuse its own record on a second run of this script, so what is left is one script.
+  echo "deploy-core-and-signals: Core is deployed and recorded in $core_out, Signals is not. Do not run this script again: run script/deploy-signals.sh alone, with the same arguments, SIGNALS_OWNER=${SIGNALS_OWNER:-}, SIGNALS_CORE=$core and DEPLOY_OUT=$signals_out" >&2
+  exit 1
+fi
 
 echo "Core $core, Tip $(jq -r '.tip // null' "$core_out") and Signals $(jq -r .signals "$signals_out") are deployed and checked on chain $chain_id"

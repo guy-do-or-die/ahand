@@ -20,7 +20,7 @@ export {
   type SignedInWallet,
   type StepInfo,
 } from "./send";
-export { approvalProbe, donatedProbe, extendedProbe, fundedProbe, mintedProbe, raisedProbe, refundedProbe, thankedProbe, tippedProbe, transferredProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
+export { approvalProbe, donatedProbe, extendedProbe, fundedProbe, mintedProbe, raiseMintedProbe, raisedProbe, shakeMintedProbe, refundedProbe, thankedProbe, tippedProbe, transferredProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
 export { pressedNow, useKeptSend, type KeptProbe, type KeptSend } from "./useKeptSend";
 export {
   addMoneyByCard,
@@ -42,7 +42,7 @@ export {
 } from "./state";
 export { ownWindow } from "./own-window";
 export type { PasskeyOutcome } from "./passkeys";
-export { useSend, type SendState, type UseSend } from "./useSend";
+export { takesMany, useSend, type SendState, type UseSend } from "./useSend";
 export { signTypedWith, type TypedAnswer } from "./typed";
 export { useTypedSigner, type TypedOutcome, type UseTypedSigner } from "./useTypedSigner";
 export { signText, type TextOutcome } from "./text";

@@ -1,5 +1,7 @@
 # Events and indexing
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The events now: [Core's events](../core.md#events). There is no subgraph ([why](../30-architecture/subgraph.md)).
+
 Events let an independent indexer reconstruct lifecycle, economics, policy history, route attribution, and payout state without trusting any application database. The signatures below are copied from the Solidity in `contracts/src`. Enum-typed parameters (`Visibility`, `AllocationKind`) appear as `uint8` in the ABI.
 
 ## AHandCore events

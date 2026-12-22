@@ -10,7 +10,7 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-`bun run check` is the whole gate, the same steps as CI. Each step is also a script of its own in
+`bun run check` is the whole gate. CI adds what needs a network or a browser. Each step is also a script of its own in
 `package.json` (`test:sdk`, `test:web`, `test:docs` and the rest). The browser suites in `tests/e2e`
 are not in the gate: they run against a local stand ([browser suites](README.md#browser-suites)).
 
@@ -36,8 +36,9 @@ in an issue first.
 
 One change per commit, one line, no body: the part it touches, a colon and a sentence in lower case,
 for example `docs: app duties quote the route test by its new name`. The parts are
-`contracts`, `sdk`, `abi`, `deliver`, `web`, `view`, `card`, `docs`, `test`, `demo`, `gate`, `ci`,
-`chore`, several joined by a comma (`web, sdk: …`).
+`contracts`, `sdk`, `abi`, `deliver`, `web`, `view`, `notify`, `count`, `watch`, `relay`, `card`,
+`config`, `docs`, `test`, `demo`, `gate`, `ci`, `chore`, several joined by a comma (`web, sdk: …`).
+`fix` and `feat` stand in the part's place when that says more.
 
 ## Security
 

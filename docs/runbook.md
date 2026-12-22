@@ -58,6 +58,15 @@ Every chain read and write stops. Reading a link's route and words still works, 
 
 A money action already sent is never sent a second time. The device keeps each one before the wallet is asked (`/raise` in its Hand record, `/thank` in its inbox record, the rest in the `sends` store), and a screen opened again follows it until it lands, reverts or is dropped (`apps/web/src/wallet/useKeptSend.ts`, [what the device stores](app.md#what-the-device-stores)). It is called dropped only once its nonce went to another transaction and its effect is not on the chain. The wait is counted from the wallet's answer (or a reload), never from before the wallet was asked: ten blocks and 150 seconds of the chain's time. After that, a send whose nonce is still free is not seen yet, never dropped: the screen says so, sends nothing and keeps looking (`fateOf` in `apps/web/src/chain/finality.ts`, `opFateOf` in `apps/web/src/wallet/userop.ts`).
 
+## Many people behind one Wi-Fi
+
+The public services count requests by internet address, and a hall on one Wi-Fi is one address. On a local stand with the public configuration's pace an open Hand page asked the RPC about once a second, and the page of an answer just sent about twice a second. With a hundred people asking and each of the three RPCs answering 20 requests a second, a quarter of the reads failed and a phone still opened the Hand in two to four seconds.
+
+The page where a raiser reads the answers asks about each answer once, four at a time, and again only about those the network did not answer for. In the same conditions 30 answers were all shown within 10 seconds of opening the page, 133 good ones among 200 messages within 35, and one more that came while the page was open within two. Before a large meeting:
+
+- Open the raiser's page early, on its own connection (a phone's hotspot), and leave it open.
+- Answers stand in the order they came, the newest last. A few Hands rather than one keep each list short.
+
 ## The sequencer stops near an expiry
 
 On Base a sequencer outage can stop blocks. A thank sent in the last minutes may then land after the expiry, where Core refuses it (`Expired`), and only a refund remains. Core has no grace period.

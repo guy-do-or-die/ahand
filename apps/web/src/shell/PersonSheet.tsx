@@ -1,10 +1,10 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
 import { config, TESTNET } from "../config";
 import { counting } from "../count";
-import { LANGS, setLang, t, useLang, type Lang } from "../i18n";
+import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { NAME_SOURCE, useNames, type NameSource } from "../names";
 import { navigate } from "../router";
@@ -19,9 +19,10 @@ import { addPasskeyAside, clearPasskeyNote, PasskeyRow, usePasskeyNote } from ".
 import { OnExplorer } from "./OnExplorer";
 import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
+import { LangSwitch } from "./LangSwitch";
 import { LensToggle } from "./LensToggle";
-import { hidePerson, type PersonRole, type PersonShown } from "./person";
-import { readSignals, SignalsRow } from "./signals";
+import { hidePerson, showMe, showPerson, type PersonRole, type PersonShown } from "./person";
+import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting } from "./signals";
 import { Section } from "../ui/Sectioned";
 
 /**
@@ -45,11 +46,13 @@ export default function PersonSheet({ shown }: { shown: PersonShown }) {
   const wallet = useWallet();
   useLang();
   const own = wallet.status === "connected" ? wallet.address : undefined;
-  const me = shown.who === "me" || (own !== undefined && isAddressEqual(own, shown.address));
+  // The viewer's own account drawn as anyone else's, asked for by a press on their own name.
+  const asOthers = shown.who === "other" && shown.mine === true;
+  const me = shown.who === "me" || (!asOthers && own !== undefined && isAddressEqual(own, shown.address));
   return (
-    <Sheet label={t(me ? "common.person.sheet.me" : "common.person.sheet.other")} onClose={close}>
+    <Sheet label={t(me ? "common.person.sheet.me" : asOthers ? "common.person.sheet.asOthers" : "common.person.sheet.other")} onClose={close}>
       <div className="ah-person" data-testid={TID.shell.person} data-who={me ? "me" : "other"}>
-        {me ? <Me address={own} /> : shown.who === "other" ? <Other address={shown.address} name={shown.name} nameFrom={shown.nameFrom} role={shown.role} /> : null}
+        {me ? <Me address={own} /> : shown.who === "other" ? <Other address={shown.address} name={shown.name} nameFrom={shown.nameFrom} role={shown.role} mine={asOthers} /> : null}
       </div>
     </Sheet>
   );
@@ -88,14 +91,30 @@ function RowLink({ to, label, value, testId }: { to: string; label: string; valu
 /**
  * Who the sheet is about: the mark, the name, and under the name the address it stands for, short
  * in the calm view and whole under the lens, copied by a press. `sub` is one more quiet line.
+ * With `onName` the name is pressed: in the viewer's own sheet it opens the same account as anyone
+ * else is shown it, and the mark after the name is the one a row that opens something ends with.
  */
-function Head({ address, title, sub }: { address?: Address | undefined; title: string; sub?: ReactNode }) {
+function Head({ address, title, sub, onName }: { address?: Address | undefined; title: string; sub?: ReactNode; onName?: () => void }) {
   const lens = useLens();
   return (
     <div className="ah-person__head">
       <PersonDisc address={address} size={48} />
       <div className="flex min-w-0 flex-col">
-        <h2 className="ah-person__name">{title}</h2>
+        <h2 className="ah-person__name">
+          {onName ? (
+            <button type="button" className="ah-person__as" title={t("common.person.asOthers")} data-testid={TID.shell.personAsOthers} onClick={onName}>
+              {title}
+              <span className="sr-only">, {t("common.person.asOthers")}</span>
+              {/* A word joiner: the mark never goes to a line of its own, away from the name's last word. */}
+              <span aria-hidden="true">{"\u2060"}</span>
+              <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
+                <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : (
+            title
+          )}
+        </h2>
         {address ? (
           <div data-testid={TID.shell.personAddress} data-value={address}>
             <CopyRow value={address} compact {...(lens ? {} : { display: shortAddress(address) })} />
@@ -146,13 +165,15 @@ function Me({ address }: { address: Address | undefined }) {
           title={address ? (named?.name ?? "…") : t("common.person.me")}
           // Being in needs no words: the money and the way out below say it.
           {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
+          // The name leads to what anyone else is shown of this account, under the same name.
+          {...(address && named ? { onName: () => showPerson(address, { name: named.name, nameFrom: named.source, mine: true }) } : {})}
         />
         {address ? null : (
           // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
           <LogIn testId={TID.shell.personLogIn} onPress={askToEnter} className="self-start" />
         )}
         {address ? <Money address={address} /> : null}
-        {address ? <Signals address={address} facts={false} /> : null}
+        {address ? <Signals key={address} address={address} facts={false} own /> : null}
         {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
         {lens && named ? <NameFrom from={named.source} /> : null}
       </div>
@@ -259,23 +280,16 @@ function Hands({ address }: { address: Address | undefined }) {
 /**
  * This device's settings: the same three the page's edges carry, here with their names, and in a
  * build that counts (count.ts) one line on what leaves this device for it; nothing
- * else (what the settings are and why stands at the page's foot). The theme
- * and the lens are the footer's own glyphs (one glyph for one thing, wherever it is), so a person
- * who knows them there knows them here; the language is a choice of words.
+ * else (what the settings are and why stands at the page's foot). All three are the footer's own
+ * controls (one control for one thing, wherever it is), so a person who knows them there knows
+ * them here.
  */
 function Settings() {
-  const lang = useLang();
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.settings")}>
       <div className="ah-person__row">
-        <span id="person-language">{t("common.language")}</span>
-        <span role="group" aria-labelledby="person-language" className="ah-person__choice">
-          {LANGS.map((code: Lang) => (
-            <button key={code} type="button" lang={code} aria-pressed={lang === code} onClick={() => void setLang(code)}>
-              {t(`common.language.${code}`)}
-            </button>
-          ))}
-        </span>
+        <span>{t("common.language")}</span>
+        <LangSwitch testId={TID.shell.personLang} className="ah-person__lang" />
       </div>
       <div className="ah-person__row">
         <span>{t("common.person.settings.theme")}</span>
@@ -302,12 +316,19 @@ function Settings() {
  * elsewhere or the one worked out from its address, and the sheet says which. The chain's own page
  * for the address is one line under them.
  */
-function Other({ address, name, nameFrom, role }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined }) {
+function Other({ address, name, nameFrom, role, mine = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean }) {
+  const sub = mine ? (
+    <QuietButton compact variant="text" className="self-start" data-testid={TID.shell.personBack} onClick={showMe}>
+      {t("common.word.back")}
+    </QuietButton>
+  ) : role ? (
+    <span className="ah-label">{t(`common.person.role.${role}`)}</span>
+  ) : undefined;
   return (
     <>
       <div className="ah-person__who">
-        <Head address={address} title={name ?? t("common.person.other")} sub={role ? <span className="ah-label">{t(`common.person.role.${role}`)}</span> : undefined} />
-        <Signals address={address} facts />
+        <Head address={address} title={name ?? t("common.person.other")} sub={sub} />
+        <Signals key={address} address={address} facts />
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
@@ -319,21 +340,78 @@ function Other({ address, name, nameFrom, role }: { address: Address; name?: str
 }
 
 /**
- * What Signals holds of a person (signals.tsx), read on every block while the sheet is open: in the
- * viewer's own sheet and in anyone's. A build that names no Signals draws nothing here.
+ * For each account in on this page, the Hands it passed on that were thanked along another route:
+ * finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
-function Signals({ address, facts }: { address: Address; facts: boolean }) {
+const ELSEWHERE = new Map<Address, Set<bigint>>();
+function elsewhereOf(account: Address): Set<bigint> {
+  const known = ELSEWHERE.get(account) ?? new Set<bigint>();
+  ELSEWHERE.set(account, known);
+  return known;
+}
+
+/**
+ * What Signals holds of a person (signals.tsx): in the viewer's own sheet and in anyone's. The
+ * counts are read on every block while the sheet is open. The two slower looks are made apart from
+ * them, so a node that refuses one takes nothing from the counts: the facts of someone else's
+ * hands once there is a 👎 to read them against, and in the viewer's own sheet what waits to be
+ * recorded, once when the sheet opens and again after something was recorded. A build that names
+ * no Signals draws nothing here.
+ */
+function Signals({ address, facts, own = false }: { address: Address; facts: boolean; /** The viewer's own sheet, with their account in: what waits for them is read and can be recorded. */ own?: boolean }) {
   const lens = useLens();
   const signals = config.signals?.address;
   const core = CANONICAL_CORE;
-  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, core!, address, BigInt(config.deployment?.deployBlock ?? 0), facts));
+  const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, address));
+  const place = useMemo(() => (signals && core ? { signals, core, forwarder: config.forwarder } : undefined), [signals, core]);
+
+  const judged = facts && isDowned(read.data);
+  const [known, setKnown] = useState<HandFacts>();
+  useEffect(() => {
+    if (!judged || !place) return;
+    let live = true;
+    readFacts(clientOf(config.chain.id), place, address).then(
+      (found) => live && setKnown(found),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [judged, place, address]);
+
+  // The Hands this device passed on with this account as the Shake's payee: where a 🤝 can come from.
+  const shaken = useShaken();
+  const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
+  const [waiting, setWaiting] = useState<Waiting>();
+  const [look, setLook] = useState(0);
+  // Kept while the sheet stands: what went from here, which a node a block behind would offer again.
+  const went = useRef({ raise: new Set<bigint>(), shake: new Set<bigint>() });
+  useEffect(() => {
+    if (!own || !place || passes === undefined) return;
+    let live = true;
+    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), elsewhereOf(address)).then(
+      (found) => live && setWaiting({ raise: found.raise.filter((handId) => !went.current.raise.has(handId)), shake: found.shake.filter(({ handId }) => !went.current.shake.has(handId)) }),
+      // Not read: the counts stand, and nothing is offered.
+      () => live && setWaiting(undefined),
+    );
+    return () => {
+      live = false;
+    };
+  }, [own, place, address, passes, look]);
+  const onTaken = useCallback((kind: "raise" | "shake", hands: bigint[]) => {
+    // What went is no longer offered, at once and in the next look, which says what else the chain has.
+    for (const handId of hands) went.current[kind].add(handId);
+    setWaiting((now) => now && (kind === "raise" ? { ...now, raise: now.raise.filter((handId) => !hands.includes(handId)) } : { ...now, shake: now.shake.filter(({ handId }) => !hands.includes(handId)) }));
+    setLook((n) => n + 1);
+  }, []);
+
   if (!signals) return null;
   return (
     <section aria-labelledby="person-signals">
       <h3 id="person-signals" className="sr-only">
         {t("common.person.signals")}
       </h3>
-      <SignalsRow read={read.data} lens={lens} />
+      <SignalsRow read={read.data} lens={lens} facts={judged ? known : undefined} {...(own ? { mine: { signals, account: address, waiting, onTaken } } : {})} />
     </section>
   );
 }

@@ -28,7 +28,7 @@ export default defineScenario({
     vic: { name: "Vic", role: "visitor", wallet: { kind: "dev", account: 5 } },
   },
   steps: [
-    // 1. An unlisted hand: 50 test dollars, 30 days, the giver's floor 70%; the rail's four states.
+    // 1. An unlisted hand: 50 test dollars, 30 days, the giver's floor 70%; the rail to Final.
     {
       who: "nina",
       do: "raise",
@@ -42,7 +42,7 @@ export default defineScenario({
       form: [{ see: "raise.minClaim", attr: { "data-value": "7000" } }],
       expect: [
         { see: "raise.up", says: "raise.up" },
-        { assert: "raise-rail-four-states" },
+        { assert: "raise-rail-to-final" },
         { sdk: "ladder", state: "open" },
         { link: "ladder", shape: "unlisted" },
         // The SDK opens the raised address and Core's checkRoute takes its empty route.

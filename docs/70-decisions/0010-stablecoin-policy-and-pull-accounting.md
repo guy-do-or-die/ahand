@@ -1,6 +1,8 @@
 # ADR-0010: Single stablecoin policy and hybrid push/pull payouts
 
-Status: accepted
+Status: superseded
+
+Superseded by the current Core: a Raise names its own ERC-20, anyone can add to a reward (`fund`), and no admin gates a token. The payout stayed as decided here: straight to the payee, with what could not be delivered waiting in Core ([Core](../core.md)).
 
 ## Context
 

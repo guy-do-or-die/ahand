@@ -497,7 +497,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       </Section>
       {/* While the answer is checked and confirmed the page is covered, with the steps in the middle. */}
       {busy ? (
-        <Busy label={t("give.working")} testId={TID.give.busy}>
+        <Busy at={phase.step} asking={ownWindow(wallet) && typed.asking} label={t("give.working")} testId={TID.give.busy}>
           <Progress step={phase.step} asking={ownWindow(wallet) && typed.asking} />
         </Busy>
       ) : null}

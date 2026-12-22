@@ -9,7 +9,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
 import { ConnectSheet, ownWindow, thankedProbe, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -342,7 +342,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             (or while a lost answer is looked for, which is said in words and may take long). One that
             failed has no progress to show: the reason over the action says how it ended. */}
         {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
-          <Carried busy={sending && !unknown} label={t("thank.working")} testId={TID.thank.busy}>
+          <Carried busy={sending && !unknown} at={stepOf(send.state)} asking={windowOpen} label={t("thank.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
               {send.state.of > 1 && !send.state.atomic ? (
                 <StepList

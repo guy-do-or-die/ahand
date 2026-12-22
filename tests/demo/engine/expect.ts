@@ -5,9 +5,11 @@
  * (`@name`) and Hands (`#name`); world.resolve turns them into what the page and the chain hold.
  */
 import { expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
 import { decodeEventLog, getAddress, isAddressEqual, type Address, type Hex } from "viem";
 
-import { AHAND_BUILDER_CODE, codesOf } from "@ahand/sdk";
+import { AHAND_BUILDER_CODE, checkReplyOnChain, codesOf, dataHashOf, getHandFor, openAddress, signalsReplyOf } from "@ahand/sdk";
 
 import { TID } from "../../../apps/web/src/testids";
 import { coreAbi, hands, thanks } from "../../e2e/lib/rpc";
@@ -15,7 +17,7 @@ import type { Expectation, NamedCheck, Payout, TidPath, Token } from "./scenario
 import type { Actor, Ctx } from "./verbs";
 import { WALLET_METHODS, methodsSent } from "./watch";
 import { phrase, sentence } from "./words";
-import { dollars, type World } from "./world";
+import { DOLLAR, dollars, type World } from "./world";
 
 const DAY = 86_400;
 
@@ -43,7 +45,23 @@ function payoutsOf(events: { eventName: string; args: Record<string, unknown> }[
     .map((e) => ({ kind: e.eventName === "Paid" ? "paid" : "waiting", payee: getAddress((e.args.payee ?? e.args.to) as Address), amount: e.args.amount as bigint }));
 }
 
-/** Balances the step's `change` checks compare against, noted before the step runs. */
+/** What the file a giver saves holds of the raiser's signed replies (give/signed-reply.ts `signedReplyFileOf`). */
+interface SavedReplies {
+  domain: { verifyingContract: Address };
+  hand: { handId: string; dataHash: Hex };
+  giver: Address;
+  giveLink: string;
+  replies: { sig: Hex; reward: string }[];
+}
+
+/** The whole part of a square root: how many 👍 or 👎 a sum of whole dollars gives. */
+function rootOf(n: bigint): bigint {
+  let root = 0n;
+  while ((root + 1n) * (root + 1n) <= n) root++;
+  return root;
+}
+
+/** What the step's `change` checks compare against (balances, Signals), noted before the step runs. */
 export async function baselineOf(world: World, list: Expectation[] | undefined): Promise<Map<string, bigint>> {
   const base = new Map<string, bigint>();
   for (const e of list ?? []) {
@@ -51,6 +69,7 @@ export async function baselineOf(world: World, list: Expectation[] | undefined):
       const token = e.token ?? "usd";
       base.set(`${token}:${e.balance}`, await world.balance(token, world.addr(e.balance)));
     }
+    if ("signals" in e) for (const [what, value] of Object.entries(await world.held(world.addr(e.signals)))) base.set(`signals:${e.signals}:${what}`, value);
   }
   return base;
 }
@@ -132,6 +151,15 @@ async function check(ctx: Ctx, actor: Actor | undefined, e: Expectation, base: M
     if (e.change !== undefined) expect(now - base.get(`${token}:${e.balance}`)!, `${e.balance} changed by`).toBe(dollars(e.change));
     return;
   }
+  if ("signals" in e) {
+    const now = await world.held(world.addr(e.signals));
+    const grew = Object.fromEntries((["✋", "🤝", "🙌", "🙏", "counted", "downed"] as const).map((what) => [what, now[what] - base.get(`signals:${e.signals}:${what}`)!]));
+    const { counted, downed, ...hands } = e.change;
+    const want = { "✋": 0n, "🤝": 0n, "🙌": 0n, "🙏": 0n, ...Object.fromEntries(Object.entries(hands).map(([hand, n]) => [hand, BigInt(n)])), counted: dollars(counted ?? "0"), downed: dollars(downed ?? "0") };
+    expect(grew, `what Signals recorded for ${e.signals} over the step`).toEqual(want);
+    expect({ "👍": now["👍"], "👎": now["👎"] }, `the 👍 and 👎 of ${e.signals} are the roots of its whole dollars`).toEqual({ "👍": rootOf(now.counted / DOLLAR), "👎": rootOf(now.downed / DOLLAR) });
+    return;
+  }
   if ("pending" in e) {
     expect(await world.pending(e.token ?? "usd", world.addr(e.pending)), `waiting for ${e.pending}`).toBe(dollars(e.is));
     return;
@@ -177,7 +205,7 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
   const { world, notes } = ctx;
   const { page } = actor;
   switch (name) {
-    case "raise-rail-four-states": {
+    case "raise-rail-to-final": {
       await expect(page.getByTestId(TID.raise.txRail)).toHaveAttribute("data-value", "final", { timeout: 30_000 });
       const rail = await page.evaluate(() => (window as unknown as { __demoRail?: string[] }).__demoRail ?? []);
       // In order, from sent to final. On a local chain one poll can bring two states at once (a block
@@ -188,8 +216,8 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
       expect(rail.map((v) => ORDER.indexOf(v)), "the raise's rail, in order").toEqual([...rail.map((v) => ORDER.indexOf(v))].sort((a, b) => a - b));
       expect(new Set(rail).size, "no state twice").toBe(rail.length);
       const steps = page.getByTestId(TID.raise.txRail).locator("li.ah-tx__step");
-      await expect(steps).toHaveCount(4);
-      for (let i = 0; i < 4; i++) await expect(steps.nth(i)).toHaveAttribute("data-state", "done");
+      await expect(steps).toHaveCount(3);
+      for (let i = 0; i < 3; i++) await expect(steps.nth(i)).toHaveAttribute("data-state", "done");
       return;
     }
     case "raise-terms-on-chain": {
@@ -261,6 +289,29 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
     case "no-code": {
       const code = await world.chain.client.getCode({ address: world.addr(arg!) });
       expect(code !== undefined && code !== "0x", `${arg} has code`).toBe(name === "has-code");
+      return;
+    }
+    case "details-held-back": {
+      const lines = page.getByTestId(TID.my.thread).locator('[data-from="giver"]');
+      await expect(lines, "the raiser's tab has the giver's first message alone").toHaveCount(1, { timeout: 30_000 });
+      await expect(lines.first()).not.toContainText(notes.said[arg!] ?? arg!);
+      return;
+    }
+    case "saved-reply-checks": {
+      const save = page.getByTestId(TID.give.signedReplySave);
+      const [download] = await Promise.all([page.waitForEvent("download"), save.click({ timeout: 20_000 })]);
+      const file = JSON.parse(readFileSync((await download.path())!, "utf8")) as SavedReplies;
+      expect(file.replies.length, "the raiser's signed replies in the file").toBeGreaterThan(0);
+      expect(getAddress(file.domain.verifyingContract), "the file names this Signals").toBe(getAddress(world.signals()));
+      // The Hand's own list, which Signals is shown with the reply, is in the answer's link the file holds.
+      const opened = await openAddress(file.giveLink, getHandFor({ [world.chainId]: world.chain.client }, [{ chainId: world.chainId, core: world.core }]), { canonicalCore: world.core, siteChain: world.chainId });
+      const statements = opened.ofHand.statements.find((list) => dataHashOf(list) === file.hand.dataHash);
+      if (!statements) throw new Error("the answer's link in the file does not hold the Hand's list");
+      const { sig, reward } = file.replies[0]!;
+      const at = { signals: world.signals(), handId: BigInt(file.hand.handId), giver: file.giver };
+      const reply = signalsReplyOf({ reward: BigInt(reward), sig, statements });
+      expect(await checkReplyOnChain(world.chain.client, at, reply), "Signals accepts the reply in the file").toEqual({ ok: true });
+      expect((await checkReplyOnChain(world.chain.client, { ...at, giver: world.freshAddress("anyone-else") }, reply)).ok, "and only for this helper").toBe(false);
       return;
     }
     case "giver-reached-raiser": {

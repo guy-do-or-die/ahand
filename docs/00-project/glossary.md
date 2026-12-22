@@ -1,5 +1,7 @@
 # Glossary
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The words in use are in [the glossary](../glossary.md).
+
 Terms in this file are canonical. Contracts, SDK types and UI labels use them consistently.
 
 ## Core nouns

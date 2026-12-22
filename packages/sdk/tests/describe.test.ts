@@ -1,4 +1,4 @@
-import { keccak256, stringToBytes, zeroHash, type Hex } from "viem";
+import { encodeFunctionData, keccak256, size, stringToBytes, zeroHash, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { openAddress, toAddress, type AddressShape, type OpenedAddress } from "../src/address.js";
@@ -8,6 +8,7 @@ import * as App from "../src/app.js";
 import { PUBLIC_PART_MAX_CHARS } from "../src/app.js";
 import {
   DescriptionTooLarge,
+  MOST_STATEMENTS_FOR_REPLY,
   STATEMENT,
   canReshape,
   carryFor,
@@ -55,6 +56,28 @@ describe("normalizeText", () => {
     expect(normalizeText("Café")).toBe("Café");
     expect(normalizeText("a\r\nb\rc\nd")).toBe("a\nb\nc\nd");
     expect(normalizeText(normalizeText(content))).toBe(normalizeText(content));
+  });
+});
+
+describe("the reply key of a long list", () => {
+  const key = "0x00000000000000000000000000000000000000AA" as const;
+  /** A root list of `count` statements that names a reply key, and what is read from it. */
+  const read = (count: number) => {
+    const fill = Array.from({ length: count - 1 }, (_, i) => ({ name: `a${String(i).padStart(5, "0")}`, value: keccak256(stringToBytes(String(i))) }));
+    const list = [...fill, { name: STATEMENT.reply, value: `0x${"0".repeat(62)}aa` as Hex }];
+    return readDescriptionOf({ dataHash: dataHashOf(list) }, { statements: [list], texts: [] });
+  };
+
+  it("is read while a Down can still show the list, and past that the Hand reads as one with no reply key", () => {
+    expect(read(MOST_STATEMENTS_FOR_REPLY).reply).toBe(key);
+    expect(read(MOST_STATEMENTS_FOR_REPLY + 1)).toEqual({ status: "attached" });
+  });
+
+  it("stands where the Down's calldata is far below one transaction's", () => {
+    const words = Array.from({ length: MOST_STATEMENTS_FOR_REPLY }, () => zeroHash);
+    const reply = { reward: 1n, sig: `0x${"11".repeat(65)}` as Hex, names: words, values: words };
+    const data = encodeFunctionData({ abi: Sdk.SIGNALS_ABI, functionName: "downRaiser", args: [1n, reply, false, false, 1n, zeroHash] });
+    expect(size(data)).toBeLessThan(Sdk.TX_BYTES_LIMIT / 4);
   });
 });
 

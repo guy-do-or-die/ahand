@@ -1,5 +1,7 @@
 # Actors and roles
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The roles are the same people under the same names. What each may do now: [Core's functions](../core.md) and [app duties](../app-duties.md).
+
 ## Roles are interaction-scoped
 
 An address is not permanently a Raiser, Shaker, or Giver. It occupies a role in one Hand or route. The same actor may occupy different roles in different Hands.

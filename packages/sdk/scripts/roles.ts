@@ -55,7 +55,7 @@ export const SECTIONS: readonly Section[] = [
     about: "Puts an answer under a Give and signs it.",
     names: [
       "answerData", "signGiveWithKey", "walletKind", "signGive", "encodeGive", "isAnswerOf", "signGiveWithWallet",
-      "toCoreSignature", "answerSalt", "answerValue", "isErc6492", "unwrapErc6492", "askSigner", "ANSWER_STATEMENT",
+      "toCoreSignature", "answerSalt", "answerValue", "isErc6492", "unwrapErc6492", "askSigner", "ANSWER_STATEMENT", "MOST_STATEMENTS_FOR_REPLY",
       "ANSWER_SALT_BYTES", "GiveSigner", "AnswerData", "WalletKind",
     ],
   },

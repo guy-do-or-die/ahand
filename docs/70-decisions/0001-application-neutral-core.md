@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Now: the decision holds. Since it was written the account a Shake names became its `payee`, which signs no acceptance, and 🤝 is minted only when that payee asks ([Signals](../signals.md)).
+
 ## Context
 
 Earlier designs considered an `appId`, application registry, and application fee so multiple clients could be attributed and paid. That makes applications protocol tenants and assumes an application occupies one privileged position in every route. In practice, a human, UI, agent, indexer, or service can enter wherever it receives a live capability.

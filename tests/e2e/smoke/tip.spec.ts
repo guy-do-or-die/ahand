@@ -17,7 +17,7 @@ import { foundry } from "viem/chains";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { devicePut, handKey } from "../lib/feat-my/store";
-import { BATCH_WALLET_NAME, injectBatchWallet } from "../lib/feat-raise/batch-wallet";
+import { injectBatchWallet, logInFrom } from "../lib/feat-raise/batch-wallet";
 import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { balanceOf, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
@@ -137,8 +137,7 @@ test("a wallet that takes the permission and the tip as one batch: the tip is sa
   await page.goto("/tip");
   await page.getByTestId("thank-input").fill(made.given.address);
   await page.getByTestId("thank-open").click();
-  await page.getByTestId("thank-tip-swipe").click();
-  await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
+  await logInFrom(page, page.getByTestId("thank-tip-swipe"));
   await page.getByTestId("thank-tip-amount").locator("input").fill("10");
   await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
   wallet.report("landed");

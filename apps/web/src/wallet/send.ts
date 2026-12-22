@@ -210,7 +210,7 @@ function codeOf(error: unknown): number | undefined {
   while (node && typeof node === "object" && !seen.has(node)) {
     seen.add(node);
     const code = (node as { code?: unknown }).code;
-    if (typeof code === "number" && code >= 4000 && code < 5000) return code;
+    if (typeof code === "number" && ((code >= 4000 && code < 5000) || (code >= 5700 && code < 5800))) return code;
     node = (node as { cause?: unknown }).cause;
   }
   return undefined;
@@ -231,7 +231,8 @@ function beforeAsking(error: unknown): "wrong-network" | "error" | undefined {
 }
 
 /**
- * How a wallet's error is read: 4001 the person said no; 4100/4200 the account can't do it; an
+ * How a wallet's error is read: 4001 the person said no, and 5750 no to what a batch needs of the
+ * account (EIP-5792); 4100/4200 the account can't do it, nor, 5700 to 5760, such a batch; an
  * error viem raised before asking. Anything else may come after the transaction left the wallet
  * (an internal error, a timeout, the page's own RPC failing after the broadcast): unknown.
  */
@@ -239,8 +240,8 @@ function walletFailure(error: unknown, step: number, sent: Hex[], intent: Intent
   const code = codeOf(error);
   const answer = walletSaid(error);
   const said = answer ? { said: answer } : {};
-  if (code === 4001) return { ok: false, reason: "rejected", step, sent, ...said };
-  if (code === 4100 || code === 4200) return { ok: false, reason: "cannot-send", step, sent, ...said };
+  if (code === 4001 || code === 5750) return { ok: false, reason: "rejected", step, sent, ...said };
+  if (code === 4100 || code === 4200 || (code !== undefined && code >= 5700)) return { ok: false, reason: "cannot-send", step, sent, ...said };
   const before = beforeAsking(error);
   if (before === "wrong-network") return { ok: false, reason: "wrong-network", step, sent };
   if (before === "error") return { ok: false, reason: "error", step, sent, message: messageOf(error) };

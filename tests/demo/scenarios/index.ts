@@ -6,6 +6,7 @@ import life from "./life";
 import relayDown from "./relay-down";
 import { care, entropySigner, exitWithoutSite, lostAndFound, notSetUp, offline, proofAndCheck, rebuild, reloadForgets, resigned, routeFull, withdraw } from "./more";
 import { appShake, blockedPayee, branching, hiring, publicPages, zeroReward } from "./simple";
+import { fundAfterThank, helperDowns, raiserDowns, shakerRecords, signedReply, tipBeforeThank } from "./signals";
 import { longChain } from "./long-chain";
 import { privyEmail } from "./privy";
 import { miniapp } from "./miniapp";
@@ -54,4 +55,5 @@ const emailLogin: Scenario = variantOf(firstThanks, {
 });
 
 export const SCENARIOS: Scenario[] = [firstLoop, life, firstThanks, injectedGiver, emailLogin, miniapp, expired, longChain(3, "hidden"), longChain(2, "public"), relayDown, zeroReward, branching, hiring, appShake, blockedPayee,
-  withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail].map(withRussian);
+  withdraw, care, resigned, notSetUp, entropySigner, rebuild, reloadForgets, offline, proofAndCheck, routeFull, lostAndFound, exitWithoutSite, publicPages, privyEmail,
+  fundAfterThank, shakerRecords, tipBeforeThank, signedReply, helperDowns, raiserDowns].map(withRussian);

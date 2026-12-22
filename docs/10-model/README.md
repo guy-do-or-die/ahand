@@ -1,5 +1,7 @@
 # Protocol model
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The model now: [how it works](../how-it-works.md) and [Core](../core.md).
+
 aHand separates a small settlement primitive from the applications that discover, explain, transport, and evaluate Hands.
 
 ```text

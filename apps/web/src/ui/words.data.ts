@@ -69,14 +69,14 @@ const EN = {
   },
   tx: {
     label: "How far it has got",
-    steps: ["Sent", "In a block", "Recorded on Ethereum", "Final"] as readonly string[],
+    steps: ["Sent", "In a block", "Final"] as readonly string[],
     done: "done",
     now: "now",
     todo: "not yet",
     localTag: "Local stand-in",
-    localWhy: "This local network has no Ethereum behind it. Here these two steps mean 1 and 2 blocks later.",
-    /** The calm view's one sentence for each step (the lens shows the four steps instead). */
-    calm: ["Sending…", "It went through.", "It went through."] as readonly string[],
+    localWhy: "This local network has no Ethereum behind it. Here the last step means 2 blocks later.",
+    /** The calm view's one sentence for each step (the lens shows the three steps instead). */
+    calm: ["Sending…", "It went through."] as readonly string[],
     /** A send the network has not seen after a fair wait, whose place in the account's queue is still free. */
     unseen: "The network doesn't see it yet. It may still arrive, so nothing is sent again and this screen keeps looking.",
   },
@@ -325,13 +325,13 @@ const RU: Words = {
   },
   tx: {
     label: "Как далеко оно дошло",
-    steps: ["Отправлено", "В блоке", "Записано в Ethereum", "Окончательно"],
+    steps: ["Отправлено", "В блоке", "Окончательно"],
     done: "готово",
     now: "сейчас",
     todo: "ещё нет",
     localTag: "Локальная замена",
-    localWhy: "За этой локальной сетью нет Ethereum. Здесь эти два шага значат: на 1 и на 2 блока позже.",
-    calm: ["Отправляем…", "Прошло.", "Прошло."],
+    localWhy: "За этой локальной сетью нет Ethereum. Здесь последний шаг значит: на 2 блока позже.",
+    calm: ["Отправляем…", "Прошло."],
     unseen: "Сеть пока её не видит. Она ещё может прийти, поэтому повторно ничего не отправится, а экран продолжает искать.",
   },
   disclose: { show: "показать", hide: "скрыть" },

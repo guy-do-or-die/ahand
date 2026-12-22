@@ -79,6 +79,26 @@ donee. A signed consent to a 🤝 names the Shake's place, so it stops serving i
 before it; the one who passed the Hand on can still take the 🤝 by their own call. Core, Tip, the SDK
 and the app were not part of it, and neither Halmos, Echidna nor Slither was run again for it.
 
+On 2026-12-21 and 22 the contracts as they go to Base, [`589f49b9`](https://github.com/guy-do-or-die/ahand/commit/589f49b9f), were read three times
+more. The project ran all three, so none is an outside review, and no contract changed.
+
+- Gemini, on 21 December, wrote tests of its own and found no defect.
+- DeepSeek (deepseek-v4.1-flash), on 22 December, read them, ran the tests that need no network and
+  found nothing. It wrote no test of its own, so this one weighs little.
+- Eight AI agents (Claude Opus 5.6), on 22 December, each took a part and tried to break it with
+  tests of its own, some on a fork of Base with real USDC, the two funds, a Coinbase Smart Wallet, a
+  Safe and Aave's aUSDC. Two more tried to refute what they reported. No defect in the contracts.
+  Five remarks stand. Three are now in [limits](limits.md): a helper that is a contract account can
+  stop confirming its answer (7), a list of data too long for a 👎 to show (27) and a route too long
+  for a plain call to take its 🤝 (28). The app no longer promises a 👎 on a Hand with such a list.
+  Two were about the deploy scripts, which now refuse an owner's address with a wrong checksum, and
+  say what is left to run after a stop at Signals.
+
+The compiler's [list of known bugs](https://github.com/ethereum/solidity/blob/develop/docs/bugs.json)
+names ten for 0.8.35. The conditions of eight are not met here. The other two sit in three steps of the optimizer
+(`YulOptimizerKnowledgeBaseStaleBookkeeping`, `UnusedStoreEliminatorStaleOverlap`): built without
+those steps, all four contracts come out as the same bytes, so neither bug touched them.
+
 ## Not done
 
 - A professional audit.

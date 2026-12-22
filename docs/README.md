@@ -1,89 +1,80 @@
-# Documentation index
+# Documentation
 
-This directory documents the aHand protocol and the reference implementation in this
-repository: the contracts in `contracts/`, the web client in `apps/web`, the view server in
-`apps/view`, the preview card in `packages/card`, the SDK in `packages/sdk`, delivery in
-`packages/deliver`, and the local infrastructure in `infra/`. The code is the source of truth; these pages describe what is built and why.
+What aHand is made of, how to use it and how to change it. The code is the source of truth. The pages at the top of this folder describe it as it is now, and the [numbered folders](#history-the-numbered-folders) keep how the design came about.
 
-> **The current SDK and link format.** Core was rewritten (`contracts/src/AHandCore.sol`), and the
-> SDK with it. `contracts/src/AHandSignals.sol` is a new contract beside Core, written step by
-> step: it mints four Signals for taking part in a Hand, ✋ for raising one and, once it is thanked, 🤝 for passing it on, 🙌 for the answer and 🙏 for asking; it has the ERC-1155 interface with its metadata, and a Signal cannot be moved. Each side of a thanked Hand can donate once to a donee its owner lists, straight or swapped on Uniswap v3 or v4 into the measure (USDC): the giver, and on the asking side only the account Signals records as having asked, the raiser or the author the Hand's data names. Both sides get 👍 by the square root of what was counted. How the Signals look is answered by a separate metadata contract, `contracts/src/AHandSignalsMeta.sol`, and the owner of `AHandSignals` can name another. Both are on Base Sepolia over
-> this Core, Signals as an earlier build without ✋ and 🤝, and the public app's configuration does not name them yet ([deployments](../contracts/deployments/README.md)). The SDK reads them, and so does the app on a network whose configuration names them: signed replies, Downs (/down), and 🙏, 🙌, 👍 and 👎 in a person's sheet, which does not show ✋ and 🤝 yet. Two pages describe Core and the SDK as they are now:
-> [the SDK](sdk.md) and [links](links.md). [Delivery](delivery.md) describes how a giver's answer
-> reaches the raiser over Nostr relays (`packages/deliver`, and `infra/relay` for local tests).
-> [Notifications](notify.md) describes how a person in a Farcaster client is told of an answer, a reply or a thanks (`apps/notify`).
-> [Counts](count.md) describes the numbers the app sends to its own site and what is kept of them (`apps/count`).
-> [The view server](view.md) describes the preview server for messengers' link previews (`apps/view`).
-> [The web app](app.md) describes `apps/web`, the static app on the current Core, and
-> [the public test deployment](public-test-deployment.md) how the site and the test site are served.
-> [Limits](limits.md) says what Core, the token and the site can't promise, [defaults](defaults.md)
-> the choices the app makes that Core leaves open, [deploy](deploy.md) how anyone checks that Core is
-> the Core this tree builds, the [runbook](runbook.md) what still works when a part is down, and
-> [the watcher](watch.md) what tells that one is, or that Core's balance does not cover what it owes.
-> [How it works](how-it-works.md) follows one Hand from raise to thanks, [core](core.md) is the
-> contract, [app duties](app-duties.md) what Core leaves to any app, [without the site](without-the-site.md)
-> the three ways to move money with no site, [evidence](evidence.md) which check shows what, [reviews](reviews.md)
-> what outside reviews read and found, and the
-> [glossary](glossary.md) the words of the screens.
-> The numbered folders below were written for the earlier Core (with an earlier `AHandSignals`,
-> `AHandWitness`, a subgraph and the earlier link codec) and have not been brought up to date yet;
-> `30-architecture` and `40-applications` still describe the earlier web app (TanStack Start, server
-> routes, XMTP), which `apps/web` replaced:
-> read them as the history of the design, and where they disagree with the code or with these
-> pages, the code and these pages hold.
->
-> **Deployments.** The deployment registry is `contracts/deployments/<chainId>.json`, which
-> `@ahand/abi` (`packages/abi`) exposes as `DEPLOYMENTS`, together with each network's USDC
-> (`NETWORKS`). The earlier `packages/abi/src/addresses.{chain}.json` files and the `AHAND_CHAIN`
-> setting that chose one of them are gone, as are the earlier exports `DeployedAddresses`,
-> `AHandSignalsAbi` and `AHandWitnessAbi`.
-> Its Core ABI export is now `aHandCoreAbi` (was `AHandCoreAbi`) and the test token's is `mockUsdAbi`
-> (was `MockUSDAbi`): @wagmi/cli writes them, in its camelCase naming.
->
-> **Gone with the earlier Core.** The subgraph, the earlier anvil stand and the seeder were written
-> for the earlier Core and are no longer in the tree. The local stand is now `infra/stand`
-> (`bun run stand`).
+## If you are new to aHand
 
-## Map
+1. [How it works](how-it-works.md): one Hand from raise to thanks, step by step.
+2. [Limits](limits.md): what Core, the token and the site can't promise.
+3. [Glossary](glossary.md): the words of the screens, one word for one concept.
+4. [The whitepaper](whitepaper/whitepaper.en.md): why it is built this way.
+5. [Without the site](without-the-site.md): three ways to move the money when no site is there.
 
-| Area | Purpose |
+## If you build on it
+
+1. [The SDK's README](../packages/sdk/README.md): a whole round in one program, and every name by role.
+2. [The SDK](sdk.md): how it works, what it checks and when it refuses.
+3. [Links](links.md): the link format, the three modes, and the command-line tool.
+4. [Core](core.md): the contract's functions, events, errors and check order.
+5. [App duties](app-duties.md): what Core leaves to any app.
+6. [Deployments](../contracts/deployments/README.md): which contract is on which network, and at what address. In code: `DEPLOYMENTS` and `NETWORKS` of `@ahand/abi`.
+7. [Deploy](deploy.md): how to check that the Core on a network is the one this tree builds.
+
+## If you work on this repository
+
+1. [README](../README.md): what to install, the gate, the local stand, the test ports.
+2. [CONTRIBUTING](../CONTRIBUTING.md): text, commits, and what is frozen.
+3. The page of the part you touch, below.
+4. [Evidence](evidence.md): which check shows which property, and what it does not show.
+
+## Every page
+
+| Page | What it is about | Code |
+|---|---|---|
+| [How it works](how-it-works.md) | one Hand from raise to thanks | |
+| [Glossary](glossary.md) | the words of the screens, in English and Russian | `apps/web/src/i18n` |
+| [Limits](limits.md) | what can't be promised, numbered | |
+| [Defaults](defaults.md) | the choices the app makes that Core leaves open | `apps/web/src/config` |
+| [Core](core.md) | the contract that holds the rewards | `contracts/src/AHandCore.sol` |
+| [Signals](signals.md) | the contract beside Core that holds ✋ 🤝 🙌 🙏 👍 👎 | `contracts/src/AHandSignals.sol` |
+| [The SDK](sdk.md) | links, signatures, checks and transactions | `packages/sdk` |
+| [Links](links.md) | the link format | `packages/sdk/src/link.ts`, `tools/ahand.ts` |
+| [App duties](app-duties.md) | what Core leaves to any app, and the code that meets it | |
+| [The app](app.md) | the web app | `apps/web` |
+| [A phone screen](phone.md) | the rules of a screen, and the component of each role | `apps/web/src/ui` |
+| [Delivery](delivery.md) | how an answer reaches the raiser over Nostr relays | `packages/deliver`, `infra/relay` |
+| [Notifications](notify.md) | how a person in a Farcaster client is told | `apps/notify` |
+| [Counts](count.md) | the numbers the app sends to its own site | `apps/count` |
+| [The view server](view.md) | link previews in messengers | `apps/view`, `packages/card` |
+| [The site and the test site](public-test-deployment.md) | how they are built and served | `apps/web/deploy.ts` |
+| [Deploy](deploy.md) | how Core gets its address, and how to check it | `contracts/script` |
+| [Runbook](runbook.md) | what still works when a part is down | |
+| [The watcher](watch.md) | what tells that a part is down, or that Core's balance does not cover what it owes | `infra/watch` |
+| [Without the site](without-the-site.md) | `exit.html`, `ahand.sh`, a block explorer | `contracts/exit` |
+| [Evidence](evidence.md) | which check shows what | |
+| [Reviews](reviews.md) | what outside reviews read and found | |
+| [Whitepaper](whitepaper/whitepaper.en.md) | the idea and its reasons | `docs/whitepaper` |
+
+Beside the code: [deployments](../contracts/deployments/README.md) and [the replaced ones](../contracts/deployments/history.md), [the exit kit](../contracts/exit/README.md), [the infrastructure](../infra/README.md), and [the demo engine](../tests/demo/README.md) with [its catalogue of use cases](../tests/demo/CATALOGUE.md).
+
+## History: the numbered folders
+
+They were written for the earlier Core, with a charity share, a policy admin, tags, a witness contract, a subgraph and another web app. A page that describes them says **History** at its top and names the page that holds now. Where such a page disagrees with the code or with the pages above, the code and the pages above hold.
+
+| Folder | What is there |
 |---|---|
-| [`00-project`](00-project/README.md) | Vision, glossary, scope, and open questions. |
-| [`10-model`](10-model/README.md) | Product and protocol semantics without contract-level detail. |
-| [`20-protocol`](20-protocol/README.md) | State machine, signed artifacts, settlement, events, and invariants. |
-| [`30-architecture`](30-architecture/README.md) | Contracts, SDK, web client, ENS, and deployment. |
-| [`40-applications`](40-applications/README.md) | The web application and the application model. |
-| [`50-implementation`](50-implementation/README.md) | Current status and the test suite. |
-| [`70-decisions`](70-decisions/README.md) | Architecture Decision Records for load-bearing choices. |
-| [`templates`](templates/README.md) | The ADR template. |
+| [`00-project`](00-project/README.md) | the vision, the first glossary, scope and open questions |
+| [`10-model`](10-model/README.md) | roles, economics, privacy and signals without the contract's detail |
+| [`20-protocol`](20-protocol/README.md) | the earlier Core's states, signatures, events and invariants |
+| [`30-architecture`](30-architecture/README.md) | the earlier contracts, web client and services, and [what was removed with them](30-architecture/deployment-and-trust.md#gone-with-the-earlier-core) |
+| [`40-applications`](40-applications/README.md) | what an application is to the protocol, which still holds, and the earlier web app |
+| [`50-implementation`](50-implementation/README.md) | [the test suites](50-implementation/testing.md) as they are, and the earlier status |
+| [`70-decisions`](70-decisions/README.md) | the decision records, each saying what of it still holds, with [a template](templates/README.md) for a new one |
 
-## Recommended reading by task
+## Changing these pages
 
-**Working on Core** — [glossary](00-project/glossary.md),
-[protocol model](10-model/README.md), [economics](10-model/economics.md),
-[core state machine](20-protocol/core-state-machine.md),
-[routing](20-protocol/capabilities-and-routing.md),
-[settlement](20-protocol/settlement-and-giver-protection.md),
-[events](20-protocol/events-and-indexing.md),
-[invariants](20-protocol/invariants-and-threat-model.md),
-[contract boundaries](30-architecture/contract-boundaries.md).
-
-**Working on the web app or an integration** —
-[actors and roles](10-model/actors-and-roles.md),
-[privacy and metadata](10-model/privacy-and-metadata.md),
-[tags, context, and Signals](10-model/tags-context-and-signals.md),
-[the SDK](sdk.md), [links](links.md),
-[web app](40-applications/web-app.md).
-
-**Working on link previews** — [links](links.md), [the view server](view.md).
-
-**Working on indexing** — [Core's events](core.md#events),
-[events and indexing](20-protocol/events-and-indexing.md); there is no subgraph ([why](30-architecture/subgraph.md)).
-
-## Editing discipline
-
-1. Update the narrowest relevant document instead of duplicating a rule.
-2. Link to the source rule from explanatory documents.
-3. Add or amend an ADR when a change alters identity, economics, trust, privacy, or Core authority.
-4. Record unresolved choices in [open questions](00-project/open-questions.md); do not silently pick a value in code.
-5. Docs describe the implementation. When code and docs disagree, fix one of them in the same change.
+1. Change the narrowest page that holds the fact, and link to it from the others.
+2. When code and a page disagree, fix one of them in the same change.
+3. A change of identity, economics, trust, privacy or Core's authority takes a new [decision record](70-decisions/README.md), or an amended one.
+4. A choice nobody has made yet is written on the page of its part as open, never settled silently in code.
+5. `bun run test:docs` checks links, paths, addresses and quoted test titles.

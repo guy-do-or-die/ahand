@@ -70,7 +70,7 @@ const SHAKE_BYTES = 352;
 /** A key's signature in the calldata: 65 bytes, in whole words. */
 const KEY_SIGNATURE_BYTES = 96;
 
-/** The longest route one transaction can carry by its size alone: no longer route can ever be thanked. */
+/** The longest route the SDK writes: what one transaction can carry by its size, with `TX_ENVELOPE_BYTES` kept for what stands around the calldata. */
 export const LONGEST_ROUTE = Math.floor((TX_BYTES_LIMIT - TX_ENVELOPE_BYTES - DIRECT_THANK_BYTES) / SHAKE_BYTES);
 
 /** What a transaction pays for these bytes of calldata, at the ordinary price: 4 for a zero byte, 16 for any other. */

@@ -11,7 +11,7 @@ export const privyEmail = defineScenario({
   title: "A giver with no crypto app signs in by email (Privy) and gets paid",
   story:
     "Maya raises 20 test dollars for a lost cat and sends the link to Aiko. Aiko has no crypto app: on Give she presses Log in, types her email in Privy's window and the code it sends, and Privy makes her a wallet. Her answer is signed by it without a window of its own. Maya thanks it, and the 20 land in Aiko's Privy wallet.",
-  covers: ["uc:smart-wallets", "flow:shake"],
+  covers: ["uc:smart-wallets", "flow:give"],
   targets: ["fork"],
   tags: ["privy", "email", "walletless-giver"],
   personas: {

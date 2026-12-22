@@ -30,13 +30,13 @@ function render(): string {
     const mark = by.length ? "✅" : uc.reach === "browser" ? (planned.length ? "📝" : "⬜") : uc.reach === "core" ? "⚙️ Core/SDK" : "— not built";
     lines.push(`| ${uc.id} ${uc.name} | ${mark} | ${by.join(", ")} | ${planned.join(", ")} |`);
   }
-  lines.push("", "✅ a scenario shows it · 📝 planned · ⬜ no scenario yet · ⚙️ tested below the browser only · — no screen for it", "");
+  lines.push("", "✅ a scenario shows it · 📝 planned · ⬜ no scenario yet · ⚙️ tested below the browser only · — not built", "");
   lines.push(...model(), "## Scenarios", "");
   for (const s of SCENARIOS) {
     lines.push(`### ${s.id}`, "", `**${s.title}**`, "", s.story, "");
     lines.push(`Runs on: ${s.targets.join(", ")} · covers: ${s.covers.join(", ")}${s.tags?.length ? ` · tags: ${s.tags.join(", ")}` : ""}`, "");
     lines.push("| Persona | Role | Wallet |", "|---|---|---|");
-    for (const p of Object.values(s.personas)) lines.push(`| ${p.name} | ${p.role} | ${p.wallet.kind === "dev" ? `dev account ${p.wallet.account}` : p.wallet.kind === "injected" ? `injected key ${p.wallet.account}` : p.wallet.kind === "privy-test" ? `Privy test account ${p.wallet.account}` : p.wallet.kind === "burner" ? `burner ${p.wallet.index}` : "none"} |`);
+    for (const p of Object.values(s.personas)) lines.push(`| ${p.name} | ${p.role} | ${p.wallet.kind === "dev" ? `dev account ${p.wallet.account}` : p.wallet.kind === "injected" ? `injected key ${p.wallet.account}` : p.wallet.kind === "privy-test" ? `Privy test account ${p.wallet.account}` : p.wallet.kind === "burner" ? `burner ${p.wallet.index}` : p.wallet.kind === "farcaster" ? `a Farcaster client's own account (test account ${p.wallet.account})` : "none"} |`);
     lines.push("");
     s.steps.forEach((step, i) => {
       lines.push(`${i + 1}. ${step.caption ?? captionOf(step, step.who ? s.personas[step.who]!.name : undefined)}`);
@@ -84,6 +84,7 @@ function model(): string[] {
 
 export function name(personas: Record<string, { name: string }>, ref: string): string {
   const key = ref.replace(/^@/, "");
+  if (key === "fund") return "the fund";
   return personas[key]?.name ?? `the address “${key}”`;
 }
 
@@ -104,6 +105,10 @@ export function describe(e: Expectation): string {
   if ("route" in e) return `Core's checkRoute on ${e.route}: ${e.is.length ? e.is.map((r) => (r.payee ? `${r.payee} with a ${r.marginBps / 100}% margin` : `a Shake with no payee, ${r.marginBps / 100}%`)).join(", then ") : "no Shakes"}`;
   if ("give" in e) return `Core's checkGive on ${e.give}: ${e.core}${e.payee ? `, pays ${e.payee}` : ""}${e.claimBps !== undefined ? `, claims ${e.claimBps / 100}%` : ""}`;
   if ("balance" in e) return `balance of ${e.balance}${e.token === "blacklist" ? " (token that can block)" : ""}: ${e.is !== undefined ? `is ${e.is}` : `changes by ${e.change}`}`;
+  if ("signals" in e) {
+    const grew = Object.entries(e.change).map(([what, n]) => (what === "counted" ? `${n} counted` : what === "downed" ? `${n} counted against` : `${n} ${what}`));
+    return `Signals recorded for ${e.signals}: ${grew.length ? grew.join(", ") : "nothing"}`;
+  }
   if ("pending" in e) return `Core holds ${e.is} for ${e.pending}`;
   if ("tx" in e) return `the transaction: ${[e.tx.events ? `events ${e.tx.events.join(" → ")}` : "", e.tx.payouts ? (e.tx.payouts.length ? `payouts ${e.tx.payouts.map((p) => `${p.amount} ${p.kind} to ${p.payee}`).join(", ")}` : "no payouts") : ""].filter(Boolean).join("; ")}`;
   if ("origins" in e) return `the browser reached only: ${e.origins.join(", ")}`;

@@ -10,8 +10,8 @@ export type TxReached = "sent" | "in-block" | "safe" | "final";
 export interface TxRailProps {
   reached: TxReached;
   /**
-   * The chain has no Ethereum behind it (the local stand). Steps three and four then carry the
-   * tag LOCAL STAND-IN, and a disclosure says what they mean there.
+   * The chain has no Ethereum behind it (the local stand). The last step then carries the tag
+   * LOCAL STAND-IN, and a disclosure says what it means there.
    */
   local?: boolean;
   /**
@@ -27,10 +27,12 @@ export interface TxRailProps {
   className?: string;
 }
 
-const ORDER: readonly TxReached[] = ["sent", "in-block", "safe", "final"];
+const STEPS = ["sent", "in-block", "final"] as const;
 
 /**
- * Four steps joined in one line: SENT · IN A BLOCK · RECORDED ON ETHEREUM · FINAL.
+ * Three steps joined in one line from edge to edge: Sent · In a block · Final, each name under its
+ * own dot. The chain's `safe` tag is no step of its own: it asks nothing of the person and lets
+ * them do nothing new, and a node may give it hours late, so until Final the block is the step.
  * A step that is behind is an ink dot, the one reached is amber, the ones ahead are hollow;
  * each also says "done", "now" or "not yet" to a screen reader, so the state is never told by
  * colour alone.
@@ -43,7 +45,7 @@ const ORDER: readonly TxReached[] = ["sent", "in-block", "safe", "final"];
 export function TxRail({ reached, local = false, offline = false, unseen = false, className }: TxRailProps) {
   const words = useWords();
   const lens = useLens();
-  const at = ORDER.indexOf(reached);
+  const at = STEPS.indexOf(reached === "safe" ? "in-block" : reached);
   const offlineLine = offline ? (
     <p className="ah-note m-0" role="status" data-testid={TID.kit.txOffline}>
       {words.hand.noClock}
@@ -71,26 +73,28 @@ export function TxRail({ reached, local = false, offline = false, unseen = false
   return (
     <div className={clsx("ah-stack", className)}>
       <ol className="ah-tx" aria-label={words.tx.label}>
-        {ORDER.map((step, index) => {
-          const state = index < at || at === ORDER.length - 1 ? "done" : index === at ? "now" : "todo";
+        {STEPS.map((step, index) => {
+          const state = index < at || at === STEPS.length - 1 ? "done" : index === at ? "now" : "todo";
           return (
             <li key={step} className="ah-tx__step" data-state={state} aria-current={index === at ? "step" : undefined}>
               <span aria-hidden="true" className="ah-tx__track">
+                {/* The line between two dots is drawn by both steps, half each. */}
+                {index > 0 ? <span className="ah-tx__line" data-done={index <= at} /> : null}
                 <span className="ah-tx__dot" />
-                {index < ORDER.length - 1 ? <span className="ah-tx__line" data-done={index < at} /> : null}
+                {index < STEPS.length - 1 ? <span className="ah-tx__line" data-done={index < at} /> : null}
               </span>
               <span className="ah-tx__label">
                 {words.tx.steps[index]}
                 <span className="sr-only">
                   {" "}
                   ({words.tx[state]}
-                  {local && index >= 2 ? `, ${words.tx.localTag}` : ""})
+                  {local && step === "final" ? `, ${words.tx.localTag}` : ""})
                 </span>
               </span>
             </li>
           );
         })}
-        {/* One tag under steps three and four; a screen reader hears it with each step. */}
+        {/* The tag under the last step; a screen reader hears it with the step. */}
         {local ? (
           <li aria-hidden="true" className="ah-tx__local">
             {words.tx.localTag}

@@ -188,7 +188,7 @@ export interface ReadDescription {
   title?: string;
   content?: string;
   inbox?: Hex;
-  /** The address of the Hand's reply key, read from the root list only. */
+  /** The address of the Hand's reply key, read from the root list only, and not from one too long for a Down (`MOST_STATEMENTS_FOR_REPLY`). */
   reply?: Address;
 }
 
@@ -197,6 +197,14 @@ function replyWord(address: Address): Hex {
   if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error("a reply key's address is 20 bytes");
   return pad(address.toLowerCase() as Hex, { size: 32 });
 }
+
+/**
+ * The longest root list whose reply key is read. A Down on the raiser shows Signals the whole list,
+ * 64 bytes a statement, and `checkReply` says nothing of its length: past about 2 030 statements no
+ * transaction carries that Down, so the replies such a key signs promise what cannot be done. This
+ * stands far below, with room for a smart account's own bytes, and far above any list written here.
+ */
+export const MOST_STATEMENTS_FOR_REPLY = 256;
 
 /** The address a `reply.a1` word holds, or undefined when its first 12 bytes are not zero. */
 function replyAddressOf(word: Hex): Address | undefined {
@@ -244,7 +252,7 @@ function readOfHand(dataHash: Hex, ofHand: MatchedData): ReadDescription {
   const title = textOf(titleValue);
   const content = textOf(contentValue);
   const inbox = valueIn(lists, STATEMENT.inbox);
-  const replyValue = valueIn([root], STATEMENT.reply);
+  const replyValue = root.length > MOST_STATEMENTS_FOR_REPLY ? undefined : valueIn([root], STATEMENT.reply);
   const reply = replyValue === undefined ? undefined : replyAddressOf(replyValue);
 
   const whole =

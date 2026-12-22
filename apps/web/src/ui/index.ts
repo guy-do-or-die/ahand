@@ -50,7 +50,7 @@ export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type Rec
 export { Row, Rows } from "./Rows";
 export { LinkOut, type ShortOut } from "./LinkOut";
 export { ActButton } from "./ActButton";
-export { Busy, Carried, underWay } from "./Busy";
+export { Busy, Carried, stepOf, underWay } from "./Busy";
 export { StepList, type StepItem } from "./StepList";
 export { WindowWhy } from "./WindowWhy";
 export { TermPick } from "./TermPick";

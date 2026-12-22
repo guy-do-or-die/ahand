@@ -3,9 +3,11 @@ import { BlockNotFoundError, TransactionNotFoundError, TransactionReceiptNotFoun
 
 /**
  * How far a sent action has got, in four states:
- * Sent → In a block → Recorded on Ethereum (the chain's `safe` tag) → Final (`finalized`).
+ * sent → in a block → safe (recorded on Ethereum, the chain's `safe` tag) → final (`finalized`).
+ * The screen shows three (ui/TxRail.tsx): safe asks nothing of the person, and is read here because
+ * a block is looked at again until then.
  * On the local stand, anvil runs with `--slots-in-an-epoch 1`, so the same code reads real tags
- * one and two blocks later; the screen tags those two steps LOCAL STAND-IN.
+ * one and two blocks later; the screen tags the last step LOCAL STAND-IN.
  *
  * A block can still be replaced before it is safe. Until then every look re-reads the block at
  * the receipt's height and compares its hash; a different hash means the action fell out of the

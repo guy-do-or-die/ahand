@@ -13,7 +13,9 @@
  * life    raise (an injected test wallet with anvil's public key 1) → pass at 0% (no wallet) →
  *         help with a pasted payee (no wallet; the public relays are blocked, so the give link is
  *         pasted into /thank, the fallback) → /check of that link → thank → /core → the passport.
- *         Every step ends on Core's state or a token balance read from the fork.
+ *         Every step ends on Core's state or a token balance read from the fork. Where the build
+ *         names Signals (FORK_SIGNALS, FORK_FUND, FORK_FUND_NAME), the raiser then sends 1 % of
+ *         the reward to that fund from the page of the thank.
  *
  * Every person's requests to any host but 127.0.0.1 are aborted and listed; only the configured
  * relays may appear in that list.
@@ -24,7 +26,7 @@
  */
 import { RECOMMENDED_RELAYS } from "@ahand/deliver";
 import { expect, test, type Page } from "@playwright/test";
-import { erc20Abi, getAddress, type Address, type Hex } from "viem";
+import { erc20Abi, getAddress, parseAbi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 import { account } from "../lib/accounts";
@@ -46,6 +48,8 @@ const NET = MAINNET ? "Base" : "Base Sepolia (test network)";
 const NET_RU = MAINNET ? "Base" : "Base Sepolia (тестовая сеть)";
 const EXPLORER = MAINNET ? "https://basescan.org" : "https://sepolia.basescan.org";
 const SITE = process.env.STAND_BASE_URL ?? "";
+const SIGNALS = process.env.FORK_SIGNALS as Address | undefined;
+const FUND = process.env.FORK_FUND as Address | undefined;
 // The public configuration's relays (apps/web/src/config/base-sepolia.json, the recommended list of @ahand/deliver).
 const RELAYS = RECOMMENDED_RELAYS.map((relay) => relay.url);
 const USD = 1_000_000n;
@@ -276,6 +280,38 @@ test.describe("the life on the fork", () => {
       expect(await balanceOf(giverPayee)).toBe(5n * USD);
       expect((await hands(rpc(RPC), CORE, handId)).closedAt).toBeGreaterThan(0);
     });
+
+    if (SIGNALS && FUND)
+      await test.step("from the page of the thank, 1 % of the reward goes to the fund, and the Raiser holds a 🙏", async () => {
+        const { page } = raiser;
+        const signs = async (id: bigint) => rpc(RPC).client.readContract({ address: SIGNALS, abi: parseAbi(["function balanceOf(address account, uint256 id) view returns (uint256)"]), functionName: "balanceOf", args: [wallet.address, id] });
+        const before = { fund: await balanceOf(FUND), raiser: await balanceOf(wallet.address), thanks: await signs(4n), ups: await signs(5n) };
+        await page.getByTestId("thank-fund-row").click();
+        const fund = page.getByTestId("thank-fund-pick").getByText(process.env.FORK_FUND_NAME ?? "", { exact: false }).first();
+        await fund.click();
+        const send = page.getByTestId("thank-fund-send");
+        await expect(send).toHaveText("Send $0.05", { timeout: 30_000 });
+        await expect(page.getByTestId("thank-fund-cost")).toContainText(/costs about/, { timeout: 30_000 });
+        await expect(send).toBeEnabled({ timeout: 30_000 });
+        await expect(send).toHaveAttribute("data-hold", "idle");
+        // The press brings the section up under the strip: held once the button has come to rest.
+        await send.evaluate((node) => node.scrollIntoView({ block: "center" }));
+        let top = Number.NaN;
+        await expect
+          .poll(async () => {
+            const [was, now] = [top, (await send.boundingBox())!.y];
+            top = now;
+            return was === now;
+          }, { intervals: [300] })
+          .toBe(true);
+        await send.click({ delay: HOLD_PRESS_MS });
+        await expect(page.getByTestId("thank-fund-done")).toBeVisible({ timeout: 90_000 });
+        expect(await balanceOf(FUND)).toBe(before.fund + USD / 20n);
+        expect(await balanceOf(wallet.address)).toBe(before.raiser - USD / 20n);
+        expect(await signs(4n)).toBe(before.thanks + 1n);
+        // 👍 comes with a whole dollar counted, and this counts two and a half cents.
+        expect(await signs(5n)).toBe(before.ups);
+      });
 
     await test.step("/core reads Core on the fork: its code, its domain, the derivation and the served build", async () => {
       const { page } = bob;

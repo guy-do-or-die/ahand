@@ -24,6 +24,9 @@
     "ogTitle": "aHand",
     "ogDescription": "Raise a hand. Your people take it from there.",
     "ogImageUrl": "https://ahand.in/og/site.png",
-    "webhookUrl": "https://ahand.in/api/notify/farcaster"
+    "webhookUrl": "https://ahand.in/api/notify/farcaster",
+    "requiredChains": [
+      "eip155:8453"
+    ]
   }
 }

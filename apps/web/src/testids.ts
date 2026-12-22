@@ -12,13 +12,21 @@ export const TID = {
     personUpNext: "shell-person-up-next", // data-value: what is counted / what the next 👍 comes at, in millionths
     personSignals: "shell-person-signals", // data-value: the counts of ✋, 🤝, 🙌, 🙏, 👍, 👎, in order
     personDownNext: "shell-person-down-next", // data-value: what is counted against / what the next 👎 comes at, in millionths
+    personRaiseWaiting: "shell-person-raise-waiting", // data-value: how many ✋ wait to be recorded
+    personRaiseTake: "shell-person-raise-take",
+    personRaiseTaken: "shell-person-raise-taken",
+    personRaiseFailed: "shell-person-raise-failed",
+    personShakeWaiting: "shell-person-shake-waiting", // data-value: how many 🤝 wait to be taken
+    personShakeTake: "shell-person-shake-take",
+    personShakeTaken: "shell-person-shake-taken",
+    personShakeFailed: "shell-person-shake-failed",
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them
     ribbon: "shell-ribbon",
     openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it
     oldNumber: "shell-old-number", // a number alone that named another Hand while the site stood on the other network
     header: "shell-header",
     logo: "shell-logo",
-    lang: "shell-lang", // the header's language bubble; data-value: the language in use; it opens the list
+    lang: "shell-lang", // the footer's language bubble; data-value: the language in use; it opens the list
     langEn: "shell-lang-en", // an item of the opened list
     langRu: "shell-lang-ru",
     lens: "shell-lens",
@@ -71,6 +79,9 @@ export const TID = {
     personHands: "shell-person-hands",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
+    personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
+    personBack: "shell-person-back", // from that view back to the viewer's own sheet
     personAdd: "shell-person-add", // "Add money" under the balance; aria-pressed while its ways are open
     personOut: "shell-person-out", // "Take out" under the balance; aria-pressed while its form is open
     personAddWays: "shell-person-add-ways",

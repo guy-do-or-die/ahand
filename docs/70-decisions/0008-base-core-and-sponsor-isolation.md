@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Now: the decision holds. The subgraph, IPFS and XMTP are gone. Around Core now stand Nostr relays, the view, notify and count servers, Privy, a bundler with Circle's paymaster and an index of names, and money moves without any of them ([without the site](../without-the-site.md)).
+
 ## Context
 
 Adding chains, storage systems, identity checks, or callbacks to deterministic escrow multiplies failure modes and blurs which components are load-bearing. The protocol needs one settlement domain and a rule for what may sit outside it.

@@ -14,7 +14,8 @@
  *   - `@name`  an address: a persona's wallet, else that persona's fresh address; or a fresh address
  *              made under that name by a payee `{ fresh: "name" }`;
  *   - `#name`  the number of the Hand a raise step made `as: "name"`;
- *   - `$core`  the target's Core.
+ *   - `$core`  the target's Core;
+ *   - `@fund`  the first fund the stand's configuration names (the one its Signals list).
  * Amounts are test dollars as decimal strings ("45", "2.5"); the token has 6 decimals.
  */
 import type { TID } from "../../../apps/web/src/testids";
@@ -65,6 +66,9 @@ export type Payee =
   /** A fresh address under its own name, for a second payee of the same persona. */
   | { fresh: string };
 
+/** The six Signals (AHandSignals), by the hand each is drawn with. */
+export type SignalHand = "✋" | "🤝" | "🙌" | "🙏" | "👍" | "👎";
+
 /** `group.element` of apps/web/src/testids.ts: "raise.up", "hand.route", "thank.payout". */
 export type TidPath = { [G in keyof typeof TID]: `${G}.${keyof (typeof TID)[G] & string}` }[keyof typeof TID];
 
@@ -109,6 +113,14 @@ export type Expectation =
   | { give: string; core: "accepted"; payee?: string; claimBps?: number }
   /** A token balance now, or its change since the step began. */
   | { balance: string; token?: Token; is?: string; change?: string }
+  /**
+   * What Signals recorded for an address over the step: how many of each hand it gained, and by how
+   * many dollars its two sums grew (`counted` for it, `downed` against it). Whatever is not named
+   * must not have changed; 👍 and 👎 follow from the sums (the root of their whole dollars), so they
+   * are held to that and never named here. A change, not a total: on a stand the test accounts keep
+   * the Signals of every scenario played before.
+   */
+  | { signals: string; change: Partial<Record<"✋" | "🤝" | "🙌" | "🙏", number>> & { counted?: string; downed?: string } }
   /** What Core holds for a payee (`pending`). */
   | { pending: string; token?: Token; is: string }
   /** The step's own transaction (a thank, a refund, a delivery): Core's events in order and its payouts. */
@@ -123,8 +135,8 @@ export type Expectation =
   | { assert: NamedCheck; on?: string; arg?: string };
 
 export type NamedCheck =
-  /** The raise's tx rail went from sent to final in order (a state may pass in one poll), each of its four steps drawn done. */
-  | "raise-rail-four-states"
+  /** The raise's tx rail went from sent to final in order (a state may pass in one poll), each of its steps drawn done. */
+  | "raise-rail-to-final"
   /** The raised terms on the chain: raiser, 30-day window, dataHash on the screen, finalized block past the raise. */
   | "raise-terms-on-chain"
   /** The acting persona's browser asked no wallet anything and showed no wallet prompt. */
@@ -141,6 +153,10 @@ export type NamedCheck =
   | "tx-builder-code"
   /** The raiser's tab (the acting persona, or `on`) shows the giver's message `arg` in the conversation under the answer. */
   | "giver-reached-raiser"
+  /** The raiser's tab (the persona named by `on`) shows one message of the giver's, and it is not the details `arg`. */
+  | "details-held-back"
+  /** The giver saves the raiser's replies as a file (under the lens), and Signals itself accepts the signed reply in it (`checkReply`). */
+  | "saved-reply-checks"
   /** The raise sent one transaction only: no approve (a Hand with no reward). */
   | "raise-sent-one-transaction"
   /** The passport's every line is done and none failed. */
@@ -216,6 +232,9 @@ export type Action =
       words: string;
       /** What the giver types in a Russian show (DEMO_LANG=ru); the English when absent. */
       wordsRu?: string;
+      /** "Details": kept on the giver's device until the raiser replies, then sent by itself. */
+      details?: string;
+      detailsRu?: string;
       payee?: Payee;
       as?: string;
       delivery?: "relay" | "by-hand";
@@ -231,6 +250,21 @@ export type Action =
    * on /thank. `anyway`: the route was re-signed shorter; tick every dropped shaker and thank it anyway.
    */
   | { do: "thank"; hand?: string; link?: string; anyway?: boolean }
+  /**
+   * 1 % of a thanked Hand's reward goes to a fund. The raiser: from the page of the thank it is on,
+   * or from /my of `hand`. The giver: from the page of the answer that was thanked, on /my.
+   */
+  | { do: "donate"; hand?: string }
+  /**
+   * A 👎 with one line of why. The giver: on the raiser, from their answer's page on /my, while the
+   * raiser's signed reply is on their device and the Hand ended without thanking them. The raiser:
+   * on the helper they thanked, from /my of `hand`.
+   */
+  | { do: "down"; hand?: string; words: string; wordsRu?: string }
+  /** In their own sheet: records the 🤝 of the thanked Hands this device passed on, or the ✋ of the Hands the account raised. */
+  | { do: "record"; signal: "✋" | "🤝" }
+  /** A tip from the persona's own money, beside the reward: to the answer open on /my, else to a give address pasted on /tip. */
+  | { do: "tip"; amount: string; link?: string }
   /** The raiser pastes a give address on /thank and reads the prediction, without thanking. */
   | { do: "review-thank"; link: string }
   /** The raiser adds to the reward on Care. */

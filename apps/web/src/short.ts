@@ -90,11 +90,12 @@ export function shortHeld(before: string, fragment: string): SeenShort | undefin
 /**
  * A short link whose stored address no relay gave within `FETCH_MS`. Not that it ended: a link
  * carries no date, and a relay serves no record past its `expiration`, so a record that ended and
- * one a relay lost or never took look the same from here. `relays` are the ones asked.
+ * one a relay lost or never took look the same from here. `relays` are the ones asked; `answered`
+ * is false when none of them answered at all, which is the network's failure and not the link's.
  */
 export class ShortNotFound extends Error {
   override readonly name = "ShortNotFound";
-  constructor(readonly relays: readonly string[] = []) {
+  constructor(readonly relays: readonly string[] = [], readonly answered = true) {
     super("no relay gave the address this short link points at");
   }
 }
@@ -117,8 +118,9 @@ export async function openShort(seen: SeenShort, before: string, site: string, r
   const { fetchBlobEvent } = await import("@ahand/deliver");
   // A card's path must name the very address the key holds: another card key before the same `#` is not this link.
   const accept = (text: string) => restInRecord(seen.key, text) !== undefined && (seen.cardKey === undefined || cardNames(seen.cardKey, text));
-  const found = await fetchBlobEvent(all, shortReader(seen.key), { timeoutMs: FETCH_MS, accept });
-  if (found === undefined) throw new ShortNotFound(all);
+  let answered = false;
+  const found = await fetchBlobEvent(all, shortReader(seen.key), { timeoutMs: FETCH_MS, accept, onAnswer: () => (answered = true) });
+  if (found === undefined) throw new ShortNotFound(all, answered);
   const rest = restInRecord(seen.key, found.text)!;
   if (seen.cardKey && openPartOf(rest) === "/h/") throw new LinkError("malformed", "a card short link cannot point to /h/");
   void tendOpened(all, seen, found.event, options.tend);
@@ -129,8 +131,9 @@ export async function openShort(seen: SeenShort, before: string, site: string, r
 export async function openOpenShort(openKey: Uint8Array, origin: string, relays: readonly string[], options: { first?: readonly string[]; tend?: readonly number[] } = {}): Promise<{ before: string; fragment: string }> {
   const all = [...new Set([...(options.first ?? []), ...relays])];
   const { fetchBlobEvent } = await import("@ahand/deliver");
-  const found = await fetchBlobEvent(all, openReader(openKey), { timeoutMs: FETCH_MS, accept: (text) => restInOpenRecord(openKey, text) !== undefined });
-  if (found === undefined) throw new ShortNotFound(all);
+  let answered = false;
+  const found = await fetchBlobEvent(all, openReader(openKey), { timeoutMs: FETCH_MS, accept: (text) => restInOpenRecord(openKey, text) !== undefined, onAnswer: () => (answered = true) });
+  if (found === undefined) throw new ShortNotFound(all, answered);
   void tendRead(all, [found.event], options.tend).catch(() => {});
   return split(addressFromRest(origin, restInOpenRecord(openKey, found.text)!));
 }

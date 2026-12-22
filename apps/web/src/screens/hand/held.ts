@@ -204,6 +204,8 @@ export function failureOf(error: unknown, { held = true, site, there }: { held?:
   if (error instanceof Error && error.name === "ShortNotFound") {
     // Not found is all that is known: a link carries no date, so it is never said to have ended. Which relays were asked is the lens's.
     const asked = relayHosts((error as { relays?: unknown }).relays);
+    // No relay answered at all: the network's failure, which the screen asks about again by itself.
+    if ((error as { answered?: unknown }).answered === false) return { id: held ? "hand.offline.opening" : "common.time.offline", code: NETWORK, label: { id: "hand.code.network" }, network: true, ...(asked ? { detail: `${error.name} · ${asked}` } : {}) };
     return { id: "hand.short.lost", code: "LINK · SHORT-LOST", label: { id: "hand.code.link.short-lost" }, ...(asked ? { detail: `${error.name} · ${asked}` } : {}) };
   }
   if (error instanceof ShakeNotConfirmed) {

@@ -1,5 +1,7 @@
 # Identity and ENS
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. How the app finds a name now: [the app](../app.md#getting-around), "A name stands only where its account signed the pass".
+
 ## Identity is optional
 
 Routes work with raw addresses. Core authorization comes from `msg.sender` checks, EIP-712 signatures, and capability-chain linkage; no name system participates in raise, thank, reclaim, or withdraw.

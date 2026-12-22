@@ -1,5 +1,7 @@
 # Vision and design principles
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The problem and the principles still hold. Its details do not: there is no charity share and no policy admin, tags are not in Core, and Signals count something else ([Signals](../signals.md)). The same thought written for today: [the whitepaper](../whitepaper/whitepaper.en.md).
+
 ## Problem
 
 Marketplaces require the right helper to visit the right marketplace, search the right category, and trust a platform-specific reputation system. Many real problems instead travel through existing relationships: a friend knows a specialist, a venue knows its staff, a local group knows a finder, or an agent can discover a relevant public request.

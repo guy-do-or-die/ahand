@@ -204,7 +204,7 @@ export const blockedPayee = defineScenario({
 export const publicPages = defineScenario({
   id: "public-pages",
   title: "A visitor with no wallet reads the contract page and a Hand's passport",
-  story: "Sam has no wallet and no link. He opens the page about the contract, which names the Core this site trusts, and the passport of the first Hand on this network, which checks itself against Core. Nothing is sent, so this runs on any target, a branch site included, with no test money.",
+  story: "Sam has no wallet and no link. He opens the page about the contract, which names the Core this site trusts, and the passport of the first Hand on this network, which checks itself against Core. Then the page about going on without this site, which gives the whole app as one file to keep. Nothing is sent, so this runs on any target, a branch site included, with no test money.",
   covers: ["flow:proof", "flow:about-pages"],
   targets: ["stand", "fork", "site"],
   tags: ["read-only", "evidence"],
@@ -212,6 +212,7 @@ export const publicPages = defineScenario({
   steps: [
     { who: "sam", do: "goto", path: "/core", caption: "Sam opens the page about the contract", expect: [{ see: "core.address", text: "$core" }, { see: "core.absent", count: 0 }] },
     { who: "sam", do: "goto", path: "/1/proof", caption: "Sam opens the passport of Hand 1", expect: [{ see: "proof.tally", attr: { "data-done": "true" } }] },
+    { who: "sam", do: "goto", path: "/without-us", caption: "Sam opens the page about going on without this site", expect: [{ see: "about.getApp" }] },
   ],
   checks: [],
 });

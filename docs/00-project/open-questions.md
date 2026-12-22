@@ -1,5 +1,7 @@
 # Open questions
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. Charity, policy, tags, the witness and pinned documents went with that Core, so most of these questions no longer stand. What is chosen now: [defaults](../defaults.md). What stays open by design: [limits](../limits.md).
+
 Genuinely unresolved items. Settling one should update this file and, where load-bearing, add an ADR.
 
 ## Base mainnet deployment

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Now: the decision holds: a share is kept by whoever passes the Hand on, and paid only on thanks. The charity share, `ShakerAcceptance`, the cap of six Shakes and `up()` went with the earlier Core ([Core](../core.md)).
+
 ## Context
 
 Separate application, agent, maintenance, and protocol fees make the displayed reward difficult to understand and charge actors before value exists. They also duplicate the economic role already performed by an intermediary that improves a route.

@@ -2,7 +2,7 @@
  * The wallet layer in a real browser against a real local chain:
  * /dev/wallet connects the dev wallet's accounts, asks each for the same typed message twice,
  * shows the network's time beside the browser's, follows a time jump, leaves the account and the
- * way out to the header once connected, and sends a test approve through the four states, after
+ * way out to the header once connected, and sends a test approve to final, after
  * which the allowance is read from the chain itself.
  *
  *   STAND_BASE_URL=http://127.0.0.1:18331 bunx playwright test tests/e2e/smoke/wallet.spec.ts
@@ -135,7 +135,7 @@ test("the account that is not set up yet answers wrapped per ERC-6492", async ({
   expect((await chain.client.getCode({ address })) ?? "0x").toBe("0x");
 });
 
-test("an approve goes Sent → In a block → the two further states, and the allowance is on chain", async ({ page }) => {
+test("an approve goes sent → in a block → safe → final, and the allowance is on chain", async ({ page }) => {
   const chain = await open(page);
   const owner = await connectAs(page, 1);
   const button = page.getByTestId("dev-wallet-approve");
@@ -158,7 +158,7 @@ test("an approve goes Sent → In a block → the two further states, and the al
   // Sent may pass between two renders on a 1 s chain; In a block, safe and final are each shown.
   expect(seen.filter((s) => s !== "sent")).toEqual(["in-block", "safe", "final"]);
   expect(["sent", "in-block"]).toContain(seen[0]!);
-  // The calm view says nothing once the action is final; under the lens both further steps carry
+  // The calm view says nothing once the action is final; under the lens the last step carries
   // the LOCAL STAND-IN tag on a chain with no Ethereum behind it.
   await expect(rail.locator('[role="status"]')).toHaveCount(0);
   await expect(rail.locator(".ah-tx__local")).toHaveCount(0);

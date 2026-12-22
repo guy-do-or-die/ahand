@@ -14,7 +14,11 @@ export type PersonRole = "raiser" | "onRoute" | "comment";
 
 export type PersonShown =
   | { who: "me" }
-  | { who: "other"; address: Address; name?: string; nameFrom?: NameSource; role?: PersonRole };
+  /**
+   * `role` says how this screen knows them: the raiser of the hand on screen, or someone on its route.
+   * `mine` is the viewer's own account drawn as anyone else's: what another person is shown of them.
+   */
+  | { who: "other"; address: Address; name?: string; nameFrom?: NameSource; role?: PersonRole; mine?: true };
 
 let shown: PersonShown | undefined;
 const listeners = new Set<() => void>();
@@ -28,7 +32,7 @@ export function showMe(): void {
   set({ who: "me" });
 }
 
-export function showPerson(address: Address, about: { name?: string; nameFrom?: NameSource; role?: PersonRole } = {}): void {
+export function showPerson(address: Address, about: { name?: string; nameFrom?: NameSource; role?: PersonRole; mine?: true } = {}): void {
   set({ who: "other", address, ...about });
 }
 

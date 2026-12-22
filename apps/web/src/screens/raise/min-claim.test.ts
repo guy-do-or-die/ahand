@@ -14,9 +14,9 @@ describe("the line under the helper's minimum", () => {
     expect(minClaimLine(20n * USD, 7_000)).toEqual({ id: "raise.fine.minClaimMoney", helper: 14n * USD, rest: 6n * USD });
   });
 
-  test("the helper's least is rounded down, as Core pays it, and the rest is all the route can keep", () => {
-    const line = minClaimLine(3n, 7_000);
-    expect(line).toEqual({ id: "raise.fine.minClaimMoney", helper: 2n, rest: 1n });
+  test("a kept share is rounded down, as Core rounds it, so the helper's least is rounded up", () => {
+    const line = minClaimLine(5n, 7_000);
+    expect(line).toEqual({ id: "raise.fine.minClaimMoney", helper: 4n, rest: 1n });
   });
 
   test("at the whole reward nobody who passes it on can keep a share", () => {

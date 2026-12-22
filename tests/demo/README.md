@@ -84,7 +84,7 @@ Bring a stand up on a free slot (slot 9 is left for a long-lived local stand, an
 STAND_PORT_BASE=47000 bun infra/stand/stand.ts up --slot 5
 ```
 
-Every scenario, headless (25 scenarios, about 6 minutes):
+Every scenario a stand can play, headless:
 
 ```bash
 STAND_PORT_BASE=47000 STAND_SLOT=5 bunx playwright test -c playwright.demo.config.ts
@@ -151,9 +151,13 @@ A scenario says which targets it can run on; the same steps play on each. Its pe
 
 | Target | What it is | Test account n is | Faults, clock, second token |
 |---|---|---|---|
-| `stand` | `infra/stand`, a slot of this checkout | the app's dev wallet | all |
+| `stand` | `infra/stand`, a slot of this checkout, with Tip and Signals | the app's dev wallet | all |
 | `fork` | Base Sepolia copied into anvil at its head, with the real Core and test USDC, the public build (no dev wallet), a local relay: `bun tests/demo/fork.ts up` / `down` | anvil's key n, injected through EIP-6963 (or burner n with `DEMO_WALLETS=burner`) | the clock only |
 | `site` | a branch site on Base Sepolia (`DEMO_SITE`), real network, public relays | burner n | none |
+
+Signals: the public configuration names none yet, so on a fork or a site the app has no fund row,
+no 👎 and no Signals in a person's sheet; the scenarios about them (`scenarios/signals.ts`) run on
+the stand only, and the engine says so if one is sent elsewhere.
 
 Privy: the public build logs in through Privy, which answers only the origins its dashboard
 allows. The fork leaves Privy out by default (people come with a crypto wallet through the app's
@@ -250,9 +254,12 @@ and its reading in `traceOf` (`paths.ts`).
 - **Verbs** (`do`):
   - a person on the screens: `raise`, `open`, `shake`, `give` (by relay or by hand), `read-answers`,
     `reply`, `thank` (from My hands, by a pasted give address, or `anyway` for a re-signed route),
-    `review-thank`, `refund`, `withdraw-to-payee`, `withdraw`, `fund`, `extend`, `device-code`,
-    `rebuild`, `check-link`, `print`, `goto`, `connect`, `reload`, `look`, `exit-thank` (exit.html
-    from disk);
+    `review-thank`, `refund`, `withdraw-to-payee`, `withdraw`, `fund` (more to the reward), `extend`,
+    `donate` (1 % of a thanked Hand's reward to a fund, from the side the persona is on), `down` (a
+    👎 on the other side), `record` (the 🤝 or ✋ that wait in one's own sheet), `tip`,
+    `device-code`, `rebuild`, `check-link`, `print`, `goto`, `connect`, `reload`, `look`,
+    `exit-thank` (exit.html from disk). `give` takes `details`: they stay on the giver's device
+    until the raiser replies;
   - the world around them: `raise-sdk`, `shake-sdk`, `give-sdk` (a smart account not set up yet),
     `seed` (a stand fixture), `clock`, and the faults `block`, `service` (relay or site),
     `network` (one persona's RPC cut);
@@ -260,15 +267,20 @@ and its reading in `traceOf` (`paths.ts`).
 - **Links travel like a person carries them**: a verb that makes an address stores it under `as`;
   a later verb opens it by that name.
 - **Names in values**: `@name` is an address (a persona's wallet, else its fresh address, or a
-  fresh address made by `payee: { fresh: "name" }`); amounts are test dollars ("45").
+  fresh address made by `payee: { fresh: "name" }`), `@fund` the fund the stand's Signals list;
+  amounts are test dollars ("45").
 - **Screen checks** name a test id as `group.element` of `apps/web/src/testids.ts` and a
   sentence as a dictionary key (`raise.up`, `kit.hand.expired`, or `["give.delivered.one", { acks: "1" }]`
   for the whole sentence): both are typed, so a renamed id or a removed sentence does not compile.
 - **Chain checks**: `hand` (Core's view), `route` and `give` (Core's own checkRoute and
   checkGive through the SDK), `balance` (`is` or `change` over the step), `pending`, `tx` (the
-  step's transaction: events in order, payouts), `withdrawn`, `origins`, `link`.
+  step's transaction: events in order, payouts), `withdrawn`, `origins`, `link`, `signals` (what
+  AHandSignals recorded for an address over the step: whatever the check does not name must not
+  have changed, and the 👍 and 👎 must be the roots of the two sums). It is a change, not a total: the
+  stand's accounts keep the Signals of every scenario played before.
 - **Named checks** (`assert`) are code in `engine/expect.ts` for what does not fit one line: the
-  raise's rail and terms, the receipt against the prediction and the chain, no wallet asked.
+  raise's rail and terms, the receipt against the prediction and the chain, no wallet asked, the
+  details held back until the reply, the saved signed reply that Signals accepts.
 - **The lens** is on for every persona (the proof the checks read stands under it); a persona
   with `lens: false` keeps the calm view.
 - **`watch`** on a scenario checks every persona's browser to the end: `local-only`, `no-errors`,
@@ -300,9 +312,15 @@ in plain words.
 | `show.ts` | a show in one command (`bun run show`) |
 | `launcher.ts` | the launcher page (`bun run show` with no scenario) |
 | `videos.ts` | a recorded video's name and the stamp of the code it shows |
+| `scenarios/signals.ts` | a fund after the thank, the 🤝 recorded, a tip, the signed reply, a 👎 from either side |
 | `scenarios/ru.ts` | the scenarios' titles, stories and captions in Russian |
 | `atlas.ts` | every screen in every seeded state, as pictures with live links |
 | `gallery.ts` | the catalogue as a page with a video of every scenario |
+| `catalogue.ts` | writes `CATALOGUE.md` from the scenarios |
+| `stitch.ts` | the personas' videos of one run side by side in one file |
+| `fork.ts` | the `fork` target up and down |
+| `burners.ts` | the burner wallets of the `site` target |
+| `player/` | a page that plays recordings of the app's own page (`engine/dom.ts`) instead of video |
 | `engine/lang.ts` | the show's language: locale, Russian captions, names, the director's words |
 | `model/` | the Hand model, its paths, a scenario per path |
 | `model.spec.ts` | the model's paths as Playwright tests (`DEMO_MODEL`) |

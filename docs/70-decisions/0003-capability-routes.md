@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Now: the decision holds. `ShakerAcceptance` and `MAX_SHAKES` went with the earlier Core: a payee signs nothing, and a route is bounded by the size and the gas of one transaction ([links](../links.md)).
+
 ## Context
 
 A Hand must travel between strangers through arbitrary Web2 channels, QR codes, and physical intermediaries. Requiring an onchain transaction or registered account for every pass would destroy that property and store losing branches permanently.

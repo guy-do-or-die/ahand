@@ -19,7 +19,7 @@ Seven Cores were replaced on Base Sepolia before the current one. The first four
 earlier Core that the numbered folders of `docs/` describe, created with plain CREATE from one
 account. The fifth (November 2026) is the first Core made through the deterministic deployer, from
 the salt `aHand.core/1`; the sixth and seventh came the same way, each from a later build. The
-seventh, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, is the earlier Core built before the audit's fixes, replaced in
+seventh, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, is the earlier Core built before the fixes that followed the AI reviews, replaced in
 December 2026 by the Core after them. Each of the last three keeps its record in its entry as it
 stood, the seventh's with the Tip that went with it.
 

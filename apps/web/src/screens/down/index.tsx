@@ -9,7 +9,7 @@ import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
+import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, stepOf, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
@@ -147,6 +147,8 @@ function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
     };
   }, [coreHand, signals, give, list, asker.data, asker.loading, chainId, handId]);
 
+  // Only a thanked Hand has an answer to put a 👎 on: any other state says so instead of waiting for one.
+  if (coreHand && read.data?.state !== undefined && read.data.state !== "thanked") return <Frame><p className="ah-note m-0" data-testid={TID.down.none}>{t("down.closedWindow")}</p></Frame>;
   return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={undefined} />;
 }
 
@@ -203,7 +205,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const doneeId = fund?.doneeId ?? 0n;
   const isSpeaker = account !== undefined && prepared !== undefined && isAddressEqual(account, prepared.speaker);
 
-  const allowance = useBlockRead(account && signals && coreHand && payNow === "money" ? `${account}:${coreHand.token}:${signals.address}` : undefined, () => clientOf(prepared!.chainId).readContract({ address: coreHand!.token, abi: erc20Abi, functionName: "allowance", args: [account!, signals!.address] }), prepared?.chainId);
+  const allowance = useBlockRead(prepared && account && signals && coreHand && payNow === "money" ? `${account}:${coreHand.token}:${signals.address}` : undefined, () => clientOf(prepared!.chainId).readContract({ address: coreHand!.token, abi: erc20Abi, functionName: "allowance", args: [account!, signals!.address] }), prepared?.chainId);
   const needsApprove = payNow === "money" && allowance.data !== undefined && allowance.data < takes;
   const calls = useMemo<Call[] | undefined>(() => {
     if (!prepared || !signals || !coreHand || takes === 0n || none) return undefined;
@@ -361,7 +363,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           ) : null}
 
           {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
-            <Carried busy={sending && !kept.unknown} label={t("down.working")}>
+            <Carried busy={sending && !kept.unknown} at={stepOf(send.state)} asking={windowOpen} label={t("down.working")}>
               {send.state.of > 1 && !send.state.atomic ? <StepList items={steps} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} /> : windowOpen ? <WindowWhy>{steps.at(-1)!.why}</WindowWhy> : null}
               <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />
             </Carried>

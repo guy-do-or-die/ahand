@@ -185,6 +185,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
       if (!response.ok || !response.body) throw new Error(String(response.status));
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
+      let words = "";
       for (;;) {
         const { value: chunk, done } = await reader.read().finally(heard);
         if (done) {
@@ -192,8 +193,10 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
           break;
         }
         const piece = decoder.decode(chunk, { stream: true });
+        words += piece;
         update((line) => ({ ...line, raw: line.raw + piece }));
       }
+      if (!readAnswer(words).words) throw new Error("an answer without a word");
       update((line) => ({ ...line, done: true, at: now() }));
     } catch {
       update((line) => ({ ...line, raw: `CALM\n${t("common.handy.unavailable")}`, shown: Number.MAX_SAFE_INTEGER, done: true, failed: true, at: now() }));

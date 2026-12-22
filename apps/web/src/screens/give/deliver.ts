@@ -269,7 +269,7 @@ const hearing = new Map<string, { readers: number; stop: () => void }>();
  * Listens on a Give's chat key while anything on screen reads its conversation: once per
  * conversation, however many places show it, over the giver's connection to each relay. No `since`: the key was made for this Give, so
  * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
- * an raiser whose clock runs behind.
+ * a raiser whose clock runs behind.
  */
 export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
   const thread = threadOf(chatKey);

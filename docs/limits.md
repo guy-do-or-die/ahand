@@ -6,7 +6,7 @@ Core is the contract `contracts/src/AHandCore.sol`. It has no owner, no fee and 
 
 ### 1. Thanking is voluntary
 
-Only the raiser can call `thank`. An raiser can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
+Only the raiser can call `thank`. A raiser can get help and let the Hand run out, and from the expiry on anyone can `refund` the whole reward to the raiser. Nothing in Core makes anyone pay.
 
 ### 2. Whoever passes it on relies on the raiser and the giver
 
@@ -14,7 +14,7 @@ A Give is signed by the last key of a route and by the giver. Anyone who held an
 
 ### 3. A second address is invisible
 
-`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: an raiser who answers from a second address looks like any other giver.
+`thank` refuses a Give whose signer is the raiser's own address (`GiverIsRaiser`). It compares addresses and nothing more: a raiser who answers from a second address looks like any other giver.
 
 ### 4. A very long route can't be thanked
 
@@ -35,7 +35,7 @@ A payout that fails for any reason stays in `pending` for that payee, and the re
 
 ### 7. A Shake or an answer can't be taken back
 
-Shakes and Gives have no deadline of their own and cannot be revoked. They count for as long as the Hand is open, after `extend` and `fund` too.
+Shakes and Gives have no deadline of their own and cannot be revoked. They count for as long as the Hand is open, after `extend` and `fund` too. The one exception is a helper whose address is a contract account: Core asks it again at the thank, so once its keys or code no longer confirm the signature, the answer stops counting until it signs again (`InvalidGiverSig`).
 
 ### 8. At most 180 days at a time
 
@@ -75,7 +75,7 @@ A server never receives what follows `#` in an address, but the code this site s
 
 ### 16. Another site can ask for the same keys confirmation
 
-An raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
+A raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
 
 ### 17. A login account depends on Privy
 
@@ -127,6 +127,8 @@ A reply signed for a giver names the Hand's number, the giver, the reward and th
 
 When you reply in the chat, the app signs that you replied to this helper while the reward stood at what it was then. If you then thank someone else, or let the Hand run out, the helper may put a 👎 on you and choose its price: 1 % of the reward your reply named, or 1 % of the Hand's whole reward in Core, which is what it ended with. So adding to the reward after replying raises the 👎 a helper you passed over can put, even on a Hand raised with no reward. All the 👎 from helpers on one Hand together still take at most 1 % of its reward. Who comes first takes the room: anyone you replied to, at any reward, may take all of it by paying all of it, and nothing of it reaches you or the helpers. The app prices a 👎 by the reply's reward.
 
+A 👎 on the raiser shows Signals the whole list of the Hand's data, and nothing in the contracts bounds that list. Past about 2 030 statements the 👎 no longer fits a plain transaction, only one of an account with code of its own, though `checkReply` still accepts the reply. This SDK reads no reply key from a list of more than 256, so the app says before the first word that such a hand leaves no 👎. Another application has to look at the length itself.
+
 ### 28. ✋ and 🤝 count Hands, not people or merit
 
 Both cost gas alone, so their numbers are cheap to raise. A ✋ goes to the raiser of any Hand, also one nobody answered, so anyone can fill a row of ✋ for the gas of raising Hands with no reward. A 🤝 is one for an account on a Hand, however many of its Shakes name it, but a route can pass through several addresses of one person, and each of them can take one.
@@ -134,3 +136,5 @@ Both cost gas alone, so their numbers are cheap to raise. A ✋ goes to the rais
 A 🤝 goes only to an address a Shake of the thanked route names. A pass that names nobody can never bring one (`NoShaker`): the Shake is signed, and no address can be added to it later. In this app a pass that keeps nothing names the account that is in unless the one who passes the Hand on chooses "No one"; with no account in, on a hidden Hand and for a pass made anonymously it names nobody unless asked, and such a pass brings no 🤝. Nor does the raiser get one on its own Hand.
 
 A 🤝 ties an address to the Hand in public, for good. Core's `Shaken` event already did that at the thank, for every address the route names and whether a margin was kept or not, so whoever does not want to be seen on a route names nobody, or an address not known as theirs.
+
+A 🤝 is taken by showing Signals the whole route, 160 bytes a Shake, so a route of more than about 815 Shakes does not fit one ordinary transaction. This SDK never thanks one longer than 369. One thanked by other means brings a 🤝 only through a contract that writes the route out itself, with the shaker's signed consent.

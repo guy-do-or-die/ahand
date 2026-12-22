@@ -1,5 +1,7 @@
 # System overview
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. The parts now are on [the map](../README.md). What still works when one is down: [the runbook](../runbook.md).
+
 ## Components
 
 ### Contracts (Base Sepolia)

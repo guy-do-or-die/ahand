@@ -63,7 +63,7 @@ export const PUBLIC_NETWORKS = {
  * The network the site is built for. Moving the site to Base mainnet is this one word, then
  * `bun apps/web/deploy.ts write` for vercel.json, in one commit, once 8453.json records Core.
  */
-export const PUBLIC_NETWORK: keyof typeof PUBLIC_NETWORKS = "base-sepolia";
+export const PUBLIC_NETWORK: keyof typeof PUBLIC_NETWORKS = "base";
 /** The configuration the public build is made with. */
 export const PUBLIC_CONFIG = join(WEB_DIR, "src/config", PUBLIC_NETWORKS[PUBLIC_NETWORK].config);
 /** The real deployment of Core on that network, once it is made (contracts/script/deploy.sh). */

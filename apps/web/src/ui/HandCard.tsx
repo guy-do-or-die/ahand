@@ -608,7 +608,7 @@ function DateSource({ id, field, handId, seconds, timeZone, block }: { id: strin
  * The raiser's text, shown and never altered: isolated from the text around it (`<bdi>`, so a
  * direction control inside cannot turn the card's own words), with each invisible or
  * direction-changing character drawn as a small token such as ⟨RLO⟩ in place of the character
- * itself, and look-alike words and digits marked. For any screen that shows an raiser's words.
+ * itself, and look-alike words and digits marked. For any screen that shows a raiser's words.
  */
 export function RaiserText({ text, reading, block = false }: { text: string; reading?: WordsReading; block?: boolean }) {
   const words = useWords().hand;

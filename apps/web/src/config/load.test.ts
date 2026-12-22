@@ -136,6 +136,8 @@ describe("the public test network's fields", () => {
 
 /** The site addresses base-sepolia.json expects Privy's dashboard to allow: the site, and the ports on this machine Privy's dashboard allows. */
 const SEPOLIA_ORIGINS = ["https://ahand.in", "https://*.ahand.in", ...[3000, 3001, 3300, 3400, 3411, 5173].map((port) => `http://localhost:${port}`)];
+/** The addresses base.json expects its own Privy app to allow: the site's two, and Farcaster's web client that frames it. No branch, no machine. */
+const BASE_ORIGINS = ["https://ahand.in", "https://www.ahand.in", "https://farcaster.xyz"];
 
 describe("Base mainnet's configuration", () => {
   const read = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8")) as Record<string, Record<string, unknown>>;
@@ -154,7 +156,7 @@ describe("Base mainnet's configuration", () => {
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
     const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown" && key !== "signals" && key !== "lists"); // each network's own list of Hands, its Signals, held below, and its open lists: a list's node reads one network
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
-    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "site", "tokens"]);
+    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "privy", "site", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
     expect(base.cores!.canonical).toEqual(sepolia.cores!.canonical);
     expect({ ...base.deployment, deployBlock: 0 }).toEqual({ ...sepolia.deployment, deployBlock: 0 });
@@ -179,6 +181,13 @@ describe("sign-in through Privy", () => {
     }
     expect(parseConfig(example).privy).toBeUndefined();
     expect(parseConfig({ ...sepolia, privy: null, gas: null }).privy).toBeUndefined();
+  });
+
+  test("base.json logs in through a Privy app of its own, which allows only the site's addresses and Farcaster's web client, never a branch's or this machine's", () => {
+    const base = parseConfig(JSON.parse(readFileSync(new URL("./base.json", import.meta.url), "utf8")));
+    expect(base.privy).toEqual({ appId: "clxza1y1i002l14812i4gmrq3", origins: BASE_ORIGINS });
+    expect(base.privy!.appId).not.toBe(parseConfig(sepolia).privy!.appId);
+    expect(base.privy!.origins!.filter((origin) => origin.includes("*") || origin.startsWith("http://"))).toEqual([]);
   });
 
   test("signals: absent means none; when named, its address and the token it measures in", () => {

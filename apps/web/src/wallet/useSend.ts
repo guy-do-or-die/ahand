@@ -6,7 +6,7 @@ import { tally } from "../count";
 import { config as app } from "../config";
 import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
-import { resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
+import { canBatch, resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
 import { usdcRoute } from "./route";
 import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain, withClientNetworks } from "./state";
 import { viemPorts, type Signing } from "./userop";
@@ -15,7 +15,7 @@ import { setOpenWindow } from "./window-note";
 /**
  * `useSend()`: what a screen calls to move money. It simulates first,
  * sends one atomic batch or steps, hands the intent to `onIntent` before waiting, never resends,
- * resumes a stored intent after a reload, and reports the four states for `TxRail`.
+ * resumes a stored intent after a reload, and reports how far it has got for `TxRail`.
  *
  *   const tx = useSend();
  *   const result = await tx.send([approveCall(…), raiseCall(…)], { onIntent: store, between: recheck });
@@ -27,6 +27,18 @@ import { setOpenWindow } from "./window-note";
  * `resume(result.intent, { probe })`, which reads the account's nonce and the action's effect and
  * sends nothing; `useKeptSend` does that, and keeps the intent on the device across a reload.
  */
+
+/**
+ * Whether the connected wallet takes many calls at one confirmation: one user operation where gas is
+ * paid in USDC, or a batch that goes whole (EIP-5792). Any other is asked for each call apart, so a
+ * screen that could send many sends it few.
+ */
+export async function takesMany(): Promise<boolean> {
+  if ((await connectedGasOwner()) !== undefined) return true;
+  if (await connectedKeptByPrivy()) return false;
+  const wallet = await connectedWallet();
+  return wallet !== undefined && canBatch(wallet, app.chain.id);
+}
 
 export interface SendState {
   phase: "idle" | SendProgress["phase"] | "done" | "failed";

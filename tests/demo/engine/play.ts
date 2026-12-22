@@ -8,8 +8,9 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { expect, test, type Browser, type TestInfo } from "@playwright/test";
+import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 
+import { TID } from "../../../apps/web/src/testids";
 import { lensOn } from "../../e2e/lib/lens";
 import { chainNow } from "../../e2e/lib/rpc";
 import { Director, directorOptionsFromEnv, type Cast } from "./director";
@@ -29,7 +30,7 @@ import { dollars, World } from "./world";
  * With the lens off (DEMO_LENS=off, a show of the calm view) the proof the screen checks read is
  * not on screen: those checks are left out, and every check on the chain stays.
  */
-const READS_THE_SCREEN = new Set(["raise-rail-four-states", "raise-terms-on-chain", "receipt-is-prediction", "receipt-events-are-chain", "answer-is-the-give", "reply-reached-giver", "passport-all-ok"]);
+const READS_THE_SCREEN = new Set(["raise-rail-to-final", "raise-terms-on-chain", "receipt-is-prediction", "receipt-events-are-chain", "answer-is-the-give", "reply-reached-giver", "saved-reply-checks", "passport-all-ok"]);
 function onScreen(list: Expectation[] | undefined): Expectation[] | undefined {
   if (LENS === "on" || !list) return list;
   return list.filter((e) => !("see" in e) && !("open" in e) && !("assert" in e && READS_THE_SCREEN.has(e.assert)));
@@ -143,6 +144,13 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     await director.beat(3_000);
     failed = false;
     if (domOn()) info.annotations.push({ type: "dom", description: saveDom(written.id, world.stand.site ?? "", Object.fromEntries(Object.entries(dom).map(([k, d]) => [k, { ...d, name: nameIn(d.name), role: roleIn(d.role) }])), marks) });
+  } catch (error) {
+    for (const { persona, page } of actors.values()) {
+      const why = await stoppedBy(page).catch(() => undefined);
+      if (why) info.annotations.push({ type: "screen stopped", description: `${persona.name}: ${why}` });
+      if (why) console.error(`${written.id}: ${persona.name}'s screen stopped while drawing: ${why}`);
+    }
+    throw error;
   } finally {
     // The stand gets back what the faults took, and every window closes, whatever fails on the way.
     let restoreErrors: Error[] = [];
@@ -171,6 +179,23 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       info.annotations.push({ type: "restore failed", description: message });
     }
   }
+}
+
+/**
+ * What stopped a persona's screen, when it shows "This screen stopped". The app logs nothing of it
+ * (shell/ErrorBoundary.tsx), since on the site an error may hold a link, so the error is read from
+ * the boundary that caught it.
+ */
+async function stoppedBy(page: Page): Promise<string | undefined> {
+  const crash = page.getByTestId(TID.shell.crash);
+  if ((await crash.count()) === 0) return undefined;
+  return crash.first().evaluate((element) => {
+    type Fiber = { return?: Fiber; stateNode?: { state?: { failed?: boolean; error?: Error } } };
+    const key = Object.keys(element).find((name) => name.startsWith("__reactFiber"));
+    let at = key ? (element as unknown as Record<string, Fiber>)[key] : undefined;
+    while (at && !at.stateNode?.state?.failed) at = at.return;
+    return String(at?.stateNode?.state?.error ?? "no reason kept");
+  });
 }
 
 /**

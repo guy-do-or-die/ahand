@@ -1,13 +1,19 @@
 import {
+  RpcRequestError,
+  concatHex,
+  createPublicClient,
+  custom,
   encodeFunctionData,
   keccak256,
   parseAbi,
   serializeCompactSignature,
   parseSignature,
+  recoverAddress,
   serializeErc6492Signature,
   signatureToCompactSignature,
   size,
   stringToBytes,
+  toHex,
   type Address,
   type Hex,
 } from "viem";
@@ -126,6 +132,52 @@ describe("on the helper chain", () => {
     expect(await ask(account, signed, serializeErc6492Signature({ address: factory, data: setupData(), signature: byOwner }))).toBe(true);
     // An address that is a plain key gets no say from askSigner: its own key decides, in checkGive.
     expect(await ask(stranger.address, signed, await signGiveWithKey(ANVIL_KEYS[8]!, opened.domain, hand, g))).toBe(false);
+  });
+
+  it("askSigner: for a key with a delegation the code alone answers, so a form of its signature that Core refuses is refused", async () => {
+    // Delegated in the test above, to a contract that has no `isValidSignature`.
+    const delegator = privateKeyToAccount(ANVIL_KEYS[9]!);
+    expect(await walletKind(chain.client, delegator.address)).toBe("delegated");
+    const { signed } = await give();
+    const { r, s, yParity } = parseSignature(await delegator.sign({ hash: signed }));
+    const n = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+    const low = concatHex([r, s, yParity ? "0x01" : "0x00"]);
+    const high = concatHex([r, toHex(n - BigInt(s), { size: 32 }), yParity ? "0x1b" : "0x1c"]);
+    const ask = askSigner(chain.client);
+    for (const form of [low, high]) {
+      expect(await recoverAddress({ hash: signed, signature: form })).toBe(delegator.address);
+      expect(await ask(delegator.address, signed, form)).toBe(false);
+    }
+  });
+});
+
+describe("askSigner and a node", () => {
+  /** A contract at the address, and a node that answers the question put to it with this error or these bytes. */
+  const node = (answer: { code: number; message: string } | Hex) =>
+    createPublicClient({
+      transport: custom(
+        {
+          request: async ({ method }: { method: string }) => {
+            if (method === "eth_getCode") return "0x6001";
+            if (typeof answer === "string") return answer;
+            throw new RpcRequestError({ body: {}, url: "http://127.0.0.1", error: answer });
+          },
+        },
+        { retryCount: 0 },
+      ),
+    });
+  const put = (answer: Parameters<typeof node>[0]) => askSigner(node(answer))(owner.address, keccak256("0x"), "0x12");
+
+  it("the account's yes is the whole word, as Core reads it", async () => {
+    expect(await put(`0x1626ba7e${"00".repeat(28)}`)).toBe(true);
+    expect(await put(`0x1626ba7e${"00".repeat(27)}01`)).toBe(false);
+    expect(await put("0x1626ba7e")).toBe(false);
+    expect(await put("0x")).toBe(false);
+  });
+
+  it("code that fails is a refusal; a node that turns the question away is not", async () => {
+    for (const failed of [{ code: 3, message: "execution reverted" }, { code: -32000, message: "invalid opcode: INVALID" }, { code: -32000, message: "out of gas" }, { code: -32603, message: "EVM error OutOfGas" }]) expect(await put(failed)).toBe(false);
+    for (const away of [{ code: -32016, message: "over rate limit" }, { code: -32000, message: "header not found" }]) await expect(put(away)).rejects.toThrow();
   });
 });
 

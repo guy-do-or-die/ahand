@@ -19,10 +19,12 @@
  *  3. the browser checks the honest "not on Base Sepolia yet" sentence (FORK_PHASE=absent);
  *  4. Core is deployed on the fork with contracts/script/deploy.sh from anvil's public test
  *     account 0 (unlocked on anvil, so no key on any command line); the address must be the
- *     canonical one and check-deployment.sh must pass; the deployment's gas is measured;
+ *     canonical one and check-deployment.sh must pass; the deployment's gas is measured. Where the
+ *     configuration names Signals, it goes out too, with the owner the network's own record names,
+ *     and must land at the configured address; that owner then lists the configured funds;
  *  5. anvil's test accounts 1 to 5 get 1 000 test USDC each (anvil_setStorageAt on Circle's
  *     balance slot, read back with balanceOf);
- *  6. the browser life runs (FORK_PHASE=life), then the SDK's own loop (infra/stand/loop.ts --only usd);
+ *  6. the browser life runs (FORK_PHASE=life; with Signals it ends with 1 % to a fund), then the SDK's own loop (infra/stand/loop.ts --only usd);
  *  7. link previews: the view server's Vercel Function is built as `bun apps/web/deploy.ts build` builds it,
  *     but reading the fork; its files are gathered as Vercel gathers them (@vercel/nft and
  *     includeFiles), copied out alone, and run by Node (FORK_NODE, Node 24 as on Vercel) with a
@@ -34,12 +36,12 @@
  * Results: tests/e2e/test-results/fork/ (summary.json, logs, the fork's deployment JSON).
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { createPublicClient, encodeAbiParameters, http, keccak256, numberToHex, pad, type Address, type Hex, type PublicClient } from "viem";
+import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, keccak256, numberToHex, pad, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 
 import { fromBase64Url, toText } from "@ahand/sdk";
 import { ANVIL_KEYS, type ChainToken } from "@ahand/sdk/testing";
@@ -73,10 +75,13 @@ const FUNDED: Address[] = [
   "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
 ];
 const DEPLOY_OUT = `deployments/${CHAIN_ID}-fork.json`;
+const SIGNALS_OUT = `deployments/${CHAIN_ID}-fork-signals.json`;
 
 const config = JSON.parse(readFileSync(join(WEB_DIR, "src/config", PUBLIC_NETWORKS[NETWORK].config), "utf8"));
 const CORE: Address = config.cores.canonical;
 const USDC: Address = config.tokens[0].address;
+const SIGNALS: Address | undefined = config.signals?.address;
+const FUNDS: { address: Address; name: string }[] = config.funds ?? [];
 
 const children: ChildProcess[] = [];
 const summary: Record<string, unknown> = { network: NETWORK, chainId: CHAIN_ID, fork: { url: FORK_URL, port: FORK_PORT }, site: SITE, core: CORE, tip: config.tip ?? null };
@@ -134,6 +139,7 @@ function playwright(phase: string): void {
     FORK_USDC: USDC,
     FORK_PHASE: phase,
     FORK_CHAIN: String(CHAIN_ID),
+    ...(SIGNALS && FUNDS[0] ? { FORK_SIGNALS: SIGNALS, FORK_FUND: FUNDS[0].address, FORK_FUND_NAME: FUNDS[0].name } : {}),
   });
   const line = out.split("\n").filter((l) => /passed|failed|skipped/.test(l)).pop() ?? "";
   summary[`browser-${phase}`] = line.trim();
@@ -233,6 +239,8 @@ async function main(): Promise<void> {
   };
   say(`Core at ${deployment.core}, gas ${BigInt(receipt.gasUsed)}; ${check.trim().split("\n").pop()}`);
 
+  if (SIGNALS) await signals(SIGNALS);
+
   // 5. Test USDC for anvil's accounts 1 to 5.
   const amount = 1_000n * 1_000_000n;
   for (const holder of FUNDED) {
@@ -253,6 +261,25 @@ async function main(): Promise<void> {
 
   // 7. Link previews through the view server's Vercel Function, under Node, reading the fork.
   await previews(configFile, dist);
+}
+
+/** Signals over that Core, as the network's record says it was deployed, and the configured funds on its list. */
+async function signals(address: Address): Promise<void> {
+  const { owner } = JSON.parse(readFileSync(join(REPO, `contracts/deployments/${CHAIN_ID}-signals.json`), "utf8")) as { owner: Address };
+  rmSync(join(REPO, "contracts", SIGNALS_OUT), { force: true });
+  run("deploy-signals", "bash", ["script/deploy-signals.sh", RPC, "--unlocked", "--sender", DEPLOYER], { DEPLOY_OUT: SIGNALS_OUT, SIGNALS_CORE: CORE, SIGNALS_OWNER: owner, FOUNDRY_BIN: FOUNDRY }, join(REPO, "contracts"));
+  const landed = (JSON.parse(readFileSync(join(REPO, "contracts", SIGNALS_OUT), "utf8")) as { signals: Address }).signals;
+  if (landed.toLowerCase() !== address.toLowerCase()) throw new Error(`Signals landed at ${landed}, not ${address}: this tree's source is not what the network's record was built from`);
+  await call("anvil_impersonateAccount", [owner]);
+  await call("anvil_setBalance", [owner, numberToHex(10n ** 18n)]);
+  for (const fund of FUNDS) {
+    const data = encodeFunctionData({ abi: parseAbi(["function addDonee(address account)"]), args: [fund.address] });
+    const hash = await call<Hex>("eth_sendTransaction", [{ from: owner, to: address, data }]);
+    await waitFor(`the listing of ${fund.name}`, 15_000, async () => (await call<{ status: Hex } | null>("eth_getTransactionReceipt", [hash]))?.status === "0x1");
+  }
+  await call("anvil_stopImpersonatingAccount", [owner]);
+  summary.signals = { address: landed, owner, funds: FUNDS.map((fund) => fund.name) };
+  say(`Signals at ${landed}, owner ${owner}, ${FUNDS.length} funds listed`);
 }
 
 /** One expectation of the function's answers; a failure names the path and what was seen. */
@@ -344,9 +371,7 @@ async function stop(): Promise<void> {
   for (const child of children.reverse()) child.kill("SIGTERM");
   await new Promise((done) => setTimeout(done, 500));
   for (const child of children) if (child.exitCode === null) child.kill("SIGKILL");
-  const leftover = join(REPO, "contracts", DEPLOY_OUT);
-  if (existsSync(leftover)) renameSync(leftover, join(WORK, "deployment-left.json"));
-  rmSync(join(WORK, "deployment-left.json"), { force: true });
+  for (const out of [DEPLOY_OUT, SIGNALS_OUT]) rmSync(join(REPO, "contracts", out), { force: true });
 }
 
 try {

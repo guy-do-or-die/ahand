@@ -1,6 +1,8 @@
 # ADR-0005: Use one tag namespace and derive context
 
-Status: accepted
+Status: superseded
+
+Superseded by the current Core, which has no tags: a Hand's words and any label of an application are statements behind one `dataHash` ([links](../links.md#the-description)).
 
 ## Context
 

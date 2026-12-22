@@ -200,10 +200,19 @@ export interface Answers {
   settled: boolean;
 }
 
+/** Links judged at once, how often the page shows what came of it, and when one the network did not answer about is asked again. */
+const JUDGED_AT_ONCE = 4;
+const SHOWN_EVERY_MS = 300;
+const ASKED_AGAIN_MS = 5_000;
+
+/** Whether a verdict stands while the Hand's state does: neither a silent network nor a check that failed by no name says anything of the answer. */
+const stands = (judged: Judged | undefined) => judged !== undefined && judged.verdict !== "offline" && !(judged.verdict === "refused" && judged.messageId === "my.refused.unknown");
+
 /**
- * The give links this device holds for a Hand, each judged by Core's `checkGive` on the chain's
- * current state. Judged again when a new one arrives and when the Hand's state changes (an answer
- * stops being one once the Hand is closed).
+ * The give links this device holds for a Hand, each judged by Core's `checkGive`. A verdict stands
+ * while the Hand's state does (an answer stops being one once the Hand is closed), so a new answer
+ * asks the network about itself alone: a page with a hundred answers does not ask about all of them
+ * again for each one that comes. /thank asks Core once more before anything is sent.
  */
 export function useAnswers(key: string | undefined, place: HandPlace | undefined, state: string | undefined): Answers {
   // Changes when an answer was written to the store, not on every relay's word or thread line.
@@ -222,6 +231,7 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
   // What the last finished pass was asked: it is the current one only if nothing changed since.
   const asked = key && place ? `${key}|${state}|${inbox}|${backOnline}|${keys}` : "";
   const [done, setDone] = useState("");
+  const verdicts = useRef<{ of: string; by: Map<string, Judged> }>({ of: "", by: new Map() });
   useEffect(() => {
     if (!key || !place) {
       setReads([]);
@@ -229,6 +239,11 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
       return;
     }
     let live = true;
+    let showing: ReturnType<typeof setTimeout> | undefined;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const of = `${key}|${state}`;
+    if (verdicts.current.of !== of) verdicts.current = { of, by: new Map() };
+    const known = verdicts.current.by;
     (async () => {
       let records: InboxRecord[];
       try {
@@ -238,19 +253,39 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
       }
       records.sort((a, b) => a.firstSeen - b.firstSeen);
       if (!live) return;
-      setReads((before) => records.map((record) => ({ record, ...(before.find((r) => r.record.id === record.id)?.judged ? { judged: before.find((r) => r.record.id === record.id)!.judged } : {}) })));
-      const judged = await Promise.all(
-        records.map((record) =>
-          judgeGive({ giveLink: record.giveLink, place, client: clientOf(place.chainId), getHand: GET_HAND, options: OPTIONS, forwarder: config.forwarder }),
-        ),
+      // Until this state's verdict is in, a card keeps the one it had.
+      const show = () => {
+        showing = undefined;
+        setReads((before) => {
+          const had = new Map(before.map((read) => [read.record.id, read.judged]));
+          return records.map((record) => {
+            const judged = known.get(record.giveLink) ?? had.get(record.id);
+            return { record, ...(judged ? { judged } : {}) };
+          });
+        });
+      };
+      show();
+      // Those never judged come before those the network did not answer about.
+      const waiting = records.filter((record) => !stands(known.get(record.giveLink))).sort((a, b) => Number(known.has(a.giveLink)) - Number(known.has(b.giveLink)));
+      await Promise.all(
+        Array.from({ length: JUDGED_AT_ONCE }, async () => {
+          for (let record = waiting.shift(); record && live; record = waiting.shift()) {
+            const judged = await judgeGive({ giveLink: record.giveLink, place, client: clientOf(place.chainId), getHand: GET_HAND, options: OPTIONS, forwarder: config.forwarder });
+            known.set(record.giveLink, judged); // kept even when a newer answer has overtaken this pass
+            if (live) showing ??= setTimeout(show, SHOWN_EVERY_MS);
+          }
+        }),
       );
       if (!live) return;
-      setReads(records.map((record, index) => ({ record, judged: judged[index] })));
+      clearTimeout(showing);
+      show();
       setDone(asked);
+      // One read can fail while the chain as a whole still answers, so `offline` may never turn: these alone are asked again.
+      if (records.some((record) => known.get(record.giveLink)?.verdict === "offline")) again = setTimeout(() => setBackOnline((n) => n + 1), ASKED_AGAIN_MS);
       // A record kept under a message id (the link did not open when it came, or an older build
       // kept it so) moves to its giveHash now that it opens, with its first-seen time.
-      for (const [index, record] of records.entries()) {
-        const read = judged[index];
+      for (const record of records) {
+        const read = known.get(record.giveLink);
         if (read?.verdict !== "answer") continue;
         // Kept with the record, so the next visit shows its conversation while Core is asked again.
         const kept = record.accepted ? Promise.resolve(true) : accept(record).catch(() => false);
@@ -259,6 +294,8 @@ export function useAnswers(key: string | undefined, place: HandPlace | undefined
     })();
     return () => {
       live = false;
+      clearTimeout(showing);
+      clearTimeout(again);
     };
   }, [key, place?.chainId, place?.core, place?.handId, state, inbox, backOnline, keys]); // `place` by its parts: a new object each render names the same Hand
   // One card per Give: the same answer delivered twice, or also pasted, is shown once, at its earliest time.

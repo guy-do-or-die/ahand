@@ -1,5 +1,7 @@
 # Deployment and trust boundaries
 
+> **History.** This page describes the earlier Core and what was built on it, and is kept as the record of the design. Where each contract is now: [deployments](../../contracts/deployments/README.md). How the site is served: [the site and the test site](../public-test-deployment.md). Who is trusted with what: [limits](../limits.md) and [the runbook](../runbook.md). The rows on gas in USDC, the bundler, the paymaster and Privy are kept as they are now.
+
 ## Live deployment — Base Sepolia (chainId 84532)
 
 | Component | Value |
@@ -28,6 +30,12 @@
 ## Local development
 
 The local stand is `infra/stand` (`bun run stand`). The earlier anvil stand with its bundler and mock paymaster, and the Base Sepolia seeder, were removed with the earlier Core.
+
+## Gone with the earlier Core
+
+- The subgraph ([why](subgraph.md)), the earlier anvil stand and the Base Sepolia seeder. The local stand is `infra/stand` (`bun run stand`).
+- The address files `packages/abi/src/addresses.{chain}.json` and the `AHAND_CHAIN` setting that chose one. The registry is `contracts/deployments/<chainId>.json`, which `@ahand/abi` exposes as `DEPLOYMENTS`, with each network's USDC in `NETWORKS`.
+- The exports `DeployedAddresses`, `AHandSignalsAbi` and `AHandWitnessAbi`. `AHandCoreAbi` is now `aHandCoreAbi` and `MockUSDAbi` is `mockUsdAbi`: @wagmi/cli writes them, in its camelCase naming.
 
 ## Trust inventory
 
