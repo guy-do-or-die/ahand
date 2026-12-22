@@ -17,7 +17,7 @@ const { clearTipCursors, memoryCursors, readTipsTo } = await import("./tips");
 const { configureDb, closeDb } = await import("../../store/db");
 
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
-const TIP = "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6" as Address;
+const TIP = "0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb" as Address;
 const PAYEE = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as Address;
 
 function mockClient(openedBlock: bigint, openedTimestamp: number, logsByBlock: Map<bigint, bigint[]>) {

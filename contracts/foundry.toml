@@ -2,7 +2,7 @@
 src = "src"
 test = "test"
 libs = ["lib"]
-solc = "0.8.35"
+solc = "0.8.39"
 # evm_version is part of Core's build: it is written into the metadata at the tail of the initcode,
 # so changing it changes Core's initcode hash and so its CREATE2 address (a forge test compares the
 # hash with deployments/84532.json). Prague also gives the tests EIP-7702 accounts.

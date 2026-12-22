@@ -27,7 +27,8 @@ import { SendNote } from "./SendNote";
  * They stand in two rows (`SignalsRow`), every Signal in its place for everybody and in both views,
  * so a count is always found where it was. A Signal is one piece wherever it stands: its count in
  * the middle of a round and its hand standing out of the round's edge (ui/SignalRing.tsx), a zero
- * in a quiet tone. The two kinds
+ * in a quiet tone. In either row the hands of the left half stand out to the left and those of the
+ * right half to the right, so the block is the same on both sides of its middle. The two kinds
  * are two rows and two shapes, so they are told apart before anything is read.
  *
  * First 👍 and 👎, what is counted for and against the person, the larger of the two rows: each
@@ -421,7 +422,7 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
       </div>
       {facts ? <p className="ah-label m-0">{t("common.person.signals.facts", { raised: facts.raised, thanked: facts.thanked, returned: facts.returned })}</p> : null}
       <div className="ah-signals__row">
-        {gestures.map(({ row, count: held }) => {
+        {gestures.map(({ row, count: held }, at) => {
           const more = waits(row).length;
           return (
             <button
@@ -431,6 +432,8 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
               aria-pressed={picked?.row.id === row.id}
               aria-label={`${t(row.key)}: ${said(held)}${more > 0 ? `. ${t("common.person.signals.waiting", { marks: `${more} ${row.hand}` })}` : ""}`}
               data-signal={row.hand}
+              // The right half of the row is turned round, as 👎 is over it: its hands stand out to the right, so the row leans to neither side.
+              data-turned={at >= gestures.length / 2 ? "" : undefined}
               onClick={() => setPressed((now) => (now === row.id ? undefined : row.id))}
             >
               <SignalRing out={row.hand}>

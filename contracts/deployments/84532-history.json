@@ -137,6 +137,36 @@
         "evmVersion": "prague",
         "oz": "5.6.1"
       }
+    },
+    {
+      "contract": "AHandCore",
+      "address": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7",
+      "replacedBy": "0x313469E9EC48AaEAE9470496841c50446E28dB49",
+      "deployTx": null,
+      "deployBlock": null,
+      "deployer": null,
+      "commit": "5e521c8f66c4237bd963ccaa6557ffdecc8b6b9d",
+      "built": "initcode",
+      "runtimeHash": "0x7140fedcc0757e4678fa334df05543755ffa8bead4799dfc26ea47906c1928eb",
+      "record": {
+        "chainId": 84532,
+        "core": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7",
+        "factory": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+        "salt": "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
+        "initcodeHash": "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4",
+        "runtimeHash": "0x7140fedcc0757e4678fa334df05543755ffa8bead4799dfc26ea47906c1928eb",
+        "deployBlock": 67913766,
+        "tokens": [],
+        "forwarder": null,
+        "accountFactory": null,
+        "tip": "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6",
+        "commit": "5e521c8f66c4237bd963ccaa6557ffdecc8b6b9d",
+        "dirty": false,
+        "solc": "0.8.35",
+        "optimizerRuns": 200,
+        "evmVersion": "prague",
+        "oz": "5.6.1"
+      }
     }
   ]
 }

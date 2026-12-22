@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 /// @notice The minimal conforming ERC-20 every token mock builds on: public faucet
 ///         mint, strict return `true`, exact balance moves. Deliberately declares no

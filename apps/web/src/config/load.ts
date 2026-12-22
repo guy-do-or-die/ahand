@@ -102,7 +102,7 @@ function elsewhereIn(value: unknown, config: AppConfig): ElsewhereConfig {
   if (!knownChain(chainId) || chainId === config.chain.id) throw new ConfigError("elsewhere.chainId must be another chain aHand knows");
   const site = new URL(url(e.site, "elsewhere.site", ["https:", ...(config.chain.local ? ["http:"] : [])])).origin;
   if (site === new URL(config.site).origin) throw new ConfigError("elsewhere.site must be another site's address");
-  return { chainId, site, ...(e.oldHands === undefined ? {} : { oldHands: integer(e.oldHands, "elsewhere.oldHands") }) };
+  return { chainId, site };
 }
 
 /** Checks a parsed configuration field by field and returns it typed, with the other site and the Hands the site does not show. Throws `ConfigError`. */

@@ -64,7 +64,7 @@ export const LANES: readonly (readonly string[])[] = [
   ["test:web", "build"],
   ["test:stand"],
   ["test:tools", "test:watch", "test:bitsocial-node"],
-  ["check:catalogue", "check:atlas", "test:gate", "test:docs", "test:records"],
+  ["check:addresses", "check:catalogue", "check:atlas", "test:gate", "test:docs", "test:records"],
 ];
 
 export const LAST = ["check:core"] as const;

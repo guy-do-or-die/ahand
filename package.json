@@ -21,7 +21,7 @@
     "tools"
   ],
   "scripts": {
-    "check:core": "echo 'd8de67d971036e04b95a7772d9fdf17bcb29f65567e6bf26e28cdac8b793bc9e  contracts/src/AHandCore.sol' | sha256sum --check --strict",
+    "check:core": "echo '395ef0877acfa8f74785d467249ade81fb3a438cff78e3963bbbdaab5898ef99  contracts/src/AHandCore.sol' | sha256sum --check --strict",
     "build:contracts": "cd contracts && ${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge build",
     "check:abi": "bun run --cwd packages/abi check",
     "test:contracts": "cd contracts && ${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge test",
@@ -52,6 +52,7 @@
     "e2e": "playwright test tests/e2e",
     "check": "bun infra/gate/gate.ts",
     "demo": "playwright test -c playwright.demo.config.ts",
+    "check:addresses": "bun tools/addresses.ts",
     "check:catalogue": "bun tests/demo/catalogue.ts --check",
     "check:atlas": "bun tests/demo/atlas.ts --check-routes",
     "show": "bun tests/demo/show.ts"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
@@ -43,7 +43,7 @@ contract DeploySignals is Script {
 
     /// @dev The compiler settings both contracts are built with, written into the JSON and
     ///      compared with foundry.toml by script/check-signals-deployment.sh.
-    string internal constant SOLC = "0.8.35";
+    string internal constant SOLC = "0.8.39";
     uint256 internal constant OPTIMIZER_RUNS = 200;
     string internal constant EVM_VERSION = "prague";
     string internal constant OZ_VERSION = "5.6.1";

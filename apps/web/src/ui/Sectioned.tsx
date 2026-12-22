@@ -323,6 +323,8 @@ export function SectionedScreen({ name, gesture, children }: { name: string; ges
  * Without an `id` it is a part of any screen that is not a form, the one drawing of a part with
  * a heading (docs/phone.md): `rule` parts it from what stands over it with a hairline, `lead` is
  * its one line under the heading, `heading` "h3" for a part inside a sheet that has its own h2.
+ * There the heading is a quiet label and not a field's bold one: what stands under it is rows that
+ * are pressed, set in ink a size larger, and a bold word of nearly their size read as one more row.
  */
 export function Section({
   id,
@@ -361,7 +363,7 @@ export function Section({
       data-testid={testId}
       data-state={state}
     >
-      <Heading className="ah-field__label m-0">{label}</Heading>
+      <Heading className={Heading === "h3" ? "ah-label m-0" : "ah-field__label m-0"}>{label}</Heading>
       {lead ? <p className="ah-label m-0">{lead}</p> : null}
       {children}
     </section>

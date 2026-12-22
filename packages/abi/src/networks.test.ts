@@ -13,7 +13,7 @@ describe("networks", () => {
     const committed = JSON.parse(readFileSync(join(RECORDS, "8453.json"), "utf-8"));
     const record = isPlaceholder(committed) ? undefined : parseDeployment(committed);
     expect(networkOf(8453)?.deployment).toEqual(record);
-    expect(coreOf(8453)).toBe(record ? "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" : undefined);
+    expect(coreOf(8453)).toBe(record ? "0x313469E9EC48AaEAE9470496841c50446E28dB49" : undefined);
     expect(8453 in DEPLOYMENTS).toBe(record !== undefined);
   });
 
@@ -21,7 +21,7 @@ describe("networks", () => {
     expect(usdcOf(84532)).toEqual({ address: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", symbol: "USDC", name: "USDC", version: "2", decimals: 6 });
     const record = parseDeployment(readFileSync(join(RECORDS, "84532.json"), "utf-8"));
     expect(NETWORKS[84532].deployment).toEqual(record);
-    expect(coreOf(84532)).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(coreOf(84532)).toBe("0x313469E9EC48AaEAE9470496841c50446E28dB49");
   });
 
   // What the contracts answered on chain on 2026-11-29 (see networks.ts).
@@ -49,7 +49,7 @@ describe("networks", () => {
     expect(() => {
       (record as { core: string }).core = "0x0000000000000000000000000000000000000001";
     }).toThrow(TypeError);
-    expect(coreOf(84532)).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(coreOf(84532)).toBe("0x313469E9EC48AaEAE9470496841c50446E28dB49");
   });
 
   test("Core's ABI is the protocol's: 20 functions, 11 events, 27 errors", () => {

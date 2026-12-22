@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 
@@ -216,7 +216,7 @@ contract DeploySignalsTest is Test, DeploySignals {
         assertEq(vm.parseJsonUint(json, ".deployBlock"), d.deployBlock);
         assertEq(vm.parseJsonString(json, ".commit"), "0123456789abcdef0123456789abcdef01234567");
         assertEq(vm.parseJsonBool(json, ".dirty"), false);
-        assertEq(vm.parseJsonString(json, ".solc"), "0.8.35");
+        assertEq(vm.parseJsonString(json, ".solc"), "0.8.39");
         assertEq(vm.parseJsonUint(json, ".optimizerRuns"), 200);
         assertEq(vm.parseJsonString(json, ".evmVersion"), "prague");
         assertEq(vm.parseJsonString(json, ".oz"), "5.6.1");

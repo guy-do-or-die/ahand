@@ -7,13 +7,13 @@
     "local": false
   },
   "cores": {
-    "trusted": [{ "chainId": 8453, "core": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" }],
-    "canonical": "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7"
+    "trusted": [{ "chainId": 8453, "core": "0x313469E9EC48AaEAE9470496841c50446E28dB49" }],
+    "canonical": "0x313469E9EC48AaEAE9470496841c50446E28dB49"
   },
   "deployment": {
     "factory": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
     "salt": "0x4f0ff848a233427c84043ed87224bdfcb9f141e864d27833ac5d1344e3a3347d",
-    "initcodeHash": "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4",
+    "initcodeHash": "0xfb38f4a5906c9f8f3017bc65a30619d69c03b257fcf6ff57cace3c8f7db8c8ea",
     "deployBlock": 0,
     "commit": "",
     "dirty": false
@@ -22,7 +22,7 @@
     { "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "symbol": "USDC", "decimals": 6, "kind": "usdc", "label": "USDC" }
   ],
   "accountFactory": null,
-  "tip": "0xe12Cc0ced85226da8b88d1045d6b21474ab688d6",
+  "tip": "0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb",
   "relays": ["wss://nos.lol", "wss://relay.nos.social", "wss://relay.ditto.pub", "wss://relay.coinos.io", "wss://nostr.data.haus", "wss://relay.ahand.in"],
   "site": "https://ahand.in",
   "previews": true,
@@ -33,14 +33,15 @@
   "lists": [{ "kind": "bitsocial", "node": "https://list.ahand.in", "community": "12D3KooWDNkZGgLXvSchEYKzGXtvQHLtahm6g5gdnvPYX5bo1SEw", "report": "report@ahand.in" }],
   "names": { "resolver": "https://api.web3.bio" },
   "prices": {
-    "date": "2026-12-13",
-    "ethUsd": 1476,
+    "date": "2026-12-22",
+    "ethUsd": 1472,
     "base": { "gwei": 0.006 },
-    "ethereum": { "gwei": 0.07 },
-    "source": "2026-12-13, 20:00 UTC. Base and Ethereum: eth_gasPrice of PublicNode's RPCs, Ethereum's also the median of its last 24 hours; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70)"
+    "ethereum": { "gwei": 0.23 },
+    "source": "2026-12-22, 16:47 UTC. Base and Ethereum: eth_gasPrice of PublicNode's RPCs; ETH/USD: Chainlink ETH/USD on Base (0x7104…Bb70)"
   },
   "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 30 },
   "gas": { "bundler": "https://public.pimlico.io/v2/8453/rpc" },
+  "signals": { "address": "0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0", "measure": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
   "funds": [
     { "address": "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", "name": "Protocol Guild" },
     { "address": "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", "name": "GiveDirectly", "via": "Endaoment" }

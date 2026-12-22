@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 import {HandView, ThankView} from "./Helpers.sol";

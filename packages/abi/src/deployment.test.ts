@@ -21,7 +21,7 @@ const local = {
   tip: "0x00000000000000000000000000000000000071b0",
   commit: "d15e2fcb06c5355c763a6c5782dcb1f9d225c21b",
   dirty: true,
-  solc: "0.8.35",
+  solc: "0.8.39",
   optimizerRuns: 200,
   evmVersion: "prague",
   oz: "5.6.1",
@@ -94,7 +94,7 @@ describe("a placeholder", () => {
   });
 
   test("filled in halfway is no placeholder, and is refused all the same", () => {
-    const half = { ...placeholderOf(8453), initcodeHash: local.initcodeHash, solc: "0.8.35" };
+    const half = { ...placeholderOf(8453), initcodeHash: local.initcodeHash, solc: "0.8.39" };
     expect(isPlaceholder(half)).toBe(false);
     expect(() => parseDeployment(half)).toThrow(/core is the zero address, yet the other fields are not a placeholder's/);
     expect(isPlaceholder({ ...placeholderOf(8453), extra: 1 })).toBe(false);

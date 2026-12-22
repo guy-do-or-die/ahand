@@ -6,24 +6,25 @@
 `DEPLOY_OVERWRITE=true`. Foundry may write only in this folder (`fs_permissions` in `foundry.toml`).
 Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
+## `8453.json`: Base
+
+Base records the Core this tree builds, the same `initcodeHash` `0xfb38…c8ea` and so the same address as on
+Base Sepolia, `0x313469E9EC48AaEAE9470496841c50446E28dB49`, with AHandTip over it. `8453-signals.json` is
+AHandSignals over it, `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0`, this tree's source too; its donees are
+Protocol Guild and GiveDirectly through Endaoment, and the app's configuration names it.
+
 ## `84532.json`: Base Sepolia
 
-The Core this tree builds: `initcodeHash` `0xd852…cbf4`, so `core`
-`0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`,
+The Core this tree builds: `initcodeHash` `0xfb38…c8ea`, so `core`
+`0x313469E9EC48AaEAE9470496841c50446E28dB49`, pinned in `DeploymentRecordTest`,
 `script/check-deployment.sh` and `packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it,
 deployed with it (`DEPLOY_TIP=true`).
 
-`84532-signals.json` is AHandSignals over this Core, `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A`. It
-was built from the `commit` it records, not from this tree's source:
+`84532-signals.json` is AHandSignals over this Core, `0x9579cE82634019DA4CfF4C7Ea9574c16f36503cB`, built from
+this tree's source. It lists no donee, and the app's configuration does not name it.
 
-- its `donate`, `donateV3` and `donateV4` take an amount, so this tree's donation calls do not reach it;
-- it has no `mintRaise` and no `mintShake`, so no ✋ and no 🤝;
-- `script/check-signals-deployment.sh` fails on it here;
-- it lists no donee, and the app's configuration does not name it.
-
-The earlier Core it replaced, built before the fixes that followed the AI reviews
-([reviews](../../docs/reviews.md)), is the last entry of `84532-history.json` ([history](history.md)),
-with its record and its Tip in that record.
+The earlier Core it replaced, the same code built by solc 0.8.35, is the last entry of
+`84532-history.json` ([history](history.md)), with its record and its Tip in that record.
 
 ## `8453.json`: Base
 
@@ -60,8 +61,8 @@ Check a file against its chain: `bash script/check-deployment.sh <file> <rpc-url
 ## `<chainId>-signals.json`: AHandSignals
 
 `script/DeploySignals.s.sol` (run by `script/deploy-signals.sh`) deploys AHandSignalsMeta and then
-AHandSignals beside the Core recorded for the chain, and writes this file. It is on Base Sepolia
-only (`84532-signals.json`); another build, owner or measure gives another address.
+AHandSignals beside the Core recorded for the chain, and writes this file. It is on Base
+(`8453-signals.json`) and on Base Sepolia (`84532-signals.json`); another build, owner or measure gives another address.
 
 | Field | What it holds |
 |---|---|

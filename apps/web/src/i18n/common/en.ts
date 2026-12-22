@@ -145,7 +145,7 @@ const en = {
   "common.person.hands": "Hands",
   "common.person.hands.raised": "Raised on this device",
   "common.person.hands.shaken": "Passed on from this device",
-  "common.person.hands.given": "Answers sent from this device",
+  "common.person.hands.given": "Answered from this device",
   "common.person.settings": "This device",
   "common.person.settings.theme": "Theme",
   "common.person.settings.lens": "Details",
@@ -244,7 +244,6 @@ const en = {
   "link.otherChain": "This hand is on another network, {chain}. This site works on {network}. Nothing was opened.",
   "common.openThere": "Open it on {site}",
   // A number alone after the site's address named another Hand while the site stood on the test network.
-  "common.oldNumber": "Hand {id} from the test network is on {site} now",
   "link.no-canonical-core": "This link names the main contract, and this site doesn't know one. Nothing was opened.",
   "link.non-canonical": "This link is written in a way its format doesn't allow. Ask for it again.",
   "link.too-long": "This route is too long to ever be thanked.",

@@ -3634,7 +3634,7 @@ const GIVE_TYPES
 const CANONICAL_CORE_BUILD: CoreBuild
 ```
 
-The canonical Core's CREATE2 inputs, as contracts/deployments/84532.json records them. (`src/canonical.ts`)
+The canonical Core's CREATE2 inputs, from its record: the deterministic deployer every EVM chain has, and one salt everywhere, keccak256("aHand.core/1"). (`src/canonical.ts`)
 
 ### `HAND_TYPEHASH`
 

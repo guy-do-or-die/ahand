@@ -176,7 +176,23 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(sheet.getByTestId("shell-person-hands")).toBeVisible();
   // The rows say their words, not their catalogue ids.
   await expect(sheet.getByTestId("shell-person-hands")).toContainText("Raised on this device");
+  // The other two lists stand beside it whatever they hold: a device that passed nothing on and answered nothing says so with a zero.
+  await expect(sheet.getByTestId("shell-person-shaken")).toHaveText(/^Passed on from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-shaken")).toHaveAttribute("href", "/my/shaken");
+  await expect(sheet.getByTestId("shell-person-given")).toHaveText(/^Answered from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-given")).toHaveAttribute("href", "/my/given");
   await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
+  // The gestures' row leans to neither side: the hands of its left half stand out to the left of their discs, those of the right half to the right, by the same step.
+  const leans = await sheet.getByTestId("shell-person-signals").locator("button[data-signal]").evaluateAll((discs) =>
+    discs.map((disc) => {
+      const round = disc.getBoundingClientRect();
+      const hand = disc.querySelector(".ah-ring__out")!.getBoundingClientRect();
+      return Math.round(hand.left + hand.width / 2 - (round.left + round.width / 2));
+    }),
+  );
+  expect(leans).toHaveLength(4);
+  expect(leans.map(Math.sign)).toEqual([-1, -1, 1, 1]);
+  expect(Math.abs(leans.reduce((sum, lean) => sum + lean, 0))).toBeLessThanOrEqual(2);
   expect(await serious(page)).toEqual([]);
 
   // The proof switch in the sheet is the footer's lens.

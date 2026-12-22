@@ -1,6 +1,6 @@
 # Core: the contract
 
-`contracts/src/AHandCore.sol`, Solidity 0.8.35, OpenZeppelin 5.6.1. It has no owner, no fee, no pause and no upgrade. Nothing but the functions below moves money. `bun run check:core` holds its source byte for byte. Unaudited ([limits](limits.md)).
+`contracts/src/AHandCore.sol`, Solidity 0.8.39, OpenZeppelin 5.6.1. It has no owner, no fee, no pause and no upgrade. Nothing but the functions below moves money. `bun run check:core` holds its source byte for byte. Unaudited ([limits](limits.md)).
 
 A Hand locks a reward in one ERC-20 until its expiry. Before the expiry its raiser can pay the reward along a signed route to a giver. From the expiry on anyone can send it back to the raiser.
 

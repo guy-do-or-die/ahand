@@ -40,7 +40,7 @@ const DEPLOYMENT = {
   accountFactory: "0x3000000000000000000000000000000000000003",
   commit: "a5d3ed6a5d3ed6a5d3ed6a5d3ed6a5d3ed6a5d3e",
   dirty: true,
-  solc: "0.8.35",
+  solc: "0.8.39",
   optimizerRuns: 200,
   evmVersion: "prague",
   oz: "5.6.1",

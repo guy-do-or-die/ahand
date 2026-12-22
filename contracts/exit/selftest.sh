@@ -72,7 +72,7 @@ standin_kit() { # standin_kit <log> <env...> -- <ahand.sh args...>: ahand.sh aga
   while [[ $1 != -- ]]; do envs+=("$1"); shift; done
   shift
   : >"$log"
-  env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 CAST_LOG="$log" "${envs[@]}" \
+  env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49 CAST_LOG="$log" "${envs[@]}" \
     bash "$kit" "$@" >/dev/null 2>&1
 }
 F=0x1111111111111111111111111111111111111111 # the sender the stand-in signs for: only named with --from
@@ -101,7 +101,7 @@ expect_eq "$(sends "$standin/4.log")" "fund(uint256,uint256)" "an allowance equa
 standin_kit "$standin/5.log" ALLOWANCE=9999999999999999999 -- fund 7 10 -- --from $F || fail "fund with an allowance one unit short failed"
 expect_eq "$(sends "$standin/5.log")" "approve(address,uint256) fund(uint256,uint256)" "an allowance one unit short of 10e18 approves first"
 nothing=$(CAST_LOG=/dev/null "$standin/cast" sig "NothingPending()")
-if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 CAST_LOG="$standin/10.log" \
+if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49 CAST_LOG="$standin/10.log" \
   SEND_REVERTS="$nothing" PENDING=10000000000000000000 PENDING_AFTER=0 \
   bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
   fail "a refused delivery was reported as sent"
@@ -110,7 +110,7 @@ grep -q "Core refused: NothingPending" <<<"$said" || fail "the refusal is not na
 grep -q "all that waited for $P, .* when read, left while this was sent" <<<"$said" || fail "the sum that left is not named: $said"
 pass "a delivery refused because all of it left since the sum was read says so"
 reentered=$(CAST_LOG=/dev/null "$standin/cast" sig "Reentered()")
-if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 CAST_LOG="$standin/11.log" \
+if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49 CAST_LOG="$standin/11.log" \
   SEND_REVERTS="$reentered" PENDING=10000000000000000000 PENDING_AFTER=9999999999999999999 \
   bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
   fail "a refused delivery was reported as sent"
@@ -118,17 +118,17 @@ fi
 grep -q "Core refused: Reentered" <<<"$said" || fail "the refusal is not named: $said"
 grep -q "left while this was sent" <<<"$said" && fail "a part that left in between was named as the cause: $said"
 pass "a part that left in between is not named as the cause of a refusal"
-if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 CAST_LOG="$standin/12.log" \
+if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49 CAST_LOG="$standin/12.log" \
   SEND_REVERTS=0x08c379a0 TRANSFER_REVERTS=BLACKLISTED PENDING=10000000000000000000 PENDING_AFTER=9999999999999999999 \
   bash "$kit" withdraw $T $P -- --from $F 2>&1 >/dev/null); then
   fail "a refused delivery was reported as sent"
 fi
-grep -q "^cast call --from 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 $T transfer(address,uint256)(bool) $P 9999999999999999999 " "$standin/12.log" ||
+grep -q "^cast call --from 0x313469E9EC48AaEAE9470496841c50446E28dB49 $T transfer(address,uint256)(bool) $P 9999999999999999999 " "$standin/12.log" ||
   fail "the token was not asked about what Core moves after a part left: $(grep 'transfer(' "$standin/12.log")"
 grep -q "the token refused to send to this payee (it says: BLACKLISTED)" <<<"$said" || fail "the token's reason is not told: $said"
 pass "a token's refusal after a part left is asked of all that waits now, the sum Core moves"
-for wrong in "$T:the token's own contract" "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7:Core itself" "0x0000000000000000000000000000000000000000:the zero address" "0xaBcDef1111111111111111111111111111111111:slip"; do
-  if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 CAST_LOG="$standin/13.log" PENDING=5 \
+for wrong in "$T:the token's own contract" "0x313469E9EC48AaEAE9470496841c50446E28dB49:Core itself" "0x0000000000000000000000000000000000000000:the zero address" "0xaBcDef1111111111111111111111111111111111:slip"; do
+  if said=$(env FOUNDRY_BIN="$standin" RPC=http://127.0.0.1:1 CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49 CAST_LOG="$standin/13.log" PENDING=5 \
     bash "$kit" withdraw $T $P "${wrong%%:*}" -- --from $P 2>&1); then
     fail "a withdraw to ${wrong#*:} was sent: $said"
   fi
@@ -206,7 +206,7 @@ kit() { bash "$kit" "$@"; }
 
 # ---- P. the pinned Core ----
 step "P. the pinned Core"
-expect_eq "$CORE" 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 "Core deployed here at the address it has on Base Sepolia"
+expect_eq "$CORE" 0x313469E9EC48AaEAE9470496841c50446E28dB49 "Core deployed here at the address it has on Base Sepolia"
 said=$(CORE=0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251 bash "$kit" status 1 2>&1) && fail "the earlier Core was accepted: $said"
 grep -q "is the earlier Core" <<<"$said" && grep -q "git show 7d04a735:contracts/exit/ahand.sh" <<<"$said" || fail "the earlier Core: refused without its kit: $said"
 pass "the earlier Core is refused with the way to its own kit"

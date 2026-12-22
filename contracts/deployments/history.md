@@ -15,13 +15,15 @@ describe the earlier Core and keep its addresses.
 
 ## `84532-history.json`: Base Sepolia
 
-Seven Cores were replaced on Base Sepolia before the current one. The first four (July 2026) are the
+Eight Cores were replaced on Base Sepolia before the current one. The first four (July 2026) are the
 earlier Core that the numbered folders of `docs/` describe, created with plain CREATE from one
 account. The fifth (November 2026) is the first Core made through the deterministic deployer, from
-the salt `aHand.core/1`; the sixth and seventh came the same way, each from a later build. The
+the salt `aHand.core/1`; the next three came the same way, each from a later build. The
 seventh, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, is the earlier Core built before the fixes that followed the AI reviews, replaced in
-December 2026 by the Core after them. Each of the last three keeps its record in its entry as it
-stood, the seventh's with the Tip that went with it.
+December 2026 by the Core after them. The eighth, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, is that earlier Core:
+the same code as the current one, built by solc 0.8.35 where the current one is built by 0.8.39, so
+only the metadata at its end differs, and with it the address. Each of the last four keeps its record
+in its entry as it stood, the last two with the Tip that went with them.
 
 Some sites still read a replaced Core: in November 2026, `https://ahand.in` was built from `main`
 and read `0x840C2D884ad2d17c3756c4cc86C84E801A57E811`, and `https://exp-e2e.ahand.in` read

@@ -210,7 +210,7 @@ describe("a Hand's Bitsocial post", () => {
 
   it("the raiser's mark holds for one author under one Hand, by the Hand's own inbox key", () => {
     const inbox = bytesToHex(schnorr.getPublicKey(secret.slice(2)));
-    const mark = { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: 62n, author: "12D3KooWJ1Ts" } as const;
+    const mark = { chainId: 84532, core: "0x313469E9EC48AaEAE9470496841c50446E28dB49", handId: 62n, author: "12D3KooWJ1Ts" } as const;
     const signature = signRaiserMark(secret, mark);
     expect(isRaiserMark(signature, inbox, mark)).toBe(true);
     for (const other of [{ ...mark, author: "12D3Other" }, { ...mark, handId: 63n }, { ...mark, chainId: 8453 }]) expect(isRaiserMark(signature, inbox, other)).toBe(false);

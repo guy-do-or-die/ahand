@@ -264,14 +264,14 @@ function Money({ address }: { address: Address }) {
 function Hands({ address }: { address: Address | undefined }) {
   const raised = useMyHands();
   const shaken = useShaken();
-  const sent = useMyAnswers().entries;
+  const sent = useMyAnswers();
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.hands")}>
       <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
-      {shaken.status === "ok" && shaken.value.length > 0 ? <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} /> : null}
-      {/* Like the row above: the answers this device sent stand here only when there are some. */}
-      {sent.length > 0 ? <RowLink to="/my/given" label={t("common.person.hands.given")} value={String(sent.length)} /> : null}
+      {/* All three lists stand here whatever they hold, a zero too: the group is the same for everyone and does not grow by a row after a person's first answer. */}
+      <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} testId={TID.shell.personShaken} />
+      <RowLink to="/my/given" label={t("common.person.hands.given")} value={sent.loaded ? String(sent.entries.length) : undefined} testId={TID.shell.personGiven} />
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />
     </Section>
   );

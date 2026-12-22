@@ -92,13 +92,6 @@ export const SITES: Record<SiteName, Site> = {
   main: { network: PUBLIC_NETWORK, home: "base", root: "apps/web" },
   test: { network: "base-sepolia", home: "base-sepolia", root: "apps/test-site" },
 };
-/**
- * How many Hands Core on Base Sepolia had when the site left that network: until then a number alone
- * after the site's address (`/12`) named one of them, and since then it names the Hand of that number
- * on the site's own network (src/shell/OldNumber.tsx says so). Read again in the commit that moves
- * the site: `cast call <core> "handsCount()(uint256)" --rpc-url https://sepolia.base.org`.
- */
-export const OLD_HANDS = 53;
 
 /** A site's Root Directory, and its vercel.json. */
 export const rootOf = (name: SiteName) => join(REPO_ROOT, SITES[name].root);
@@ -328,8 +321,7 @@ export function siteAddress(name: SiteName): string {
 
 /**
  * The configuration a site is built with: its network's, at its own address. While the two stand on
- * two networks each names the other (`elsewhere`), so a link to the other's Hand leads there, and
- * the site also says how many Hands its old numbers named. `main` is the network the site is on (tests).
+ * two networks each names the other (`elsewhere`), so a link to the other's Hand leads there. `main` is the network the site is on (tests).
  */
 export function siteConfig(name: SiteName, main: Network = SITES.main.network): Record<string, unknown> {
   const networkOf = (site: SiteName) => (site === "main" ? main : SITES[site].network);
@@ -338,7 +330,6 @@ export function siteConfig(name: SiteName, main: Network = SITES.main.network): 
   const elsewhere = {
     chainId: JSON.parse(readFileSync(configFileOf(networkOf(other)), "utf8")).chain.id as number,
     site: siteAddress(other),
-    ...(name === "main" ? { oldHands: OLD_HANDS } : {}),
   };
   return {
     ...publicConfig(configFileOf(network), deploymentFileOf(network)),

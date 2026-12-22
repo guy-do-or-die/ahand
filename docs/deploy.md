@@ -28,7 +28,7 @@ bash contracts/script/check-deployment.sh contracts/deployments/84532.json https
 
 It compares `initcodeHash` with the AHandCore in `contracts/out`, so run `forge build` in `contracts/` first. Without that build, or with one made from another `src/AHandCore.sol` than the tree's, it stops with a FAIL instead of saying "holds": a record it has not compared with this tree is not called sound.
 
-A file whose `core` is the zero address is a placeholder: a chain prepared for, where Core is not deployed yet (`contracts/deployments/8453.json`, see [Genesis on Base](#genesis-on-base)). Every value in it but `chainId` is zero, empty or null. Nothing reads it as a deployment: `parseDeployment` refuses it, the generation of `@ahand/abi` leaves the chain out of `DEPLOYMENTS`, `check-deployment.sh` stops on it, and `Deploy.s.sol` writes the real record over it without `DEPLOY_OVERWRITE`. A placeholder filled in halfway is refused everywhere: fill in every field or none.
+A file whose `core` is the zero address is a placeholder: a chain prepared for, where Core is not deployed yet, as `contracts/deployments/8453.json` was before [Genesis on Base](#genesis-on-base). Every value in it but `chainId` is zero, empty or null. Nothing reads it as a deployment: `parseDeployment` refuses it, the generation of `@ahand/abi` leaves the chain out of `DEPLOYMENTS`, `check-deployment.sh` stops on it, and `Deploy.s.sol` writes the real record over it without `DEPLOY_OVERWRITE`. A placeholder filled in halfway is refused everywhere: fill in every field or none.
 
 ## Replaced Cores
 
@@ -46,14 +46,14 @@ Core's source is published for its address on Base Sepolia, built with the setti
 
 | Explorer | Core's page |
 |---|---|
-| Sourcify | <https://repo.sourcify.dev/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7> |
-| Blockscout | <https://base-sepolia.blockscout.com/address/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7?tab=contract> (reads Sourcify) |
-| BaseScan | <https://sepolia.basescan.org/address/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7#code> |
+| Sourcify | <https://repo.sourcify.dev/84532/0x313469E9EC48AaEAE9470496841c50446E28dB49> |
+| Blockscout | <https://base-sepolia.blockscout.com/address/0x313469E9EC48AaEAE9470496841c50446E28dB49?tab=contract> (reads Sourcify) |
+| BaseScan | <https://sepolia.basescan.org/address/0x313469E9EC48AaEAE9470496841c50446E28dB49#code> |
 
 Sourcify answers without a browser; `exact_match` means the creation code and the code on chain match, the metadata hash too, so the published files are the very ones compiled:
 
 ```sh
-curl -s https://sourcify.dev/server/v2/contract/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 | jq -r .match
+curl -s https://sourcify.dev/server/v2/contract/84532/0x313469E9EC48AaEAE9470496841c50446E28dB49 | jq -r .match
 # exact_match
 ```
 
@@ -67,7 +67,7 @@ A Write Contract tab on an explorer is one of the three ways out without this si
 cd contracts && "${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" build && "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" keccak "$(jq -r .bytecode.object out/AHandCore.sol/AHandCore.json)"
 ```
 
-This is the line `/core` prints. The hash does not depend on the folder the clone sits in: `contracts/foundry.toml` turns Foundry's auto-detected remappings off and names two relative ones, because an absolute path would end up in Core's metadata and so in the initcode. The settings the hash depends on are in `foundry.toml` (solc 0.8.35, 200 optimizer runs, `evm_version` prague) and OpenZeppelin 5.6.1 under `contracts/lib`.
+This is the line `/core` prints. The hash does not depend on the folder the clone sits in: `contracts/foundry.toml` turns Foundry's auto-detected remappings off and names two relative ones, because an absolute path would end up in Core's metadata and so in the initcode. The settings the hash depends on are in `foundry.toml` (solc 0.8.39, 200 optimizer runs, `evm_version` prague) and OpenZeppelin 5.6.1 under `contracts/lib`.
 
 ## Checking a chain in one command
 
@@ -97,9 +97,9 @@ diff <(jq -S '{hash, files}' apps/web/dist/build.json) <(curl -s https://<the si
 
 ## Genesis on Base
 
-Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
+Core went to Base (chain 8453) the way it went to Base Sepolia, by the steps below: the same initcode through the same deterministic deployer, so to the same address, `0x313469E9EC48AaEAE9470496841c50446E28dB49`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
 
-`contracts/deployments/8453.json` stands ready as a placeholder (above); the deploy writes the real record over it.
+`contracts/deployments/8453.json` stood ready as a placeholder (above), and the deploy wrote the real record over it.
 
 ### Before
 
@@ -113,14 +113,14 @@ Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcod
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" keccak "$(jq -r .bytecode.object out/AHandCore.sol/AHandCore.json)"
    # equals initcodeHash of deployments/84532.json
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" compute-address 0x4e59b44847b379578588920cA78FbF26c0B4956C --salt "$(jq -r .salt deployments/84532.json)" --init-code-hash "$(jq -r .initcodeHash deployments/84532.json)"
-   # Computed Address: 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7
+   # Computed Address: 0x313469E9EC48AaEAE9470496841c50446E28dB49
    ```
 
 5. **The chain.** The deterministic deployer has code on Base, and Core's address has none yet (if it has, someone already deployed this very Core, and the script only records it):
 
    ```sh
    "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x4e59b44847b379578588920cA78FbF26c0B4956C --rpc-url https://mainnet.base.org
-   "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7 --rpc-url https://mainnet.base.org
+   "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" code 0x313469E9EC48AaEAE9470496841c50446E28dB49 --rpc-url https://mainnet.base.org
    ```
 
 6. **A dry run**, which needs no key, sends nothing and prints the record it would write: `DEPLOY_TIP=true "${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" script script/Deploy.s.sol --rpc-url https://mainnet.base.org --sender <the account's address>`.
@@ -140,7 +140,7 @@ After a stop half way run the same command again: it sends only what is missing.
 1. Publish the source on Sourcify and BaseScan, as for Base Sepolia, with `--chain 8453`, and check that Sourcify answers `exact_match` (`https://sourcify.dev/server/v2/contract/8453/<core>`); Blockscout (`base.blockscout.com`) reads Sourcify.
 2. `bun install --frozen-lockfile`, then `bun run --cwd packages/abi generate`: `DEPLOYMENTS` gets 8453, and `NETWORKS[8453].deployment` and `coreOf(8453)` answer with it. The tests hold the record to this tree from then on (`DeploymentRecordTest` in `contracts/test/Deploy.t.sol`, `packages/abi/src/deployment.test.ts`). The records are inside the site's scripts, so also run `bun apps/web/deploy.ts write`: the hash of `exit.html`'s script moves in both `vercel.json` (`apps/web`, `apps/test-site`), and without it the host refuses the build.
 3. Commit the record, `packages/abi/src/generated.ts` and both `vercel.json` together, then check it from a clean clone: `bun tools/ahand.ts core-check --rpc https://mainnet.base.org`.
-4. Switch the site. The site's configuration for Base names the chain, its RPC, Circle's USDC, Core and the explorer; `apps/web/deploy.ts` builds the configuration and the record of the network `PUBLIC_NETWORK` names, one word. Set it to `"base"` (in this tree it already is), put what Core on Base Sepolia answers to `handsCount()` into `OLD_HANDS` beside it, run `bun apps/web/deploy.ts write` (the configuration is inside `exit.html`, so its hash in `vercel.json` moves), commit, and once the host has built it compare the served `/build.json` with a build of the same commit (above). Then run a round on the live site: raise, answer, thank. The test site stays on Base Sepolia ([two sites](public-test-deployment.md#two-sites-from-one-commit)).
+4. Switch the site. The site's configuration for Base names the chain, its RPC, Circle's USDC, Core and the explorer; `apps/web/deploy.ts` builds the configuration and the record of the network `PUBLIC_NETWORK` names, one word. Set it to `"base"` (in this tree it already is), run `bun apps/web/deploy.ts write` (the configuration is inside `exit.html`, so its hash in `vercel.json` moves), commit, and once the host has built it compare the served `/build.json` with a build of the same commit (above). Then run a round on the live site: raise, answer, thank. The test site stays on Base Sepolia ([two sites](public-test-deployment.md#two-sites-from-one-commit)).
 
 ## Advisories in dependencies
 

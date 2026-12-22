@@ -22,11 +22,11 @@ export const SALT = keccak256(toBytes("aHand.core/1"));
 
 /**
  * The initcode hash of the Core this tree builds, after the audit's fixes, at
- * 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7: its `thanks` keep the Give's signer, its claim and the
+ * 0x313469E9EC48AaEAE9470496841c50446E28dB49: its `thanks` keep the Give's signer, its claim and the
  * Shake count, and its `withdraw` takes an amount; aHandCoreAbi is that Core's. The earlier Core of
  * Base Sepolia is in contracts/deployments/84532-history.json.
  */
-export const CORE_INITCODE_HASH: Hex = "0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4";
+export const CORE_INITCODE_HASH: Hex = "0xfb38f4a5906c9f8f3017bc65a30619d69c03b257fcf6ff57cace3c8f7db8c8ea";
 
 /**
  * The Core a chain's record must name, by chain id, whatever contracts/out holds: Base Sepolia and

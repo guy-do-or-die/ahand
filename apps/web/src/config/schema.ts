@@ -255,16 +255,11 @@ export interface FundName {
   via?: string;
 }
 
-/** The other site: its network, its address, and what this one's old numbers named. */
+/** The other site: its network and its address. */
 export interface ElsewhereConfig {
   chainId: number;
   /** Its origin, e.g. "https://ahand.example". */
   site: string;
-  /**
-   * How many Hands a number alone after this site's address named on that network, before this
-   * site left it. Absent: this site was never there.
-   */
-  oldHands?: number;
 }
 
 /** One open list, by its kind. Its `node` is the origin the page talks to: the CSP names it. */

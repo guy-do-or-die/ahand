@@ -7,7 +7,6 @@ import { resolve } from "./routes";
 import { ErrorBoundary } from "./shell/ErrorBoundary";
 import { CoreGate } from "./shell/NoCore";
 import { NotFound } from "./shell/NotFound";
-import { OldNumber } from "./shell/OldNumber";
 import { Shell } from "./shell/Shell";
 
 /**
@@ -29,8 +28,6 @@ export function App() {
   return (
     <div ref={root} data-lang={lang} className="contents">
       <Shell path={place.path}>
-        {/* The Hand view says it itself, once it knows whether the address is this Hand's own. */}
-        {Screen && name !== "hand" ? <OldNumber place={place} params={params} /> : null}
         <ErrorBoundary key={`${place.path}${place.search}`}>
           {Screen ? (
             <CoreGate route={name} params={params}>

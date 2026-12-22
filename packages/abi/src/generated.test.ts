@@ -118,7 +118,7 @@ describe("the Core pinned per chain", () => {
   test("Base Sepolia and Ethereum Sepolia name the Core this tree builds", () => {
     expect(built).toBe(CORE_INITCODE_HASH);
     expect(base.initcodeHash).toBe(CORE_INITCODE_HASH);
-    expect(base.core).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(base.core).toBe("0x313469E9EC48AaEAE9470496841c50446E28dB49");
     expect([...read({ "84532.json": base, "11155111.json": sepolia }).keys()]).toEqual([84532, 11155111]);
   });
 

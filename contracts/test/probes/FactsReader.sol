@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {AHandCore, Shake, Give} from "../../src/AHandCore.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";

@@ -13,7 +13,7 @@ const scratch = mkdtempSync(join(tmpdir(), "ahand-deploy-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const placeholder = `{"chainId":8453,"core":"0x${"0".repeat(40)}","deployBlock":0}`;
-const record = `{"chainId":8453,"core":"0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7","deployBlock":0}`;
+const record = `{"chainId":8453,"core":"0x313469E9EC48AaEAE9470496841c50446E28dB49","deployBlock":0}`;
 
 /** deploy.sh with a forge that writes the record, as the real one does before it sends, and then does `then`. */
 function deploy(name: string, then: string) {
@@ -129,7 +129,7 @@ describe("deploy-core-and-signals.sh stopped at Signals", () => {
     });
     expect(done.exitCode).toBe(1);
     expect(done.stderr.toString()).toContain("run script/deploy-signals.sh alone");
-    expect(done.stderr.toString()).toContain("SIGNALS_CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(done.stderr.toString()).toContain("SIGNALS_CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49");
     expect(readFileSync(core, "utf8")).toBe(record);
   });
 });

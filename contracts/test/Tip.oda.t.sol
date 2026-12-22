@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Test, Vm, stdError} from "forge-std/Test.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
@@ -259,7 +259,7 @@ contract TipOdaTest is Test {
         address recordedCore = vm.parseJsonAddress(json, ".core");
         address recordedTip = vm.parseJsonAddress(json, ".tip");
         address factory = vm.parseJsonAddress(json, ".factory");
-        assertEq(recordedCore, 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7, "the Core this tree builds");
+        assertEq(recordedCore, 0x313469E9EC48AaEAE9470496841c50446E28dB49, "the Core this tree builds");
         bytes32 initcodeHash = keccak256(abi.encodePacked(type(AHandTip).creationCode, abi.encode(recordedCore)));
         assertEq(vm.computeCreate2Address(keccak256("aHand/AHandTip"), initcodeHash, factory), recordedTip);
     }

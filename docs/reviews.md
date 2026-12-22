@@ -18,9 +18,15 @@ them in this tree. A test named `…_pinned` or `test_accepted_…` fixes a beha
 
 | File | SHA-256 | Same bytes since |
 |---|---|---|
-| `contracts/src/AHandCore.sol` | `d8de67d971036e04b95a7772d9fdf17bcb29f65567e6bf26e28cdac8b793bc9e` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05 |
-| `contracts/src/AHandTip.sol` | `6e887f49ada2db071a4cc35ac628673b39c78843881a2138b45ccd6664b22475` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05 |
-| `contracts/src/AHandSignals.sol` | `d27bc89b643bfb714aff1c7f8b78b9d4f9125bcfdd7f30a854698a42a3be8f97` | 2026-12-20: declarations in the order of a Hand's life, shorter comments |
+| `contracts/src/AHandCore.sol` | `395ef0877acfa8f74785d467249ade81fb3a438cff78e3963bbbdaab5898ef99` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05, but for the compiler's version |
+| `contracts/src/AHandTip.sol` | `3802ee44c2dcbeb5cbf4823155f1d5ce6207525d90f15793a13eb3c879609b75` | [`908dee06`](https://github.com/guy-do-or-die/ahand/commit/908dee06), 2026-12-05, but for the compiler's version |
+| `contracts/src/AHandSignals.sol` | `37a5a72ba6bc1ba75eb6f2ddffc00230adeea25dc10836222d02b861db258806` | 2026-12-20: declarations in the order of a Hand's life, shorter comments; since then only the compiler's version |
+
+On 2026-12-22 the one line that names the compiler changed in every contract, from 0.8.35 to 0.8.39,
+the version with fewer known bugs. The two versions make the same code of these contracts, byte for
+byte, except the metadata at its end, which names the version and the sources: so the addresses
+changed and the behaviour did not. Before it the hashes were `d8de67d9…` for Core, `6e887f49…` for Tip
+and `d27bc89b…` for Signals, and those are the files the reviews below read.
 
 The last change of 2026-12-20 to Signals moved its declarations and shortened its comments, and
 nothing else: with the comments stripped, its 153 declarations are the same ones as in
@@ -28,7 +34,7 @@ nothing else: with the comments stripped, its 153 declarations are the same ones
 `69ba1389…`, and its ABI is the same. The checks of that day below read the file before this change,
 unless they say otherwise.
 
-So every review from 2026-12-05 on read the Core and the Tip this tree builds. No
+So every review from 2026-12-05 on read the Core and the Tip this tree builds, but for that line. No
 outside review has read the Signals this tree has: the scan of 2026-12-17 read the code before both
 changes of 2026-12-20, the one to `downRaiser` and the one that added `mintRaise` and `mintShake`,
 and the older ones read the version before
@@ -95,9 +101,11 @@ more. The project ran all three, so none is an outside review, and no contract c
   say what is left to run after a stop at Signals.
 
 The compiler's [list of known bugs](https://github.com/ethereum/solidity/blob/develop/docs/bugs.json)
-names ten for 0.8.35. The conditions of eight are not met here. The other two sit in three steps of the optimizer
-(`YulOptimizerKnowledgeBaseStaleBookkeeping`, `UnusedStoreEliminatorStaleOverlap`): built without
-those steps, all four contracts come out as the same bytes, so neither bug touched them.
+names three for 0.8.39. Two need a way of building that is not used here: the pipeline through the
+intermediate representation (`NestedSubassemblyOffsetTruncation`) and the old ABI coder
+(`ABIDecodeStaticArrayMemoryAliasing`). The third sits in one step of the optimizer
+(`UnusedStoreEliminatorStaleOverlap`): built without that step, all four contracts come out as the same
+bytes, so the bug did not touch them.
 
 ## Not done
 

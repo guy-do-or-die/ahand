@@ -162,7 +162,7 @@ describe("the footer's words", () => {
 
 describe("destinationOf: where waiting money goes", () => {
   const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as const;
-  const OTHER = "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" as const;
+  const OTHER = "0x313469E9EC48AaEAE9470496841c50446E28dB49" as const;
   const TIP = "0x1111111111111111111111111111111111111111" as const;
   const SIGNALS = "0x2222222222222222222222222222222222222222" as const;
   const ctx = { cores: [CORE, OTHER], token: B, tip: TIP, signals: SIGNALS };
@@ -188,7 +188,7 @@ describe("destinationOf: where waiting money goes", () => {
 });
 
 describe("handAsked: the hand field takes a number or whatever of the Hand's address a person holds", () => {
-  const CORE = "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" as const;
+  const CORE = "0x313469E9EC48AaEAE9470496841c50446E28dB49" as const;
   const OTHER = "0x5FbDB2315678afecb367f032d93F642f64180aa3" as const;
   const SITE = "https://ahand.in";
   const options = { canonicalCore: CORE, siteChain: 84532 };

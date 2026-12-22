@@ -10,11 +10,11 @@ them is needed to get money out.
 
 ## State
 
-- Core and Tip are on Base Sepolia, a test network: their addresses and blocks are in
-  [`contracts/deployments/84532.json`](contracts/deployments/84532.json), and anyone can check that
-  the code there is the Core this tree builds ([deploy](docs/deploy.md)). On Base they take the same
-  addresses, and [`contracts/deployments/8453.json`](contracts/deployments/8453.json) says whether
-  they are there: a `core` of zeros means not yet.
+- Core, Tip and Signals are on Base: their addresses and blocks are in
+  [`contracts/deployments/8453.json`](contracts/deployments/8453.json) and
+  [`8453-signals.json`](contracts/deployments/8453-signals.json), and anyone can check that the code
+  there is the code this tree builds ([deploy](docs/deploy.md)). Core and Tip are on Base Sepolia, a test
+  network, at the same addresses ([`84532.json`](contracts/deployments/84532.json)).
 - Core is unaudited. What was checked: [reviews](docs/reviews.md). What it can't promise, by design:
   [limits](docs/limits.md).
 - This tree builds the app of `https://ahand.in` against Base, with rewards in real USDC

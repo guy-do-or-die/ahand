@@ -37,7 +37,7 @@ concurrency:
 env:
   # Every script calls Foundry by path (bare `forge` may be another program).
   FOUNDRY_BIN: /home/runner/.foundry/bin
-  CORE_SHA256: d8de67d971036e04b95a7772d9fdf17bcb29f65567e6bf26e28cdac8b793bc9e
+  CORE_SHA256: 395ef0877acfa8f74785d467249ade81fb3a438cff78e3963bbbdaab5898ef99
 
 jobs:
   # Core: forge build, the deployed Core and the ABI package against that build, every forge test,
@@ -167,6 +167,7 @@ jobs:
         run: |
           bun run check:catalogue
           bun run check:atlas
+          bun run check:addresses
 
       # The local gate's runner (bun run check): failures, the order, and that it runs every check.
       - name: Gate runner tests

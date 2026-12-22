@@ -6,7 +6,7 @@ import { fixtureRelay, freePort, spawnRelay, type RelayProcess } from "./helpers
 
 const NOW = Math.floor(Date.now() / 1000);
 const TO = { via: "farcaster" as const, url: "https://api.farcaster.xyz/v1/frame-notifications", token: "tok-secret", lang: "ru", site: "https://ahand.test" };
-const THANKS = { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "12", signer: "0x1111111111111111111111111111111111111111", dataHash: `0x${"AB".repeat(32)}` };
+const THANKS = { chainId: 84532, core: "0x313469E9EC48AaEAE9470496841c50446E28dB49", handId: "12", signer: "0x1111111111111111111111111111111111111111", dataHash: `0x${"AB".repeat(32)}` };
 const watch = (over: Partial<Watch> = {}): Watch => ({ v: 1, role: "raiser", to: [TO], read: [], ...over });
 const server = newChatKey();
 const dOf = (event: NostrEvent) => event.tags.find((tag) => tag[0] === "d")![1]!;

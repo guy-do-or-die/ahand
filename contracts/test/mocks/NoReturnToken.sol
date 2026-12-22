@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 /// @notice Six-decimal USDT-shaped token: `transfer` and `transferFrom`
 ///         return no data at all, which still counts as success.
