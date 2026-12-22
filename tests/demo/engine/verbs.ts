@@ -619,21 +619,19 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const actor = who!;
       const { page } = actor;
       const account = walletOf(actor.persona.wallet).address(actor.persona.wallet as never)!;
-      const ids = action.signal === "✋" ? { waiting: TID.shell.personRaiseWaiting, take: TID.shell.personRaiseTake, taken: TID.shell.personRaiseTaken } : { waiting: TID.shell.personShakeWaiting, take: TID.shell.personShakeTake, taken: TID.shell.personShakeTaken };
+      const ids = action.signal === "✋" ? { waiting: TID.shell.personRaiseWaiting, taken: TID.shell.personRaiseTaken } : { waiting: TID.shell.personShakeWaiting, taken: TID.shell.personShakeTaken };
       await connected(actor);
       const before = (await world.held(account))[action.signal];
       await press(ctx, page.getByTestId(TID.shell.personOpen).first());
       const disc = page.getByTestId(TID.shell.personSignals).locator(`button[data-signal="${action.signal}"]`);
-      // The figure on the disc's edge says something waits; the disc opens the line that records it.
+      // The figure on the disc's edge says something waits, and a press on the disc records it.
       await expect(disc.locator(".ah-signal__more")).toBeVisible({ timeout: 30_000 });
-      await press(ctx, disc);
-      await expect(page.getByTestId(ids.waiting)).toBeVisible();
       await ctx.form();
-      await expect(page.getByTestId(ids.take)).toBeEnabled({ timeout: 20_000 });
-      await press(ctx, page.getByTestId(ids.take));
+      await press(ctx, disc);
       const taken = page.getByTestId(ids.taken);
-      await expect(taken).toBeVisible({ timeout: 60_000 });
-      const said = BigInt((await taken.innerText()).match(/\d+/)?.[0] ?? "0");
+      // Said for a screen reader only: the count in the disc is what the eye gets.
+      await expect(taken).toBeAttached({ timeout: 60_000 });
+      const said = BigInt((await taken.textContent())?.match(/\d+/)?.[0] ?? "0");
       expect((await world.held(account))[action.signal] - before, `the ${action.signal} the sheet says it recorded are on the chain`).toBe(said);
       await ctx.director.beat(1_500);
       await page.locator("dialog[open] .ah-sheet__close").click();

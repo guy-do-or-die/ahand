@@ -84,7 +84,7 @@ export const shakerRecords = defineScenario({
       who: "alex",
       do: "record",
       signal: "🤝",
-      form: [{ see: "shell.personShakeWaiting", attr: { "data-value": "1" } }],
+      form: [{ see: "shell.personSignals" }],
       expect: [{ signals: "@alex", change: { "🤝": 1 } }, { signals: "@nina", change: {} }, { signals: "@gina", change: {} }],
     },
   ],

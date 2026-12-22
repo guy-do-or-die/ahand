@@ -163,7 +163,6 @@ const en = {
   "common.person.signals.up": "Counted",
   "common.person.signals.down": "Put by others",
   "common.person.signals.waiting": "{marks} to record",
-  "common.person.signals.record": "Record",
   "common.person.signals.recording": "Recording",
   "common.person.signals.recordingOf": "Recording {at} of {of}",
   "common.person.signals.recorded": "Recorded: {marks}.",

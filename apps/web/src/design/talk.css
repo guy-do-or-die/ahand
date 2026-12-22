@@ -585,18 +585,15 @@ dialog.ah-sheet .ah-sheet__panel {
   right: auto;
   left: -5px;
 }
-/* The line that records them: its words, one quiet action and the fee, on one baseline where they fit. */
-.ah-take {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 12px;
+/* While they are on their way the figure gives its place to the three dots of a message on its way. */
+.ah-signal__more .ah-chat__writing {
+  gap: 2px;
+  height: 1em;
 }
-.ah-take .ah-quiet {
-  min-height: 32px;
-}
-.ah-take .ah-cost {
-  flex-basis: 100%;
+.ah-signal__more .ah-chat__writing i {
+  width: 3px;
+  height: 3px;
+  opacity: 0.8;
 }
 /* The pressed gesture's words, under its own disc: the room left beside them is shared out as the
    row shares its own, so the first disc's words begin at the left edge, the last one's end at the

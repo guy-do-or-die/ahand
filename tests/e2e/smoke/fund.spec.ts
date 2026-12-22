@@ -1160,7 +1160,7 @@ test("a small 👎 on the helper: the screen names the fund, says it is counted 
   await context.close();
 });
 
-test("a ✋ waits in the raiser's own sheet: the disc says how many, its line records them with one press, and Signals holds them", async ({ page }) => {
+test("a ✋ waits in the raiser's own sheet: the disc says how many, a press on it records them, and Signals holds them", async ({ page }) => {
   // A hand of account 1 nobody recorded a ✋ for.
   const made = shakenAndGiven({ reward: "5" });
   expect(await read<boolean>("raiseMinted", [made.handId])).toBe(false);
@@ -1172,20 +1172,18 @@ test("a ✋ waits in the raiser's own sheet: the disc says how many, its line re
   await page.getByTestId("shell-person-open").click();
   const row = page.getByTestId("shell-person-signals");
   const disc = row.locator('[data-signal="✋"]');
-  // Nothing opens by itself: the disc carries a small figure, and its line stands only once it is pressed.
+  // Nothing is sent by itself: the disc carries a small figure, and nothing under the row asks for anything.
   await expect(disc.locator(".ah-signal__more")).toHaveText(/^\+\d+$/, { timeout: 30_000 });
-  await expect(page.getByTestId("shell-person-raise-take")).toHaveCount(0);
+  await expect(page.getByTestId("shell-person-signal-said")).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/20-raise-waits.png` });
-  await disc.click();
-  const waiting = page.getByTestId("shell-person-raise-waiting");
-  await expect(waiting).toContainText(/^\d+ to record/);
-  const count = Number(await waiting.getAttribute("data-value"));
+  const count = Number((await disc.locator(".ah-signal__more").innerText()).slice(1));
   expect(count).toBeGreaterThan(0);
+  const waiting = page.getByTestId("shell-person-raise-waiting");
   // The test account's wallet asks about each call apart, so a press asks for three at most; the rest wait for the next.
   const batch = Math.min(count, 3);
-  await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 20_000 });
+  // The press on the disc is the recording: no line with a button comes first.
+  await disc.click();
   if (shots) await page.screenshot({ path: `${shots}/21-raise-line.png` });
-  await page.getByTestId("shell-person-raise-take").click();
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveText(`Recorded: ${batch}.`, { timeout: 45_000 });
   await expect.poll(raises, { timeout: 20_000 }).toBe(before + BigInt(batch));
   await expect(disc.locator(".ah-signal__count")).toHaveText(String(before + BigInt(batch)), { timeout: 20_000 });
@@ -1197,7 +1195,7 @@ test("a ✋ waits in the raiser's own sheet: the disc says how many, its line re
   }
 });
 
-test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the disc says how many, one press takes them, and Signals holds them", async ({ browser, page }) => {
+test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the disc says how many, a press on it takes them, and Signals holds them", async ({ browser, page }) => {
   // A hand of account 1 passed on by account 2, answered by account 4 and thanked.
   const { handId } = await thanked(page);
   const SHAKER = account(2);
@@ -1215,17 +1213,13 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
   await theirs.getByTestId("shell-person-open").click();
   const disc = theirs.getByTestId("shell-person-signals").locator('[data-signal="🤝"]');
   await expect(disc.locator(".ah-signal__more")).toHaveText(/^\+\d+$/, { timeout: 30_000 });
-  await expect(theirs.getByTestId("shell-person-shake-take")).toHaveCount(0);
+  await expect(theirs.getByTestId("shell-person-signal-said")).toHaveCount(0);
   if (shots) await theirs.screenshot({ path: `${shots}/23-shake-waits.png` });
-  await disc.click();
-  const waiting = theirs.getByTestId("shell-person-shake-waiting");
-  await expect(waiting).toContainText(/^\d+ to record/);
-  const count = Number(await waiting.getAttribute("data-value"));
+  const count = Number((await disc.locator(".ah-signal__more").innerText()).slice(1));
   expect(count).toBeGreaterThan(0);
-  await expect(waiting.locator(".ah-cost")).toBeVisible({ timeout: 30_000 });
-  if (shots) await theirs.screenshot({ path: `${shots}/24-shake-line.png` });
   const batch = Math.min(count, 3);
-  await theirs.getByTestId("shell-person-shake-take").click();
+  await disc.click();
+  if (shots) await theirs.screenshot({ path: `${shots}/24-shake-line.png` });
   await expect(theirs.getByTestId("shell-person-shake-taken")).toHaveText(`Recorded: ${batch}.`, { timeout: 45_000 });
   await expect.poll(shakes, { timeout: 20_000 }).toBe(before + BigInt(batch));
   await expect(disc.locator(".ah-signal__count")).toHaveText(String(before + BigInt(batch)), { timeout: 20_000 });
@@ -1254,12 +1248,14 @@ async function raisedMany(n: number): Promise<Person> {
   return who;
 }
 const raisesOf = async (who: Person) => (await read<bigint[]>("balanceOfBatch", [[who.address], [1n]]))[0]!;
-const take = (page: Page) => page.getByTestId("shell-person-raise-take");
-/** The viewer's own sheet with the line of their ✋ open, and so many waiting. */
+/** The ✋ disc: a press on it records what waits. */
+const take = (page: Page) => page.getByTestId("shell-person-signals").locator('button[data-signal="✋"]');
+/** What the sheet says while they go: "Recording 2 of 3". */
+const going = (page: Page) => page.getByTestId("shell-person-raise-waiting");
+/** The viewer's own sheet, with so many ✋ waiting on the disc. Nothing is pressed. */
 async function opensRaises(page: Page, waiting: number): Promise<void> {
   await page.getByTestId("shell-person-open").click();
-  await page.getByTestId("shell-person-signals").locator('[data-signal="✋"]').click();
-  await expect(page.getByTestId("shell-person-raise-waiting")).toHaveAttribute("data-value", String(waiting), { timeout: 30_000 });
+  await expect(take(page).locator(".ah-signal__more")).toHaveText(`+${waiting}`, { timeout: 30_000 });
 }
 
 test("✋ with a wallet that takes batches: one confirmation records them all", async ({ browser }) => {
@@ -1268,7 +1264,7 @@ test("✋ with a wallet that takes batches: one confirmation records them all", 
   await page.goto("/");
   await comesIn(page);
   await opensRaises(page, 4);
-  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
   await take(page).click();
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 4.", { timeout: 45_000 });
   expect(wallet.batches()).toHaveLength(1);
@@ -1282,7 +1278,7 @@ test("✋ one by one, a no at the second: what is recorded is said, never that n
   await page.goto("/");
   await comesIn(page);
   await opensRaises(page, 4);
-  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
 
   // No at the first: nothing went.
   wallet.refuse("eth_sendTransaction", { code: 4001, message: "User rejected the request." });
@@ -1291,16 +1287,16 @@ test("✋ one by one, a no at the second: what is recorded is said, never that n
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveCount(0);
 
   // Yes to one, no to the next.
-  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
   const before = wallet.asked("eth_sendTransaction");
   const first = wallet.hold("eth_sendTransaction");
   await take(page).click();
   await expect.poll(() => wallet.asked("eth_sendTransaction")).toBe(before + 1);
-  await expect(take(page)).toHaveText("Recording 1 of 3");
+  await expect(going(page)).toHaveText("Recording 1 of 3");
   const second = wallet.hold("eth_sendTransaction");
   first();
   await expect.poll(() => wallet.asked("eth_sendTransaction"), { timeout: 20_000 }).toBe(before + 2);
-  await expect(take(page)).toHaveText("Recording 2 of 3");
+  await expect(going(page)).toHaveText("Recording 2 of 3");
   wallet.refuse("eth_sendTransaction", { code: 4001, message: "User rejected the request." });
   second();
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 1.", { timeout: 20_000 });
@@ -1308,7 +1304,7 @@ test("✋ one by one, a no at the second: what is recorded is said, never that n
   await expect(page.getByTestId("shell-person-raise-waiting")).toHaveAttribute("data-value", "3", { timeout: 20_000 });
   expect(await raisesOf(who)).toBe(1n);
 
-  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
   await take(page).click();
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 3.", { timeout: 45_000 });
   await expect(page.getByTestId("shell-person-raise-failed")).toHaveCount(0);
@@ -1322,7 +1318,7 @@ test("✋ with the wallet's answer lost at the first of three: it is found, and 
   await page.goto("/");
   await comesIn(page);
   await opensRaises(page, 3);
-  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
   wallet.lose("eth_sendTransaction", { code: -32603, message: "Internal JSON-RPC error." });
   await take(page).click();
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 1.", { timeout: 60_000 });
@@ -1338,14 +1334,15 @@ test("✋ on their way with the sheet closed: opened again it follows them, and 
   await page.goto("/");
   await comesIn(page);
   await opensRaises(page, 2);
-  await expect(take(page)).toBeEnabled({ timeout: 20_000 });
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
   await take(page).click();
   await expect.poll(() => wallet.batches().length, { timeout: 20_000 }).toBe(1);
   await shutSheet(page);
   await page.getByTestId("shell-person-open").click();
-  await page.getByTestId("shell-person-signals").locator('[data-signal="✋"]').click();
+  // A press on the disc now only follows the send that is on its way: it sends nothing more.
+  await take(page).click();
   await expect(page.getByTestId("shell-person-raise-failed")).toHaveAttribute("data-value", "on-its-way", { timeout: 20_000 });
-  if ((await take(page).count()) > 0) await expect(take(page)).toBeDisabled();
+  await expect(take(page)).toHaveAttribute("aria-busy", "true");
   wallet.report("landed");
   await expect(page.getByTestId("shell-person-raise-failed")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId("shell-person-raise-waiting")).toHaveCount(0, { timeout: 20_000 });

@@ -13,11 +13,9 @@ export const TID = {
     personSignals: "shell-person-signals", // data-value: the counts of ✋, 🤝, 🙌, 🙏, 👍, 👎, in order
     personDownNext: "shell-person-down-next", // data-value: what is counted against / what the next 👎 comes at, in millionths
     personRaiseWaiting: "shell-person-raise-waiting", // data-value: how many ✋ wait to be recorded
-    personRaiseTake: "shell-person-raise-take",
     personRaiseTaken: "shell-person-raise-taken",
     personRaiseFailed: "shell-person-raise-failed",
     personShakeWaiting: "shell-person-shake-waiting", // data-value: how many 🤝 wait to be taken
-    personShakeTake: "shell-person-shake-take",
     personShakeTaken: "shell-person-shake-taken",
     personShakeFailed: "shell-person-shake-failed",
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them

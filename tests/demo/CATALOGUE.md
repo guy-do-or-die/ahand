@@ -1203,7 +1203,7 @@ Runs on: stand · covers: uc:signals, flow:person · tags: signals, margins
    - balance of @alex: changes by 2
    - Signals recorded for @alex: nothing
 7. Alex records their 🤝
-   - before the swipe: screen: `shell.personShakeWaiting` shows, data-value=1
+   - before the swipe: screen: `shell.personSignals` shows
    - Signals recorded for @alex: 1 🤝
    - Signals recorded for @nina: nothing
    - Signals recorded for @gina: nothing

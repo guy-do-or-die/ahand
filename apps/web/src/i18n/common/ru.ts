@@ -148,7 +148,6 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.signals.up": "Засчитано",
   "common.person.signals.down": "Поставили другие",
   "common.person.signals.waiting": "Можно записать: {marks}",
-  "common.person.signals.record": "Записать",
   "common.person.signals.recording": "Записываем",
   "common.person.signals.recordingOf": "Записываем {at} из {of}",
   "common.person.signals.recorded": "Записано: {marks}.",
