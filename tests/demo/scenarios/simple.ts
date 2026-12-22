@@ -214,5 +214,6 @@ export const publicPages = defineScenario({
     { who: "sam", do: "goto", path: "/1/proof", caption: "Sam opens the passport of Hand 1", expect: [{ see: "proof.tally", attr: { "data-done": "true" } }] },
     { who: "sam", do: "goto", path: "/without-us", caption: "Sam opens the page about going on without this site", expect: [{ see: "about.getApp" }] },
   ],
+  opensHand1: true,
   checks: [],
 });
