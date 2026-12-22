@@ -30,6 +30,7 @@
   "notify": true,
   "count": true,
   "privy": { "appId": "clxza1y1i002l14812i4gmrq3", "origins": ["https://ahand.in", "https://www.ahand.in", "https://farcaster.xyz"] },
+  "lists": [{ "kind": "bitsocial", "node": "https://list.ahand.in", "community": "12D3KooWDNkZGgLXvSchEYKzGXtvQHLtahm6g5gdnvPYX5bo1SEw", "report": "report@ahand.in" }],
   "names": { "resolver": "https://api.web3.bio" },
   "prices": {
     "date": "2026-12-13",

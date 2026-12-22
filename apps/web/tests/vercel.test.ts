@@ -992,7 +992,7 @@ describe("the function as Vercel puts it together: the build's folder, traced, a
     // What is the network's own, written out for each the public build can be made for.
     const network = {
       84532: { VIEW_RPC: "https://sepolia.base.org,https://base-sepolia-rpc.publicnode.com,https://base-sepolia.gateway.tenderly.co", VIEW_TOKENS: "0x036CbD53842c5426634e7929541eC2318f3dCF7e:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/84532/rpc", VIEW_LISTS: "https://list-test.ahand.in" },
-      8453: { VIEW_RPC: "https://base-rpc.publicnode.com,https://base.gateway.tenderly.co,https://mainnet.base.org", VIEW_TOKENS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/8453/rpc" },
+      8453: { VIEW_RPC: "https://base-rpc.publicnode.com,https://base.gateway.tenderly.co,https://mainnet.base.org", VIEW_TOKENS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913:6:USDC:$", VIEW_BUNDLER: "https://public.pimlico.io/v2/8453/rpc", VIEW_LISTS: "https://list.ahand.in" },
     }[config.chain.id as 84532 | 8453];
     expect(JSON.parse(readFileSync(join(web, FUNCTION_DIR, "view.json"), "utf8"))).toEqual({
       // The one token the public configuration lists, as a dollar token, its RPCs in order, and its bundler if it has one.
