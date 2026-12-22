@@ -71,6 +71,28 @@ describe("gesture emoji", () => {
     expect(renderToStaticMarkup(<SwipeButton gesture={kind} still>Go</SwipeButton>)).toContain("ah-gesture--still");
   });
 
+  test("a button that stepped aside keeps its fill's shape, takes the quiet tone, and its hand stands still", () => {
+    const plain = renderToStaticMarkup(
+      <SwipeButton gesture="thank" variant="amber">
+        Go
+      </SwipeButton>,
+    );
+    const aside = renderToStaticMarkup(
+      <SwipeButton gesture="thank" variant="amber" aside>
+        Go
+      </SwipeButton>,
+    );
+    expect(plain).not.toContain("data-aside");
+    expect(aside).toContain('data-aside=""');
+    expect(aside).toContain("ah-swipe--amber");
+    expect(aside).toContain("ah-gesture--still");
+    expect(aside).not.toContain("disabled");
+    const look = rule(components, ".ah-swipe[data-aside]");
+    expect(look).toMatch(/--swipe-fill:\s*var\(--sunken\)/);
+    expect(look).toMatch(/color:\s*var\(--ink\)/);
+    expect(look).not.toMatch(/mask|opacity/);
+  });
+
   test("a swipe button says only when its gesture moves, never a second animation", () => {
     expect(rule(components, ".ah-swipe__emoji")).toMatch(/--gesture-turn:\s*1\.25s/);
     // A gesture's own rule on the hand, where there is one, says when it moves and nothing of how:

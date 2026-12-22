@@ -13,6 +13,12 @@ export interface SwipeButtonProps extends ButtonHTMLAttributes<HTMLButtonElement
   emoji?: string;
   /** Suppress the idle animation (mock 02 keeps 👍 static). */
   still?: boolean;
+  /**
+   * Not the next thing to press: words typed beside the button wait to be sent, and the control
+   * that sends them is the page's one strong tone meanwhile. The button takes the quiet button's
+   * tone and its hand stands still. It works as before.
+   */
+  aside?: boolean;
   children: ReactNode;
 }
 
@@ -36,6 +42,7 @@ export function SwipeButton({
   variant = "ink",
   emoji,
   still = false,
+  aside = false,
   children,
   className,
   type = "button",
@@ -67,6 +74,7 @@ export function SwipeButton({
         variant === "amber" ? "ah-swipe--amber" : "ah-swipe--ink",
         className,
       )}
+      data-aside={aside ? "" : undefined}
       data-pressed={pressed && !rest.disabled ? "" : undefined}
       onPointerDown={down}
       onPointerUp={up(onPointerUp)}
@@ -77,7 +85,7 @@ export function SwipeButton({
       {children}
       <GestureEmoji
         kind={gesture}
-        still={still}
+        still={still || aside}
         className={clsx("ah-swipe__emoji", `ah-swipe__emoji--${gesture}`)}
         {...(emoji ? { emoji } : {})}
       />

@@ -247,9 +247,14 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   await page.getByTestId("shell-lang-en").click();
   await expect(refused).toContainText(`“${brokenWords}”`);
 
+  // While the field holds words, sending them is the next thing to do: "Thank" steps aside for
+  // the field's own button, and comes back once the words went.
   const reply = "Thank you! Is it quiet in the mornings?";
+  await expect(answer.getByTestId("my-answer-thank")).not.toHaveAttribute("data-aside", "");
   await answer.getByTestId("my-reply-input").fill(reply);
+  await expect(answer.getByTestId("my-answer-thank")).toHaveAttribute("data-aside", "");
   await answer.getByTestId("my-reply-send").click();
+  await expect(answer.getByTestId("my-answer-thank")).not.toHaveAttribute("data-aside", "");
   // A reply that went stands in the conversation, on the raiser's side: that is its sign.
   await expect(answer.getByTestId("my-reply-state")).toHaveAttribute("data-value", "sent");
   await expect(answer.getByTestId("my-thread").locator('[data-from="you"]')).toContainText(reply);
@@ -268,9 +273,21 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   await pickDevAccount(page, 1);
   await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(mine)}"] [data-testid="my-answer-count"]`)).toHaveAttribute("data-value", "1");
 
-  // Thank hands the give address to /thank through the tab's memory.
+  // Words typed and not sent are not lost to a press on "Thank": the way back finds them in the field.
   await page.goto(`/my/raised/${mine.handId}`);
-  await page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"] [data-testid="my-answer-thank"]`).click();
+  await pickDevAccount(page, 1);
+  await unlock(page);
+  const again = page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
+  const unsent = "One more thing before I thank you";
+  await again.getByTestId("my-reply-input").fill(unsent);
+  await again.getByTestId("my-answer-thank").click();
+  await expect(page).toHaveURL(/\/thank$/);
+  await page.goBack();
+  await expect(again.getByTestId("my-reply-input")).toHaveValue(unsent, { timeout: 20_000 });
+  await again.getByTestId("my-reply-input").fill("");
+
+  // Thank hands the give address to /thank through the tab's memory.
+  await again.getByTestId("my-answer-thank").click();
   await expect(page).toHaveURL(/\/thank$/);
   // /thank takes the handed-over give link from the tab's memory: Core's check runs and the table shows.
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });

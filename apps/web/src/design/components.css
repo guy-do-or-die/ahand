@@ -42,7 +42,9 @@
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform var(--dur-tone-out) var(--ease-tone);
+  transition:
+    transform var(--dur-tone-out) var(--ease-tone),
+    color var(--dur-tone-out) var(--ease-tone);
   --swipe-fill: var(--ink);
   --swipe-fill-hover: var(--ink-hover);
   --swipe-fill-press: var(--ink-press);
@@ -127,6 +129,14 @@
 .ah-swipe:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+/* Aside (ui/SwipeButton.tsx `aside`): the quiet button's tone on either fill, the label in ink.
+   The fade and the hand stay where they are, so nothing moves when the button steps back. */
+.ah-swipe[data-aside] {
+  color: var(--ink);
+  --swipe-fill: var(--sunken);
+  --swipe-fill-hover: var(--sunken-hi);
+  --swipe-fill-press: var(--sunken-hi);
 }
 
 /* ── Gesture emoji (ui/Gesture.tsx): each gesture moves its own way, one at a time ──

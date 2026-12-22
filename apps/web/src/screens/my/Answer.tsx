@@ -1,5 +1,5 @@
 import type { HandRef } from "@ahand/deliver";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand } from "../../chain";
@@ -60,6 +60,10 @@ export function AnswerCard(props: {
   // Who signed the Give: Core's answer names it; until then (a kept answer asked again) the link does.
   const judgedSigner = judged?.verdict === "answer" ? judged.opened.signedGive?.give.signer : undefined;
   const giver = useSigner(read.record.giveLink, judgedSigner);
+  // The reply being typed is the card's: while it holds words, sending them is the next thing to
+  // do, and the action under the conversation steps aside for the field's own button.
+  const [draft, setDraft] = useDraft(`${props.handKey}:${read.record.id}`);
+  const drafting = draft.trim() !== "";
   const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, decimals, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   if ((!judged || judged.verdict === "offline") && read.record.accepted) {
@@ -68,7 +72,7 @@ export function AnswerCard(props: {
     // (no "Thank", no split) until Core has answered for now.
     return (
       <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
-        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} />
+        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
         <p className="ah-label ah-label--dim m-0">{t("my.answers.checking")}</p>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
       </article>
@@ -124,11 +128,13 @@ export function AnswerCard(props: {
     <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} />
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
 
+      {/* The conversation ends with its field, and what closes the Hand stands apart from it: twice
+          the card's step, so the field and the button under it are not read as one form. */}
       {open ? (
-        <div className="flex flex-col gap-3">
-          <SwipeButton gesture="thank" variant="amber" className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
+        <div className="mt-4 flex flex-col gap-3">
+          <SwipeButton gesture="thank" variant="amber" aside={drafting} className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
             {t("my.answer.thank")}
           </SwipeButton>
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
@@ -143,8 +149,8 @@ export function AnswerCard(props: {
         </div>
       ) : tippable ? (
         // Closed: nothing is left to thank, and a tip is the card's one action.
-        <div className="flex flex-col gap-3">
-          <SwipeButton gesture="tip" className="w-full" data-testid={TID.my.answerTip} onClick={tip}>
+        <div className="mt-4 flex flex-col gap-3">
+          <SwipeButton gesture="tip" aside={drafting} className="w-full" data-testid={TID.my.answerTip} onClick={tip}>
             {t("my.answer.tip")}
           </SwipeButton>
           <p className="ah-label ah-label--dim m-0">{t("my.answer.tipWhy")}</p>
@@ -203,6 +209,8 @@ function Thread({
   sealed,
   opening,
   signedReplyAt,
+  text,
+  setText,
 }: {
   handKey: string;
   ref_: HandRef;
@@ -219,6 +227,9 @@ function Thread({
   opening: boolean;
   /** What a signed reply names (the Give's signer, the Hand's reward and dataHash in Core now), what it is signed with, and whether it may be yet; the token's decimals say whether it leaves a Down. */
   signedReplyAt: { giver: Address | undefined; token: Address | undefined; reward: bigint | undefined; decimals: number | undefined; dataHash: Hex | undefined; settled: boolean; replySecret: Hex | undefined };
+  /** The reply being typed, held by the card (`useDraft`). */
+  text: string;
+  setText: Dispatch<SetStateAction<string>>;
 }) {
   const thread = peer ? threadKey(handKey, peer) : undefined;
   const heard = useHeard(thread);
@@ -227,7 +238,6 @@ function Thread({
   // the answer first and the rest a moment later.
   const outboxListed = useOutboxListed();
   const ready = useHeardReady(thread) && outboxListed;
-  const [text, setText] = useState("");
   const relays = relayCount();
   const own: OwnLine[] = [
     ...(kept ?? []).map((line, index) => ({ id: `kept-${index}`, text: line.text, ms: line.at * 1000, waiting: false })),
@@ -314,6 +324,21 @@ function Thread({
       </span>
     </div>
   );
+}
+
+/**
+ * Words typed to a giver and not sent yet, in this tab's memory and nowhere else: a press that
+ * leads away (to /thank, say) and the way back find them where they stood. A reload forgets them.
+ */
+const drafts = new Map<string, string>();
+
+function useDraft(key: string): [string, Dispatch<SetStateAction<string>>] {
+  const [text, setText] = useState(() => drafts.get(key) ?? "");
+  useEffect(() => {
+    if (text) drafts.set(key, text);
+    else drafts.delete(key);
+  }, [key, text]);
+  return [text, setText];
 }
 
 /** The Give's signer: Core's answer when it has one, else read from the kept link. */
