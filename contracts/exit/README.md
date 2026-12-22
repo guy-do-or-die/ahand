@@ -77,8 +77,8 @@ Open the Core's address on the chain's explorer (Basescan, Etherscan, Blockscout
 "Read Contract" needs nothing. "Write Contract" needs a connected wallet ("Connect to Web3") and a
 verified contract; if the explorer shows no form, use `ahand.sh` or `exit.html`. Check the address
 first: aHand's Core is `0x313469E9EC48AaEAE9470496841c50446E28dB49` on every chain where it is deployed
-(Base Sepolia). It replaced the earlier Core there, still at
-`0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` (the earlier one, built before the fixes that followed the AI reviews): its calls differ, and
+(Base Sepolia). An earlier Core there, still at
+`0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` (the earlier one built before the fixes that followed the AI reviews), has other calls, and
 its `ahand.sh` is the one of its commit: `git show 7d04a735:contracts/exit/ahand.sh`.
 
 Core's pages on Base Sepolia's explorers:
