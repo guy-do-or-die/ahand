@@ -64,7 +64,7 @@ export const TID = {
     noCoreRetry: "shell-no-core-retry",
     personOpen: "shell-person-open", // the header's mark of a connected account; data-value: the viewer's address
     logIn: "shell-log-in", // the header's way in, with no account connected
-    comingBack: "shell-coming-back", // in place of "Log in" while a kept session is being let back in
+    comingBack: "shell-coming-back", // in place of "Log in" while a kept session is being let back in: a disc with three dots where the mark will stand
     myHands: "shell-my-hands", // the header's link to this device's hands, with no account connected and a hand passed on from here
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",

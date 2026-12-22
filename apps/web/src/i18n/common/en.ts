@@ -97,6 +97,7 @@ const en = {
 
   // ── A person: the header's button and the sheet it opens (shell/PersonSheet.tsx) ──
   "common.person.open": "You: account, money, your hands, settings",
+  "common.person.opening": "Opening your account…",
   "common.person.sheet.me": "Account and this device",
   "common.person.sheet.other": "A person",
   "common.person.sheet.asOthers": "How others see you",

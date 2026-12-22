@@ -191,6 +191,30 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-person-btn .ah-person-disc {
   transition: transform var(--dur-press) ease;
 }
+/* The mark's place while a kept session is let back in: a disc of tone the mark's size, and in it
+   the three dots of a message on its way (components.css `.ah-chat__writing`), smaller. With
+   reduced motion the dots stand still, and the disc with them still says that something is coming. */
+.ah-person-btn--opening {
+  cursor: default;
+}
+.ah-person-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--sunken-hi);
+  color: var(--ink);
+}
+.ah-person-wait .ah-chat__writing {
+  gap: 3px;
+  height: auto;
+}
+.ah-person-wait .ah-chat__writing i {
+  width: 4px;
+  height: 4px;
+}
 @media (hover: hover) {
   .ah-person-btn:hover .ah-person-disc {
     transform: scale(1.07);

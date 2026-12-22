@@ -82,6 +82,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.updated.reload": "Перезагрузить",
   "common.tabOnly": "Ссылку мы не храним. Чтобы вернуться, откройте её снова из сообщения, в котором она пришла.",
   "common.person.open": "Вы: аккаунт, деньги, ваши руки, настройки",
+  "common.person.opening": "Открываем ваш аккаунт…",
   "common.person.sheet.me": "Аккаунт и это устройство",
   "common.person.sheet.other": "Человек",
   "common.person.sheet.asOthers": "Так вас видят другие",

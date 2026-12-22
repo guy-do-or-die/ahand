@@ -89,12 +89,20 @@ function Viewer() {
   const comingBack = useComingBack();
   const hands = useDeviceHands(address === undefined && !comingBack);
   if (address === undefined && comingBack) {
-    // Logged in and being let back in (wallet/who.ts): no "Log in" to press, and the mark's place is kept.
+    // Logged in and being let back in (wallet/who.ts): no "Log in" to press. The mark's place says
+    // that the account is on its way: a disc of tone the mark's size with the three dots a
+    // conversation shows while words are on their way. The language is the footer's, here as in
+    // every other state of the header.
     return (
-      <>
-        <LangSwitch />
-        <span className="ah-person-btn" aria-hidden="true" data-testid={TID.shell.comingBack} />
-      </>
+      <span className="ah-person-btn ah-person-btn--opening" role="status" aria-label={t("common.person.opening")} title={t("common.person.opening")} data-testid={TID.shell.comingBack}>
+        <span className="ah-person-wait" aria-hidden="true">
+          <span className="ah-chat__writing">
+            <i />
+            <i />
+            <i />
+          </span>
+        </span>
+      </span>
     );
   }
   if (address === undefined) {
