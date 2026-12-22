@@ -282,6 +282,8 @@ export interface BitsocialListConfig {
   community: string;
   /** The community's name (`ahand.bso`), when it has one: a post to it is signed with the name too. */
   name?: string;
+  /** Where a complaint about a Hand in the list goes: a mail address people read. Under the page of open Hands and in the community's own description. */
+  report?: string;
 }
 
 /** The index of names: an origin that answers as Web3.bio's `/ns/batch/` does. */

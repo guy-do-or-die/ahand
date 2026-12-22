@@ -9,6 +9,7 @@ const en = {
   "hands.comments": "{n, plural, one {# comment} other {# comments}}",
   "hands.where": "This list is kept on {list}.",
   "hands.elsewhere": "Read it in {reader}",
+  "hands.report": "Report a hand:",
 };
 
 export default en;

@@ -123,6 +123,7 @@ export const TID = {
     empty: "hands-empty",
     failed: "hands-failed",
     elsewhere: "hands-elsewhere", // the same list in its own reader
+    report: "hands-report", // the mail address for a complaint
   },
   raise: {
     nav: "raise-nav", // the strip of sections; each item carries data-section

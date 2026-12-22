@@ -101,6 +101,8 @@ export interface Listing {
   offer(words: HandWords, secret: Hex): Promise<Offered>;
   /** Where else the list is read, for the page of open Hands to lead to. */
   elsewhere: { name: string; at: string; url: string };
+  /** The mail address a complaint about a Hand in it goes to, when the configuration names one. */
+  report?: string;
   /** The open Hands in it, the newest first. Rejects when the list does not answer. */
   hands(): Promise<ListedHand[]>;
   /** What is said of a Hand, by its inbox key; undefined when the list does not have the Hand. */

@@ -121,7 +121,7 @@ function Hands() {
           {shown.more > 0 ? <QuietButton onClick={() => setUpTo((n) => n + PAGE)}>{t("hands.more")}</QuietButton> : null}
         </div>
       )}
-      {LISTINGS.map(({ name, elsewhere }) => (
+      {LISTINGS.map(({ name, elsewhere, report }) => (
         <p key={elsewhere.url} className="ah-label ah-label--dim m-0">
           {t("hands.where", { list: name })}{" "}
           <a href={elsewhere.url} target="_blank" rel="noopener noreferrer" className="text-[color:var(--ink-a70)] underline underline-offset-[3px]" data-testid={TID.hands.elsewhere}>
@@ -131,6 +131,15 @@ function Hands() {
             {" "}
             <span className="ah-meta ah-meta--exact">{elsewhere.at}</span>
           </Proof>
+          {report ? (
+            <>
+              <br />
+              {t("hands.report")}{" "}
+              <a href={`mailto:${report}`} className="text-[color:var(--ink-a70)] underline underline-offset-[3px]" data-testid={TID.hands.report}>
+                {report}
+              </a>
+            </>
+          ) : null}
         </p>
       ))}
     </section>

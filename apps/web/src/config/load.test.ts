@@ -234,6 +234,8 @@ describe("sign-in through Privy", () => {
     expect(parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example/relay/", community }] }).lists).toEqual([{ kind, node: "https://node.example", community }]);
     expect(parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community, name: "ahand.bso" }] }).lists).toEqual([{ kind, node: "https://node.example", community, name: "ahand.bso" }]);
     expect(() => parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community, name: "aHand" }] })).toThrow(/lists\[0\].name/);
+    expect(parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community, report: "report@node.example" }] }).lists).toEqual([{ kind, node: "https://node.example", community, report: "report@node.example" }]);
+    for (const report of ["https://node.example", "a b@node.example", "report@node.example?bcc=x@y.zz", ""]) expect(() => parseConfig({ ...sepolia, lists: [{ kind, node: "https://node.example", community, report }] })).toThrow(/lists\[0\].report/);
     for (const none of [undefined, null, []]) expect(parseConfig({ ...sepolia, lists: none }).lists).toBeUndefined();
     expect(parseConfig({ ...example, lists: [{ kind, node: "http://127.0.0.1:18500", community }] }).lists).toEqual([{ kind, node: "http://127.0.0.1:18500", community }]);
     expect(() => parseConfig({ ...sepolia, lists: { kind, node: "https://node.example", community } })).toThrow(/lists must be a list/);

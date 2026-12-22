@@ -112,9 +112,16 @@ function listOf(entry: unknown, at: string, local: boolean): ListConfig {
   if (list.kind !== "bitsocial") throw new ConfigError(`${at}.kind must be "bitsocial"`);
   const node = new URL(url(list.node, `${at}.node`, ["https:", ...(local ? ["http:"] : [])])).origin;
   if (typeof list.community !== "string" || !/^12D3KooW[1-9A-HJ-NP-Za-km-z]{44}$/.test(list.community)) throw new ConfigError(`${at}.community must be a community's public key (12D3KooW…)`);
-  if (list.name === undefined || list.name === null) return { kind: "bitsocial", node, community: list.community };
-  if (typeof list.name !== "string" || !/^(?:[a-z0-9-]+\.)+(?:bso|eth)$/.test(list.name)) throw new ConfigError(`${at}.name must be a community's name (name.bso)`);
-  return { kind: "bitsocial", node, community: list.community, name: list.name };
+  const read: ListConfig = { kind: "bitsocial", node, community: list.community };
+  if (list.name !== undefined && list.name !== null) {
+    if (typeof list.name !== "string" || !/^(?:[a-z0-9-]+\.)+(?:bso|eth)$/.test(list.name)) throw new ConfigError(`${at}.name must be a community's name (name.bso)`);
+    read.name = list.name;
+  }
+  if (list.report !== undefined && list.report !== null) {
+    if (typeof list.report !== "string" || !/^[a-z0-9._-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(list.report)) throw new ConfigError(`${at}.report must be a mail address`);
+    read.report = list.report;
+  }
+  return read;
 }
 
 export function parseConfig(input: unknown): AppConfig {
