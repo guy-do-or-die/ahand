@@ -171,7 +171,7 @@ const en = {
   "common.signals.of": "{sum} of {next}",
   "common.signals.next": "{sum} of {next} to the next {hand}",
   "common.person.signals.facts": "Hands raised: {raised}. Thanked {thanked}, went back {returned}.",
-  "common.person.onlyAddress": "aHand knows a person by their address and nothing else.",
+  "common.person.onlyAddress": "aHand knows an account by its address and nothing else.",
   "common.person.nameFrom": "The name is from {source}.",
   "common.person.nameList": "Stands first on hands from the open list.",
   "common.person.nameAddress": "The name is worked out from the address. Someone else may have the same one, so look at the mark too.",

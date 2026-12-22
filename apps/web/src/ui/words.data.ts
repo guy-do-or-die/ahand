@@ -84,9 +84,10 @@ const EN = {
   /** The route as the receiver's screen draws it: who asked, who passed it on, you (ui/RouteShakers.tsx). */
   route: {
     reward: (amount: string) => `Reward ${amount}`,
-    shaken: (n: number) => (n === 1 ? "Someone passed it on" : `${n} people passed it on`),
-    /** The same where the raiser's own first pass went through an open list: its name, and how many people came after. */
-    shakenFrom: (list: string, n: number) => (n === 0 ? `${list} passed it on` : n === 1 ? `${list} and someone else passed it on` : `${list} and ${n} people passed it on`),
+    /** How many times it was passed on. A pass is counted, not a person: an app or an agent passes a Hand on as anyone does. */
+    shaken: (n: number) => (n === 1 ? "Someone passed it on" : `Passed on ${n} times`),
+    /** The same where the raiser's own first pass went through an open list: its name, and how many passes came after. */
+    shakenFrom: (list: string, n: number) => (n === 0 ? `${list} passed it on` : n === 1 ? `${list} and someone else passed it on` : `${list} and ${n} more passed it on`),
     margin: (amount: string, _n: number) => `kept ${amount}`,
     /** What one Shake kept, beside who made it: no verb that would give a name a gender. */
     share: (amount: string) => `kept ${amount}`,
@@ -342,9 +343,9 @@ const RU: Words = {
     shaken: (n: number) => {
       if (n === 1) return "Кто-то передал дальше";
       const form = ruHands.select(n);
-      return form === "one" ? `${n} человек передал дальше` : form === "few" ? `${n} человека передали дальше` : `${n} человек передали дальше`;
+      return `Передано дальше ${n} ${form === "few" ? "раза" : "раз"}`;
     },
-    shakenFrom: (list: string, n: number) => (n === 0 ? `Передано через ${list}` : n === 1 ? `${list} и ещё кто-то передали дальше` : `${list} и ещё ${n} ${ruHands.select(n) === "few" ? "человека" : "человек"} передали дальше`),
+    shakenFrom: (list: string, n: number) => (n === 0 ? `Передано через ${list}` : n === 1 ? `${list} и ещё кто-то передали дальше` : `${list} и ещё ${n} передали дальше`),
     margin: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
     share: (amount: string) => `себе ${amount}`,
     flagged: "Одна из передач назвала",

@@ -156,7 +156,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.signals.of": "{sum} из {next}",
   "common.signals.next": "{sum} из {next} до следующего {hand}",
   "common.person.signals.facts": "Поднято рук: {raised}. Поблагодарено {thanked}, вернулось {returned}.",
-  "common.person.onlyAddress": "aHand знает о человеке только адрес и больше ничего.",
+  "common.person.onlyAddress": "aHand знает об аккаунте только адрес и больше ничего.",
   "common.person.nameFrom": "Имя взято из {source}.",
   "common.person.nameList": "Стоит первым на руках из открытого списка.",
   "common.person.nameAddress": "Имя посчитано из адреса. Такое же может быть у кого-то ещё, поэтому смотрите и на знак.",

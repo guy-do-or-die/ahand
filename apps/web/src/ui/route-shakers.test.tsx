@@ -69,7 +69,7 @@ describe("the receiver's card as the route", () => {
     expect(calm).toContain("Someone raised a hand:");
     expect(calm).toContain(fx.HAND_WORDS.en.title);
     expect(calm).toContain("Reward $40 · open until 20 Dec");
-    expect(calm).toContain("2 people passed it on");
+    expect(calm).toContain("Passed on 2 times");
     expect(calm).toContain("kept $4");
     expect(calm).toMatch(/It reached you \$36 If you help and they thank you/);
     expect(markup).toContain('data-plate="reaches"');
@@ -87,7 +87,7 @@ describe("the receiver's card as the route", () => {
   test("the row of those who passed it on is one line whatever their number, and is absent when nobody did", () => {
     expect(text(draw(false, card(route(1))))).toContain("Someone passed it on");
     const many = draw(false, card(route(33)));
-    expect(text(many)).toContain("33 people passed it on");
+    expect(text(many)).toContain("Passed on 33 times");
     expect(many.match(/class="ah-route__row"/g)?.length).toBe(3);
     expect(many).toContain('data-value="34"');
     const none = draw(false, card(route(0), { claimBps: 10_000 }));
@@ -244,20 +244,20 @@ describe("the receiver's card as the route", () => {
     expect(alone).toContain("aHand passed it on");
     expect(alone).toContain("It reached you through aHand");
     const more = text(draw(false, card(listed(2))));
-    expect(more).toContain("aHand and 2 people passed it on");
+    expect(more).toContain("aHand and 2 more passed it on");
     expect(more).not.toContain("through aHand");
     expect(text(draw(false, card(listed(1))))).toContain("aHand and someone else passed it on");
     const ru = wordsOf("ru").route;
-    expect([0, 1, 2, 5, 21].map((n) => ru.shakenFrom("aHand", n))).toEqual(["Передано через aHand", "aHand и ещё кто-то передали дальше", "aHand и ещё 2 человека передали дальше", "aHand и ещё 5 человек передали дальше", "aHand и ещё 21 человек передали дальше"]);
+    expect([0, 1, 2, 5, 21].map((n) => ru.shakenFrom("aHand", n))).toEqual(["Передано через aHand", "aHand и ещё кто-то передали дальше", "aHand и ещё 2 передали дальше", "aHand и ещё 5 передали дальше", "aHand и ещё 21 передали дальше"]);
   });
 
-  test("Russian counts people as Russian does", () => {
+  test("Russian counts passes as Russian does, and never calls who passed a person", () => {
     const ru = wordsOf("ru").route;
     expect(ru.shaken(1)).toBe("Кто-то передал дальше");
-    expect(ru.shaken(2)).toBe("2 человека передали дальше");
-    expect(ru.shaken(5)).toBe("5 человек передали дальше");
-    expect(ru.shaken(21)).toBe("21 человек передал дальше");
-    expect(ru.shaken(33)).toBe("33 человека передали дальше");
+    expect(ru.shaken(2)).toBe("Передано дальше 2 раза");
+    expect(ru.shaken(5)).toBe("Передано дальше 5 раз");
+    expect(ru.shaken(21)).toBe("Передано дальше 21 раз");
+    expect(ru.shaken(33)).toBe("Передано дальше 33 раза");
     expect(ru.margin("$3", 1)).toBe("оставил себе $3");
     expect(ru.margin("$3", 33)).toBe("оставили себе $3");
     expect(ru.you).toBe("Дошло до вас");

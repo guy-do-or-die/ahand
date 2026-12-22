@@ -65,7 +65,7 @@ test("a Hand straight from the raiser says so, and names the raiser, who opens a
 
 test("passes nobody signed stay someone's, though one names an address", async ({ browser }) => {
   const { page, asked } = await reader(browser, address("twoShakes"));
-  await expect(page.getByTestId("kit-route-fold")).toHaveText("2 people passed it on");
+  await expect(page.getByTestId("kit-route-fold")).toHaveText("Passed on 2 times");
   await expect(you(page)).toHaveText("It reached you");
   // Only the raiser is asked about: an address somebody wrote into a pass is nobody's word.
   await expect(page.getByTestId("kit-hand-raiser")).toHaveText(`${RAISER} raised a hand:`);

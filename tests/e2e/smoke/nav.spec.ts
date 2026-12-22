@@ -294,12 +294,12 @@ test("the line over the raiser's words opens the raiser as a person: the same sh
   await expect(sheet.getByTestId("shell-person-address")).toContainText("0x");
   // What the site knows of a person and the chain's own page for the address are evidence: the calm sheet says neither.
   await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
-  await expect(sheet).not.toContainText(/knows a person|worked out from the address/);
+  await expect(sheet).not.toContainText(/knows an account|worked out from the address/);
   await expect(sheet.getByTestId("shell-person-balance")).toHaveCount(0);
   await expect(sheet.getByTestId("shell-person-log-out")).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
   await page.keyboard.press("?");
-  await expect(sheet.getByTestId("shell-person-evidence")).toContainText("aHand knows a person by their address and nothing else.");
+  await expect(sheet.getByTestId("shell-person-evidence")).toContainText("aHand knows an account by its address and nothing else.");
   await page.keyboard.press("?");
   await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
 });
@@ -315,7 +315,7 @@ test("a hand that came through passes reads in three beats, each amount with who
   await expect(route.locator("> li")).toHaveCount(3);
   await expect(route.locator('[data-role="raiser"]')).toContainText(" raised a hand:");
   await expect(route.getByTestId("kit-route-whole")).toHaveText("Reward $60");
-  await expect(route.getByTestId("kit-route-fold")).toHaveText("2 people passed it on");
+  await expect(route.getByTestId("kit-route-fold")).toHaveText("Passed on 2 times");
   await expect(route.getByTestId("kit-route-margin")).toHaveText("kept $3");
   const you = route.locator('[data-role="you"]');
   await expect(you.locator(".ah-hand__money")).toHaveAttribute("data-plate", "reaches");

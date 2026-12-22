@@ -429,7 +429,7 @@ test("the landing's first screen: two sentences, the action with one line under 
   await expect(shown).toContainText("Someone raised a hand:");
   await expect(shown).toContainText("Who knows of a sublet in Barcelona for June?");
   await expect(shown).toContainText("Reward $40");
-  await expect(shown).toContainText("2 people passed it on");
+  await expect(shown).toContainText("Passed on 2 times");
   await expect(shown).toContainText("kept $12");
   await expect(shown).toContainText("It reached you");
   await expect(shown.locator(".ah-marker")).toHaveText("$28");
@@ -455,7 +455,7 @@ test("the landing's first screen: two sentences, the action with one line under 
   await expect(sample).toContainText("Что увидят ваши люди");
   await expect(page.getByTestId("landing-sample-next")).toHaveText("Другой пример");
   await expect(page.getByTestId("landing-sample-pause")).toHaveAccessibleName("Остановить смену примеров");
-  await expect(shown).toContainText("2 человека передали дальше");
+  await expect(shown).toContainText("Передано дальше 2 раза");
   await expect(shown).toContainText("оставили себе $12");
   await expect(page.getByTestId("landing-gesture").nth(1)).toContainText("Аккаунт для этого не нужен.");
   await context.close();

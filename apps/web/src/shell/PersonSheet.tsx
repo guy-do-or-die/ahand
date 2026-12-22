@@ -316,7 +316,7 @@ function Settings() {
 /**
  * Anyone but the viewer: the same first block as the viewer's, without the money. A name the
  * account has elsewhere is said to be from there in one line, for the reader weighs the person by
- * it. The rest is evidence and stands under the lens: that the site knows a person by their address
+ * it. The rest is evidence and stands under the lens: that the site knows an account by its address
  * and by nothing else, that a name was worked out from the address, and the chain's own page for it.
  */
 function Other({ address, name, nameFrom, role, mine = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean }) {
