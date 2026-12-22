@@ -179,7 +179,7 @@ test("logging in from the header brings the person sheet connected: the header c
   // The other two lists stand beside it whatever they hold: a device that passed nothing on and answered nothing says so with a zero.
   await expect(sheet.getByTestId("shell-person-shaken")).toHaveText(/^Passed on from this device\s*0$/);
   await expect(sheet.getByTestId("shell-person-shaken")).toHaveAttribute("href", "/my/shaken");
-  await expect(sheet.getByTestId("shell-person-given")).toHaveText(/^Answers sent from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-given")).toHaveText(/^Answered from this device\s*0$/);
   await expect(sheet.getByTestId("shell-person-given")).toHaveAttribute("href", "/my/given");
   await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
   expect(await serious(page)).toEqual([]);
