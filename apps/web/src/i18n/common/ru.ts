@@ -84,7 +84,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.open": "Вы: аккаунт, деньги, ваши руки, настройки",
   "common.person.opening": "Открываем ваш аккаунт…",
   "common.person.sheet.me": "Аккаунт и это устройство",
-  "common.person.sheet.other": "Человек",
+  "common.person.sheet.other": "Аккаунт",
   "common.person.sheet.asOthers": "Так вас видят другие",
   "common.person.asOthers": "как вас видят другие",
   "common.person.me": "Вы",
@@ -161,9 +161,9 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.nameList": "Стоит первым на руках из открытого списка.",
   "common.person.nameAddress": "Имя посчитано из адреса. Такое же может быть у кого-то ещё, поэтому смотрите и на знак.",
   "common.person.nameIndex": "Прочитано через {index}.",
-  "common.person.role.raiser": "Поднял руку, которая на этом экране.",
-  "common.person.role.onRoute": "На пути руки на этом экране.",
-  "common.person.role.comment": "Комментирует руку на этом экране.",
+  "common.person.role.raiser": "Поднял эту руку.",
+  "common.person.role.onRoute": "На пути этой руки.",
+  "common.person.role.comment": "Написал комментарий к этой руке.",
   "common.gallery": "Открываем галерею компонентов…",
 
   // ── Словарь ──────────────────────────────────────────────

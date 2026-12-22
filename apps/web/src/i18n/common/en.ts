@@ -99,7 +99,7 @@ const en = {
   "common.person.open": "You: account, money, your hands, settings",
   "common.person.opening": "Opening your account…",
   "common.person.sheet.me": "Account and this device",
-  "common.person.sheet.other": "A person",
+  "common.person.sheet.other": "Account",
   "common.person.sheet.asOthers": "How others see you",
   "common.person.asOthers": "how others see you",
   "common.person.me": "You",
@@ -176,9 +176,9 @@ const en = {
   "common.person.nameList": "Stands first on hands from the open list.",
   "common.person.nameAddress": "The name is worked out from the address. Someone else may have the same one, so look at the mark too.",
   "common.person.nameIndex": "As read through {index}.",
-  "common.person.role.raiser": "Asked for help in the hand on this screen.",
-  "common.person.role.onRoute": "On the route of the hand on this screen.",
-  "common.person.role.comment": "Wrote a comment under the hand on this screen.",
+  "common.person.role.raiser": "Raised this hand.",
+  "common.person.role.onRoute": "On this hand's route.",
+  "common.person.role.comment": "Wrote a comment under this hand.",
 
   // ── Vocabulary: one concept, one word ────────────────────
   "common.word.raise": "Raise a hand",
