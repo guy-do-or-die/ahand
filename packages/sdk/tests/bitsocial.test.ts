@@ -2,10 +2,12 @@ import { bytesToHex, hexToBytes } from "viem";
 import { ed25519 } from "@noble/curves/ed25519";
 import { schnorr } from "@noble/curves/secp256k1";
 import { describe, expect, it } from "vitest";
+import { privateKeyToAccount } from "viem/accounts";
 
 import {
   bitsocialAddressOf,
   bitsocialAuthorOf,
+  bitsocialWalletOf,
   bitsocialWalletProofText,
   cborOf,
   handPostContent,
@@ -166,6 +168,43 @@ describe("a Hand's Bitsocial post", () => {
       const names = comment.signature.signedPropertyNames.filter((name) => name !== "content");
       expect(readHandComment({ ...comment, content: "changed", signature: { ...comment.signature, signedPropertyNames: names } }, at)).toBeUndefined();
       for (const other of [undefined, null, {}, "x", { signature: {} }]) expect(readHandComment(other, at)).toBeUndefined();
+    });
+  });
+
+  describe("an account on a comment", () => {
+    const at = { communityPublicKey: post.communityPublicKey, communityName: "ahand.bso", postCid: "QmPost" };
+    const me = privateKeyToAccount(`0x${"44".repeat(32)}`);
+    const author = bitsocialAuthorOf(secret).address;
+    const signs = (by: string, wallet = me.address) => me.signMessage({ message: bitsocialWalletProofText(by, wallet, 7) });
+    const read = (from: typeof secret, eth: object) => readHandComment(signHandComment(from, { ...at, content: "Mine.", author: { displayName: "mila.eth", wallets: { eth: eth as never } } }), at);
+
+    it("is read where that account's own key signed for this very author", async () => {
+      const wallet = bitsocialWalletOf(author, me.address, 7, await signs(author))!;
+      expect(read(secret, wallet)?.wallet).toBe(me.address);
+      expect(read(secret, { ...wallet, address: me.address.toLowerCase() })?.wallet).toBe(me.address);
+      // A wallet that writes the recovery bit as 0 or 1 is written the network's way.
+      const bits = `${wallet.signature.signature.slice(0, -2)}${wallet.signature.signature.endsWith("1b") ? "00" : "01"}` as typeof wallet.signature.signature;
+      expect(bitsocialWalletOf(author, me.address, 7, bits)).toEqual(wallet);
+    });
+
+    it("names nobody when copied to another author, changed, or signed by another account; the comment still stands", async () => {
+      const wallet = bitsocialWalletOf(author, me.address, 7, await signs(author))!;
+      const other = privateKeyToAccount(`0x${"55".repeat(32)}`).address;
+      expect(read(`0x${"66".repeat(32)}`, wallet)).toMatchObject({ content: "Mine." });
+      for (const bad of [{ ...wallet, address: other }, { ...wallet, timestamp: 8 }, { ...wallet, signature: { ...wallet.signature, type: "eip1271" } }, { ...wallet, signature: { ...wallet.signature, signature: "0x12" } }, { ...wallet, signature: null }, {}]) {
+        const said = read(secret, bad);
+        expect(said?.content).toBe("Mine.");
+        expect(said?.wallet).toBeUndefined();
+      }
+      expect(read(`0x${"66".repeat(32)}`, wallet)?.wallet).toBeUndefined();
+      // Written in beside a signature that does not cover it.
+      const plain = signHandComment(secret, { ...at, content: "Plain." });
+      expect(readHandComment({ ...plain, author: { wallets: { eth: wallet } } }, at)?.wallet).toBeUndefined();
+    });
+
+    it("is not made from a contract account's answer or another account's", async () => {
+      expect(bitsocialWalletOf(author, me.address, 7, `0x${"ab".repeat(200)}`)).toBeUndefined();
+      expect(bitsocialWalletOf(author, privateKeyToAccount(`0x${"55".repeat(32)}`).address, 7, await signs(author))).toBeUndefined();
     });
   });
 

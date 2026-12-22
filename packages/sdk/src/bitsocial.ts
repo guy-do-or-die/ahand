@@ -1,6 +1,7 @@
 import { ed25519 } from "@noble/curves/ed25519";
-import { schnorr } from "@noble/curves/secp256k1";
-import { bytesToHex, formatUnits, hexToBytes, sha256, stringToBytes, type Address, type Hex } from "viem";
+import { schnorr, secp256k1 } from "@noble/curves/secp256k1";
+import { bytesToHex, formatUnits, getAddress, hashMessage, hexToBytes, isAddress, sha256, stringToBytes, type Address, type Hex } from "viem";
+import { publicKeyToAddress } from "viem/accounts";
 
 /**
  * A Hand's post in a Bitsocial community (pkc-js protocol 1.0.0), signed by the raiser's own key
@@ -191,6 +192,51 @@ export function bitsocialWalletProofText(
   });
 }
 
+/** BSIP-22: one entry of `author.wallets`, a wallet's own word that an author key is its. */
+export type BitsocialWallet = {
+  address: Address;
+  /** Unix seconds: the one in the signed text. */
+  timestamp: number;
+  signature: { signature: Hex; type: "eip191" };
+};
+
+/** Who signed a 65-byte EIP-191 signature as the network takes it: v 27 or 28, s in the lower half. */
+function signerOfText(text: string, signature: Hex): Address | undefined {
+  if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) return undefined;
+  const bytes = hexToBytes(signature);
+  const v = bytes[64]!;
+  if (v !== 27 && v !== 28) return undefined;
+  try {
+    const compact = secp256k1.Signature.fromCompact(bytes.slice(0, 64));
+    if (compact.hasHighS()) return undefined;
+    const key = compact.addRecoveryBit(v - 27).recoverPublicKey(hashMessage(text).slice(2));
+    return publicKeyToAddress(bytesToHex(key.toRawBytes(false)));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The entry a comment carries under `author.wallets.eth`, from the wallet's answer to
+ * `bitsocialWalletProofText`. Undefined when the answer is not that account's own key over that
+ * text: BSIP-22 knows no contract account, and a node refuses the whole comment over a bad entry.
+ */
+export function bitsocialWalletOf(authorAddress: string, wallet: Address, timestamp: number, signature: Hex): BitsocialWallet | undefined {
+  // Some wallets write the recovery bit as 0 or 1.
+  const written = /^0x[0-9a-fA-F]{128}0[01]$/.test(signature) ? (`${signature.slice(0, -2)}${signature.endsWith("0") ? "1b" : "1c"}` as Hex) : signature;
+  const signer = signerOfText(bitsocialWalletProofText(authorAddress, wallet, timestamp), written);
+  if (signer?.toLowerCase() !== wallet.toLowerCase()) return undefined;
+  return { address: getAddress(wallet), timestamp, signature: { signature: written, type: "eip191" } };
+}
+
+/** The account that says an author key is its (`author.wallets.eth`), or undefined when none says so or its signature does not hold. */
+function walletIn(author: unknown, authorAddress: string): Address | undefined {
+  const entry = (author as { wallets?: { eth?: Partial<BitsocialWallet> } } | undefined)?.wallets?.eth;
+  if (typeof entry?.address !== "string" || !isAddress(entry.address, { strict: false })) return undefined;
+  if (entry.signature?.type !== "eip191" || typeof entry.signature.signature !== "string" || !Number.isSafeInteger(entry.timestamp)) return undefined;
+  return bitsocialWalletOf(authorAddress, entry.address, entry.timestamp!, entry.signature.signature)?.address;
+}
+
 /** What a post says of its Hand's terms, in one line: a list's own reader sees no card. */
 export interface PostTerms {
   /** The reward in the token's smallest units. */
@@ -228,6 +274,11 @@ export interface HandComment {
   content: string;
   /** Unix seconds; now when absent. */
   timestamp?: number;
+  /**
+   * `displayName` is what other clients write over the comment, unproved. `wallets` is the account
+   * the author says they are, where they chose to (`bitsocialWalletOf`).
+   */
+  author?: { displayName?: string; wallets?: { eth: BitsocialWallet } };
 }
 
 /** The longest comment a node of an aHand community takes. */
@@ -259,6 +310,7 @@ export function signHandComment(secret: Hex, comment: HandComment): Signed<HandC
     postCid: comment.postCid,
     parentCid: comment.postCid,
     content: comment.content,
+    ...(comment.author ? { author: comment.author } : {}),
   });
 }
 
@@ -268,6 +320,8 @@ export interface ReadComment {
   author: string;
   /** The author's ed25519 public key. */
   publicKey: Uint8Array;
+  /** The account whose own signature says this author is its (BSIP-22), where one does. */
+  wallet?: Address;
   content: string;
   /** Unix seconds, by the author's clock. */
   timestamp: number;
@@ -300,7 +354,9 @@ export function readHandComment(publication: unknown, at: Pick<HandComment, "com
     if (communityName !== undefined && communityName !== at.communityName) return undefined;
     const publicKey = unbase64(sig.publicKey);
     if (!ed25519.verify(unbase64(sig.signature), cborOf(fields), publicKey)) return undefined;
-    return { author: bitsocialAddressOf(publicKey), publicKey, content, timestamp };
+    const author = bitsocialAddressOf(publicKey);
+    const wallet = walletIn(fields.author, author);
+    return { author, publicKey, content, timestamp, ...(wallet ? { wallet } : {}) };
   } catch {
     // Not a comment's shape, or a value no post carries.
     return undefined;

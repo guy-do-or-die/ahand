@@ -36,7 +36,7 @@ export const SECTIONS: readonly Section[] = [
       "Described", "DescribeLimits", "KeysMessage", "signHandPost", "cborOf", "bitsocialAddressOf", "bitsocialAuthorOf",
       "bitsocialWalletProofText", "BITSOCIAL_PROTOCOL_VERSION", "CborValue", "HandPost", "SignedHandPost",
       "handPostContent", "signHandComment", "readHandComment", "signRaiserMark", "isRaiserMark", "COMMENT_MAX",
-      "PostTerms", "HandComment", "ReadComment", "RaiserMark",
+      "PostTerms", "HandComment", "ReadComment", "RaiserMark", "bitsocialWalletOf", "BitsocialWallet",
     ],
   },
   {

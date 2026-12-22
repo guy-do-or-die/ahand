@@ -923,7 +923,7 @@ What a post says of its Hand's terms, in one line: a list's own reader sees no c
 ### `HandComment`
 
 ```ts
-interface HandComment { communityPublicKey: string; communityName?: string; postCid: string; content: string; timestamp?: number; }
+interface HandComment { communityPublicKey: string; communityName?: string; postCid: string; content: string; timestamp?: number; author?: { displayName?: string; wallets?: { eth: BitsocialWallet; }; }; }
 ```
 
 A public comment under a Hand's post. (`src/bitsocial.ts`)
@@ -931,7 +931,7 @@ A public comment under a Hand's post. (`src/bitsocial.ts`)
 ### `ReadComment`
 
 ```ts
-interface ReadComment { author: string; publicKey: Uint8Array; content: string; timestamp: number; }
+interface ReadComment { author: string; publicKey: Uint8Array; wallet?: Address; content: string; timestamp: number; }
 ```
 
 What a comment's own signature stands for. (`src/bitsocial.ts`)
@@ -943,6 +943,22 @@ interface RaiserMark { chainId: number; core: Address; handId: bigint; author: s
 ```
 
 The Hand and the comment's author a raiser's mark binds. (`src/bitsocial.ts`)
+
+### `bitsocialWalletOf`
+
+```ts
+bitsocialWalletOf(authorAddress: string, wallet: Address, timestamp: number, signature: Hex): BitsocialWallet | undefined
+```
+
+The entry a comment carries under `author.wallets.eth`, from the wallet's answer to `bitsocialWalletProofText`. Undefined when the answer is not that account's own key over that text: BSIP-22 knows no contract account, and a node refuses the whole comment over a bad entry. (`src/bitsocial.ts`)
+
+### `BitsocialWallet`
+
+```ts
+type BitsocialWallet = { address: Address; timestamp: number; signature: { signature: Hex; type: "eip191"; }; };
+```
+
+BSIP-22: one entry of `author.wallets`, a wallet's own word that an author key is its. (`src/bitsocial.ts`)
 
 ## Shaker
 
