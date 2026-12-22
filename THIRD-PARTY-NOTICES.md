@@ -36,6 +36,10 @@ itself and is at the address given.
   [below](#bsd-3-clause).
 - `nostr-tools` 2.26.1, [Unlicense](https://unlicense.org): given to the public domain. It comes
   with `@ahand/deliver`.
+- The outlines of the four marks in the footer (`apps/web/src/shell/Social.tsx`: Farcaster,
+  Telegram, X, GitHub), from Simple Icons 15.22.0,
+  [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/): given to the public domain. The
+  marks themselves are trademarks of their owners and say only where a link leads.
 
 ### The site with Privy
 

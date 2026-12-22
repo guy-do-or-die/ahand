@@ -1055,6 +1055,34 @@
     transition: none;
   }
 }
+/* The footer's links out (shell/Social.tsx): each place's own mark in the box the footer's switches
+   have, a tone quieter than they are, and in full ink under the hand. The row starts where the
+   page's text starts: the first mark's box hangs into the page's side by its own inset, 13px. */
+.ah-social {
+  display: flex;
+  min-width: 0;
+  margin-left: -13px;
+}
+/* A box gives up some of its width before the row would break: on the narrowest phone the marks
+   stand a little closer and stay in one line beside the switches. */
+.ah-social a {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 32px;
+  height: 44px;
+  color: var(--ink-a70);
+  border-radius: var(--r-chip);
+}
+.ah-social a:hover {
+  color: var(--ink);
+}
+.ah-social a:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: -6px;
+}
 /* The copy row as one quiet line (`compact`): the value, and a glyph that says it copies. */
 .ah-copy {
   display: inline-flex;

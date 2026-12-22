@@ -59,6 +59,9 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   // "Unaudited" is said in full on /core.
   await expect(page.getByTestId("shell-footer-core")).toHaveCount(0);
   await expect(page.getByTestId("shell-footer")).not.toContainText(/unaudited|no owner|no fee|0x/i);
+  // Off the lens it leads out to where else aHand is, and "Do it without us" is the lens's.
+  await expect(page.getByTestId("shell-footer-social").locator("a")).toHaveCount(4);
+  await expect(page.getByTestId("shell-footer-without-us")).toHaveCount(0);
 });
 
 test("the lens switch stands beside the theme switch, drawn alike (a bare glyph, no word), and names what it does", async ({ page }) => {
@@ -112,7 +115,9 @@ test("the lens shows the evidence where it stood, stays on after a reload, and ?
   // Nothing on the page is set in capitals by a style.
   expect(await page.evaluate(() => Array.from(document.querySelectorAll("main *")).filter((node) => getComputedStyle(node).textTransform === "uppercase").length)).toBe(0);
   await expect(page.getByTestId("shell-lens").locator("circle")).toHaveAttribute("fill", "currentColor");
-  // Under the lens the footer keeps one quiet line: Core's short address, linking to /core.
+  // Under the lens the footer gains its two: "Do it without us" beside the links out, and one
+  // quiet line, Core's short address, linking to /core.
+  await expect(page.getByTestId("shell-footer-without-us")).toHaveAttribute("href", "/without-us");
   const core = page.getByTestId("shell-footer-core");
   await expect(core).toHaveText(new RegExp(`^core ${SHORT.source}$`, "i"));
   await expect(core).toHaveAttribute("href", "/core");

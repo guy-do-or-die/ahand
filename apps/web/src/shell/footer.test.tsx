@@ -12,11 +12,10 @@ import common from "../i18n/common/en";
 import ru from "../i18n/common/ru";
 
 /**
- * The footer as Since 2026-11-21: the footer keeps only the links and the two
- * switches. The lens switch is a bare glyph like the theme switch, with
+ * The footer: where else aHand is, and the switches. The lens switch is a bare glyph like the theme switch, with
  * no word shown and its name kept; the "Unaudited · No owner · No fee" line is gone from both
- * views; under the lens a quiet "Core 0x0f05…9685" links to /core, and off the lens there is no
- * Core line at all. The browser half is tests/e2e/smoke/lens.spec.ts.
+ * views; under the lens a quiet "Core 0x0f05…9685" links to /core and "Do it without us" stands
+ * beside the links out, and off the lens there is neither. The browser half is tests/e2e/smoke/lens.spec.ts.
  */
 
 const example = readFileSync(join(import.meta.dir, "../config/config.example.json"), "utf8");
@@ -100,11 +99,33 @@ describe("footer: the lens switch drawn like the theme switch, Core's line under
     expect(line.textContent).not.toMatch(/unaudited|owner|fee/i);
   });
 
-  test("one link stays, and none leads to /limits or /defaults (both removed)", () => {
+  test("no link leads to /limits or /defaults (both removed), and Do it without us stands under the lens only", () => {
     const doc = footer(false);
     expect(doc.querySelector('a[href="/limits"]')).toBeNull();
-    expect(byId(doc, TID.shell.footerWithoutUs)?.getAttribute("href")).toBe("/without-us");
     expect(doc.querySelector('a[href="/defaults"]')).toBeNull();
+    expect(byId(doc, TID.shell.footerWithoutUs)).toBeNull();
+    expect(byId(footer(true), TID.shell.footerWithoutUs)?.getAttribute("href")).toBe("/without-us");
+  });
+
+  test("where else aHand is: each place's mark with no word shown, named in full, opening a new tab with no referrer, the same in both views", () => {
+    for (const on of [false, true]) {
+      const row = byId(footer(on), TID.shell.footerSocial)!;
+      expect(row.tagName.toLowerCase()).toBe("nav");
+      expect(row.getAttribute("aria-label")).toBe(common["common.footer.nav"]);
+      expect(row.textContent).toBe("");
+      const links = Array.from(row.querySelectorAll("a"));
+      expect(links.map((link) => [link.getAttribute("data-value"), link.getAttribute("href"), link.getAttribute("aria-label")])).toEqual([
+        ["farcaster", "https://farcaster.xyz/~/channel/ahand", "aHand on Farcaster"],
+        ["telegram", "https://t.me/ahand_in", "aHand on Telegram"],
+        ["x", "https://x.com/ahand_in", "aHand on X"],
+        ["github", "https://github.com/guy-do-or-die/ahand", "aHand's code on GitHub"],
+      ]);
+      for (const link of links) {
+        expect([link.getAttribute("target"), link.getAttribute("rel")]).toEqual(["_blank", "noopener noreferrer"]);
+        expect(link.getAttribute("title")).toBe(link.getAttribute("aria-label"));
+        expect(link.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+      }
+    }
   });
 
   test("the old keys are gone and the lens line reads the same in both languages", () => {

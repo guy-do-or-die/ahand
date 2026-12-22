@@ -13,6 +13,7 @@ import { ThemeToggle } from "../ui/ThemeToggle";
 import { WindowNote } from "../wallet/WindowNote";
 import { useComingBack, useWho } from "../wallet/who";
 import { useLens } from "./lens";
+import { Social } from "./Social";
 import { Handy } from "./Handy";
 import { LangSwitch } from "./LangSwitch";
 import { LensToggle } from "./LensToggle";
@@ -24,8 +25,9 @@ const PersonEnter = lazy(() => import("./PersonSheet").then((module) => ({ defau
 
 /**
  * The frame every screen is mounted in: the header (the local ribbon, then lockup,
- * EN · RU and the viewer's own button), the screen, and the footer (under the lens only, Core's address linking to /core;
- * then the one link (Do it without us), and the lens and the theme switch side by side).
+ * and the viewer's own button), the screen, and the footer (where else aHand is, then the language,
+ * the lens and the theme switch side by side; under the lens only, "Do it without us" and Core's
+ * address linking to /core).
  */
 
 
@@ -180,20 +182,24 @@ function CoreLine({ core }: { core: string }) {
 
 export function Footer() {
   const core = config.cores.canonical ?? config.cores.trusted.find((c) => c.chainId === config.chain.id)!.core;
-  const link = "inline-flex min-h-11 items-center text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-[1.5px] underline-offset-[5px] hover:text-ink";
-  // Core's line is the lens's alone: off the lens the footer is the link and the three switches.
-  // It stands beside the switches, in room the footer already has, so turning the lens on and off
-  // moves nothing: in one row with them on a wide screen, and under them on a narrow one, where
-  // its place is kept while the lens is off.
+  const link = "inline-flex min-h-11 items-center text-[length:var(--fs-body-sm)] text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-[1.5px] underline-offset-[5px] hover:text-ink";
+  // Off the lens the footer is where else aHand is (shell/Social.tsx) and the three switches. The
+  // lens adds its two: Core's line beside the switches, and "Do it without us" beside the links
+  // out. Both stand in room the footer already has, so turning the lens on and off moves nothing:
+  // in one row on a wide screen, and on a narrow one in a second row, the link under the marks and
+  // Core's line under the switches, whose place is kept while the lens is off.
   const lens = useLens();
   return (
     <footer data-testid={TID.shell.footer} className="mt-10 border-t border-solid border-[color:var(--ink-a10)] px-4 pb-6 pt-4 sm:px-6 md:px-10">
-      <div className="flex items-start gap-x-5">
-        <nav aria-label={t("common.footer.nav")} className="flex flex-1 flex-wrap gap-x-5 text-[length:var(--fs-body-sm)]">
-          <a href="/without-us" data-testid={TID.shell.footerWithoutUs} className={link}>
-            {t("common.footer.withoutUs")}
-          </a>
-        </nav>
+      <div className="flex items-start gap-x-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5">
+          <Social />
+          {lens ? (
+            <a href="/without-us" data-testid={TID.shell.footerWithoutUs} className={link}>
+              {t("common.footer.withoutUs")}
+            </a>
+          ) : null}
+        </div>
         <span className="flex shrink-0 flex-col items-end lg:flex-row lg:items-center lg:gap-x-4">
           <span className="flex items-center gap-1 lg:order-2">
             <LangSwitch />

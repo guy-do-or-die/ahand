@@ -158,7 +158,10 @@ test("opened from disk it draws, moves, survives a reload and reads the chain, a
   await page.goto(onDisk);
   await expect(page.getByTestId("landing-open-ask")).toBeVisible();
 
+  // The footer shows the link under the lens.
+  await page.getByTestId("shell-lens").click();
   await page.getByTestId("shell-footer-without-us").click();
+  await page.getByTestId("shell-lens").click();
   expect(page.url()).toBe(at(onDisk, "/without-us"));
   await expect(page.getByTestId("without-us-own")).toBeVisible();
   await expect(page.getByTestId("without-us-as-file")).toHaveText("Opened as a file, it shows everything. A crypto app in the browser can't see a file: open it at an address.");

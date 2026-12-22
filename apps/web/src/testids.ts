@@ -32,7 +32,8 @@ export const TID = {
     main: "shell-main",
     footer: "shell-footer",
     footerCore: "shell-footer-core",
-    footerWithoutUs: "shell-footer-without-us",
+    footerWithoutUs: "shell-footer-without-us", // under the lens only
+    footerSocial: "shell-footer-social", // the links out; each link's data-value: the place
     theme: "shell-theme",
     handy: "shell-handy", // the reference agent's figure; a press opens its chat
     handyHide: "shell-handy-hide",

@@ -63,7 +63,7 @@ const PAGES: { path: string; things: Record<string, string> }[] = [
       card: ".lp-flip__face",
       cardLine: ".lp-flip__more",
       footer: '[data-testid="shell-footer"]',
-      footerLink: '[data-testid="shell-footer-without-us"]',
+      footerLink: '[data-testid="shell-footer-social"] a',
     },
   },
   { path: "/raise", things: { ask: '[data-testid="raise-what"]', strip: '[data-testid="raise-nav"]', swipe: '[data-testid="raise-swipe"]', go: ".ah-go" } },

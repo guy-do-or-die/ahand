@@ -93,10 +93,11 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   // The honest sentence stays, as the second sentence of the gesture it is about; it leads to no limits screen.
   await expect(page.locator('[data-testid="landing-gesture"][data-value="give"]')).toContainText("The raiser decides whether to thank.");
   await expect(page.locator('a[href="/limits"]')).toHaveCount(0);
-  // One's own hands are behind the header's button and "Do it without us" is in the footer, on
-  // every screen: the landing repeats neither.
+  // One's own hands are behind the header's button and, under the lens as here, "Do it without us"
+  // is in the footer beside where else aHand is, on every screen: the landing repeats neither.
   await expect(page.locator('[data-screen="landing"] a[href="/my/raised"], [data-screen="landing"] a[href="/without-us"]')).toHaveCount(0);
   await expect(page.locator('footer a[href="/without-us"]')).toHaveCount(1);
+  await expect(page.getByTestId("shell-footer-social").locator("a")).toHaveCount(4);
   await page.getByTestId("landing-raise").click();
   await expect(page).toHaveURL(/\/raise$/);
 

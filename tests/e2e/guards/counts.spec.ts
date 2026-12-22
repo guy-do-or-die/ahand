@@ -31,6 +31,7 @@ const putAway = (page: Page) =>
 test("a visit is its screens, and its speed once the page is put away, each figure once", async ({ page, context, browserName }) => {
   const counts = await serveCounts(context, build);
   await page.goto("/");
+  await page.getByTestId("shell-lens").click();
   await page.getByTestId("shell-footer-without-us").click();
   await expect.poll(() => counts.events().map(({ name, screen }) => `${name} ${screen}`), { timeout: 20_000 }).toEqual(["seen landing", "seen without-us"]);
   await putAway(page);
@@ -71,6 +72,7 @@ test("a host with no store is asked once in a visit", async ({ page, context }) 
   const counts = await serveCounts(context, build, undefined, { store: false });
   await page.goto("/");
   await expect.poll(() => counts.sent.map(({ status }) => status), { timeout: 20_000 }).toEqual([503]);
+  await page.getByTestId("shell-lens").click();
   await page.getByTestId("shell-footer-without-us").click();
   await putAway(page);
   await page.waitForTimeout(A_WHILE);
@@ -101,6 +103,7 @@ async function broken(page: Page): Promise<void> {
     route.fulfill({ contentType: "text/javascript", body: 'function Broken() { throw new TypeError("no https://site.example/12?d=Zm9v#the-secret-of-a-link"); }\nexport { Broken as default, Broken as t, Broken as n, Broken as r };' }),
   );
   await page.goto("/");
+  await page.getByTestId("shell-lens").click();
   await page.getByTestId("shell-footer-without-us").click();
   // The error is being counted while this stands, so the screen may not say that nothing was sent.
   await expect(page.getByTestId("shell-crash")).toContainText("Something broke while drawing it.");
