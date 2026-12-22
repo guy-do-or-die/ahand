@@ -181,7 +181,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.lens.coreOk": "checkGive · eth_call · блок {block} · ok",
   "my.lens.giveHash": "giveHash {hash}",
   "my.lens.inbox": "inbox.n1 {key}",
-  "my.lens.split": "margin = ⌊reward × (claimBps − nextClaimBps) / 10 000⌋. Помощнику — остаток",
+  "my.lens.split": "margin = ⌊reward × (claimBps − nextClaimBps) / 10 000⌋. Помощнику — остаток",
   "my.lens.firstSeen": "Впервые на этом устройстве {time}",
   "my.lens.onWay": "намерение спасибо · {kind} · сеть {chain} · {hash}",
 };

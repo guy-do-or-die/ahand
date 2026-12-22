@@ -30,7 +30,7 @@ import { inWebClient } from "../miniapp";
 import { lensOn, watchLens } from "../shell/lens";
 import type { Lang } from "../ui/ambient";
 import { privyReturning } from "./privy-mark";
-import { PrivyUnavailableError, setPrivyPhase, type FundingOutcome, type PrivyFunding, type PrivyHost, type PrivyLoginMethod, type PrivySession, type PrivyWays } from "./privy";
+import { PrivyUnavailableError, setPrivyPhase, signSteadily, steadyProvider, type FundingOutcome, type PrivyFunding, type PrivyHost, type PrivyLoginMethod, type PrivySession, type PrivyWays } from "./privy";
 
 /**
  * Privy's SDK, mounted on first use (wallet/privy.ts loads this chunk when someone presses "Log in"
@@ -461,9 +461,10 @@ export function authorizationOf(signed: { address: Address; chainId: number; non
 }
 
 async function sessionOf(wallet: ConnectedWallet): Promise<PrivySession> {
-  const provider = (await wallet.getEthereumProvider()) as unknown as EIP1193Provider;
+  const theirs = (await wallet.getEthereumProvider()) as unknown as EIP1193Provider;
   const address = getAddress(wallet.address) as Address;
   const embedded = privyKept(wallet.walletClientType);
+  const provider = embedded ? steadyProvider(theirs) : theirs;
   return {
     address,
     provider,
@@ -474,8 +475,10 @@ async function sessionOf(wallet: ConnectedWallet): Promise<PrivySession> {
     ...(embedded
       ? {
           signAuthorization: async (request: { contractAddress: Address; chainId: number; nonce: number }) => {
-            if (!live?.authenticated) throw new UserRejectedRequestError(new Error("nobody is logged in"));
-            return authorizationOf(await live.signAuthorization(request, { address }));
+            return signSteadily(async () => {
+              if (!live?.authenticated) throw new UserRejectedRequestError(new Error("nobody is logged in"));
+              return authorizationOf(await live.signAuthorization(request, { address }));
+            });
           },
         }
       : {}),

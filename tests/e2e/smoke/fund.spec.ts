@@ -638,7 +638,7 @@ test("a hand with no reward: the raiser records 🙏 and 🙌 for the cost alone
   expect(await held(FUND)).toBe(fund);
   // Later there is nothing to ask, and nothing is said.
   await page.goto(`/my/raised/${given.handId}`);
-  await expect(page.getByTestId("my-add-reward")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('article[data-state="thanked"]')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(3_000);
   await expect(page.getByTestId("thank-fund")).toHaveCount(0);
   await expect(page.getByTestId("thank-fund-done")).toHaveCount(0);
@@ -1099,7 +1099,7 @@ test("less money than 1 % of the reward: a sentence stands in place of the form,
 test("a hand in another token, or with no reward, takes no 👎: no row leads there, and the screen says why and counts nothing", async ({ page }) => {
   const other = await thanked(page, { token: "blacklist" });
   await page.goto(`/my/raised/${other.handId}`);
-  await expect(page.getByTestId("my-add-reward")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('article[data-state="thanked"]')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2_500);
   await expect(page.getByTestId("down-asker-row")).toHaveCount(0);
   await page.goto(`/down/raised/${other.handId}`);

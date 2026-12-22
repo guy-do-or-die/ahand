@@ -1,6 +1,9 @@
 /** The longest message kept: one line under the lens, not a log. */
 const MAX = 120;
 
+/** viem's own code around an error that has none ("An unknown RPC error occurred."): what the wallet said is in its cause. */
+const VIEM_UNKNOWN = -1;
+
 /**
  * What the wallet itself answered when a request failed: its error's code and the first line of its
  * message, "WALLET 4001 · User rejected the request.", shown under the lens beside the app's own
@@ -17,9 +20,9 @@ export function walletSaid(error: unknown): string | undefined {
     seen.add(node);
     const at = node as { code?: unknown; message?: unknown; cause?: unknown };
     const own = typeof at.code === "number" ? at.code : undefined;
-    if (own !== undefined || code === undefined) {
+    if (own !== undefined || code === undefined || code === VIEM_UNKNOWN) {
       if (own !== undefined) code = own;
-      if (typeof at.message === "string") message = at.message;
+      if (typeof at.message === "string" && at.message.trim()) message = at.message;
     }
     node = at.cause;
   }

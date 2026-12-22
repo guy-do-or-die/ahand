@@ -25,6 +25,9 @@ describe("what the wallet said", () => {
     expect(walletSaid(new Error("Transaction failed.", { cause: coded(-32603, "An internal error was received.", coded(-32603, "Internal JSON-RPC error.")) }))).toBe("WALLET -32603 · Internal JSON-RPC error.");
     // An inner error with no code of its own says less than the one that has it.
     expect(walletSaid(coded(4100, "Not authorized.", new Error("at module 12")))).toBe("WALLET 4100 · Not authorized.");
+    // viem's own -1 stands for an error without a code: the reason is the one inside it.
+    expect(walletSaid(coded(-1, "An unknown RPC error occurred.", new Error("Unable to connect to wallet")))).toBe("WALLET -1 · Unable to connect to wallet");
+    expect(walletSaid(coded(-1, "An unknown RPC error occurred.", new Error("")))).toBe("WALLET -1 · An unknown RPC error occurred.");
   });
 
   test("no address, no call data, no link and no dump", () => {

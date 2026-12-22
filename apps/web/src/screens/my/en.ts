@@ -181,7 +181,7 @@ const en = {
   "my.lens.coreOk": "checkGive · eth_call · block {block} · ok",
   "my.lens.giveHash": "giveHash {hash}",
   "my.lens.inbox": "inbox.n1 {key}",
-  "my.lens.split": "margin = ⌊reward × (claimBps − nextClaimBps) / 10 000⌋. The helper gets the rest",
+  "my.lens.split": "margin = ⌊reward × (claimBps − nextClaimBps) / 10 000⌋. The helper gets the rest",
   "my.lens.firstSeen": "First seen on this device {time}",
   "my.lens.onWay": "thank intent · {kind} · chain {chain} · {hash}",
 };

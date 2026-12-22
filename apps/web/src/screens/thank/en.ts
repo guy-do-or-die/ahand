@@ -78,7 +78,7 @@ const en = {
   "thank.predicted.waitsIfBlocked":
     "If a payment can't get through, it is held until whoever it belongs to takes it, or anyone delivers it to them.",
   "thank.noReward": "This hand has no reward, so saying thanks moves no money. It closes the hand and records who helped.",
-  "thank.lens.shakeFormula": "{reward} × {bps} ÷ 10 000 = {amount}",
+  "thank.lens.shakeFormula": "{reward} × {bps} ÷ 10 000 = {amount}",
   "thank.lens.giveFormula": "{reward} − {paid} = {amount} · claim {bps} bps",
 
   // The action

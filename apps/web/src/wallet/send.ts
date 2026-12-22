@@ -3,6 +3,7 @@ import { createWalletClient, custom, type Account, type Address, type Chain, typ
 
 import { DroppedError, fateOf, follow, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
+import { isNetworkError } from "../chain/errors";
 import { simulateAll, simulateOne } from "../chain/simulate";
 import { walletSaid } from "./said";
 import { handOver, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, throttled, watchPorts, type OpFailure, type OpFate, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
@@ -186,6 +187,28 @@ export interface SendEnv {
   /** Waits until the next look is worth it: the block watcher's next tip, or a poll interval. */
   tick: () => Promise<void>;
   signal?: AbortSignal;
+  /** Pauses before a read between two steps is tried again (`BETWEEN_MS`), for tests. */
+  pauses?: readonly number[];
+}
+
+/**
+ * How long a read between two steps waits before each new try. A step already went through, and a
+ * phone that comes back from its wallet's window is often without a network for some seconds: to
+ * stop there would leave the action half done.
+ */
+const BETWEEN_MS = [500, 1_000, 2_000, 4_000, 6_000];
+
+/** A read for `step`: the first step's failure is told at once, a later one's is tried again first. */
+async function readFor<T>(env: SendEnv, step: number, read: () => Promise<T>): Promise<T> {
+  for (const pause of step === 0 ? [] : (env.pauses ?? BETWEEN_MS)) {
+    try {
+      return await read();
+    } catch (error) {
+      if (env.signal?.aborted || !isNetworkError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  return read();
 }
 
 export interface SendOptions {
@@ -415,7 +438,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
       // The chain may have moved while the earlier step was waited for: ask again.
       onProgress?.({ phase: "checking", step, of, atomic });
       try {
-        const again = await simulateOne(env.client, call, from, step);
+        const again = await readFor(env, step, () => simulateOne(env.client, call, from, step));
         if (!again.ok) {
           return "refusal" in again
             ? { ok: false, reason: "refused", step, sent, refusal: again.refusal }
@@ -429,7 +452,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     // Before the wallet is asked: the nonce and the block, and the intent handed over.
     let before: { nonce: number; fromBlock: number };
     try {
-      before = await knownBefore(env, from);
+      before = await readFor(env, step, () => knownBefore(env, from));
     } catch (error) {
       return { ok: false, reason: "offline", step, sent, message: messageOf(error) };
     }
