@@ -103,7 +103,7 @@ export function sampleLink(length: number): Uint8Array {
 export const addressOf = (length: number) => `${config.site}/#${toDigits(sampleLink(length))}`;
 
 /**
- * Words an raiser could write to mislead (the early review's hostile fixtures, hostile.ts). The
+ * Words a raiser could write to mislead (the early review's hostile fixtures, hostile.ts). The
  * card shows them as written, labelled as the raiser's, with what it found said beside them.
  */
 export const HOSTILE_WORDS = {

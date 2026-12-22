@@ -170,7 +170,7 @@ function Kept({ words, connected }: { words: Extract<CareWords, { from: "device"
   const canUnlock = words.check === "unknown" && (!connected || isAddressEqual(connected, words.raiser));
   return (
     <div className="flex flex-col gap-2" data-testid={TID.care.words} data-value={words.check}>
-      {/* Not yet (or not) Core's words: drawn as the Hand card draws an raiser's, isolated and with hidden characters as tokens. */}
+      {/* Not yet (or not) Core's words: drawn as the Hand card draws a raiser's, isolated and with hidden characters as tokens. */}
       <p className="m-0 text-[length:var(--fs-title-m-sm)] font-extrabold leading-[1.06] tracking-[-0.03em]">
         <RaiserText text={words.title} />
       </p>
