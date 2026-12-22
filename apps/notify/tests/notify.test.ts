@@ -12,7 +12,7 @@ import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.t
 
 const SITE = "https://ahand.test";
 const CLIENT = "https://api.farcaster.xyz/v1/frame-notifications";
-const CORE = "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7" as Address;
+const CORE = "0x313469E9EC48AaEAE9470496841c50446E28dB49" as Address;
 const HAND = { chainId: 84532, core: CORE, handId: "12" };
 // The server's clock is this machine's: a gift wrap's own time is (back-dated up to two days from now).
 const NOW = Math.floor(Date.now() / 1000);

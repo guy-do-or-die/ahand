@@ -35,7 +35,7 @@ const time = async <T>(what: () => Promise<T>): Promise<[T, number]> => {
 // 1. A gift wrap, as delivery sends it.
 const inbox = newChatKey();
 const sender = newChatKey();
-const { wrap, id } = wrapEnvelope(inbox.pub, { v: 1, kind: "note", hand: { chainId: 84532, core: "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", handId: "1" }, text: crypto.randomUUID(), replyTo: sender.pub }, sender.secret, Math.floor(Date.now() / 1000));
+const { wrap, id } = wrapEnvelope(inbox.pub, { v: 1, kind: "note", hand: { chainId: 84532, core: "0x313469E9EC48AaEAE9470496841c50446E28dB49", handId: "1" }, text: crypto.randomUUID(), replyTo: sender.pub }, sender.secret, Math.floor(Date.now() / 1000));
 const [answers, publishMs] = await time(() => nostrTransport([url], { timeoutMs: 8000 }).publish(wrap));
 const answer = answers[0]!;
 say(`wrap published: ${answer.ok ? "ok" : `refused (${answer.reason})`}, ${publishMs} ms`);

@@ -416,7 +416,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
       chainId: base.chain.id, core: base.cores.canonical, factory: base.deployment.factory, salt: base.deployment.salt,
       initcodeHash: base.deployment.initcodeHash, runtimeHash: `0x${"ab".repeat(32)}`, deployBlock: 61_400_000, tokens: [],
       forwarder: null, accountFactory: null, commit: "c5f6ae0".padEnd(40, "0"), dirty: false,
-      solc: "0.8.35", optimizerRuns: 200, evmVersion: "prague", oz: "5.6.1",
+      solc: "0.8.39", optimizerRuns: 200, evmVersion: "prague", oz: "5.6.1",
     };
     const file = join(scratch, `${base.chain.id}.json`);
     writeFileSync(file, JSON.stringify(deployment));

@@ -56,7 +56,7 @@ warn() { echo "WARN $*" >&2; }
 # per chain by its initcode hash, from which the deployer derives its address. The same pins are in
 # test/Deploy.t.sol and packages/abi/plugins/deployments.ts.
 FACTORY=0x4e59b44847b379578588920ca78fbf26c0b4956c
-CORE_INITCODE=0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4 # core 0xA04fBac5…eb9A7, this tree
+CORE_INITCODE=0xfb38f4a5906c9f8f3017bc65a30619d69c03b257fcf6ff57cace3c8f7db8c8ea # core 0x313469E9…28dB49, this tree
 pinned_initcode() {
   case $1 in
     84532 | 11155111) echo "$CORE_INITCODE" ;;

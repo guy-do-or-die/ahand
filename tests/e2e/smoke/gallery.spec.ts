@@ -53,7 +53,7 @@ const EXAMPLE_CORE = (() => {
   try {
     return readStand().core;
   } catch {
-    return "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7";
+    return "0x313469E9EC48AaEAE9470496841c50446E28dB49";
   }
 })();
 const ASKER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";

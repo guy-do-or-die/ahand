@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 
@@ -162,7 +162,7 @@ contract DeployTest is Test, Deploy {
         assertEq(vm.parseJsonString(json, ".tokens[1].kind"), "blacklist");
         assertEq(vm.parseJsonString(json, ".commit"), "0123456789abcdef0123456789abcdef01234567");
         assertTrue(vm.parseJsonBool(json, ".dirty"));
-        assertEq(vm.parseJsonString(json, ".solc"), "0.8.35");
+        assertEq(vm.parseJsonString(json, ".solc"), "0.8.39");
         assertEq(vm.parseJsonUint(json, ".optimizerRuns"), 200);
         assertEq(vm.parseJsonString(json, ".evmVersion"), "prague");
         assertEq(vm.parseJsonString(json, ".oz"), "5.6.1");
@@ -216,15 +216,15 @@ contract DeployTest is Test, Deploy {
 
 /// aHand's Core is pinned per chain, as script/check-deployment.sh pins it: Base Sepolia and Ethereum
 /// Sepolia both pin the Core this tree builds, after the audit's fixes. The Core Base Sepolia had
-/// before, deployed there from commit 7d04a735, is the last entry of its history. Offline, from the
+/// before, deployed there from commit 5e521c8f, is the last entry of its history. Offline, from the
 /// committed deployment files alone.
 contract DeploymentRecordTest is Test {
     address constant FACTORY = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
-    bytes32 constant CORE_INITCODE = 0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4;
-    address constant CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
-    /// @dev The earlier Core on Base Sepolia, built before the audit's fixes: history now.
-    bytes32 constant EARLIER_INITCODE = 0x9035af0b8f6d937b14a2ac5e4eb29ace1f3535ec773a7d3319ab8aeeaa0f97c8;
-    address constant EARLIER_CORE = 0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251;
+    bytes32 constant CORE_INITCODE = 0xfb38f4a5906c9f8f3017bc65a30619d69c03b257fcf6ff57cace3c8f7db8c8ea;
+    address constant CORE = 0x313469E9EC48AaEAE9470496841c50446E28dB49;
+    /// @dev The Core Base Sepolia had before: the same code, built by solc 0.8.35. History now.
+    bytes32 constant EARLIER_INITCODE = 0xd852468126075fe5695147c3e8ba9098a5fafe4208cb884b05a68ac91415cbf4;
+    address constant EARLIER_CORE = 0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7;
 
     /// The record is of `chainId`, names the deterministic deployer and aHand's salt, and its core is
     /// create2 of `initcodeHash`, the pinned one.

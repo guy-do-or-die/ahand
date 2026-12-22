@@ -93,7 +93,7 @@ describe("manifest", () => {
     expect(manifest.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(typeof manifest.dirty).toBe("boolean");
     expect(manifest.tree.commit).toMatch(/^[0-9a-f]{40}$/);
-    expect(manifest.compiler).toMatchObject({ solc: "0.8.35", optimizer: true, optimizerRuns: 200, evmVersion: "prague" });
+    expect(manifest.compiler).toMatchObject({ solc: "0.8.39", optimizer: true, optimizerRuns: 200, evmVersion: "prague" });
     expect(manifest.initcode.matches).toBe(true);
     expect(manifest.sdk.version).toBe(JSON.parse(readFileSync(join(REPO, "packages/sdk/package.json"), "utf8")).version);
     expect(manifest.app).toMatchObject({ hash: hashDir(app).hash, files: 2 });

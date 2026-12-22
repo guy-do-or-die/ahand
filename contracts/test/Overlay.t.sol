@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Test, Vm} from "forge-std/Test.sol";
 import {AHandCore, Give, SignedGive, SignedShake} from "../src/AHandCore.sol";

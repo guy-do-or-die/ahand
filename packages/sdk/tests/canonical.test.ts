@@ -60,7 +60,7 @@ async function thrown(run: () => unknown): Promise<LinkError> {
 
 describe("the canonical Core", () => {
   it("is the CREATE2 address of its factory, salt and initcode hash: the Core the deployment record names", () => {
-    expect(CANONICAL_CORE).toBe("0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7");
+    expect(CANONICAL_CORE).toBe("0x313469E9EC48AaEAE9470496841c50446E28dB49");
     expect(coreAddressOf(CANONICAL_CORE_BUILD)).toBe(CANONICAL_CORE);
     expect(
       getContractAddress({

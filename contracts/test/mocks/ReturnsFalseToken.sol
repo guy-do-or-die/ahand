@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 /// @notice Six-decimal token whose `transfer` to a refusing recipient returns
 ///         `false` without moving funds instead of reverting — the silent

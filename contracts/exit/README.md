@@ -18,7 +18,7 @@ pays a route a giver signed). `ahand.sh` also reads a Hand (`status`), and lets 
 
 ```sh
 export RPC=https://...            # any RPC of the chain
-export CORE=0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7   # aHand's Core (Base Sepolia), the same on every chain
+export CORE=0x313469E9EC48AaEAE9470496841c50446E28dB49   # aHand's Core (Base Sepolia), the same on every chain
 bash ahand.sh status 12
 bash ahand.sh refund 12 -- --ledger
 bash ahand.sh pending <token> <payee>
@@ -76,17 +76,17 @@ sum was read says so, while a part that left in between is not named as the caus
 Open the Core's address on the chain's explorer (Basescan, Etherscan, Blockscout), tab **Contract**.
 "Read Contract" needs nothing. "Write Contract" needs a connected wallet ("Connect to Web3") and a
 verified contract; if the explorer shows no form, use `ahand.sh` or `exit.html`. Check the address
-first: aHand's Core is `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7` on every chain where it is deployed
+first: aHand's Core is `0x313469E9EC48AaEAE9470496841c50446E28dB49` on every chain where it is deployed
 (Base Sepolia). It replaced the earlier Core there, still at
 `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251` (the earlier one, built before the fixes that followed the AI reviews): its calls differ, and
 its `ahand.sh` is the one of its commit: `git show 7d04a735:contracts/exit/ahand.sh`.
 
 Core's pages on Base Sepolia's explorers:
 
-- Sourcify: <https://repo.sourcify.dev/84532/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7>
+- Sourcify: <https://repo.sourcify.dev/84532/0x313469E9EC48AaEAE9470496841c50446E28dB49>
 - Blockscout, which reads Sourcify:
-  <https://base-sepolia.blockscout.com/address/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7?tab=contract>
-- BaseScan: <https://sepolia.basescan.org/address/0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7#code>
+  <https://base-sepolia.blockscout.com/address/0x313469E9EC48AaEAE9470496841c50446E28dB49?tab=contract>
+- BaseScan: <https://sepolia.basescan.org/address/0x313469E9EC48AaEAE9470496841c50446E28dB49#code>
 
 How the source was checked and how to check it again: [deploy](../../docs/deploy.md#published-source).
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
@@ -58,7 +58,7 @@ contract Deploy is Script {
     /// @dev The compiler settings this Core is built with, written into the JSON so that anyone can
     ///      rebuild the initcode. Forge cannot read foundry.toml from a script; these constants are
     ///      compared with foundry.toml and the OpenZeppelin package by script/check-deployment.sh.
-    string internal constant SOLC = "0.8.35";
+    string internal constant SOLC = "0.8.39";
     uint256 internal constant OPTIMIZER_RUNS = 200;
     string internal constant EVM_VERSION = "prague";
     string internal constant OZ_VERSION = "5.6.1";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.35;
+pragma solidity 0.8.39;
 
 /// @notice Test code, deployed on the local chain (31337) only. Stands in for Multicall3
 ///         there: one function with Multicall3's `aggregate3` signature and behaviour (each call

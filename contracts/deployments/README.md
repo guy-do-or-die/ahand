@@ -8,8 +8,8 @@ Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
 ## `84532.json`: Base Sepolia
 
-The Core this tree builds: `initcodeHash` `0xd852…cbf4`, so `core`
-`0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, pinned in `DeploymentRecordTest`,
+The Core this tree builds: `initcodeHash` `0xfb38…c8ea`, so `core`
+`0x313469E9EC48AaEAE9470496841c50446E28dB49`, pinned in `DeploymentRecordTest`,
 `script/check-deployment.sh` and `packages/abi/plugins/deployments.ts`. `tip` is AHandTip over it,
 deployed with it (`DEPLOY_TIP=true`).
 

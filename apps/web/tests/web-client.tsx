@@ -738,7 +738,7 @@ describe("the screen", () => {
     const { unlock } = await import("../src/store/keys");
     let asked = 0;
     const fresh = async () => ({ ok: true as const, signature: `0x${(++asked).toString(16).padStart(2, "0").repeat(65)}` as Hex, kind: "code" as const, wrapped: false });
-    expect(await unlock(Number(CHAIN), "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7", ACCOUNT, fresh)).toEqual({ ok: true, unlocked: { repeats: false } });
+    expect(await unlock(Number(CHAIN), "0x313469E9EC48AaEAE9470496841c50446E28dB49", ACCOUNT, fresh)).toEqual({ ok: true, unlocked: { repeats: false } });
     expect(asked).toBe(2);
   });
 

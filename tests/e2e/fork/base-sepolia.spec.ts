@@ -41,7 +41,7 @@ const PHASE = process.env.FORK_PHASE ?? "";
 const RPC = process.env.FORK_RPC ?? "";
 const CHAIN = Number(process.env.FORK_CHAIN ?? 84532);
 const MAINNET = CHAIN === 8453;
-const CORE = (process.env.FORK_CORE ?? "0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7") as Address;
+const CORE = (process.env.FORK_CORE ?? "0x313469E9EC48AaEAE9470496841c50446E28dB49") as Address;
 const USDC = (process.env.FORK_USDC ?? (MAINNET ? "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" : "0x036CbD53842c5426634e7929541eC2318f3dCF7e")) as Address;
 /** The network's name as the screens write it, and its explorer. */
 const NET = MAINNET ? "Base" : "Base Sepolia (test network)";
