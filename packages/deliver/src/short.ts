@@ -223,6 +223,8 @@ export interface BlobReadOptions extends ShortRelayOptions {
   page?: number;
   /** Pages asked of one relay at most (default 20). */
   pages?: number;
+  /** Called for each relay that answered to the end, with the blob or without it: none called means none was reached, which says nothing of the blob. */
+  onAnswer?: (relay: string) => void;
 }
 
 /**
@@ -289,6 +291,7 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
             },
             signal,
           );
+          if (how === "eose" && n === 0) options.onAnswer?.(url);
           if (how !== "eose" || count < page) break;
           if (fresh > 0) {
             // The page before this one starts at the oldest time seen here, that second included: events already seen are skipped.

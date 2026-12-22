@@ -95,6 +95,13 @@ describe("arrivalOf: which link a place shows", () => {
     expect(failure.detail).toBeUndefined();
   });
 
+  test("a short link none of whose relays answered is the network's failure, asked about again by itself", () => {
+    const silent = Object.assign(new Error("no relay gave it"), { name: "ShortNotFound", relays: ["wss://nos.lol"], answered: false });
+    expect(failureOf(silent)).toEqual({ id: "hand.offline.opening", code: "NETWORK", label: { id: "hand.code.network" }, network: true, detail: "ShortNotFound · nos.lol" });
+    expect(canRetry(failureOf(silent))).toBe(true);
+    expect(failureOf(Object.assign(silent, { answered: true })).id).toBe("hand.short.lost");
+  });
+
   test("a short link not found is said as not found on the relays asked, never as ended, and the lens names those relays", () => {
     const lost = Object.assign(new Error("no relay gave it"), { name: "ShortNotFound", relays: ["wss://nos.lol", "wss://relay.ditto.pub/"] });
     expect(failureOf(lost).detail).toBe("ShortNotFound · nos.lol · relay.ditto.pub");

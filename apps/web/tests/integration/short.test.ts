@@ -83,6 +83,13 @@ test("a short link no relay keeps is ShortNotFound, not a wrong Hand, and names 
   const failed = await openShort(seen, before, SITE, [relay.url]).catch((error: unknown) => error);
   expect(failed).toBeInstanceOf(ShortNotFound);
   expect((failed as ShortNotFound).relays).toEqual([relay.url]);
+  expect((failed as ShortNotFound).answered).toBe(true);
+  // One relay that answered is enough to say it was not found; with none, nothing is known of the link.
+  const mixed = await openShort(seen, before, SITE, ["ws://127.0.0.1:9", relay.url]).catch((error: unknown) => error);
+  expect((mixed as ShortNotFound).answered).toBe(true);
+  const silent = await openShort(seen, before, SITE, ["ws://127.0.0.1:9"]).catch((error: unknown) => error);
+  expect(silent).toBeInstanceOf(ShortNotFound);
+  expect((silent as ShortNotFound).answered).toBe(false);
 });
 
 test("no relay that keeps it: no short link, the long one stays", async () => {
