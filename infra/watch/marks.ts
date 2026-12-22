@@ -49,6 +49,8 @@ export const MARKS: Readonly<Record<number, Marks>> = {
     outflow: { USDC: { hour: "500", day: "2000" } },
     waitingHours: 24,
     least: { USDC: "1" },
+    // aHand's Safe, handed over by the account that deployed it.
+    signals: { owner: "0xeFc24c1449C211b06B3861BC147Cc73b094d8131" },
   },
 };
 
