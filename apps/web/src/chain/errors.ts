@@ -7,7 +7,10 @@
  *    SocketClosedError;
  *  - `fetch`'s own rejection, which is a TypeError with the browser's sentence: "Failed to fetch"
  *    (Chromium), "NetworkError when attempting to fetch resource." (Firefox), "Load failed"
- *    (Safari), "fetch failed" (Node and Bun), "Network request failed" (React Native polyfills).
+ *    (Safari), "fetch failed" (Node and Bun), "Network request failed" (React Native polyfills);
+ *  - a node or a gateway that says "too many requests" inside a JSON-RPC error: viem hands that error
+ *    over in place of the HTTP 429 it came with, and it judges nothing that was asked, as a 429 of
+ *    plain text does not.
  *
  * A TypeError with any other message is a programming error or a malformed input, never "offline".
  */
@@ -15,7 +18,28 @@
 const TRANSPORT = new Set(["HttpRequestError", "TimeoutError", "WebSocketRequestError", "SocketClosedError"]);
 const FETCH_FAILED = /^(failed to fetch|fetch failed|load failed|network request failed)\b|networkerror/i;
 
+/** JSON-RPC codes of "too many requests": the HTTP status reused, the common limit code, and OP Stack's "over rate limit". */
+const TOO_MANY = new Set([429, -32005, -32016]);
+const TOO_MANY_WORDS = /rate.?limit|too many requests/i;
+
+/** Whether a node turned the request away for their number. A call the chain ran and refused never counts, whatever its reason says. */
+function isTooMany(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let tooMany = false;
+  for (let node: unknown = error; node && typeof node === "object" && !seen.has(node); node = (node as { cause?: unknown }).cause) {
+    seen.add(node);
+    const { code, details } = node as { code?: unknown; details?: unknown };
+    if (code === 3 || (typeof details === "string" && /revert/i.test(details))) return false;
+    if ((typeof code === "number" && TOO_MANY.has(code)) || (typeof code === "number" && typeof details === "string" && TOO_MANY_WORDS.test(details))) tooMany = true;
+  }
+  return tooMany;
+}
+
 export function isNetworkError(error: unknown): boolean {
+  return isTransportError(error) || isTooMany(error);
+}
+
+function isTransportError(error: unknown): boolean {
   const seen = new Set<unknown>();
   let node: unknown = error;
   while (node && typeof node === "object" && !seen.has(node)) {
@@ -47,6 +71,6 @@ export function answerOf(error: unknown): { status?: number; words?: string } | 
     // A transport error's details are the browser's sentence about the failure, not a node's words.
     if (words === undefined && typeof details === "string" && details && !(typeof name === "string" && TRANSPORT.has(name) && typeof code !== "number")) words = details;
   }
-  if (status === undefined && (words === undefined || isNetworkError(error))) return undefined;
+  if (status === undefined && (words === undefined || isTransportError(error))) return undefined;
   return { ...(status === undefined ? {} : { status }), ...(words === undefined ? {} : { words }) };
 }

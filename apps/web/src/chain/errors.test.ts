@@ -32,6 +32,18 @@ describe("isNetworkError: the network not answering, and nothing else", () => {
     expect(isNetworkError("Failed to fetch")).toBe(false);
   });
 
+  test("a node that says too many requests in a JSON-RPC error is the network, as a plain 429 is", () => {
+    const said = (code: number, message: string) => new ContractFunctionExecutionError(new RpcRequestError({ body: {}, url: "https://sepolia.base.org", error: { code, message } }) as never, { abi: [], functionName: "checkGive" });
+    expect(isNetworkError(said(-32016, "over rate limit"))).toBe(true);
+    expect(isNetworkError(said(-32005, "limit exceeded"))).toBe(true);
+    expect(isNetworkError(said(429, "slow down"))).toBe(true);
+    expect(isNetworkError(said(-32000, "Too Many Requests"))).toBe(true);
+    expect(isNetworkError(said(-32000, "header not found"))).toBe(false);
+    // A contract's own reason may speak of a rate limit: the chain ran the call and refused it.
+    expect(isNetworkError(said(3, "execution reverted: rate limit exceeded"))).toBe(false);
+    expect(isNetworkError(said(-32000, "execution reverted: rate limit exceeded"))).toBe(false);
+  });
+
   test("a cause chain that loops ends", () => {
     const a: { name: string; cause?: unknown } = { name: "A" };
     a.cause = { name: "B", cause: a };
