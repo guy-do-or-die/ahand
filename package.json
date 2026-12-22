@@ -51,6 +51,7 @@
     "e2e": "playwright test tests/e2e",
     "check": "bun infra/gate/gate.ts",
     "demo": "playwright test -c playwright.demo.config.ts",
+    "check:addresses": "bun tools/addresses.ts",
     "check:catalogue": "bun tests/demo/catalogue.ts --check",
     "check:atlas": "bun tests/demo/atlas.ts --check-routes",
     "show": "bun tests/demo/show.ts"

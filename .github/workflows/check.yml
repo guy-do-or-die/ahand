@@ -167,6 +167,7 @@ jobs:
         run: |
           bun run check:catalogue
           bun run check:atlas
+          bun run check:addresses
 
       # The local gate's runner (bun run check): failures, the order, and that it runs every check.
       - name: Gate runner tests
