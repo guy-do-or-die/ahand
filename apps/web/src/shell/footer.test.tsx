@@ -115,11 +115,14 @@ describe("footer: the lens switch drawn like the theme switch, Core's line under
       expect(row.textContent).toBe("");
       const links = Array.from(row.querySelectorAll("a"));
       expect(links.map((link) => [link.getAttribute("data-value"), link.getAttribute("href"), link.getAttribute("aria-label")])).toEqual([
+        ["x", "https://x.com/ahand_in", "aHand on X"],
         ["farcaster", "https://farcaster.xyz/~/channel/ahand", "aHand on Farcaster"],
         ["telegram", "https://t.me/ahand_in", "aHand on Telegram"],
-        ["x", "https://x.com/ahand_in", "aHand on X"],
+        ["discord", "https://discord.gg/VkkCtT8Eeh", "aHand on Discord"],
         ["github", "https://github.com/guy-do-or-die/ahand", "aHand's code on GitHub"],
       ]);
+      // X's outline fills its box to the corners, so it is drawn smaller than the rest to read as their size.
+      expect(links.map((link) => link.querySelector("svg")!.getAttribute("width"))).toEqual(["16", "18", "18", "18", "18"]);
       for (const link of links) {
         expect([link.getAttribute("target"), link.getAttribute("rel")]).toEqual(["_blank", "noopener noreferrer"]);
         expect(link.getAttribute("title")).toBe(link.getAttribute("aria-label"));

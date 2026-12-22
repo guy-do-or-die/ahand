@@ -60,7 +60,7 @@ test("a Hand opens calm: plain words and the actions, none of the chain's machin
   await expect(page.getByTestId("shell-footer-core")).toHaveCount(0);
   await expect(page.getByTestId("shell-footer")).not.toContainText(/unaudited|no owner|no fee|0x/i);
   // Off the lens it leads out to where else aHand is, and "Do it without us" is the lens's.
-  await expect(page.getByTestId("shell-footer-social").locator("a")).toHaveCount(4);
+  await expect(page.getByTestId("shell-footer-social").locator("a")).toHaveCount(5);
   await expect(page.getByTestId("shell-footer-without-us")).toHaveCount(0);
 });
 
