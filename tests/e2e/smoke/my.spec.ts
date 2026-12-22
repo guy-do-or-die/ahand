@@ -632,6 +632,8 @@ test("an answer's card offers a tip: quietly under Thank while the hand is open,
   await expect(answer.getByTestId("my-answer-thank")).toBeVisible();
   await expect(answer.getByTestId("my-answer-tip-open")).toHaveText("Tip without closing the hand");
   await expect(answer.getByTestId("my-answer-tip")).toHaveCount(0);
+  await expect(page.getByTestId("my-add-reward")).toBeVisible();
+  await expect(page.getByTestId("my-keep-open")).toBeVisible();
   if (shots) await answer.screenshot({ path: join(shots, "card-open.png") });
 
   const chain = rpc(stand.rpc);
@@ -642,6 +644,9 @@ test("an answer's card offers a tip: quietly under Thank while the hand is open,
   await expect(answer.getByTestId("my-answer-thank")).toHaveCount(0);
   await expect(answer.getByTestId("my-answer-tip-open")).toHaveCount(0);
   await expect(answer).toContainText("Your own money, not the hand's reward.");
+  // Core takes neither a top-up nor a later date any more: neither is offered.
+  await expect(page.getByTestId("my-add-reward")).toHaveCount(0);
+  await expect(page.getByTestId("my-keep-open")).toHaveCount(0);
   if (shots) await answer.screenshot({ path: join(shots, "card-closed.png") });
 
   await answer.getByTestId("my-answer-tip").click();

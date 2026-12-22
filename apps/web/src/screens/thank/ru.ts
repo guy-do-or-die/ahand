@@ -70,7 +70,7 @@ const ru: Record<keyof typeof en, string> = {
   "thank.predicted.waitsIfBlocked":
     "Если выплата не может пройти, она хранится, пока её не заберёт тот, кому она причитается, или пока кто-нибудь не доставит её ему.",
   "thank.noReward": "У этой руки нет награды, так что спасибо не переводит денег. Оно закрывает руку и записывает, кто помог.",
-  "thank.lens.shakeFormula": "{reward} × {bps} ÷ 10 000 = {amount}",
+  "thank.lens.shakeFormula": "{reward} × {bps} ÷ 10 000 = {amount}",
   "thank.lens.giveFormula": "{reward} − {paid} = {amount} · claim {bps} bps",
 
   "thank.swipe": "Выплатить награду",

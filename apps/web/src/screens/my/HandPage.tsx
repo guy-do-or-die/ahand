@@ -77,6 +77,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
 
   const view = read.data?.coreHand;
   const state = read.data?.state;
+  // Core takes neither a top-up nor a later date once a Hand is closed or its time is up: neither is offered then.
+  const over = state !== undefined && state !== "open";
   // Read from the token itself when the build does not list it; never a guess.
   const decimals = useDecimals(view?.token, chainId);
   const left = view ? secondsLeft(view.expiry, now?.timestamp) : undefined;
@@ -208,14 +210,16 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
       <Rows label={t("my.hand.more")}>
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} onShown={setLong} /> : null}
-        <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />
+        {over ? null : <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />}
         {view ? <AskerDownRow hand={{ chainId, handId }} state={state} token={view.token} reward={view.reward} expiry={view.expiry} closedAt={view.closedAt} /> : null}
-        <Row
-          href={`/care${handPath({ chainId, handId })}`}
-          label={t("my.keepOpen")}
-          testId={TID.my.keepOpen}
-          {...(care !== undefined ? { value: <span data-testid={TID.my.careBand}>{care === 0 ? t("my.left.underDay") : t("my.left.days", { n: care })}</span> } : {})}
-        />
+        {over ? null : (
+          <Row
+            href={`/care${handPath({ chainId, handId })}`}
+            label={t("my.keepOpen")}
+            testId={TID.my.keepOpen}
+            {...(care !== undefined ? { value: <span data-testid={TID.my.careBand}>{care === 0 ? t("my.left.underDay") : t("my.left.days", { n: care })}</span> } : {})}
+          />
+        )}
         {/* An answer handed over as a link is the way round a failed delivery; opening that link works by itself, so the row is the lens's. */}
         <Proof>
           <Row href="/thank" label={t("my.paste")} testId={TID.my.pasteAnswer} />
