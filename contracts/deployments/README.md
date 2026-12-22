@@ -6,6 +6,13 @@
 `DEPLOY_OVERWRITE=true`. Foundry may write only in this folder (`fs_permissions` in `foundry.toml`).
 Files of the local chain, `31337*.json`, are ignored by git and not committed.
 
+## `8453.json`: Base
+
+Base records the Core this tree builds, the same `initcodeHash` `0xfb38…c8ea` and so the same address as on
+Base Sepolia, `0x313469E9EC48AaEAE9470496841c50446E28dB49`, with AHandTip over it. `8453-signals.json` is
+AHandSignals over it, `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0`, this tree's source too; its donees are
+Protocol Guild and GiveDirectly through Endaoment, and the app's configuration names it.
+
 ## `84532.json`: Base Sepolia
 
 The Core this tree builds: `initcodeHash` `0xfb38…c8ea`, so `core`
@@ -54,8 +61,8 @@ Check a file against its chain: `bash script/check-deployment.sh <file> <rpc-url
 ## `<chainId>-signals.json`: AHandSignals
 
 `script/DeploySignals.s.sol` (run by `script/deploy-signals.sh`) deploys AHandSignalsMeta and then
-AHandSignals beside the Core recorded for the chain, and writes this file. It is on Base Sepolia
-only (`84532-signals.json`); another build, owner or measure gives another address.
+AHandSignals beside the Core recorded for the chain, and writes this file. It is on Base
+(`8453-signals.json`) and on Base Sepolia (`84532-signals.json`); another build, owner or measure gives another address.
 
 | Field | What it holds |
 |---|---|

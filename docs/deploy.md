@@ -28,7 +28,7 @@ bash contracts/script/check-deployment.sh contracts/deployments/84532.json https
 
 It compares `initcodeHash` with the AHandCore in `contracts/out`, so run `forge build` in `contracts/` first. Without that build, or with one made from another `src/AHandCore.sol` than the tree's, it stops with a FAIL instead of saying "holds": a record it has not compared with this tree is not called sound.
 
-A file whose `core` is the zero address is a placeholder: a chain prepared for, where Core is not deployed yet (`contracts/deployments/8453.json`, see [Genesis on Base](#genesis-on-base)). Every value in it but `chainId` is zero, empty or null. Nothing reads it as a deployment: `parseDeployment` refuses it, the generation of `@ahand/abi` leaves the chain out of `DEPLOYMENTS`, `check-deployment.sh` stops on it, and `Deploy.s.sol` writes the real record over it without `DEPLOY_OVERWRITE`. A placeholder filled in halfway is refused everywhere: fill in every field or none.
+A file whose `core` is the zero address is a placeholder: a chain prepared for, where Core is not deployed yet, as `contracts/deployments/8453.json` was before [Genesis on Base](#genesis-on-base). Every value in it but `chainId` is zero, empty or null. Nothing reads it as a deployment: `parseDeployment` refuses it, the generation of `@ahand/abi` leaves the chain out of `DEPLOYMENTS`, `check-deployment.sh` stops on it, and `Deploy.s.sol` writes the real record over it without `DEPLOY_OVERWRITE`. A placeholder filled in halfway is refused everywhere: fill in every field or none.
 
 ## Replaced Cores
 
@@ -97,9 +97,9 @@ diff <(jq -S '{hash, files}' apps/web/dist/build.json) <(curl -s https://<the si
 
 ## Genesis on Base
 
-Core goes to Base (chain 8453) the way it went to Base Sepolia: the same initcode through the same deterministic deployer, so to the same address, `0x313469E9EC48AaEAE9470496841c50446E28dB49`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
+Core went to Base (chain 8453) the way it went to Base Sepolia, by the steps below: the same initcode through the same deterministic deployer, so to the same address, `0x313469E9EC48AaEAE9470496841c50446E28dB49`. The deployment needs no admin key, no constructor argument and no fund list, and leaves the deployer with no rights: once Core is there, losing that key changes nothing. Anyone may send the deployment; whoever does, the code at the address is the same.
 
-`contracts/deployments/8453.json` stands ready as a placeholder (above); the deploy writes the real record over it.
+`contracts/deployments/8453.json` stood ready as a placeholder (above), and the deploy wrote the real record over it.
 
 ### Before
 

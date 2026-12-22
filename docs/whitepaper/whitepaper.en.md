@@ -201,13 +201,13 @@ Three results that aHand's game theory relies on. How deeply each source was rea
 
 ## 3. How aHand works
 
-**What runs today.** On 14 December 2026 Core, Signals (3.3) and Tip (3.4) are on Base Sepolia, a test network, and aHand's app (ahand.in) works over Core and Tip. None of them is on Base itself yet. This Core keeps who gave (3.2). The Signals there is an earlier build: it takes any donation of at least 1% of the reward, where 3.3 takes exactly 1%, it does not yet refuse Core as a donee, and it has no ✋ and no 🤝. The app does not use it yet, and no donee is listed in it, so no donation can be made there and no 👎 paid for; anyone can mint 🙏 and 🙌 for a thanked Hand by calling it. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
+**What runs today.** On 22 December 2026 Core, Signals (3.3) and Tip (3.4) are on Base, and aHand's app (ahand.in) works over them. The same contracts are on Base Sepolia, a test network, where they can be tried without real money. This Core keeps who gave (3.2). Signals on Base lists two donees: Protocol Guild and GiveDirectly, through Endaoment. On the test network it lists none, so no donation can be made there and no 👎 paid for. For an account the app keeps for a person, one made by logging in with an email, a social account or a passkey, the app can take an action's gas in USDC through Circle's paymaster, so the person needs no ether (appendix A).
 
-| Contract | Address on Base Sepolia |
-|---|---|
-| Core | `0x313469E9EC48AaEAE9470496841c50446E28dB49` |
-| Signals | `0x5C61C80cC9CCA752f80dfE5781d4972963A82d1A` |
-| Tip | `0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb` |
+| Contract | Address on Base | Address on Base Sepolia |
+|---|---|---|
+| Core | `0x313469E9EC48AaEAE9470496841c50446E28dB49` | `0x313469E9EC48AaEAE9470496841c50446E28dB49` |
+| Signals | `0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0` | `0x9579cE82634019DA4CfF4C7Ea9574c16f36503cB` |
+| Tip | `0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb` | `0xaCbCB2B14C6642BAB4c7C06C2Eb9Fc0E81E809Cb` |
 
 ### 3.1 The base: Core pays for the introduction
 

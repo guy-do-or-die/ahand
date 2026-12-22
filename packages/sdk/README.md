@@ -289,7 +289,7 @@ clock instead of the chain's fails there at once.
 ## Your own chain
 
 Replace `startChain` with a client of yours. Core stands at one address on every chain it is
-deployed on, `CANONICAL_CORE`; today that is Base Sepolia, a test network, and no main network.
+deployed on, `CANONICAL_CORE`; today those are Base, and Base Sepolia, a test network.
 
 ```ts
 import { CANONICAL_CORE, chainNow, getHandFor, readHand, setLogWindow } from "@ahand/sdk";
