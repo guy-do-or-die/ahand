@@ -11,6 +11,16 @@ import { WORDS } from "./words";
 
 const LOCALE: Record<Lang, string> = { en: "en-GB", ru: "ru-RU" };
 
+/** One formatter per locale and options: making one costs far more than using it, and a page with a hundred answers asks for hundreds on every render. */
+const formats = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
+function kept<F extends Intl.DateTimeFormat | Intl.NumberFormat>(key: string, make: () => F): F {
+  let format = formats.get(key) as F | undefined;
+  if (!format) formats.set(key, (format = make()));
+  return format;
+}
+const dateFormat = (locale: string, options: Intl.DateTimeFormatOptions) => kept(`d:${locale}:${JSON.stringify(options)}`, () => new Intl.DateTimeFormat(locale, options));
+const numberFormat = (locale: string, options: Intl.NumberFormatOptions) => kept(`n:${locale}:${JSON.stringify(options)}`, () => new Intl.NumberFormat(locale, options));
+
 /** A token amount as a decimal string with every digit: 40000000 at 6 decimals is "40". */
 export function unitsText(amount: bigint, decimals: number): string {
   const text = amount.toString().padStart(decimals + 1, "0");
@@ -36,7 +46,7 @@ export function money(amount: bigint, decimals: number, lang: Lang, opts: { cent
   const whole = centsTotal / 100n;
   const cents = Number(centsTotal % 100n);
   const showCents = opts.cents ?? cents !== 0;
-  const wholeText = new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: 0 }).format(whole);
+  const wholeText = numberFormat(LOCALE[lang], { maximumFractionDigits: 0 }).format(whole);
   const point = lang === "ru" ? "," : ".";
   const text = showCents ? `${wholeText}${point}${String(cents).padStart(2, "0")}` : wholeText;
   return listed ? `$${text}` : WORDS[lang].units(text);
@@ -70,7 +80,7 @@ export function ethText(wei: bigint, lang: Lang): string {
  */
 export function moneyExact(amount: bigint, decimals: number, lang: Lang, listed = true): string {
   const [whole = "0", fraction = ""] = unitsText(amount, decimals).split(".");
-  const wholeText = new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: 0 }).format(BigInt(whole));
+  const wholeText = numberFormat(LOCALE[lang], { maximumFractionDigits: 0 }).format(BigInt(whole));
   const digits = fraction.padEnd(Math.min(2, decimals), "0");
   const text = digits ? `${wholeText}${lang === "ru" ? "," : "."}${digits}` : wholeText;
   return listed ? `$${text}` : WORDS[lang].units(text);
@@ -88,12 +98,12 @@ export function atLeast(reward: bigint, claimBps: number): bigint {
 
 /** Basis points as a percentage: 7000 is "70%", 250 is "2.5%". */
 export function percent(bps: number, lang: Lang): string {
-  return `${new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: 2 }).format(bps / 100)}%`;
+  return `${numberFormat(LOCALE[lang], { maximumFractionDigits: 2 }).format(bps / 100)}%`;
 }
 
 /** "20 Dec" / "20 дек" in the reader's own time zone; `timestamp` is in seconds. */
 export function day(timestamp: number, lang: Lang, timeZone?: string): string {
-  const text = new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "short", timeZone }).format(new Date(timestamp * 1000));
+  const text = dateFormat(LOCALE[lang], { day: "numeric", month: "short", timeZone }).format(new Date(timestamp * 1000));
   return text.replace(/\.$/, "");
 }
 
@@ -105,10 +115,10 @@ export function day(timestamp: number, lang: Lang, timeZone?: string): string {
  */
 export function span(from: number, to: number, lang: Lang, timeZone?: string): string | undefined {
   if (to - from < 3600) return undefined;
-  const unit = (count: number, name: "month" | "day" | "hour") => new Intl.NumberFormat(LOCALE[lang], { style: "unit", unit: name, unitDisplay: "long" }).format(count);
+  const unit = (count: number, name: "month" | "day" | "hour") => numberFormat(LOCALE[lang], { style: "unit", unit: name, unitDisplay: "long" }).format(count);
   if (to - from < 86_400) return unit(Math.floor((to - from) / 3600), "hour");
   const parts = (seconds: number) => {
-    const found = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(seconds * 1000));
+    const found = dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(seconds * 1000));
     const read = (type: string) => Number(found.find((part) => part.type === type)!.value);
     return { year: read("year"), month: read("month"), day: read("day") };
   };
@@ -135,7 +145,7 @@ export function span(from: number, to: number, lang: Lang, timeZone?: string): s
 
 /** "20 Nov 14:02" for the lens; `timestamp` is in seconds. */
 export function minute(timestamp: number, lang: Lang, timeZone?: string): string {
-  const clock = new Intl.DateTimeFormat(LOCALE[lang], { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(
+  const clock = dateFormat(LOCALE[lang], { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(
     new Date(timestamp * 1000),
   );
   return `${day(timestamp, lang, timeZone)} ${clock}`;
@@ -143,7 +153,7 @@ export function minute(timestamp: number, lang: Lang, timeZone?: string): string
 
 /** "16:05": the time of day alone, for a message in a conversation; `timestamp` is in seconds. */
 export function clockTime(timestamp: number, lang: Lang, timeZone?: string): string {
-  return new Intl.DateTimeFormat(LOCALE[lang], { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(timestamp * 1000));
+  return dateFormat(LOCALE[lang], { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(timestamp * 1000));
 }
 
 /**
@@ -151,7 +161,7 @@ export function clockTime(timestamp: number, lang: Lang, timeZone?: string): str
  * time and the zone it is written in; `timestamp` is in seconds.
  */
 export function second(timestamp: number, lang: Lang, timeZone?: string): string {
-  return new Intl.DateTimeFormat(LOCALE[lang], {
+  return dateFormat(LOCALE[lang], {
     day: "numeric",
     month: "short",
     year: "numeric",
