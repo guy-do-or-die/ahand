@@ -12,7 +12,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from "@playwrigh
 
 import { TID } from "../../../apps/web/src/testids";
 import { lensOn } from "../../e2e/lib/lens";
-import { chainNow } from "../../e2e/lib/rpc";
+import { chainNow, handsCount } from "../../e2e/lib/rpc";
 import { Director, directorOptionsFromEnv, type Cast } from "./director";
 import { baselineOf, checkAll } from "./expect";
 import type { Check, Expectation, Scenario } from "./scenario";
@@ -62,6 +62,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
 
   try {
     await warmDevServer(browser, world);
+    if (scenario.opensHand1 && world.target === "stand" && (await handsCount(world.chain, world.core)) === 0n) world.seed("public");
     let index = 0;
     for (const [key, base] of Object.entries(scenario.personas)) {
       const persona = { ...base, color: director.colorOf(index++, base) };

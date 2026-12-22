@@ -343,6 +343,8 @@ export interface Scenario {
   personas: Record<string, Persona>;
   steps: Step[];
   checks: Check[];
+  /** It opens Hand 1, whoever raised it: on a stand where nobody has raised one yet, the seed raises it first. */
+  opensHand1?: boolean;
   /** Invariants for every persona's browser (stand and fork only: they rely on 127.0.0.1). */
   watch?: Watch[];
 }
