@@ -1,8 +1,10 @@
+import { atLeast } from "../../ui/format";
+
 /**
  * The line under the helper's minimum, in money for the reward chosen now: what the helper gets
- * at least, and what is left for those who pass the hand on. Core pays the helper the reward times
- * the route's claim, rounded down, and the claim may not fall below the minimum, so the helper's
- * least is that product and the rest is all the route can keep, together.
+ * at least, and what is left for those who pass the hand on. Core rounds each kept share down and
+ * pays the helper the rest, and the claim may not fall below the minimum, so the helper's least is
+ * ui/format.ts `atLeast` and the rest is all the route can keep, together.
  *
  * Two ends say what they cost. At the whole reward nobody who passes it on can keep a share, so
  * the hand may not travel far. At half, the first to pass it on may keep the other half alone.
@@ -16,7 +18,7 @@ export type MinClaimLine =
 
 export function minClaimLine(reward: bigint | undefined, minClaimBps: number): MinClaimLine {
   if (reward === undefined || reward <= 0n) return { id: "raise.fine.minClaimWhy" };
-  const helper = (reward * BigInt(minClaimBps)) / 10_000n;
+  const helper = atLeast(reward, minClaimBps);
   const rest = reward - helper;
   if (rest === 0n) return { id: "raise.fine.minClaimAll", helper };
   if (minClaimBps <= 5_000) return { id: "raise.fine.minClaimHalf", helper, rest };
