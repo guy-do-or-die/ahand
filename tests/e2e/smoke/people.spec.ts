@@ -56,6 +56,9 @@ test("a Hand straight from the raiser says so, and names the raiser, who opens a
   expect(asked).toHaveLength(1);
   await raiser.click();
   await expect(page.getByTestId("shell-person")).toContainText(RAISER);
+  // That the name was worked out from the address is evidence: the sheet says it under the lens only.
+  await expect(page.getByTestId("shell-person-name-from")).toHaveCount(0);
+  await page.keyboard.press("?");
   await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address");
   await page.context().close();
 });
@@ -136,6 +139,10 @@ test("an account with no name elsewhere passes on under its default name, the sa
   await expect(you(next.page)).toHaveText(`Дошло до вас через ${name}`);
   await expect(you(next.page).locator("svg")).toHaveCount(1);
   await next.page.getByTestId("kit-route-through").click();
+  // That a name was worked out from the address is evidence: the sheet says it under the lens only.
+  await expect(next.page.getByTestId("shell-person")).toHaveAttribute("data-who", "other");
+  await expect(next.page.getByTestId("shell-person-name-from")).toHaveCount(0);
+  await next.page.keyboard.press("?");
   await expect(next.page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address");
   await next.page.context().close();
   await page.context().close();

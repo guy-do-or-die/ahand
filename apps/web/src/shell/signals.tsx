@@ -1,5 +1,5 @@
 import { CORE_ABI, findLaterHands, handLogsAt, mintRaiseCall, mintShakeCall, readHand, routeOf, type Call, type HandRecord } from "@ahand/sdk";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { isAddressEqual, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { useCost } from "../chain";
@@ -330,7 +330,8 @@ function Take({ mine, of }: { mine: Mine; of: Takable }) {
   const calls = useMemo(() => plan.map(({ call }) => call), [plan]);
   const ready = calls.length > 0 && !busy && !end?.held;
   const cost = useCost(ready ? calls : undefined, mine.account);
-  const marks = (n: number) => `${n} ${of.hand}`;
+  // The line stands under its own disc, which is the gesture: a figure alone says how many.
+  const marks = (n: number) => String(n);
 
   async function go() {
     if (!ready) return;
@@ -399,7 +400,8 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
   const [pressed, setPressed] = useState<bigint>();
   const rows = rowsOf(read);
   const gestures = rows.filter(({ row }) => !comesAtSum(row));
-  const picked = gestures.find(({ row }) => row.id === pressed);
+  const pickedAt = gestures.findIndex(({ row }) => row.id === pressed);
+  const picked = pickedAt < 0 ? undefined : gestures[pickedAt];
   const said = (held: bigint | undefined) => (held === undefined ? "…" : held.toString());
   // What waits for the viewer, by the gesture it is of: ✋ and 🤝.
   const waits = (row: SignalRow) => (row.id === SIGNAL_RAISE ? (mine?.waiting?.raise ?? []) : row.id === SIGNAL_SHAKE ? (mine?.waiting?.shake ?? []) : []);
@@ -449,13 +451,20 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
           );
         })}
       </div>
+      {/* What the pressed disc is, under that disc: as far along the row as the disc stands, so the
+          words belong to it without naming its hand again. In the viewer's own sheet what waits to be
+          recorded follows in the same place. */}
       {picked ? (
-        <p className="ah-label m-0" role="status">
-          <span className="ah-signals__name">{t(picked.row.key)}</span> {picked.row.hand}
-        </p>
+        <div className="ah-signals__said" style={{ "--at": gestures.length > 1 ? pickedAt / (gestures.length - 1) : 0 } as CSSProperties} data-testid={TID.shell.personSignalSaid} data-value={picked.row.hand}>
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="ah-label m-0" role="status">
+              <span className="ah-signals__name">{t(picked.row.key)}</span>
+            </p>
+            {mine && picked.row.id === SIGNAL_RAISE ? <TakeRaise mine={mine} /> : null}
+            {mine && picked.row.id === SIGNAL_SHAKE ? <TakeShake mine={mine} /> : null}
+          </div>
+        </div>
       ) : null}
-      {mine && picked?.row.id === SIGNAL_RAISE ? <TakeRaise mine={mine} /> : null}
-      {mine && picked?.row.id === SIGNAL_SHAKE ? <TakeShake mine={mine} /> : null}
       {lens && read ? <p className="ah-meta ah-meta--exact m-0 break-all" data-testid={TID.shell.personSignalsExact}>{`counted ${read.counted.toString()}, downed ${read.downed.toString()}`}</p> : null}
     </div>
   );

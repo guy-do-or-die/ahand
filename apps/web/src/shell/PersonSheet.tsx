@@ -238,12 +238,15 @@ function Money({ address }: { address: Address }) {
         }
         under={
           <>
-            {/* Which dollars and where: said for money that is worth something. That a build runs on a
-                test network is the page's own band, said once for every screen. */}
+            {/* Which dollars and where is the lens's: the sum is in dollars, and each way of moving money
+                names the network where it matters. That a build runs on a test network is the page's own
+                band, said once for every screen. */}
             {held.error && !held.data ? (
               <p className="ah-label m-0">{t("common.person.money.unread")}</p>
-            ) : TESTNET ? null : (
-              <p className="ah-label m-0">{t("common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}</p>
+            ) : TESTNET || !lens ? null : (
+              <p className="ah-label m-0" data-testid={TID.shell.personMoneyWhere}>
+                {t("common.person.money.real", { network: chainName(config.chain), symbol: TOKEN.symbol })}
+              </p>
             )}
             {lens ? <p className="ah-meta ah-meta--exact m-0 break-all">{`${TOKEN.symbol} ${TOKEN.address}.balanceOf(${address})${held.data ? ` = ${held.data.amount.toString()}` : ""}`}</p> : null}
             {waiting.data !== undefined && waiting.data > 0n && decimals !== undefined ? (
@@ -311,10 +314,10 @@ function Settings() {
 // ── Someone else ─────────────────────────────────────────────────────────
 
 /**
- * Anyone but the viewer: the same first block as the viewer's, without the money. The site knows a
- * person by their address and by nothing else, and says so; a name is one the account already has
- * elsewhere or the one worked out from its address, and the sheet says which. The chain's own page
- * for the address is one line under them.
+ * Anyone but the viewer: the same first block as the viewer's, without the money. A name the
+ * account has elsewhere is said to be from there in one line, for the reader weighs the person by
+ * it. The rest is evidence and stands under the lens: that the site knows a person by their address
+ * and by nothing else, that a name was worked out from the address, and the chain's own page for it.
  */
 function Other({ address, name, nameFrom, role, mine = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean }) {
   const sub = mine ? (
@@ -324,17 +327,23 @@ function Other({ address, name, nameFrom, role, mine = false }: { address: Addre
   ) : role ? (
     <span className="ah-label">{t(`common.person.role.${role}`)}</span>
   ) : undefined;
+  const lens = useLens();
+  const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} /> : null;
   return (
     <>
       <div className="ah-person__who">
         <Head address={address} title={name ?? t("common.person.other")} sub={sub} />
         <Signals key={address} address={address} facts />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
-        {name && nameFrom ? <NameFrom from={nameFrom} /> : null}
-        <OnExplorer address={address} />
-      </div>
+      {lens ? (
+        <div className="flex flex-col gap-1.5" data-testid={TID.shell.personEvidence}>
+          <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
+          {from}
+          <OnExplorer address={address} />
+        </div>
+      ) : (
+        from
+      )}
     </>
   );
 }

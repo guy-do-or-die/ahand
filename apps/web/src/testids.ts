@@ -90,6 +90,9 @@ export const TID = {
     personCard: "shell-person-card", // Privy's funding window (a real network, a wallet Privy keeps)
     personOtherApp: "shell-person-other-app", // the line on sending from another app
     personOutForm: "shell-person-out-form",
+    personSignalSaid: "shell-person-signal-said", // what the pressed gesture is, under its disc; data-value is its hand
+    personMoneyWhere: "shell-person-money-where", // which dollars and on which network: under the lens only
+    personEvidence: "shell-person-evidence", // someone else's sheet: what the site knows, where the name is from, the chain's page; under the lens only
     personOutTo: "shell-person-out-to",
     personOutWaiting: "shell-person-out-waiting", // data-value: to | amount, what Take out still waits for
     personOutSend: "shell-person-out-send",

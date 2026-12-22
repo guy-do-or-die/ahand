@@ -264,7 +264,8 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
           data-held={busy ? "true" : "false"}
           onClick={() => void go()}
         >
-          {t("common.person.money.out")}
+          {/* The word in the balance's line opens this form, and this one sends: two names, so neither is taken for the other. */}
+          {t("common.person.money.out.send")}
         </ActButton>
       </Go>
       {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}

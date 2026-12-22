@@ -251,7 +251,9 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(sheet.getByTestId("shell-person-balance")).toHaveCount(0);
   await expect(sheet.getByTestId("shell-person-log-out")).toHaveCount(0);
   await expect(sheet.getByTestId("shell-person-lang")).toHaveCount(0);
-  await expect(sheet.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address");
+  // That the name was worked out from the address is evidence, the lens's: the calm sheet does not say it.
+  await expect(sheet.getByTestId("shell-person-name-from")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
   await sheet.getByTestId("shell-person-back").click();
   await expect(sheet).toHaveAttribute("data-who", "me");
   await expect(sheet.getByTestId("shell-person-balance")).toBeVisible();
@@ -290,10 +292,16 @@ test("the line over the raiser's words opens the raiser as a person: the same sh
   const sheet = page.getByTestId("shell-person");
   await expect(sheet).toHaveAttribute("data-who", "other");
   await expect(sheet.getByTestId("shell-person-address")).toContainText("0x");
-  await expect(sheet).toContainText("aHand knows a person by their address and nothing else.");
+  // What the site knows of a person and the chain's own page for the address are evidence: the calm sheet says neither.
+  await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
+  await expect(sheet).not.toContainText(/knows a person|worked out from the address/);
   await expect(sheet.getByTestId("shell-person-balance")).toHaveCount(0);
   await expect(sheet.getByTestId("shell-person-log-out")).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
+  await page.keyboard.press("?");
+  await expect(sheet.getByTestId("shell-person-evidence")).toContainText("aHand knows a person by their address and nothing else.");
+  await page.keyboard.press("?");
+  await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
 });
 
 test("a hand that came through passes reads in three beats, each amount with whose it is: the whole reward at the raiser, what was kept at those who passed it on, on amber what reaches the viewer; the line of those who passed opens them, and one opens its person", async ({ page }) => {

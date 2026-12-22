@@ -111,6 +111,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.money.out.to": "Куда",
   "common.person.money.out.toHint": "Биржа или карта, которая принимает сеть {network}. В другой сети деньги могут пропасть.",
   "common.person.money.out.amount": "Сколько",
+  "common.person.money.out.send": "Отправить",
   "common.person.money.out.none": "Выводить пока нечего.",
   "common.person.money.out.noEth": "Отправка стоит немного ETH, а на этом счёте его нет.",
   "common.person.money.out.needTo": "Сначала вставьте, куда отправить.",

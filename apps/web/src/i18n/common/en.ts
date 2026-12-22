@@ -126,6 +126,7 @@ const en = {
   "common.person.money.out.to": "Where to",
   "common.person.money.out.toHint": "An exchange or a card that accepts {network}. On another network the money can be lost.",
   "common.person.money.out.amount": "How much",
+  "common.person.money.out.send": "Send",
   "common.person.money.out.none": "Nothing to take out yet.",
   "common.person.money.out.noEth": "Sending costs a little ETH, and this account has none.",
   "common.fund.where": "Where the money goes",

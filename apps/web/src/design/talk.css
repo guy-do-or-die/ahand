@@ -574,6 +574,20 @@ dialog.ah-sheet .ah-sheet__panel {
 .ah-take .ah-cost {
   flex-basis: 100%;
 }
+/* The pressed gesture's words, under its own disc: the room left beside them is shared out as the
+   row shares its own, so the first disc's words begin at the left edge, the last one's end at the
+   right, and those between stand between. Words too long for that take the whole width. */
+.ah-signals__said {
+  display: flex;
+}
+.ah-signals__said::before,
+.ah-signals__said::after {
+  content: "";
+  flex: var(--at, 0) 1 0;
+}
+.ah-signals__said::after {
+  flex-grow: calc(1 - var(--at, 0));
+}
 /* The gesture whose words stand under the row: a deeper disc. */
 .ah-signal[aria-pressed="true"] .ah-ring__disc {
   fill: var(--ink-a16);
