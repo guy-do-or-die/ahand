@@ -57,11 +57,18 @@ export async function logIn(page: Page): Promise<void> {
   await expect(page.getByTestId("shell-person")).toHaveCount(0);
 }
 
-/** Holds a button as a person does, once it can be pressed. */
+/**
+ * Holds a button as a person does, once it can be pressed. A line that comes over it just then (the
+ * cost, a login) moves it from under the pointer: the button says "Hold to confirm", nothing was
+ * done, and it is held again. A button with no hold (raise, give) is pressed once.
+ */
 export async function holdDown(page: Page, action: string): Promise<void> {
   const button = page.getByTestId(action);
-  await expect(button).toBeEnabled({ timeout: 20_000 });
-  await button.click({ delay: HOLD_PRESS_MS });
+  await expect(async () => {
+    await expect(button).toBeEnabled({ timeout: 20_000 });
+    await button.click({ delay: HOLD_PRESS_MS });
+    if ((await button.count()) > 0) expect(await button.getAttribute("data-hold", { timeout: 1_000 }).catch(() => null)).not.toBe("short");
+  }).toPass({ timeout: 40_000 });
 }
 
 /** Cuts this page off from the chain: every request fails, as on a train in a tunnel. Returns what gives it back. */
