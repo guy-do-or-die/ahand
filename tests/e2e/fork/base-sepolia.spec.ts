@@ -18,7 +18,7 @@
  *         the reward to that fund from the page of the thank.
  *
  * Every person's requests to any host but 127.0.0.1 are aborted and listed; only the configured
- * relays may appear in that list.
+ * relays may appear in that list, and once a Hand that is not hidden was opened, the index of names.
  *
  * FORK_CHAIN=8453 (run.ts with FORK_NETWORK=base): the same on a fork of Base mainnet with
  * apps/web/src/config/base.json, where the network is named "Base", no ribbon says test dollars,
@@ -52,6 +52,8 @@ const SIGNALS = process.env.FORK_SIGNALS as Address | undefined;
 const FUND = process.env.FORK_FUND as Address | undefined;
 // The public configuration's relays (apps/web/src/config/base-sepolia.json, the recommended list of @ahand/deliver).
 const RELAYS = RECOMMENDED_RELAYS.map((relay) => relay.url);
+/** The configuration's index of names (`names.resolver`): asked for the raiser of an opened Hand that is not hidden. */
+const NAMES = "https://api.web3.bio";
 const USD = 1_000_000n;
 
 // Only for run.ts: the stand's own suites must never pick this file up by accident.
@@ -63,9 +65,9 @@ test.afterAll(async () => {
   for (const one of people) await one.context.close().catch(() => undefined);
 });
 
-/** Only the configured relays may have been tried off this machine. */
-function onlyRelaysOffHost(one: Person): void {
-  const off = [...new Set(one.offHost.map((url) => new URL(url).origin.replace(/^https?/, (s) => (s === "https" ? "wss" : "ws"))))];
+/** Only the configured relays, and the hosts named here, may have been tried off this machine. */
+function onlyRelaysOffHost(one: Person, also: readonly string[] = []): void {
+  const off = [...new Set(one.offHost.map((url) => new URL(url).origin))].filter((origin) => !also.includes(origin)).map((origin) => origin.replace(/^http/, "ws"));
   for (const origin of off) expect(RELAYS, `${one.name} reached ${origin}`).toContain(origin);
 }
 
@@ -334,7 +336,7 @@ test.describe("the life on the fork", () => {
       expect(lines.map((line) => line.id)).toContain("give-hash");
     });
 
-    for (const one of people) onlyRelaysOffHost(one);
+    for (const one of people) onlyRelaysOffHost(one, [NAMES]);
   });
 
   test("a phone app's browser that only sets window.ethereum is offered, and connects", async ({ browser }) => {
