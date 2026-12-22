@@ -5,6 +5,7 @@ import type { Server } from "node:http";
 import type { Checked, CoreEvent, HandNow } from "../check.ts";
 import { MAX_BODY, domainOf, pagesOf, publicDoor, type Doors } from "../http.ts";
 import { Bucket, remembered } from "../limits.ts";
+import { TELL_MS, teller } from "../tell.ts";
 import { boardOf, keepSaid, MOST, saidOf, threadOf, whyNotSaid, type Talk } from "../talk.ts";
 import { watcher, type Kept, type Post } from "../watch.ts";
 
@@ -169,6 +170,32 @@ describe("the board and its comments", () => {
     expect(kept.comments).toEqual({ QmTwo: [{ id: "d", publication: { postCid: "QmTwo", content: "once" } }] });
     expect(saidOf(kept, "d")?.publication.content).toBe("once");
     expect(saidOf(kept, "e")).toBeUndefined();
+  });
+});
+
+describe("telling the site of a comment", () => {
+  const run = async (statuses: number[], worth = () => true) => {
+    const [asked, pauses, lines]: [string[], number[], unknown[]] = [[], [], []];
+    const fetch = (async (url: string, init: RequestInit) => {
+      asked.push(`${url} ${String(init.body)}`);
+      const status = statuses.shift() ?? 200;
+      return status === 0 ? Promise.reject(new Error("no answer")) : new Response("{}", { status });
+    }) as unknown as typeof globalThis.fetch;
+    await teller({ fetch, pause: async (ms) => void pauses.push(ms), log: (...line) => void lines.push(line) })("https://ahand.in/LalDNKuqgY6s", "84532/0xab/62", "QmOne", worth);
+    return { asked, pauses, lines };
+  };
+
+  test("it names the Hand and the comment to the site the Hand's link is on", async () => {
+    const { asked, lines } = await run([200]);
+    expect(asked).toEqual(['https://ahand.in/api/notify/commented {"hand":"84532/0xab/62","id":"QmOne"}']);
+    expect(lines).toEqual([["told", { status: 200 }]]);
+  });
+
+  test("said again while nobody answers, not where the site has no such address, and never of the raiser's own", async () => {
+    expect((await run([0, 502, 200])).pauses).toEqual([...TELL_MS]);
+    expect((await run([0, 0, 0, 200])).asked).toHaveLength(3);
+    expect((await run([404])).asked).toHaveLength(1);
+    expect((await run([200], () => false)).asked).toHaveLength(0);
   });
 });
 

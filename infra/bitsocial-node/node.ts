@@ -12,6 +12,7 @@ import PKC from "@pkcprotocol/pkc-js";
 import { bsoResolver, handsOf, type Checked } from "./check.ts";
 import { domainOf, keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
+import { teller } from "./tell.ts";
 import { boardOf, keepSaid, saidOf, threadOf, whyNotSaid, type Talk } from "./talk.ts";
 import { watcher, type Post } from "./watch.ts";
 
@@ -146,6 +147,7 @@ community.on("challengerequest", ({ challengeRequestId, commentEdit }: { challen
 });
 
 // Everything let in, by whichever way it came, is written down here: from the app or from any other client.
+const tell = teller({ fetch, pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), log });
 type Taken = { challengeRequestId: Uint8Array; challengeSuccess: boolean; comment?: Record<string, unknown> & { link?: string; postCid?: string; parentCid?: string; ahand?: { key: string; handId: string; expiry: number; address: string } }; commentUpdate?: { cid?: string } };
 community.on("challengeverification", (answer: Taken) => {
   const deleted = deleting.get(String(answer.challengeRequestId));
@@ -166,6 +168,12 @@ community.on("challengeverification", (answer: Taken) => {
     keepSaid(state, cid, answer.comment);
     save();
     log("said", { cid });
+    const under = Object.entries(state.posts).find(([, post]) => post.cid === answer.comment?.postCid);
+    if (under)
+      void tell(under[1].link, under[0], cid, () => {
+        const said = saidOf(state, cid);
+        return said !== undefined && !said.gone && !said.raiser;
+      });
     return;
   }
   if (!hand) return;

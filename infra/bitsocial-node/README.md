@@ -10,6 +10,8 @@ A public Hand can stand in an open list for readers of another network (`lists` 
 - gives the open Hands it holds at `GET /hands` and what is said under one at `GET /comments?hand=<chain>/<core>/<number>`, for the site's page of open Hands and its comments;
 - takes a comment under an open Hand at `POST /comment`, signed by its author, and from any other Bitsocial client the usual way (`talk.ts`). A comment is plain text of at most 1,000 characters. Another client may put it under another comment, and the site shows all of them in the order of time. A rewritten one is refused, so what people answered to stays what it was. Its author may delete it.
 
+- says to the site a Hand's link is on that a comment came (`tell.ts`, `POST /api/notify/commented` with the Hand and the comment's id), so its notify server can tell the raiser ([notifications](../../docs/notify.md)). The raiser's own comment is not told of.
+
 An answer for the reward is not a comment: it goes privately through the Hand's link.
 
 The Hand does not depend on it. With the node off, a raise ends as always and one quiet line says the Hand is not in the list.
