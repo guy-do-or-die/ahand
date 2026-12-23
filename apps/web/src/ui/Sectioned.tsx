@@ -157,10 +157,7 @@ export function Sectioned({
       if (hold?.moving && holding) {
         // A move asked of the strip is on its way: where it arrives is where the hold starts.
         hold.y = window.scrollY;
-        if (Math.abs(holding.getBoundingClientRect().top - rest) < 4) {
-          hold.moving = false;
-          document.documentElement.classList.remove("ah-moving");
-        }
+        if (Math.abs(holding.getBoundingClientRect().top - rest) < 4) hold.moving = false;
       }
       if (!next && hold && holding && (hold.moving || Math.abs(window.scrollY - hold.y) < HELD_FOR)) next = hold.id;
       const tail = all[all.length - 1]!.id;
@@ -235,7 +232,7 @@ export function Sectioned({
     read();
     return () => {
       document.documentElement.classList.remove("ah-typing");
-      document.documentElement.classList.remove("ah-moving");
+      document.documentElement.classList.remove("ah-moving", "ah-unsnapped");
       cancelAnimationFrame(pending);
       window.removeEventListener("scroll", later);
       window.removeEventListener("resize", later);
@@ -266,6 +263,7 @@ export function Sectioned({
       hold.moving = false;
       hold.y = window.scrollY;
       root.classList.remove("ah-moving");
+      unsnapUntilTouched(root);
     };
     setFront(id);
     if (focus) element.focus({ preventScroll: true });
@@ -313,6 +311,30 @@ export function Sectioned({
 function takesText(element: HTMLElement): boolean {
   if (element instanceof HTMLTextAreaElement || element.isContentEditable) return true;
   return element instanceof HTMLInputElement && !["range", "checkbox", "radio", "button", "submit", "file", "color"].includes(element.type);
+}
+
+/**
+ * After a move asked of the strip the page is not brought to rest again until the reader touches
+ * it, turns a wheel or presses a key (`ah-unsnapped`, design/sections.css). Safari on a phone
+ * keeps the place the page last came to rest at and takes the page back there as soon as resting
+ * is on again: from the footer a section flashed and the page stood at the footer once more. The
+ * reader's own next scroll comes to rest as before.
+ */
+function unsnapUntilTouched(root: HTMLElement): void {
+  root.classList.add("ah-unsnapped");
+  const names = ["touchstart", "pointerdown", "wheel", "keydown"] as const;
+  const at = window.scrollY;
+  // Or once the page has gone some way from where the move left it, by whatever moved it.
+  const moved = () => {
+    if (Math.abs(window.scrollY - at) > 24) back();
+  };
+  const back = () => {
+    root.classList.remove("ah-unsnapped");
+    for (const name of names) window.removeEventListener(name, back, true);
+    window.removeEventListener("scroll", moved);
+  };
+  for (const name of names) window.addEventListener(name, back, { capture: true, passive: true });
+  window.addEventListener("scroll", moved, { passive: true });
 }
 
 function calm(): boolean {

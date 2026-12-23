@@ -196,8 +196,11 @@ html.ah-settling:has(.ah-sided) {
 }
 /* Nor while the strip's press takes the page to a section (`ah-moving`, set by ui/Sectioned.tsx
    until it has arrived): Safari on a phone brings the page to rest at each frame of a smooth
-   move, and the page jerks and stops short. Arrived, the section's head is itself a place to rest. */
-html.ah-moving:has(.ah-sided) {
+   move, and the page jerks and stops short; nor after it until the reader touches the page
+   (`ah-unsnapped`): Safari takes the page back to where it last came to rest as soon as resting
+   is on again. */
+html.ah-moving:has(.ah-sided),
+html.ah-unsnapped:has(.ah-sided) {
   scroll-snap-type: none;
 }
 /* Nor while a reason stands over the action: it makes the page longer, and a page brought to rest
