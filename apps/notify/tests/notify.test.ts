@@ -5,7 +5,7 @@ import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from
 
 import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
 import { configOf } from "../src/config.ts";
-import { checkDetails, sendNote, webhookEventOf } from "../src/farcaster.ts";
+import { checkDetails, sendNote, webhookEventOf, webhookShapeOf } from "../src/farcaster.ts";
 import { AGAIN_SLACK_MS, API, FRESH_SECONDS, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
 import type { ReadSaid, SaidUnder } from "../src/said.ts";
 import { WORDS } from "../src/words.ts";
@@ -548,7 +548,9 @@ describe("the server", () => {
     expect((await handle(post("sent", { id: "ab".repeat(32), to: inbox.pub, kind: "give" }))).status).toBe(503);
     const event = { header: "h", payload: Buffer.from(JSON.stringify({ event: "miniapp_added", notificationDetails: { url: CLIENT, token: "t" } })).toString("base64url"), signature: "s" };
     expect((await handle(post("farcaster", event))).status).toBe(200);
-    expect((await handle(post("farcaster", { nope: 1 }))).status).toBe(400);
+    expect((await handle(post("farcaster", { nope: 1 }))).status).toBe(200);
+    expect(webhookShapeOf({ header: "h", payload: Buffer.from(JSON.stringify({ event: "frame_added", notificationDetails: { token: "secret" } })).toString("base64url"), signature: "s" })).toBe("fields header,payload,signature, event frame_added");
+    expect(webhookShapeOf({ event: "miniapp_added", fid: 1 })).toBe("fields event,fid, payload absent");
   });
 
   const LISTED = `84532/${CORE.toLowerCase()}/12`;

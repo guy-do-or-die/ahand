@@ -2,7 +2,7 @@ import { bellOf, commentsBellOf, fetchWrap, newestOf, openWatch, publicKeyOf, re
 import { keccak256, stringToBytes } from "viem";
 
 import type { ReadThanks, Thanks } from "./chain.ts";
-import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf, type Details, type Note } from "./farcaster.ts";
+import { checkDetails, DEDUPE_SECONDS, NOTIFY_HOSTS, sendNote, webhookEventOf, webhookShapeOf, type Details, type Note } from "./farcaster.ts";
 import { COMMENT_ID, HAND_KEY, type ReadSaid } from "./said.ts";
 import { LANGS, PATHS, WORDS, type Happened } from "./words.ts";
 
@@ -258,13 +258,15 @@ export function notifyFunction(config: NotifyConfig): (request: Request) => Prom
     try {
       body = JSON.parse(text);
     } catch {
+      if (what === "farcaster") log(`notify: the client said something that is not JSON (${text.length} characters)`);
       return json(400, { ok: false, why: "not JSON" });
     }
     if (what === "farcaster") {
+      // A client posts again what was not answered with 200, and nothing of it is kept here: so
+      // whatever it said is taken, and what was no event the server knows is told in the log.
       const event = webhookEventOf(body);
-      if (!event) return json(400, { ok: false, why: "not a mini app event" });
-      log(`notify: the client said ${event}`);
-      return json(200, { ok: true });
+      log(event ? `notify: the client said ${event}` : `notify: the client said no event it knows (${webhookShapeOf(body)})`);
+      return json(200, { ok: event !== undefined });
     }
     if (!key) return json(503, { ok: false, why: "this server has no key" });
     try {

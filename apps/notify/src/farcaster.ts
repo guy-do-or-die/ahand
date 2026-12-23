@@ -132,3 +132,21 @@ export function webhookEventOf(value: unknown): WebhookEvent | undefined {
     return undefined;
   }
 }
+
+/**
+ * What a webhook body that is no event looks like, for the log: its field names and, where its
+ * payload opens, the event it names. Nothing of the person in it (the token, the fid) is said.
+ */
+export function webhookShapeOf(value: unknown): string {
+  const word = (x: unknown) => (typeof x === "string" ? x.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) : typeof x);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return `a ${Array.isArray(value) ? "list" : typeof value}`;
+  const fields = Object.keys(value).slice(0, 8).map(word).join(",");
+  const { payload } = value as Record<string, unknown>;
+  if (typeof payload !== "string") return `fields ${fields}, payload ${payload === undefined ? "absent" : typeof payload}`;
+  try {
+    const opened = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+    return `fields ${fields}, event ${word(opened?.event)}`;
+  } catch {
+    return `fields ${fields}, payload does not open`;
+  }
+}
