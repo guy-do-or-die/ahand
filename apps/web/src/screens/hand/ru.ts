@@ -96,7 +96,7 @@ const ru: Record<keyof typeof en, string> = {
   "hand.comments.none": "Комментариев пока нет.",
   "hand.comments.report": "Пожаловаться на руку:",
   "hand.comments.write": "Написать комментарий",
-  "hand.comments.howto": "Комментарии видят все. Чтобы получить награду, нажмите «Могу помочь».",
+  "hand.comments.howto": "Комментарии видят все. Чтобы получить долю награды, нажмите «Передать дальше» или «Могу помочь».",
   "hand.comments.public": "Комментарии видят все.",
   "hand.comments.failed": "Комментарий не отправлен. Попробуйте ещё раз.",
   "hand.comments.as": "Комментировать от своего имени?",
