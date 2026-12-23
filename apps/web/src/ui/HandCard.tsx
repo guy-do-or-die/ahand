@@ -478,7 +478,7 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
                     {lens ? (
                       <>
                         {" "}
-                        <Addr address={nearest!.account!} />
+                        <Addr address={(nearest!.account ?? nearest!.address)!} />
                       </>
                     ) : null}
                   </>

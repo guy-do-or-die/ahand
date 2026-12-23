@@ -324,3 +324,10 @@ describe("progress, cost and errors", () => {
     expect(text(draw(true, band))).toContain("CORE · NotOpen");
   });
 });
+
+test("under the lens a Hand from an open list shows the address the raiser named the list by: nobody signed that pass", () => {
+  const list = "0xeFc24c1449C211b06B3861BC147Cc73b094d8131";
+  const html = draw(true, <HandCard state="open" description={{ status: "attached", title: "Who mends pianos?" }} reward={fx.dollars(40)} decimals={fx.DECIMALS} expiry={fx.EXPIRY} claimBps={10_000} raiser={fx.ASKER} handId={12n} timeZone="UTC" route={{ hands: [{ role: "raiser", address: fx.ASKER }, { role: "shaker", address: list, name: "aHand", nameFrom: "list" }] }} />);
+  expect(html).toContain("aHand");
+  expect(html).toContain(list);
+});
