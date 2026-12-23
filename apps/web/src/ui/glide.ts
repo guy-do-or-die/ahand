@@ -4,7 +4,7 @@
  * phone dropped that move half way: the strip's own row scrolling sideways at the same moment, or
  * the page being brought to rest, cut it off, so the page jerked and stayed. A move made here is
  * plain `scrollTo` calls one frame apart, which nothing else cancels. A touch, a wheel or a key
- * stops it where it is, so the reader takes over at once. `instant`: the page goes there at once
+ * stops it where it is, so the reader takes over at once, and so does any other move of the page. `instant`: the page goes there at once
  * (a reader who asked for less motion). `done` is called once, when it arrived or was stopped.
  * Returns what stops it.
  */
@@ -33,10 +33,15 @@ export function glideTo(element: HTMLElement, done: () => void, instant = false)
   // Longer for a longer way, never past 0.6 s: far enough to be followed, short enough not to wait for.
   const ms = Math.min(600, 240 + Math.abs(to - from) * 0.2);
   let start: number | undefined;
+  // Where this move put the page last: if it stands elsewhere now, something else moved it (a tap
+  // on the phone's top edge, the page's own code), and the move gives way to that.
+  let put = from;
   const step = (now: number) => {
+    if (Math.abs(window.scrollY - put) > 2) return stop();
     start ??= now;
     const part = Math.min(1, (now - start) / ms);
     window.scrollTo(0, from + (to - from) * (1 - (1 - part) ** 3));
+    put = window.scrollY;
     if (part < 1) frame = requestAnimationFrame(step);
     else stop();
   };
