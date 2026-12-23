@@ -1,0 +1,55 @@
+/**
+ * A log of what the page does when the strip is pressed, drawn over the page's foot, for a phone
+ * whose browser cannot be watched from a computer. On only with `?scrolldebug` in the address;
+ * it keeps nothing and sends nothing. A preview's tool: it is not meant for the public site.
+ */
+const lines: string[] = [];
+let box: HTMLPreElement | undefined;
+let started = 0;
+/** Milliseconds since the page began, for the log's own spacing: no time of day, no chain time. */
+const since = () => Number(document.timeline?.currentTime ?? 0);
+
+export const scrollDebugOn = typeof location !== "undefined" && new URLSearchParams(location.search).has("scrolldebug");
+
+function state(): string {
+  const root = document.documentElement;
+  const classes = ["ah-moving", "ah-unsnapped", "ah-settling", "ah-typing"].filter((name) => root.classList.contains(name)).map((name) => name.slice(3)).join(",");
+  const snap = getComputedStyle(root).scrollSnapType;
+  const active = document.activeElement;
+  const focus = active && active !== document.body ? active.id || active.tagName.toLowerCase() : "-";
+  return `y${Math.round(window.scrollY)} snap:${snap} [${classes}] f:${focus}`;
+}
+
+export function scrollLog(what: string): void {
+  if (!scrollDebugOn || !box) return;
+  const at = ((since() - started) / 1000).toFixed(2);
+  lines.push(`${at} ${what} ${state()}`);
+  if (lines.length > 40) lines.shift();
+  box.textContent = lines.join("\n");
+  box.scrollTop = box.scrollHeight;
+}
+
+export function startScrollDebug(): void {
+  if (!scrollDebugOn || box) return;
+  started = since();
+  box = document.createElement("pre");
+  box.setAttribute("style", "position:fixed;left:0;right:0;bottom:0;height:38vh;overflow:auto;margin:0;padding:6px;font:10px/1.3 ui-monospace,monospace;background:black;color:lime;z-index:2147483647;pointer-events:auto;white-space:pre-wrap");
+  document.body.appendChild(box);
+  let last = -1;
+  let frame = 0;
+  window.addEventListener("scroll", () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const y = Math.round(window.scrollY);
+      if (y !== last) scrollLog("scroll");
+      last = y;
+    });
+  }, { passive: true });
+  for (const name of ["touchstart", "touchend", "pointerdown", "click", "focusin"] as const) {
+    window.addEventListener(name, (event) => {
+      const target = event.target instanceof Element ? event.target.closest("[data-section],[id]") : null;
+      scrollLog(`${name}${target ? ` @${target.getAttribute("data-section") ?? target.id}` : ""}`);
+    }, { capture: true, passive: true });
+  }
+  scrollLog(`start ${navigator.userAgent.replace(/.*(iPhone OS [\d_]+|Android [\d.]+).*?(Version\/[\d.]+|Chrome\/[\d.]+|CriOS\/[\d.]+|FxiOS\/[\d.]+)?.*/, "$1 $2")}`);
+}

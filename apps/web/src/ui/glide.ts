@@ -1,3 +1,5 @@
+import { scrollLog } from "../scroll-debug";
+
 /**
  * Takes the page to an element's head, under the strip (`scroll-padding-top`), in steps of its
  * own. A press on the strip used to ask the browser for a smooth `scrollIntoView`, and Safari on a
@@ -20,6 +22,7 @@ export function glideTo(element: HTMLElement, done: () => void, instant = false)
   const stop = () => {
     if (over) return;
     over = true;
+    scrollLog(`glide stop to${to}`);
     cancelAnimationFrame(frame);
     for (const name of stops) window.removeEventListener(name, stop, true);
     done();
@@ -37,7 +40,10 @@ export function glideTo(element: HTMLElement, done: () => void, instant = false)
   // on the phone's top edge, the page's own code), and the move gives way to that.
   let put = from;
   const step = (now: number) => {
-    if (Math.abs(window.scrollY - put) > 2) return stop();
+    if (Math.abs(window.scrollY - put) > 2) {
+      scrollLog(`glide moved by other, put${Math.round(put)}`);
+      return stop();
+    }
     start ??= now;
     const part = Math.min(1, (now - start) / ms);
     window.scrollTo(0, from + (to - from) * (1 - (1 - part) ** 3));
