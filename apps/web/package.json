@@ -11,7 +11,8 @@
     "build:exit": "vite build --config vite.exit.config.ts",
     "preview": "vite preview",
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "diag": "bun build diag/wallet.ts --outfile public/diag/wallet.js --minify --target browser"
   },
   "dependencies": {
     "@ahand/abi": "workspace:*",

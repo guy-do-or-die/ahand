@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>aHand wallet check</title>
+    <meta name="fc:miniapp" content='{"version":"1","imageUrl":"https://ahand.in/icon-1024.png","button":{"title":"Check the wallet","action":{"type":"launch_miniapp","name":"aHand","url":"https://ahand.in/diag/wallet.html","splashImageUrl":"https://ahand.in/splash.png","splashBackgroundColor":"#111111"}}}' />
+    <style>
+      body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; background: #111; color: #eee; }
+      button { font: inherit; padding: 10px 14px; margin: 0 8px 8px 0; border-radius: 10px; border: 1px solid #444; background: #222; color: #eee; }
+      pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <p>Asks this client's wallet a few requests and writes down the answers. Nothing is sent anywhere, no signature is shown.</p>
+    <button id="bridge">Run, as aHand does</button>
+    <button id="sdk">Run, over the SDK</button>
+    <button id="copy">Copy</button>
+    <pre id="log"></pre>
+    <script type="module" src="/diag/wallet.js"></script>
+  </body>
+</html>
