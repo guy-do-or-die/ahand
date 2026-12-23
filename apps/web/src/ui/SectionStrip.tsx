@@ -33,15 +33,25 @@ export interface StripSection {
 export function SectionStrip({ label, sections, current, onMove, testId, pinned = false }: { label: string; sections: StripSection[]; current: string | undefined; onMove: (id: string) => void; testId?: string; pinned?: boolean }) {
   const row = useRef<HTMLUListElement>(null);
 
-  // The marked item is kept in sight inside the row when the row itself scrolls sideways.
+  // The marked item is kept in sight inside the row when the row itself scrolls sideways. At once,
+  // never smoothly, and only once a move of the page asked of the strip has arrived (`ah-moving`,
+  // ui/Sectioned.tsx): Safari on a phone stopped the page's own scroll when the row began to glide.
   useEffect(() => {
-    const item = row.current?.querySelector<HTMLElement>('[aria-current="true"]');
-    const list = row.current;
-    if (!item || !list || list.scrollWidth <= list.clientWidth) return;
-    const left = item.offsetLeft - list.offsetLeft;
-    if (left < list.scrollLeft + 24 || left + item.offsetWidth > list.scrollLeft + list.clientWidth - 24) {
-      list.scrollTo({ left: Math.max(0, left - 24), behavior: calm() ? "auto" : "smooth" });
-    }
+    const keep = () => {
+      const item = row.current?.querySelector<HTMLElement>('[aria-current="true"]');
+      const list = row.current;
+      if (!item || !list || list.scrollWidth <= list.clientWidth) return;
+      const left = item.offsetLeft - list.offsetLeft;
+      if (left < list.scrollLeft + 24 || left + item.offsetWidth > list.scrollLeft + list.clientWidth - 24) list.scrollLeft = Math.max(0, left - 24);
+    };
+    const moving = () => document.documentElement.classList.contains("ah-moving");
+    if (!moving()) return keep();
+    const wait = setInterval(() => {
+      if (moving()) return;
+      clearInterval(wait);
+      keep();
+    }, 100);
+    return () => clearInterval(wait);
   }, [current]);
 
   const move = onMove;

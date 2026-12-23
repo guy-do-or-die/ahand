@@ -2,6 +2,7 @@ import { clsx } from "../lib/clsx";
 import { GestureWord, type GestureKind } from "./Gesture";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { glideTo } from "./glide";
 import { SectionStrip, type StripSection } from "./SectionStrip";
 
 /** From this width the side stands beside the sections (design/sections.css). */
@@ -86,7 +87,15 @@ export function Sectioned({
   // A section brought in front by hand (touched, or asked of the strip) and where the page stood then.
   const held = useRef<{ id: string; y: number; moving: boolean } | undefined>(undefined);
   const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(release.current), []);
+  // The page's own move to a section asked of the strip, while it is on its way (ui/glide.ts).
+  const stopGlide = useRef<(() => void) | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(release.current);
+      stopGlide.current?.();
+    },
+    [],
+  );
 
   // While the sections are first laid out the page is not brought to rest (design/sections.css,
   // `ah-settling`): it stands where it was opened until they have kept their size for a few frames.
@@ -248,21 +257,27 @@ export function Sectioned({
   const move = useCallback((id: string, focus = true, answer?: HTMLElement) => {
     const element = document.getElementById(id);
     if (!element) return;
+    const root = document.documentElement;
     const hold = { id, y: window.scrollY, moving: true };
     held.current = hold;
-    // While the page goes there it is not brought to rest (design/sections.css, `ah-moving`):
-    // Safari on a phone brings it to rest at each frame of a smooth move, and the two fight, so
-    // the page jerks and stops short instead of gliding to the section.
-    document.documentElement.classList.add("ah-moving");
     clearTimeout(release.current);
-    release.current = setTimeout(() => {
+    stopGlide.current?.();
+    const arrived = () => {
       hold.moving = false;
       hold.y = window.scrollY;
-      document.documentElement.classList.remove("ah-moving");
-    }, MOVE_MS);
+      root.classList.remove("ah-moving");
+    };
     setFront(id);
     if (focus) element.focus({ preventScroll: true });
-    (answer ?? element).scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: answer ? "nearest" : "start" });
+    if (answer) {
+      release.current = setTimeout(arrived, MOVE_MS);
+      answer.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "nearest" });
+      return;
+    }
+    // While the page goes there it is not brought to rest (design/sections.css, `ah-moving`), and
+    // it goes in steps of its own (ui/glide.ts): Safari on a phone cut a smooth move off half way.
+    root.classList.add("ah-moving");
+    stopGlide.current = glideTo(element, arrived, calm());
   }, []);
   const moveNow = useRef(move);
   moveNow.current = move;
