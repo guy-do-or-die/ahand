@@ -107,6 +107,23 @@ export function day(timestamp: number, lang: Lang, timeZone?: string): string {
   return text.replace(/\.$/, "");
 }
 
+/** The date a moment falls on in a zone. */
+function dateIn(seconds: number, timeZone?: string): { year: number; month: number; day: number } {
+  const found = dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(seconds * 1000));
+  const read = (type: string) => Number(found.find((part) => part.type === type)!.value);
+  return { year: read("year"), month: read("month"), day: read("day") };
+}
+
+/** How many days off a moment is, counted as `span` counts them, in days alone: 0 under a day. */
+export function daysTo(from: number, to: number, timeZone?: string): number {
+  if (to - from < 86_400) return 0;
+  const dayOf = (seconds: number) => {
+    const { year, month, day } = dateIn(seconds, timeZone);
+    return Date.UTC(year, month - 1, day) / 86_400_000;
+  };
+  return Math.max(1, dayOf(to) - dayOf(from));
+}
+
 /**
  * How far off a moment is, as a person counts it on the calendar of their own zone: "1 month and
  * 7 days" (24 Dec to 31 Jan), "12 days", and under a day whole hours ("5 hours"). Under an hour,
@@ -117,13 +134,8 @@ export function span(from: number, to: number, lang: Lang, timeZone?: string): s
   if (to - from < 3600) return undefined;
   const unit = (count: number, name: "month" | "day" | "hour") => numberFormat(LOCALE[lang], { style: "unit", unit: name, unitDisplay: "long" }).format(count);
   if (to - from < 86_400) return unit(Math.floor((to - from) / 3600), "hour");
-  const parts = (seconds: number) => {
-    const found = dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(seconds * 1000));
-    const read = (type: string) => Number(found.find((part) => part.type === type)!.value);
-    return { year: read("year"), month: read("month"), day: read("day") };
-  };
-  const a = parts(from);
-  const b = parts(to);
+  const a = dateIn(from, timeZone);
+  const b = dateIn(to, timeZone);
   const lastOf = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
   // Whole months first, counted from the earlier date's own day (the 31st of a short month is its
   // last day), then the days left over.

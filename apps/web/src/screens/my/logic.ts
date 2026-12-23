@@ -54,11 +54,6 @@ export function secondsLeft(expiry: number, now: number | undefined): number | u
   return Math.max(0, expiry - now);
 }
 
-/** Whole days left, rounded down; a hand with 6 days and 23 hours left has 6. */
-export function daysLeft(seconds: number): number {
-  return Math.floor(seconds / DAY);
-}
-
 /** Whether an open hand should carry the "keep it open longer?" band. */
 export function wantsCare(state: string | undefined, seconds: number | undefined): boolean {
   return state === "open" && seconds !== undefined && seconds < CARE_BAND_SECONDS;

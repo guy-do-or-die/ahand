@@ -18,7 +18,7 @@ import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { keysTypedData } from "@ahand/sdk";
 
 import en from "./en";
-import { answersLines, countLine, daysLeft, formatCode, inboxSight, notKept, parseCode, parseHandNumber, predictSplit, secondsLeft, wantsCare, DAY, type InboxSight } from "./logic";
+import { answersLines, countLine, formatCode, inboxSight, notKept, parseCode, parseHandNumber, predictSplit, secondsLeft, wantsCare, DAY, type InboxSight } from "./logic";
 import { readBook } from "./reads";
 import ru from "./ru";
 import { rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
@@ -65,10 +65,9 @@ describe("my: time left is the network's", () => {
     expect(wantsCare("open", undefined)).toBe(false);
   });
 
-  test("days round down; the band shows under seven days of an open hand only", () => {
+  test("the band shows under seven days of an open hand only", () => {
     expect(secondsLeft(1_000, 400)).toBe(600);
     expect(secondsLeft(1_000, 2_000)).toBe(0);
-    expect(daysLeft(7 * DAY - 1)).toBe(6);
     expect(wantsCare("open", 7 * DAY - 1)).toBe(true);
     expect(wantsCare("open", 7 * DAY)).toBe(false);
     expect(wantsCare("expired", 0)).toBe(false);

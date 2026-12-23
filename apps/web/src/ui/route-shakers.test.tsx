@@ -280,7 +280,7 @@ describe("the receiver's card as the route", () => {
 });
 
 describe("each fact of a Hand stands once on its card", () => {
-  const { span } = require("./format") as typeof import("./format");
+  const { daysTo, span } = require("./format") as typeof import("./format");
   const at = (y: number, m: number, d: number, h = 12) => Date.UTC(y, m - 1, d, h) / 1000;
 
   test("how far off a date is, as a person counts it on the calendar", () => {
@@ -293,6 +293,18 @@ describe("each fact of a Hand stands once on its card", () => {
     expect(span(at(2027, 3, 1, 9), at(2027, 3, 1, 14), "en", "UTC")).toBe("5 hours");
     expect(span(at(2027, 3, 1, 9), at(2027, 3, 1, 9) + 1800, "en", "UTC")).toBeUndefined();
     expect(span(at(2027, 3, 2), at(2027, 3, 1), "en", "UTC")).toBeUndefined();
+  });
+
+  test("days left beside a date are the days the card counts to it, in any hour of the day", () => {
+    for (const hour of [0, 9, 23]) for (const days of [1, 6, 7, 30]) {
+      const now = at(2027, 3, 1, hour);
+      // A Hand raised for whole days ends a moment before they are full, by the clock of the block read after.
+      const end = now + days * 86_400;
+      const read = days === 1 ? now : now + 12;
+      expect(`${daysTo(read, end, "UTC")} ${daysTo(read, end, "UTC") === 1 ? "day" : "days"}`).toBe(span(read, end, "en", "UTC")!);
+    }
+    expect(daysTo(at(2027, 3, 1, 9), at(2027, 3, 2, 8), "UTC")).toBe(0);
+    expect(daysTo(at(2027, 3, 2), at(2027, 3, 1), "UTC")).toBe(0);
   });
 
   test("a Hand in a token this build does not list (a fake \"USDC\" at another address, a real 6-decimal token not in the list) draws no dollar sign anywhere on its card", () => {

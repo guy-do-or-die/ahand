@@ -17,7 +17,7 @@ import { showPerson } from "../../shell/person";
 import { TellMe } from "../../shell/TellMe";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
-import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading } from "../../ui";
+import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading, daysTo } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerDownRow } from "../down/entry";
@@ -29,7 +29,7 @@ import { AnswerCard } from "./Answer";
 import { HandElsewhere } from "./Elsewhere";
 import { useAnswers, useInboxSight, useMyHand, useSecrets, giveHashOf } from "./hooks";
 import { openOwnLines, readOf } from "./inbox";
-import { answersLines, daysLeft, formatCode, secondsLeft, wantsCare } from "./logic";
+import { answersLines, formatCode, secondsLeft, wantsCare } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { codeOf } from "../raise/link";
 import { describeKept, rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
@@ -124,7 +124,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const shown = !notShown({ chainId, ...(core ? { core } : {}), handId });
   const title = shown ? record?.title : undefined;
   const description: HandDescription = handDescriptionOf(shown && words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
-  const care = view && wantsCare(state, left) ? daysLeft(left!) : undefined;
+  const care = view && now && wantsCare(state, left) ? daysTo(now.timestamp, view.expiry) : undefined;
   // Read down into the conversation, the Hand stays a press away: one line pinned over the window's
   // top while its card is out of view, as a messenger pins a message over a chat (docs/phone.md).
   const hand = usePinned();

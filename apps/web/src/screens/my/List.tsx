@@ -11,12 +11,12 @@ import { refKey } from "../../lists";
 import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading } from "../../ui";
+import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading, daysTo } from "../../ui";
 import { LogInButton, resume, useKeysSigner, useWallet } from "../../wallet";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
 import { fromCore, listChanged, useAnswers, useInboxSight, useRaised, useSecrets } from "./hooks";
-import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
+import { countLine, formatCode, parseCode, parseHandNumber } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { useNewSaid, useSaid } from "./said";
 import { rebuildBare } from "./rebuild";
@@ -157,9 +157,8 @@ export function StateLine({ state, expiry, closedAt, funded }: { state: string |
   const lang = useLang();
   const now = useNow();
   if (state === "open") {
-    const left = secondsLeft(expiry, now?.timestamp);
-    if (left === undefined) return null;
-    const days = daysLeft(left);
+    if (!now) return null;
+    const days = daysTo(now.timestamp, expiry);
     return <span>{days === 0 ? t("my.left.underDay") : t("my.left.days", { n: days })}</span>;
   }
   if (state === "expired") return <span>{t("common.state.expired")}</span>;
