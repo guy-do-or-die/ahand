@@ -27,6 +27,7 @@
  * - hook, reply, gist: the answer's hook goes with the Give, the raiser's reply is signed by the
  *   Hand's reply key (told once what it gives), the giver's device checks it, keeps it across a
  *   reload and saves it as a file, and only then offers the gist;
+ * - thanked without a word of reply: the giver can send the gist, and it reaches the raiser who paid;
  * - a Hand outside Signals' measure: the giver is told before answering that there is no
  *   Down, the reply is not signed, and the gist is the giver's to send anyway;
  * - a Hand with no reward: the raiser is told a reply can bring a Down, for the helper may price
@@ -673,6 +674,30 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   await expect(raiser.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
   await expect(raiser.getByTestId("my-reply-input")).toBeVisible({ timeout: 20_000 });
   await expect(raiser.getByTestId("my-reply-down")).toHaveCount(0);
+  await close(contexts);
+});
+
+test("thanked without a reply: the helper is offered to send the details, and they reach the raiser", async ({ browser, baseURL }) => {
+  test.setTimeout(150_000);
+  const raised = myRaise();
+  const { raiser, giver, contexts } = await two(browser);
+  await raiserOpens(raiser, raised);
+  await giverAnswers(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!), HOOK, GIST);
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+  // Until the thank the details wait for a reply, with nothing to press.
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "waiting");
+  await expect(giver.getByTestId("give-gist-send")).toHaveCount(0);
+
+  await raiser.getByTestId("my-answer-thank").click();
+  await expect(raiser.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
+  await raiser.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(raiser.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+  await raiserIn(raiser, raised);
+
+  await giver.getByTestId("give-gist-send").click({ timeout: 20_000 });
+  await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(2, { timeout: 20_000 });
+  expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`, `giver: ${GIST}`]);
   await close(contexts);
 });
 

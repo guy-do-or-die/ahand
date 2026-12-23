@@ -9,6 +9,7 @@ import { TID } from "../../testids";
 import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
 import { useDecimals } from "../hand/useHeld";
 import { TipWords, useTips } from "../my/tips";
+import { useOwnThanked } from "../thank/thanked";
 import { conversation, msOf, type HeardLine } from "./conversation";
 import { openGivenLines, relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
@@ -105,8 +106,9 @@ export function AnswerThread(props: {
  * itself once a signed reply checks (signed-reply.ts), from any page (release.ts): the giver chose
  * to send it when writing.
  * A reply without a signature, or with one that does not check, leaves it waiting with one quiet button:
- * sending it then is the giver's own choice. Why, and the signed reply itself (with the way to save
- * it as a file), are the lens's: the calm view shows the gist and nothing about signed replies.
+ * sending it then is the giver's own choice. So does a thank for this answer with no reply before it:
+ * that asker has paid, and need not write any more. Why, and the signed reply itself (with the way
+ * to save it as a file), are the lens's: the calm view shows the gist and nothing about signed replies.
  */
 function Gist({ held, waits, chatKey, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; waits: boolean; chatKey: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
   const handId = BigInt(hand.handId);
@@ -145,7 +147,8 @@ function Gist({ held, waits, chatKey, hand, replies }: { held: NonNullable<Retur
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  const asked = state === "missing" || state === "wrong";
+  const thanked = useOwnThanked(waits ? read.data?.state : undefined, hand, held.giveLink);
+  const asked = state === "missing" || state === "wrong" || (state === "waiting" && Boolean(thanked));
   return (
     <div className="flex flex-col gap-3 empty:hidden" data-testid={TID.give.gistState} data-value={waits ? state : "sent"}>
       {waits ? (
