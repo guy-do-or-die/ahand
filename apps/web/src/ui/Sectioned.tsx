@@ -148,7 +148,10 @@ export function Sectioned({
       if (hold?.moving && holding) {
         // A move asked of the strip is on its way: where it arrives is where the hold starts.
         hold.y = window.scrollY;
-        if (Math.abs(holding.getBoundingClientRect().top - rest) < 4) hold.moving = false;
+        if (Math.abs(holding.getBoundingClientRect().top - rest) < 4) {
+          hold.moving = false;
+          document.documentElement.classList.remove("ah-moving");
+        }
       }
       if (!next && hold && holding && (hold.moving || Math.abs(window.scrollY - hold.y) < HELD_FOR)) next = hold.id;
       const tail = all[all.length - 1]!.id;
@@ -223,6 +226,7 @@ export function Sectioned({
     read();
     return () => {
       document.documentElement.classList.remove("ah-typing");
+      document.documentElement.classList.remove("ah-moving");
       cancelAnimationFrame(pending);
       window.removeEventListener("scroll", later);
       window.removeEventListener("resize", later);
@@ -246,10 +250,15 @@ export function Sectioned({
     if (!element) return;
     const hold = { id, y: window.scrollY, moving: true };
     held.current = hold;
+    // While the page goes there it is not brought to rest (design/sections.css, `ah-moving`):
+    // Safari on a phone brings it to rest at each frame of a smooth move, and the two fight, so
+    // the page jerks and stops short instead of gliding to the section.
+    document.documentElement.classList.add("ah-moving");
     clearTimeout(release.current);
     release.current = setTimeout(() => {
       hold.moving = false;
       hold.y = window.scrollY;
+      document.documentElement.classList.remove("ah-moving");
     }, MOVE_MS);
     setFront(id);
     if (focus) element.focus({ preventScroll: true });
