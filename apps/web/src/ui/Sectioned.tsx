@@ -314,15 +314,17 @@ function takesText(element: HTMLElement): boolean {
 }
 
 /**
- * After a move asked of the strip the page is not brought to rest again until the reader touches
- * it, turns a wheel or presses a key (`ah-unsnapped`, design/sections.css). Safari on a phone
+ * After a move asked of the strip the page is not brought to rest again until the reader scrolls
+ * it some way, turns a wheel or presses a key (`ah-unsnapped`, design/sections.css). Safari on a phone
  * keeps the place the page last came to rest at and takes the page back there as soon as resting
  * is on again: from the footer a section flashed and the page stood at the footer once more. The
  * reader's own next scroll comes to rest as before.
  */
 function unsnapUntilTouched(root: HTMLElement): void {
   root.classList.add("ah-unsnapped");
-  const names = ["touchstart", "pointerdown", "wheel", "keydown"] as const;
+  // Not a touch or a press: one that lands on the strip again would bring the page to rest under
+  // the finger before it lifts, and the press would land beside what it was aimed at.
+  const names = ["wheel", "keydown"] as const;
   const at = window.scrollY;
   // Or once the page has gone some way from where the move left it, by whatever moved it.
   const moved = () => {
