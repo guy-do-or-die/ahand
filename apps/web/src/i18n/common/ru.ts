@@ -175,6 +175,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.word.unlisted": "По ссылке",
   "common.word.hidden": "Скрытая",
   "common.word.myHands": "Мои руки",
+  "common.word.openHands": "Открытые руки",
   "common.word.showQr": "Показать QR",
   "common.word.back": "Назад",
 

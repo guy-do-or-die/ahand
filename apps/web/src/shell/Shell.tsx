@@ -140,6 +140,7 @@ function PersonHost() {
  * the viewer. The ribbon stands inside the banner so that no content sits outside a landmark.
  */
 export function Header() {
+  const { path } = usePlace();
   return (
     <header data-testid={TID.shell.header}>
       <Ribbon />
@@ -161,6 +162,12 @@ export function Header() {
           <span className="sr-only">{t("common.home")}</span>
         </a>
         <div className="ml-auto flex items-center gap-2">
+          {/* The way to the open Hands, on the front page only: every other screen is about one Hand or its viewer. */}
+          {path === "/" && config.lists?.length ? (
+            <a href="/hands" className="ah-head-link" data-testid={TID.shell.openHands}>
+              {t("common.word.openHands")}
+            </a>
+          ) : null}
           <Viewer />
         </div>
       </div>

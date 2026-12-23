@@ -84,7 +84,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-NjF61niFZJCd9thRFsKwMyRqt9MsJNrHt8gPWjG2sk4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://base-rpc.publicnode.com https://base.gateway.tenderly.co https://mainnet.base.org wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus wss://relay.ahand.in https://public.pimlico.io https://api.web3.bio https://list.ahand.in https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-u+PjRRMZqv5MMaiUF80/7ZP4TFOND0GWJEzFVe+Pp8k='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://base-rpc.publicnode.com https://base.gateway.tenderly.co https://mainnet.base.org wss://nos.lol wss://relay.nos.social wss://relay.ditto.pub wss://relay.coinos.io wss://nostr.data.haus wss://relay.ahand.in https://public.pimlico.io https://api.web3.bio https://list.ahand.in https: http://127.0.0.1:* http://localhost:*; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     },

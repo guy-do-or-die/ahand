@@ -189,6 +189,7 @@ const en = {
   "common.word.unlisted": "Unlisted",
   "common.word.hidden": "Hidden",
   "common.word.myHands": "My hands",
+  "common.word.openHands": "Open hands",
   "common.word.showQr": "Show QR",
   "common.word.back": "Back",
 
