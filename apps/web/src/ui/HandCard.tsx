@@ -343,7 +343,7 @@ function Card({ state, description, reward, decimals, listed = true, expiry, clo
     ) : null;
   /** The amount on amber, with what it is: at the viewer's beat or the giver's. */
   const plate = (what: ReactNode, extra?: ReactNode) => (
-    <p className={clsx("ah-hand__money", !funded && "ah-hand__money--none")} data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
+    <p className="ah-hand__money" data-plate={funded ? (reaches ? "reaches" : "reward") : "none"}>
       {funded ? (
         <span className="ah-hand__sum">
           {figures ? (

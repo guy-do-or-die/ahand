@@ -622,6 +622,33 @@ test("the link opens and then the network's clock can't be read: the same band, 
   await expect(page.getByTestId("hand-card")).toHaveAttribute("data-state", "open");
 });
 
+test("a reward of five figures and the words beside it stay within the card where its column is narrow, in Russian and English", async ({ page }) => {
+  const made = craft<{ ok: boolean; address: string }>(["raise", "--title", "Who has seen a cello left on the night train?", "--reward", "20000"]);
+  expect(made.ok).toBe(true);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(made.address);
+  const money = page.getByTestId("hand-card").locator('[data-plate="reaches"], [data-plate="reward"]').first();
+  for (const lang of ["ru", "en"]) {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.getByTestId("shell-lang").click();
+    await page.getByTestId(`shell-lang-${lang}`).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await expect(money).toContainText("20");
+    // A small phone, and a tablet, whose two columns leave the money about as little.
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${lang}, ${width} px`).toBeLessThanOrEqual(0);
+      // Every line of the words, measured by its own ink: a word wider than its column leaves the box and not the box's own edge.
+      const past = await money.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return Math.max(...Array.from(range.getClientRects(), (line) => line.right)) - node.getBoundingClientRect().right;
+      });
+      expect(past, `${lang}, ${width} px: past the card's edge`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("on a phone both actions of an open hand are on the first screen, in English and Russian, for a three-line title; the bar steps aside for a keyboard and a closed hand has none", async ({ page }) => {
   const hands = [
     { lang: "en", title: "Who can lend me a tent for two people for one long weekend in the mountains?", content: "Back on Monday." },
