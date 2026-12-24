@@ -1271,6 +1271,12 @@ async function raisedMany(n: number): Promise<Person> {
 const raisesOf = async (who: Person) => (await read<bigint[]>("balanceOfBatch", [[who.address], [1n]]))[0]!;
 /** The ✋ disc: a press on it records what waits. */
 const take = (page: Page) => page.getByTestId("shell-person-signals").locator('button[data-signal="✋"]');
+/** A press on the ✋ disc while its line is open: the line goes, and nothing is sent. */
+async function shutsLine(page: Page): Promise<void> {
+  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
+  await take(page).click();
+  await expect(page.getByTestId("shell-person-signal-said")).toHaveCount(0);
+}
 /** What the sheet says while they go: "Recording 2 of 3". */
 const going = (page: Page) => page.getByTestId("shell-person-raise-waiting");
 /** The viewer's own sheet, with so many ✋ waiting on the disc. Nothing is pressed. */
@@ -1307,9 +1313,10 @@ test("✋ one by one, a no at the second: what is recorded is said, never that n
   await expect(page.getByTestId("shell-person-raise-failed")).toContainText("You said no. Nothing was sent.", { timeout: 20_000 });
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveCount(0);
 
-  // Yes to one, no to the next.
-  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
+  // Yes to one, no to the next. The press that takes the line away asks the wallet nothing.
   const before = wallet.asked("eth_sendTransaction");
+  await shutsLine(page);
+  expect(wallet.asked("eth_sendTransaction")).toBe(before);
   const first = wallet.hold("eth_sendTransaction");
   await take(page).click();
   await expect.poll(() => wallet.asked("eth_sendTransaction")).toBe(before + 1);
@@ -1325,7 +1332,7 @@ test("✋ one by one, a no at the second: what is recorded is said, never that n
   await expect(page.getByTestId("shell-person-raise-waiting")).toHaveAttribute("data-value", "3", { timeout: 20_000 });
   expect(await raisesOf(who)).toBe(1n);
 
-  await expect(take(page)).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
+  await shutsLine(page);
   await take(page).click();
   await expect(page.getByTestId("shell-person-raise-taken")).toHaveText("Recorded: 3.", { timeout: 45_000 });
   await expect(page.getByTestId("shell-person-raise-failed")).toHaveCount(0);
@@ -1363,7 +1370,10 @@ test("✋ on their way with the sheet closed: opened again it follows them, and 
   // A press on the disc now only follows the send that is on its way: it sends nothing more.
   await take(page).click();
   await expect(page.getByTestId("shell-person-raise-failed")).toHaveAttribute("data-value", "on-its-way", { timeout: 20_000 });
-  await expect(take(page)).toHaveAttribute("aria-busy", "true");
+  // The words say it, and the row is not held for it: shut and opened again it follows the same send.
+  await shutsLine(page);
+  await take(page).click();
+  await expect(page.getByTestId("shell-person-raise-failed")).toHaveAttribute("data-value", "on-its-way", { timeout: 20_000 });
   wallet.report("landed");
   await expect(page.getByTestId("shell-person-raise-failed")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId("shell-person-raise-waiting")).toHaveCount(0, { timeout: 20_000 });

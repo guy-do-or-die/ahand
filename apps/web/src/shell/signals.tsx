@@ -1,5 +1,5 @@
 import { CORE_ABI, findLaterHands, handLogsAt, mintRaiseCall, mintShakeCall, readHand, routeOf, type Call, type HandRecord } from "@ahand/sdk";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { isAddressEqual, zeroHash, type Address, type Hex, type PublicClient } from "viem";
 
 import { config } from "../config";
@@ -278,7 +278,6 @@ export function landedOf(result: SendResult, sent: number): number {
 /** What can be taken of one gesture, and how each is known to have landed. */
 interface Takable {
   kind: "raise" | "shake";
-  hand: string;
   /** One press takes at most so many. */
   batch: number;
   ready: { handId: bigint; call: Call }[];
@@ -287,21 +286,19 @@ interface Takable {
 }
 
 /**
- * What waits for the viewer of one gesture is recorded by the press on its disc: the disc carries
- * how many wait, and pressing it sends them, as many as one batch takes, or a few where the wallet
- * asks about each apart. No line asks first and none names a sum: the count in the disc changes
- * when the chain has them, and that is the answer. While they go, one quiet word says so under the
- * disc's name (and which it is at, where the wallet asks about each); a send that did not go says
- * why there. The fee is the network's own and is not said before the press: a wallet with a window
- * of its own shows it there. Nothing asks for any of this: it stands only in the viewer's sheet,
- * and a Signal left there is lost to nobody, since Signals keeps no term for it. `onTaken` hears
- * which Hands went. The send is kept on the device while it is on its way, so a sheet opened again
- * follows it and sends nothing twice.
- *
- * `armed` counts the presses that ask for a recording: each sends once, as soon as the wallet's
- * way of sending is known, and a press that found nothing to send is forgotten.
+ * What waits for the viewer of one gesture is recorded by the press that opens the line of its disc:
+ * the disc carries how many wait, and that press sends them, as many as one batch takes, or a few
+ * where the wallet asks about each apart (`record`). It sends once, as soon as the device's record of
+ * an earlier send is read and the wallet's way of sending is known; a send found on its way is only
+ * followed. The press that shuts the line sends nothing. No line asks first and none names a sum: the
+ * count in the disc changes when the chain has them, and that is the answer. From the press on, one
+ * quiet word under the disc's name says that they go (and which it is at, where the wallet asks about
+ * each), and `onGoing` tells the disc; a send that did not go says why there. The fee is the network's
+ * own and is not said before the press: a wallet with a window of its own shows it there. Nothing asks
+ * for any of this: it stands only in the viewer's sheet, and a Signal left there is lost to nobody,
+ * since Signals keeps no term for it. `onTaken` hears which Hands went.
  */
-function Take({ mine, of, armed, onBusy }: { mine: Mine; of: Takable; armed: number; onBusy: (busy: boolean) => void }) {
+function Take({ mine, of, record, onGoing }: { mine: Mine; of: Takable } & Recording) {
   const lens = useLens();
   const [many, setMany] = useState<boolean>();
   useEffect(() => {
@@ -314,7 +311,7 @@ function Take({ mine, of, armed, onBusy }: { mine: Mine; of: Takable; armed: num
       live = false;
     };
   }, [mine.account]);
-  const [end, setEnd] = useState<{ done: number; what?: string; code?: string; held?: boolean }>();
+  const [end, setEnd] = useState<{ done: number; what?: string; code?: string }>();
 
   /** What the end of a send says: how many are on the chain, and why the rest did not go. */
   function settle(result: SendResult, sent: bigint[]) {
@@ -322,7 +319,7 @@ function Take({ mine, of, armed, onBusy }: { mine: Mine; of: Takable; armed: num
     const landed = landedOf(result, sent.length);
     const failure = sendFailure(result, { "failed-check": t("common.person.signals.unrecorded") });
     if (failure && (result.ok || (result.step > 0 && result.reason !== "unknown"))) failure.what = t("common.send.partly");
-    setEnd({ done: landed, ...failure, held: !result.ok && result.reason === "unknown" });
+    setEnd({ done: landed, ...failure });
     // After a refusal too: somebody else may have recorded one of them, and the next look leaves it out.
     mine.onTaken(of.kind, sent.slice(0, landed));
   }
@@ -332,47 +329,30 @@ function Take({ mine, of, armed, onBusy }: { mine: Mine; of: Takable; armed: num
     (result) => settle(result, []),
   );
   const { state } = kept.tx;
-  const busy = kept.holding || (state.phase !== "idle" && state.phase !== "done" && state.phase !== "failed");
   const waiting = of.ready.length;
   const plan = useMemo(() => (many === undefined ? [] : of.ready.slice(0, many ? of.batch : ONE_BY_ONE)), [many, of.batch, of.ready.map(({ handId }) => handId).join(",")]);
-  const calls = useMemo(() => plan.map(({ call }) => call), [plan]);
-  const ready = calls.length > 0 && !busy && !end?.held;
 
-  async function go() {
-    if (!ready) return;
-    setEnd(undefined);
+  const [press, setPress] = useState<"asked" | "sent" | undefined>(record ? "asked" : undefined);
+  useEffect(() => {
+    if (press !== "asked") return;
+    const earlier = kept.resumed || kept.unknown;
+    if (!earlier && (kept.holding || many === undefined)) return;
+    if (earlier || plan.length === 0) return setPress(undefined);
+    setPress("sent");
     const steps = plan.map(({ handId }) => ({ action: "mint" as const, effect: { hand: handId.toString() }, probe: of.probe(handId) }));
-    settle(await kept.send(calls, { steps }), plan.map(({ handId }) => handId));
-  }
+    void kept
+      .send(plan.map(({ call }) => call), { steps })
+      .then((result) => settle(result, plan.map(({ handId }) => handId)))
+      .finally(() => setPress(undefined));
+  }, [press, many, plan, kept.holding, kept.resumed, kept.unknown]);
+  // A send from before, or one whose answer was lost, is said in words and holds nothing.
+  const going = press !== undefined && !kept.unknown;
+  useEffect(() => {
+    onGoing(going);
+    return () => onGoing(false);
+  }, [going]);
 
-  // A press on the disc asks for a recording once. It goes as soon as the device's record of an
-  // earlier send is read and the wallet's way of sending is known, and never later by itself: a
-  // press that found a send already on its way only follows that one, and one that found nothing
-  // to send is forgotten.
-  const asked = useRef(0);
-  const pending = useRef(false);
-  const sending = state.phase !== "idle" && state.phase !== "done" && state.phase !== "failed";
-  useEffect(() => {
-    if (armed === asked.current) return;
-    asked.current = armed;
-    pending.current = !sending;
-  }, [armed]);
-  useEffect(() => {
-    if (!pending.current) return;
-    if (kept.holding) {
-      if (kept.resumed) pending.current = false;
-      return;
-    }
-    if (many === undefined) return;
-    pending.current = false;
-    if (ready) void go();
-  }, [armed, many, ready, kept.holding, kept.resumed]);
-  useEffect(() => {
-    onBusy(busy);
-    return () => onBusy(false);
-  }, [busy]);
-
-  const apart = busy && !state.atomic && state.of > 1;
+  const apart = going && !state.atomic && state.of > 1;
   return (
     <>
       {/* How many went, for a screen reader: to the eye the count in the disc says it. */}
@@ -391,7 +371,7 @@ function Take({ mine, of, armed, onBusy }: { mine: Mine; of: Takable; armed: num
       {/* While they go: one quiet word, gone when they are there. */}
       {waiting > 0 ? (
         <p className="ah-label ah-label--dim m-0 empty:hidden" role="status" data-testid={of.testIds.waiting} data-value={waiting}>
-          {apart ? t("common.person.signals.recordingOf", { at: state.step + 1, of: state.of }) : busy ? t("common.person.signals.recording") : null}
+          {apart ? t("common.person.signals.recordingOf", { at: state.step + 1, of: state.of }) : going ? t("common.person.signals.recording") : null}
         </p>
       ) : null}
     </>
@@ -406,31 +386,35 @@ export interface Mine {
   onTaken: (kind: "raise" | "shake", hands: bigint[]) => void;
 }
 
+/** `record`: the line was opened by a press on a disc that carried what waits. `onGoing` hears while a recording pressed here is on its way. */
+interface Recording {
+  record: boolean;
+  onGoing: (going: boolean) => void;
+}
+
 /** The ✋ that wait: each hand's by Signals' `mintRaise`, which anyone may send. */
-function TakeRaise({ mine, armed, onBusy }: { mine: Mine; armed: number; onBusy: (busy: boolean) => void }) {
+function TakeRaise({ mine, ...recording }: { mine: Mine } & Recording) {
   const ready = (mine.waiting?.raise ?? []).map((handId) => ({ handId, call: mintRaiseCall(mine.signals, handId) }));
-  return <Take mine={mine} of={{ kind: "raise", hand: "✋", batch: RAISE_BATCH, ready, probe: (handId) => raiseMintedProbe(mine.signals, handId), testIds: { waiting: TID.shell.personRaiseWaiting, taken: TID.shell.personRaiseTaken, failed: TID.shell.personRaiseFailed } }} armed={armed} onBusy={onBusy} />;
+  return <Take mine={mine} of={{ kind: "raise", batch: RAISE_BATCH, ready, probe: (handId) => raiseMintedProbe(mine.signals, handId), testIds: { waiting: TID.shell.personRaiseWaiting, taken: TID.shell.personRaiseTaken, failed: TID.shell.personRaiseFailed } }} {...recording} />;
 }
 
 /** The 🤝 that wait: one for each thanked Hand the account passed on, taken by the account itself (Signals' `mintShake`), by the calls the look made ready. */
-function TakeShake({ mine, armed, onBusy }: { mine: Mine; armed: number; onBusy: (busy: boolean) => void }) {
-  return <Take mine={mine} of={{ kind: "shake", hand: "🤝", batch: SHAKE_BATCH, ready: mine.waiting?.shake ?? [], probe: (handId) => shakeMintedProbe(mine.signals, handId, mine.account), testIds: { waiting: TID.shell.personShakeWaiting, taken: TID.shell.personShakeTaken, failed: TID.shell.personShakeFailed } }} armed={armed} onBusy={onBusy} />;
+function TakeShake({ mine, ...recording }: { mine: Mine } & Recording) {
+  return <Take mine={mine} of={{ kind: "shake", batch: SHAKE_BATCH, ready: mine.waiting?.shake ?? [], probe: (handId) => shakeMintedProbe(mine.signals, handId, mine.account), testIds: { waiting: TID.shell.personShakeWaiting, taken: TID.shell.personShakeTaken, failed: TID.shell.personShakeFailed } }} {...recording} />;
 }
 
 /**
  * `facts`: the hands of someone else, once read, where there is a 👎 to read them against.
  * `mine`: the viewer's own sheet. Only there a gesture's disc carries what waits to be recorded,
- * and a press on that disc records it.
+ * and the press that opens the line of that disc records it.
  */
 export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | undefined; lens: boolean; facts?: HandFacts | undefined; mine?: Mine | undefined }) {
-  const [pressed, setPressed] = useState<bigint>();
-  // A press on a disc that carries what waits records it: which disc asked, and the how-many-th press it is.
-  const [armed, setArmed] = useState<{ id: bigint | undefined; n: number }>({ id: undefined, n: 0 });
-  const [recording, setRecording] = useState(false);
-  const onBusy = useCallback((busy: boolean) => setRecording(busy), []);
+  // The disc whose line is open, and whether it carried what waits when it was pressed: that press records it.
+  const [pressed, setPressed] = useState<{ id: bigint; record: boolean }>();
+  const [going, setGoing] = useState(false);
   const rows = rowsOf(read);
   const gestures = rows.filter(({ row }) => !comesAtSum(row));
-  const pickedAt = gestures.findIndex(({ row }) => row.id === pressed);
+  const pickedAt = gestures.findIndex(({ row }) => row.id === pressed?.id);
   const picked = pickedAt < 0 ? undefined : gestures[pickedAt];
   const said = (held: bigint | undefined) => (held === undefined ? "…" : held.toString());
   // What waits for the viewer, by the gesture it is of: ✋ and 🤝.
@@ -466,18 +450,12 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
               data-signal={row.hand}
               // The right half of the row is turned round, as 👎 is over it: its hands stand out to the right, so the row leans to neither side.
               data-turned={at >= gestures.length / 2 ? "" : undefined}
-              aria-busy={recording && picked?.row.id === row.id ? true : undefined}
+              aria-busy={going && picked?.row.id === row.id ? true : undefined}
               onClick={() => {
                 // A recording on its way keeps its disc: the row waits for it.
-                if (recording) return;
-                if (mine && more > 0) {
-                  // The press is the recording: the disc's words stand under it meanwhile.
-                  setPressed(row.id);
-                  setArmed((before) => ({ id: row.id, n: before.n + 1 }));
-                } else {
-                  setPressed((now) => (now === row.id ? undefined : row.id));
-                  setArmed((before) => ({ id: undefined, n: before.n }));
-                }
+                if (going) return;
+                // The press that shuts a line never sends: what waits may have come to the disc after the line was opened, and a refusal may stand in it.
+                setPressed(pressed?.id === row.id ? undefined : { id: row.id, record: more > 0 });
               }}
             >
               <SignalRing out={row.hand}>
@@ -486,7 +464,7 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
               {/* What waits to be recorded: a small figure on the disc's edge, in the viewer's own sheet only. */}
               {more > 0 ? (
                 <span className="ah-signal__more" aria-hidden="true">
-                  {recording && picked?.row.id === row.id ? (
+                  {going && picked?.row.id === row.id ? (
                     // On their way: the three dots of a message on its way, in the figure's place.
                     <Dots />
                   ) : (
@@ -507,8 +485,8 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
             <p className="ah-label m-0" role="status">
               <span className="ah-signals__name">{t(picked.row.key)}</span>
             </p>
-            {mine && picked.row.id === SIGNAL_RAISE ? <TakeRaise mine={mine} armed={armed.id === SIGNAL_RAISE ? armed.n : 0} onBusy={onBusy} /> : null}
-            {mine && picked.row.id === SIGNAL_SHAKE ? <TakeShake mine={mine} armed={armed.id === SIGNAL_SHAKE ? armed.n : 0} onBusy={onBusy} /> : null}
+            {mine && picked.row.id === SIGNAL_RAISE ? <TakeRaise mine={mine} record={pressed!.record} onGoing={setGoing} /> : null}
+            {mine && picked.row.id === SIGNAL_SHAKE ? <TakeShake mine={mine} record={pressed!.record} onGoing={setGoing} /> : null}
           </div>
         </div>
       ) : null}
