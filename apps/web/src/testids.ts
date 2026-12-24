@@ -109,6 +109,7 @@ export const TID = {
     personOutNoEth: "shell-person-out-no-eth", // the account has no ETH for the cost
     personOutNone: "shell-person-out-none", // nothing at the address to take out
     personOutUnknown: "shell-person-out-unknown", // the wallet's answer was lost: the transfer is being looked for
+    personOutInFlight: "shell-person-out-in-flight", // a transfer sent before the sheet was closed or the page reloaded
     personOutError: "shell-person-out-error", // data-value: the sentence's key
     personOutSent: "shell-person-out-sent",
   },

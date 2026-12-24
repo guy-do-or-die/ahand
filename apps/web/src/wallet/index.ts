@@ -20,7 +20,7 @@ export {
   type SignedInWallet,
   type StepInfo,
 } from "./send";
-export { approvalProbe, donatedProbe, extendedProbe, fundedProbe, mintedProbe, raiseMintedProbe, raisedProbe, shakeMintedProbe, refundedProbe, thankedProbe, tippedProbe, transferredProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
+export { approvalProbe, donatedProbe, extendedProbe, fundedProbe, mintedProbe, raiseMintedProbe, raisedProbe, shakeMintedProbe, refundedProbe, thankedProbe, sentWhere, tippedProbe, transferredProbe, transferredProbeOfIntent, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
 export { freeAccount, freeAtPress, useFree } from "./free";
 export { pressedNow, useKeptSend, type KeptProbe, type KeptSend } from "./useKeptSend";
 export {

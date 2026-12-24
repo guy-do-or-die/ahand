@@ -7,7 +7,7 @@ import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
 import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading, Loading } from "../ui";
-import { addMoneyByCard, transferredProbe, useKeptSend, useUsdcPayer, useWallet } from "../wallet";
+import { addMoneyByCard, transferredProbe, useKeptSend, useUsdcPayer, useWallet, sentWhere, transferredProbeOfIntent, withdrawnEffect, type SendResult } from "../wallet";
 import { Go } from "../ui/Sectioned";
 import { cardLineOf, mostToSend, outFailureOf, transferCall, type OutFailure } from "./money";
 import { Faucets } from "./OnExplorer";
@@ -31,7 +31,9 @@ import { SendNote } from "./SendNote";
  * /waiting use), an amount, its cost, and a plain transfer of the token through `useKeptSend`. The
  * cost is paid in ETH, and an account with none is told so before anything is pressed. An account
  * that pays its gas in USDC (wallet/userop.ts) needs no ETH, and the amount leaves room for that
- * cost (money.ts `mostToSend`).
+ * cost (money.ts `mostToSend`). The send is kept on the device until it ends, as /waiting's is:
+ * the sheet closes with one press and the page may be reloaded, and Take out opened again follows
+ * the transfer that is on its way with its button held, never offering it a second time.
  */
 export function MoneyWays({ address, token, held, sum, under }: { address: Address; token: TokenConfig; held: bigint | undefined; /** The balance, drawn in the pair's line. */ sum: ReactNode; /** What stands between that line and the way that is open. */ under?: ReactNode }) {
   // Back from the card window: the sheet opens again with Add money open, then says how it went.
@@ -170,9 +172,15 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
   const to = payeeOf(reading);
   const value = amount.status === "ok" && amount.amount > 0n ? amount.amount : undefined;
   const call = useMemo(() => (to && value !== undefined ? transferCall(token.address, to, value) : undefined), [to, value, token.address]);
-  const kept = useKeptSend(undefined, {});
+  const kept = useKeptSend(`transfer:${config.chain.id}:${address.toLowerCase()}:${token.address.toLowerCase()}`, { transfer: { ofIntent: transferredProbeOfIntent(token.address) } }, (result, intent) => {
+    const gone = sentWhere(intent);
+    if (!result.ok) failed(result);
+    else if (gone) setSent(gone);
+  });
   const tx = kept.tx;
-  const busy = tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed";
+  // A transfer found on the device: the fields hold where it went and how much, never the whole balance beside the words about it.
+  const found = kept.followed && sentWhere(kept.followed);
+  const busy = kept.holding || (tx.state.phase !== "idle" && tx.state.phase !== "done" && tx.state.phase !== "failed");
   const broke = eth.data === 0n && !inUsdc;
   const cost = useCost(call && !broke && !busy && !sent ? [call] : undefined, address);
   const network = chainName(config.chain);
@@ -188,8 +196,12 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
   async function go() {
     if (!call || !to || value === undefined || busy) return;
     setFailure(undefined);
-    const result = await kept.send([call], { steps: [{ action: "transfer", probe: transferredProbe(token.address, to, value) }] });
+    const result = await kept.send([call], { steps: [{ action: "transfer", effect: withdrawnEffect(to, value), probe: transferredProbe(token.address, to, value) }] });
     if (result.ok) return setSent({ amount: value, to });
+    failed(result);
+  }
+
+  function failed(result: Exclude<SendResult, { ok: true }>) {
     const what = outFailureOf(result);
     const extra = result.reason === "short-eth" ? ethText(result.need - result.have, lang) : result.reason === "short-gas" ? costMoney(result.gas, 6, lang) : undefined;
     setFailure(what && { what, ...(extra ? { extra } : {}), ...(result.said ? { said: result.said } : {}) });
@@ -213,13 +225,17 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
       <ErrorBand what={t(no.what, { network, ...("extra" in no && no.extra ? { extra: no.extra } : {}) })} {...("said" in no && no.said ? { code: no.said } : {})} />
     </div>
   ) : kept.unknown ? (
-    <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.shell.personOutUnknown} />
+    <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.shell.personOutUnknown} />
+  ) : kept.resumed && busy ? (
+    <SendNote lost={false} stop={kept.stopWaiting} testId={TID.shell.personOutInFlight} />
   ) : undefined;
 
   return (
     <div className="flex flex-col gap-3" data-testid={TID.shell.personOutForm}>
       <div data-testid={TID.shell.personOutTo}>
         <AddressInput
+          key={found ? "found" : "new"}
+          {...(found ? { initial: found.to } : {})}
           label={t("common.person.money.out.to")}
           ctx={{ core: CANONICAL_CORE ?? zeroAddress, raiser: zeroAddress, token: token.address, ...PAYEE_CONTRACTS }}
           hint={t("common.person.money.out.toHint", { network })}
@@ -228,7 +244,15 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
           disabled={busy}
         />
       </div>
-      <MoneyInput label={t("common.person.money.out.amount")} decimals={token.decimals} max={most} {...(held > 0n ? { initial: most } : {})} onReading={setAmount} disabled={busy} />
+      <MoneyInput
+        key={found ? "found" : "new"}
+        label={t("common.person.money.out.amount")}
+        decimals={token.decimals}
+        max={most}
+        {...(found ? { initial: found.amount } : held > 0n ? { initial: most } : {})}
+        onReading={setAmount}
+        disabled={busy}
+      />
       {broke ? (
         <div className="flex flex-col gap-1.5" data-testid={TID.shell.personOutNoEth}>
           <p className="ah-label m-0">{t("common.person.money.out.noEth")}</p>
@@ -267,7 +291,8 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
           {t("common.person.money.out.send")}
         </ActButton>
       </Go>
-      {busy && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
+      {/* Whether it went out is not known: no rail, whose first word is "Sent". */}
+      {busy && !kept.unknown && tx.state.reached ? <TxRail reached={tx.state.reached} local={!config.chain.hasL1} /> : null}
     </div>
   );
 }

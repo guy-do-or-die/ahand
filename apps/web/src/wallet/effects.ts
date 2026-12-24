@@ -105,7 +105,7 @@ export function extendedProbe(core: Address, handId: bigint, expiry?: number): P
   return probeOf(core, coreEvent("Extended"), () => ({ handId }), (log) => expiry === undefined || Number(argsOf(log).expiry) === expiry);
 }
 
-/** What a withdraw's `Withdrawn` carries beyond its token and payee, kept with its intent (`withdrawnProbeOfIntent`). */
+/** Where money was sent and how much, kept with the intent of a withdraw or a transfer for the probe a reload builds (`withdrawnProbeOfIntent`, `transferredProbeOfIntent`). */
 export function withdrawnEffect(to: Address, amount: bigint): SendEffect {
   return { to, amount: amount.toString() };
 }
@@ -143,11 +143,17 @@ export function withdrawnProbe(core: Address, token: Address, payee: Address, se
  */
 export function withdrawnProbeOfIntent(core: Address, token: Address, payee: Address): (intent: Intent) => Probe | undefined {
   return (intent) => {
-    const to = intent.effect?.to;
-    const amount = intent.effect?.amount;
-    if (!to || !isAddress(to) || !amount || !/^[0-9]+$/.test(amount)) return undefined;
-    return withdrawnProbe(core, token, payee, { to, amount: BigInt(amount) });
+    const sent = sentWhere(intent);
+    return sent && withdrawnProbe(core, token, payee, sent);
   };
+}
+
+/** The destination and the amount an intent kept (`withdrawnEffect`); undefined when it kept none. */
+export function sentWhere(intent: Intent): { to: Address; amount: bigint } | undefined {
+  const to = intent.effect?.to;
+  const amount = intent.effect?.amount;
+  if (!to || !isAddress(to) || !amount || !/^[0-9]+$/.test(amount)) return undefined;
+  return { to, amount: BigInt(amount) };
 }
 
 /** A `Refunded` for this Hand: it closes once, whoever sent it. */
@@ -211,6 +217,14 @@ export function donatedProbe(signals: Address, handId: bigint, payer: Address): 
 /** A token's `Transfer` of this amount from this account to this address: money taken out of it. */
 export function transferredProbe(token: Address, to: Address, amount: bigint): Probe {
   return probeOf(token, TRANSFER, (from) => ({ from, to }), (log) => argsOf(log).value === amount);
+}
+
+/** The transfer probe a reload builds from the kept intent's `effect`; none when the intent kept no destination and amount. */
+export function transferredProbeOfIntent(token: Address): (intent: Intent) => Probe | undefined {
+  return (intent) => {
+    const sent = sentWhere(intent);
+    return sent && transferredProbe(token, sent.to, sent.amount);
+  };
 }
 
 /** An `Approval` by this account for this spender: the permission step of a raise or a fund. */

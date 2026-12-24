@@ -21,7 +21,7 @@ import type { Intent } from "../wallet/send";
  * | prefs   | language, lens, theme; whether an unlock is asked on every visit | name |
  * | vault   | one AES-GCM key per device, made non-extractable; under it, an account's kept unlock and key-file secret | "device", "unlock:…", "own:…" |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
- * | sends   | a money action on its way from this device (care, /waiting, refund) | action + place |
+ * | sends   | a money action on its way from this device (care, /waiting, refund, Take out, money to a fund, recording Signals) | action + place |
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
  * | given   | an answer this device wrote that no outbox entry holds: words and salt | id             |
  * | held    | a giver's gist, kept here until it is sent, and who signed the Give   | chat key       |
@@ -162,7 +162,7 @@ export interface Sealed {
 /**
  * A money action on its way from this device, kept before the wallet is asked and until it
  * lands, reverts or is dropped, so a reload follows it instead of offering it again. `id` is the action and its place: `fund:<handKey>`, `extend:<handKey>`,
- * `refund:<handKey>`, `withdraw:<chainId>:<payee>:<token>`.
+ * `refund:<handKey>`, `withdraw:<chainId>:<payee>:<token>`, `transfer:<chainId>:<account>:<token>`.
  */
 export interface SendRecord {
   id: string;
