@@ -493,8 +493,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await press(ctx, answer.getByTestId(TID.my.replySend));
       // The reply's state is "sent" in either view; under the lens the page also says how many
       // relays took it: "Delivered to 1 of 1 relay." / "Доставлено на 1 из 1 реле.".
-      await expect(answer.getByTestId(TID.my.replyState)).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
-      if (LENS !== "off") await expect(answer.getByRole("status")).toContainText(LANG === "ru" ? /1 из 1/ : /1 of 1/);
+      const state = answer.getByTestId(TID.my.replyState);
+      await expect(state).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
+      if (LENS !== "off") await expect(state).toContainText(LANG === "ru" ? /1 из 1/ : /1 of 1/);
       return ctx.director.beat(1_000);
     }
 
