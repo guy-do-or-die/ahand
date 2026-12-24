@@ -33,7 +33,7 @@ import { account, NOT_SET_UP, pickDevAccount } from "../lib/accounts";
 import { deviceAll, deviceDelete, devicePut, handKey } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { jump, rpc } from "../lib/rpc";
-import { readStand, runProgram, seed, standSlot } from "../lib/stand";
+import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
 
 test.describe.configure({ mode: "serial" });
 
@@ -773,25 +773,43 @@ test("an answer's card offers a tip: quietly under Thank while the hand is open,
   await expect(page.getByTestId("thank-tip-amount")).toBeVisible({ timeout: 20_000 });
 });
 
+/** An answer to a Hand, delivered to its inbox as the giver's page delivers it; `chatSecret` is the key its later messages are sent from. */
+function answered(hand: MyRaise, giver: string, text: string): { address: string; giveHash: string; chatSecret: string } {
+  const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", giver);
+  expect(give.ok).toBe(true);
+  const sent = craft<{ ok: boolean; chatSecret: string }>("deliver-send", give.address, "--text", text);
+  expect(sent.ok).toBe(true);
+  return { address: give.address, giveHash: give.giveHash, chatSecret: sent.chatSecret };
+}
+
+/** A later message of that answer's giver. */
+function wrote(hand: MyRaise, give: { chatSecret: string }, text: string): void {
+  expect(craft<{ ok: boolean }>("deliver-send", hand.address, "--text", text, "--from", give.chatSecret)).toMatchObject({ ok: true });
+}
+
+const cardOf = (page: Page, give: { giveHash: string }) => page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
+
+/** A Hand's own page on the raiser's device, unlocked. */
+async function openRaised(page: Page, hand: MyRaise): Promise<void> {
+  await openMine(page, hand);
+  await page.goto(`/my/raised/${hand.handId}`);
+  await pickDevAccount(page, 1);
+  await unlock(page);
+}
+
 test("several answers are read by their first lines: each is a row, the one pressed opens with the page's one Thank, and the way back finds it open", async ({ page }) => {
   // A hand of its own, so no other test's answers stand among these.
   const hand = myRaise("--days", "3", "--title", "Who can tell me where a first visit gets stuck?");
   const report = "I tried it as a first-time user and got stuck at the answer step.";
   const offer = "I can help with basic tech issues, setting up phones and computers, and everyday digital tasks.";
-  const answered = (giver: string, text: string) => {
-    const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", giver);
-    expect(give.ok).toBe(true);
-    expect(craft<{ ok: boolean }>("deliver-send", give.address, "--text", text)).toMatchObject({ ok: true });
-    return give;
-  };
-  const first = answered("4", report);
-  const second = answered("5", offer);
+  const first = answered(hand, "4", report);
+  const second = answered(hand, "5", offer);
 
   await openMine(page, hand);
   await page.goto(`/my/raised/${hand.handId}`);
   await pickDevAccount(page, 1);
   await unlock(page);
-  const card = (give: { giveHash: string }) => page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
+  const card = (give: { giveHash: string }) => cardOf(page, give);
   await expect(page.getByTestId("my-answer")).toHaveCount(2, { timeout: 30_000 });
   // Both shut: two rows with the helpers' own first lines, and nothing to press but them. No Thank, no field.
   await expect(page.locator('[data-testid="my-answer"][data-shut]')).toHaveCount(2);
@@ -819,6 +837,47 @@ test("several answers are read by their first lines: each is a row, the one pres
   await page.goBack();
   await expect(card(second).getByTestId("my-answer-thank")).toBeVisible({ timeout: 20_000 });
   await expect(card(first)).toHaveAttribute("data-shut", "");
+});
+
+test("a shut answer's row says that its helper wrote more and that a reply did not get through, also after a reload", async ({ page }) => {
+  const hand = myRaise("--days", "3", "--title", "Who knows a dentist open today?");
+  const first = answered(hand, "4", "I know a dentist who takes people the same day.");
+  const second = answered(hand, "5", "There is a clinic near the market.");
+  await openRaised(page, hand);
+  await expect(page.getByTestId("my-answer-row")).toHaveCount(2, { timeout: 30_000 });
+  const more = (give: { giveHash: string }) => cardOf(page, give).getByTestId("my-answer-messages");
+  await expect(more(first)).toHaveCount(0);
+
+  // Asked, then left for the other answer: the details come while this one is shut.
+  await cardOf(page, first).getByTestId("my-answer-row").click();
+  await cardOf(page, first).getByTestId("my-reply-input").fill("Which street?");
+  await cardOf(page, first).getByTestId("my-reply-send").click();
+  await expect(cardOf(page, first).getByTestId("my-reply-state")).toHaveAttribute("data-value", "sent", { timeout: 20_000 });
+  await cardOf(page, second).getByTestId("my-answer-row").click();
+  await expect(cardOf(page, first)).toHaveAttribute("data-shut", "");
+  wrote(hand, first, "Dr. Ruiz, Reforma 12, he waits until six.");
+  await expect(more(first)).toHaveText("1 message back", { timeout: 20_000 });
+
+  // A reply that did not get through is said on the row too.
+  stopService(standSlot(), "relay");
+  try {
+    await cardOf(page, second).getByTestId("my-reply-input").fill("Is it open on Sunday?");
+    await cardOf(page, second).getByTestId("my-reply-send").click();
+    await expect(cardOf(page, second)).toContainText("Not delivered yet.", { timeout: 20_000 });
+    await cardOf(page, first).getByTestId("my-answer-row").click();
+    await expect(cardOf(page, second).getByTestId("my-answer-row")).toContainText("Not delivered yet");
+  } finally {
+    startService(standSlot(), "relay");
+  }
+  await expect(cardOf(page, second).getByTestId("my-answer-row")).not.toContainText("Not delivered yet", { timeout: 60_000 });
+
+  // Every answer is shut again after a reload, and the row still says it.
+  await page.reload();
+  await pickDevAccount(page, 1);
+  await unlock(page);
+  await expect(page.getByTestId("my-answer-row")).toHaveCount(2, { timeout: 30_000 });
+  await expect(more(first)).toHaveText("1 message back");
+  await expect(more(second)).toHaveCount(0);
 });
 
 test("addresses in people's words are links where the reader sees where they lead: in a hand's details and in a message, and nowhere else", async ({ page, baseURL }) => {

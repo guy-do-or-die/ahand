@@ -239,6 +239,7 @@ export const TID = {
     answers: "my-answers",
     answer: "my-answer", // data-value: the Give's hash; data-shut while it stands as one row among several
     answerRow: "my-answer-row", // a shut answer's row: its first line and when it came; a press opens it
+    answerMessages: "my-answer-messages", // in that row: how many messages the helper wrote after the answer; data-value: the number
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
     answerTwin: "my-answer-twin", // two different answers in one conversation: nothing is paid before the press on `answerTwinOk`

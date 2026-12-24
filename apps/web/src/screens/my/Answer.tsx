@@ -77,17 +77,9 @@ export function AnswerCard(props: {
 
   const kept = (!judged || judged.verdict === "offline") && read.record.accepted === true;
   if (props.shut && (kept || judged?.verdict === "answer")) {
-    // The words are the helper's own first line. With none to show, the row says why, as the open card does.
-    const words = read.record.words ?? (read.record.sealed ? t("my.reply.locked", { n: 1 }) : t("my.answer.noWords"));
     return (
       <article className="ah-answer ah-answer--shut" data-shut="" {...(kept ? { "data-testid": TID.my.answerKept, "data-value": read.record.id } : { "data-testid": TID.my.answer, "data-value": judged!.verdict === "answer" ? judged!.giveHash : "" })}>
-        {/* The same row as an answer has in the giver's own list (design/talk.css, `.ah-hand-row`): the words said, then where it stands. */}
-        <button type="button" className="ah-hand-row" aria-expanded={false} data-testid={TID.my.answerRow} onClick={props.onOpen}>
-          <span className="ah-hand-row__title ah-hand-row__title--words">{words}</span>
-          <span className="ah-hand-row__state">
-            <span>{minute(Math.floor(read.record.firstSeen / 1000), lang)}</span>
-          </span>
-        </button>
+        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} onOpen={props.onOpen} />
       </article>
     );
   }
@@ -228,6 +220,35 @@ function Twin({ payee, gets, onOk }: { payee: Address; gets: string | undefined;
         {t("my.answer.twinOk")}
       </QuietButton>
     </div>
+  );
+}
+
+/**
+ * An answer that is not the one opened, as the same row it has in the giver's own list
+ * (give/Mine.tsx, design/talk.css `.ah-hand-row`): the words said, then where it stands. How many
+ * messages the helper wrote after them, and whether the last reply is still not delivered, are said
+ * here, since the conversation that shows them is shut: the details a reply asked for come as such a message.
+ */
+function ShutRow({ record, handKey, ref_, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; onOpen: (() => void) | undefined }) {
+  const lang = useLang();
+  const peer = record.replyTo as Hex | undefined;
+  const heard = useHeard(peer ? threadKey(handKey, peer) : undefined);
+  const last = useNotesTo(peer, ref_).at(-1);
+  // The words are the helper's own first line. With none to show, the row says why, as the open card does.
+  const words = record.words ?? (record.sealed ? t("my.reply.locked", { n: 1 }) : t("my.answer.noWords"));
+  return (
+    <button type="button" className="ah-hand-row" aria-expanded={false} data-testid={TID.my.answerRow} onClick={onOpen}>
+      <span className="ah-hand-row__title ah-hand-row__title--words">{words}</span>
+      <span className="ah-hand-row__state">
+        {heard.length > 0 ? (
+          <span data-new="" data-testid={TID.my.answerMessages} data-value={heard.length}>
+            {t("my.mine.replies", { n: heard.length })}
+          </span>
+        ) : null}
+        {last && last.tries > 0 && awaitsDelivery(peer, relayCount(), last) ? <span>{t("my.mine.notYet")}</span> : null}
+        <span>{minute(Math.floor(record.firstSeen / 1000), lang)}</span>
+      </span>
+    </button>
   );
 }
 
