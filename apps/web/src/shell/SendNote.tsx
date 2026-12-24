@@ -6,7 +6,7 @@ import { Proof, QuietButton } from "../ui";
  * A send that is only followed, said in words while its button is held. `lost`: the wallet's answer
  * was lost, so it is being looked for; else it was sent from this device before a reload. `said` is
  * what the wallet answered, for the lens. `stop`: the network has not seen it after a fair wait, so
- * the person may stop waiting, in /raise's own words.
+ * the person may stop waiting (`KeptSend.stopWaiting`), in /raise's own words.
  */
 export function SendNote({ lost, said, stop, told, testId, value }: { lost: boolean; said?: string; stop?: (() => void) | undefined; told?: boolean; testId: string; value?: string }) {
   const note = (

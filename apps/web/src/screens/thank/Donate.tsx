@@ -84,7 +84,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
     // Followed once it is known which of the two it was.
     signals && place ? `donate:${handKey(chainId, core, handId)}:${side}` : undefined,
     signals ? { mint: minted(signals), approve: approvalProbe(hand.token, signals), donate: { ofIntent: (intent) => (intent.from ? donatedProbe(signals, handId, intent.from) : undefined) } } : {},
-    settle,
+    (result) => settle(result),
   );
   const send = kept.tx;
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
@@ -238,9 +238,9 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
         <ErrorBand what={unlisted && !outcome.held ? `${outcome.what} ${unlisted}` : outcome.what} {...(outcome.code ? { code: outcome.code } : {})} />
       </div>
     ) : kept.unknown ? (
-      <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.thank.fundUnknown} value="lost" />
+      <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.thank.fundUnknown} value="lost" />
     ) : followed ? (
-      <SendNote lost={false} testId={TID.thank.fundUnknown} value="on-its-way" />
+      <SendNote lost={false} stop={kept.stopWaiting} testId={TID.thank.fundUnknown} value="on-its-way" />
     ) : account && !isDonor ? (
       <div data-testid={TID.thank.fundError} data-value="account">
         <ErrorBand what={t("thank.fund.who")} />

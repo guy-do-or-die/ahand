@@ -8,17 +8,32 @@ import { useSend, type UseSend } from "./useSend";
 
 /**
  * One send intent per money action and place, kept on the device: /care's
- * add and extend, /waiting's withdraw and withdraw to the payee, and the refund. The intent is stored before
+ * add and extend, /waiting's withdraw and withdraw to the payee, taking money out, the refund and money to a fund. The intent is stored before
  * the wallet is asked and with every answer, so a reload finds it; on load the screen follows it
  * again (the TxRail shows the send in flight) and holds its button until it lands, reverts or is
  * dropped. A send whose wallet answer was "unknown" is settled the same way, by the account's
  * nonce and the action's own effect (`probes`), and never sent a second time. /raise keeps its own
  * record (HandRecord), and /thank its inbox record's `thank` field.
  *
- * With no `id` nothing is kept (a tip, a 👎, taking money out): a reload forgets the send,
+ * The record is read when the screen opens and once more at the press: another tab may have sent
+ * since. A send whose screen was closed while its first checks ran is not on the device yet, and
+ * this page alone knows of it (`checking`).
+ *
+ * With no `id` nothing is kept (a tip, a 👎): a reload forgets the send,
  * and a lost answer is settled the same way for as long as the screen is open. A send pressed here
  * is looked for by its own step's probe when it has one, and by the screen's `probes` otherwise.
  */
+
+/** How long the device's store has to answer. Some browsers leave it silent for good, and a send does not wait for that. */
+export const STORE_WAIT_MS = 3_000;
+
+/** What the store answers in that time; nothing when it fails or stays silent. */
+function answered<T>(work: Promise<T>): Promise<T | undefined> {
+  return Promise.race([work.catch(() => undefined), new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), STORE_WAIT_MS))]);
+}
+
+/** Sends this page is still checking or having signed, by place: each ends once its intent is kept, or when it goes nowhere. */
+const checking = new Map<string, Promise<void>>();
 
 export interface KeptSend {
   tx: UseSend;
@@ -30,7 +45,16 @@ export interface KeptSend {
   said?: string;
   /** A send found on the device when the screen opened (not one pressed here). */
   resumed: boolean;
+  /** That send, so the screen can show what it was (`sentWhere`) and not an empty form. */
+  followed?: Intent;
   send(calls: readonly Call[], options?: Pick<SendOptions, "steps" | "between">): Promise<SendResult>;
+  /**
+   * Set once the network has not seen the send after a fair wait: stops following it and lets go of
+   * the button, once one more look has not found it either: one it finds is told as any that
+   * landed. Nothing is sent or cancelled. The send keeps its record until a new one takes its
+   * place, so the next visit looks again.
+   */
+  stopWaiting?: () => void;
 }
 
 /** Whether a result ends the intent: anything but "the screen stopped following". */
@@ -52,17 +76,22 @@ export function pressedNow(kept: KeptSend): boolean {
 /** An action's probe, or one built from the kept intent (its `effect`) when the effect must match the send's own call. */
 export type KeptProbe = Probe | { ofIntent: (intent: Intent) => Probe | undefined };
 
-export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult) => void): KeptSend {
+export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult, intent: Intent) => void): KeptSend {
   const tx = useSend();
   const [holding, setHolding] = useState(id !== undefined);
   const [unknown, setUnknown] = useState<{ said?: string }>();
   const [resumed, setResumed] = useState(false);
+  const [followed, setFollowed] = useState<Intent>();
+  /** The person stopped waiting for the kept send: the next press is a new one. */
+  const letGo = useRef(false);
+  /** They did, and the last look is still under way. */
+  const [leaving, setLeaving] = useState(false);
   const latest = useRef({ probes, onResumed });
   latest.current = { probes, onResumed };
 
   const keep = useCallback(
     async (intent: Intent) => {
-      if (id) await put("sends", { id, intent }).catch(() => undefined); // without storage the send still goes; a reload just won't find it
+      if (id) await answered(put("sends", { id, intent })); // without storage the send still goes; a reload just won't find it
     },
     [id],
   );
@@ -75,11 +104,33 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     async (intent: Intent, sent?: Probe): Promise<SendResult> => {
       const probe = sent ?? probeOf(intent);
       const result = await tx.resume(intent, { onIntent: keep, ...(probe ? { probe } : {}) });
-      if (ends(result) && id) await remove("sends", id).catch(() => undefined);
+      setLeaving(false);
+      // Found by the last look, or known never to land: nothing was let go of.
+      if (ends(result)) letGo.current = false;
+      if (ends(result) && id) await answered(remove("sends", id));
       return result;
     },
     [id, keep, tx.resume],
   );
+
+  /** The send kept for this place, if one is on its way. */
+  const found = useCallback(async (): Promise<Intent | undefined> => {
+    const record = id ? await answered(get("sends", id)) : undefined;
+    return record?.intent.chainId === app.chain.id ? record.intent : undefined;
+  }, [id]);
+
+  const follow = async (intent: Intent, live: () => boolean = () => true) => {
+    setHolding(true);
+    setResumed(true);
+    setFollowed(intent);
+    // Kept before the wallet answered: whether it went out at all is not known.
+    setUnknown(!intent.hash && (intent.kind === "tx" || (intent.kind === "batch" && !intent.id)) ? {} : undefined);
+    const result = await settle(intent);
+    if (!live()) return;
+    setUnknown(undefined);
+    setHolding(false);
+    latest.current.onResumed?.(result, intent);
+  };
 
   // On load: a send of this action and place from before is followed, never offered again.
   useEffect(() => {
@@ -89,20 +140,18 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     }
     let live = true;
     setHolding(true);
-    get("sends", id)
-      .catch(() => undefined)
-      .then(async (record) => {
-        if (!live) return;
-        if (!record || record.intent.chainId !== app.chain.id) {
-          setHolding(false);
-          return;
-        }
-        setResumed(true);
-        const result = await settle(record.intent);
-        if (!live) return;
-        setHolding(false);
-        latest.current.onResumed?.(result);
-      });
+    void (async () => {
+      const pressed = checking.get(id);
+      if (pressed) {
+        setUnknown({});
+        await pressed;
+      }
+      const intent = await found();
+      if (!live) return;
+      if (intent) return follow(intent, () => live);
+      setUnknown(undefined);
+      setHolding(false);
+    })();
     return () => {
       live = false;
     };
@@ -111,7 +160,35 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
   const send = useCallback<KeptSend["send"]>(
     async (calls, options = {}) => {
       setResumed(false);
-      const first = await tx.send(calls, { ...options, onIntent: keep });
+      // Told to the page before the record is read: the screen may be closed and opened again meanwhile.
+      let known = () => {};
+      if (id) {
+        const wait = new Promise<void>((resolve) => (known = resolve));
+        checking.set(id, wait);
+        void wait.then(() => checking.get(id) === wait && checking.delete(id));
+      }
+      if (id && !letGo.current) {
+        setHolding(true);
+        const other = await found();
+        if (other) {
+          known();
+          void follow(other);
+          return { ok: false, reason: "stopped", step: 0, sent: [] };
+        }
+        setHolding(false);
+      }
+      letGo.current = false;
+      const first = await tx
+        .send(calls, {
+          ...options,
+          onIntent: async (intent) => {
+            await keep(intent);
+            known();
+          },
+        })
+        .finally(known);
+      setLeaving(false);
+      if (ends(first)) letGo.current = false;
       if (!first.ok && first.reason === "unknown") {
         setUnknown(first.said ? { said: first.said } : {});
         // Looked for by what was sent, not by what the screen holds now: a field may have changed since.
@@ -121,11 +198,17 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         setUnknown(undefined);
         return settled;
       }
-      if (ends(first) && id) await remove("sends", id).catch(() => undefined);
+      if (ends(first) && id) await answered(remove("sends", id));
       return first;
     },
-    [id, keep, settle, tx],
+    [id, found, keep, settle, tx],
   );
 
-  return { tx, holding, unknown: unknown !== undefined, ...(unknown?.said ? { said: unknown.said } : {}), resumed, send };
+  const lost = tx.state.unseen === true && tx.state.phase === "watching";
+  const stopWaiting = () => {
+    letGo.current = true;
+    setLeaving(true);
+    tx.letGo();
+  };
+  return { tx, holding, unknown: unknown !== undefined, ...(unknown?.said ? { said: unknown.said } : {}), resumed, ...(followed ? { followed } : {}), send, ...(lost && !leaving ? { stopWaiting } : {}) };
 }

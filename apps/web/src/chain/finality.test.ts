@@ -11,7 +11,7 @@ import { PROBE_REREAD, raisedProbe } from "../wallet/effects";
 import { resume, walletOver } from "../wallet/send";
 import { testChain, type TxIn } from "../wallet/testchain";
 import { opFateOf } from "../wallet/userop";
-import { DROP_BLOCKS, DROP_SECONDS, DroppedError, fateOf, follow, lagBlocks, type Progress } from "./finality";
+import { BLIND_SECONDS, DROP_BLOCKS, DROP_SECONDS, DroppedError, fateOf, follow, lagBlocks, LetGoError, type Progress } from "./finality";
 
 /**
  * Ported from an early review's scratch test: a raise whose hash
@@ -222,6 +222,36 @@ describe("a raise whose hash never lands", () => {
     expect((stopped as Error).message).toBe("stopped by the screen");
   });
 
+  test("the person stops waiting for a hash: one more look ends it, and a replacement that look finds is followed on", async () => {
+    const wait = async (lands: boolean) => {
+      const chain = testChain({ automine: false, blockSeconds: 15 });
+      const fromBlock = chain.tip();
+      const hash = chain.broadcast({ from: RAISER, to: CORE, data: "0x02" });
+      chain.drop(hash);
+      let gone = false;
+      let landed: Hex | undefined;
+      let ticks = 0;
+      const result = await follow(chain.client, hash, {
+        tick: async () => {
+          chain.mine();
+          if (gone && !landed) throw new Error("waited on after the last look");
+          if (++ticks !== 30) return;
+          // The wallet's replacement lands in the very moment the person stops waiting.
+          if (lands) (landed = chain.broadcast({ from: RAISER, to: CORE, data: "0x05" })), chain.mine();
+          gone = true;
+        },
+        letGo: () => gone,
+        until: "in-block",
+        sent: { from: RAISER, nonce: 0, fromBlock },
+        probe: async () => landed,
+      }).catch((error: unknown) => error);
+      return { result, landed };
+    };
+    expect((await wait(false)).result).toBeInstanceOf(LetGoError);
+    const found = await wait(true);
+    expect((found.result as { receipt: { transactionHash: Hex } }).receipt.transactionHash).toBe(found.landed!);
+  });
+
   test("a slow wallet: the hash comes back long after the nonce was read, the page's node does not see it for a while, and it lands: never dropped", async () => {
     // Base's pace: a block every two seconds.
     const chain = testChain({ automine: false, blockSeconds: 2 });
@@ -304,6 +334,35 @@ describe("one endpoint, several nodes at different blocks", () => {
     // Far behind, the look itself fails, and whoever follows the send looks again.
     expect(await fateOf(behindBy(DEEP + 1), sent, looking, since).catch((error: Error) => error.message)).toBe("the node is at block 1999, behind 2000");
     expect((await fateOf(nodes(() => LANDED + 1), sent, looking, since)).state).toBe("landed");
+  });
+
+  test("a send from days ago is looked for through every block since before anything lets go of it, its nonce free or used", async () => {
+    const old = { ...sent, fromBlock: 0 };
+    const free = { ...nodes(() => LANDED), getTransactionCount: async () => 5 } as unknown as PublicClient;
+    expect((await fateOf(free, old, probe(), since)).state).toBe("landed");
+    expect((await fateOf(nodes(() => LANDED), old, probe(), since)).state).toBe("landed");
+    expect(await fateOf({ ...free, getLogs: async () => [] } as unknown as PublicClient, old, probe(), since)).toEqual({ state: "unseen" });
+  });
+
+  test("found on the chain and its receipt not here yet: waiting, and told as found, so nobody lets go of it", async () => {
+    const client = nodes((read) => (read === "receipt" ? LANDED - 1 : LANDED + 1));
+    expect(await fateOf(client, sent, probe(), since)).toEqual({ state: "waiting", found: true });
+  });
+
+  test("a node that refuses the logs or the past state for good holds nobody for good, and lets nobody go at the first refusal", async () => {
+    const long = LANDED + BLIND_SECONDS * 5;
+    const refuse = async () => {
+      throw new Error("missing trie node");
+    };
+    const noLogs = (tip: number) => ({ ...nodes(() => tip, false), getLogs: refuse }) as unknown as PublicClient;
+    expect(await fateOf(noLogs(LANDED), sent, probe(), since).catch((error: Error) => error.message)).toBe("missing trie node");
+    expect(await fateOf(noLogs(long), sent, probe(), since)).toEqual({ state: "unseen" });
+    const noPast = (tip: number) => {
+      const client = nodes(() => tip, false);
+      return { ...client, getTransactionCount: async (at: { blockNumber?: bigint }) => (at.blockNumber === undefined ? 6 : refuse()) } as unknown as PublicClient;
+    };
+    expect(await fateOf(noPast(LANDED + 2 * DEEP), sent, probe(), since)).toEqual({ state: "waiting" });
+    expect(await fateOf(noPast(long), sent, probe(), since)).toEqual({ state: "unseen" });
   });
 
   test("another transaction took the nonce: dropped once it stands that many blocks deep, and not before", async () => {

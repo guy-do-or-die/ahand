@@ -51,7 +51,7 @@ import {
 } from "viem/account-abstraction";
 
 import { walletSaid } from "./said";
-import { lagBlocks, receiptOrNothing, waitedEnough, type Probe, type Since } from "../chain/finality";
+import { blindFor, lagBlocks, receiptOrNothing, waitedEnough, type Probe, type Since } from "../chain/finality";
 import type { AppConfig } from "../config/schema";
 
 /**
@@ -512,7 +512,8 @@ export async function handOver(ports: Pick<UserOpPorts, "send">, prepared: Prepa
 
 /** What a user operation's fate is, read once: landed (with its bundle's receipt), failed inside, dropped, not seen, or not known yet. */
 export type OpFate =
-  | { state: "waiting" }
+  /** `found`: it ran, and only the receipt has not come from this node yet, as in `Fate`. */
+  | { state: "waiting"; found?: true }
   | { state: "landed"; receipt: TransactionReceipt; success: boolean; reason?: Hex }
   | { state: "unseen" }
   | { state: "dropped" };
@@ -546,10 +547,16 @@ export async function opFateOf(
   const fromBundler = await ports.receipt(sent.opHash).catch(() => undefined);
   if (fromBundler) return landedAs(client, fromBundler);
   const effect = async (through?: bigint): Promise<OpFate | undefined> => {
-    const found = probe ? await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from, ...(through === undefined ? {} : { through }) }) : undefined;
+    let found: Hex | undefined;
+    try {
+      found = probe ? await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from, ...(through === undefined ? {} : { through }) }) : undefined;
+    } catch (error) {
+      if (await blindFor(client, since)) return { state: "unseen" };
+      throw error;
+    }
     if (!found) return undefined;
     const receipt = await receiptOrNothing(client, found);
-    return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
+    return receipt ? { state: "landed", receipt, success: true } : { state: "waiting", found: true };
   };
   const early = await effect();
   if (early) return early;
@@ -571,7 +578,10 @@ export async function opFateOf(
     if (!probe || (await ports.known(sent.opHash).catch(() => true))) return { state: "waiting" };
   }
   // The nodes that found nothing may stand below the one the nonce came from: it has to be used at a block they have all reached.
-  if ((await ports.opNonce(BigInt(Math.max(latest.block - lagBlocks(client), 0)))) <= BigInt(sent.opNonce)) return { state: "waiting" };
+  const settled = await ports.opNonce(BigInt(Math.max(latest.block - lagBlocks(client), 0))).catch(() => undefined);
+  // A node that does not tell its past state leaves it uncertain for good, as in `fateOf`.
+  if (settled === undefined) return { state: (await blindFor(client, since)) ? "unseen" : "waiting" };
+  if (settled <= BigInt(sent.opNonce)) return { state: "waiting" };
   // Looked for again, now up to a block at or past the one the nonce was read at.
   return (await effect(block.number)) ?? { state: "dropped" };
 }
@@ -579,7 +589,7 @@ export async function opFateOf(
 /** An operation the bundler or the EntryPoint says ran: landed once its transaction's receipt is read. */
 async function landedAs(client: PublicClient, ran: OpReceipt): Promise<OpFate> {
   const receipt = await receiptOrNothing(client, ran.txHash);
-  if (!receipt) return { state: "waiting" };
+  if (!receipt) return { state: "waiting", found: true };
   return { state: "landed", receipt, success: ran.success, ...(ran.reason ? { reason: ran.reason } : {}) };
 }
 

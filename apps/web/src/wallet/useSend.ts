@@ -52,7 +52,7 @@ export interface SendState {
   hash?: Hex;
   /** The last look found the block replaced; the same hash is being watched again. */
   reorged?: boolean;
-  /** The network has not seen the send after a fair wait and its nonce is still free: it is looked for still, and nothing is sent again. */
+  /** The send was not found after a fair wait: it is looked for still, and nothing is sent again. */
   unseen?: boolean;
   /** Gas paid in USDC: the action is one user operation. */
   usdc?: boolean;
@@ -69,6 +69,8 @@ export interface UseSend {
   send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps"> & { free?: What }): Promise<SendResult>;
   /** Watches a stored intent, or settles an "unknown" one by its nonce and `probe`; sends nothing. */
   resume(intent: Intent, options?: Pick<SendOptions, "onIntent"> & { probe?: Probe }): Promise<SendResult>;
+  /** The person stopped waiting: one more look at once, and the send ends as "stopped" unless that look finds it. */
+  letGo(): void;
   reset(): void;
 }
 
@@ -111,6 +113,7 @@ function countEnd(result: SendResult, action: SendAction | undefined): void {
 export function useSend(): UseSend {
   const [state, setState] = useState<SendState>(IDLE);
   const stop = useRef<AbortController | undefined>(undefined);
+  const leave = useRef<() => void>(undefined);
 
   useEffect(() => () => stop.current?.abort(new Error("the screen was left")), []);
 
@@ -118,7 +121,16 @@ export function useSend(): UseSend {
     stop.current?.abort(new Error("a new send began"));
     const controller = new AbortController();
     stop.current = controller;
-    return { client: clientOf(app.chain.id), chainId: app.chain.id, tick: nextBlock, signal: controller.signal };
+    let gone = false;
+    const left = new Promise<void>((resolve) => {
+      leave.current = () => {
+        gone = true;
+        resolve();
+      };
+    });
+    // The pause under way ends when the person stops waiting; the ones after it, once the send is found, are whole again.
+    const tick = () => (gone ? nextBlock() : Promise.race([nextBlock(), left]));
+    return { client: clientOf(app.chain.id), chainId: app.chain.id, tick, signal: controller.signal, letGo: () => gone };
   }, []);
 
   const onProgress = useCallback((progress: SendProgress) => {
@@ -187,10 +199,12 @@ export function useSend(): UseSend {
     [begin, finish, onProgress],
   );
 
+  const letGo = useCallback(() => leave.current?.(), []);
+
   const reset = useCallback(() => {
     stop.current?.abort(new Error("reset"));
     setState(IDLE);
   }, []);
 
-  return { state, send, resume, reset };
+  return { state, send, resume, letGo, reset };
 }

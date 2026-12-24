@@ -1,0 +1,293 @@
+import "fake-indexeddb/auto";
+
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { plugin } from "bun";
+import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createPublicClient, custom, getAddress, RpcRequestError, type Address, type Hex, type PublicClient } from "viem";
+import { foundry } from "viem/chains";
+
+import type { Probe } from "./send";
+import type { KeptSend } from "./useKeptSend";
+import { testChain, testWallet, type TestChain } from "./testchain";
+
+/**
+ * What a screen's button knows of its own send (useKeptSend.ts), where nothing on the chain would
+ * refuse a second one. The hook, the sending engine and the device's store are the real ones, over a
+ * chain in memory (testchain.ts). Which wallet is in is played here. Run by kept-send.test.ts in a
+ * process of its own: the played modules would stand for other files too.
+ */
+
+plugin({
+  name: "ahand-config",
+  setup(build) {
+    build.module("virtual:ahand-config", () => ({ contents: `export default ${readFileSync(join(import.meta.dir, "../config/config.example.json"), "utf8")};`, loader: "js" }));
+  },
+});
+
+const at = (tail: string): Address => getAddress(`0x${tail.padStart(40, "0")}`);
+const ME = at("c1");
+const call = { to: at("aa"), data: "0x" as const };
+
+let chain: TestChain;
+let wallet: ReturnType<typeof testWallet>;
+let client: PublicClient;
+/** Whether blocks come. */
+let blocks = true;
+
+const { config } = await import("../config");
+const hooks = await import("../chain/hooks");
+mock.module("../chain/hooks", () => ({
+  ...hooks,
+  clientOf: () => client,
+  // One look, one block when they come, a moment apart.
+  watcherOf: () => ({ nextTip: () => Bun.sleep(3).then(() => (blocks ? chain.mine() : undefined)), refresh: async () => undefined }),
+  useCost: () => ({ status: "idle" }),
+}));
+const state = await import("./state");
+mock.module("./state", () => ({ ...state, connectedWallet: async () => wallet.wallet, connectedGasOwner: async () => undefined, connectedKeptByPrivy: async () => false }));
+
+beforeAll(async () => {
+  GlobalRegistrator.register({ url: "http://127.0.0.1:18303/" });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // The store's own wait is seconds long: a tenth of a second here.
+  const { STORE_WAIT_MS } = await import("./useKeptSend");
+  const later = globalThis.setTimeout;
+  globalThis.setTimeout = ((run: () => void, ms?: number) => later(run, ms === STORE_WAIT_MS ? 100 : ms)) as typeof setTimeout;
+  const { i18n } = await import("@lingui/core");
+  const { compileCatalogue } = await import("../i18n/catalogue");
+  const { default: common } = await import("../i18n/common/en");
+  i18n.load("en", compileCatalogue(common));
+  i18n.activate("en");
+});
+afterAll(async () => {
+  // A screen that was closed still hears the end of its last look.
+  await Bun.sleep(200);
+  await GlobalRegistrator.unregister();
+});
+
+/** How long the store takes over a read, in ms. */
+let slow = 0;
+const store = await import("../store/db");
+const { get } = store;
+mock.module("../store/db", () => ({ ...store, get: async (...args: Parameters<typeof get>) => get(...args).finally(() => Bun.sleep(slow)) }));
+const db = await import("../store/db");
+let named = 0;
+beforeEach(() => {
+  slow = 0;
+  db.configureDb({ name: `ahand-kept-send-${process.pid}-${named++}` });
+  blocks = true;
+  probe = undefined;
+  told = [];
+  // Twenty seconds a block: the fair wait (chain/finality.ts) is over after ten of them.
+  chain = testChain({ automine: false, blockSeconds: 20 });
+  wallet = testWallet(chain, ME);
+  client = chain.client;
+});
+
+/** Looks for the send's own effect on the chain; none unless a test gives one. */
+let probe: Probe | undefined;
+/** What the screen was told of a send from before it opened. */
+let told: string[] = [];
+
+/** A screen with one button that sends `call`, and what the hook tells it. */
+async function screen() {
+  const { createRoot } = await import("react-dom/client");
+  const { act } = await import("react");
+  const { useKeptSend } = await import("./useKeptSend");
+  let kept!: KeptSend;
+  function Screen() {
+    kept = useKeptSend(`transfer:31337:${named}`, probe ? { transfer: probe } : {}, (result) => void told.push(result.ok ? "landed" : result.reason));
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Screen />));
+  const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+  const held = () => kept.holding || !["idle", "done", "failed"].includes(kept.tx.state.phase);
+  /** Until it is so, five seconds at the most: a busy machine is slower than any fixed wait. */
+  const until = async (so: () => boolean) => {
+    for (let n = 0; n < 500 && !so(); n++) await wait(10);
+  };
+  await wait(20);
+  return {
+    wait,
+    until,
+    held,
+    kept: () => kept,
+    press: async () => {
+      if (held()) return;
+      await act(async () => void kept.send([call], { steps: [{ action: "transfer" }] }));
+    },
+    stopWaiting: () => act(async () => kept.stopWaiting!()),
+    close: () => act(async () => root.unmount()),
+  };
+}
+
+test("closed while its first checks run and opened again: the send goes once, and is followed", async () => {
+  blocks = false;
+  client = createPublicClient({ chain: foundry, transport: custom({ request: async (args) => (await Bun.sleep(50), chain.request(args)) }) }) as PublicClient;
+  const first = await screen();
+  await first.until(() => !first.held());
+  await first.press();
+  await first.close();
+  expect(wallet.sends()).toBe(0);
+
+  const again = await screen();
+  // The page knows that a press is under way, and says so.
+  expect(again.held()).toBe(true);
+  expect(again.kept().unknown).toBe(true);
+  await again.press();
+  await again.until(() => wallet.sends() === 1);
+  await again.wait(100);
+  expect(again.held()).toBe(true);
+  await again.press();
+  await again.wait(100);
+  expect(wallet.sends()).toBe(1);
+  await again.close();
+});
+
+test("closed while the press still reads the device's record: the screen opened again holds its button", async () => {
+  blocks = false;
+  slow = 60;
+  const first = await screen();
+  await first.until(() => !first.held());
+  await first.press();
+  await first.close();
+  const again = await screen();
+  await again.until(() => wallet.sends() === 1 || !again.held());
+  expect(wallet.sends()).toBe(1);
+  expect(again.held()).toBe(true);
+  await again.close();
+});
+
+test("a press that goes nowhere after its screen was closed leaves the next one free", async () => {
+  chain.onCall = () => {
+    throw new RpcRequestError({ body: {}, url: "http://node", error: { code: 3, message: "execution reverted" } });
+  };
+  const first = await screen();
+  await first.until(() => !first.held());
+  await first.press();
+  await first.close();
+  const again = await screen();
+  await again.until(() => !again.held());
+  expect(again.held()).toBe(false);
+  expect(again.kept().unknown).toBe(false);
+  await again.close();
+});
+
+test("two screens of one place, both open before the first press: the second follows the first one's send", async () => {
+  blocks = false;
+  const one = await screen();
+  const two = await screen();
+  await one.until(() => !one.held());
+  await one.press();
+  await one.until(() => one.kept().tx.state.phase === "watching");
+  await one.wait(50);
+  await two.press();
+  await two.until(() => two.kept().resumed);
+  await two.wait(50);
+  await two.press();
+  await two.wait(50);
+  expect(wallet.sends()).toBe(1);
+  expect(two.held()).toBe(true);
+  expect(two.kept().resumed).toBe(true);
+  await one.close();
+  await two.close();
+});
+
+test("a send the network never saw can be let go of, and the next press is a new one", async () => {
+  blocks = false;
+  const first = await screen();
+  await first.until(() => !first.held());
+  await first.press();
+  await first.until(() => first.kept().tx.state.phase === "watching");
+  await first.wait(50);
+  await first.close();
+  const [lost] = (await db.all("sends")).map(({ intent }) => intent.hash!);
+  chain.drop(lost!);
+
+  const again = await screen();
+  expect(again.kept().stopWaiting).toBeUndefined();
+  blocks = true;
+  await again.until(() => again.kept().stopWaiting !== undefined);
+  expect(again.held()).toBe(true);
+  await again.stopWaiting();
+  await again.until(() => !again.held());
+  await again.press();
+  await again.until(() => wallet.sends() === 2);
+  expect(wallet.sends()).toBe(2);
+  await again.close();
+});
+
+test("a send from days ago that did land, its hash never kept: nothing lets go of it before the look is over, and what the look finds is told", async () => {
+  // It went out and landed after the page was gone, so the record has no hash.
+  const hash = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  for (let n = 0; n < 200; n++) chain.mine();
+  await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 0, fromBlock: 0 } });
+  // The look is still reading the days between.
+  let end!: () => void;
+  const read = new Promise<void>((resolve) => (end = resolve));
+  let looks = 0;
+  probe = async () => (looks++, await read, hash);
+  const again = await screen();
+  await again.until(() => looks === 1);
+  await again.wait(100);
+  expect(again.held()).toBe(true);
+  expect(again.kept().unknown).toBe(true);
+  expect(again.kept().stopWaiting).toBeUndefined();
+  end();
+  await again.until(() => !again.held());
+  expect(told).toEqual(["landed"]);
+  expect(await db.all("sends")).toEqual([]);
+  expect(wallet.sends()).toBe(1);
+  await again.close();
+});
+
+test("a send that lands just as the person stops waiting is told as sent, and the button is not offered for a second", async () => {
+  // Nothing at its nonce, as for an account that is a contract: its calls leave under another account's.
+  await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 9, fromBlock: 0 } });
+  let hash: Hex | undefined;
+  probe = async () => hash;
+  const again = await screen();
+  await again.until(() => again.kept().stopWaiting !== undefined);
+  blocks = false;
+  await again.wait(20);
+  hash = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  chain.mine();
+  await again.stopWaiting();
+  await again.until(() => !again.held());
+  expect(told).toEqual(["landed"]);
+  expect(await db.all("sends")).toEqual([]);
+  expect(wallet.sends()).toBe(1);
+  await again.close();
+});
+
+test("a store that never answers holds neither the button nor the send", async () => {
+  db.configureDb({ name: "silent", factory: { open: () => ({}) } as unknown as IDBFactory });
+  const page = await screen();
+  await page.until(() => !page.held());
+  await page.press();
+  await page.until(() => wallet.sends() === 1);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
+test("the ✋ that wait in the person sheet: recording them can be let go of too", async () => {
+  const { act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { SignalsRow } = await import("../shell/signals");
+  const signals = at("e2");
+  await db.put("sends", { id: `signals:${config.chain.id}:${signals.toLowerCase()}:${ME.toLowerCase()}:raise`, intent: { kind: "tx", chainId: config.chain.id, step: 0, of: 1, from: ME, nonce: 0, fromBlock: 1, action: "mint", effect: { hand: "7" }, hash: `0x${"1".repeat(64)}` } });
+  const box = document.createElement("div");
+  document.body.appendChild(box);
+  const root = createRoot(box);
+  const mine = { signals, account: ME, waiting: { raise: [7n], shake: [] }, onTaken: () => undefined };
+  await act(async () => root.render(<SignalsRow read={{ counts: [1n, 0n, 0n, 0n, 0n, 0n], counted: 0n, downed: 0n }} lens={false} mine={mine} />));
+  const disc = [...box.querySelectorAll("button")].find((button) => button.textContent?.includes("✋"))!;
+  await act(async () => disc.click());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(box.textContent).toContain("Already sent from this device");
+  expect(box.querySelector('[data-testid="kit-stop-waiting"]')).not.toBeNull();
+  await act(async () => (root.unmount(), box.remove()));
+});

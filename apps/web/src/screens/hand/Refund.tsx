@@ -58,9 +58,9 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
   const why = failure ? (
     <ErrorBand what={failure.what} {...(failure.code ? { code: failure.code } : {})} />
   ) : kept.unknown ? (
-    <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.hand.refundInFlight} value="unknown" />
+    <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.hand.refundInFlight} value="unknown" />
   ) : kept.resumed && busy ? (
-    <SendNote lost={false} testId={TID.hand.refundInFlight} value="resumed" />
+    <SendNote lost={false} stop={kept.stopWaiting} testId={TID.hand.refundInFlight} value="resumed" />
   ) : ready && cost.status === "refused" ? (
     <ErrorBand what={t(messageIdOf(cost.refusal))} code={cost.refusal.name} />
   ) : ready && cost.status === "offline" ? (

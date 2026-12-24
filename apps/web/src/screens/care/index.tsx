@@ -492,11 +492,11 @@ function Reminder({ view, now, chainId, handId, lang }: { view: CoreHand; now: N
  * Why an action did not go, or cannot, one reason at a time, for the place over its button
  * (ui/Sectioned.tsx `Go`): the last press's answer, a send being followed, what Core would refuse.
  */
-function whyNot({ problem, kept, cost, action }: { problem: { what: string; code?: string } | undefined; kept: KeptSend; cost: CostRead | undefined; action: "fund" | "extend" }): ReactNode {
+export function whyNot({ problem, kept, cost, action }: { problem: { what: string; code?: string } | undefined; kept: KeptSend; cost: CostRead | undefined; action: "fund" | "extend" }): ReactNode {
   if (problem) return <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} />;
-  if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.care.unknown} value={action} />;
+  if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.care.unknown} value={action} />;
   const phase = kept.tx.state.phase;
-  if (kept.resumed && (kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return <SendNote lost={false} testId={TID.care.inFlight} value={action} />;
+  if (kept.resumed && (kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return <SendNote lost={false} stop={kept.stopWaiting} testId={TID.care.inFlight} value={action} />;
   if (cost?.status === "refused") return <Band what={t(`core.${cost.refusal.name}`)} code={cost.refusal.name} />;
   return undefined;
 }

@@ -1,7 +1,7 @@
 import { TX_GAS_LIMIT, decodeCoreError, decodeSignalsError, type Call, type CoreRefusal } from "@ahand/sdk";
 import { createWalletClient, custom, type Account, type Address, type Chain, type EIP1193Provider, type Hex, type PublicClient, type TransactionReceipt, type Transport, type WalletClient } from "viem";
 
-import { DroppedError, fateOf, follow, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
+import { DroppedError, fateOf, follow, LetGoError, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { isNetworkError } from "../chain/errors";
 import { simulateAll, simulateOne } from "../chain/simulate";
@@ -96,7 +96,7 @@ export interface SendProgress {
   reached?: Reached;
   hash?: Hex;
   reorged?: boolean;
-  /** The wait has run its course and the network has not seen the send, whose nonce is still free: it is looked for still. */
+  /** The wait has run its course and the send was not found: it is looked for still, and the person may stop waiting. */
   unseen?: boolean;
   /** Gas paid in USDC: the action is one user operation. */
   usdc?: boolean;
@@ -190,6 +190,8 @@ export interface SendEnv {
   /** Waits until the next look is worth it: the block watcher's next tip, or a poll interval. */
   tick: () => Promise<void>;
   signal?: AbortSignal;
+  /** The person stopped waiting: the look that begins next is the last, no later step is asked for, and a send that look finds is followed as ever. */
+  letGo?: () => boolean;
   /** Pauses before a read between two steps is tried again (`BETWEEN_MS`), for tests. */
   pauses?: readonly number[];
 }
@@ -279,7 +281,7 @@ function walletFailure(error: unknown, step: number, sent: Hex[], intent: Intent
 /** A follow that ended without a receipt: dropped, stopped by the screen, or (anything else) unknown. */
 function followFailure(error: unknown, step: number, sent: Hex[], intent: Intent, signal: AbortSignal | undefined): SendResult {
   if (error instanceof DroppedError) return { ok: false, reason: "dropped", step, sent, intent };
-  if (signal?.aborted) return { ok: false, reason: "stopped", step, sent, intent };
+  if (signal?.aborted || error instanceof LetGoError) return { ok: false, reason: "stopped", step, sent, intent };
   return { ok: false, reason: "unknown", step, sent, intent, message: messageOf(error) };
 }
 
@@ -349,6 +351,7 @@ function watch(env: SendEnv, hash: Hex, report: (progress: Progress) => void, kn
   const settled = follow(env.client, hash, {
     tick: env.tick,
     signal,
+    ...(env.letGo ? { letGo: env.letGo } : {}),
     ...(known?.sent ? { sent: known.sent } : {}),
     ...(known?.probe ? { probe: known.probe } : {}),
     onProgress: (progress) => {
@@ -444,6 +447,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
   for (let step = 0; step < of; step++) {
     const call = calls[step]!;
     if (step > 0) {
+      if (env.letGo?.()) return { ok: false, reason: "stopped", step, sent };
       onProgress?.({ phase: "between", step, of, atomic });
       let answer: boolean | void | CoreRefusal;
       try {
@@ -651,12 +655,14 @@ async function settleUserOp(
   let unseen = false;
   for (;;) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
+    const last = env.letGo?.() === true;
     since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
     // Until the wait's start is known, only the bundler's receipt and the effect are looked at.
     const fate: OpFate = await opFateOf(env.client, ports, { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: intent.fromBlock ?? 0, from: intent.from! }, probe, since).catch(
       (): OpFate => ({ state: "waiting" }),
     );
     if (!since && (fate.state === "unseen" || fate.state === "dropped")) {
+      if (last) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
       await env.tick();
       continue;
     }
@@ -677,6 +683,7 @@ async function settleUserOp(
       }
       return followLast(env, found, 0, 1, true, { ...options, usdc: true });
     }
+    if (last && !(fate.state === "waiting" && fate.found)) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     await env.tick();
   }
 }
@@ -702,22 +709,26 @@ async function followBatch(
   onProgress?.({ phase: "watching", step: 0, of, atomic: true, reached: "sent" });
   while (!hash) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
+    const last = env.letGo?.() === true;
+    let found = false;
     const status = intent.id ? await orSilent(wallet.getCallsStatus({ id: intent.id }), CAPABILITIES_WAIT_MS).catch(() => undefined) : undefined;
-    const last = status?.receipts?.at(-1)?.transactionHash;
+    const carried = status?.receipts?.at(-1)?.transactionHash;
     if (status?.status === "failure") {
       // A smart account's calls can fail inside a transaction that itself goes through: its receipt says nothing of them.
-      return last ? { ok: false, reason: "reverted", step: 0, sent: [last], hash: last } : { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
+      return carried ? { ok: false, reason: "reverted", step: 0, sent: [carried], hash: carried } : { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
     }
-    if (last) hash = last;
+    if (carried) hash = carried;
     else if (!status && sentOf(intent)) {
       since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
       const fate: Fate = since ? await fateOf(env.client, intent, options.probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
+      found = fate.state === "waiting" && fate.found === true;
       if (fate.state === "landed") hash = fate.receipt.transactionHash;
       else if (fate.state !== "waiting" && !unseen) {
         unseen = true;
         onProgress?.({ phase: "watching", step: 0, of, atomic: true, reached: "sent", unseen });
       }
     }
+    if (!hash && last && !found) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     if (!hash) await env.tick();
   }
   const withHash = { ...intent, hash };
@@ -772,6 +783,7 @@ async function settleUnknown(env: SendEnv, intent: Intent, options: Pick<SendOpt
   let unseen = false;
   for (;;) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step, sent: [], intent };
+    const last = env.letGo?.() === true;
     since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
     const fate: Fate = since ? await fateOf(env.client, intent, options.probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step, sent: [], intent };
@@ -785,6 +797,7 @@ async function settleUnknown(env: SendEnv, intent: Intent, options: Pick<SendOpt
       await options.onIntent?.(found);
       return followLast(env, found, step, intent.of, atomic, options);
     }
+    if (last && !(fate.state === "waiting" && fate.found)) return { ok: false, reason: "stopped", step, sent: [], intent };
     await env.tick();
   }
 }

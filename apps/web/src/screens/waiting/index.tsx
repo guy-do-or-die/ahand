@@ -368,10 +368,10 @@ function Row({ token, amount, payee, atBlock, alone = false, children }: { token
 
 /** A send of this token's withdraw from before a reload, or one whose answer is unknown: said in words. */
 function inFlight(kept: KeptSend): ReactNode {
-  if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.waiting.unknown} />;
+  if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.waiting.unknown} />;
   const phase = kept.tx.state.phase;
   if (!kept.resumed || !(kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return undefined;
-  return <SendNote lost={false} testId={TID.waiting.inFlight} />;
+  return <SendNote lost={false} stop={kept.stopWaiting} testId={TID.waiting.inFlight} />;
 }
 
 /** One token's row: what waits, the way out, and its send kept across a reload. */

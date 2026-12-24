@@ -31,7 +31,7 @@ export interface Progress {
   receipt?: TransactionReceipt;
   /** Set on the look that found the block replaced. */
   reorged?: boolean;
-  /** The wait has run its course and the node has not seen the send, whose nonce is still free: it is looked for still. */
+  /** The wait has run its course and the send was looked for and not found, or could not be: it is looked for still, and the person may stop waiting. */
   unseen?: boolean;
 }
 
@@ -82,7 +82,8 @@ export interface Sent {
   fromBlock?: number;
 }
 
-export type Fate = { state: "waiting" } | { state: "landed"; receipt: TransactionReceipt } | { state: "unseen" } | { state: "dropped" };
+/** `found`: its effect is on the chain, and only the receipt has not come from this node yet: never to be let go of. */
+export type Fate = { state: "waiting"; found?: true } | { state: "landed"; receipt: TransactionReceipt } | { state: "unseen" } | { state: "dropped" };
 
 /**
  * How many blocks a send may stay unknown to the node, with nothing at its nonce in the node's
@@ -111,6 +112,13 @@ export function lagBlocks(client: PublicClient): number {
 }
 
 /**
+ * How long, in the chain's own seconds, a look that cannot be finished (the logs, or the account's
+ * past state, refused every time) holds the person: after it the send is called unseen, so nobody
+ * waits for good on a node that does not answer.
+ */
+export const BLIND_SECONDS = 600;
+
+/**
  * When the wait for a send began: the latest block, and its timestamp, when the wallet's answer
  * came back (or when a reload picked the send up). The nonce and `fromBlock` are read before the
  * wallet is asked, and the person may spend any time in its window: a wait counted from there
@@ -133,6 +141,14 @@ export class DroppedError extends Error {
   constructor(readonly hash: Hex | undefined) {
     super("nothing from this send is on the chain, and its nonce went to another transaction");
     this.name = "DroppedError";
+  }
+}
+
+/** Thrown by `follow` once the person has stopped waiting and the last look found nothing. */
+export class LetGoError extends Error {
+  constructor() {
+    super("the person stopped waiting, and the send was not found");
+    this.name = "LetGoError";
   }
 }
 
@@ -164,6 +180,11 @@ export function waitedEnough(latest: Since, fromBlock: number | undefined, since
   return since === undefined || latest.at - since.at >= DROP_SECONDS;
 }
 
+/** Whether a wait that began at `since` has lasted `BLIND_SECONDS`. */
+export async function blindFor(client: PublicClient, since: Since | undefined): Promise<boolean> {
+  return since !== undefined && (await latestBlock(client)).at - since.at >= BLIND_SECONDS;
+}
+
 /**
  * Where one send stands, read once (no waiting): landed (with the receipt of whichever
  * transaction carried it), dropped, not seen, or still waiting. A send with no account or nonce
@@ -175,6 +196,11 @@ export function waitedEnough(latest: Since, fromBlock: number | undefined, since
  * `lagBlocks` below the latest block, and the effect is looked for up to there. While the nonce is
  * free the transaction may still come (a wallet that sends through its own node, a slow pool): after the
  * wait it is "unseen", never dropped, and whoever follows it keeps looking.
+ *
+ * "Unseen" lets the person stop waiting, and where nothing on the chain refuses a second send (a
+ * tip, money taken out) the next press is one. So it is said only once a whole look has found
+ * nothing, however long the look of an old send takes, or when no look could be finished for
+ * `BLIND_SECONDS`.
  */
 export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, since?: Since): Promise<Fate> {
   if (sent.hash) {
@@ -202,10 +228,16 @@ export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, si
   const { from, nonce, fromBlock } = sent;
   const effect = async (through?: bigint): Promise<Fate | undefined> => {
     if (!probe || fromBlock === undefined) return undefined;
-    const found = await probe(client, { fromBlock: BigInt(fromBlock), from, ...(through === undefined ? {} : { through }) });
+    let found: Hex | undefined;
+    try {
+      found = await probe(client, { fromBlock: BigInt(fromBlock), from, ...(through === undefined ? {} : { through }) });
+    } catch (error) {
+      if (await blindFor(client, since)) return { state: "unseen" };
+      throw error;
+    }
     if (!found) return undefined;
     const receipt = await receiptOrNothing(client, found);
-    return receipt ? { state: "landed", receipt } : { state: "waiting" };
+    return receipt ? { state: "landed", receipt } : { state: "waiting", found: true };
   };
   const early = await effect();
   if (early) return early;
@@ -219,7 +251,10 @@ export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, si
   // The nonce may have come from a node ahead of the ones that found nothing: asked again at a
   // block they have all had time to reach, and the effect looked for once more up to that block.
   const deep = BigInt(Math.max(tip.block - lagBlocks(client), 0));
-  if ((await client.getTransactionCount({ address: from, blockNumber: deep })) <= nonce) return { state: "waiting" };
+  const settled = await client.getTransactionCount({ address: from, blockNumber: deep }).catch(() => undefined);
+  // A node that does not tell its past state leaves it uncertain for good: never dropped, but the person may stop waiting.
+  if (settled === undefined) return { state: (await blindFor(client, since)) ? "unseen" : "waiting" };
+  if (settled <= nonce) return { state: "waiting" };
   return (await effect(deep)) ?? { state: "dropped" };
 }
 
@@ -229,6 +264,8 @@ export interface FollowOptions {
   onProgress?: (progress: Progress) => void;
   /** Stops following; the returned promise then rejects with the signal's reason. */
   signal?: AbortSignal;
+  /** The person stopped waiting: one more look, and a send it does not find ends in `LetGoError`. One it finds is followed on. */
+  letGo?: () => boolean;
   /** Resolve at this state instead of following to the end. Default "final". */
   until?: Reached;
   /**
@@ -254,11 +291,11 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
  * A network error during a look is not a state: the look is tried again on the next tick. With
  * `sent`, a hash that will never land ends the follow: under the hash of the transaction that
  * carried the action instead, or with `DroppedError` once its nonce went to another one. A send
- * not seen while its nonce stays free is reported once (`unseen`) and looked for still. It always
- * stops on `signal`.
+ * not seen while its nonce stays free is reported once (`unseen`) and looked for still, until
+ * `letGo` says the person stopped waiting. It always stops on `signal`.
  */
 export async function follow(client: PublicClient, first: Hex, options: FollowOptions): Promise<{ reached: Reached; receipt: TransactionReceipt }> {
-  const { tick, onProgress, signal, until = "final", sent, probe } = options;
+  const { tick, onProgress, signal, letGo, until = "final", sent, probe } = options;
   let hash = first;
   let reorged = false;
   // The wait is counted from here (the wallet's answer, or a reload), never from before the wallet was asked.
@@ -270,11 +307,14 @@ export async function follow(client: PublicClient, first: Hex, options: FollowOp
     let receipt: TransactionReceipt | undefined;
     while (!receipt) {
       stopIfAborted(signal);
+      const last = letGo?.() === true;
+      let found = false;
       receipt = await receiptOrNothing(client, hash).catch(() => undefined);
       if (!receipt && sent) {
         since ??= await sinceNow(client, sent.fromBlock).catch(() => undefined);
         const fate: Fate = since ? await fateOf(client, { ...sent, hash }, probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
         stopIfAborted(signal);
+        found = fate.state === "waiting" && fate.found === true;
         if (fate.state === "dropped") throw new DroppedError(hash);
         if (fate.state === "unseen" && !unseen) {
           unseen = true;
@@ -288,6 +328,7 @@ export async function follow(client: PublicClient, first: Hex, options: FollowOp
           }
         }
       }
+      if (!receipt && last && !found) throw new LetGoError();
       if (!receipt) await tick();
     }
     let reached: Reached = "in-block";

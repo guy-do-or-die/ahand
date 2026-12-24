@@ -367,7 +367,7 @@ function Take({ mine, of, record, onGoing }: { mine: Mine; of: Takable } & Recor
           {lens && end.code ? ` ${end.code}` : null}
         </p>
       ) : null}
-      {kept.unknown ? <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={of.testIds.failed} value="lost" /> : kept.resumed && kept.holding ? <SendNote lost={false} testId={of.testIds.failed} value="on-its-way" /> : null}
+      {kept.unknown ? <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={of.testIds.failed} value="lost" /> : kept.resumed && kept.holding ? <SendNote lost={false} stop={kept.stopWaiting} testId={of.testIds.failed} value="on-its-way" /> : null}
       {/* While they go: one quiet word, gone when they are there. */}
       {waiting > 0 ? (
         <p className="ah-label ah-label--dim m-0 empty:hidden" role="status" data-testid={of.testIds.waiting} data-value={waiting}>
