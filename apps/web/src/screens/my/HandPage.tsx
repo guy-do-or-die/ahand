@@ -1,7 +1,7 @@
 import { readDescription, openAddress } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { withInk } from "@ahand/card";
-import type { Address, Hex } from "viem";
+import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { clientOf, useHand, useNow } from "../../chain";
 import { config } from "../../config";
@@ -203,10 +203,18 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       </div>
 
       {stored.status === "ok" && !record ? (
-        <div className="flex flex-col gap-2">
-          <p className="m-0 font-semibold">{t("my.hand.notHere")}</p>
-          <p className="ah-label ah-label--dim m-0">{t("my.hand.notHereWhy")}</p>
-        </div>
+        view && account && isAddressEqual(view.raiser, account) ? (
+          // The account's own Hand, raised elsewhere: the list leads here, so nothing is to be added by hand.
+          <div className="flex flex-col gap-2" data-testid={TID.my.elsewhere}>
+            <p className="m-0 font-semibold">{t("my.hand.elsewhere")}</p>
+            <p className="ah-label ah-label--dim m-0">{t("my.hand.elsewhereWhy")}</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <p className="m-0 font-semibold">{t("my.hand.notHere")}</p>
+            <p className="ah-label ah-label--dim m-0">{t("my.hand.notHereWhy")}</p>
+          </div>
+        )
       ) : null}
 
       {/* 3. What the page is for: the answers, each a conversation. */}

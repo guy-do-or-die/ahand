@@ -36,6 +36,16 @@ export function parseHandNumber(text: string): bigint | undefined {
 }
 
 /**
+ * The account's Hands that Core keeps and this device does not. A raise of this device whose
+ * number is not known yet is told by its root key, so it never stands in the list twice.
+ */
+export function notKept<H extends { handId: bigint; rootKey: Address }>(hands: readonly H[], kept: readonly { handId?: string; rootKey?: Address }[]): H[] {
+  const numbers = new Set(kept.map((record) => record.handId));
+  const roots = new Set(kept.map((record) => record.rootKey?.toLowerCase()));
+  return hands.filter((hand) => !numbers.has(hand.handId.toString()) && !roots.has(hand.rootKey.toLowerCase()));
+}
+
+/**
  * Time left by the network's clock. Undefined before a block arrives (nothing that depends on
  * "now" is claimed then); zero once the end has come.
  */

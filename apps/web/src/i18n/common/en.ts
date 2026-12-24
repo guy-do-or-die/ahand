@@ -148,7 +148,7 @@ const en = {
   "common.person.money.out.sent": "Sent {amount} to {to}.",
   "common.person.money.out.failed": "It didn't go through. Your money stays here.",
   "common.person.hands": "Hands",
-  "common.person.hands.raised": "Raised on this device",
+  "common.person.hands.raised": "Raised",
   "common.person.hands.shaken": "Passed on from this device",
   "common.person.hands.given": "Answered from this device",
   "common.person.settings": "This device",

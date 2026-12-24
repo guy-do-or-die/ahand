@@ -11,10 +11,11 @@ import { refKey } from "../../lists";
 import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, useLang, useLens } from "../../ui";
+import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens } from "../../ui";
 import { LogInButton, resume, useWallet } from "../../wallet";
+import { isListed, useDecimals } from "../hand/useHeld";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
-import { handsFor, listChanged, useAnswers, useInboxSight, useMyHands, useSecrets } from "./hooks";
+import { fromCore, listChanged, useAnswers, useInboxSight, useRaised, useSecrets } from "./hooks";
 import { countLine, daysLeft, formatCode, parseCode, parseHandNumber, secondsLeft } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { useNewSaid, useSaid } from "./said";
@@ -25,14 +26,16 @@ import { Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpens
 import { useTypedSigner } from "../../wallet";
 import { handPath } from "../../chain/paths";
 
-/** /my: the Hands raised on this device. The one source of the list is the device's store. The Hands it passed on are /my/shaken (Passed.tsx). */
+/**
+ * /my: the raised Hands. With an account in they are that account's: those this device keeps, with
+ * their words, and the rest as Core has them, by number. The Hands passed on are /my/shaken (Shaken.tsx).
+ */
 export default function MyList() {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
-  const hands = useMyHands();
   const lens = useLens();
   // Under an account the list is that account's; what others raised in this browser is one line under it.
-  const { mine, others } = handsFor(hands.status === "ok" ? hands.value : [], account);
+  const { loaded, mine, kept, others, whole } = useRaised(account);
   // With no hand in the list there is nothing to unlock and nothing to explain: one phrase, one action.
   const some = mine.length > 0;
   const said = useSaid(mine);
@@ -40,8 +43,8 @@ export default function MyList() {
   return (
     <div className="flex flex-col gap-8">
       <Title>{t("my.title")}</Title>
-      {/* The way in, only while it is needed: with hands here and nobody in, or with them still locked. */}
-      {some ? (
+      {/* The way in, only while it is needed: with hands here and nobody in, or with them still locked. A hand from Core alone has nothing here to unlock. */}
+      {kept > 0 ? (
         <div className="flex flex-col gap-4 empty:hidden">
           <LogInButton />
           <UnlockBar account={account} />
@@ -54,11 +57,11 @@ export default function MyList() {
             <ListItem key={record.intent} record={record} account={account} said={said} />
           ))}
         </ul>
-      ) : hands.status === "loading" ? (
+      ) : !loaded || (account && whole === undefined) ? (
         <p className="ah-label m-0">{t("common.loading")}</p>
       ) : (
         <div className="flex flex-col items-start gap-3" data-testid={TID.my.empty}>
-          <p className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold tracking-[-0.02em]">{t("my.empty")}</p>
+          <p className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold tracking-[-0.02em]">{t(whole ? "my.empty.account" : "my.empty")}</p>
           <SwipeButton gesture="raise" data-testid={TID.my.raise} onClick={() => navigate("/raise")} className="w-full">
             {t("my.raise")}
           </SwipeButton>
@@ -69,7 +72,17 @@ export default function MyList() {
           {t("my.others", { n: others })}
         </p>
       ) : null}
-      {some ? (
+      {whole === false ? (
+        <p className="ah-label ah-label--dim m-0" role="status" data-testid={TID.my.partial}>
+          {t("my.partial")}
+        </p>
+      ) : null}
+      {/* One line on where the words are: for the hands that have none here, or else for those that do. */}
+      {mine.length > kept ? (
+        <p className="ah-label ah-label--dim m-0" data-testid={TID.my.noWords} data-value={mine.length - kept}>
+          {t("my.noWords")}
+        </p>
+      ) : some ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly}>
           {t("my.deviceOnly")}
         </p>
@@ -145,6 +158,11 @@ function ListItem({ record, account, said }: { record: HandRecord; account: Addr
   const handId = record.handId ? BigInt(record.handId) : undefined;
   const read = useHand(handId !== undefined ? core : undefined, handId, record.chainId);
   const secrets = useSecrets(record, account, read.data?.coreHand.dataHash); // starts listening on the inbox once unlocked
+  const coreHand = read.data?.coreHand;
+  const decimals = useDecimals(coreHand?.token, record.chainId);
+  const lang = useLang();
+  // Known from Core alone: nothing here can read its answers, so the row says no word of them.
+  const bare = fromCore(record);
   const key = record.hand ?? (handId !== undefined ? handKey(record.chainId, core, handId) : undefined);
   const answers = useAnswers(key, handId !== undefined ? { chainId: record.chainId, core, handId } : undefined, read.data?.state);
   const answered = answers.reads.filter((answer) => answer.judged?.verdict === "answer").length;
@@ -170,7 +188,6 @@ function ListItem({ record, account, said }: { record: HandRecord; account: Addr
     );
   }
 
-  const coreHand = read.data?.coreHand;
   const state = read.data?.state;
   const href = `/my/raised${handPath({ chainId: record.chainId, handId })}`;
   // A closed Hand has nothing left to do: its row says only how it ended.
@@ -179,18 +196,23 @@ function ListItem({ record, account, said }: { record: HandRecord; account: Addr
   const title = notShown({ chainId: record.chainId, core, handId }) ? undefined : record.title;
 
   // One row for a Hand, and the whole row opens it: what was asked, then where it stands. What
-  // the Hand pays and what can be done with it are its own page's.
+  // the Hand pays and what can be done with it are its own page's, but for a Hand with no words here.
   return (
-    <li data-testid={TID.my.item} data-value={key} data-state={state ?? "unknown"}>
+    <li data-testid={TID.my.item} data-value={key} data-state={state ?? "unknown"} data-from={bare ? "core" : undefined}>
       <a href={href} className="ah-hand-row">
         <Proof>
           <span className="ah-meta ah-exact">#{handId.toString()}</span>
         </Proof>
         <span className="ah-hand-row__title">{title || t("my.added", { id: handId.toString() })}</span>
         <span className="ah-hand-row__state">
-          <span data-testid={TID.my.answerCount} data-value={answered} data-state={sight} data-new={answered > 0 ? "" : undefined} hidden={closed}>
-            {t(count.id, count.values)}
-          </span>
+          {bare ? (
+            // With no words to know it by, the row says what the Hand pays.
+            coreHand && coreHand.reward > 0n && decimals !== undefined ? <span>{money(coreHand.reward, decimals, lang, { listed: isListed(coreHand.token) })}</span> : null
+          ) : (
+            <span data-testid={TID.my.answerCount} data-value={answered} data-state={sight} data-new={answered > 0 ? "" : undefined} hidden={closed}>
+              {t(count.id, count.values)}
+            </span>
+          )}
           {comments > 0 && !closed ? (
             <span data-new="" data-testid={TID.my.commentsNew} data-value={comments}>
               {t("my.comments.new", { n: comments })}
@@ -202,7 +224,7 @@ function ListItem({ record, account, said }: { record: HandRecord; account: Addr
           <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </a>
-      {!record.title ? <p className="ah-label ah-label--dim m-0">{t("my.addedWhy")}</p> : null}
+      {!record.title && !bare ? <p className="ah-label ah-label--dim m-0">{t("my.addedWhy")}</p> : null}
     </li>
   );
 }

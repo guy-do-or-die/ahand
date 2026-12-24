@@ -513,8 +513,11 @@ describe("where a Hand's events sit", () => {
     const found = await look.run((_, done) => {
       progress.push(done);
     });
-    const openedAt = async (handId: bigint) => (await readHand(client, chain.core, handId)).coreHand.openedAt;
-    expect(found).toEqual(await Promise.all(later.map(async ({ handId }) => ({ handId, openedAt: await openedAt(handId) }))));
+    const kept = async (handId: bigint) => {
+      const { openedAt, rootKey } = (await readHand(client, chain.core, handId)).coreHand;
+      return { handId, openedAt, rootKey };
+    };
+    expect(found).toEqual(await Promise.all(later.map(({ handId }) => kept(handId))));
     expect(found.map((hand) => hand.handId)).not.toContain(earlier.handId);
     for (const other of others) expect(found.map((hand) => hand.handId)).not.toContain(other.handId);
     // One eth_call per batch, each to the forwarder, newest first: 2, 2 and the last one.
@@ -540,7 +543,7 @@ describe("where a Hand's events sit", () => {
     const stopped = recording();
     const stoppable = await findLaterHands(stopped.client, chain.core, earlier.handId, raiser, { forwarder, batch: 1 });
     stopped.requests.length = 0;
-    expect(await stoppable.run(() => false)).toEqual([{ handId: later[1]!.handId, openedAt: await openedAt(later[1]!.handId) }]);
+    expect(await stoppable.run(() => false)).toEqual([await kept(later[1]!.handId)]);
     expect(stopped.requests).toHaveLength(1);
 
     // Without a forwarder each Hand is its own call to Core, still announced first.

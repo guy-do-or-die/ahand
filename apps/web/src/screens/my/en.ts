@@ -1,13 +1,16 @@
 // The my screen's words in English. Keys are dotted ids; ru.ts has the same keys.
 // Keys with a `lens` segment are the specialist layer, where Core's own names may stand.
 const en = {
-  "my.title": "Hands raised on this device",
+  "my.title": "Raised hands",
   "my.empty": "No hands raised from this device yet.",
+  "my.empty.account": "No hands raised from this account yet.",
+  "my.noWords": "Hands shown by number have no words on this device. The links you saved have them.",
+  "my.partial": "The network didn't give the whole list. Hands raised on your other devices may be missing here.",
   "my.places.raised": "Raised",
   "my.places.shaken": "Shaken",
   "my.places.given": "Given",
   "my.raise": "Raise a hand",
-  "my.deviceOnly": "This list lives on this device only. Your own link still opens your hand.",
+  "my.deviceOnly": "Your words are kept on this device only. Your own link still opens your hand.",
   "my.answers.count": "{n, plural, =0 {No answers yet} one {# answer} other {# answers}}",
   "my.comments.new": "{n, plural, one {# new comment} other {# new comments}}",
   "my.left.days": "{n, plural, one {# day left} other {# days left}}",
@@ -79,6 +82,8 @@ const en = {
   "my.shaken.empty": "No hand has been passed on from this device yet.",
   "my.shaken.item": "Hand {id} · you were hand {place} on its route",
 
+  "my.hand.elsewhere": "This hand wasn't raised on this device.",
+  "my.hand.elsewhereWhy": "Its answers open where you raised it. Its words are in the link you saved.",
   "my.hand.notHere": "This hand is not in this device's list.",
   "my.hand.notHereWhy": "Add it by its number if you raised it, or open the link you saved.",
   "my.hand.more": "More for this hand",

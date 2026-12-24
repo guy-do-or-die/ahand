@@ -11,12 +11,13 @@ import MyShaken from "./Shaken";
 /** The gesture each list is of: what was raised, what was passed on, what was given. */
 
 /**
- * My hands, one list on a screen, by what this device did: `/my/raised`, the Hands raised on it, with
- * the thanks it sent that are still on their way; `/my/shaken`, the Hands it passed on;
+ * My hands, one list on a screen: `/my/raised`, the raised Hands, with
+ * the thanks this device sent that are still on their way; `/my/shaken`, the Hands it passed on;
  * `/my/given`, the answers it sent (the tabs' own words, Raised, Shaken, Given). A row of links at the top leads from one list to another and
  * names only the lists that hold something. `/my/raised/<chain>/<hand>` is one raised Hand with its link
  * again and its answers; `/my/given/<key>` is one answer this device sent, with its
- * conversation. The device's store is every list's one source; no log is read to find a raiser's Hands.
+ * conversation. The device's store is every list's source, and for the raised Hands of an account Core
+ * too (`useRaised`); no log is read to find a raiser's Hands.
  */
 export default function MyScreen({ params }: ScreenProps) {
   const chain = params.chain;

@@ -11,7 +11,7 @@ import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
-import { handsFor, useMyHands, useShaken } from "../screens/my/hooks";
+import { useRaised, useShaken } from "../screens/my/hooks";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -272,18 +272,18 @@ function Money({ address }: { address: Address }) {
 }
 
 /**
- * What this device knows of the viewer's hands. The raised ones are counted as their list shows
- * them (screens/my/hooks.ts `handsFor`): the account's own when one is in, all of the device's
- * when nobody is. What was passed on and answered here belongs to no account.
+ * The viewer's hands. The raised ones are counted as their list shows them (screens/my/hooks.ts
+ * `useRaised`): the account's own when one is in, wherever it raised them, and all of the device's
+ * when nobody is; no count stands until Core has answered or failed to. What was passed on and answered here belongs to no account.
  */
 function Hands({ address }: { address: Address | undefined }) {
-  const raised = useMyHands();
+  const raised = useRaised(address);
   const shaken = useShaken();
   const sent = useMyAnswers();
   const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.hands")}>
-      <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.status === "ok" ? String(handsFor(raised.value, address).mine.length) : undefined} testId={TID.shell.personHands} />
+      <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.loaded && (!address || raised.whole !== undefined) ? String(raised.mine.length) : undefined} testId={TID.shell.personHands} />
       {/* All three lists stand here whatever they hold, a zero too: the group is the same for everyone and does not grow by a row after a person's first answer. */}
       <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} testId={TID.shell.personShaken} />
       <RowLink to="/my/given" label={t("common.person.hands.given")} value={sent.loaded ? String(sent.entries.length) : undefined} testId={TID.shell.personGiven} />

@@ -2,13 +2,16 @@ import type en from "./en";
 
 // The my screen's words in Russian: the same keys as en.ts, checked by the type. Russian speaks as «вы».
 const ru: Record<keyof typeof en, string> = {
-  "my.title": "Руки, поднятые на этом устройстве",
+  "my.title": "Поднятые руки",
   "my.empty": "С этого устройства ещё не поднято ни одной руки.",
+  "my.empty.account": "С этого аккаунта ещё не поднято ни одной руки.",
+  "my.noWords": "У рук, названных по номеру, на этом устройстве нет слов. Они есть в сохранённых вами ссылках.",
+  "my.partial": "Сеть отдала не весь список. Рук с других ваших устройств здесь может не хватать.",
   "my.places.raised": "Raised",
   "my.places.shaken": "Shaken",
   "my.places.given": "Given",
   "my.raise": "Поднять руку",
-  "my.deviceOnly": "Этот список хранится только на этом устройстве. Но ваша ссылка откроет вашу руку где угодно.",
+  "my.deviceOnly": "Ваши слова хранятся только на этом устройстве. Но ваша ссылка откроет вашу руку где угодно.",
   "my.answers.count": "{n, plural, =0 {Ответов пока нет} one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
   "my.comments.new": "{n, plural, one {# новый комментарий} few {# новых комментария} many {# новых комментариев} other {# новых комментария}}",
   "my.left.days": "{n, plural, one {Остался # день} few {Осталось # дня} many {Осталось # дней} other {Осталось # дня}}",
@@ -79,6 +82,8 @@ const ru: Record<keyof typeof en, string> = {
   "my.shaken.empty": "С этого устройства ещё не передано ни одной руки.",
   "my.shaken.item": "Рука {id} · на её пути вы — рука {place}",
 
+  "my.hand.elsewhere": "Эта рука поднята не на этом устройстве.",
+  "my.hand.elsewhereWhy": "Ответы откроются там, где вы её подняли. Её слова есть в сохранённой вами ссылке.",
   "my.hand.notHere": "Этой руки нет в списке этого устройства.",
   "my.hand.notHereWhy": "Добавьте её по номеру, если это ваша рука, или откройте сохранённую ссылку.",
   "my.hand.more": "Ещё для этой руки",

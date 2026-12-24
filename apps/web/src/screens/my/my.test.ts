@@ -18,7 +18,7 @@ import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
 import { keysTypedData } from "@ahand/sdk";
 
 import en from "./en";
-import { answersLines, countLine, daysLeft, formatCode, inboxSight, parseCode, parseHandNumber, predictSplit, secondsLeft, wantsCare, DAY, type InboxSight } from "./logic";
+import { answersLines, countLine, daysLeft, formatCode, inboxSight, notKept, parseCode, parseHandNumber, predictSplit, secondsLeft, wantsCare, DAY, type InboxSight } from "./logic";
 import { readBook } from "./reads";
 import ru from "./ru";
 import { rebuildBare, rebuildWithWords, seedFitsRoot } from "./rebuild";
@@ -275,5 +275,22 @@ describe("my: whether a relay has answered a read of an inbox", () => {
     expect(b.marksOf(INBOX)).toEqual({ read: 1, failed: 0 });
     b.forget(INBOX);
     expect(b.marksOf(INBOX)).toBeUndefined();
+  });
+});
+
+describe("my: an account's hands that only Core tells of", () => {
+  const root = (n: number) => `0x${n.toString(16).padStart(40, "a")}` as Address;
+  const hands = [3n, 5n, 8n].map((handId) => ({ handId, rootKey: root(Number(handId)) }));
+  const left = (kept: { handId?: string; rootKey?: Address }[]) => notKept(hands, kept).map((hand) => Number(hand.handId));
+
+  test("those the device keeps are left out by their number", () => {
+    expect(left([])).toEqual([3, 5, 8]);
+    expect(left([{ handId: "5" }, { handId: "12" }])).toEqual([3, 8]);
+  });
+
+  test("a raise of this device whose number is not known yet is told by its root key and never stands twice", () => {
+    expect(left([{ rootKey: root(8).toUpperCase().replace("0X", "0x") as Address }])).toEqual([3, 5]);
+    // A record with neither, a raise never sent, hides nothing.
+    expect(left([{}])).toEqual([3, 5, 8]);
   });
 });

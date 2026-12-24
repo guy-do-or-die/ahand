@@ -20,6 +20,8 @@
  *   languages, and never that there are none; "No answers yet" comes only after every relay has
  *   answered an unlocked read; with no relay in reach the screen says that instead;
  * - the giver's words are quoted “…” in English and «…» in Russian;
+ * - an account's Hands raised elsewhere stand in its list by number, read from Core with no
+ *   confirmation and written nowhere; a network that does not answer is said, never an empty list;
  * - no eth_getLogs without a handId topic is sent by these screens (every RPC request is read).
  */
 import { join, resolve } from "node:path";
@@ -27,7 +29,7 @@ import { join, resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { account, pickDevAccount } from "../lib/accounts";
+import { account, NOT_SET_UP, pickDevAccount } from "../lib/accounts";
 import { deviceAll, deviceDelete, devicePut, handKey } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { jump, rpc } from "../lib/rpc";
@@ -293,6 +295,80 @@ test("a give in the inbox is an answer only after Core's checkGive; a broken one
   await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
 
   expect(logs.unbounded).toEqual([]);
+});
+
+test("a hand raised on another device stands in the list by its number, with what it pays and its days left; nothing is confirmed and nothing is kept", async ({ page }) => {
+  const logs = watchLogs(page);
+  const title = "Who can water two plants while I am away?";
+  const there = myRaise("--title", title, "--reward", "37");
+  const here = myRaise("--title", "Who has a spare desk lamp?");
+  const row = (r: MyRaise) => page.locator(`[data-testid="my-item"][data-value="${keyOf(r)}"]`);
+
+  await page.goto("/my/raised");
+  await expect(page.getByTestId("my-empty")).toContainText("from this device");
+  await pickDevAccount(page, 1);
+  await expect(row(there)).toHaveAttribute("data-from", "core", { timeout: 20_000 });
+  await expect(row(there)).toHaveAttribute("data-state", "open");
+  await expect(row(there)).toContainText(`Hand ${there.handId}`);
+  await expect(row(there)).toContainText(/\$37/);
+  await expect(row(there)).toContainText(/(29|30) days left/);
+  await expect(row(there)).not.toContainText(title);
+  // It says nothing of answers it cannot read, and there is nothing here to unlock.
+  await expect(row(there).getByTestId("my-answer-count")).toHaveCount(0);
+  await expect(page.getByTestId("my-unlock")).toHaveCount(0);
+  await expect(page.getByTestId("my-no-words")).toBeVisible();
+  await expect(page.getByTestId("my-partial")).toHaveCount(0);
+  await expect(page.getByTestId("my-device-only")).toHaveCount(0);
+  expect(await deviceAll(page, "hands")).toEqual([]);
+
+  // The person sheet counts what the list shows.
+  const listed = await page.getByTestId("my-item").count();
+  await page.getByTestId("shell-person-open").click();
+  await expect(page.getByTestId("shell-person-hands")).toHaveText(new RegExp(`^Raised\\s*${listed}$`));
+  await page.keyboard.press("Escape");
+
+  // Its page has the Hand and its money, and says where the rest is instead of asking to add it.
+  await row(there).getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/my/raised/${there.handId}$`));
+  await expect(page.getByTestId("my-elsewhere")).toBeVisible();
+  await expect(page.getByTestId("my-keep-open")).toHaveAttribute("href", `/care/${there.handId}`);
+  await page.goBack();
+
+  // One this device keeps has its words and stands once, among the others, newest first.
+  await keepOnDevice(page, here);
+  await page.reload();
+  await pickDevAccount(page, 1);
+  await expect(row(here)).toContainText(here.title);
+  await expect(row(there)).toHaveAttribute("data-from", "core", { timeout: 20_000 });
+  await expect(row(here)).toHaveCount(1);
+  await expect(row(here)).not.toHaveAttribute("data-from", "core");
+  const numbers = await page.getByTestId("my-item").evaluateAll((items) => items.map((item) => Number(item.getAttribute("data-value")!.split(":")[2])));
+  expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
+
+  // Logged out, the list is this device's again.
+  await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-log-out").click();
+  await expect(row(there)).toHaveCount(0);
+  await expect(row(here)).toBeVisible();
+  expect(logs.unbounded).toEqual([]);
+});
+
+test("an account that raised nothing is told so; when the network doesn't give the list, the screen says it may be short", async ({ page }) => {
+  await page.goto("/my/raised");
+  await pickDevAccount(page, NOT_SET_UP);
+  await expect(page.getByTestId("my-empty")).toContainText("No hands raised from this account yet.", { timeout: 20_000 });
+
+  // Only the reads of many Hands at once fail (Multicall3's aggregate3): the page itself is online.
+  const origin = new URL(stand.rpc).origin;
+  await page.route(
+    (url) => url.origin === origin,
+    (route) => (route.request().postData()?.includes("0x82ad56cb") ? route.abort() : route.continue()),
+  );
+  await keepOnDevice(page, mine);
+  await page.reload();
+  await pickDevAccount(page, 1);
+  await expect(page.locator(`[data-testid="my-item"][data-value="${keyOf(mine)}"]`)).toContainText(mine.title);
+  await expect(page.getByTestId("my-partial")).toBeVisible({ timeout: 30_000 });
 });
 
 const countOf = (page: Page, r: MyRaise) => page.locator(`[data-testid="my-item"][data-value="${keyOf(r)}"] [data-testid="my-answer-count"]`);

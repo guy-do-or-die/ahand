@@ -1,20 +1,21 @@
 import type { OutboxEntry } from "@ahand/deliver";
+import { findLaterHands, type LaterHand } from "@ahand/sdk";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
 import { clientOf, trusts, useChainStatus } from "../../chain";
 import { config } from "../../config";
-import { all, forHand, onStoreKeys, outboxStore, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
+import { all, forHand, handKey, onStoreKeys, outboxStore, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, accept, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
-import { inboxSight, type InboxSight } from "./logic";
-import { GET_HAND, OPTIONS } from "./place";
+import { inboxSight, notKept, type InboxSight } from "./logic";
+import { GET_HAND, OPTIONS, coreOn } from "./place";
 import { checkedSecrets, secretsOf, unlockedFor, useSessionVersion, type HandSecrets } from "./session";
 import { watchKey } from "../../notify";
 
 /**
- * The screen's reads of the device's store and of what an unlocked session gives. The list's one
- * source is the store: nothing here reads logs to find a raiser's Hands.
+ * The screen's reads of the device's store, of Core's own list of an account's Hands, and of what
+ * an unlocked session gives. Nothing here reads logs to find a raiser's Hands.
  */
 
 const listListeners = new Set<() => void>();
@@ -67,12 +68,14 @@ function useStore<T>(read: () => Promise<T>, deps: unknown[]): Loaded<T> {
 export function useMyHands(): Loaded<HandRecord[]> {
   return useStore(async () => {
     const records = (await all("hands")).filter((record) => trusts(record.chainId, record.core));
-    return records.sort((a, b) => {
-      const x = a.handId ? BigInt(a.handId) : -1n;
-      const y = b.handId ? BigInt(b.handId) : -1n;
-      return x === y ? 0 : x > y ? -1 : 1;
-    });
+    return records.sort(newestFirst);
   }, []);
+}
+
+function newestFirst(a: HandRecord, b: HandRecord): number {
+  const x = a.handId ? BigInt(a.handId) : -1n;
+  const y = b.handId ? BigInt(b.handId) : -1n;
+  return x === y ? 0 : x > y ? -1 : 1;
 }
 
 /** A Hand this device keeps from the other site's network. */
@@ -119,6 +122,71 @@ export function handsFor(records: readonly HandRecord[], account: string | undef
   if (!account) return { mine: [...records], others: 0 };
   const mine = records.filter((record) => record.raiser.toLowerCase() === account.toLowerCase());
   return { mine, others: records.length - mine.length };
+}
+
+/** The Hands Core says an account raised. `whole`: every one of them was read; a network that did not answer gives none and `whole: false`. */
+export interface CoreHands {
+  hands: LaterHand[];
+  whole: boolean;
+}
+
+/**
+ * Core's own list of an account's Hands, by their numbers and with no log read (the SDK's
+ * `findLaterHands` from Hand 0). It takes no key and no confirmation, and the node is asked for
+ * everyone's Hands, never for the account's. Undefined while it is asked and with nobody in. Read
+ * once for an account, and again when the list changes.
+ */
+function useCoreHands(account: Address | undefined): CoreHands | undefined {
+  const chainId = config.chain.id;
+  const read = useStore(async (): Promise<{ account: Address; core: CoreHands } | undefined> => {
+    const core = coreOn(chainId);
+    if (!account || !core) return undefined;
+    try {
+      const look = await findLaterHands(clientOf(chainId), core, 0n, account, { forwarder: config.forwarder ?? null });
+      return { account, core: { hands: await look.run(), whole: !look.capped } };
+    } catch {
+      return { account, core: { hands: [], whole: false } };
+    }
+  }, [account, chainId]);
+  return read.status === "ok" && read.value?.account === account ? read.value?.core : undefined;
+}
+
+const FROM_CORE = "core:";
+
+/** Whether a record of the list came from Core alone: this device keeps nothing of that Hand. */
+export function fromCore(record: HandRecord): boolean {
+  return record.intent.startsWith(FROM_CORE);
+}
+
+/** A Hand known from Core alone, as a record with no words and no place in a book, as one added by its number is. Nothing is written down for it. */
+function bareRecord(handId: bigint, account: Address, chainId: number, core: Address): HandRecord {
+  return { intent: `${FROM_CORE}${handId}`, raiser: account.toLowerCase(), chainId, core, book: "0x", n: -1, mode: "hidden", title: "", hand: handKey(chainId, core, handId), handId: handId.toString(), status: "up" };
+}
+
+/** The raised Hands of whoever is in, wherever they were raised. */
+export interface Raised {
+  /** The device's store has answered. */
+  loaded: boolean;
+  /** Newest first: what this device keeps, and with an account in its other Hands from Core (`fromCore`). */
+  mine: HandRecord[];
+  /** How many of `mine` this device keeps. */
+  kept: number;
+  /** Hands other accounts raised in this browser. */
+  others: number;
+  /** Whether Core told all of the account's Hands: undefined while it is asked, and with nobody in. */
+  whole: boolean | undefined;
+}
+
+/** What My hands lists, and what the person sheet and the row of places count: one reading for all three. */
+export function useRaised(account: Address | undefined): Raised {
+  const hands = useMyHands();
+  const core = useCoreHands(account);
+  const loaded = hands.status !== "loading";
+  const { mine, others } = handsFor(hands.status === "ok" ? hands.value : [], account);
+  const chainId = config.chain.id;
+  const address = coreOn(chainId);
+  const elsewhere = loaded && core && account && address ? notKept(core.hands, mine).map((hand) => bareRecord(hand.handId, account, chainId, address)) : [];
+  return { loaded, mine: [...mine, ...elsewhere].sort(newestFirst), kept: mine.length, others, whole: core?.whole };
 }
 
 /** The device's record of one Hand (`handKey`), if it keeps one. */

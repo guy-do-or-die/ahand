@@ -787,10 +787,11 @@ export function receiptOf(logs: HandLog[]): Receipt {
   return { handId, rows, closedBy: "thank" };
 }
 
-/** A Hand found by `findLaterHands`: its number and when it was raised (the chain's time). */
+/** A Hand found by `findLaterHands`: its number, when it was raised (the chain's time) and its root key. */
 export interface LaterHand {
   handId: bigint;
   openedAt: number;
+  rootKey: Address;
 }
 
 /** A planned look for later Hands: what it will read, said before it reads, so a screen can ask first. */
@@ -847,8 +848,8 @@ export async function findLaterHands(
   /** `hands(id)` for each number, in one request: through the forwarder, or alone without one. */
   async function readBatch(ids: bigint[]): Promise<LaterHand[]> {
     if (!forwarder) {
-      const [owner, , openedAt] = await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [ids[0]!] });
-      return isAddressEqual(owner, raiser) ? [{ handId: ids[0]!, openedAt }] : [];
+      const [owner, , openedAt, , , , , , rootKey] = await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [ids[0]!] });
+      return isAddressEqual(owner, raiser) ? [{ handId: ids[0]!, openedAt, rootKey }] : [];
     }
     const data = encodeFunctionData({
       abi: FORWARDER_ABI,
@@ -861,8 +862,8 @@ export async function findLaterHands(
     if (results.length !== ids.length) throw new Error(`the forwarder returned ${results.length} results for ${ids.length} calls`);
     const found: LaterHand[] = [];
     results.forEach((result, at) => {
-      const [owner, , openedAt] = decodeFunctionResult({ abi: CORE_ABI, functionName: "hands", data: result.returnData });
-      if (isAddressEqual(owner, raiser)) found.push({ handId: ids[at]!, openedAt });
+      const [owner, , openedAt, , , , , , rootKey] = decodeFunctionResult({ abi: CORE_ABI, functionName: "hands", data: result.returnData });
+      if (isAddressEqual(owner, raiser)) found.push({ handId: ids[at]!, openedAt, rootKey });
     });
     return found;
   }

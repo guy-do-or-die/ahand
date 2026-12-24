@@ -133,7 +133,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.money.out.sent": "Отправлено {amount} на {to}.",
   "common.person.money.out.failed": "Не прошло. Деньги остались здесь.",
   "common.person.hands": "Руки",
-  "common.person.hands.raised": "Поднято на этом устройстве",
+  "common.person.hands.raised": "Поднято",
   "common.person.hands.shaken": "Передано дальше с этого устройства",
   "common.person.hands.given": "Отвечено с этого устройства",
   "common.person.settings": "Это устройство",

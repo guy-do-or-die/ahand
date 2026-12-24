@@ -200,6 +200,9 @@ export const TID = {
     empty: "my-empty",
     raise: "my-raise", // the empty list's swipe to /raise
     deviceOnly: "my-device-only",
+    noWords: "my-no-words", // data-value: how many of the account's hands Core has and this device does not
+    partial: "my-partial", // Core did not tell all of the account's hands
+    elsewhere: "my-elsewhere", // a hand's page: the account's own, raised on another device
     there: "my-there", // what this device keeps from the other site's network
     thereItem: "my-there-item", // data-value: the Hand's number
     unlock: "my-unlock",
