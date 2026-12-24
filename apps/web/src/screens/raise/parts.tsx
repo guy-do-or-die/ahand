@@ -38,7 +38,9 @@ const EXAMPLE_FADE_MS = 180;
  * - Enter in the title goes on in the details, taking what stood after the caret with it;
  * - Backspace at the very start of the details goes back to the end of the title;
  * - text of several lines pasted or typed into the title is parted the same way: its first line
- *   stays, the rest goes to the head of the details.
+ *   stays, the rest goes to the head of the details;
+ * - text put into the title at once that the title has no room for starts the details whole: it is
+ *   never cut to the title's length.
  *
  * Both parts grow with what is in them (ui/Compose.tsx), so nothing typed is
  * ever out of sight. While the title is empty it shows an example of a question, and the examples
@@ -124,6 +126,14 @@ export function Poster({
     go("body-start");
   };
 
+  /** Text put into the title at once: a first line the title has no room for starts the details, instead of losing its end. */
+  const put = (field: HTMLTextAreaElement, text: string) => {
+    const before = field.value.slice(0, field.selectionStart);
+    const rest = text + field.value.slice(field.selectionEnd);
+    const fits = (before + rest).split(/\r?\n/, 1)[0]!.length <= titleMax;
+    part(fits ? before + rest : `${before}\n${rest}`);
+  };
+
   return (
     <Compose over={titleOver || detailsOver}>
       <ComposeText
@@ -156,12 +166,20 @@ export function Poster({
             }
           }}
           onPaste={(event) => {
-            // A paste of several lines is parted here, before the field's own stop can cut it short.
+            // A paste of several lines, or past the title's room, is parted here, before the field's own stop can cut it short.
             const pasted = event.clipboardData.getData("text");
-            if (!/[\r\n]/.test(pasted)) return;
-            event.preventDefault();
             const field = event.currentTarget;
-            part(field.value.slice(0, field.selectionStart) + pasted + field.value.slice(field.selectionEnd));
+            const room = titleMax - field.value.length + field.selectionEnd - field.selectionStart;
+            if (!/[\r\n]/.test(pasted) && pasted.length <= room) return;
+            event.preventDefault();
+            put(field, pasted);
+          }}
+          onBeforeInput={(event) => {
+            // An Android keyboard puts its clipboard in as typing, with no paste to catch.
+            const typed = (event.nativeEvent as InputEvent).data ?? "";
+            if (typed.length <= titleMax) return;
+            event.preventDefault();
+            put(event.currentTarget, typed);
           }}
         />
       <ComposeText

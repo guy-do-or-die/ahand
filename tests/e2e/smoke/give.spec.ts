@@ -31,7 +31,7 @@ import { account, NOT_SET_UP, pickDevAccount } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
 import { storageText } from "../lib/feat-give/storage";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
-import { allowClipboard } from "../lib/clipboard";
+import { allowClipboard, WEBKIT } from "../lib/clipboard";
 import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
@@ -616,6 +616,48 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
   await expect(row).toHaveAttribute("data-delivery", "by-hand", { timeout: 20_000 });
   await expect(row).toContainText(words);
   await expect(row).toContainText("By hand");
+});
+
+test("an answer put in whole after a press on the empty details loses nothing, and waits for its first line", async ({ page, context }) => {
+  await allowClipboard(context);
+  await openGive(page, fixtures.twoShakes.address);
+  await page.getByRole("radio", { name: "Someone else" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
+  // One paragraph, longer than a first line may be, with what matters most at its end.
+  const answer = `${"I know a man in the old town who repairs exactly these recorders. ".repeat(12)}Ask for Amina, stall 14.`;
+  const first = page.getByTestId("give-words");
+  const details = page.getByTestId("give-gist");
+  const paste = async (text: string) => {
+    if (WEBKIT) {
+      // No clipboard of the system's to paste from here (lib/clipboard.ts): the page is told of the paste itself.
+      await page.evaluate((copied) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", copied);
+        document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+      }, text);
+      return;
+    }
+    await page.evaluate((copied) => navigator.clipboard.writeText(copied), text);
+    await page.keyboard.press("ControlOrMeta+V");
+  };
+  const ways = [() => paste(answer)];
+  // An Android keyboard puts its clipboard in as typing.
+  if (!WEBKIT) ways.push(() => page.keyboard.insertText(answer));
+  for (const put of ways) {
+    await details.fill("");
+    await first.fill("");
+    await details.click();
+    await expect(first).toBeFocused();
+    await put();
+    await expect.poll(async () => (await first.inputValue()) + (await details.inputValue())).toBe(answer);
+    await expect(page.locator("#give-swipe-note")).toBeVisible();
+    await expect(page.getByTestId("give-swipe")).toBeDisabled();
+  }
+  // Short enough for an empty first line, too long for what is left of one already begun.
+  await details.fill("");
+  await first.fill("I know him.");
+  await paste(answer.slice(-275));
+  await expect.poll(async () => (await first.inputValue()) + (await details.inputValue())).toBe(`I know him.${answer.slice(-275)}`);
 });
 
 test("the answer in sections: one level-one heading bound to its field, the money's question asked once, the strip says where the money lands and moves, and the Hand stands beside on a wide screen", async ({ page }) => {
