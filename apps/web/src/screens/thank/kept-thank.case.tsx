@@ -43,8 +43,8 @@ const hooks = await import("../../chain/hooks");
 mock.module("../../chain/hooks", () => ({
   ...hooks,
   clientOf: () => chain.client,
-  // One look, one block.
-  watcherOf: () => ({ nextTip: async () => chain.mine(), refresh: async () => undefined }),
+  // One look, one block, a moment apart.
+  watcherOf: () => ({ nextTip: () => Bun.sleep(3).then(() => chain.mine()), refresh: async () => undefined }),
   useHand: () => ({ data: { coreHand, hand: {}, state: "open" }, loading: false }),
   useNow: () => ({ number: 10n, timestamp: 100, stale: false }),
   useChainStatus: () => ({ stale: false, offline: false }),
@@ -110,6 +110,7 @@ async function screen(record: Record<string, unknown> = {}) {
   const find = (id: string) => document.querySelector(`[data-testid="${id}"]`);
   const click = (id: string) =>
     act(async () => {
+      if (!find(id)) throw new Error(`${id} is not on the screen: ${document.body.textContent}`);
       const element = find(id) as unknown as Record<string, { onClick(event: unknown): void }>;
       element[Object.keys(element).find((key) => key.startsWith("__reactProps$"))!]!.onClick({ preventDefault() {} });
     });
@@ -125,9 +126,72 @@ async function screen(record: Record<string, unknown> = {}) {
       if (find("thank-swipe")) await click("thank-swipe");
       await wait(100);
     },
-    close: () => act(async () => root.unmount()),
+    close: () =>
+      act(async () => {
+        root.unmount();
+        box.remove();
+      }),
   };
 }
+
+/** What the record keeps of a thank whose wallet was asked and never answered: the page went before. */
+const asked = () => ({ kind: "tx" as const, chainId: config.chain.id, step: 0, of: 1, from: RAISER, nonce: 0, fromBlock: chain.tip(), action: "thank" as const });
+const stored = async () => (await db.get("inbox", `0x${"2".repeat(64)}`)) as { thank?: { hash?: string } } | undefined;
+const STOP = "kit-stop-waiting";
+
+test("a thank the wallet was asked for before a reload and never sent: said not to be known, and after the wait the raiser may let go of it and thank", async () => {
+  const thank = await screen({ thank: asked() });
+  expect(thank.text()).toContain("It isn't known yet whether this went out.");
+  await thank.wait(200);
+  // The reward left the raiser when the Hand went up: a balance says nothing of a thank, so nobody is sent to look at it.
+  expect(thank.text()).toContain("the next visit checks again");
+  await thank.click(STOP);
+  await thank.wait(50);
+  expect(thank.find(STOP) === null).toBe(true);
+  expect(thank.button().disabled).toBe(false);
+  await thank.press();
+  expect(wallet.sends()).toBe(1);
+  await thank.close();
+});
+
+test("a thank whose answer was lost on this page is let go of the same way", async () => {
+  before = () => {
+    throw Object.assign(new Error("Internal JSON-RPC error."), { code: -32603 });
+  };
+  const thank = await screen();
+  await thank.press();
+  await thank.wait(200);
+  expect(thank.button().disabled).toBe(true);
+  await thank.click(STOP);
+  await thank.wait(50);
+  expect(thank.button().disabled).toBe(false);
+  await thank.close();
+});
+
+test("a thank the wallet took and the network has not seen: the page is not covered for it, letting go keeps its record, and the next visit looks again", async () => {
+  const hash = `0x${"ab".repeat(32)}`;
+  const record = { thank: { ...asked(), hash } };
+  await db.put("inbox", { id: `0x${"2".repeat(64)}`, hand: db.handKey(config.chain.id, CORE, 7n), giveLink: "x", firstSeen: 1, routeKeys: [], ...record } as never);
+  const thank = await screen(record);
+  await thank.wait(200);
+  expect(document.querySelector('[data-covered="true"]') === null).toBe(true);
+  expect(thank.text()).toContain("the next visit checks again");
+  // Said once, by the steps: not also that it is on its way.
+  expect(thank.text()).toContain("The network doesn't see it yet.");
+  expect(thank.text()).not.toContain("on its way");
+  await thank.click(STOP);
+  await thank.wait(50);
+  expect(thank.button().disabled).toBe(false);
+  expect((await stored())?.thank?.hash).toBe(hash);
+  // Pressed again and refused in the wallet: nothing new went, and the first may still land.
+  before = () => {
+    throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+  };
+  await thank.press();
+  expect(thank.text()).toContain("You said no.");
+  expect((await stored())?.thank?.hash).toBe(hash);
+  await thank.close();
+});
 
 test("a browser that keeps nothing (its storage is refused): the wallet is asked all the same", async () => {
   db.configureDb({

@@ -109,6 +109,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [anyway, setAnyway] = useState(false);
   /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. Its words, for the lens, are kept beside. */
   const [unknown, setUnknown] = useState<{ said?: string }>();
+  /** The raiser stopped waiting for it: held until the look has ended. */
+  const [letGo, setLetGo] = useState(false);
+  /** The thanks that was let go of: it may still land, so a second press that sends nothing leaves it on the record for the next visit. */
+  const waitedFor = useRef<Intent>(undefined);
   /**
    * The setup step landed and the thanks did not (a failure after it, or a reload that found only
    * the setup): the account exists, so the next swipe sends the thanks alone.
@@ -118,8 +122,6 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [answered, setAnswered] = useState(false);
   const needsSetup = setup !== undefined && !setupDone;
   const busy = useRef(false);
-  /** "Stop waiting" was pressed: the look for a lost thanks ends, and its intent goes. */
-  const gaveUp = useRef(false);
   /** The press is taken and nothing is asked of the wallet yet: whether aHand pays is being asked. */
   const [starting, setStarting] = useState(false);
   // The Hand's whole root list, which Signals is shown before a donation on a Hand with data.
@@ -185,15 +187,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     async (result: SendResult): Promise<boolean> => {
       if (!result.ok) {
         // The screen was left: the thanks may still land, and the intent stays for the next visit.
-        if (result.reason === "stopped" && result.intent) {
-          // Unless the person said to stop looking: Core takes one thanks for a Hand, so sending another is safe.
-          if (gaveUp.current) await keepIntent(checked.record, undefined).catch(() => undefined);
-          gaveUp.current = false;
-          return false;
-        }
+        if (result.reason === "stopped" && result.intent) return false;
         if (calls.length > 1 && result.step > 0 && result.sent.length > 0) setSetupDone(true);
         setOutcome(failureOf(result, calls.length));
-        await keepIntent(checked.record, undefined).catch(() => undefined);
+        await keepIntent(checked.record, result.reason === "dropped" || result.reason === "reverted" ? undefined : waitedFor.current).catch(() => undefined);
         return false;
       }
       if (result.step < result.of - 1) {
@@ -224,8 +221,12 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     const intent = checked.record.thank;
     if (!intent || busy.current) return;
     busy.current = true;
+    // Kept before the wallet answered: whether it went out at all is not known.
+    if (!intent.hash && (intent.kind === "tx" || (intent.kind === "batch" && !intent.id))) setUnknown({});
     void send.resume(intent, { probe, onIntent: keep }).then(async (result) => {
       await settle(result);
+      setUnknown(undefined);
+      setLetGo(false);
       busy.current = false;
     });
     // Once, when the screen opens: the stored intent is the one this check found.
@@ -268,7 +269,6 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const sayThanks = async () => {
     if (busy.current || !ready) return;
     busy.current = true;
-    gaveUp.current = false;
     tally("thank-begun");
     setOutcome(undefined);
     setStarting(true);
@@ -290,14 +290,25 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       // Never "nothing was sent" and never a second thanks: look for this one first.
       setUnknown(result.said ? { said: result.said } : {});
       result = await send.resume(result.intent, { probe, onIntent: keep });
-      setUnknown(undefined);
     }
     // The receipt answers the press that sent it; a thanks found on opening moves nothing.
     if (await settle(result)) setAnswered(true);
+    setUnknown(undefined);
+    setLetGo(false);
     busy.current = false;
   };
 
   const sending = starting || (send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed");
+  // Its answer was lost, or the network has not seen it after a fair wait: it may never come, so the raiser may stop waiting. Core takes one thanks for a Hand, so a second is safe.
+  const unseen = send.state.unseen === true && send.state.phase === "watching";
+  const stopWaiting =
+    (unknown || unseen) && send.state.phase === "watching" && !letGo
+      ? () => {
+          waitedFor.current = checked.record.thank;
+          setLetGo(true);
+          send.reset();
+        }
+      : undefined;
   // A Hand the site does not show is thanked as any other, and its card has no words.
   const description = notShown(opened.head) ? undefined : readDescription(opened);
   const noReward = view !== undefined && view.reward === 0n;
@@ -315,8 +326,8 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       <div data-testid={TID.thank.error} data-value="unconfirmed">
         <ErrorBand what={t("thank.notConfirmed")} code={outcome.why} />
       </div>
-    ) : unknown ? (
-      <SendNote lost testId={TID.thank.unknown} {...unknown} />
+    ) : unknown || unseen ? (
+      <SendNote lost={unknown !== undefined} stop={stopWaiting} told testId={TID.thank.unknown} {...unknown} />
     ) : closed ? (
       <div data-testid={TID.thank.error} data-value="closed">
         <ErrorBand what={t(closed === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />
@@ -364,10 +375,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
       </Section>
       <section className="flex flex-col gap-4 empty:hidden">
         {/* The thanks on its way: over the page while it is carried out, in the page once it has ended
-            (or while a lost answer is looked for, which is said in words and may take long). One that
+            (or while a lost answer, or one the network has not seen, is looked for, which is said in words and may take long). One that
             failed has no progress to show: the reason over the action says how it ended. */}
         {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
-          <Carried busy={sending && !unknown} at={stepOf(send.state)} asking={windowOpen} label={t("thank.working")} testId={TID.thank.busy}>
+          <Carried busy={sending && !unknown && !unseen} at={stepOf(send.state)} asking={windowOpen} label={t("thank.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
               {send.state.of > 1 && !send.state.atomic ? (
                 <StepList
@@ -407,31 +418,13 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
             hold={wallet.status === "connected"}
             variant="amber"
             data-testid={TID.thank.swipe}
-            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "unconfirmed" || (outcome?.kind === "failed" && outcome.held === true) : false}
+            disabled={wallet.status === "connected" ? !ready || sending || letGo || cost.status === "refused" || outcome?.kind === "unconfirmed" || (outcome?.kind === "failed" && outcome.held === true) : false}
             onClick={() => (wallet.status === "connected" ? void sayThanks() : setAsking(true))}
           >
             {noReward ? t("thank.swipe.noReward") : view && decimals !== undefined ? t("thank.swipe.amount", { amount: money(view.reward, decimals, lang, { listed: isListed(view.token) }) }) : t("thank.swipe")}
           </ActButton>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </Go>
-      ) : null}
-
-      {/* A thanks whose answer was lost and which the network has not seen: leaving the wait sends nothing. */}
-      {unknown || (send.state.unseen && send.state.phase === "watching") ? (
-        <div className="flex flex-col items-start gap-2">
-          <QuietButton
-            compact
-            className="self-start"
-            data-testid={TID.thank.stopWaiting}
-            onClick={() => {
-              gaveUp.current = true;
-              send.reset();
-            }}
-          >
-            {t("common.send.stopWaiting")}
-          </QuietButton>
-          <p className="ah-label ah-label--dim m-0">{t("common.send.stopWaitingNote")}</p>
-        </div>
       ) : null}
 
       <WithoutUs calls={calls} />

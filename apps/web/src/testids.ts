@@ -343,7 +343,6 @@ export const TID = {
     done: "down-done", // data-value: the 👎 the other side holds after it
   },
   thank: {
-    stopWaiting: "thank-stop-waiting",
     nav: "thank-nav", // the strip of the screen's sections
     input: "thank-input",
     open: "thank-open",
@@ -715,6 +714,7 @@ export const TID = {
     sheet: "kit-sheet",
     sheetClose: "kit-sheet-close",
     withoutUs: "kit-without-us",
+    stopWaiting: "kit-stop-waiting", // a send the network has not seen is no longer waited for
     handWordsLabel: "kit-hand-words-label",
     handReadAll: "kit-hand-read-all",
     handOfWhole: "kit-hand-of-whole", // beside the amount that reaches the giver: the whole reward and what was kept
