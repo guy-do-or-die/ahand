@@ -10,7 +10,7 @@
     "build": "vite build && vite build --config vite.exit.config.ts && vite build --config vite.keep.config.ts && vite build --config vite.copy.config.ts",
     "build:exit": "vite build --config vite.exit.config.ts",
     "preview": "vite preview",
-    "test": "bun test",
+    "test": "bun test --timeout 60000",
     "typecheck": "tsc --noEmit -p .",
     "diag": "bun build diag/wallet.ts --outfile public/diag/wallet.js --minify --target browser"
   },

@@ -161,7 +161,7 @@ describe("the gate under more signals", () => {
     expect(alive(pid)).toBe(true);
     gate.kill("SIGINT");
     expect(await gate.exited).toBe(130);
-    await Bun.sleep(200);
+    for (let n = 0; n < 50 && alive(pid); n++) await Bun.sleep(100);
     expect(alive(pid)).toBe(false);
   }, 20_000);
 

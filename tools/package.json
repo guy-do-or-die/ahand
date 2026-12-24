@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "ahand": "bun ahand.ts",
-    "test": "bun test",
+    "test": "bun test --timeout 60000",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

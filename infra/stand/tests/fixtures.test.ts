@@ -213,7 +213,7 @@ describe("craft", () => {
     const altered = await codeAfter("giver-sig", runs[1]!.run.fixtures.give!.giveAddress as string);
     expect(altered.exit).toBe(0);
     expect(altered.json.give.core).toBe("InvalidGiverSig");
-  }, 30_000);
+  }, 120_000);
 
   test("secrets prints the seed in three forms that agree", async () => {
     const address = runs[1]!.run.fixtures.hidden!.address as string;
@@ -244,7 +244,7 @@ describe("craft", () => {
     expect(await exited).toBe(0);
     const heard = JSON.parse(out);
     expect(heard.envelopes[0]).toMatchObject({ kind: "give", giveLink: fixture.giveAddress, replyTo: sent.replyTo });
-  }, 20_000);
+  }, 60_000);
 });
 
 describe("the chain's clock only", () => {

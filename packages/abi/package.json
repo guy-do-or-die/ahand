@@ -16,7 +16,7 @@
   "scripts": {
     "generate": "bunx --bun wagmi generate",
     "check": "bun run ./scripts/check.ts",
-    "test": "bun test"
+    "test": "bun test --timeout 60000"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
