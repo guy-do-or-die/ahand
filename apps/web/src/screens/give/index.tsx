@@ -599,7 +599,7 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
             }}
           />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            {/* One line under the block: what goes now, what waits, and who decides. A hand with no reward says that first: a giver must not write expecting money.
+            {/* One line under the block: what goes now and what waits. A hand with no reward says that first: a giver must not write expecting money.
                 An answer passed on by hand goes whole, so nothing is promised of its parts. */}
             <span id="give-words-hint">{inTwo ? t(noReward ? "give.words.line.noReward" : "give.words.line") : noReward ? t("give.words.noReward") : null}</span>
             {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
