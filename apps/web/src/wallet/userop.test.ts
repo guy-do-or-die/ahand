@@ -361,7 +361,8 @@ describe("an operation's fate", () => {
     const asked: (bigint | undefined)[] = [];
     let searchedTo: number | undefined;
     const fate = await opFateOf(client(1_000n, undefined, BigInt(10 * DROP_SECONDS)), { receipt: async () => undefined, known: async () => false, opNonce: async (at) => (asked.push(at), 4n), ran: async (_hash, _from, to) => ((searchedTo = to), undefined) }, sent, async () => undefined, { block: 0, at: 0 });
-    expect(asked).toEqual([1_000n]);
+    // And once more, that many blocks below it: nodes behind it have answered for the rest of the look.
+    expect(asked).toEqual([1_000n, 1_000n - BigInt(DROP_BLOCKS)]);
     expect(searchedTo).toBe(1_000);
     expect(fate).toEqual({ state: "dropped" });
   });

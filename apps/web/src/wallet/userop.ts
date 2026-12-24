@@ -51,7 +51,7 @@ import {
 } from "viem/account-abstraction";
 
 import { walletSaid } from "./said";
-import { receiptOrNothing, waitedEnough, type Probe, type Since } from "../chain/finality";
+import { lagBlocks, receiptOrNothing, waitedEnough, type Probe, type Since } from "../chain/finality";
 import type { AppConfig } from "../config/schema";
 
 /**
@@ -531,7 +531,8 @@ export type OpFate =
  * one ran is open, whoever holds it. That is read from the chain over the whole stretch from
  * `fromBlock` to the block the nonce was read at, so the block that moved the nonce is in it: the
  * EntryPoint's own record of the operation (`ran`), at once, and the action's effect (`probe`).
- * Either found: landed. Neither found after the same wait: "dropped". With neither way to look, nothing is
+ * Either found: landed. Neither found after the same wait, and the nonce used `lagBlocks` below the
+ * latest block too: "dropped". With neither way to look, nothing is
  * certain and it is waiting; with the probe alone, also while the bundler still lists it. A landed
  * operation is never called dropped. Sends nothing.
  */
@@ -544,8 +545,8 @@ export async function opFateOf(
 ): Promise<OpFate> {
   const fromBundler = await ports.receipt(sent.opHash).catch(() => undefined);
   if (fromBundler) return landedAs(client, fromBundler);
-  const effect = async (): Promise<OpFate | undefined> => {
-    const found = probe ? await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from }) : undefined;
+  const effect = async (through?: bigint): Promise<OpFate | undefined> => {
+    const found = probe ? await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from, ...(through === undefined ? {} : { through }) }) : undefined;
     if (!found) return undefined;
     const receipt = await receiptOrNothing(client, found);
     return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
@@ -569,8 +570,10 @@ export async function opFateOf(
     // because it ran (its receipt not asked on this look), and with no probe nothing is certain.
     if (!probe || (await ports.known(sent.opHash).catch(() => true))) return { state: "waiting" };
   }
+  // The nodes that found nothing may stand below the one the nonce came from: it has to be used at a block they have all reached.
+  if ((await ports.opNonce(BigInt(Math.max(latest.block - lagBlocks(client), 0)))) <= BigInt(sent.opNonce)) return { state: "waiting" };
   // Looked for again, now up to a block at or past the one the nonce was read at.
-  return (await effect()) ?? { state: "dropped" };
+  return (await effect(block.number)) ?? { state: "dropped" };
 }
 
 /** An operation the bundler or the EntryPoint says ran: landed once its transaction's receipt is read. */

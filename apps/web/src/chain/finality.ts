@@ -66,9 +66,10 @@ export async function receiptOrNothing(client: PublicClient, hash: Hex): Promise
 /**
  * Looks for an action's own effect on the chain from `fromBlock` on (a `Raised` with this raiser,
  * root key and description; a `Funded` for this Hand; a `Withdrawn` for this payee…) and returns
- * the hash of the transaction that made it, or undefined when there is none.
+ * the hash of the transaction that made it, or undefined when there is none. With `through` its
+ * "none" has to hold up to that block at the least: it throws when the node it reads is behind it.
  */
-export type Probe = (client: PublicClient, since: { fromBlock: bigint; from: Address }) => Promise<Hex | undefined>;
+export type Probe = (client: PublicClient, since: { fromBlock: bigint; from: Address; through?: bigint }) => Promise<Hex | undefined>;
 
 /** What a page knows of one send. Every field may be missing on a record from an older build. */
 export interface Sent {
@@ -93,9 +94,21 @@ export const DROP_BLOCKS = 10;
 /**
  * And how long in the chain's own time (the latest block's timestamp, as every "now" of the app),
  * at the least: a wallet that sends through its own node may take minutes to be seen by the
- * page's, and ten blocks on Base are twenty seconds.
+ * page's, and ten blocks on Base are two seconds.
  */
 export const DROP_SECONDS = 150;
+
+/** How far apart, in seconds, the nodes behind one address may stand. */
+const LAG_SECONDS = 20;
+
+/**
+ * The same in blocks of this chain: how deep another transaction has to stand at a send's nonce
+ * before the send may be called dropped. A hundred on Base, and no more: a node may keep the state
+ * of its last 128 blocks alone. A probe reads at least as many again (effects.ts `PROBE_REREAD`).
+ */
+export function lagBlocks(client: PublicClient): number {
+  return Math.max(DROP_BLOCKS, Math.ceil((LAG_SECONDS * 1_000) / (client.chain?.blockTime ?? Infinity)));
+}
 
 /**
  * When the wait for a send began: the latest block, and its timestamp, when the wallet's answer
@@ -157,8 +170,10 @@ export function waitedEnough(latest: Since, fromBlock: number | undefined, since
  * (an older record) can only wait for its hash.
  *
  * "Dropped" is said only when it is certain: the nonce went to another transaction, the action's
- * effect is not on the chain, and the wait has run its course. While the nonce is free the
- * transaction may still come (a wallet that sends through its own node, a slow pool): after the
+ * effect is not on the chain, and the wait has run its course. The reads of one look may be
+ * answered by nodes at different blocks, so a nonce just used proves nothing yet: it has to be used
+ * `lagBlocks` below the latest block, and the effect is looked for up to there. While the nonce is
+ * free the transaction may still come (a wallet that sends through its own node, a slow pool): after the
  * wait it is "unseen", never dropped, and whoever follows it keeps looking.
  */
 export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, since?: Since): Promise<Fate> {
@@ -184,20 +199,28 @@ export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, si
     if (receipt) return { state: "landed", receipt };
   }
   // The hash has not landed: the action's own effect decides whether another transaction carried it.
-  if (probe && sent.fromBlock !== undefined) {
-    const found = await probe(client, { fromBlock: BigInt(sent.fromBlock), from: sent.from });
-    if (found) {
-      const receipt = await receiptOrNothing(client, found);
-      return receipt ? { state: "landed", receipt } : { state: "waiting" };
-    }
-  }
+  const { from, nonce, fromBlock } = sent;
+  const effect = async (through?: bigint): Promise<Fate | undefined> => {
+    if (!probe || fromBlock === undefined) return undefined;
+    const found = await probe(client, { fromBlock: BigInt(fromBlock), from, ...(through === undefined ? {} : { through }) });
+    if (!found) return undefined;
+    const receipt = await receiptOrNothing(client, found);
+    return receipt ? { state: "landed", receipt } : { state: "waiting" };
+  };
+  const early = await effect();
+  if (early) return early;
   // The nonce is free: the transaction may still come.
   if (!used) return { state: "unseen" };
   // Used by another transaction: certain only once the wait has run its course, and while a block
   // is being replaced the nonce can read as used and the transaction still be held.
-  if (!waitedEnough(await latestBlock(client), sent.fromBlock, since)) return { state: "waiting" };
+  const tip = await latestBlock(client);
+  if (!waitedEnough(tip, sent.fromBlock, since)) return { state: "waiting" };
   if (sent.hash && (await poolKnows(client, sent.hash))) return { state: "waiting" };
-  return { state: "dropped" };
+  // The nonce may have come from a node ahead of the ones that found nothing: asked again at a
+  // block they have all had time to reach, and the effect looked for once more up to that block.
+  const deep = BigInt(Math.max(tip.block - lagBlocks(client), 0));
+  if ((await client.getTransactionCount({ address: from, blockNumber: deep })) <= nonce) return { state: "waiting" };
+  return (await effect(deep)) ?? { state: "dropped" };
 }
 
 export interface FollowOptions {

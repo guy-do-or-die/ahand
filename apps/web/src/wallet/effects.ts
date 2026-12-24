@@ -25,9 +25,10 @@ type Found = Log<bigint, number, false, AbiEvent, true>;
 
 /**
  * Blocks a probe reads again below where it stopped: near the tip they could still be replaced
- * (a reorg), so its memory never skips them. 64 blocks is about 13 s on Base, 64 s on the stand.
+ * (a reorg), and a node behind the tip may have answered for them with nothing, so its memory never
+ * skips them. 128 blocks is about 26 s on Base, more than the `lagBlocks` of chain/finality.ts.
  */
-export const PROBE_REREAD = 64n;
+export const PROBE_REREAD = 128n;
 
 /** Thrown out of a read once the effect is found, so the rest of the range is not read. */
 const FOUND = Symbol("found");
@@ -46,13 +47,14 @@ type Matches = (log: Found, logs: readonly Found[], client: PublicClient) => boo
 export function probeOf(address: Address, event: AbiEvent, argsFor: (from: Address) => Record<string, unknown> | undefined, matches: Matches = () => true): Probe {
   let sent: string | undefined;
   let next = 0n;
-  return async (client: PublicClient, { fromBlock, from }) => {
+  return async (client: PublicClient, { fromBlock, from, through }) => {
     const key = `${fromBlock}:${from.toLowerCase()}`;
     if (sent !== key) {
       sent = key;
       next = fromBlock;
     }
     const toBlock = await client.getBlockNumber({ cacheTime: 0 });
+    if (through !== undefined && toBlock < through) throw new Error(`the node is at block ${toBlock}, behind ${through}`);
     const args = argsFor(from);
     let hit: Hex | undefined;
     let failure: { error: unknown } | undefined;

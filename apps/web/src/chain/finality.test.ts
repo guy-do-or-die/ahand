@@ -2,14 +2,15 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, test } from "bun:test";
 import { CORE_ABI } from "@ahand/sdk";
-import { encodeAbiParameters, encodeEventTopics, keccak256, stringToBytes, TransactionNotFoundError, TransactionReceiptNotFoundError, type Address, type Hex } from "viem";
+import { encodeAbiParameters, encodeEventTopics, keccak256, stringToBytes, TransactionNotFoundError, TransactionReceiptNotFoundError, type Address, type Hex, type PublicClient } from "viem";
 
 import { configureDb, get, put, type HandRecord } from "../store/db";
 import { resumeRaise, unfinished, type RaiseContext } from "../screens/raise/flow";
-import { raisedProbe } from "../wallet/effects";
+import { PROBE_REREAD, raisedProbe } from "../wallet/effects";
 import { resume } from "../wallet/send";
 import { testChain, type TxIn } from "../wallet/testchain";
-import { DROP_BLOCKS, DROP_SECONDS, DroppedError, follow, type Progress } from "./finality";
+import { opFateOf } from "../wallet/userop";
+import { DROP_BLOCKS, DROP_SECONDS, DroppedError, fateOf, follow, lagBlocks, type Progress } from "./finality";
 
 /**
  * Ported from an early review's scratch test: a raise whose hash
@@ -252,6 +253,94 @@ describe("a raise whose hash never lands", () => {
     expect((result as { receipt: { transactionHash: Hex } }).receipt.transactionHash).toBe(landedHash!);
     // A minute is less than the wait in the chain's time: not even "unseen" was said.
     expect(seen.some((p) => p.unseen)).toBe(false);
+  });
+});
+
+describe("one endpoint, several nodes at different blocks", () => {
+  const LANDED = 2_000;
+  type Read = "receipt" | "nonce" | "nonceAt" | "block" | "number" | "transaction" | "logs";
+  /** The raise took nonce 5 in block 2000 (`mined`), or another transaction did; each read is answered by a node at `at(read)`. */
+  function nodes(at: (read: Read) => number, mined = true): PublicClient {
+    const receipt = { status: "success", transactionHash: HASH, blockNumber: BigInt(LANDED), blockHash: HASH, logs: [] };
+    const client = {
+      chain: { blockTime: 200 },
+      getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
+        if (mined && at("receipt") >= LANDED) return receipt;
+        throw new TransactionReceiptNotFoundError({ hash });
+      },
+      getTransactionCount: async ({ blockNumber }: { blockNumber?: bigint }) => {
+        const node = at(blockNumber === undefined ? "nonce" : "nonceAt");
+        if (blockNumber !== undefined && blockNumber > BigInt(node)) throw new Error("header not found");
+        return Number(blockNumber ?? node) >= LANDED ? 6 : 5;
+      },
+      // Base's pace: five blocks a second.
+      getBlock: async () => ({ number: BigInt(at("block")), timestamp: 1_800_000_000n + BigInt(at("block")) / 5n }),
+      getBlockNumber: async () => BigInt(at("number")),
+      getTransaction: async ({ hash }: { hash: Hex }) => {
+        if (mined && at("transaction") >= LANDED) return { hash };
+        throw new TransactionNotFoundError({ hash });
+      },
+      getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) =>
+        mined && at("logs") >= LANDED && fromBlock <= BigInt(LANDED) && toBlock >= BigInt(LANDED) ? [{ transactionHash: HASH, blockNumber: BigInt(LANDED), logIndex: 0, args: { raiser: RAISER, rootKey: ROOT_KEY, dataHash: DATA_HASH } }] : [],
+    };
+    return client as unknown as PublicClient;
+  }
+  const sent = { from: RAISER, nonce: 5, fromBlock: 1_000 };
+  const since = { block: 1_000, at: 1_800_000_200 };
+  const probe = () => raisedProbe(CORE, { rootKey: ROOT_KEY, dataHash: DATA_HASH });
+  /** Twenty seconds of Base. */
+  const DEEP = 100;
+
+  test("the nonce read from a node that has the raise's block, all else from one a block behind: never dropped", async () => {
+    const client = nodes((read) => (read === "nonce" ? LANDED : LANDED - 1));
+    expect(await fateOf(client, { ...sent, hash: HASH }, probe(), since)).toEqual({ state: "waiting" });
+  });
+
+  test("the hash is not known and only the block the raise is looked for up to is behind: never dropped, and landed on the next look", async () => {
+    const looking = probe();
+    const behindBy = (blocks: number) => nodes((read) => (read === "number" ? LANDED - 1 : LANDED - 1 + blocks));
+    expect(await fateOf(behindBy(1), sent, looking, since)).toEqual({ state: "waiting" });
+    // Far behind, the look itself fails, and whoever follows the send looks again.
+    expect(await fateOf(behindBy(DEEP + 1), sent, looking, since).catch((error: Error) => error.message)).toBe("the node is at block 1999, behind 2000");
+    expect((await fateOf(nodes(() => LANDED + 1), sent, looking, since)).state).toBe("landed");
+  });
+
+  test("another transaction took the nonce: dropped once it stands that many blocks deep, and not before", async () => {
+    expect(await fateOf(nodes(() => LANDED + DEEP - 1, false), { ...sent, hash: HASH }, probe(), since)).toEqual({ state: "waiting" });
+    expect(await fateOf(nodes(() => LANDED + DEEP, false), { ...sent, hash: HASH }, probe(), since)).toEqual({ state: "dropped" });
+  });
+
+  test("how deep is twenty seconds of the chain's own blocks, ten blocks at the least, and a probe reads as many again", () => {
+    const deepAt = (blockTime?: number) => lagBlocks({ chain: { blockTime } } as unknown as PublicClient);
+    expect([deepAt(200), deepAt(1_000), deepAt(12_000), deepAt()]).toEqual([DEEP, 20, DROP_BLOCKS, DROP_BLOCKS]);
+    expect(PROBE_REREAD).toBeGreaterThanOrEqual(BigInt(DEEP));
+  });
+
+  test("the logs and receipts come from a node many blocks behind: never dropped, and what it answered with nothing is read again", async () => {
+    const looking = probe();
+    // The raise is ninety blocks deep, and the node that is asked for it stands a block short of it.
+    const behind = nodes((read) => (read === "logs" || read === "receipt" ? LANDED - 1 : LANDED + 90));
+    expect(await fateOf(behind, sent, looking, since)).toEqual({ state: "waiting" });
+    expect((await fateOf(nodes(() => LANDED + DEEP), sent, looking, since)).state).toBe("landed");
+  });
+
+  test("an operation whose gas is paid in USDC, looked for on a node behind: never dropped before another stands that deep at its nonce", async () => {
+    const fate = async (at: (read: Read) => number, mined = true) => {
+      const client = nodes(at, mined);
+      const logs = async (from: number, to: number) => ((await client.getLogs({ fromBlock: BigInt(from), toBlock: BigInt(to) } as never)) as unknown[]).length > 0;
+      const ports = {
+        receipt: async () => undefined,
+        known: async () => true,
+        opNonce: async (block?: bigint) => (block! >= BigInt(LANDED) ? 4n : 3n),
+        ran: async (_hash: Hex, from: number, to: number) => ((await logs(from, to)) ? { success: true, txHash: HASH } : undefined),
+      };
+      return (await opFateOf(client, ports, { opHash: HASH, opNonce: 3, fromBlock: 1_000, from: RAISER }, probe(), since)).state;
+    };
+    const behind = (blocks: number) => (read: Read) => (read === "logs" || read === "receipt" ? LANDED - 1 : LANDED - 1 + blocks);
+    expect(await fate(behind(1))).toBe("waiting");
+    expect(await fate(behind(DEEP))).toBe("waiting");
+    expect(await fate(() => LANDED + DEEP)).toBe("landed");
+    expect(await fate(() => LANDED + DEEP, false)).toBe("dropped");
   });
 });
 

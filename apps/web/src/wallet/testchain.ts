@@ -164,7 +164,9 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
         }
         case "eth_getTransactionCount": {
           const [address, tag] = list as [string, string];
-          return numberToHex(tag === "pending" ? pendingOf(address) : countOf(address));
+          if (tag === "pending") return numberToHex(pendingOf(address));
+          if (tag === undefined || !tag.startsWith("0x")) return numberToHex(countOf(address));
+          return numberToHex([...mined.values()].filter((tx) => tx.from.toLowerCase() === address.toLowerCase() && tx.blockNumber <= Number(tag)).length);
         }
         case "eth_call": {
           const [tx, tag] = list as [{ from: Address; to: Address; data: Hex }, string | undefined];
