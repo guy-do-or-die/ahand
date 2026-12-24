@@ -16,10 +16,10 @@ function here(): string {
  * A link to another site opens a new tab and tells that site nothing: no referrer (a Hand's address
  * can carry its words and keys), no handle on this page, and no vouching for it to a search engine
  * (`nofollow ugc`: the words are a visitor's). A link to a screen of this site is ordinary navigation, in
- * place; one to a file of it opens as a link out does.
+ * place; one to a file of it opens as a link out does. `goesOn`: links.ts `linksIn`.
  */
-export function Linked({ text }: { text: string }) {
-  const parts = useMemo(() => linksIn(text, here()), [text]);
+export function Linked({ text, goesOn = false }: { text: string; goesOn?: boolean }) {
+  const parts = useMemo(() => linksIn(text, here(), goesOn), [text, goesOn]);
   if (parts.length === 1 && typeof parts[0] === "string") return <>{text}</>;
   return (
     <>

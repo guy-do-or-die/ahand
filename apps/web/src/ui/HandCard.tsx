@@ -7,7 +7,7 @@ import { Ambient, useLang, useLens, type Lang } from "./ambient";
 import { Flip, useTwistWords } from "./Flip";
 import { atLeast, count, day, inBothZones, minute, money, moneyExact, percent, span, unitsText } from "./format";
 import { GestureEmoji } from "./Gesture";
-import { amountsIn, readRaiserWords, type MentionedAmount, type WordsReading } from "./judge";
+import { amountsIn, readRaiserWords, type MentionedAmount, type WordsPiece, type WordsReading } from "./judge";
 import { Linked } from "./Linked";
 import { Addr } from "./Addr";
 import { useOpenOne } from "./open-one";
@@ -605,6 +605,11 @@ function DateSource({ id, field, handId, seconds, timeZone, block }: { id: strin
 
 // ── The raiser's words ───────────────────────────────────────────────────
 
+/** Whether words run straight on into this next piece: not at the end, nor where it is a line or paragraph separator. */
+function goesOn(next: WordsPiece | undefined): boolean {
+  return next !== undefined && !(next.kind === "hidden" && (next.name === "LS" || next.name === "PS"));
+}
+
 /**
  * The raiser's text, shown and never altered: isolated from the text around it (`<bdi>`, so a
  * direction control inside cannot turn the card's own words), with each invisible or
@@ -612,9 +617,9 @@ function DateSource({ id, field, handId, seconds, timeZone, block }: { id: strin
  * itself, and look-alike words and digits marked. For any screen that shows a raiser's words.
  *
  * `links`: an address written out in the plain stretches of the text is a link (ui/Linked.tsx).
- * Only there: a stretch ends at every token and every marked word, so an address with either
- * inside it is cut before it has a host, and is no link. Not for a title, which may stand inside
- * a row that is itself a link.
+ * Only there: a stretch ends at every token and every marked word, and an address that runs on
+ * into one is cut there, so it is no link. Not for a title, which may stand inside a row that is
+ * itself a link.
  */
 export function RaiserText({ text, reading, block = false, links = false }: { text: string; reading?: WordsReading; block?: boolean; links?: boolean }) {
   const words = useWords().hand;
@@ -622,7 +627,7 @@ export function RaiserText({ text, reading, block = false, links = false }: { te
   return (
     <bdi dir="auto" className="ah-raiser__text">
       {read.pieces.map((piece, index) => {
-        if (piece.kind === "text") return <Fragment key={index}>{links ? <Linked text={piece.text} /> : piece.text}</Fragment>;
+        if (piece.kind === "text") return <Fragment key={index}>{links ? <Linked text={piece.text} goesOn={goesOn(read.pieces[index + 1])} /> : piece.text}</Fragment>;
         if (piece.kind === "hidden") {
           const breaks = block && (piece.name === "LS" || piece.name === "PS");
           return (

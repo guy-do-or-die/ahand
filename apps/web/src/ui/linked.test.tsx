@@ -23,11 +23,13 @@ plugin({
 const SITE = new URL((JSON.parse(example) as { site: string }).site).origin;
 let Linked: typeof import("./Linked").Linked;
 let Chat: typeof import("./Chat").Chat;
+let RaiserText: typeof import("./HandCard").RaiserText;
 
 beforeAll(async () => {
   GlobalRegistrator.register({ url: `${SITE}/` });
   ({ Linked } = await import("./Linked"));
   ({ Chat } = await import("./Chat"));
+  ({ RaiserText } = await import("./HandCard"));
 });
 afterAll(async () => {
   await GlobalRegistrator.unregister();
@@ -58,6 +60,16 @@ describe("a person's words with their links", () => {
     expect(link.hasAttribute("target")).toBe(false);
     expect(link.hasAttribute("rel")).toBe(false);
     expect(link.textContent).toBe(`${SITE}/hands`);
+  });
+
+  test("in a raiser's words an address that runs on into a marked word or a token is no link; one that ends before it is", () => {
+    const hrefs = (text: string) => [...drawn(renderToStaticMarkup(<RaiserText text={text} block links />)).querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    // "диванXL" mixes two alphabets and is marked; U+200B is drawn as a token.
+    expect(hrefs("Фото: https://shop.example/каталог/диванXL-2026")).toEqual([]);
+    expect(hrefs("https://shop.example/item/zero\u200bwidth")).toEqual([]);
+    expect(hrefs("https://shop.example/x.диванXL")).toEqual([]);
+    expect(hrefs("https://shop.example/a диванXL https://shop.example/b")).toEqual(["https://shop.example/a", "https://shop.example/b"]);
+    expect(hrefs("https://shop.example/a\u2028диванXL")).toEqual(["https://shop.example/a"]);
   });
 
   test("words that only look like a link stay words, whole", () => {

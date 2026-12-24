@@ -112,11 +112,16 @@ function linkOf(written: string, here: string): WordsLink | undefined {
   return { text: `${scheme.toLowerCase()}${shown}${rest}`, href: own ? `${url.pathname}${url.search}${url.hash}` : url.href, own };
 }
 
-/** The words as they were, cut where an address stands: text and links in their order. `here`: this site's origin. */
-export function linksIn(text: string, here: string): WordsPart[] {
+/**
+ * The words as they were, cut where an address stands: text and links in their order. `here`: this
+ * site's origin. `goesOn`: the text is a piece of longer words that go on right after it, so an
+ * address that runs to its end is only the first part of one, and is no link.
+ */
+export function linksIn(text: string, here: string, goesOn = false): WordsPart[] {
   const parts: WordsPart[] = [];
   let at = 0;
   for (const found of text.matchAll(CANDIDATE)) {
+    if (goesOn && found.index! + found[0].length === text.length) break;
     const written = trimmed(found[0]);
     const link = linkOf(written, here);
     if (!link) continue;
