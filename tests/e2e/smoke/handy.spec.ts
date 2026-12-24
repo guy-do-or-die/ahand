@@ -133,6 +133,49 @@ test("put away and opened again the conversation is there; closed with × it is 
   await expect(page.getByTestId("shell-handy")).toHaveCount(0);
 });
 
+test("asked before its greeting came, Handy does not greet afterwards and stays where it was", async ({ page }) => {
+  await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
+  await page.evaluate(() => localStorage.removeItem("ahand-handy"));
+  await page.goto("about:blank");
+  // The eyes are pressed the moment they are drawn, so the greeting is never first.
+  await page.addInitScript(() => {
+    const eyes = new MutationObserver(() => {
+      const button = document.querySelector<HTMLElement>('[data-testid="shell-handy-show"]');
+      if (!button) return;
+      eyes.disconnect();
+      button.click();
+    });
+    eyes.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/");
+  await type(page, "What is a hand?");
+  await expect(chat(page)).toContainText("A hand is a request with a reward.", { timeout: 20_000 });
+  await page.getByTestId("shell-handy-dialog").locator(".ah-sheet__close").click();
+  const kept = () => page.evaluate(() => localStorage.getItem("ahand-handy"));
+  const was = await kept();
+  await page.waitForTimeout(3_500); // longer than the greeting waits after a sheet is closed
+  // Counted at once: a check that waits would wait until the greeting is over.
+  expect(await page.getByTestId("shell-handy-hello").count()).toBe(0);
+  expect(await page.getByTestId("shell-handy").count()).toBe(1);
+  expect(await kept()).toBe(was);
+});
+
+test("Handy greets in one tab: another, opened behind it before that, does not greet when it is looked at", async ({ page, context }) => {
+  const behind = await context.newPage();
+  await behind.addInitScript(() => Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }));
+  await withHandy(behind, says("CALM\nA hand is a request with a reward."), true);
+  await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
+  await expect(page.getByTestId("shell-handy-hello")).toBeVisible({ timeout: 20_000 });
+  await behind.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await behind.waitForTimeout(3_500);
+  // Counted at once, as above.
+  expect(await behind.getByTestId("shell-handy-hello").count()).toBe(0);
+  expect(await behind.getByTestId("shell-handy-show").count()).toBe(1);
+});
+
 test("on the first visit Handy greets once, over nothing that can be pressed; its × puts it away for good", async ({ page }) => {
   const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
   await withHandy(page, says("CALM\nA hand is a request with a reward."), true);

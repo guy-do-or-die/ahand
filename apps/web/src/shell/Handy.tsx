@@ -361,7 +361,8 @@ function HandyFigure({ path }: { path: string }) {
         return;
       }
       greeted.current = true;
-      if (!writeSaved({ x: 0, y: 0 }, true)) return;
+      // Brought out by the person while this waited, or met in another tab: it needs no introduction.
+      if (readSaved() !== null || !writeSaved({ x: 0, y: 0 }, true)) return;
       setSpot(home());
       setAtEdge(true);
       setHidden(false);
