@@ -97,7 +97,7 @@ test("the landing says what this is, turns each of the four gestures over to Cor
   // is in the footer beside where else aHand is, on every screen: the landing repeats neither.
   await expect(page.locator('[data-screen="landing"] a[href="/my/raised"], [data-screen="landing"] a[href="/without-us"]')).toHaveCount(0);
   await expect(page.locator('footer a[href="/without-us"]')).toHaveCount(1);
-  await expect(page.getByTestId("shell-footer-social").locator("a")).toHaveCount(5);
+  await expect(page.getByTestId("shell-footer-social").locator("a")).toHaveCount(3);
   await page.getByTestId("landing-raise").click();
   await expect(page).toHaveURL(/\/raise$/);
 
