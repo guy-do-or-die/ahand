@@ -187,9 +187,13 @@ test("a send nobody can find does not close Take out for good, and is not said t
   expect(again.button().disabled).toBe(false);
   await again.close();
 
-  // The next opening looks again, as the line beside the button says.
+  // Let go once, it does not hold the next opening too.
+  unseen = false;
   const later = await sheet();
-  expect(later.text()).toContain("It isn't known yet whether this went out.");
+  await later.type("textarea", EXCHANGE);
+  await later.type("input", "20");
+  expect(later.text()).not.toContain("It isn't known yet");
+  expect(later.button().disabled).toBe(false);
   await later.close();
 });
 
@@ -202,7 +206,7 @@ test("a send the wallet took and the network has not seen: Stop waiting lets go 
 
   unseen = true;
   const again = await sheet();
-  expect(again.text()).toContain("it may still go through");
+  expect(again.text()).toContain("It may still go through: look at your balance before you press again.");
   await again.click('[data-testid="kit-stop-waiting"]');
   await again.close();
   const later = await sheet();

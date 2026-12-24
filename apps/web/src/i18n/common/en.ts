@@ -262,6 +262,7 @@ const en = {
   "common.send.reverted": "The network refused it. Only the cost of trying was spent.",
   "common.send.inFlight": "Already sent from this device and on its way. Nothing is sent a second time.",
   "common.send.stopWaiting": "Stop waiting",
+  "common.send.stopWaitingLost": "This only stops the screen from waiting. It may still go through: look at your balance before you press again.",
   "common.send.stopWaitingNote": "This only stops the screen from waiting. It sends nothing and cancels nothing: it may still go through, and the next visit checks again.",
 
   // ── A link that cannot be opened (LinkError codes and the two site-side ids) ──

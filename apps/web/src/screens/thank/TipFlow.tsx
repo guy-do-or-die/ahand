@@ -146,7 +146,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     ) : kept.unknown ? (
       <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.thank.unknown} />
     ) : kept.resumed && kept.holding ? (
-      <SendNote lost={false} stop={kept.stopWaiting} testId={TID.thank.unknown} value="on-its-way" />
+      <SendNote lost={false} stop={kept.stopWaiting} again testId={TID.thank.unknown} value="on-its-way" />
     ) : priced && (cost.status === "refused" || cost.status === "offline") ? (
       <div data-testid={TID.thank.cost}>
         {cost.status === "refused" ? <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} /> : <ErrorBand what={t("common.error.offline")} />}

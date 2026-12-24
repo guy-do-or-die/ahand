@@ -51,8 +51,9 @@ export interface KeptSend {
   /**
    * Set once the network has not seen the send after a fair wait: stops following it and lets go of
    * the button, once one more look has not found it either: one it finds is told as any that
-   * landed. Nothing is sent or cancelled. The send keeps its record until a new one takes its
-   * place, so the next visit looks again.
+   * landed. Nothing is sent or cancelled. A send the wallet took keeps its record, so the next
+   * visit looks again. One nobody knows went out (`unknown`: the page may have gone while the wallet
+   * was still asking) is forgotten with it, or every later visit would hold the button for nothing.
    */
   stopWaiting?: () => void;
 }
@@ -60,6 +61,11 @@ export interface KeptSend {
 /** Whether a result ends the intent: anything but "the screen stopped following". */
 function ends(result: SendResult): boolean {
   return result.ok || result.reason !== "stopped";
+}
+
+/** Whether a kept send has no word from the wallet: neither a transaction's hash nor a batch's id. */
+function nobodyKnows(intent: Intent): boolean {
+  return !intent.hash && (intent.kind === "tx" || (intent.kind === "batch" && !intent.id));
 }
 
 /**
@@ -113,6 +119,11 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     [id, keep, tx.resume],
   );
 
+  /** Let go of with nothing known of it, not even whether the wallet was answered: its record goes too. */
+  const forget = async (intent: Intent, result: SendResult) => {
+    if (id && letGo.current && !ends(result) && nobodyKnows(intent)) await answered(remove("sends", id));
+  };
+
   /** The send kept for this place, if one is on its way. */
   const found = useCallback(async (): Promise<Intent | undefined> => {
     const record = id ? await answered(get("sends", id)) : undefined;
@@ -124,9 +135,10 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     setResumed(true);
     setFollowed(intent);
     // Kept before the wallet answered: whether it went out at all is not known.
-    setUnknown(!intent.hash && (intent.kind === "tx" || (intent.kind === "batch" && !intent.id)) ? {} : undefined);
+    setUnknown(nobodyKnows(intent) ? {} : undefined);
     const result = await settle(intent);
     if (!live()) return;
+    await forget(intent, result);
     setUnknown(undefined);
     setHolding(false);
     latest.current.onResumed?.(result, intent);
@@ -195,6 +207,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         // By its place, not by its action: many steps may have the same one. A batch or an operation is told by its last call.
         const sent = first.intent.kind === "tx" ? options.steps?.[first.intent.step] : options.steps?.at(-1);
         const settled = await settle(first.intent, sent?.probe);
+        await forget(first.intent, settled);
         setUnknown(undefined);
         return settled;
       }

@@ -496,7 +496,7 @@ export function whyNot({ problem, kept, cost, action }: { problem: { what: strin
   if (problem) return <Band what={problem.what} {...(problem.code ? { code: problem.code } : {})} />;
   if (kept.unknown) return <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.care.unknown} value={action} />;
   const phase = kept.tx.state.phase;
-  if (kept.resumed && (kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return <SendNote lost={false} stop={kept.stopWaiting} testId={TID.care.inFlight} value={action} />;
+  if (kept.resumed && (kept.holding || (phase !== "done" && phase !== "failed" && phase !== "idle"))) return <SendNote lost={false} stop={kept.stopWaiting} again={action === "fund"} testId={TID.care.inFlight} value={action} />;
   if (cost?.status === "refused") return <Band what={t(`core.${cost.refusal.name}`)} code={cost.refusal.name} />;
   return undefined;
 }

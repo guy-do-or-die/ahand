@@ -327,7 +327,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
         <ErrorBand what={t("thank.notConfirmed")} code={outcome.why} />
       </div>
     ) : unknown || unseen ? (
-      <SendNote lost={unknown !== undefined} stop={stopWaiting} told testId={TID.thank.unknown} {...unknown} />
+      <SendNote lost={unknown !== undefined} stop={stopWaiting} told kept testId={TID.thank.unknown} {...unknown} />
     ) : closed ? (
       <div data-testid={TID.thank.error} data-value="closed">
         <ErrorBand what={t(closed === "other" ? "thank.error.thankedOther" : "thank.error.closed")} />

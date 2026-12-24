@@ -273,6 +273,15 @@ test("a store that never answers holds neither the button nor the send", async (
   await page.close();
 });
 
+test("Stop waiting for money that can go twice sends the person to their balance first, and promises no later look", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { whyNot } = await import("../screens/care");
+  const kept = { resumed: true, holding: true, unknown: false, tx: { state: { phase: "watching" } }, stopWaiting: () => undefined } as unknown as KeptSend;
+  const said = (action: "fund" | "extend") => renderToStaticMarkup(whyNot({ problem: undefined, kept, cost: undefined, action }));
+  expect(said("fund")).toContain("look at your balance before you press again");
+  expect(said("extend")).toContain("the next visit checks again");
+});
+
 test("the ✋ that wait in the person sheet: recording them can be let go of too", async () => {
   const { act } = await import("react");
   const { createRoot } = await import("react-dom/client");

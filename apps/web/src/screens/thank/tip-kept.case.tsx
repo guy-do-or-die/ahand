@@ -238,8 +238,8 @@ test("reloaded in the wallet's window: whether it went out is said in one line, 
   expect(again.text()).toContain("It isn't known yet whether this went out.");
   expect(again.text()).not.toContain("Sending…");
   blocks = true;
-  await again.until(() => again.text().includes("it may still go through"));
-  expect(again.text()).toContain("it may still go through");
+  await again.until(() => again.text().includes("look at your balance"));
+  expect(again.text()).toContain("look at your balance before you press again");
   await again.stopWaiting();
   await again.until(() => !again.text().includes("It isn't known yet"));
   await again.tip();
@@ -297,7 +297,7 @@ test("a tip that never left is not taken for a later one to another answer that 
   await again.close();
 });
 
-test("a tip the wallet sent and the network never saw: before a new press the person is told that it may still go through", async () => {
+test("a tip the wallet sent and the network never saw: before a new press the person is sent to their balance", async () => {
   blocks = false;
   const first = await screen();
   await first.tip();
@@ -307,8 +307,8 @@ test("a tip the wallet sent and the network never saw: before a new press the pe
 
   blocks = true;
   const again = await screen();
-  await again.until(() => again.text().includes("it may still go through"));
+  await again.until(() => again.text().includes("look at your balance"));
   expect(again.text()).toContain("Already sent from this device and on its way.");
-  expect(again.text()).toContain("it may still go through");
+  expect(again.text()).toContain("look at your balance before you press again");
   await again.close();
 });

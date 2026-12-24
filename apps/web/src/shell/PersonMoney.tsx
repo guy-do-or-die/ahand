@@ -227,7 +227,7 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
   ) : kept.unknown ? (
     <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.shell.personOutUnknown} />
   ) : kept.resumed && busy ? (
-    <SendNote lost={false} stop={kept.stopWaiting} testId={TID.shell.personOutInFlight} />
+    <SendNote lost={false} stop={kept.stopWaiting} again testId={TID.shell.personOutInFlight} />
   ) : undefined;
 
   return (
