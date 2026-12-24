@@ -8,7 +8,7 @@ import { useSend, type UseSend } from "./useSend";
 
 /**
  * One send intent per money action and place, kept on the device: /care's
- * add and extend, /waiting's withdraw and withdraw to the payee, taking money out, the refund and money to a fund. The intent is stored before
+ * add and extend, /waiting's withdraw and withdraw to the payee, taking money out, the refund, a tip and money to a fund. The intent is stored before
  * the wallet is asked and with every answer, so a reload finds it; on load the screen follows it
  * again (the TxRail shows the send in flight) and holds its button until it lands, reverts or is
  * dropped. A send whose wallet answer was "unknown" is settled the same way, by the account's
@@ -19,7 +19,7 @@ import { useSend, type UseSend } from "./useSend";
  * since. A send whose screen was closed while its first checks ran is not on the device yet, and
  * this page alone knows of it (`checking`).
  *
- * With no `id` nothing is kept (a tip, a 👎): a reload forgets the send,
+ * With no `id` nothing is kept (a 👎): a reload forgets the send,
  * and a lost answer is settled the same way for as long as the screen is open. A send pressed here
  * is looked for by its own step's probe when it has one, and by the screen's `probes` otherwise.
  */

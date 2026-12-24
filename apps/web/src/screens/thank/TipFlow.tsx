@@ -9,18 +9,19 @@ import { toldTipped } from "../../notify";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, stepOf, TxRail, useLens, WindowWhy, type MoneyReading, ActButton, Loading } from "../../ui";
-import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
+import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult, type Intent } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
 import { isListed, useDecimals } from "../hand/useHeld";
-import { mostToName, predictPayouts, predictTip, tippedAsPredicted, tipStops, type Payout } from "./model";
+import { mostToName, predictPayouts, predictTip, tippedAsPredicted, tippedIn, tipStops, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
+import { handKey } from "../../store/db";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
 
-type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; code?: string; held?: true };
+type Outcome = { kind: "done"; paid: bigint } | { kind: "unconfirmed"; why: string } | { kind: "failed"; what: string; code?: string; held?: true };
 
 /**
  * /tip: the thank screen's own flow for a tip (AHandTip). The answer is opened and checked as for
@@ -28,7 +29,9 @@ type Outcome = { kind: "done" } | { kind: "unconfirmed"; why: string } | { kind:
  * who gets what, the steps and the rail. What differs is the money: the tipper chooses the amount
  * and pays it from their own account, beside the Hand's reward, which nothing here touches. Anyone
  * may tip, in any state of the Hand. A tip is to an answer and the route it came by, split as a
- * thank splits the reward: a route reaches the raiser only with an answer at its end.
+ * thank splits the reward: a route reaches the raiser only with an answer at its end. The send is
+ * kept on the device for this answer (wallet/useKeptSend.ts): nothing on the chain refuses a second
+ * tip, so one on its way is followed after a reload and not offered again.
  */
 export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: () => void }) {
   const lang = useLang();
@@ -46,7 +49,13 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const isRaiser = account !== undefined && view !== undefined && isAddressEqual(account, view.raiser);
-  const kept = useKeptSend(undefined, { ...(view ? { approve: approvalProbe(view.token, tip) } : {}), tip: tippedProbe(tip, hand.handId) });
+  const answer = { routeHash: signedGive.give.routeHash, giveHash: checked.giveHash };
+  const kept = useKeptSend(
+    // Followed once the Hand's token is known, for the permission step's probe.
+    view ? `tip:${handKey(chainId, core, hand.handId)}:${checked.giveHash}` : undefined,
+    { ...(view ? { approve: approvalProbe(view.token, tip) } : {}), tip: tippedProbe(tip, hand.handId, answer) },
+    (result, intent) => settle(result, intent),
+  );
   const send = kept.tx;
   const busy = useRef(false);
   const [reading, setReading] = useState<MoneyReading>({ status: "empty" });
@@ -98,21 +107,25 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const windowOpen = ownWindow(wallet) && send.state.phase === "asking";
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
 
-  const settle = (result: SendResult) => {
+  /** `found`: a tip from before a reload, whose amount only the chain says now. */
+  const settle = (result: SendResult, found?: Intent) => {
     const failure = sendFailure(result);
     if (failure) return setOutcome({ kind: "failed", ...failure, ...(!result.ok && result.reason === "unknown" ? { held: true } : {}) });
     if (!result.ok) return;
-    if (!tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token, routeHash: signedGive.give.routeHash, giveHash: checked.giveHash })) return setOutcome({ kind: "unconfirmed", why: "Tipped" });
-    setOutcome({ kind: "done" });
-    // The site's notify server may tell the helper, from this transaction's own logs.
+    const moved = found
+      ? found.from && tippedIn(result.receipt, { tip, handId: hand.handId, tipper: found.from, routeHash: signedGive.give.routeHash })
+      : tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token, routeHash: signedGive.give.routeHash, giveHash: checked.giveHash }) && paid;
+    if (!moved) return setOutcome({ kind: "unconfirmed", why: "Tipped" });
+    setOutcome({ kind: "done", paid: moved });
+    // The site's notify server may tell the helper, from this transaction's own logs: of a tip found after a reload too.
     toldTipped(result.receipt.transactionHash, checked.record.replyTo);
   };
 
   const sendTip = async () => {
-    if (busy.current || !ready || !calls) return;
+    if (busy.current || kept.holding || !ready || !calls) return;
     busy.current = true;
     setOutcome(undefined);
-    const probes = { setup: undefined, approve: approvalProbe(view!.token, tip), tip: tippedProbe(tip, hand.handId) };
+    const probes = { setup: undefined, approve: approvalProbe(view!.token, tip), tip: tippedProbe(tip, hand.handId, answer) };
     settle(await kept.send(calls, { steps: steps.map((step) => ({ action: step.action, ...(probes[step.action] ? { probe: probes[step.action]! } : {}) })) }));
     busy.current = false;
   };
@@ -131,7 +144,9 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
         <ErrorBand what={t("thank.tip.notConfirmed")} code={outcome.why} />
       </div>
     ) : kept.unknown ? (
-      <SendNote lost {...(kept.said ? { said: kept.said } : {})} testId={TID.thank.unknown} />
+      <SendNote lost {...(kept.said ? { said: kept.said } : {})} stop={kept.stopWaiting} testId={TID.thank.unknown} />
+    ) : kept.resumed && kept.holding ? (
+      <SendNote lost={false} stop={kept.stopWaiting} testId={TID.thank.unknown} value="on-its-way" />
     ) : priced && (cost.status === "refused" || cost.status === "offline") ? (
       <div data-testid={TID.thank.cost}>
         {cost.status === "refused" ? <ErrorBand what={t(`core.${cost.refusal.name}`)} kept={t("common.error.nothingSent")} code={cost.refusal.name} /> : <ErrorBand what={t("common.error.offline")} />}
@@ -168,8 +183,9 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
 
       </Section>
       <section className="flex flex-col gap-4 empty:hidden">
-        {send.state.phase !== "idle" && send.state.phase !== "failed" ? (
-          <Carried busy={sending && !kept.unknown} at={stepOf(send.state)} asking={windowOpen} label={t("thank.tip.working")} testId={TID.thank.busy}>
+        {/* Whether it went out is not known: no rail, whose first word is "Sending". */}
+        {send.state.phase !== "idle" && send.state.phase !== "failed" && !kept.unknown ? (
+          <Carried busy={sending && !kept.resumed} at={stepOf(send.state)} asking={windowOpen} label={t("thank.tip.working")} testId={TID.thank.busy}>
             <div className="flex flex-col gap-4" data-testid={TID.thank.txRail} data-phase={send.state.phase} data-step={send.state.step} data-of={send.state.of}>
               {done ? null : send.state.of > 1 && !send.state.atomic ? (
                 <StepList items={steps.map((step) => ({ key: step.action, label: step.label, why: step.why }))} at={send.state.phase === "done" ? steps.length : send.state.step} asking={windowOpen} />
@@ -177,13 +193,13 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
                 <WindowWhy>{steps.at(-1)!.why}</WindowWhy>
               ) : null}
               {/* Once it is said to be sent, how far the network has got is the lens's alone. */}
-              {done && !lens ? null : <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} />}
+              {done && !lens ? null : <TxRail reached={send.state.reached ?? "sent"} local={!config.chain.hasL1} offline={(status.offline || status.stale) && send.state.phase === "watching"} unseen={send.state.unseen === true && send.state.phase === "watching"} />}
             </div>
           </Carried>
         ) : null}
 
       </section>
-      {!done ? (
+      {outcome?.kind !== "done" ? (
         <Go said={why}>
           {short ? <p className="ah-note m-0">{t("thank.tip.short")}</p> : null}
           {priced && cost.status !== "refused" && cost.status !== "offline" ? (
@@ -202,7 +218,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
             variant="amber"
             data-testid={TID.thank.tipSwipe}
             // With nobody in, the press opens the way in and sends nothing.
-            disabled={wallet.status === "connected" ? !ready || sending || cost.status === "refused" || outcome?.kind === "unconfirmed" || (outcome?.kind === "failed" && outcome.held === true) : false}
+            disabled={wallet.status === "connected" ? !ready || sending || kept.holding || cost.status === "refused" || outcome?.kind === "unconfirmed" || (outcome?.kind === "failed" && outcome.held === true) : false}
             onClick={() => (wallet.status === "connected" ? void sendTip() : setAsking(true))}
           >
             {amount !== undefined && decimals !== undefined ? t("thank.tip.swipe", { amount: sum(amount) }) : t("thank.tip.swipeEmpty")}
@@ -213,7 +229,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
         // Where the action stood, so the person who pressed it reads that it is done.
         <Go>
           <p className="m-0 text-[length:var(--fs-body-lg)] font-semibold" role="status" data-testid={TID.thank.tipDone}>
-            {t("thank.tip.done", { amount: sum(paid) })}
+            {t("thank.tip.done", { amount: sum(outcome.paid) })}
           </p>
         </Go>
       )}

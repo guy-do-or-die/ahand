@@ -166,9 +166,21 @@ export function thankedProbe(core: Address, handId: bigint): Probe {
   return probeOf(core, coreEvent("Thanked"), () => ({ handId }));
 }
 
-/** A `Tipped` by this account for this Hand on AHandTip: anyone may tip, so the sender is part of the match. */
-export function tippedProbe(tip: Address, handId: bigint): Probe {
-  return probeOf(tip, getAbiItem({ abi: TIP_ABI, name: "Tipped" }) as AbiEvent, (from) => ({ handId, tipper: from }));
+/**
+ * A `Tipped` by this account for this Hand on AHandTip, along this answer's route: anyone may tip,
+ * so the sender is part of the match. Two answers may come by one route, so the Give named in the
+ * same transaction has to be this one too. Where nothing moved to the giver Tip names none, and the
+ * route alone says it.
+ */
+export function tippedProbe(tip: Address, handId: bigint, answer: { routeHash: Hex; giveHash: Hex }): Probe {
+  return probeOf(tip, getAbiItem({ abi: TIP_ABI, name: "Tipped" }) as AbiEvent, (from) => ({ handId, tipper: from }), async (log, _logs, client) => {
+    const { routeHash, tipper } = argsOf(log);
+    if (String(routeHash).toLowerCase() !== answer.routeHash.toLowerCase()) return false;
+    const event = getAbiItem({ abi: TIP_ABI, name: "GiverTipped" }) as AbiEvent;
+    const paid = (await client.getLogs({ address: tip, event, args: { handId, tipper }, fromBlock: log.blockNumber, toBlock: log.blockNumber, strict: true } as never)) as unknown as Found[];
+    const named = paid.filter((one) => one.transactionHash === log.transactionHash);
+    return named.length === 0 || named.some((one) => String(argsOf(one).giveHash).toLowerCase() === answer.giveHash.toLowerCase());
+  });
 }
 
 /**

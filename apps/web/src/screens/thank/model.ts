@@ -111,6 +111,13 @@ export function tippedAsPredicted(receipt: { logs: readonly Log[] }, payouts: re
   return tipped.length === 1 && named && moved.length === expected.length && expected.every((row, index) => moved[index] === row);
 }
 
+/** What the one tip of this Hand by this payer along this route moved, from the transaction's own log: for a tip found on the device after a reload, whose amount no field holds any more. */
+export function tippedIn(receipt: { logs: readonly Log[] }, at: { tip: Address; handId: bigint; tipper: Address; routeHash: Hex }): bigint | undefined {
+  const logs = parseEventLogs({ abi: TIP_ABI, eventName: "Tipped", logs: receipt.logs.filter((log) => isAddressEqual(log.address, at.tip)), args: { handId: at.handId, tipper: at.tipper } });
+  const mine = logs.filter((log) => log.args.routeHash.toLowerCase() === at.routeHash.toLowerCase());
+  return mine.length === 1 ? mine[0]!.args.amount : undefined;
+}
+
 /** A payee the screen must speak about: refused (Core's, Tip's or Signals' own address) or flagged (the raiser, the token). */
 export interface PayeeFinding {
   row: number;
