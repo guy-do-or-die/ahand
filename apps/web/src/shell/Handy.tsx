@@ -92,29 +92,49 @@ function home(): Spot {
   return clamp({ x: width() - SIZE - 16, y: Math.round(innerHeight * 0.4) });
 }
 
+/** The height its greeting takes: the figure, and a little for its words. */
+const REACH = SIZE + 16;
+
+/**
+ * Whether the greeting, standing at `top`, would lie on any of `these`. Its words reach across a
+ * phone's screen, so all of their width counts, and so does a finger's place round its ×, which
+ * goes a little way up (handy.css).
+ */
+function liesOn(these: Element[], top: number): boolean {
+  return these.some((el) => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.right > width() - HELLO_WIDTH && box.bottom > top - 20 && box.top < top + REACH;
+  });
+}
+
+/** The question over a Hand's two buttons: it goes with them, since "Me" says nothing without it. */
+const QUESTION = `[data-testid="${TID.hand.who}"]`;
+
+/** The screen's main actions: ui/SwipeButton.tsx and ui/ActButton.tsx draw every one. */
+function actions(): Element[] {
+  return [...document.querySelectorAll(`.ah-swipe, .ah-act, ${QUESTION}`)];
+}
+
 /**
  * How high it stands to greet: at the screen's foot, where the page has the least to say at first,
- * in the lowest place where neither it nor its words lie on anything that can be pressed. Its
- * words reach across a phone's screen, so all of their width counts. A screen with no such place
- * below where it rests has it above the lowest thing to press.
+ * in the lowest place where neither it nor its words lie on anything that can be pressed. A screen
+ * with no such place below where it rests has it above the lowest thing to press, and still off
+ * every main action; null when those leave it no place.
  */
-function greetingTop(): number {
+function greetingTop(): number | null {
   const footer = document.querySelector(`[data-testid="${TID.shell.footer}"]`)?.getBoundingClientRect().top ?? innerHeight;
-  const lift = Math.max(0, innerHeight - footer);
-  const reach = SIZE + 16; // the figure, and a little for its words and its ×
-  const foot = innerHeight - lift - reach - 8;
-  // The question over a Hand's two buttons counts with them: "Me" says nothing without it.
-  const pressed = [...document.querySelectorAll(`a, button, input, textarea, select, summary, [data-testid="${TID.hand.who}"]`)]
+  const foot = Math.min(footer, innerHeight) - REACH - 8;
+  const pressed = [...document.querySelectorAll(`a, button, input, textarea, select, summary, ${QUESTION}`)]
     .filter((el) => !el.closest(".ah-handy-wrap"))
-    .map((el) => el.getBoundingClientRect())
-    .filter((box) => box.width > 0 && box.right > width() - HELLO_WIDTH && box.top < innerHeight - lift)
-    .sort((a, b) => b.bottom - a.bottom);
-  const tops = pressed.reduce((found, box) => {
-    const top = found.at(-1)!;
-    return box.bottom > top - 12 && box.top < top + reach ? [...found, box.top - reach] : found;
-  }, [foot]);
-  const top = tops.at(-1)!;
-  return top > home().y ? top : (tops[1] ?? foot);
+    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+  const tops = pressed.reduce(
+    (found, el) => (liesOn([el], found.at(-1)!) ? [...found, Math.floor(el.getBoundingClientRect().top) - REACH] : found),
+    [foot],
+  );
+  const free = tops.at(-1)!;
+  if (tops.length === 1 || free > home().y) return free;
+  const top = tops.slice(1).find((at) => !liesOn(actions(), at));
+  return top !== undefined && top >= 4 ? top : null;
 }
 
 /**
@@ -323,7 +343,10 @@ function HandyFigure({ path }: { path: string }) {
   }, [travel]);
   // Where it is drawn: where it was put, but never over the footer.
   const seated = open && seat !== null;
+  const running = atEdge || (greeting && travel);
   const shown = seated ? seat : { x: atEdge ? width() - EDGE : spot.x, y: Math.min(greeting ? stand : spot.y, lift ? innerHeight - lift - SIZE - 8 : Infinity) };
+  const standing = useRef(0);
+  standing.current = shown.y;
 
   // The first visit's greeting, once: kept before it is said, and not said where it cannot be kept.
   const greeted = useRef(saved !== null);
@@ -332,7 +355,8 @@ function HandyFigure({ path }: { path: string }) {
     let wait: ReturnType<typeof setTimeout> | undefined;
     const greet = () => {
       if (greeted.current || document.visibilityState !== "visible") return;
-      if (occupied()) {
+      const top = greetingTop();
+      if (occupied() || top === null) {
         wait = setTimeout(greet, GREET_AFTER_MS);
         return;
       }
@@ -341,7 +365,7 @@ function HandyFigure({ path }: { path: string }) {
       setSpot(home());
       setAtEdge(true);
       setHidden(false);
-      setStand(greetingTop());
+      setStand(top);
       setGreeting(true);
     };
     // A tab opened in the background greets when it is looked at.
@@ -371,11 +395,19 @@ function HandyFigure({ path }: { path: string }) {
       if (document.querySelector(".ah-handy-wrap:hover, .ah-handy-wrap:focus-within")) stay = setTimeout(leave, NAP_MS);
       else tuck();
     }
-    // The page may still be arriving: what can be pressed came to its place, so it steps up.
+    // The page may still be arriving: what can be pressed came to its place, so it steps up. Once
+    // the page is scrolled it stays where it is, and moves only off a main action: to its next
+    // place, or to the edge when there is none, once the keyboard is not on it.
     const read = scrollY;
-    const aside = setInterval(() => {
-      if (scrollY === read) setStand((was) => Math.min(was, greetingTop()));
-    }, 500);
+    const aside = () => {
+      const top = greetingTop();
+      if (liesOn(actions(), standing.current)) {
+        if (top !== null) setStand(top);
+        else if (!document.querySelector(".ah-handy-wrap:focus-within")) tuck();
+      } else if (scrollY === read && top !== null) setStand((was) => Math.min(was, top));
+    };
+    const arriving = setInterval(aside, 500);
+    addEventListener("scroll", aside, { passive: true });
     const onFocus = () => {
       if (occupied()) tuck();
     };
@@ -383,7 +415,8 @@ function HandyFigure({ path }: { path: string }) {
     return () => {
       cancelAnimationFrame(step);
       clearTimeout(stay);
-      clearInterval(aside);
+      clearInterval(arriving);
+      removeEventListener("scroll", aside);
       removeEventListener("focusin", onFocus);
     };
   }, [greeting]);
@@ -499,7 +532,8 @@ function HandyFigure({ path }: { path: string }) {
         <button
           type="button"
           className="ah-handy"
-          style={{ left: shown.x, top: shown.y }}
+          // On its run to greet and back it crosses the page: a press there is the page's.
+          style={{ left: shown.x, top: shown.y, pointerEvents: running ? "none" : undefined }}
           aria-label={t("common.handy.ask")}
           aria-expanded={open}
           title={t("common.handy.ask")}
