@@ -77,7 +77,8 @@ export function AnswerCard(props: {
   const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, decimals, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   // Pressed as a row, the answer opens where its row stood: the one open above shuts in the same
-  // moment, and the page under the press would otherwise move by all of its height.
+  // moment, and the page under the press would otherwise move by all of its height. The row that
+  // had the focus is gone, so the opened answer takes it, named by the words that were pressed.
   const card = useRef<HTMLElement>(null);
   const pressedAt = useRef<number>(undefined);
   useLayoutEffect(() => {
@@ -85,6 +86,7 @@ export function AnswerCard(props: {
     pressedAt.current = undefined;
     if (props.shut || at === undefined || !card.current) return;
     window.scrollBy(0, card.current.getBoundingClientRect().top - at);
+    card.current.focus({ preventScroll: true });
   }, [props.shut]);
   const press = () => {
     pressedAt.current = card.current?.getBoundingClientRect().top;
@@ -105,7 +107,7 @@ export function AnswerCard(props: {
     // that belongs to it is the device's and is shown meanwhile; nothing is offered to act on
     // (no "Thank", no split) until Core has answered for now.
     return (
-      <article ref={card} className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} onFocus={props.onOpen} aria-busy={judged ? undefined : "true"}>
+      <article ref={card} tabIndex={-1} aria-label={read.record.words} className="ah-answer flex flex-col gap-4 outline-none" data-testid={TID.my.answerKept} data-value={read.record.id} onFocus={props.onOpen} aria-busy={judged ? undefined : "true"}>
         <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
         <Loading>{t("my.answers.checking")}</Loading>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
@@ -160,7 +162,7 @@ export function AnswerCard(props: {
   };
 
   return (
-    <article ref={card} className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash} onFocus={props.onOpen}>
+    <article ref={card} tabIndex={-1} aria-label={read.record.words} className="ah-answer flex flex-col gap-4 outline-none" data-testid={TID.my.answer} data-value={judged.giveHash} onFocus={props.onOpen}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />

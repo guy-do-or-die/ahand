@@ -946,6 +946,21 @@ test("an answer pressed under a long open one opens where its row stood, with th
   await expect.poll(async () => Math.abs((await topOf()) - before), { timeout: 3_000 }).toBeLessThan(8);
 });
 
+test("an answer opened from the keyboard has the focus its row had, and is named by the words pressed", async ({ page }) => {
+  const hand = myRaise("--days", "3", "--title", "Who knows a dentist open today?");
+  const words = "There is a clinic near the market.";
+  answered(hand, "4", "I know a dentist who takes people the same day.");
+  const second = answered(hand, "5", words);
+  await openRaised(page, hand);
+  await expect(page.getByTestId("my-answer-row")).toHaveCount(2, { timeout: 30_000 });
+  await cardOf(page, second).getByTestId("my-answer-row").focus();
+  await page.keyboard.press("Enter");
+  await expect(cardOf(page, second)).toBeFocused();
+  await expect(cardOf(page, second)).toHaveAccessibleName(words);
+  await page.keyboard.press("Tab");
+  expect(await cardOf(page, second).evaluate((node) => node.contains(document.activeElement))).toBe(true);
+});
+
 test("addresses in people's words are links where the reader sees where they lead: in a hand's details and in a message, and nowhere else", async ({ page, baseURL }) => {
   const hand = myRaise("--days", "3", "--title", "Who can try Gig Bot and tell me where it lost them?", "--content", "Start at https://gigbot.example/start (it takes a minute). Not a link: javascript:alert(1)");
   const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", "4");
