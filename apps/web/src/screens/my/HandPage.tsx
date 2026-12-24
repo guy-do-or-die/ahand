@@ -140,6 +140,13 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
     openedAnswers.set(key, id);
     setOpenId(id);
   };
+  // A lone answer stands open unpressed. Once the inbox was read in full, or as soon as anything in
+  // the answer is used (its `onFocus`), it is the one opened, so the next answer to arrive
+  // stands under it as a row and does not shut it while the raiser reads or types in it.
+  const lone = cards.length === 1 ? cards[0]!.record.id : undefined;
+  useEffect(() => {
+    if (lone && sight === "read") openAnswer(lone);
+  }, [lone, sight]);
 
   if (!core) return <HandElsewhere chainId={chainId} handId={handId} />;
 

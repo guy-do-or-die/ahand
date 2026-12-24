@@ -880,6 +880,43 @@ test("a shut answer's row says that its helper wrote more and that a reply did n
   await expect(more(second)).toHaveCount(0);
 });
 
+for (const [name, whole] of [
+  ["the inbox read in full", true],
+  ["a relay that never says it sent everything", false],
+] as const) {
+  test(`a lone answer stays open when a second one arrives, with the words being typed in it: ${name}`, async ({ page }) => {
+    if (!whole) {
+      await page.routeWebSocket(stand.relay!, (socket) => {
+        const relay = socket.connectToServer();
+        relay.onMessage((message) => {
+          if (!String(message).startsWith('["EOSE"')) socket.send(message);
+        });
+      });
+    }
+    const hand = myRaise("--days", "3", "--title", "Who knows a dentist open today?");
+    const first = answered(hand, "4", "I know a dentist who takes people the same day.");
+    await openRaised(page, hand);
+    const field = cardOf(page, first).getByTestId("my-reply-input");
+    await expect(field).toBeVisible({ timeout: 30_000 });
+    if (whole) await expect(page.getByTestId("my-answers")).toHaveAttribute("data-state", "read", { timeout: 20_000 });
+    // Read in full, the answer is held open with nothing touched in it; else by the typing itself.
+    if (!whole) {
+      await field.click();
+      await page.keyboard.type("Thank you, which street ");
+    }
+    const second = answered(hand, "5", "There is a clinic near the market.");
+    await expect(cardOf(page, second)).toHaveAttribute("data-shut", "", { timeout: 30_000 });
+    if (whole) {
+      await expect(field).toBeVisible();
+      await expect(cardOf(page, first).getByTestId("my-answer-thank")).toBeVisible();
+    } else {
+      await page.keyboard.type("is it on?");
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue("Thank you, which street is it on?");
+    }
+  });
+}
+
 test("addresses in people's words are links where the reader sees where they lead: in a hand's details and in a message, and nowhere else", async ({ page, baseURL }) => {
   const hand = myRaise("--days", "3", "--title", "Who can try Gig Bot and tell me where it lost them?", "--content", "Start at https://gigbot.example/start (it takes a minute). Not a link: javascript:alert(1)");
   const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", "4");

@@ -54,7 +54,8 @@ export function AnswerCard(props: {
   /**
    * Among several answers this one is not the one opened: it stands as one row, its first line
    * and when it came, and a press opens it (`onOpen`). The page reads the answers by their first
-   * lines before any of them is opened (HandPage.tsx).
+   * lines before any of them is opened (HandPage.tsx). A lone answer is open unpressed, and using
+   * anything in it is `onOpen` too.
    */
   shut?: boolean;
   onOpen?: () => void;
@@ -89,7 +90,7 @@ export function AnswerCard(props: {
     // that belongs to it is the device's and is shown meanwhile; nothing is offered to act on
     // (no "Thank", no split) until Core has answered for now.
     return (
-      <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
+      <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} onFocus={props.onOpen} aria-busy={judged ? undefined : "true"}>
         <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
         <Loading>{t("my.answers.checking")}</Loading>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
@@ -144,7 +145,7 @@ export function AnswerCard(props: {
   };
 
   return (
-    <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash}>
+    <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash} onFocus={props.onOpen}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
