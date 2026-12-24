@@ -17,7 +17,8 @@ import { isListed, knownToken } from "../hand/useHeld";
 import { StateLine } from "../my/List";
 
 /**
- * /hands: the open Hands people put up for everyone, read from the configuration's lists
+ * /hands: the open Hands people put up for everyone, and only those: the page says that most Hands
+ * travel by link and are listed nowhere. Read from the configuration's lists
  * (src/lists.ts). A list only names them. The words are taken from each Hand's own address and
  * shown when they give the dataHash Core keeps, and the reward and the time are Core's, so a list
  * can leave a Hand out and can make none up. One that cannot be proved now is not in the page.
@@ -121,6 +122,15 @@ function Hands() {
           {shown.more > 0 ? <QuietButton onClick={() => setUpTo((n) => n + PAGE)}>{t("hands.more")}</QuietButton> : null}
         </div>
       )}
+      {/* Whoever reads the list may need something too: the way to raise their own, once, after the list. An empty list offers it itself. */}
+      {shown.status === "ok" && shown.rows.length > 0 ? (
+        <div className="flex flex-col gap-3 pt-2" data-testid={TID.hands.yours}>
+          <p className="m-0 text-[length:var(--fs-card-title)] font-extrabold tracking-[-0.02em]">{t("hands.yours")}</p>
+          <SwipeButton gesture="raise" onClick={() => navigate("/raise")} className="w-full">
+            {t("common.word.raise")}
+          </SwipeButton>
+        </div>
+      ) : null}
       {LISTINGS.map(({ name, elsewhere }) => (
         <p key={elsewhere.url} className="ah-label ah-label--dim m-0">
           {t("hands.where", { list: name })}{" "}
@@ -149,8 +159,13 @@ function HandRow({ row }: { row: Row }) {
           <span className="ah-meta ah-exact">#{row.hand.handId}</span>
         </Proof>
         <span className="ah-hand-row__title">{row.title}</span>
+        {/* The reward on the marker, as the Hand's own card carries what reaches the reader: money stands on amber. */}
+        {reward > 0n && decimals !== undefined ? (
+          <span className="ah-hand-row__reward ah-marker" data-testid={TID.hands.reward}>
+            {money(reward, decimals, lang, { listed: isListed(token) })}
+          </span>
+        ) : null}
         <span className="ah-hand-row__state">
-          {reward > 0n && decimals !== undefined ? <span data-new="">{money(reward, decimals, lang, { listed: isListed(token) })}</span> : null}
           <StateLine state="open" expiry={expiry} closedAt={closedAt} funded={reward > 0n} />
           {row.comments > 0 ? <span>{t("hands.comments", { n: row.comments })}</span> : null}
         </span>

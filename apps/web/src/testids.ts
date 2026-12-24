@@ -128,6 +128,8 @@ export const TID = {
     empty: "hands-empty",
     failed: "hands-failed",
     elsewhere: "hands-elsewhere", // the same list in its own reader
+    reward: "hands-reward", // what a listed Hand pays, on the marker at the row's right
+    yours: "hands-yours", // after the list: the way to raise one's own
   },
   raise: {
     nav: "raise-nav", // the strip of sections; each item carries data-section

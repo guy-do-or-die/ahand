@@ -760,6 +760,14 @@ dialog.ah-sheet .ah-sheet__panel {
   font-size: var(--fs-body-sm);
   color: var(--ink-quiet);
 }
+/* What a listed Hand pays, at the row's right on the marker (`.ah-marker`): the eye runs down the rewards. */
+.ah-hand-row__reward {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 2px;
+  font-size: var(--fs-body-md);
+}
 .ah-hand-row__state [data-new] {
   font-weight: var(--fw-bold);
   color: var(--ink);
