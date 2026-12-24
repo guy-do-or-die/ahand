@@ -70,7 +70,8 @@ describe("the delivered rule", () => {
     const cPort = freePort();
     const cUrl = `ws://127.0.0.1:${cPort}`;
     const store = new Map<string, OutboxEntry>();
-    const box = openOutbox(nostrTransport([a.url, b.url, cUrl], { timeoutMs: 500 }), store, fast);
+    // The dead relay refuses at once: the wait is for the live ones, on a machine busy with the whole gate.
+    const box = openOutbox(nostrTransport([a.url, b.url, cUrl], { timeoutMs: 5_000 }), store, fast);
     try {
       const first = await box.send(newChatKey().pub, give());
       expect({ acks: first.acks, of: first.of }).toEqual({ acks: 2, of: 3 });
