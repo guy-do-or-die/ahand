@@ -239,20 +239,20 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         </Section>
       ) : null}
 
-      {/* What everyone says of a public Hand. The raiser writes as the raiser, so the field waits for the Hand's keys. */}
-      {record?.mode === "public" && core ? (
-        <Comments
-          hand={{ chainId, core, handId: handId.toString() }}
-          inbox={secrets?.inbox?.pub}
-          raiser={secrets?.inbox ? { inboxSecret: secrets.inbox.secret, ...(secrets.post ? { post: secrets.post } : {}) } : undefined}
-          silent={!secrets?.inbox}
-          onSeen={onSeen}
-          asker={view ? { account: view.raiser, onPerson: () => showPerson(view.raiser, { role: "raiser" }) } : undefined}
-        />
-      ) : null}
-
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
       <Rows label={t("my.hand.more")}>
+        {/* What everyone says of a public Hand: a row, for this page's work is the answers. The raiser writes as the raiser, so the field waits for the Hand's keys. */}
+        {record?.mode === "public" && core ? (
+          <Comments
+            row
+            hand={{ chainId, core, handId: handId.toString() }}
+            inbox={secrets?.inbox?.pub}
+            raiser={secrets?.inbox ? { inboxSecret: secrets.inbox.secret, ...(secrets.post ? { post: secrets.post } : {}) } : undefined}
+            silent={!secrets?.inbox}
+            onSeen={onSeen}
+            asker={view ? { account: view.raiser, onPerson: () => showPerson(view.raiser, { role: "raiser" }) } : undefined}
+          />
+        ) : null}
         {record && view ? <ShowLink record={record} secrets={secrets} rootKey={view.rootKey} chainId={chainId} core={core!} handId={handId} onShown={setLong} /> : null}
         {over ? null : <Row href={`/care${handPath({ chainId, handId })}`} label={t("my.addReward")} testId={TID.my.addReward} />}
         {view ? <AskerDownRow hand={{ chainId, handId }} state={state} token={view.token} reward={view.reward} expiry={view.expiry} closedAt={view.closedAt} /> : null}

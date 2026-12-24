@@ -12,7 +12,7 @@ import { useNames } from "../../names";
 import { showPerson } from "../../shell/person";
 import { deviceClock, get, handKey, put, type VoiceRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { Chat, ChatBox, ChipRow, ErrorBand, Proof, shortAddress, useWords, type ChatLine } from "../../ui";
+import { Chat, ChatBox, ChipRow, ErrorBand, Proof, Row, shortAddress, useWords, type ChatLine } from "../../ui";
 import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
@@ -65,7 +65,7 @@ export interface AsRaiser {
   post?: (kind: string) => Promise<Hex>;
 }
 
-export function Comments({ hand, inbox, raiser, asker, silent = false, onSeen }: { hand: HandRef; /** What stands on screen now: how many the list counts, and the newest one's id. */ onSeen?: ((count: number, newest: string | undefined) => void) | undefined; inbox?: Hex | undefined; raiser?: AsRaiser | undefined; asker?: Asker | undefined; /** Read only: this page is the raiser's and the raiser is not let in yet. */ silent?: boolean }) {
+export function Comments({ hand, inbox, raiser, asker, silent = false, row = false, onSeen }: { hand: HandRef; /** On the raiser's own page, whose work is the answers: one row of the page's list that says how many there are and opens them under itself. */ row?: boolean; /** What stands on screen now: how many the list counts, and the newest one's id. */ onSeen?: ((count: number, newest: string | undefined) => void) | undefined; inbox?: Hex | undefined; raiser?: AsRaiser | undefined; asker?: Asker | undefined; /** Read only: this page is the raiser's and the raiser is not let in yet. */ silent?: boolean }) {
   const [found, setFound] = useState<{ listing: Listing; thread: Thread }>();
   const key = refKey(hand);
   const read = useCallback(async () => {
@@ -88,17 +88,27 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, onSeen }:
     };
   }, [read]);
   const [count, newest] = [found?.thread.count, found?.thread.last];
+  // A row is shut until it is pressed, and comments under a shut row were not seen.
+  const [opened, setOpened] = useState(false);
+  const shown = !row || opened;
   useEffect(() => {
-    if (count !== undefined) onSeen?.(count, newest);
-  }, [count, newest, onSeen]);
+    if (count !== undefined && shown) onSeen?.(count, newest);
+  }, [count, newest, onSeen, shown]);
   if (!found) return null;
-  return <Talk key={key} {...found} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} />;
+  const talk = <Talk key={key} {...found} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} bare={row} />;
+  if (!row) return talk;
+  return (
+    <div className={opened ? "flex flex-col gap-3 pb-3" : "contents"}>
+      <Row label={t("hand.comments.title")} {...(found.thread.comments.length > 0 ? { value: String(found.thread.comments.length) } : {})} expanded={opened} onPress={() => setOpened((now) => !now)} testId={TID.hand.commentsRow} />
+      {opened ? talk : null}
+    </div>
+  );
 }
 
 /** The default name of an author: worked out from their key as an account's is from its address. */
 const accountOf = (publicKey: Uint8Array): Address => sliceHex(keccak256(bytesToHex(publicKey)), 12) as Address;
 
-function Talk({ listing, thread, hand, raiser, asker, silent, again }: { listing: Listing; thread: Thread; hand: HandRef; raiser: AsRaiser | undefined; asker: Asker | undefined; silent: boolean; again: () => Promise<void> }) {
+function Talk({ listing, thread, hand, raiser, asker, silent, again, bare }: { listing: Listing; thread: Thread; hand: HandRef; raiser: AsRaiser | undefined; asker: Asker | undefined; silent: boolean; again: () => Promise<void>; /** Under its own row, which already names it: no heading and no rule. */ bare: boolean }) {
   const another = useWords().routeProofs.another;
   const wallet = useWallet();
   const [draft, setDraft] = useState("");
@@ -207,8 +217,8 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again }: { listing
     // One author's comments in a row carry the name once.
     ...(comments[index - 1]?.author === one.author ? {} : whoOf(one)),
   }));
-  return (
-    <Section rule label={t("hand.comments.title")} testId={TID.hand.comments} state={thread.open ? "open" : "closed"}>
+  const body = (
+    <>
       {comments.length === 0 && !going ? (
         <p className="ah-label ah-label--dim m-0">{t("hand.comments.none")}</p>
       ) : (
@@ -264,6 +274,17 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again }: { listing
           {[...new Set(comments.flatMap((one) => one.account ?? []))].map((one) => ` · ${shortAddress(one)}`)}
         </p>
       </Proof>
+    </>
+  );
+  if (bare)
+    return (
+      <div className="flex flex-col gap-3" data-testid={TID.hand.comments} data-state={thread.open ? "open" : "closed"}>
+        {body}
+      </div>
+    );
+  return (
+    <Section rule label={t("hand.comments.title")} testId={TID.hand.comments} state={thread.open ? "open" : "closed"}>
+      {body}
     </Section>
   );
 }
