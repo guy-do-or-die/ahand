@@ -552,7 +552,17 @@ test("with the relay stopped: the fallback sentence and a copyable give address;
     await page.getByTestId("give-copy").getByRole("button", { name: "Copy link" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
     await way(page, "give-qr");
-    await expect(page.locator("[data-qr-dense]")).toBeVisible();
+    const code = page.locator("[data-qr-dense]");
+    await expect(code).toBeVisible();
+    // On the narrowest phone the code stays whole on the screen.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: size.height });
+    await expect(code).toHaveAttribute("data-qr-dense", "false");
+    const drawn = (await code.locator("svg").boundingBox())!;
+    expect(drawn.x).toBeGreaterThanOrEqual(0);
+    expect(drawn.x + drawn.width).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize(size);
     expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
     expectSealedDataHash(raiser<GiveOf>(["give-of", address]));
 

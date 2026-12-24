@@ -11,7 +11,7 @@ import { create, type QRCodeSegment } from "qrcode";
 
 export const QR_MAX_VERSION = 25;
 export const QR_QUIET_MODULES = 4;
-/** A code on screen is at least three pixels per module. */
+/** A code on screen is at least three pixels per module, where the screen is wide enough for it. */
 export const QR_MIN_PIXELS_PER_MODULE = 3;
 
 export interface QrCode {

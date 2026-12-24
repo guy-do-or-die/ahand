@@ -38,7 +38,8 @@ export function Qr({ value, maxVersion = QR_MAX_VERSION, label, className }: QrP
   }
   return (
     <div className={clsx("ah-qr", className)} data-qr-dense="false" data-qr-version={code.version}>
-      <div className="ah-qr__tile" style={{ minWidth: code.side * QR_MIN_PIXELS_PER_MODULE }}>
+      {/* On a screen too narrow for that size the code is drawn smaller, and stays whole. */}
+      <div className="ah-qr__tile" style={{ minWidth: `min(100%, ${code.side * QR_MIN_PIXELS_PER_MODULE}px)` }}>
         <svg viewBox={`0 0 ${code.side} ${code.side}`} role="img" aria-label={label ?? words.alt} shapeRendering="crispEdges">
           <path d={code.path} />
         </svg>
