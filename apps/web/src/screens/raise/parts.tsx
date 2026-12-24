@@ -85,6 +85,8 @@ export function Poster({
   const head = useRef<HTMLTextAreaElement>(null);
   const body = useRef<HTMLTextAreaElement>(null);
   const [focused, setFocused] = useState(false);
+  // A press in the details, told apart from a Tab, which must still be able to leave the block.
+  const pressed = useRef(false);
   const [turn] = useTurns(EXAMPLES.length, EXAMPLE_MS, examples && title === "" && !focused);
   const [at, leaving] = useLate(turn, EXAMPLE_FADE_MS);
   // Where the caret goes once the parts are drawn again after a move between them.
@@ -169,6 +171,23 @@ export function Poster({
           aria-describedby={look.body.describedBy}
           aria-invalid={detailsOver || undefined}
           onChange={(event) => onDetails(event.target.value)}
+          onPointerDown={() => {
+            pressed.current = true;
+          }}
+          onPointerCancel={() => {
+            // A touch that became a scroll brings no focus.
+            pressed.current = false;
+          }}
+          onFocus={() => {
+            // The details go on from the title, so a press in the empty block starts in the title.
+            // Details already written stay theirs to select and move up.
+            if (pressed.current && title.trim() === "" && details.trim() === "") go("head-end");
+            pressed.current = false;
+          }}
+          onBlur={() => {
+            // A press inside the details while they had the caret brought no focus to spend it on.
+            pressed.current = false;
+          }}
           onKeyDown={(event) => {
             const field = event.currentTarget;
             const atStart = field.selectionStart === 0 && field.selectionEnd === 0;

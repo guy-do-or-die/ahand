@@ -419,6 +419,36 @@ export function Section({
 }
 
 /**
+ * What the screen's action still waits for, over its button in `Go`. Where the screen knows the
+ * field it waits for, `to` finds it and the line is a press that brings it into view with the
+ * caret in it, at the end of what is typed; the words stay the same. With no `to` it is a line.
+ */
+export function WaitNote({ id, to, children }: { id: string; to?: (() => HTMLElement | null | undefined) | undefined; children: ReactNode }) {
+  if (!to)
+    return (
+      <p id={id} className="ah-label m-0">
+        {children}
+      </p>
+    );
+  return (
+    <button
+      type="button"
+      id={id}
+      className="ah-label ah-wait"
+      onClick={() => {
+        const field = to();
+        if (!field) return;
+        field.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+        field.focus({ preventScroll: true });
+        if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === "text")) field.setSelectionRange(field.value.length, field.value.length);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
  * The screen's one action: within reach under the sections on a phone, at the side's foot beside
  * them. `pinned={false}`: the action stands in the page (a screen with no sections, or with more
  * than one action).

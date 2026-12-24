@@ -14,7 +14,7 @@ import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
-import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
+import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, ownWindow, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
@@ -662,9 +662,9 @@ export default function RaiseScreen() {
       <Go said={why}>
         {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. */}
         {waitingFor ? (
-          <p id="raise-swipe-note" className="ah-label m-0">
+          <WaitNote id="raise-swipe-note" to={noTitle ? () => document.getElementById("raise-what") : undefined}>
             {waitingFor}
-          </p>
+          </WaitNote>
         ) : null}
         {/* The confirmation of a decision made on the landing (docs/phone.md "Decide, then confirm"): it says
             what will happen, with no hand, and is held, since the reward put aside does not come back. */}

@@ -43,7 +43,7 @@ import {
   Title as ScreenTitle,
 } from "../../ui";
 import { Poster } from "../raise/parts";
-import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
+import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { measureSymbol, useMeasure } from "../../shell/funds";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
@@ -462,7 +462,13 @@ function Answer({ opened }: { opened: OpenedAddress }) {
   const typedCount = Array.from(text).length;
   // Why the swipe is off, said at the swipe, one reason at a time: nothing written yet, or the money has no place to land yet.
   const payeeWaiting = payeeChoice ? undefined : payeeWords.pick;
-  const waitingFor = !hasWords ? t("give.swipe.needWords") : payeeWaiting;
+  // Where the money still has no place: the address being typed, else the way chosen, else the first way.
+  const payeeField = () => {
+    const section = document.getElementById("give-payee");
+    return section?.querySelector<HTMLElement>('input[type="text"], input:not([type]), textarea') ?? section?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? section?.querySelector<HTMLElement>('[role="radio"]');
+  };
+  // Details with no first line: the line says which part is missing, since the screen shows words.
+  const waitingFor = !hasWords ? t(wordsOf(gist) === "" ? "give.swipe.needWords" : "give.swipe.needLine") : payeeWaiting;
 
   // Why the answer did not go, over the action (ui/Sectioned.tsx `Go`).
   const why =
@@ -504,9 +510,9 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       <Go said={why}>
         {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. A ready action needs no words. */}
         {waitingFor ? (
-          <p id="give-swipe-note" className="ah-label m-0">
+          <WaitNote id="give-swipe-note" to={!hasWords ? () => document.getElementById("give-words") : payeeField}>
             {waitingFor}
-          </p>
+          </WaitNote>
         ) : null}
         {/* The confirmation of "I can help" (docs/phone.md): no hand, held, since a signed answer cannot be called back. */}
         <ActButton hold variant="amber" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>

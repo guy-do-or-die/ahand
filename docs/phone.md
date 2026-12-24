@@ -9,7 +9,7 @@ Most people meet aHand on a phone: a link in a chat, or the Farcaster client's f
 1. **The heading says what is happening now**, in the reader's words: "Your hand is up", "How can you help?", "Someone raised a hand:". The gesture's own name stands behind it as a quiet word, to teach it.
 2. **The subject**: the one thing the screen is about. The Hand card, the answer as a message, the split of the reward, the form.
 3. **At most one line under it**, and one short line under a control.
-4. **Status in one line**: where the action has got to (the transaction's line), or what it still waits for, said over the action. Why it did not go is said there too.
+4. **Status in one line**: where the action has got to (the transaction's line), or what it still waits for, said over the action. Where it waits for a field, pressing the line puts the caret there. Why it did not go is said there too.
 5. **The action at the foot**, within the thumb's reach: one gesture button, or one ink button where the action is no gesture. The Hand's own screen has two, because that screen is the choice between them.
 6. **What is wanted now and then stands where and when it is needed**: the other ways on as one row under the action that opens them, a line at the moment it matters. The lens ("Show details") is proof alone: the chain's machinery, its names and exact values.
 

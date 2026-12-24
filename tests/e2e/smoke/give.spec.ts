@@ -492,6 +492,15 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await expect(payeeSection).toHaveText(/Thanks go to\s*not chosen/);
   // What the swipe waits for, one reason at a time: the first line, then who gets the thanks.
   await expect(page.locator("#give-swipe-note")).toHaveText("Write your answer first.");
+  // A press in the empty block starts in the first line.
+  await page.getByTestId("give-gist").click();
+  await expect(page.getByTestId("give-words")).toBeFocused();
+  // Details with no first line: the line over the button names the first line, and pressing it puts the caret there.
+  await page.getByTestId("give-gist").fill("The one with the green door.");
+  await expect(page.locator("#give-swipe-note")).toHaveText("Write the first line too, above the details.");
+  await page.locator("#give-swipe-note").click();
+  await expect(page.getByTestId("give-words")).toBeFocused();
+  await page.getByTestId("give-gist").fill("");
   await page.getByTestId("give-words").fill("Ask at the bakery on the corner.");
   await expect(page.locator("#give-swipe-note")).toHaveText("Choose who gets the thanks first.");
   await page.getByRole("radio", { name: "Someone else" }).click();

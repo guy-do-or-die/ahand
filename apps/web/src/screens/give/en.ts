@@ -53,6 +53,7 @@ const en = {
 
   "give.swipe": "Send my answer",
   "give.swipe.busy": "Checking…",
+  "give.swipe.needLine": "Write the first line too, above the details.",
   "give.swipe.needWords": "Write your answer first.",
   "give.working": "Sending your answer",
 

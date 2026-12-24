@@ -414,6 +414,21 @@
   text-underline-offset: 4px;
 }
 
+/* What an action waits for, as a press that takes the caret there (ui/Sectioned.tsx WaitNote): the
+   line's own words underlined as a quiet text action is, with a taller press area that moves nothing. */
+.ah-wait {
+  display: block;
+  margin: -12px 0;
+  border: 0;
+  padding: 12px 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--ink-a30);
+  text-underline-offset: 4px;
+}
+
 /* ── Reward bar (the old pot bar): a 4px amber track; the mock sizes stay ── */
 .ah-reward {
   height: 4px;

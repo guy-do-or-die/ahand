@@ -13,7 +13,7 @@ import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy } from "../../ui";
-import { Go, Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
+import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
 import { shortOrLong, useShort } from "../../short-view";
 import { useKept } from "../../tab-kept";
@@ -296,9 +296,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       >
         {/* What the action still waits for stands with it, in reach wherever the page is scrolled to. */}
         {waitingFor ? (
-          <p id="shake-swipe-note" className="ah-label m-0">
-            {waitingFor}
-          </p>
+          <WaitNote id="shake-swipe-note">{waitingFor}</WaitNote>
         ) : null}
         {/* The confirmation of "Pass it on" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
         <ActButton data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
