@@ -670,3 +670,51 @@ test("an answer's card offers a tip: quietly under Thank while the hand is open,
   await expect(page).toHaveURL(/\/tip$/);
   await expect(page.getByTestId("thank-tip-amount")).toBeVisible({ timeout: 20_000 });
 });
+
+test("several answers are read by their first lines: each is a row, the one pressed opens with the page's one Thank, and the way back finds it open", async ({ page }) => {
+  // A hand of its own, so no other test's answers stand among these.
+  const hand = myRaise("--days", "3", "--title", "Who can tell me where a first visit gets stuck?");
+  const report = "I tried it as a first-time user and got stuck at the answer step.";
+  const offer = "I can help with basic tech issues, setting up phones and computers, and everyday digital tasks.";
+  const answered = (giver: string, text: string) => {
+    const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", giver);
+    expect(give.ok).toBe(true);
+    expect(craft<{ ok: boolean }>("deliver-send", give.address, "--text", text)).toMatchObject({ ok: true });
+    return give;
+  };
+  const first = answered("4", report);
+  const second = answered("5", offer);
+
+  await openMine(page, hand);
+  await page.goto(`/my/raised/${hand.handId}`);
+  await pickDevAccount(page, 1);
+  await unlock(page);
+  const card = (give: { giveHash: string }) => page.locator(`[data-testid="my-answer"][data-value="${give.giveHash}"]`);
+  await expect(page.getByTestId("my-answer")).toHaveCount(2, { timeout: 30_000 });
+  // Both shut: two rows with the helpers' own first lines, and nothing to press but them. No Thank, no field.
+  await expect(page.locator('[data-testid="my-answer"][data-shut]')).toHaveCount(2);
+  await expect(card(first).getByTestId("my-answer-row")).toContainText(report);
+  await expect(card(second).getByTestId("my-answer-row")).toContainText(offer);
+  await expect(page.getByTestId("my-answer-thank")).toHaveCount(0);
+  await expect(page.getByTestId("my-reply-input")).toHaveCount(0);
+
+  // One opens: its conversation, its field and the one Thank. The other stays a row.
+  await card(first).getByTestId("my-answer-row").click();
+  await expect(card(first)).not.toHaveAttribute("data-shut", "");
+  await expect(card(first).getByTestId("my-thread").locator('[data-from="giver"]').first()).toContainText(report);
+  await expect(page.getByTestId("my-answer-thank")).toHaveCount(1);
+  await expect(card(second)).toHaveAttribute("data-shut", "");
+
+  // The other opens, and the first shuts: still one Thank on the page.
+  await card(second).getByTestId("my-answer-row").click();
+  await expect(card(second).getByTestId("my-answer-thank")).toBeVisible();
+  await expect(card(first)).toHaveAttribute("data-shut", "");
+  await expect(page.getByTestId("my-answer-thank")).toHaveCount(1);
+
+  // Thank leads to /thank, and the way back finds the same answer open.
+  await card(second).getByTestId("my-answer-thank").click();
+  await expect(page).toHaveURL(/\/thank$/);
+  await page.goBack();
+  await expect(card(second).getByTestId("my-answer-thank")).toBeVisible({ timeout: 20_000 });
+  await expect(card(first)).toHaveAttribute("data-shut", "");
+});

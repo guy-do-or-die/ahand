@@ -51,6 +51,13 @@ export function AnswerCard(props: {
   inboxSecret?: Hex;
   /** The lock is opening by itself: what is sealed is about to open, so the card does not call it locked. */
   opening?: boolean;
+  /**
+   * Among several answers this one is not the one opened: it stands as one row, its first line
+   * and when it came, and a press opens it (`onOpen`). The page reads the answers by their first
+   * lines before any of them is opened (HandPage.tsx).
+   */
+  shut?: boolean;
+  onOpen?: () => void;
 }) {
   const { read, reward, decimals, listed, open } = props;
   const lang = useLang();
@@ -66,7 +73,24 @@ export function AnswerCard(props: {
   const drafting = draft.trim() !== "";
   const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, decimals, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
-  if ((!judged || judged.verdict === "offline") && read.record.accepted) {
+  const kept = (!judged || judged.verdict === "offline") && read.record.accepted === true;
+  if (props.shut && (kept || judged?.verdict === "answer")) {
+    // The words are the helper's own first line. With none to show, the row says why, as the open card does.
+    const words = read.record.words ?? (read.record.sealed ? t("my.reply.locked", { n: 1 }) : t("my.answer.noWords"));
+    return (
+      <article className="ah-answer ah-answer--shut" data-shut="" {...(kept ? { "data-testid": TID.my.answerKept, "data-value": read.record.id } : { "data-testid": TID.my.answer, "data-value": judged!.verdict === "answer" ? judged!.giveHash : "" })}>
+        {/* The same row as an answer has in the giver's own list (design/talk.css, `.ah-hand-row`): the words said, then where it stands. */}
+        <button type="button" className="ah-hand-row" aria-expanded={false} data-testid={TID.my.answerRow} onClick={props.onOpen}>
+          <span className="ah-hand-row__title ah-hand-row__title--words">{words}</span>
+          <span className="ah-hand-row__state">
+            <span>{minute(Math.floor(read.record.firstSeen / 1000), lang)}</span>
+          </span>
+        </button>
+      </article>
+    );
+  }
+
+  if (kept) {
     // Core said yes to this Give on an earlier visit and is being asked again. The conversation
     // that belongs to it is the device's and is shown meanwhile; nothing is offered to act on
     // (no "Thank", no split) until Core has answered for now.

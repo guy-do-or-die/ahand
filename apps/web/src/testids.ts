@@ -204,7 +204,8 @@ export const TID = {
     keep: "my-keep", // under the lens: the Hand's number and, once shown, its long link, to come back without the site
     keepLong: "my-keep-long", // data-value: the long link
     answers: "my-answers",
-    answer: "my-answer",
+    answer: "my-answer", // data-value: the Give's hash; data-shut while it stands as one row among several
+    answerRow: "my-answer-row", // a shut answer's row: its first line and when it came; a press opens it
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
     answerTip: "my-answer-tip",

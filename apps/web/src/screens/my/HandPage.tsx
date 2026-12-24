@@ -58,6 +58,9 @@ function useRaiseSettled(core: Address | undefined, handId: bigint, chainId: num
   return key !== undefined && settled === key;
 }
 
+/** The answer opened on a Hand's page, by the Hand's key: in this tab's memory and nowhere else. */
+const openedAnswers = new Map<string, string>();
+
 /** /my/raised/<chain>/<hand>: one Hand of this device, its link again, and its answers. */
 export default function HandPage({ chainId, handId }: { chainId: number; handId: bigint }) {
   const wallet = useWallet();
@@ -110,6 +113,19 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   // Read down into the conversation, the Hand stays a press away: one line pinned over the window's
   // top while its card is out of view, as a messenger pins a message over a chat (docs/phone.md).
   const hand = usePinned();
+
+  // Several answers are read by their first lines before any is opened: each stands as one row,
+  // and the one pressed opens with its conversation and what can be done with it, one at a time,
+  // so "Thank" stands once on the page however many answered. A lone answer is open: there is
+  // nothing to compare it with. Which one was opened is kept for the tab, so the way back from
+  // /thank finds it open.
+  const cards = answers.filter((answer) => answer.judged?.verdict === "answer" || ((!answer.judged || answer.judged.verdict === "offline") && answer.record.accepted === true));
+  const folds = cards.length > 1;
+  const [openId, setOpenId] = useState<string | undefined>(() => openedAnswers.get(key));
+  const openAnswer = (id: string) => {
+    openedAnswers.set(key, id);
+    setOpenId(id);
+  };
 
   if (!core) return <HandElsewhere chainId={chainId} handId={handId} />;
 
@@ -204,6 +220,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             <AnswerCard
               key={answer.record.id}
               read={answer}
+              shut={folds && answer.record.id !== openId}
+              onOpen={() => openAnswer(answer.record.id)}
               handKey={key}
               ref_={{ chainId, core, handId: handId.toString() }}
               reward={view?.reward ?? 0n}

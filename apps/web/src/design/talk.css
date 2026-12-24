@@ -773,6 +773,28 @@ dialog.ah-sheet .ah-sheet__panel {
   border-top: var(--bw-hair) solid var(--ink-a10);
   padding-top: 24px;
 }
+/* Among several answers, one that is not opened is a row of the same kind as a hand's in a list
+   (`.ah-hand-row`): the helper's first line, as words said, and when it came. The rows stand
+   close, parted by the same hairline, so the answers are read down their first lines. */
+.ah-answer--shut {
+  margin-block: -8px;
+}
+.ah-answer + .ah-answer--shut {
+  padding-top: 0;
+}
+button.ah-hand-row {
+  width: calc(100% + 20px);
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button.ah-hand-row:hover {
+    background: var(--sunken);
+  }
+}
 
 /* ── Rows: a screen's lesser ways on, as a short list (ui/Rows.tsx) ──
    The same row as the person sheet's: no frame, a tone under the pointer, an arrow at the end. */

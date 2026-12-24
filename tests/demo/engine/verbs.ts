@@ -477,6 +477,9 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       // `total`: how many answers the page shows in all (an extra or doubled card is caught).
       if (action.total !== undefined) await expect(page.getByTestId(TID.my.answer), "answers on My hands").toHaveCount(action.total);
       await ctx.director.point(answer);
+      // Among several answers each is one row, its first line: the one meant is opened, and what is done next is done in it.
+      const row = answer.getByTestId(TID.my.answerRow);
+      if ((await row.count()) > 0) await press(ctx, row);
       ctx.notes.answer = answer;
       return ctx.director.beat(1_000);
     }
