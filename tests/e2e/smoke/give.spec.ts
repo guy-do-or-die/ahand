@@ -497,7 +497,7 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await expect(page.getByTestId("give-words")).toBeFocused();
   // Details with no first line: the line over the button names the first line, and pressing it puts the caret there.
   await page.getByTestId("give-gist").fill("The one with the green door.");
-  await expect(page.locator("#give-swipe-note")).toHaveText("Write the first line too, above the details.");
+  await expect(page.locator("#give-swipe-note")).toHaveText("Write the first line too, above the details. The raiser sees it first.");
   await page.locator("#give-swipe-note").click();
   await expect(page.getByTestId("give-words")).toBeFocused();
   await page.getByTestId("give-gist").fill("");
