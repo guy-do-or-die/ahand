@@ -136,8 +136,11 @@ export interface Up {
   listSecrets?: ListSecrets;
 }
 
-/** A failure may hand back the record still on its way, for the screen to settle (`resumeRaise`). */
-export type Outcome = { ok: true; up: Up } | { ok: false; problem: Problem; record?: HandRecord };
+/**
+ * A failure may hand back the record still on its way, for the screen to settle (`resumeRaise`).
+ * `past`: a dropped raise the raiser has raised again since, so it is no news.
+ */
+export type Outcome = { ok: true; up: Up } | { ok: false; problem: Problem; record?: HandRecord; past?: boolean };
 
 /* ───────────────────────────────────────── the keys, in memory only ── */
 
@@ -225,7 +228,7 @@ async function forget(record: HandRecord): Promise<void> {
 
 /** Nothing from this raise left the account: the record says so, and the locked copy goes. */
 async function markDropped(record: HandRecord): Promise<HandRecord> {
-  const dropped: HandRecord = { ...record, status: "dropped" };
+  const dropped: HandRecord = { ...record, status: "dropped", ...((await raisedSince(record)) ? { droppedSeen: true } : {}) };
   await put("hands", dropped).catch(() => undefined);
   await dropSeed(record.intent).catch(() => undefined);
   return dropped;
@@ -606,6 +609,23 @@ export function stoppedWaiting(record: HandRecord): boolean {
   return notWaited.has(record.intent);
 }
 
+/** Whether this account has raised again since `record` was asked for: that later raise is up, or on its way. */
+async function raisedSince(record: HandRecord): Promise<boolean> {
+  const { fromBlock } = record;
+  if (fromBlock === undefined) return false;
+  const records = await all("hands").catch(() => []);
+  return records.some(
+    (other) =>
+      other.intent !== record.intent &&
+      other.chainId === record.chainId &&
+      other.core === record.core &&
+      other.raiser === record.raiser &&
+      other.fromBlock !== undefined &&
+      other.fromBlock >= fromBlock &&
+      (other.status === "up" || onItsWay(other)),
+  );
+}
+
 /** Raises this device kept that are still on their way, or up and waiting for "I saved the link". */
 export async function unfinished(ctx: RaiseContext): Promise<RaiseRecord | undefined> {
   const records: RaiseRecord[] = await all("hands");
@@ -705,8 +725,8 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
     const askWallet = result.reason === "dropped" && !kept.txHash && result.intent.kind === "batch" && result.intent.id !== undefined;
     if (result.reason === "needs-wallet" || askWallet) return { ok: false, problem: { id: "raise.error.connectToLook", pending: true, connect: true } };
     if (result.reason === "dropped") {
-      await markDropped(kept);
-      return { ok: false, problem: { id: "raise.error.dropped" } };
+      const { droppedSeen: past } = await markDropped(kept);
+      return { ok: false, problem: { id: "raise.error.dropped" }, ...(past ? { past } : {}) };
     }
     return { ok: false, problem: { id: "raise.error.lostSight", pending: true }, record: kept };
   }

@@ -99,3 +99,70 @@ test("Stop waiting keeps the form open while blocks go on coming", async () => {
   expect(screen.find("raise-error")?.textContent).toBeUndefined();
   await screen.done();
 });
+
+/** The first try was never sent, its nonce went to another transaction, and the raiser has raised again since: `later` is what the device holds of that raise. */
+async function raisedAgain(later: Record<string, unknown>): Promise<void> {
+  await asked("first-try", 0);
+  chain.broadcast({ from: RAISER, to: RAISER, data: "0x" });
+  await db.put("hands", { ...(await db.get("hands", "first-try")), intent: "second-try", n: 1, rootKey: at("beef"), fromBlock: chain.tip(), ...later } as never);
+}
+
+test("a first try that never left is not told as the last raise once a later one is up, now or on the next visit", async () => {
+  await raisedAgain({ status: "up", handId: "12", hand: db.handKey(config.chain.id, CORE, 12n) });
+  const screen = await open();
+  await screen.until("waiting");
+  await screen.until("form");
+  expect(screen.find("raise-error")?.textContent).toBeUndefined();
+  expect((await db.get("hands", "first-try"))?.status).toBe("dropped");
+  await screen.done();
+  const next = await open();
+  await next.until("form");
+  await next.wait(100);
+  expect(next.find("raise-error")?.textContent).toBeUndefined();
+  await next.done();
+});
+
+test("a later raise that is still on its way is followed next", async () => {
+  await raisedAgain({ status: "asked", nonce: 1 });
+  const screen = await open();
+  await screen.until("waiting", async () => (await db.get("hands", "first-try"))?.status === "dropped");
+  await screen.wait(100);
+  expect(screen.shows()).toBe("waiting");
+  expect(screen.find("raise-pending")!.textContent).not.toContain("didn't go through");
+  expect((await db.get("hands", "second-try"))?.status).toBe("asked");
+  await screen.done();
+});
+
+test("with no raise after it, a try that never left is told as before, now and on the next visit", async () => {
+  await asked("only-try", 0);
+  chain.broadcast({ from: RAISER, to: RAISER, data: "0x" });
+  for (let visit = 0; visit < 2; visit++) {
+    const screen = await open();
+    await screen.until("form", () => screen.find("raise-error") !== null);
+    expect(screen.find("raise-error")?.textContent).toContain("Your last raise didn't go through");
+    await screen.done();
+  }
+});
+
+test("a device that takes no writes still comes to the form: the first try is looked for once", async () => {
+  await raisedAgain({ status: "up", handId: "12", hand: db.handKey(config.chain.id, CORE, 12n) });
+  const store = IDBObjectStore.prototype;
+  const { put } = store;
+  store.put = () => {
+    throw new DOMException("the device is full", "QuotaExceededError");
+  };
+  try {
+    const screen = await open();
+    await screen.until("form");
+    // Looked for in a circle, it would be waited for again and again.
+    let waits = 0;
+    for (let looks = 0; looks < 50; looks++) {
+      await screen.wait(10);
+      if (looks > 25 && screen.shows() === "waiting") waits++;
+    }
+    expect(waits).toBe(0);
+    await screen.done();
+  } finally {
+    store.put = put;
+  }
+});

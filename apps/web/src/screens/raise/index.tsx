@@ -265,7 +265,30 @@ export default function RaiseScreen() {
     looking.current = false;
     // A look that "Stop waiting" cut short has nothing to say: the form stays.
     if (!live.current || (!outcome.ok && outcome.problem.pending && stoppedWaiting(record))) return;
+    // The raiser has raised again since: what became of the later raise is what the screen shows.
+    // This one is done with, though a device that takes no writes still holds it as on its way.
+    if (!outcome.ok && outcome.past) {
+      stopWaiting(record);
+      return followUnfinished();
+    }
     finish(outcome);
+  };
+
+  /** The raise this device left unfinished, followed; with none, the form. */
+  const followUnfinished = async (): Promise<void> => {
+    try {
+      const record = await unfinished(ctx);
+      if (!live.current) return;
+      if (!record) {
+        // A raise found dropped (here or on /my) is said once more, until the next raise.
+        const dropped = await lastDropped(ctx).catch(() => undefined);
+        if (live.current && dropped) setProblem({ id: "raise.error.dropped" });
+        return setPhase({ kind: "compose" });
+      }
+      await settle(record, record.status === "asked");
+    } catch {
+      if (live.current) setPhase({ kind: "compose" });
+    }
   };
 
   const finish = (outcome: Outcome) => {
@@ -333,18 +356,7 @@ export default function RaiseScreen() {
     live.current = true;
     // An entry that holds its hand shows it: nothing unfinished is looked for over it.
     if (keptInTab<Up>(placeNow().state?.kept)) return;
-    unfinished(ctx)
-      .then(async (record) => {
-        if (!live.current) return;
-        if (!record) {
-          // A raise found dropped (here or on /my) is said once more, until the next raise.
-          const dropped = await lastDropped(ctx).catch(() => undefined);
-          if (live.current && dropped) setProblem({ id: "raise.error.dropped" });
-          return setPhase({ kind: "compose" });
-        }
-        await settle(record, record.status === "asked");
-      })
-      .catch(() => live.current && setPhase({ kind: "compose" }));
+    void followUnfinished();
     return () => {
       live.current = false;
     };

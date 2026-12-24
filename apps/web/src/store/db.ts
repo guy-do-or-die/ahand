@@ -140,7 +140,7 @@ export interface HandRecord {
   /** The raise's root key and description hash: public, kept to find its `Raised` if its hash never lands. */
   rootKey?: Address;
   dataHash?: Hex;
-  /** A dropped raise /raise has told about, and the raiser has raised again since. */
+  /** A dropped raise that is no longer news: the raiser has raised again since. */
   droppedSeen?: boolean;
   /** Raised on another device of the account and brought here (store/copies.ts): shown under that account alone. */
   came?: true;
