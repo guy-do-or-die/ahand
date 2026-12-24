@@ -1,6 +1,6 @@
 # Glossary
 
-One concept, one word. Each row is a word the app shows, in English and in Russian, the catalogue key where it stands, and Core's name for the same thing. Core's names appear on screen only with the lens on (the details), set in mono. The catalogues are `apps/web/src/i18n/common/` and `apps/web/src/screens/*/` (`en.ts`, `ru.ts`), and the kit's `apps/web/src/ui/words.data.ts`. Russian speaks as lowercase «вы».
+One concept, one word. Each row is a word the app shows, in English and in Russian, the catalogue key where it stands, and Core's name for the same thing. Core's names appear on screen only with the lens on (the details), set in mono. The catalogues are `apps/web/src/i18n/common/` and `apps/web/src/screens/*/` (`en.ts`, `ru.ts`), and the kit's `apps/web/src/ui/words.data.ts`. Russian speaks as lowercase «вы». An account, and whoever passed a Hand on, is never called a person on screen: an app or an agent takes part as anyone does, so a sheet is an "Account" and a route counts passes.
 
 The protocol's own terms, as Core defines them, are in [core](core.md) and in Core's comments. `00-project/glossary.md` is the earlier Core's.
 
@@ -23,7 +23,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Signed reply | the raiser's reply | расписка | `down.none.signedReply` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |
 | Down | Put a 👎 | Поставить 👎 | `down.title` | `downRaiser`, `downGiver`, `Down`; the Signal 👎 |
-| Signals | Signals | Сигналы | `common.person.signals` | ✋, 🤝, 🙌, 🙏, 👍 and 👎 of `AHandSignals`, in a person's sheet and in what is added to them; ✋ (`SIGNAL_RAISE`, for raising a Hand) and 🤝 (`SIGNAL_SHAKE`, for passing a thanked Hand on) are counted in the sheet; both are recorded from the viewer's own sheet ("Record") |
+| Signals | Signals | Сигналы | `common.person.signals` | ✋, 🤝, 🙌, 🙏, 👍 and 👎 of `AHandSignals`, in a person's sheet and in what is added to them; ✋ (`SIGNAL_RAISE`, for raising a Hand) and 🤝 (`SIGNAL_SHAKE`, for passing a thanked Hand on) are counted in the sheet; both are recorded from the viewer's own sheet, by a press on the disc that carries what waits |
 | Donee | fund | фонд | `thank.fund.row.any` | `Donee`, `donees`; a fund the configuration names is shown by its name, with who passes the money on to it when that is not the fund itself ("via", «через») |
 | Donation | Send money to a fund | Отправить деньги в фонд | `thank.fund.row.any` | `donate`, `Donated` |
 | Recording the marks | Record | Записать | `thank.signals.row` | `mintThank`, `mintGive`: 🙏 and 🙌 alone, with no money |
