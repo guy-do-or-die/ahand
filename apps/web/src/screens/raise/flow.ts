@@ -234,6 +234,16 @@ async function markDropped(record: HandRecord): Promise<HandRecord> {
   return dropped;
 }
 
+/**
+ * The locked copy is there from the moment the raise has left until its link is saved. Another tab
+ * that followed this raise while it waited in the wallet's window may have called it dropped (its
+ * nonce went to another transaction) and deleted the copy, and the person confirmed after that.
+ */
+async function keepSeed(record: HandRecord, seed: Hex): Promise<void> {
+  if (record.inboxSecret === undefined || (await openSeed(record.intent).catch(() => undefined))) return;
+  await lockSeed(record.intent, seed).catch(() => undefined);
+}
+
 /** The probe of a raise's own effect: a `Raised` by this raiser with this root key and dataHash. */
 export function probeOf(record: HandRecord): Probe | undefined {
   return record.rootKey && record.dataHash ? raisedProbe(record.core as Address, { rootKey: record.rootKey, dataHash: record.dataHash }) : undefined;
@@ -484,6 +494,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
       // Kept before anything is waited for. If the device refuses the write now, this tab still
       // follows the raise to its receipt; only a reload would lose sight of it.
       await put("hands", record).catch(() => undefined);
+      await keepSeed(record, seed);
       ports.onSent(record);
     },
   });
@@ -584,6 +595,7 @@ async function landed(
     ...(txHash ? { txHash } : {}),
   };
   await put("hands", record).catch(() => undefined);
+  if (made) await keepSeed(record, made.seed);
   const locked = record.inboxSecret !== undefined;
   const written = made ? await writeLinks({ site: ctx.site, chainId: ctx.chainId, core: ctx.core, hand: raised.hand, seed: made.seed, described: made.described, options: ctx.options }) : undefined;
   return { ok: true, up: { record, raised, ...(written ? { written } : {}), locked, ...(written && made && Object.keys(made.listSecrets).length > 0 ? { listSecrets: made.listSecrets } : {}) } };

@@ -314,6 +314,68 @@ describe("a batch that never reached the wallet's hands", () => {
   });
 });
 
+describe("a raise left in the wallet's window while another tab opens /raise", () => {
+  /** A wallet that confirms one send at a time, by a key whose confirmations differ; the raise waits for `open`. */
+  const waitingWallet = (key: Hex, window: () => Promise<void>): Double => {
+    const double = batchingWallet(key);
+    const signer = createWalletClient({ account: privateKeyToAccount(key), chain: foundry, transport: http(chain.rpc) });
+    const request = async ({ method, params }: { method: string; params?: unknown }): Promise<unknown> => {
+      if (method === "wallet_getCapabilities") return {};
+      if (method !== "eth_sendTransaction") return double.wallet.transport.request({ method, params } as never);
+      await window();
+      const [tx] = params as [{ to: Address; data: Hex }];
+      // The nonce is the wallet's own, taken as the person confirms.
+      return signer.sendTransaction({ to: tx.to, data: tx.data, gas: 3_000_000n });
+    };
+    return { ...double, wallet: createWalletClient({ account: double.address, chain: foundry, transport: custom({ request }) }) as SignedInWallet };
+  };
+  /** Blocks far enough apart that a wait for a send ends in a dozen of them. */
+  const later = async () => {
+    await rpc("evm_increaseTime", [20]);
+    await mine();
+  };
+
+  test("that tab calls it dropped, the person confirms after all: the link still comes back after a reload", async () => {
+    const key = ANVIL_KEYS[3]!;
+    let verdict: Awaited<ReturnType<typeof resumeRaise>> | undefined;
+    const double = waitingWallet(key, async () => {
+      // The same account sends something else first, and its nonce is gone.
+      const account = privateKeyToAccount(key);
+      const hash = await createWalletClient({ account, chain: foundry, transport: http(chain.rpc) }).sendTransaction({ to: account.address, value: 0n });
+      await client.waitForTransactionReceipt({ hash });
+      // The other tab finds the unfinished raise and follows it to the end of its wait.
+      const found = await unfinished(ctx);
+      verdict = await resumeRaise(found!, ctx, (intent, options) => resume(env(undefined, later), intent, options));
+    });
+    const outcome = await raise(draft("A raise confirmed late", 0n), ctx, portsOf(double, { repeats: false }));
+    expect(verdict).toEqual({ ok: false, problem: { id: "raise.error.dropped" } });
+    if (!outcome.ok) throw new Error(`not raised: ${outcome.problem.id}`);
+    expect(outcome.up.locked).toBe(true);
+
+    closeDb(); // the reload, before the link was saved
+    const kept = await unfinished(ctx);
+    expect(kept).toMatchObject({ status: "up", title: "A raise confirmed late" });
+    const again = await resumeRaise(kept!, ctx, () => Promise.reject(new Error("an up hand needs no look")));
+    expect(again.ok && again.up.written?.address).toBe(outcome.up.written!.address);
+  });
+
+  test("that tab calls it dropped between the hash and the block: the copy is there again once the raise is up", async () => {
+    const double = waitingWallet(ANVIL_KEYS[3]!, async () => undefined);
+    const ports = portsOf(double, { repeats: false });
+    const outcome = await raise(draft("A raise dropped too soon", 0n), ctx, {
+      ...ports,
+      send: async (calls, options) => {
+        const result = await ports.send(calls, options);
+        await resumeRaise((await unfinished(ctx))!, ctx, async (intent) => ({ ok: false, reason: "dropped", step: 0, sent: [], intent }));
+        expect(await lockedIntents()).toEqual([]);
+        return result;
+      },
+    });
+    if (!outcome.ok) throw new Error(`not raised: ${outcome.problem.id}`);
+    expect(await openSeed(outcome.up.record.intent)).toMatch(/^0x[0-9a-f]{32}$/);
+  });
+});
+
 describe("a public Hand's keys for the open lists", () => {
   test("a build with a list gets one per kind for a public Hand, in memory only; never for an unlisted Hand, never without a list", async () => {
     const posting: RaiseContext = { ...ctx, lists: ["bitsocial"] };
