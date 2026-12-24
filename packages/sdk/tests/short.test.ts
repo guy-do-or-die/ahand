@@ -156,7 +156,18 @@ describe("short link (v3: keys checked against what they point at)", () => {
     expect(() => seenShort(`${SITE}/?d=AA`, fragment)).toThrow(LinkError);
     expect(() => seenShort(`${SITE}/short`, fragment)).toThrow(LinkError);
     expect(() => seenShort(`${SITE}/${"A".repeat(OPEN_KEY_CHARS)}`, fragment)).toThrow(LinkError);
-    expect(() => seenShort(`${SITE}/${"A".repeat(CARD_KEY_CHARS)}?x=1`, fragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/${"A".repeat(CARD_KEY_CHARS)}?d=AA`, fragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/h/?x=1&d=AA`, fragment)).toThrow(LinkError);
+    expect(() => seenShort(`${SITE}/short?x=1`, fragment)).toThrow(LinkError);
+  });
+
+  it("skips the query parameters a site it was posted on added, as a long address does", () => {
+    const bare = makeShortRecords(HIDDEN, "bare", SALT);
+    const card = makeShortRecords(UNLISTED, "card", SALT);
+    for (const made of [bare, card]) {
+      const [before, fragment] = shortAddressOf(SITE, made).link.split("#");
+      expect(seenShort(`${before}?fbclid=IwAR0abc&utm_source=x`, fragment)).toEqual(seenShort(before, fragment));
+    }
   });
 
   it("stores the address without its site, and puts it back on any site", () => {

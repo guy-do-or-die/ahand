@@ -282,7 +282,8 @@ export interface SeenShort {
 /**
  * Reads a short address with a key after `#`: what stood before `#` (empty when the key was
  * pasted alone) and the fragment. Undefined when the fragment is not a short link's key; throws
- * when it is, under a path no short link stands at.
+ * when it is, under a path no short link stands at. Query parameters other than `d` are someone
+ * else's (a site a link was posted on adds its own) and are skipped, as `openAddress` skips them.
  */
 export function seenShort(before: string, fragment: string): SeenShort | undefined {
   const key = shortKeyIn(fragment);
@@ -291,7 +292,7 @@ export function seenShort(before: string, fragment: string): SeenShort | undefin
   let path: string;
   try {
     const url = new URL(before);
-    if (url.search !== "") throw new LinkError("malformed", "a short link takes nothing in the query");
+    if (url.search.slice(1).split("&").some((part) => part.startsWith("d="))) throw new LinkError("malformed", "a short link has no public part before its #");
     path = url.pathname;
   } catch (error) {
     if (error instanceof LinkError) throw error;

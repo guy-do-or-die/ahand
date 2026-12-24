@@ -48,6 +48,9 @@ test("an address with a path: /<card key>#K, and another link's card key before 
   expect(fragment).toMatch(/^[A-Za-z0-9_-]{23}$/);
   const back = await openShort(seenShort(before, fragment)!, before, SITE, [relay.url]);
   expect(`${back.before}#${back.fragment}`).toBe(long);
+  // The site it was posted on put its own parameter before the `#`: the same address, without it.
+  const tapped = `${before}?fbclid=IwAR0abc`;
+  expect(await openShort(seenShort(tapped, fragment)!, tapped, SITE, [relay.url])).toEqual(back);
   const other = split((await makeShort(long, SITE, [relay.url]))!.link);
   await expect(openShort(seenShort(other.before, fragment)!, other.before, SITE, [relay.url])).rejects.toBeInstanceOf(ShortNotFound);
 });

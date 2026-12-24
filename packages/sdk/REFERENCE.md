@@ -3174,7 +3174,7 @@ The open key a path is (`/<open key>`), or undefined. (`src/short.ts`)
 seenShort(before: string, fragment: string): SeenShort | undefined
 ```
 
-Reads a short address with a key after `#`: what stood before `#` (empty when the key was pasted alone) and the fragment. Undefined when the fragment is not a short link's key; throws when it is, under a path no short link stands at. (`src/short.ts`)
+Reads a short address with a key after `#`: what stood before `#` (empty when the key was pasted alone) and the fragment. Undefined when the fragment is not a short link's key; throws when it is, under a path no short link stands at. Query parameters other than `d` are someone else's (a site a link was posted on adds its own) and are skipped, as `openAddress` skips them. (`src/short.ts`)
 
 ### `restOf`
 
