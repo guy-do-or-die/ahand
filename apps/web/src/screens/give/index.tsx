@@ -1,5 +1,5 @@
 import { marginOf, newKey, raiserShakes, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
-import { publicKeyOf, type Hex } from "@ahand/deliver";
+import type { Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
 
@@ -10,7 +10,6 @@ import { t, useLang } from "../../i18n";
 import { takeCarriedDraft, useHoldsDraft, useHoldsLink } from "../../link-carry";
 import { arrivedAt, navigate } from "../../router";
 import { cameBack, useKept } from "../../tab-kept";
-import { deviceClock } from "../../store/db";
 import { useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import {
@@ -48,7 +47,7 @@ import { measureSymbol, useMeasure } from "../../shell/funds";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
 import { KeepAnswer } from "./OtherDevice";
-import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
+import { relayCount, retryNow, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
@@ -56,7 +55,8 @@ import { Refused } from "../hand/Refused";
 import { isListed, useDecimals, raiserOf, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
 import { tendHeld } from "./release";
-import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
+import { sendAnswer } from "./send";
+import { answerWords, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
 import { AnswerThread } from "./Thread";
 import { answersFrom, useCameBy, type CameBy } from "../shake/own";
 import { watchKey } from "../../notify";
@@ -349,19 +349,15 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
       return;
     }
     try {
-      const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, undefined, { answerSalt: outcome.answer.salt });
-      if (entry.chatKey) {
-        // Who signed the Give, which a signed reply must name, and the gist: the device's, beside the outbox entry.
-        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, ...(wallet.status === "connected" ? {} : { nobodyIn: true as const }), ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
-      }
+      // Who signed the Give, which a signed reply must name, and the gist: the device's, beside the outbox entry.
+      const nobodyIn = wallet.status === "connected" ? {} : { nobodyIn: true as const };
+      const entry = await sendAnswer(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, outcome.answer.salt, { giver: signer, ...nobodyIn, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}) });
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
       // The details go on the raiser's reply wherever in the site the giver stands by then.
       if (held) void tendHeld().catch(() => undefined);
       // Inside a Farcaster client the giver may be told of the raiser's reply and of the thanks for this Give.
-      if (entry.chatKey) {
-        const { give } = outcome.signedGive;
-        void watchKey("giver", entry.chatKey, { ask: true, thanks: { chainId: ref.chainId, core: ref.core, handId: ref.handId, signer: give.signer, dataHash: give.dataHash } });
-      }
+      const { give } = outcome.signedGive;
+      void watchKey("giver", entry.chatKey, { ask: true, thanks: { chainId: ref.chainId, core: ref.core, handId: ref.handId, signer: give.signer, dataHash: give.dataHash } });
     } catch {
       // Not written down by the outbox: the fallback below still holds the link, and the giver's record the salt.
       await keepByHand();
