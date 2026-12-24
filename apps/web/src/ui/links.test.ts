@@ -98,6 +98,12 @@ describe("links in a person's words", () => {
     expect(links("https://a.vermögensberater/x")[0]!.text).toBe("https://a.xn--vermgensberater-ctb/x");
   });
 
+  test("a file of this site is no screen of the app: its address is a link out, whole", () => {
+    for (const path of ["/exit.html", "/ahand.html", "/paper/ahand-whitepaper-0.1-en.pdf", "/exit.html?x=1#y"]) expect(links(`${HERE}${path}`)).toEqual([{ text: `${HERE}${path}`, href: `${HERE}${path}`, own: false }]);
+    // A dot after the path is no file's.
+    expect(links("https://ahand.in/4?d=a.b#k.l")[0]!.href).toBe("/4?d=a.b#k.l");
+  });
+
   test("words with no address in them come back whole", () => {
     expect(linksIn("Café Lumen, two minutes from the station.", HERE)).toEqual(["Café Lumen, two minutes from the station."]);
     expect(linksIn("", HERE)).toEqual([]);

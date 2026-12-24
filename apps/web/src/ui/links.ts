@@ -20,6 +20,8 @@ import { HIDDEN_CHARS } from "./judge";
  * - an address of this very site is said to be its own (`own`), so the page can open it in place. Its
  *   link is the path alone, so one whose path a browser would read as another host
  *   (`https://ahand.in//other.example`) is no link: no page of this site stands there.
+ *   A file of this site (`/exit.html`, the whitepaper's PDF) is not one of the app's screens, so its
+ *   address is a link like any other site's and the browser opens the file.
  *
  * What stays is what no reading can settle: a site that lies once the reader is there. Logging in
  * and confirming are done on this site alone.
@@ -27,8 +29,9 @@ import { HIDDEN_CHARS } from "./judge";
 export interface WordsLink {
   /** What is shown: the address as written, with its host as the browser resolves it. */
   text: string;
-  /** Where a press leads: the whole address for another site, the path alone for this one. */
+  /** Where a press leads: the path alone for a screen of this site, the whole address for anything else. */
   href: string;
+  /** Whether it is a screen of this site. */
   own: boolean;
 }
 
@@ -102,8 +105,10 @@ function linkOf(written: string, here: string): WordsLink | undefined {
   // A host is a name with a dot in it or a dotted number: one bare word or number is not an address a person meant.
   if (!url.hostname.includes(".")) return undefined;
   const shown = host.toLowerCase() === url.host ? host : url.host;
-  const own = url.origin === here;
-  if (own && url.pathname.startsWith("//")) return undefined;
+  const ours = url.origin === here;
+  if (ours && url.pathname.startsWith("//")) return undefined;
+  // The server gives the app at a path whose last part has no dot, and a file at any other (vercel.json).
+  const own = ours && !/\.[^/]*$/.test(url.pathname);
   return { text: `${scheme.toLowerCase()}${shown}${rest}`, href: own ? `${url.pathname}${url.search}${url.hash}` : url.href, own };
 }
 
