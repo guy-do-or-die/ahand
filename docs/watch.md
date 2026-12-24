@@ -44,7 +44,7 @@ Core has no pause and no owner, so an alarm cannot stop money. It tells you to l
 | `site-files` | The first page, `exit.html` and `ahand.html` match the hashes in `build.json`, and the script of `exit.html` is the one the site's `vercel.json` records |
 | `site-card` | A Hand's address names a card of its own, and the card is drawn |
 | `site-notify` | The notify server has its key |
-| `rpc:<host>` | Each RPC of the app: the right chain, a head under a minute old, and over the app's window of logs every raise Core's state names (none to hold it to when no Hand was raised for two weeks) |
+| `rpc:<host>` | Each RPC of the app: the right chain, a head under a minute old, and over the app's window of logs every raise Core's state names (none to hold it to when no Hand was raised for two weeks). A spare for plain reads (`READS_ONLY` in services.ts: Base's public node, which refuses eth_getLogs) is held to the chain and the head alone |
 | `relay:<host>` | Each relay takes a throwaway event and gives it back on a new connection. The event is addressed to nobody and asks to be dropped after an hour |
 | `gas-bundler`, `gas-paymaster` | The bundler takes the app's EntryPoint on this chain. Circle's paymaster takes this USDC, is not paused and has a price |
 | `privy` | Privy gives the app's settings to the site and lists every address the configuration expects |

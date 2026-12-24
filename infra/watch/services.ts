@@ -155,14 +155,30 @@ async function newestRaises(client: PublicClient, core: Address, now: number, wi
   return { toBlock, ids };
 }
 
-/** Each RPC of the app's configuration: the right chain, a fresh head, and over the window the app asks for every raise Core's state names. */
-export function lookAtRpcs(config: AppConfig, clients: readonly { url: string; client: PublicClient }[], options: { now: number; patience?: Patience }): Promise<Found[]> {
+/**
+ * RPCs the app keeps as a spare for plain reads, whose logs are not asked. Base's public node
+ * answers the chain and the head but refuses eth_getLogs, even over one block, with "request limit
+ * reached" (since 2026-12-23, from every network tried). The app asks it last, after two that
+ * serve logs.
+ */
+export const READS_ONLY: readonly string[] = ["mainnet.base.org"];
+
+/**
+ * Each RPC of the app's configuration: the right chain, a fresh head, and over the window the app
+ * asks for every raise Core's state names; for one of `readsOnly` the chain and the head alone.
+ */
+export function lookAtRpcs(
+  config: AppConfig,
+  clients: readonly { url: string; client: PublicClient }[],
+  options: { now: number; patience?: Patience; readsOnly?: readonly string[] },
+): Promise<Found[]> {
+  const readsOnly = options.readsOnly ?? READS_ONLY;
   const window = config.chain.logWindow ?? 2_000;
   return Promise.all(
     config.chain.rpcUrls.map((url) =>
       checked(
         `rpc:${host(url)}`,
-        "the app's RPC answers for the right chain, is up to date and serves logs",
+        readsOnly.includes(host(url)) ? "the app's spare RPC answers for the right chain and is up to date" : "the app's RPC answers for the right chain, is up to date and serves logs",
         async () => {
           const { client } = clients.find((node) => node.url === url)!;
           const id = await client.getChainId();
@@ -170,6 +186,7 @@ export function lookAtRpcs(config: AppConfig, clients: readonly { url: string; c
           const head = await client.getBlock({ blockTag: "latest" });
           const age = options.now - Number(head.timestamp);
           need(age <= HEAD_AGE, `its newest block is ${age} s old`);
+          if (readsOnly.includes(host(url))) return `block ${head.number}, for plain reads: its logs are not asked`;
           const core = config.cores.canonical!;
           const raises = await newestRaises(client, core, options.now, window);
           const toBlock = raises?.toBlock ?? head.number;

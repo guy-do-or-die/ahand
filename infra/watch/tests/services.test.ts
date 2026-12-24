@@ -248,6 +248,28 @@ describe("the app's RPCs", () => {
     expect(await logsOf(() => [])).toMatchObject({ holds: false });
   }, 30_000);
 
+  test("a spare for plain reads holds on the chain and the head, and its logs are not asked", async () => {
+    let asked = false;
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: async (request) => {
+        const { id, method, params } = (await request.json()) as { id: number; method: string; params: unknown[] };
+        if (method === "eth_getLogs") asked = true;
+        if (method === "eth_getLogs") return Response.json({ jsonrpc: "2.0", id, error: { code: -32_011, message: "request limit reached" } });
+        return Response.json({ jsonrpc: "2.0", id, result: right[method as keyof typeof right]!(params) });
+      },
+    });
+    ends.push(() => server.stop(true));
+    const url = `http://127.0.0.1:${server.port}`;
+    const settings = { ...config, chain: { ...config.chain, rpcUrls: [url] } };
+    const [spare] = await lookAtRpcs(settings, [{ url, client: clientOf(url, 84_532) }], { now: NOW, patience: HASTY, readsOnly: [`127.0.0.1:${server.port}`] });
+    expect(spare).toMatchObject({ holds: true, detail: expect.stringContaining("logs are not asked") });
+    expect(asked).toBe(false);
+    const [full] = await lookAtRpcs(settings, [{ url, client: clientOf(url, 84_532) }], { now: NOW, patience: HASTY, readsOnly: [] });
+    expect(full).toMatchObject({ holds: false, detail: expect.stringContaining("request limit reached") });
+  });
+
   test("one that is gone", async () => {
     const url = "http://127.0.0.1:1";
     const client = { getChainId: () => Promise.reject(new Error("no connection")) } as unknown as PublicClient;
