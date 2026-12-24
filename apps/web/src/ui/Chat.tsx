@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useLang } from "./ambient";
 import { ComposeText } from "./Compose";
 import { clockTime, day, second } from "./format";
+import { Linked } from "./Linked";
 import { Tick } from "./Tick";
 import { useWords } from "./words";
 
@@ -46,7 +47,7 @@ export interface ChatLine {
  * `their` names the other person ("The raiser", "The helper") and `peer` is what `data-from` says
  * for their messages, so a test tells the sides apart; the reader's own carry `data-from="you"`.
  */
-export function Chat({ lines, label, their, peer, testId, replies }: { lines: readonly ChatLine[]; label: string; their: string; peer: string; testId?: string; replies?: number }) {
+export function Chat({ lines, label, their, peer, testId, replies, links = true }: { lines: readonly ChatLine[]; label: string; their: string; peer: string; testId?: string; replies?: number; /** Addresses written out in a message are links (ui/Linked.tsx): people's words, in a conversation and in comments. Off where the words are not a person's. */ links?: boolean }) {
   const words = useWords().chat;
   const lang = useLang();
   // The message whose exact time is shown: one at a time.
@@ -80,7 +81,7 @@ export function Chat({ lines, label, their, peer, testId, replies }: { lines: re
                   <i />
                 </span>
               ) : (
-                line.text
+                links ? <Linked text={line.text} /> : line.text
               )}
               {line.at !== undefined || line.state ? (
                 <span className="ah-chat__meta">

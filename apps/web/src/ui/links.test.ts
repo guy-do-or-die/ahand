@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test";
+
+import { linksIn, type WordsLink } from "./links";
+
+const HERE = "https://ahand.in";
+const links = (text: string) => linksIn(text, HERE).filter((part): part is WordsLink => typeof part !== "string");
+const texts = (text: string) => linksIn(text, HERE).map((part) => (typeof part === "string" ? part : `[${part.text}]`)).join("");
+
+describe("links in a person's words", () => {
+  test("an address written out with http or https is a link, shown as written, and the words round it stay", () => {
+    expect(linksIn("Try https://gigbot.example/start and tell me.", HERE)).toEqual(["Try ", { text: "https://gigbot.example/start", href: "https://gigbot.example/start", own: false }, " and tell me."]);
+    expect(links("http://plain.example")).toEqual([{ text: "http://plain.example", href: "http://plain.example/", own: false }]);
+    expect(texts("two: https://a.example/x, then (https://b.example/y).")).toBe("two: [https://a.example/x], then ([https://b.example/y]).");
+  });
+
+  test("what the sentence puts after an address is the sentence's, and a bracket opened inside the address is the address's", () => {
+    expect(links("See https://en.wikipedia.org/wiki/Hand_(disambiguation).")[0]!.text).toBe("https://en.wikipedia.org/wiki/Hand_(disambiguation)");
+    expect(links("(see https://a.example/path)")[0]!.text).toBe("https://a.example/path");
+    expect(links("«https://a.example/x?y=1»!")[0]!.text).toBe("https://a.example/x?y=1");
+    expect(links("https://a.example/x...")[0]!.text).toBe("https://a.example/x");
+  });
+
+  test("nothing else is a link: other schemes, bare domains, mail, a word for a host", () => {
+    for (const text of ["javascript:alert(1)", "data:text/html,<b>x</b>", "ahand.in/h/7", "www.example.com", "mailto:a@b.example", "ftp://files.example/x", "file:///etc/passwd", "https://localhost/x", "https://intranet/x", "https://", "HTTPS:/one-slash.example"]) expect(links(text), text).toEqual([]);
+    expect(linksIn("javascript:https://x.example", HERE)).toEqual(["javascript:", { text: "https://x.example", href: "https://x.example/", own: false }]);
+  });
+
+  test("an address that shows one place and leads to another is no link at all", () => {
+    for (const text of [
+      "https://ahand.in@evil.example/claim", // a name before the host
+      "https://ahand.in:pass@evil.example/",
+      "https://@evil.example/",
+      "https://ahand.in\\@evil.example/", // a backslash browsers read as a slash
+      "https://evil.example\\.ahand.in/",
+      "https://ahand.in\u200b.evil.example/", // a zero-width space inside
+      "https://ahand.in/\u202egnp.exe", // a direction override inside
+      "https://aha\u00adnd.in/", // a soft hyphen inside
+      "https://ahand.in/\u0000x",
+    ])
+      expect(links(text), JSON.stringify(text)).toEqual([]);
+  });
+
+  test("the host shown is the host the browser goes to: look-alike letters as punycode, numbers as the browser reads them", () => {
+    // Cyrillic а, р and е in "apple".
+    const fake = links("https://\u0430\u0440\u0440l\u0435.com/login")[0]!;
+    expect(fake.text).toMatch(/^https:\/\/xn--[a-z0-9-]+\.com\/login$/);
+    expect(fake.text).not.toMatch(/[^\x00-\x7f]/);
+    expect(fake.href).toBe(fake.text);
+    expect(links("https://пример.рф/путь")[0]!.text).toBe("https://xn--e1afmkfd.xn--p1ai/путь");
+    // A number in another notation is shown as the address it is.
+    expect(links("http://0x7f.0.0.1/admin")[0]!.text).toBe("http://127.0.0.1/admin");
+    expect(links("https://2130706433/")[0]!.text).toBe("https://127.0.0.1/");
+    expect(links("https://Example.COM:443/A")[0]!.text).toBe("https://example.com/A");
+    // Only the case differs: left as written.
+    expect(links("https://GitHub.com/x")[0]!.text).toBe("https://GitHub.com/x");
+    expect(links("HTTPS://a.example/")[0]!.text).toBe("https://a.example/");
+  });
+
+  test("an address of this site is its own, and its link is the path alone, with what follows #", () => {
+    expect(links("https://ahand.in/h/7#k7-xyz")).toEqual([{ text: "https://ahand.in/h/7#k7-xyz", href: "/h/7#k7-xyz", own: true }]);
+    expect(links("https://ahand.in")).toEqual([{ text: "https://ahand.in", href: "/", own: true }]);
+    // Another host of the same name, or the same name on http, is another site.
+    expect(links("https://www.ahand.in/x")[0]!.own).toBe(false);
+    expect(links("http://ahand.in/x")[0]!.own).toBe(false);
+    expect(links("https://ahand.in.evil.example/x")[0]!).toEqual({ text: "https://ahand.in.evil.example/x", href: "https://ahand.in.evil.example/x", own: false });
+  });
+
+  test("words with no address in them come back whole", () => {
+    expect(linksIn("Café Lumen, two minutes from the station.", HERE)).toEqual(["Café Lumen, two minutes from the station."]);
+    expect(linksIn("", HERE)).toEqual([]);
+  });
+});

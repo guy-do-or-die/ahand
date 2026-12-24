@@ -1,0 +1,105 @@
+import { HIDDEN_CHARS } from "./judge";
+
+/**
+ * Links in a person's words: a Hand's details, a comment, a message. One reading for all three
+ * (ui/Linked.tsx draws it). The words are somebody else's, so a link is made only where the reader
+ * is shown exactly where a press leads:
+ *
+ * - only an address written out with `http://` or `https://` is a link. Anything else (`javascript:`,
+ *   `data:`, a bare domain, a mail address) stays the text it was;
+ * - a link's text is its address and nothing else. No other words can stand over it, because none
+ *   are taken: the address is read out of the plain text;
+ * - the host that is shown is the host the browser goes to. Written in other letters, in another
+ *   notation of numbers or with a default port, it is shown as the browser resolves it (punycode for
+ *   letters that are not ASCII), so a look-alike reads as what it is;
+ * - an address with a name or a password before the host (`https://ahand.in@other.example`), with a
+ *   backslash, or with an invisible or direction-changing character inside it is no link at all:
+ *   each of those shows one place and leads to another;
+ * - an address of this very site is said to be its own (`own`), so the page can open it in place.
+ *
+ * What stays is what no reading can settle: a site that lies once the reader is there. Logging in
+ * and confirming are done on this site alone.
+ */
+export interface WordsLink {
+  /** What is shown: the address as written, with its host as the browser resolves it. */
+  text: string;
+  /** Where a press leads: the whole address for another site, the path alone for this one. */
+  href: string;
+  own: boolean;
+}
+
+export type WordsPart = string | WordsLink;
+
+/** Something that starts like a web address and runs to the next space or quote. */
+const CANDIDATE = /https?:\/\/[^\s<>"'`]+/giu;
+/** Closing marks a sentence puts after an address: they are the sentence's, not the address's. */
+const TRAILING = /[.,;:!?…'"»”’]$/u;
+const PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ["(", ")"],
+  ["[", "]"],
+  ["{", "}"],
+];
+/** Characters nobody sees: controls, formats, and the ones a raiser's words are shown with as tokens. */
+const UNSEEN = new RegExp(`[\\p{Cc}\\p{Cf}${Object.keys(HIDDEN_CHARS).join("")}]`, "u");
+
+function count(text: string, char: string): number {
+  return text.split(char).length - 1;
+}
+
+/** The address without what the sentence put after it. */
+function trimmed(candidate: string): string {
+  let text = candidate;
+  for (;;) {
+    if (TRAILING.test(text)) {
+      text = text.slice(0, -1);
+      continue;
+    }
+    // A closing bracket belongs to the address only when it closes one opened inside it.
+    const pair = PAIRS.find(([, close]) => text.endsWith(close));
+    if (pair && count(text, pair[1]) > count(text, pair[0])) {
+      text = text.slice(0, -1);
+      continue;
+    }
+    return text;
+  }
+}
+
+function linkOf(written: string, here: string): WordsLink | undefined {
+  if (UNSEEN.test(written) || written.includes("\\")) return undefined;
+  const scheme = written.slice(0, written.indexOf("//") + 2);
+  const after = written.slice(scheme.length);
+  const end = after.search(/[/?#]/);
+  const host = end < 0 ? after : after.slice(0, end);
+  const rest = end < 0 ? "" : after.slice(end);
+  // A name before the host is how one address is dressed as another.
+  if (!host || host.includes("@")) return undefined;
+  let url: URL;
+  try {
+    url = new URL(written);
+  } catch {
+    return undefined;
+  }
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) return undefined;
+  // A host is a name with a dot in it or a dotted number: one bare word or number is not an address a person meant.
+  if (!url.hostname.includes(".")) return undefined;
+  const shown = host.toLowerCase() === url.host ? host : url.host;
+  const own = url.origin === here;
+  return { text: `${scheme.toLowerCase()}${shown}${rest}`, href: own ? `${url.pathname}${url.search}${url.hash}` : url.href, own };
+}
+
+/** The words as they were, cut where an address stands: text and links in their order. `here`: this site's origin. */
+export function linksIn(text: string, here: string): WordsPart[] {
+  const parts: WordsPart[] = [];
+  let at = 0;
+  for (const found of text.matchAll(CANDIDATE)) {
+    const written = trimmed(found[0]);
+    const link = linkOf(written, here);
+    if (!link) continue;
+    const start = found.index!;
+    if (start > at) parts.push(text.slice(at, start));
+    parts.push(link);
+    at = start + written.length;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
+}

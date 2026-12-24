@@ -279,7 +279,7 @@ export function HandyChat({ page, onBusy, testId = TID.shell.handyChat }: { page
         }}>
         {/* Handy speaks first; the conversation stands at the field's side, as in a messenger. */}
         <div className="ah-handy-chat__flow">
-          <Chat lines={[{ id: "hello", mine: false, text: t("common.handy.hello"), at: opened }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
+          <Chat links={false} lines={[{ id: "hello", mine: false, text: t("common.handy.hello"), at: opened }, ...chat]} label={t("common.handy.conversation")} their={t("common.handy.title")} peer="handy" />
           {lines.length === 0 ? (
             <>
               {/* What one might ask here, in one's own voice: faint replies on the asker's side, sent by a press. */}

@@ -823,6 +823,25 @@
   border-radius: 18px 18px 6px 18px;
   background: var(--ink-a15);
 }
+/* An address in a person's words (ui/Linked.tsx): the words' own ink and size, underlined as a
+   link is everywhere, and broken anywhere so a long one stays inside its message. */
+.ah-words-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ink-a45);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .ah-words-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+.ah-words-link:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
 /* The other side is writing: three dots in the message, lighting one after another, as a
    messenger shows it. With reduced motion they stand still, half lit. */
 .ah-chat__writing {

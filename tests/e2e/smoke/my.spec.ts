@@ -718,3 +718,42 @@ test("several answers are read by their first lines: each is a row, the one pres
   await expect(card(second).getByTestId("my-answer-thank")).toBeVisible({ timeout: 20_000 });
   await expect(card(first)).toHaveAttribute("data-shut", "");
 });
+
+test("addresses in people's words are links where the reader sees where they lead: in a hand's details and in a message, and nowhere else", async ({ page, baseURL }) => {
+  const hand = myRaise("--days", "3", "--title", "Who can try Gig Bot and tell me where it lost them?", "--content", "Start at https://gigbot.example/start (it takes a minute). Not a link: javascript:alert(1)");
+  const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", "4");
+  expect(give.ok).toBe(true);
+  const own = `${new URL(baseURL!).origin}/raise`;
+  expect(craft<{ ok: boolean }>("deliver-send", give.address, "--text", `I wrote it up at https://notes.example/gig_(v2). Raise yours: ${own} and not https://ahand.in@evil.example/claim`)).toMatchObject({ ok: true });
+
+  await openMine(page, hand);
+  await page.goto(`/my/raised/${hand.handId}`);
+  await pickDevAccount(page, 1);
+  await unlock(page);
+
+  // The hand's details: one link, to the address as written, opening apart and telling that site nothing.
+  const words = page.getByTestId("hand-card").locator(".ah-hand__content");
+  await expect(words).toContainText("Start at https://gigbot.example/start (it takes a minute).", { timeout: 20_000 });
+  const inWords = words.locator("a");
+  await expect(inWords).toHaveCount(1);
+  await expect(inWords).toHaveText("https://gigbot.example/start");
+  await expect(inWords).toHaveAttribute("href", "https://gigbot.example/start");
+  await expect(inWords).toHaveAttribute("target", "_blank");
+  await expect(inWords).toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
+  // The title is never a link.
+  await expect(page.getByTestId("hand-card").locator(".ah-hand__title a")).toHaveCount(0);
+
+  // The helper's message: a link out with its bracket, a link to this site as a path, and the dressed-up address left as words.
+  const message = page.getByTestId("my-thread").locator('[data-from="giver"]').first();
+  await expect(message).toContainText("https://ahand.in@evil.example/claim", { timeout: 30_000 });
+  const inMessage = message.locator("a.ah-words-link");
+  await expect(inMessage).toHaveCount(2);
+  await expect(inMessage.nth(0)).toHaveText("https://notes.example/gig_(v2)");
+  await expect(inMessage.nth(0)).toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
+  await expect(inMessage.nth(1)).toHaveText(own);
+  await expect(inMessage.nth(1)).toHaveAttribute("href", "/raise");
+  await expect(inMessage.nth(1)).not.toHaveAttribute("target", "_blank");
+  // Pressed, the site's own link is ordinary navigation in the same tab.
+  await inMessage.nth(1).click();
+  await expect(page).toHaveURL(/\/raise$/);
+});

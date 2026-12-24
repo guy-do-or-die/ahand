@@ -47,6 +47,8 @@ export { amountsIn, payeeOf, readAddress, readRaiserWords, readMoney, type Addre
 export type { GiveSigning, PayeeChoice, Picked } from "./payee";
 export { QR_MAX_VERSION, QR_MIN_PIXELS_PER_MODULE, QR_QUIET_MODULES, qrOf, qrSegments, type QrCode } from "./qr-code";
 export { lineLanded, receiptAmounts, receiptLines, type ReceiptAmounts, type ReceiptLine, type ReceiptLines } from "./receipt";
+export { Linked } from "./Linked";
+export { linksIn, type WordsLink, type WordsPart } from "./links";
 export { Row, Rows } from "./Rows";
 export { LinkOut, type ShortOut } from "./LinkOut";
 export { ActButton } from "./ActButton";

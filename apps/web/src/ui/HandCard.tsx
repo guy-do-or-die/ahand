@@ -8,6 +8,7 @@ import { Flip, useTwistWords } from "./Flip";
 import { atLeast, count, day, inBothZones, minute, money, moneyExact, percent, span, unitsText } from "./format";
 import { GestureEmoji } from "./Gesture";
 import { amountsIn, readRaiserWords, type MentionedAmount, type WordsReading } from "./judge";
+import { Linked } from "./Linked";
 import { Addr } from "./Addr";
 import { useOpenOne } from "./open-one";
 import type { AccountName } from "../names";
@@ -609,14 +610,19 @@ function DateSource({ id, field, handId, seconds, timeZone, block }: { id: strin
  * direction control inside cannot turn the card's own words), with each invisible or
  * direction-changing character drawn as a small token such as ⟨RLO⟩ in place of the character
  * itself, and look-alike words and digits marked. For any screen that shows a raiser's words.
+ *
+ * `links`: an address written out in the plain stretches of the text is a link (ui/Linked.tsx).
+ * Only there: a stretch ends at every token and every marked word, so an address with either
+ * inside it is cut before it has a host, and is no link. Not for a title, which may stand inside
+ * a row that is itself a link.
  */
-export function RaiserText({ text, reading, block = false }: { text: string; reading?: WordsReading; block?: boolean }) {
+export function RaiserText({ text, reading, block = false, links = false }: { text: string; reading?: WordsReading; block?: boolean; links?: boolean }) {
   const words = useWords().hand;
   const read = useMemo(() => reading ?? readRaiserWords(text), [reading, text]);
   return (
     <bdi dir="auto" className="ah-raiser__text">
       {read.pieces.map((piece, index) => {
-        if (piece.kind === "text") return <Fragment key={index}>{piece.text}</Fragment>;
+        if (piece.kind === "text") return <Fragment key={index}>{links ? <Linked text={piece.text} /> : piece.text}</Fragment>;
         if (piece.kind === "hidden") {
           const breaks = block && (piece.name === "LS" || piece.name === "PS");
           return (
@@ -716,7 +722,7 @@ function RaiserWords({
         </Heading>
         {content && contentRead ? (
           <p ref={contentRef} className={clsx("ah-hand__content", clamped && "ah-clamp ah-clamp--content")}>
-            <RaiserText text={content} reading={contentRead} block />
+            <RaiserText text={content} reading={contentRead} block links />
           </p>
         ) : null}
         {long || open ? (
