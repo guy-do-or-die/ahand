@@ -197,16 +197,18 @@ function CoreLine({ core }: { core: string }) {
 
 export function Footer() {
   const core = config.cores.canonical ?? config.cores.trusted.find((c) => c.chainId === config.chain.id)!.core;
-  const link = "inline-flex min-h-11 items-center text-[length:var(--fs-body-sm)] text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-[1.5px] underline-offset-[5px] hover:text-ink";
+  const link = "inline-flex min-h-11 items-center whitespace-nowrap text-[length:var(--fs-body-sm)] text-[color:var(--ink-a70)] underline decoration-[color:var(--ink-a30)] decoration-[1.5px] underline-offset-[5px] hover:text-ink";
   // Off the lens the footer is where else aHand is (shell/Social.tsx) and the three switches. The
   // lens adds its two: Core's line beside the switches, and "Do it without us" beside the links
   // out. Both stand in room the footer already has, so turning the lens on and off moves nothing:
   // in one row on a wide screen, and on a narrow one in a second row, the link under the marks and
-  // Core's line under the switches, whose place is kept while the lens is off.
+  // Core's line under the switches, whose place is kept while the lens is off. The link keeps to
+  // one line: on a phone of 320px its column is a little narrower than the words, and the room
+  // before Core's line takes the rest.
   const lens = useLens();
   return (
     <footer data-testid={TID.shell.footer} className="mt-10 border-t border-solid border-[color:var(--ink-a10)] px-4 pb-6 pt-4 sm:px-6 md:px-10">
-      <div className="flex items-start gap-x-3">
+      <div className="flex items-start gap-x-6">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5">
           <Social />
           {lens ? (

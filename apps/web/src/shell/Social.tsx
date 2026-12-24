@@ -4,10 +4,11 @@ import { TID } from "../testids";
 /**
  * Where else aHand is: the footer's row of links out, on every screen. Each is the place's own
  * mark, drawn as the footer's switches are (shell/LensToggle.tsx, ui/ThemeToggle.tsx): a bare ink
- * glyph in a 44×44 box, with no word, no rim and no fill. A word is not shown, so each link is
- * named in full for a screen reader and in its hint ("aHand on Telegram").
+ * glyph in a box as tall as theirs, with no word, no rim and no fill. A word is not shown, so each
+ * link is named in full for a screen reader and in its hint ("aHand on Telegram").
  *
- * The marks stand a tone quieter than the switches beside them: the switches set this device, and
+ * The marks stand a tone quieter than the switches beside them, closer together than the switches
+ * and apart from them by more room than either keeps inside: the switches set this device, and
  * these lead away from the page. They open a new tab and send no referrer.
  *
  * The list is the places that exist: one that is closed is taken out here. The row stays in one
