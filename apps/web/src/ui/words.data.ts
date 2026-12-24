@@ -362,7 +362,7 @@ const RU: Words = {
     shakenFrom: (list: string, n: number) => (n === 0 ? `Передано через ${list}` : n === 1 ? `${list} и ещё кто-то передали дальше` : `${list} и ещё ${n} передали дальше`),
     shakenYou: "Вы передали дальше",
     shakenFromYou: (list: string) => `${list} и вы передали дальше`,
-    margin: (amount: string, n: number, yours?: boolean) => (ruHands.select(n) === "one" && !yours ? `оставил себе ${amount}` : `оставили себе ${amount}`),
+    margin: (amount: string, n: number, yours?: boolean) => (n === 1 && !yours ? `оставил себе ${amount}` : `оставили себе ${amount}`),
     share: (amount: string) => `себе ${amount}`,
     flagged: "Одна из передач назвала",
     you: "Дошло до вас",

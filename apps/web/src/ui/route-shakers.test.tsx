@@ -272,6 +272,8 @@ describe("the receiver's card as the route", () => {
     expect(ru.shaken(21)).toBe("Передано дальше 21 раз");
     expect(ru.shaken(33)).toBe("Передано дальше 33 раза");
     expect(ru.margin("$3", 1)).toBe("оставил себе $3");
+    // A route's line counts passes and names nobody, so what many of them kept is said in the plural at 21 too.
+    expect(ru.margin("$3", 21)).toBe("оставили себе $3");
     expect(ru.margin("$3", 33)).toBe("оставили себе $3");
     expect(ru.you).toBe("Дошло до вас");
   });
