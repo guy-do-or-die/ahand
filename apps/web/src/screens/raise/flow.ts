@@ -601,6 +601,11 @@ export function stopWaiting(record: HandRecord): void {
   notWaited.add(record.intent);
 }
 
+/** Whether this tab was told to stop waiting for that raise. */
+export function stoppedWaiting(record: HandRecord): boolean {
+  return notWaited.has(record.intent);
+}
+
 /** Raises this device kept that are still on their way, or up and waiting for "I saved the link". */
 export async function unfinished(ctx: RaiseContext): Promise<RaiseRecord | undefined> {
   const records: RaiseRecord[] = await all("hands");

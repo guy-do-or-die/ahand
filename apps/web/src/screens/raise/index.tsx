@@ -28,6 +28,7 @@ import {
   raise,
   rebuild,
   resumeRaise,
+  stoppedWaiting,
   stopWaiting,
   unfinished,
   type Draft,
@@ -259,14 +260,12 @@ export default function RaiseScreen() {
     lookedWith.current = account;
     setProblem(undefined);
     setPhase({ kind: "pending", record, unknown, ...(said ? { said } : {}) });
-    try {
-      const outcome = await resumeRaise(record, ctx, (intent, options) => tx.resume(intent, options), account);
-      looking.current = false;
-      if (live.current) finish(outcome);
-    } catch {
-      looking.current = false;
-      if (live.current) finish({ ok: false, problem: { id: "raise.error.lostSight", pending: true } });
-    }
+    const lost: Outcome = { ok: false, problem: { id: "raise.error.lostSight", pending: true } };
+    const outcome = await resumeRaise(record, ctx, (intent, options) => tx.resume(intent, options), account).catch(() => lost);
+    looking.current = false;
+    // A look that "Stop waiting" cut short has nothing to say: the form stays.
+    if (!live.current || (!outcome.ok && outcome.problem.pending && stoppedWaiting(record))) return;
+    finish(outcome);
   };
 
   const finish = (outcome: Outcome) => {
