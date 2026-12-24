@@ -692,9 +692,9 @@
   border-radius: var(--r-card-lg);
 }
 
-/* ── Compose surface (Raise): the title in the poster face and the details under it ──────────
+/* ── Compose surface (Raise, Give): the title in the poster face and the details under it ──────────
    What a Hand says is typed as one thing, the way a note is written: no frame, no label between
-   the two parts, one line under both. The title is the one loud thing the screen asks for; the
+   the two parts, one line under both. The title is the one loud thing the screen asks for (on /give, the answer's first line); the
    details are plain text. (screens/raise/parts.tsx, Poster.) */
 .ah-post {
   display: flex;

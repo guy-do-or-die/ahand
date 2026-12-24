@@ -26,8 +26,6 @@ export interface ComposeTextProps extends Omit<TextareaHTMLAttributes<HTMLTextAr
    * room at once, so the place is as tall as the tallest and changing the placeholder moves nothing.
    */
   room?: readonly string[];
-  /** The fewest lines the text is tall, however little is in it. */
-  minRows?: number;
   ref?: Ref<HTMLTextAreaElement>;
 }
 
@@ -36,7 +34,7 @@ export interface ComposeTextProps extends Omit<TextareaHTMLAttributes<HTMLTextAr
  * cell and gives the cell its height, in the text's own face, so nothing typed is ever out of
  * sight and no script measures anything.
  */
-export function ComposeText({ value, face = "text", room, minRows = 1, placeholder, ref, ...rest }: ComposeTextProps) {
+export function ComposeText({ value, face = "text", room, placeholder, ref, ...rest }: ComposeTextProps) {
   const look = clsx("ah-compose", face === "text" && "ah-compose--body");
   const unseen = value !== "" ? [value] : (room ?? (placeholder ? [placeholder] : []));
   return (
@@ -46,11 +44,6 @@ export function ComposeText({ value, face = "text", room, minRows = 1, placehold
           {`${text} `}
         </span>
       ))}
-      {minRows > 1 ? (
-        <span className={clsx(look, "ah-grow__ghost")} aria-hidden="true">
-          {`${"\n".repeat(minRows - 1)} `}
-        </span>
-      ) : null}
       <textarea ref={ref} {...rest} className={look} rows={1} value={value} placeholder={placeholder} />
     </div>
   );

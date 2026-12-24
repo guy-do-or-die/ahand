@@ -44,16 +44,17 @@ const EXAMPLE_FADE_MS = 180;
  * typed. The empty title is as tall as the tallest example, so a change of example moves nothing.
  *
  * An answer is typed the same way on /give (`fields`): its first line, which goes at once with the
- * Give, and the details under it, which wait for the asker's reply. There the first line is plain
- * text with one fixed hint, and the ids and the words are the answer's own.
+ * Give, set as a Hand's title is, and the details under it, which wait for the asker's reply. There
+ * the first line has one fixed hint and no turning examples, and the ids and the words are the
+ * answer's own.
  */
 export interface PosterFields {
-  head: { id: string; testId: string; describedBy: string; placeholder: string; face: "title" | "text" };
-  body: { id: string; testId: string; describedBy: string; placeholder: string; label: string; minRows?: number };
+  head: { id: string; testId: string; describedBy: string; placeholder: string };
+  body: { id: string; testId: string; describedBy: string; placeholder: string; label: string };
 }
 
 const RAISE_FIELDS: PosterFields = {
-  head: { id: "raise-what", testId: TID.raise.what, describedBy: "raise-what-hint raise-what-count", placeholder: "", face: "title" },
+  head: { id: "raise-what", testId: TID.raise.what, describedBy: "raise-what-hint raise-what-count", placeholder: "" },
   body: { id: "raise-details", testId: TID.raise.details, describedBy: "raise-what-hint raise-details-count", placeholder: "raise.details.placeholder", label: "raise.details.label" },
 };
 
@@ -122,7 +123,7 @@ export function Poster({
   return (
     <Compose over={titleOver || detailsOver}>
       <ComposeText
-        face={look.head.face}
+        face="title"
         // The empty title has room for every example, so a change of example moves nothing.
         {...(examples ? { room: EXAMPLES.map((example) => t(titleKey(example))) } : {})}
           ref={head}
@@ -165,7 +166,6 @@ export function Poster({
           data-testid={look.body.testId}
           value={details}
           maxLength={detailsMax}
-          {...(look.body.minRows ? { minRows: look.body.minRows } : {})}
           placeholder={t(look.body.placeholder)}
           aria-label={t(look.body.label)}
           aria-describedby={look.body.describedBy}

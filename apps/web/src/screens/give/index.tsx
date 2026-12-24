@@ -587,8 +587,8 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             titleOver={false}
             detailsOver={false}
             fields={{
-              head: { id: "give-words", testId: TID.give.words, describedBy: "give-words-hint give-words-count", placeholder: "give.hook.placeholder", face: "text" },
-              body: { id: "give-gist", testId: TID.give.gist, describedBy: "give-words-hint give-gist-count", placeholder: "give.gist.placeholder", label: "give.gist.label", minRows: 3 },
+              head: { id: "give-words", testId: TID.give.words, describedBy: "give-words-hint give-words-count", placeholder: "give.hook.placeholder" },
+              body: { id: "give-gist", testId: TID.give.gist, describedBy: "give-words-hint give-gist-count", placeholder: "give.gist.placeholder", label: "give.gist.label" },
             }}
           />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">

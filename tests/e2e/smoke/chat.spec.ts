@@ -677,7 +677,7 @@ test("a hand with no reward: the details go once the raiser replies, as the line
   const { raiser, giver, contexts } = await two(browser);
   await raiserOpens(raiser, raised);
   await giverOpens(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!));
-  await expect(giver.locator("#give-words-hint")).toHaveText("This hand carries no reward: a thank-you only. The first line goes to the raiser at once, the details once they reply.");
+  await expect(giver.locator("#give-words-hint")).toHaveText("This hand carries no reward: a thank-you only. The raiser gets the first line at once. Details are optional and go once they reply.");
   await expect(giver.getByTestId("give-down")).toHaveAttribute("data-value", "reward", { timeout: 20_000 });
   await giverSends(giver, HOOK, GIST);
   await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
