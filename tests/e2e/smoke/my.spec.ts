@@ -917,6 +917,35 @@ for (const [name, whole] of [
   });
 }
 
+test("an answer pressed under a long open one opens where its row stood, with the words that were pressed in view", async ({ page }) => {
+  const hand = myRaise("--days", "3", "--title", "Who knows a dentist open today?");
+  const words = "There is a clinic near the market.";
+  const first = answered(hand, "4", "I know a dentist who takes people the same day.");
+  const second = answered(hand, "5", words);
+  answered(hand, "6", "My aunt is a dentist and she is free on Sunday.");
+  const long = "The clinic is on the second floor, ring the bell twice and ask for the morning desk. ".repeat(4);
+  for (const give of [first, second]) for (let part = 1; part <= 5; part++) wrote(hand, give, `Part ${part}. ${long}`);
+  await openRaised(page, hand);
+  // The page keeps the place itself: a browser that holds what is on screen when the page above it shrinks does so only at times.
+  await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
+  await expect(page.getByTestId("my-answer-row")).toHaveCount(3, { timeout: 30_000 });
+  for (const give of [first, second]) await expect(cardOf(page, give).getByTestId("my-answer-messages")).toHaveAttribute("data-value", "5", { timeout: 20_000 });
+
+  await cardOf(page, first).getByTestId("my-answer-row").click();
+  await expect(cardOf(page, first).getByTestId("my-thread")).toContainText("Part 5.");
+  const row = cardOf(page, second).getByTestId("my-answer-row");
+  await row.evaluate((node) => window.scrollTo(0, window.scrollY + node.getBoundingClientRect().top - 400));
+  const topOf = () => cardOf(page, second).evaluate((node) => node.getBoundingClientRect().top);
+  expect((await cardOf(page, first).boundingBox())!.height).toBeGreaterThan(800);
+  // Where the row stands at the press itself: Playwright may scroll the page to it first.
+  const pressed = row.evaluate((node) => new Promise<number>((resolve) => node.addEventListener("pointerdown", () => resolve(node.closest("article")!.getBoundingClientRect().top), { once: true })));
+  await row.click();
+  const before = await pressed;
+  await expect(cardOf(page, second).getByTestId("my-thread")).toContainText("Part 5.");
+  await expect(cardOf(page, second).getByTestId("my-thread").getByText(words)).toBeInViewport();
+  await expect.poll(async () => Math.abs((await topOf()) - before), { timeout: 3_000 }).toBeLessThan(8);
+});
+
 test("addresses in people's words are links where the reader sees where they lead: in a hand's details and in a message, and nowhere else", async ({ page, baseURL }) => {
   const hand = myRaise("--days", "3", "--title", "Who can try Gig Bot and tell me where it lost them?", "--content", "Start at https://gigbot.example/start (it takes a minute). Not a link: javascript:alert(1)");
   const give = craft<{ ok: boolean; address: string; giveHash: string }>("give", hand.address, "--giver", "4");

@@ -1,5 +1,5 @@
 import type { HandRef } from "@ahand/deliver";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand } from "../../chain";
@@ -76,11 +76,26 @@ export function AnswerCard(props: {
   const [compared, setCompared] = useState(false);
   const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, decimals, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
+  // Pressed as a row, the answer opens where its row stood: the one open above shuts in the same
+  // moment, and the page under the press would otherwise move by all of its height.
+  const card = useRef<HTMLElement>(null);
+  const pressedAt = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const at = pressedAt.current;
+    pressedAt.current = undefined;
+    if (props.shut || at === undefined || !card.current) return;
+    window.scrollBy(0, card.current.getBoundingClientRect().top - at);
+  }, [props.shut]);
+  const press = () => {
+    pressedAt.current = card.current?.getBoundingClientRect().top;
+    props.onOpen?.();
+  };
+
   const kept = (!judged || judged.verdict === "offline") && read.record.accepted === true;
   if (props.shut && (kept || judged?.verdict === "answer")) {
     return (
-      <article className="ah-answer ah-answer--shut" data-shut="" {...(kept ? { "data-testid": TID.my.answerKept, "data-value": read.record.id } : { "data-testid": TID.my.answer, "data-value": judged!.verdict === "answer" ? judged!.giveHash : "" })}>
-        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} onOpen={props.onOpen} />
+      <article ref={card} className="ah-answer ah-answer--shut" data-shut="" {...(kept ? { "data-testid": TID.my.answerKept, "data-value": read.record.id } : { "data-testid": TID.my.answer, "data-value": judged!.verdict === "answer" ? judged!.giveHash : "" })}>
+        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} onOpen={press} />
       </article>
     );
   }
@@ -90,7 +105,7 @@ export function AnswerCard(props: {
     // that belongs to it is the device's and is shown meanwhile; nothing is offered to act on
     // (no "Thank", no split) until Core has answered for now.
     return (
-      <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} onFocus={props.onOpen} aria-busy={judged ? undefined : "true"}>
+      <article ref={card} className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} onFocus={props.onOpen} aria-busy={judged ? undefined : "true"}>
         <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
         <Loading>{t("my.answers.checking")}</Loading>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
@@ -145,7 +160,7 @@ export function AnswerCard(props: {
   };
 
   return (
-    <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash} onFocus={props.onOpen}>
+    <article ref={card} className="ah-answer flex flex-col gap-4" data-testid={TID.my.answer} data-value={judged.giveHash} onFocus={props.onOpen}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
@@ -230,7 +245,7 @@ function Twin({ payee, gets, onOk }: { payee: Address; gets: string | undefined;
  * messages the helper wrote after them, and whether the last reply is still not delivered, are said
  * here, since the conversation that shows them is shut: the details a reply asked for come as such a message.
  */
-function ShutRow({ record, handKey, ref_, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; onOpen: (() => void) | undefined }) {
+function ShutRow({ record, handKey, ref_, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; onOpen: () => void }) {
   const lang = useLang();
   const peer = record.replyTo as Hex | undefined;
   const heard = useHeard(peer ? threadKey(handKey, peer) : undefined);
