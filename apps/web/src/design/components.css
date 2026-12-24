@@ -415,7 +415,8 @@
 }
 
 /* What an action waits for, as a press that takes the caret there (ui/Sectioned.tsx WaitNote): the
-   line's own words underlined as a quiet text action is, with a taller press area that moves nothing. */
+   words keep their look and a dotted line says they can be pressed, as a figure's do, with a taller
+   press area that moves nothing. */
 .ah-wait {
   display: block;
   margin: -12px 0;
@@ -424,8 +425,7 @@
   background: none;
   text-align: start;
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: var(--ink-a30);
+  text-decoration: underline dotted var(--ink-a45);
   text-underline-offset: 4px;
 }
 
