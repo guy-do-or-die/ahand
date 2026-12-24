@@ -19,7 +19,7 @@ const en = {
 
   "hand.receipt.reading": "Reading how it ended from the chain's own records…",
   "hand.receipt.failed": "Can't read how it ended right now. The hand is closed all the same.",
-  "hand.newer.look": "Look for a newer hand by this raiser",
+  "hand.newer.look": "Look for a newer hand from the same account",
   "hand.newer.meta": "Reads {n, plural, one {the one hand} other {the # hands}} raised after this one ({k, plural, one {# request} other {# requests}}). Any of them by the same address counts, even one raised while this one was still open.",
   "hand.newer.metaCapped": "Reads the newest {n, plural, one {# hand} other {# hands}} of the {total, plural, other {#}} raised after this one ({k, plural, one {# request} other {# requests}}). Any of them by the same address counts, even one raised while this one was still open.",
   "hand.newer.nothingAfter": "No hand has been raised after this one yet.",

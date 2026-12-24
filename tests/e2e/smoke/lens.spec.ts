@@ -205,7 +205,7 @@ test("a closed Hand's receipt says who got what in words; the lens adds the addr
   await expect(closed).toContainText(SHORT);
   await expect(page.getByTestId("hand-proof-link").first()).toBeVisible();
   await expect(page.getByTestId("hand-newer-count")).toBeVisible();
-  await expect(page.getByTestId("hand-newer-look")).toBeVisible();
+  await expect(page.getByTestId("hand-newer-look")).toHaveText("Look for a newer hand from the same account");
 });
 
 test("in Russian the switch says what it shows, and the footer carries none of the old line", async ({ browser }) => {

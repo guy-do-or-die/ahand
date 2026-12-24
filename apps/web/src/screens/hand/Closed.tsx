@@ -127,7 +127,7 @@ function failureOf(error: unknown): { offline: boolean; detail?: string } {
 }
 
 /**
- * "Look for a newer hand by this raiser": Core numbers its Hands, so every Hand
+ * "Look for a newer hand from the same account": Core numbers its Hands, so every Hand
  * raised after this one has a larger number, and `hands(id).raiser` says whose it is. Core's
  * `handsCount` is read first (one request); then the screen says how many Hands the look reads
  * and in how many requests (each reads up to 200 Hands in one call through the forwarder), and

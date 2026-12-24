@@ -76,7 +76,7 @@ const SAY = {
     thank: "Say thanks",
     compact: "Make my link",
     off: "Send my answer",
-    quiet: "Look for a newer hand by this raiser",
+    quiet: "Look for a newer hand from the same account",
     quietSmall: "Show QR",
     quietText: "Do it without us",
     chips: "The reward",
