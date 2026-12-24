@@ -47,8 +47,10 @@ const CANDIDATE = /https?:\/\/(?:(?=[\x00-\x7f’]|[^…\p{Terminal_Punctuation}
  * of scripts with capitals, are not this: they are shown as punycode.
  */
 const RUN_ON = /[a-z0-9](?:\p{Lo}|[^\x00-\x7f\p{Script=Latin}\p{M}][^.]*$)/iu;
+/** The longest a host can be (253 characters) with a port after it. */
+const MAX_HOST = 260;
 /** Closing marks a sentence puts after an address: they are the sentence's, not the address's. */
-const TRAILING = /[.,;:!?'’]$/u;
+const TRAILING = /[.,;:!?'’]/u;
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["(", ")"],
   ["[", "]"],
@@ -61,22 +63,22 @@ function count(text: string, char: string): number {
   return text.split(char).length - 1;
 }
 
-/** The address without what the sentence put after it. */
+/**
+ * The address without what the sentence put after it. The brackets are counted once: a stranger's
+ * message can be tens of thousands of them, and the page stands still while this runs.
+ */
 function trimmed(candidate: string): string {
-  let text = candidate;
-  for (;;) {
-    if (TRAILING.test(text)) {
-      text = text.slice(0, -1);
-      continue;
-    }
-    // A closing bracket belongs to the address only when it closes one opened inside it.
-    const pair = PAIRS.find(([, close]) => text.endsWith(close));
-    if (pair && count(text, pair[1]) > count(text, pair[0])) {
-      text = text.slice(0, -1);
-      continue;
-    }
-    return text;
+  // Closing brackets that close none opened inside: only those are the sentence's.
+  const loose = new Map(PAIRS.map(([open, close]) => [close, count(candidate, close) - count(candidate, open)]));
+  let end = candidate.length;
+  for (; end > 0; end -= 1) {
+    const last = candidate[end - 1]!;
+    if (TRAILING.test(last)) continue;
+    const left = loose.get(last) ?? 0;
+    if (left <= 0) break;
+    loose.set(last, left - 1);
   }
+  return candidate.slice(0, end);
 }
 
 function linkOf(written: string, here: string): WordsLink | undefined {
@@ -86,8 +88,10 @@ function linkOf(written: string, here: string): WordsLink | undefined {
   const end = after.search(/[/?#]/);
   const host = end < 0 ? after : after.slice(0, end);
   const rest = end < 0 ? "" : after.slice(end);
+  // Longer than any host may be: words, and reading them as one would hold the page still.
+  if (!host || host.length > MAX_HOST) return undefined;
   // A name before the host is how one address is dressed as another.
-  if (!host || host.includes("@") || RUN_ON.test(host)) return undefined;
+  if (host.includes("@") || RUN_ON.test(host)) return undefined;
   let url: URL;
   try {
     url = new URL(written);

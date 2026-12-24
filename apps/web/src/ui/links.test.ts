@@ -20,6 +20,17 @@ describe("links in a person's words", () => {
     expect(links("https://a.example/x...")[0]!.text).toBe("https://a.example/x");
   });
 
+  test("a message of many thousand closing marks is read at once, not in seconds", () => {
+    for (const marks of [")", "]", "}", ".)", "()"]) {
+      const text = `https://a.example/x${marks.repeat(30_000 / marks.length)}`;
+      expect(linksIn(text, HERE).map((part) => (typeof part === "string" ? part : part.text)).join("") === text, marks).toBe(true);
+    }
+    expect(texts("(a https://a.example/x_(y)). [https://a.example/z[1]], {https://a.example/{id}}")).toBe("(a [https://a.example/x_(y)]). [[https://a.example/z[1]]], {[https://a.example/{id}]}");
+    // A host of many thousand characters the words run on from, which is no host.
+    for (const run of ["a—", "aб"]) expect(linksIn(`https://${run.repeat(25_000)}.x`, HERE)).toHaveLength(1);
+    // Counted anew at each mark, one such message took five seconds and more; counted once, a few milliseconds.
+  }, 2_000);
+
   test("nothing else is a link: other schemes, bare domains, mail, a word for a host", () => {
     for (const text of ["javascript:alert(1)", "data:text/html,<b>x</b>", "ahand.in/h/7", "www.example.com", "mailto:a@b.example", "ftp://files.example/x", "file:///etc/passwd", "https://localhost/x", "https://intranet/x", "https://", "HTTPS:/one-slash.example"]) expect(links(text), text).toEqual([]);
     expect(linksIn("javascript:https://x.example", HERE)).toEqual(["javascript:", { text: "https://x.example", href: "https://x.example/", own: false }]);
