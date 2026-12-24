@@ -12,6 +12,8 @@ import { HIDDEN_CHARS } from "./judge";
  * - the host that is shown is the host the browser goes to. Written in other letters, in another
  *   notation of numbers or with a default port, it is shown as the browser resolves it (punycode for
  *   letters that are not ASCII), so a look-alike reads as what it is;
+ * - words written straight after an address, with no space, stay words: the address ends at their
+ *   first stop or bracket, and one whose host itself runs on into them is no link;
  * - an address with a name or a password before the host (`https://ahand.in@other.example`), with a
  *   backslash, or with an invisible or direction-changing character inside it is no link at all:
  *   each of those shows one place and leads to another;
@@ -32,10 +34,21 @@ export interface WordsLink {
 
 export type WordsPart = string | WordsLink;
 
-/** Something that starts like a web address and runs to the next space or quote. */
-const CANDIDATE = /https?:\/\/[^\s<>"'`]+/giu;
+/**
+ * Something that starts like a web address and runs to the next space or quote, or to a stop, a
+ * bracket or a quote of another script (`。`, `，`, `」`, `؟`): words written without spaces go on
+ * after those, and a browser's own copy of an address carries them escaped.
+ */
+const CANDIDATE = /https?:\/\/(?:(?=[\x00-\x7f’]|[^…\p{Terminal_Punctuation}\p{Ps}\p{Pe}\p{Pi}\p{Pf}])[^\s<>"'`])+/giu;
+/**
+ * A host the words run straight on from (`a.exampleです`, `a.example—да`): an ASCII letter followed
+ * by one of a script without capitals, or a last label that is ASCII and then something else. Read
+ * as a host, those words would be shown as punycode and lost to the reader. Look-alikes, which are
+ * of scripts with capitals, are not this: they are shown as punycode.
+ */
+const RUN_ON = /[a-z0-9](?:\p{Lo}|[^\x00-\x7f\p{Script=Latin}\p{M}][^.]*$)/iu;
 /** Closing marks a sentence puts after an address: they are the sentence's, not the address's. */
-const TRAILING = /[.,;:!?…'"»”’]$/u;
+const TRAILING = /[.,;:!?'’]$/u;
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["(", ")"],
   ["[", "]"],
@@ -74,7 +87,7 @@ function linkOf(written: string, here: string): WordsLink | undefined {
   const host = end < 0 ? after : after.slice(0, end);
   const rest = end < 0 ? "" : after.slice(end);
   // A name before the host is how one address is dressed as another.
-  if (!host || host.includes("@")) return undefined;
+  if (!host || host.includes("@") || RUN_ON.test(host)) return undefined;
   let url: URL;
   try {
     url = new URL(written);

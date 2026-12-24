@@ -72,6 +72,21 @@ describe("links in a person's words", () => {
     expect(links("https://a.example//b.example/x")[0]!.href).toBe("https://a.example//b.example/x");
   });
 
+  test("words written straight after an address stay words: a link ends at their first stop, bracket or quote", () => {
+    expect(texts("解决了，写在https://notes.example。密码是七二三。 详情见https://notes.example/fix，谢谢")).toBe("解决了，写在[https://notes.example]。密码是七二三。 详情见[https://notes.example/fix]，谢谢");
+    expect(texts("「https://a.example/x」です、https://b.example/y（済）")).toBe("「[https://a.example/x]」です、[https://b.example/y]（済）");
+    expect(texts("“https://a.example/x”很好 https://a.example/y……谢谢 https://a.example/z؟")).toBe("“[https://a.example/x]”很好 [https://a.example/y]……谢谢 [https://a.example/z]؟");
+    // Letters of another script inside a path are the path's.
+    expect(texts("https://ja.wikipedia.org/wiki/日本_(曖昧さ回避)")).toBe("[https://ja.wikipedia.org/wiki/日本_(曖昧さ回避)]");
+  });
+
+  test("a host the words run on from is no link, and the words stay as written; a host in another script is still one", () => {
+    for (const text of ["記事はhttps://a.exampleです", "https://a.example에서 봤어요", "https://a.example—спасибо", "https://a.example的密码是abc.de/x", "https://a.exampleпароль"]) expect(linksIn(text, HERE), text).toEqual([text]);
+    expect(links("https://例え.テスト/x")[0]!.text).toBe("https://xn--r8jz45g.xn--zckzah/x");
+    expect(links("https://münchen.example/x")[0]!.text).toBe("https://xn--mnchen-3ya.example/x");
+    expect(links("https://a.vermögensberater/x")[0]!.text).toBe("https://a.xn--vermgensberater-ctb/x");
+  });
+
   test("words with no address in them come back whole", () => {
     expect(linksIn("Café Lumen, two minutes from the station.", HERE)).toEqual(["Café Lumen, two minutes from the station."]);
     expect(linksIn("", HERE)).toEqual([]);
