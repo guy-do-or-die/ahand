@@ -1,9 +1,9 @@
 /**
  * The landing's example Hands: what people ask their people for, as the person each one reaches
  * would see it. The set is there to show the range, so its members differ on three things at
- * once: the kind of need, the size of the reward (none, a few dollars, tens, hundreds, thousands)
- * and the shape of the route (no Shake, one pass that kept nothing, a few passes with different
- * shares, a dozen and more).
+ * once: the kind of need, the size of the reward (none, a few dollars, tens, hundreds, thousands,
+ * tens of thousands) and the shape of the route (no Shake, one pass that kept nothing, a few passes
+ * with different shares, a dozen and more).
  *
  * An example is here only if it really travels from person to person and paying on thanks suits
  * it: the answer is with someone the raiser cannot find alone, a friend of a friend can point at
@@ -71,6 +71,7 @@ export const EXAMPLES: readonly Example[] = [
   { id: "bank", kind: "local", reward: usd(15), route: [], details: true },
   { id: "chef", kind: "work", reward: usd(2000), route: [usd(300), usd(150), usd(50)], details: false },
   { id: "wheelchair", kind: "favour", reward: 0n, route: [0n], details: true },
+  { id: "cello", kind: "lost", reward: usd(20_000), route: [usd(1000), 0n, usd(500), 0n, usd(500)], details: true },
   { id: "recorder", kind: "thing", reward: usd(80), route: [0n, usd(10), usd(5)], details: true },
   { id: "medic", kind: "person", reward: usd(50), route: chain(17), details: true },
   { id: "drummer", kind: "favour", reward: usd(120), route: [usd(18), 0n], details: true },

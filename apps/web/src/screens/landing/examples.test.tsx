@@ -52,13 +52,14 @@ describe("the set: many examples that differ in kind, in reward and in the route
     for (const kind of kinds) expect(EXAMPLES.filter((one) => one.kind === kind).length, kind).toBeLessThanOrEqual(Math.ceil(EXAMPLES.length / 4));
   });
 
-  test("the reward runs from none through a few dollars, tens and hundreds to thousands", () => {
+  test("the reward runs from none through a few dollars, tens and hundreds to thousands and tens of thousands", () => {
     const sizes = (from: bigint, below: bigint) => EXAMPLES.filter((one) => one.reward >= from * dollar && one.reward < below * dollar).length;
     expect(EXAMPLES.filter((one) => one.reward === 0n).length).toBeGreaterThanOrEqual(2);
     expect(sizes(1n, 20n)).toBeGreaterThanOrEqual(2);
     expect(sizes(20n, 100n)).toBeGreaterThanOrEqual(3);
     expect(sizes(100n, 1000n)).toBeGreaterThanOrEqual(3);
-    expect(sizes(1000n, 1_000_000n)).toBeGreaterThanOrEqual(2);
+    expect(sizes(1000n, 10_000n)).toBeGreaterThanOrEqual(2);
+    expect(sizes(10_000n, 100_000n)).toBeGreaterThanOrEqual(1);
   });
 
   test("the route runs from no pass through one that kept nothing and a few with different shares to a dozen and more", () => {

@@ -21,6 +21,8 @@ const en = {
   "landing.example.chef.title": "We need a head chef for a 40-seat restaurant in Mexico City",
   "landing.example.wheelchair.title": "Who can lend a wheelchair in Rio for a week?",
   "landing.example.wheelchair.details": "My grandmother is flying in to see the sea.",
+  "landing.example.cello.title": "I left my grandfather's cello on the night train to Vienna",
+  "landing.example.cello.details": "An old Italian one, in a blue case. He played it all his life.",
   "landing.example.recorder.title": "Who can fix a reel-to-reel tape recorder from the 1970s?",
   "landing.example.recorder.details": "My grandfather's voice is on the tapes.",
   "landing.example.medic.title": "Looking for the medic who helped my father at the Nairobi marathon",

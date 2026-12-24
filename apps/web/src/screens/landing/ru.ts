@@ -20,6 +20,8 @@ const ru: Record<keyof typeof en, string> = {
   "landing.example.chef.title": "Ищем шеф-повара в ресторан на 40 мест в Мехико",
   "landing.example.wheelchair.title": "Кто одолжит инвалидную коляску в Рио на неделю?",
   "landing.example.wheelchair.details": "Бабушка прилетает посмотреть на море.",
+  "landing.example.cello.title": "В ночном поезде до Вены осталась дедушкина виолончель",
+  "landing.example.cello.details": "Старинная, итальянская, в синем футляре. Дед играл на ней всю жизнь.",
   "landing.example.recorder.title": "Кто починит катушечный магнитофон семидесятых?",
   "landing.example.recorder.details": "На плёнках голос деда.",
   "landing.example.medic.title": "Ищу медика, который помог отцу на марафоне в Найроби",
