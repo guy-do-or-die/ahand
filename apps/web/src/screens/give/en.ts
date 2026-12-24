@@ -19,8 +19,8 @@ const en = {
   "give.agree.title": "Before you agree",
 
   "give.words.title": "How can you help?",
-  "give.words.line": "The raiser gets the first line at once and decides whether to thank. Details are optional and go once they reply.",
-  "give.words.line.noReward": "This hand carries no reward: a thank-you only. The raiser gets the first line at once. Details are optional and go once they reply.",
+  "give.words.line": "The raiser sees the first line at once and the details only after replying to you. Until then they stay yours.",
+  "give.words.line.noReward": "This hand carries no reward: a thank-you only. The raiser sees the first line at once and the details only after replying to you.",
   "give.words.count": "{n} of {max} characters",
   "give.hook.placeholder": "Your answer, in a line",
   "give.gist.label": "Details",
