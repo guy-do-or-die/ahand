@@ -17,9 +17,11 @@ import type { CardModel } from "./model.ts";
  * on amber, and never stands without its condition ("Whoever helps and is thanked"), since thanks
  * are the raiser's own choice. A Hand without a reward has the same card and the same places. A
  * Hand that is over says how it ended in the reader's place.
- * The places are dots on a hairline, as the app draws a route: a picture has no emoji of its own
- * for the raiser's hand. No frame, no band, no button: a picture in a chat cannot be pressed, and
- * the whole preview already opens the link.
+ * The places stand on a hairline, as the app draws a route: the raiser's is the raised hand, the
+ * reader's a dot. On a page the hand is the reader's own emoji; a picture has no reader's set, so
+ * it carries one drawing, Noto's (as the lockup's hands are), the same in a chat and on /raise.
+ * No frame, no band, no button: a picture in a chat cannot be pressed, and the whole preview
+ * already opens the link.
  *
  * Only what satori lays out is used: flex boxes, inline styles, one image. The style that differs
  * between the two painters is the line clamp, which satori spells `lineClamp` and a browser
@@ -49,8 +51,11 @@ export interface CardProps {
    * both painters.
    */
   family: string;
-  /** The lockup the app's header uses, light and dark: a data: URI for satori, a URL for a page. */
-  marks: { light: string; dark: string };
+  /**
+   * The pictures: the lockup the app's header uses, light and dark, and the raised hand that stands
+   * at the raiser's place (`HAND_SIZE`). A data: URI for satori, a URL for a page.
+   */
+  marks: { light: string; dark: string; hand: string };
 }
 
 /** A block of at most `lines` lines, cut with an ellipsis. */
@@ -59,22 +64,35 @@ function clampStyle(target: CardProps["target"], lines: number): CSSProperties {
   return { display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" };
 }
 
+/** The longest title that stands in two lines at its size beside the route's column, in Cyrillic too, whose letters are wider. */
+const TWO_LINES = 56;
+
 /** Large for a short title, smaller as it grows; three lines at most either way. */
 export function headingSize(heading: string, generic: boolean): number {
   if (generic) return 84;
   const n = [...heading].length;
   if (n <= 28) return 80;
-  if (n <= 56) return 66;
-  if (n <= 90) return 56;
-  return 48;
+  if (n <= TWO_LINES) return 60;
+  if (n <= 90) return 52;
+  return 46;
 }
 
-/** One place on the route: a dot, and under it the route's hairline when another place follows. */
-function Node({ fg, line, top }: { fg: string; line?: string; top: number }) {
+/** The raised hand's picture as it was drawn (136×128), and the height the card gives it. */
+const HAND_SIZE = { width: 68, height: 64 };
+
+/**
+ * One place on the route, and under it the route's hairline when another place follows. The
+ * raiser's place is the raised hand, as on the receiver's card; any other is a dot.
+ */
+function Node({ fg, line, top, hand }: { fg: string; line?: string; top: number; hand?: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0, width: 22, marginRight: 34 }}>
-      <div style={{ display: "flex", flexShrink: 0, width: 22, height: 22, marginTop: top, borderRadius: 11, backgroundColor: fg }} />
-      {line ? <div style={{ display: "flex", flexGrow: 1, width: 2, marginTop: 14, backgroundColor: line }} /> : null}
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0, width: HAND_SIZE.width, marginRight: 22 }}>
+      {hand ? (
+        <img src={hand} width={HAND_SIZE.width} height={HAND_SIZE.height} alt="" style={{ flexShrink: 0, marginTop: top }} />
+      ) : (
+        <div style={{ display: "flex", flexShrink: 0, width: 22, height: 22, marginTop: top, borderRadius: 11, backgroundColor: fg }} />
+      )}
+      {line ? <div style={{ display: "flex", flexGrow: 1, width: 2, marginTop: 12, backgroundColor: line }} /> : null}
     </div>
   );
 }
@@ -90,6 +108,8 @@ export function Card({ model, target, family, marks }: CardProps) {
   const markWidth = markHeight * 2.56;
   const size = headingSize(heading, generic);
   const last = invite ?? end;
+  // A title that needs its third line takes it from the details: the title is what is asked.
+  const quietLine = details && [...heading].length <= TWO_LINES ? details : undefined;
   return (
     <div
       style={{
@@ -117,17 +137,17 @@ export function Card({ model, target, family, marks }: CardProps) {
         <div style={{ display: "flex", flexGrow: 1, flexDirection: "column", justifyContent: "center", padding: "0 72px 40px" }}>
           {/* The raiser's place: whose words they are, then the words. */}
           <div style={{ display: "flex" }}>
-            <Node fg={fg} line={hair} top={intro ? 10 : Math.round(size * 0.55) - 11} />
+            <Node fg={fg} line={hair} top={intro ? -8 : Math.max(0, Math.round(size * 0.55) - HAND_SIZE.height / 2)} hand={marks.hand} />
             <div style={{ display: "flex", flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: "column", paddingBottom: 34 }}>
               {intro ? (
                 <div style={{ display: "flex", marginBottom: 12, fontFamily: family, fontSize: 32, fontWeight: 400, lineHeight: 1.3, color: soft }}>{intro}</div>
               ) : null}
-              <div style={{ ...clampStyle(target, details ? 2 : 3), fontFamily: family, fontSize: size, fontWeight: 700, lineHeight: 1.1, letterSpacing: "-0.02em" }}>
+              <div style={{ ...clampStyle(target, quietLine ? 2 : 3), fontFamily: family, fontSize: size, fontWeight: 700, lineHeight: 1.1, letterSpacing: "-0.02em" }}>
                 {heading}
               </div>
               {/* The raiser's details: one quiet line. The title is what is asked; the rest is read once the link is open. */}
-              {details ? (
-                <div style={{ ...clampStyle(target, 1), marginTop: 14, fontFamily: family, fontSize: 30, fontWeight: 400, lineHeight: 1.3, color: soft }}>{details}</div>
+              {quietLine ? (
+                <div style={{ ...clampStyle(target, 1), marginTop: 14, fontFamily: family, fontSize: 30, fontWeight: 400, lineHeight: 1.3, color: soft }}>{quietLine}</div>
               ) : null}
             </div>
           </div>

@@ -102,6 +102,17 @@ and with it the packages below. They sit in chunks the page loads when it needs 
   Authors), Schibsted Grotesk (Copyright 2023 The Schibsted-Grotesk Project Authors) and Onest
   (Copyright 2021 The Onest Project Authors). The full notice and licence text are
   `apps/view/src/fonts/OFL.txt`.
+- The raised hand on a link's preview card (`apps/view/src/og/hand-raised.png`, the same bytes
+  in `apps/web/src/ui/marks/`): the glyph U+270B of Noto Color Emoji 2.051 (Copyright 2022
+  Google Inc.), taken from the font unchanged, under OFL-1.1, whose text is the same file. A
+  picture drawn on a server has no reader's emoji set, so the card carries this one drawing.
+
+### The lockup
+
+The raised hands in the lockup (`apps/web/src/ui/marks/*.svg` and the copies of them the site
+and the view server serve) are Noto Emoji's drawing of U+1F64C (Copyright Google Inc.). The
+Noto Emoji project publishes its fonts under OFL-1.1 and its images under
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 ### The whitepaper's PDFs
 

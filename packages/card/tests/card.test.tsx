@@ -156,7 +156,7 @@ describe("the words", () => {
 });
 
 describe("the drawing", () => {
-  const props = { family: "sans-serif", marks: { light: "/l.svg", dark: "/d.svg" } };
+  const props = { family: "sans-serif", marks: { light: "/l.svg", dark: "/d.svg", hand: "/hand.png" } };
 
   it("draws the same elements for both painters, differing only in how a line is clamped", () => {
     const model = cardModelOf(hand({ details: "Third floor" }), "en", false);

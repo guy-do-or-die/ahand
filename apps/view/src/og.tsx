@@ -19,9 +19,9 @@ export { drawable, type CardModel } from "@ahand/card";
  * Faces: the app's own, in its order: Schibsted Grotesk for Latin, Onest for Cyrillic, Noto Sans
  * for any other script (`FAMILY`). The receiver's screen sets the raiser's words in the reader's
  * device font; a picture made on a server cannot know the reader's device, so it carries the
- * app's display faces instead. No emoji: aHand draws emoji in the reader's own set and an image
- * cannot, so they are left out of the picture (`drawable`) and kept in the title the messenger
- * shows beside it.
+ * app's display faces instead. No emoji in people's words: aHand draws emoji in the reader's own
+ * set and an image cannot, so they are left out of the picture (`drawable`) and kept in the title
+ * the messenger shows beside it. The card's own raised hand is one picture (`og/hand-raised.png`).
  *
  * Nothing here reads a clock, a random number or the network, so the same card gives the same bytes.
  */
@@ -49,11 +49,12 @@ function fontsOnce(): FontEntry[] {
   return fonts;
 }
 
-let marks: { light: string; dark: string } | undefined;
+let marks: { light: string; dark: string; hand: string } | undefined;
 function marksOnce() {
   const uri = (name: string) => `data:image/svg+xml;base64,${file(name).toString("base64")}`;
   // The canonical lockup the app's header uses (apps/web/src/ui/marks/*.svg, the same bytes).
-  marks ??= { light: uri("./og/ahand-mark-light.svg"), dark: uri("./og/ahand-mark-dark.svg") };
+  // The raised hand is apps/web/src/ui/marks/hand-raised.png, the same bytes.
+  marks ??= { light: uri("./og/ahand-mark-light.svg"), dark: uri("./og/ahand-mark-dark.svg"), hand: `data:image/png;base64,${file("./og/hand-raised.png").toString("base64")}` };
   return marks;
 }
 
