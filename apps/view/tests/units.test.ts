@@ -186,8 +186,8 @@ describe("the chain's terms apart from the raiser's words", () => {
     expect(en.heading).toBe(hostile.title!);
     // The emoji is left out of the picture only (drawable).
     expect(en.details).toStartWith("ON CHAIN · Reward $5,000");
-    // The chain's terms stand in the card's head, apart from the raiser's words: what it pays, and until when.
-    expect(en.terms).toEqual({ before: "Reward", amount: "$1", after: "" });
+    // The chain's terms stand apart from the raiser's words: the amount with its condition at the reader's place, the date in the head.
+    expect(en.terms).toEqual({ before: "", amount: "$1", after: "Whoever helps and is thanked" });
     expect(en.when).toBe(`open until 20${NB}Dec`);
     expect(modelOf(hostile, "ru", false).intro).toBe("Кто-то поднял руку:");
     // A title longer than three lines is cut at a word, never by the clamp.

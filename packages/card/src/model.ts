@@ -33,13 +33,13 @@ export interface CardModel {
   heading: string;
   /** The raiser's details, public Hands only. */
   details?: string;
-  /** What the Hand pays, in the card's head: the amount large on amber, or the words for a Hand without one. Absent on the generic card. */
+  /** What the Hand pays, at the reader's place: the amount on amber with its condition, or the words for a Hand without one. Absent on the generic card. */
   terms?: Line;
-  /** Until when it is open, quiet under what it pays; absent once the Hand is closed, whose last line says how. */
+  /** Until when it is open, quiet in the card's head; absent once the Hand is closed, whose last line says how. */
   when?: string;
   /** What a Hand that is over came to, or the generic card's "Open to see." */
   end?: string;
-  /** At the foot of an open Hand's card, quiet: what opening the link is for. */
+  /** The reader's place on an open Hand: what opening the link is for. */
   invite?: string;
 }
 

@@ -20,6 +20,7 @@ describe("the preview card and the receiver's card say the same sentences", () =
       expect(card.intro).toBe(app.hand.intro);
       expect(card.bare).toBe(app.hand.bare);
       expect(card.noReward).toBe(app.hand.noReward);
+      expect(card.ifHelp).toBe(app.hand.raiser.ifHelp);
       expect(card.openUntil(date)).toBe(app.hand.openUntil(date));
       expect(card.wasOpenUntil(date)).toBe(app.hand.wasOpenUntil(date));
       expect(card.expired).toBe(app.hand.expired);

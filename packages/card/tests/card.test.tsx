@@ -24,14 +24,14 @@ function wordsOf(model: CardModel): string {
 }
 
 describe("the model: what the card says for each visibility", () => {
-  it("unlisted: whose words they are, the title, what it pays apart from until when, and what opening it is for", () => {
+  it("unlisted: whose words they are, the title, what opening it is for, and the amount with its condition", () => {
     const model = cardModelOf(hand(), "en", false);
     expect(model).toEqual({
       lang: "en",
       dark: false,
       intro: "Someone raised a hand:",
       heading: "Help me move a sofa",
-      terms: { before: "Reward", amount: "$40", after: "" },
+      terms: { before: "", amount: "$40", after: "Whoever helps and is thanked" },
       when: `open until 20${NB}Dec`,
       invite: "Open it to help or pass it on.",
     });
@@ -65,18 +65,21 @@ describe("the model: what the card says for each visibility", () => {
     const model = cardModelOf(hand({ title: undefined }), "ru", false);
     expect(model.intro).toBeUndefined();
     expect(model.heading).toBe("Кто-то поднял руку.");
-    expect(model.terms).toEqual({ before: "Награда", amount: "$40", after: "" });
+    expect(model.terms).toEqual({ before: "", amount: "$40", after: "Кто поможет и кого поблагодарят" });
     expect(model.when).toBe(`рука открыта до 20${NB}дек`);
   });
 
-  it("the card draws the terms in two places: what the Hand pays, and until when, which a closed Hand leaves to its last line", () => {
+  it("an open Hand's amount never stands without its condition; a Hand that is over only names it, and its last line says how it ended", () => {
     const drawn = (t: Terms) => {
       const model = cardModelOf(hand({ terms: t }), "en", false);
-      return [model.terms, model.when, model.end];
+      return [model.terms, model.when, model.end, model.invite];
     };
-    expect(drawn(terms({ state: "expired" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, `was open until 20${NB}Dec`, "Time's up."]);
-    expect(drawn(terms({ state: "thanked" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, undefined, `Thanked on 20${NB}Dec.`]);
-    expect(drawn(terms({ state: "open", amount: undefined }))).toEqual([{ before: "No reward: a thank-you only", after: "" }, `open until 20${NB}Dec`, undefined]);
+    const invite = "Open it to help or pass it on.";
+    expect(drawn(terms({ state: "open" }))).toEqual([{ before: "", amount: "$40", after: "Whoever helps and is thanked" }, `open until 20${NB}Dec`, undefined, invite]);
+    expect(drawn(terms({ state: "expired" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, `was open until 20${NB}Dec`, "Time's up.", undefined]);
+    expect(drawn(terms({ state: "thanked" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, undefined, `Thanked on 20${NB}Dec.`, undefined]);
+    // A Hand without a reward has the same card: the same places, its own words where the amount stands.
+    expect(drawn(terms({ state: "open", amount: undefined }))).toEqual([{ before: "No reward: a thank-you only", after: "" }, `open until 20${NB}Dec`, undefined, invite]);
     expect(drawn(terms({ state: "open", amount: undefined, unknownToken: true }))[0]).toEqual({ before: "A reward in a token aHand does not list", after: "" });
   });
 
