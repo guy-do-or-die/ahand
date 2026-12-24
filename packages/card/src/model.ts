@@ -1,5 +1,5 @@
 import { isolate, visible } from "./bidi.ts";
-import { WORDS, endLine, lineText, termsLine, type Lang, type Line, type Terms } from "./words.ts";
+import { WORDS, endLine, lineText, rewardLine, termsLine, whenText, type Lang, type Line, type Terms } from "./words.ts";
 
 /**
  * What the card says of a Hand, all of it known from the part of its address before `#` and from
@@ -33,8 +33,10 @@ export interface CardModel {
   heading: string;
   /** The raiser's details, public Hands only. */
   details?: string;
-  /** The terms in one quiet line, the amount on amber; absent on the generic card. */
+  /** What the Hand pays, in the card's head: the amount large on amber, or the words for a Hand without one. Absent on the generic card. */
   terms?: Line;
+  /** Until when it is open, quiet under what it pays; absent once the Hand is closed, whose last line says how. */
+  when?: string;
   /** What a Hand that is over came to, or the generic card's "Open to see." */
   end?: string;
   /** At the foot of an open Hand's card, quiet: what opening the link is for. */
@@ -50,8 +52,8 @@ export interface MetaText {
 
 /** The most characters of a title the card draws: three lines at the smallest size. */
 export const TITLE_MAX = 110;
-/** The most characters of details the card draws: two lines. */
-export const DETAILS_MAX = 140;
+/** The most characters of details the card draws: one line. */
+export const DETAILS_MAX = 80;
 
 export function cardModelOf(facts: HandFacts, lang: Lang, dark: boolean): CardModel {
   const w = WORDS[lang];
@@ -60,12 +62,14 @@ export function cardModelOf(facts: HandFacts, lang: Lang, dark: boolean): CardMo
   const title = facts.title === undefined ? "" : oneLine(drawable(facts.title), TITLE_MAX);
   const details = facts.details === undefined ? "" : oneLine(drawable(facts.details), DETAILS_MAX);
   const end = endLine(facts.terms, lang);
+  const when = whenText(facts.terms, lang);
   return {
     lang,
     dark,
     ...(title ? { intro: w.intro, heading: title } : { heading: w.bare }),
     ...(title && details ? { details } : {}),
-    terms: termsLine(facts.terms, lang),
+    terms: rewardLine(facts.terms, lang),
+    ...(when ? { when } : {}),
     ...(end ? { end } : {}),
     ...(facts.terms.state === "open" ? { invite: w.invite } : {}),
   };

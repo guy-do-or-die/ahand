@@ -191,6 +191,26 @@ export function termsLine({ state, amount, unknownToken, date }: Terms, lang: La
   return { before: `${unknownToken ? w.unknownToken : w.noReward}${tail}`, after: "" };
 }
 
+/**
+ * The same terms as the card draws them, in two places: what the Hand pays, without the date
+ * (`rewardLine`: the amount stands large in the card's head), and until when (`whenText`: quiet,
+ * under it). A closed Hand has no "until": its last line says how it ended.
+ */
+export function rewardLine({ amount, unknownToken }: Terms, lang: Lang): Line {
+  const w = WORDS[lang];
+  if (amount) {
+    const reward = w.reward(amount);
+    return { before: reward.before.trim(), amount, after: reward.after.trim() };
+  }
+  return { before: unknownToken ? w.unknownToken : w.noReward, after: "" };
+}
+
+export function whenText({ state, date }: Terms, lang: Lang): string | undefined {
+  const w = WORDS[lang];
+  const d = day(date, lang);
+  return state === "open" ? w.openUntil(d) : state === "expired" ? w.wasOpenUntil(d) : undefined;
+}
+
 /** What a Hand that is over came to, as the receiver's card's last line says it; undefined while it is open. */
 export function endLine({ state, amount, unknownToken, date }: Terms, lang: Lang): string | undefined {
   const w = WORDS[lang];
