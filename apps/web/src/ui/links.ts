@@ -15,7 +15,9 @@ import { HIDDEN_CHARS } from "./judge";
  * - an address with a name or a password before the host (`https://ahand.in@other.example`), with a
  *   backslash, or with an invisible or direction-changing character inside it is no link at all:
  *   each of those shows one place and leads to another;
- * - an address of this very site is said to be its own (`own`), so the page can open it in place.
+ * - an address of this very site is said to be its own (`own`), so the page can open it in place. Its
+ *   link is the path alone, so one whose path a browser would read as another host
+ *   (`https://ahand.in//other.example`) is no link: no page of this site stands there.
  *
  * What stays is what no reading can settle: a site that lies once the reader is there. Logging in
  * and confirming are done on this site alone.
@@ -84,6 +86,7 @@ function linkOf(written: string, here: string): WordsLink | undefined {
   if (!url.hostname.includes(".")) return undefined;
   const shown = host.toLowerCase() === url.host ? host : url.host;
   const own = url.origin === here;
+  if (own && url.pathname.startsWith("//")) return undefined;
   return { text: `${scheme.toLowerCase()}${shown}${rest}`, href: own ? `${url.pathname}${url.search}${url.hash}` : url.href, own };
 }
 

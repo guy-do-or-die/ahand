@@ -65,6 +65,13 @@ describe("links in a person's words", () => {
     expect(links("https://ahand.in.evil.example/x")[0]!).toEqual({ text: "https://ahand.in.evil.example/x", href: "https://ahand.in.evil.example/x", own: false });
   });
 
+  test("an address of this site whose path a browser would read as another host is no link", () => {
+    for (const text of ["https://ahand.in//evil.example/log-in", "https://ahand.in/.//evil.example/claim", "https://ahand.in/x/..//evil.example/", "https://ahand.in///evil.example"]) expect(linksIn(text, HERE), text).toEqual([text]);
+    // Two slashes further on, or at another site, lead where they are shown to.
+    expect(links("https://ahand.in/h//7")[0]!.href).toBe("/h//7");
+    expect(links("https://a.example//b.example/x")[0]!.href).toBe("https://a.example//b.example/x");
+  });
+
   test("words with no address in them come back whole", () => {
     expect(linksIn("Café Lumen, two minutes from the station.", HERE)).toEqual(["Café Lumen, two minutes from the station."]);
     expect(linksIn("", HERE)).toEqual([]);
