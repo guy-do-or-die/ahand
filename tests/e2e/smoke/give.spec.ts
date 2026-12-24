@@ -587,6 +587,8 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
   const hand = fixtures.lost;
   await openGive(page, hand.address);
   const words = "Dr Ana Kapanadze, two streets from Rustaveli; she speaks English.";
+  // It goes whole, through the people on the way: the form does not say that the details wait or stay with the giver.
+  await expect(page.locator("#give-words-hint")).toBeEmpty();
   await page.getByTestId("give-words").fill(words);
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(PASTED);
@@ -616,6 +618,11 @@ test("a link that names no inbox: the answer goes by hand, and the device still 
   await expect(row).toHaveAttribute("data-delivery", "by-hand", { timeout: 20_000 });
   await expect(row).toContainText(words);
   await expect(row).toContainText("By hand");
+});
+
+test("a Hand with no reward and no chat: that there is no reward is still said by the answer", async ({ page }) => {
+  await openGive(page, craft<{ address: string }>(["raise", "--reward", "0", "--without-description"]).address);
+  await expect(page.locator("#give-words-hint")).toHaveText("This hand carries no reward: a thank-you only.");
 });
 
 test("an answer put in whole after a press on the empty details loses nothing, and waits for its first line", async ({ page, context }) => {

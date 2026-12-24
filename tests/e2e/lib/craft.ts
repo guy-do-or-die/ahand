@@ -7,6 +7,7 @@
  *
  *   raise [--mode unlisted|hidden|public] [--title T] [--content C] [--reward 25] [--token usd|blacklist]
  *        [--expiry SECONDS] [--min-claim BPS] [--gas-k K]       raise a Hand as account 1 (test book, next n)
+ *        [--without-description]                                  its link without the description: it names no inbox
  *   open <address>                                               the Hand as JSON; exit 1 with {code} when it does not open
  *   pass <address> [--margin BPS] [--payee ADDRESS | --payee-account N] [--shape bare]
  *   give <address> [--giver N | --key HEX] [--payee ADDRESS]     a give address Core accepts
@@ -88,6 +89,7 @@ async function raise(world: World, argv: string[]) {
       expirySeconds: numberFlag(argv, "--expiry"),
       minClaimBps: numberFlag(argv, "--min-claim"),
       payoutGasK: numberFlag(argv, "--gas-k"),
+      withoutDescription: argv.includes("--without-description"),
     }),
   );
   return {

@@ -216,6 +216,8 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
   const said = useMemo(() => readDescription(opened), [opened]);
   const description: HandDescription = handDescriptionOf(said);
   const inbox = said.inbox as Hex | undefined;
+  // With an inbox only the first line travels and the details wait for a reply; passed on by hand, the whole answer goes at once.
+  const inTwo = inbox !== undefined && relayCount() > 0;
   const claimBps = opened.end.claimBps;
   const reward = view?.reward ?? 0n;
   const noReward = view !== undefined && reward === 0n;
@@ -332,8 +334,7 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
     const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
-    // With an inbox only the hook travels; passed on by hand, the whole answer does.
-    const said = inbox && relayCount() > 0 ? hook : words;
+    const said = inTwo ? hook : words;
     keepSent({ kind: "done", result: outcome, words: said, payee, keyFile });
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
     // The salt stays with the giver whatever happens to delivery: where no outbox entry holds the
@@ -598,8 +599,9 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
             }}
           />
           <p className="ah-label m-0 flex flex-wrap justify-between gap-x-4 gap-y-1">
-            {/* One line under the block: what goes now, what waits, and who decides. A hand with no reward says that first: a giver must not write expecting money. */}
-            <span id="give-words-hint">{t(noReward ? "give.words.line.noReward" : "give.words.line")}</span>
+            {/* One line under the block: what goes now, what waits, and who decides. A hand with no reward says that first: a giver must not write expecting money.
+                An answer passed on by hand goes whole, so nothing is promised of its parts. */}
+            <span id="give-words-hint">{inTwo ? t(noReward ? "give.words.line.noReward" : "give.words.line") : noReward ? t("give.words.noReward") : null}</span>
             {/* The calm view counts only near the limit; the lens always counts (as on /raise). */}
             <span id="give-words-count" className="ah-meta" hidden={!lens && typedCount < MAX_HOOK * 0.8}>
               {t("give.words.count", { n: typedCount, max: MAX_HOOK })}

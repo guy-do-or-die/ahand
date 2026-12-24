@@ -21,6 +21,7 @@ const en = {
   "give.words.title": "How can you help?",
   "give.words.line": "The raiser sees the first line at once and the details after replying to you, while your answer is open in aHand. Until then they stay yours.",
   "give.words.line.noReward": "This hand carries no reward: a thank-you only. The raiser sees the first line at once and the details after replying to you, while your answer is open in aHand.",
+  "give.words.noReward": "This hand carries no reward: a thank-you only.",
   "give.words.count": "{n} of {max} characters",
   "give.hook.placeholder": "Your answer, in a line",
   "give.gist.label": "Details",
