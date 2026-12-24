@@ -38,11 +38,17 @@ export interface WordsLink {
 export type WordsPart = string | WordsLink;
 
 /**
- * Something that starts like a web address and runs to the next space or quote, or to a stop, a
- * bracket or a quote of another script (`。`, `，`, `」`, `؟`): words written without spaces go on
- * after those, and a browser's own copy of an address carries them escaped.
+ * One character of an address: no space or quote, and no stop, bracket or quote of another script
+ * (`。`, `，`, `」`, `؟`): words written without spaces go on after those, and a browser's own copy
+ * of an address carries them escaped. Nor the turn of a Markdown link, `](`.
  */
-const CANDIDATE = /https?:\/\/(?:(?=[\x00-\x7f’]|[^…\p{Terminal_Punctuation}\p{Ps}\p{Pe}\p{Pi}\p{Pf}])[^\s<>"'`])+/giu;
+const CHAR = String.raw`(?!\]\()(?=[\x00-\x7f’]|[^…\p{Terminal_Punctuation}\p{Ps}\p{Pe}\p{Pi}\p{Pf}])[^\s<>"'\x60]`;
+/**
+ * Something that starts like a web address, as far as its characters go. An apostrophe is one of
+ * them only past the host and where the address plainly goes on after it (`/Schindler's_List`):
+ * in `/notes's` and `/7'yi` it starts the sentence's own ending.
+ */
+const CANDIDATE = new RegExp(String.raw`https?:\/\/(?:(?![/?#])${CHAR})+(?:[/?#](?:${CHAR}|'(?=_|[\p{L}\p{N}]+[_%/-]))*)?`, "giu");
 /**
  * A host the words run straight on from (`a.exampleです`, `a.example—да`): an ASCII letter followed
  * by one of a script without capitals, or a last label that is ASCII and then something else. Read
@@ -52,8 +58,8 @@ const CANDIDATE = /https?:\/\/(?:(?=[\x00-\x7f’]|[^…\p{Terminal_Punctuation}
 const RUN_ON = /[a-z0-9](?:\p{Lo}|[^\x00-\x7f\p{Script=Latin}\p{M}][^.]*$)/iu;
 /** The longest a host can be (253 characters) with a port after it. */
 const MAX_HOST = 260;
-/** Closing marks a sentence puts after an address: they are the sentence's, not the address's. */
-const TRAILING = /[.,;:!?'’]/u;
+/** Closing marks a sentence puts after an address, and Markdown's stars: they are the sentence's, not the address's. */
+const TRAILING = /[.,;:!?'’*]/u;
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["(", ")"],
   ["[", "]"],

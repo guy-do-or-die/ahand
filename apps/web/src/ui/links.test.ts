@@ -20,8 +20,20 @@ describe("links in a person's words", () => {
     expect(links("https://a.example/x...")[0]!.text).toBe("https://a.example/x");
   });
 
+  test("an apostrophe inside an address is the address's, and one that starts an ending or closes a quote is not", () => {
+    expect(texts("See https://en.wikipedia.org/wiki/Schindler's_List and https://a.example/dogs'_home/x.")).toBe("See [https://en.wikipedia.org/wiki/Schindler's_List] and [https://a.example/dogs'_home/x].");
+    expect(texts("https://a.example's page, https://a.example/notes's end, https://a.example/7'yi")).toBe("[https://a.example]'s page, [https://a.example/notes]'s end, [https://a.example/7]'yi");
+    expect(texts("['https://a.example/x','https://b.example/y']")).toBe("['[https://a.example/x]','[https://b.example/y]']");
+  });
+
+  test("the marks of Markdown round an address are not the address's", () => {
+    expect(texts("**https://a.example/x** and *https://a.example*, **https://a.example/y**.")).toBe("**[https://a.example/x]** and *[https://a.example]*, **[https://a.example/y]**.");
+    expect(texts("[https://a.example/x](https://a.example/x) [notes](https://b.example/y)")).toBe("[[https://a.example/x]]([https://a.example/x]) [notes]([https://b.example/y])");
+    expect(links("https://a.example/a*b")[0]!.text).toBe("https://a.example/a*b");
+  });
+
   test("a message of many thousand closing marks is read at once, not in seconds", () => {
-    for (const marks of [")", "]", "}", ".)", "()"]) {
+    for (const marks of [")", "]", "}", ".)", "()", "*", "'a", "]("]) {
       const text = `https://a.example/x${marks.repeat(30_000 / marks.length)}`;
       expect(linksIn(text, HERE).map((part) => (typeof part === "string" ? part : part.text)).join("") === text, marks).toBe(true);
     }
