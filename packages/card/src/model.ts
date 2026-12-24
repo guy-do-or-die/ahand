@@ -41,6 +41,8 @@ export interface CardModel {
   end?: string;
   /** The reader's place on an open Hand: what opening the link is for. */
   invite?: string;
+  /** The Hand was thanked: its last place carries the thank. */
+  thanked?: true;
 }
 
 /** What a messenger sets beside the image: its title line, its description and the image's alt. */
@@ -72,6 +74,7 @@ export function cardModelOf(facts: HandFacts, lang: Lang, dark: boolean): CardMo
     ...(when ? { when } : {}),
     ...(end ? { end } : {}),
     ...(facts.terms.state === "open" ? { invite: w.invite } : {}),
+    ...(facts.terms.state === "thanked" ? { thanked: true as const } : {}),
   };
 }
 

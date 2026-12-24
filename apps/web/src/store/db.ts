@@ -300,6 +300,8 @@ export interface Prefs {
   notifyAsked?: boolean;
   /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
   said?: Record<string, number>;
+  /** The previews of the links this device hands over stand on ink (shell/card-ink.ts). */
+  cardInk?: boolean;
 }
 
 /**

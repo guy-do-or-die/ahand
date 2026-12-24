@@ -18,7 +18,7 @@ import { aHandCoreAbi } from "@ahand/abi";
 import { makeShortRecords, toText } from "@ahand/sdk";
 
 import { notShownKey, tokensOf, type ViewConfig } from "../src/config.ts";
-import { readerFor } from "../src/preview.ts";
+import { inkOf, readerFor } from "../src/preview.ts";
 
 /**
  * The reader as it runs, with the client it makes for itself over VIEW_RPC (no client handed in),
@@ -257,6 +257,23 @@ describe("a short link's card (/<card key>, /<open key>)", () => {
     node.mode = "hand";
     const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([open.records[0]!.text]) });
     expect(await reader.preview(OPEN, "")).toMatchObject({ kind: "hand", handId: 7n, path: OPEN, state: "open" });
+  });
+
+  it("draws a short link's card on ink when the address it stands for asks for it: the short link itself takes no query", async () => {
+    node.mode = "hand";
+    for (const form of ["card", "open"] as const) {
+      const made = makeShortRecords("/7?th=d#BBBB", form);
+      const path = `/${toText((form === "card" ? made.cardKey : made.openKey)!)}`;
+      const reader = readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([made.records[form === "card" ? 1 : 0]!.text]) });
+      const preview = await reader.preview(path, "");
+      expect(preview).toMatchObject({ kind: "hand", handId: 7n, path, ink: true });
+      expect(inkOf(preview, false)).toBe(true);
+    }
+    // Paper unless asked: by the stored address, or by the page's own.
+    const paper = await readerFor({ ...config, relays: ["wss://relay.test"] }, undefined, { ttlMs: 0, fetchOpen: relayOf([card.records[1]!.text]) }).preview(CARD, "");
+    expect(paper.kind === "hand" && paper.ink).toBeUndefined();
+    expect(inkOf(paper, false)).toBe(false);
+    expect(inkOf(paper, true)).toBe(true);
   });
 
   it("takes no record that does not hash to the path: another Hand under the same key is junk", async () => {

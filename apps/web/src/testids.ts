@@ -151,6 +151,8 @@ export const TID = {
     unfurl: "raise-unfurl",
     own: "raise-own", // from a Hand just raised to its own page
     unfurlCard: "raise-unfurl-card",
+    unfurlGround: "raise-unfurl-ground", // the switch under the picture: light or dark, for the previews of this device's links
+    unfurlGroundSaid: "raise-unfurl-ground-said", // data-value: paper | ink
     unfurlTitle: "raise-unfurl-title",
     fineTune: "raise-fine-tune",
     minClaim: "raise-min-claim",

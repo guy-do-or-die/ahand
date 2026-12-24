@@ -123,6 +123,51 @@ test("an unlisted hand of 50 test dollars: up, on chain with the network's 30 da
   await context.close();
 });
 
+test("the picture's ground is the sender's choice: the switch under the preview turns it to ink, the choice is kept on the device, and the address and the short link handed over carry it and open as before", async ({ browser, request }) => {
+  const { context, page } = await fresh(browser);
+  const title = `Who can lend a ladder in Porto ${Date.now() % 100000}`;
+  await compose(page, { title, details: "For one afternoon.", reward: "5" });
+  const said = page.getByTestId("raise-unfurl-ground-said");
+  const ground = page.getByTestId("raise-unfurl-ground");
+  await expect(said).toHaveAttribute("data-value", "paper");
+  await expect(said).toHaveText("Light picture");
+  const paper = await page.getByTestId("raise-unfurl-card").locator("div > div").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  await ground.click();
+  await expect(said).toHaveAttribute("data-value", "ink");
+  await expect(said).toHaveText("Dark picture");
+  await expect(ground).toHaveAttribute("aria-pressed", "true");
+  const ink = await page.getByTestId("raise-unfurl-card").locator("div > div").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(ink).not.toBe(paper);
+  // The page's own theme is not the picture's: it stays as it was.
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBeUndefined();
+
+  await swipe(page, 1);
+  const { handId } = await upOf(page);
+  const address = await copied(page);
+  expect(address).toMatch(new RegExp(`/${handId}\\?d=[A-Za-z0-9_-]+&th=d#[A-Za-z0-9_-]+$`));
+  // The word stands outside the link: the SDK's own reader opens the address as the same Hand.
+  const opened = craft<{ ok: boolean; handId: string; description: { status: string; title: string } }>("open", address);
+  expect(opened.description.status).toBe("attached");
+  expect(opened.description.title).toBe(title);
+  expect(await openedTitle(browser, address)).toContain(title);
+  // The page the preview service writes for that address names the picture on ink.
+  const html = await (await request.get(address.slice(0, address.indexOf("#")))).text();
+  expect(html).toMatch(/property="og:image" content="[^"]*th=d/);
+  // The short link takes no query: it stands for the address that carries the choice, and opens the same Hand.
+  const short = await copiedShort(page);
+  expect(short).not.toContain("th=d");
+  expect(await openedTitle(browser, short)).toContain(title);
+
+  // Kept on the device: a new raise starts on ink, and the switch turns it back.
+  await page.goto("/raise");
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await compose(page, { title: `${title} again`, reward: "5" });
+  await expect(page.getByTestId("raise-unfurl-ground-said")).toHaveAttribute("data-value", "ink");
+  await page.getByTestId("raise-unfurl-ground").click();
+  await expect(page.getByTestId("raise-unfurl-ground-said")).toHaveAttribute("data-value", "paper");
+  await context.close();
+});
+
 test("hidden at 180 days, public, and one with no reward (no approve); each holds describeHand's dataHash; root keys differ", async ({ browser }) => {
   const { context, page } = await fresh(browser);
   const raiser = account(1).address;

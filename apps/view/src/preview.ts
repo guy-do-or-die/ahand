@@ -4,7 +4,7 @@ import { LinkError, addressFromRest, cardKeyIn, cardReader, chainNow, openKeyIn,
 
 import { notShownKey, type ViewConfig, type ListedToken } from "./config.ts";
 import { Lru } from "./lru.ts";
-import { amountText, type CardState, type HandFacts, type Lang, type Terms } from "@ahand/card";
+import { amountText, inkIn, type CardState, type HandFacts, type Lang, type Terms } from "@ahand/card";
 
 /**
  * What the view server may say about the address a preview robot fetched: the part before `#`, nothing else.
@@ -44,9 +44,19 @@ export type Preview =
       reward?: { amount: bigint; token?: ListedToken };
       /** The latest block, as the evidence for the state. */
       block: bigint;
+      /**
+       * A short link whose stored address asks for the ink card (`th=d`): a short link takes
+       * nothing in its own query, so its sender's choice is read from the address it stands for.
+       */
+      ink?: true;
     };
 
 export const GENERIC: Preview = { kind: "generic" };
+
+/** Whether a page's card is drawn on ink: its own address asks for it, or the address its short link stands for does. */
+export function inkOf(preview: Preview, asked: boolean): boolean {
+  return asked || (preview.kind === "hand" && preview.ink === true);
+}
 
 /** The site's own card. */
 export const SITE: Preview = { kind: "site" };
@@ -195,7 +205,7 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
     if (preview.kind !== "hand") return preview;
     // The card and the page are this path's: `d` is not in it, the image is drawn from it again.
     const { d: _d, ...rest } = preview;
-    return { ...rest, path: pathname };
+    return { ...rest, path: pathname, ...(inkIn(parts.query) ? { ink: true as const } : {}) };
   }
   return {
     // The site's own pages get the site's card, a bare link's the generic one, a Hand's its own.

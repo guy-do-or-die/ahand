@@ -1,5 +1,7 @@
 import { marginOf, shakesLeft, readDescription, type OpenedAddress, type ShakerSigner } from "@ahand/sdk";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { withInk } from "@ahand/card";
+import { useCardInk } from "../../shell/card-ink";
 import type { Address, TypedDataDefinition } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
@@ -435,8 +437,10 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
 function MadeView({ made, decimals, reward, casting, open, message }: { made: Made; decimals: number; reward: bigint; casting: Casting; open: boolean; message?: ((address: string | undefined) => ReactNode) | undefined }) {
   const lang = useLang();
   const { readBack } = made;
+  // The address as it is handed over: with this device's choice of the picture's ground in it (shell/card-ink.ts).
+  const address = withInk(made.address, useCardInk());
   // The short link of the new address, made once it is on screen (short-view.tsx): open for a public Hand passed on as it came.
-  const short = useShort(made.address, open);
+  const short = useShort(address, open);
   const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
@@ -476,8 +480,8 @@ function MadeView({ made, decimals, reward, casting, open, message }: { made: Ma
       </div>
       {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
       {/* What was made, as whoever gets it will see it. */}
-      {message?.(shortOrLong(short, made.address))}
-      <LinkOut address={made.address} qr={made.qr} short={short} line={t("shake.sendIt")} casting={casting} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
+      {message?.(shortOrLong(short, address))}
+      <LinkOut address={address} qr={made.qr} short={short} line={t("shake.sendIt")} casting={casting} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
       {/* One note, about this link: it lives on this page only. */}
       <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
     </div>

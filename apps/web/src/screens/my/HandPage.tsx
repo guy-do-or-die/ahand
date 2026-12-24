@@ -1,5 +1,6 @@
 import { readDescription, openAddress } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { withInk } from "@ahand/card";
 import type { Address, Hex } from "viem";
 
 import { clientOf, useHand, useNow } from "../../chain";
@@ -11,6 +12,7 @@ import { handKey, type HandRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { isListed, useDecimals } from "../hand/useHeld";
+import { useCardInk } from "../../shell/card-ink";
 import { showPerson } from "../../shell/person";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
@@ -339,7 +341,10 @@ function ShowLink({
   /** The long link, once it is made and checked here. */
   onShown?: (address: string) => void;
 }) {
-  const [shown, setShown] = useState<Shown>({ status: "idle" });
+  const [built, setShown] = useState<Shown>({ status: "idle" });
+  // The address as it is handed over: with this device's choice of the picture's ground in it (shell/card-ink.ts).
+  const ink = useCardInk();
+  const shown = useMemo<Shown>(() => (built.status === "ok" ? { ...built, address: withInk(built.address, ink) } : built), [built, ink]);
   const show = async () => {
     if (!secrets) return;
     if (!secrets.seed) return setShown({ status: "no", id: secrets.noSeed === "no-book" ? "my.link.noBook" : "my.link.copyDropped" });

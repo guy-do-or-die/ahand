@@ -4,7 +4,7 @@ import type { ViewConfig } from "./config.ts";
 import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import type { CardModel, Shape } from "./og.tsx";
-import { GENERIC, SITE, isHandPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
+import { GENERIC, SITE, inkOf, isHandPath, isTransient, readerFor, type Preview, type Reader } from "./preview.ts";
 import { isImageQuery } from "./tags.ts";
 import { langOf, type Lang } from "./words.ts";
 
@@ -164,7 +164,7 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
     if (!isHandPath(pathname)) return asBuilt(head);
     try {
       const preview = await reader.preview(pathname, rawQuery);
-      const page = withCard(indexHtml, cardOf(preview, config.site ?? siteOf(request), lang, dark, pathname));
+      const page = withCard(indexHtml, cardOf(preview, config.site ?? siteOf(request), lang, inkOf(preview, dark), pathname));
       // The built file's scripts, hashed before any tag was written into it (indexCsp).
       return answer(
         head,

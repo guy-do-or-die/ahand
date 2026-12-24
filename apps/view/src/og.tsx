@@ -49,12 +49,13 @@ function fontsOnce(): FontEntry[] {
   return fonts;
 }
 
-let marks: { light: string; dark: string; hand: string } | undefined;
+let marks: { light: string; dark: string; hand: string; thank: string } | undefined;
 function marksOnce() {
   const uri = (name: string) => `data:image/svg+xml;base64,${file(name).toString("base64")}`;
   // The canonical lockup the app's header uses (apps/web/src/ui/marks/*.svg, the same bytes).
-  // The raised hand is apps/web/src/ui/marks/hand-raised.png, the same bytes.
-  marks ??= { light: uri("./og/ahand-mark-light.svg"), dark: uri("./og/ahand-mark-dark.svg"), hand: `data:image/png;base64,${file("./og/hand-raised.png").toString("base64")}` };
+  // The two gestures are apps/web/src/ui/marks/*.png, the same bytes.
+  const png = (name: string) => `data:image/png;base64,${file(name).toString("base64")}`;
+  marks ??= { light: uri("./og/ahand-mark-light.svg"), dark: uri("./og/ahand-mark-dark.svg"), hand: png("./og/hand-raised.png"), thank: png("./og/hands-thank.png") };
   return marks;
 }
 

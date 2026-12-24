@@ -52,10 +52,11 @@ export interface CardProps {
    */
   family: string;
   /**
-   * The pictures: the lockup the app's header uses, light and dark, and the raised hand that stands
-   * at the raiser's place (`HAND_SIZE`). A data: URI for satori, a URL for a page.
+   * The pictures: the lockup the app's header uses, light and dark, and the two gestures the card
+   * can know were made: the raised hand at the raiser's place and the thank at the end of a Hand
+   * that was thanked (`HAND_SIZE`). A data: URI for satori, a URL for a page.
    */
-  marks: { light: string; dark: string; hand: string };
+  marks: { light: string; dark: string; hand: string; thank: string };
 }
 
 /** A block of at most `lines` lines, cut with an ellipsis. */
@@ -81,8 +82,10 @@ export function headingSize(heading: string, generic: boolean): number {
 const HAND_SIZE = { width: 68, height: 64 };
 
 /**
- * One place on the route, and under it the route's hairline when another place follows. The
- * raiser's place is the raised hand, as on the receiver's card; any other is a dot.
+ * One place on the route, and under it the route's hairline when another place follows. A place
+ * carries the gesture that was made at it, as on the receiver's card: the raise, and the thank of
+ * a Hand that was thanked. The reader's place is a dot: nothing has been done there yet. A pass
+ * and an answer live in the link after `#`, which no server sees, so the card cannot draw them.
  */
 function Node({ fg, line, top, hand }: { fg: string; line?: string; top: number; hand?: string }) {
   return (
@@ -98,7 +101,7 @@ function Node({ fg, line, top, hand }: { fg: string; line?: string; top: number;
 }
 
 export function Card({ model, target, family, marks }: CardProps) {
-  const { dark, intro, heading, details, terms, when, end, invite } = model;
+  const { dark, intro, heading, details, terms, when, end, invite, thanked } = model;
   const fg = dark ? PAPER : INK;
   const bg = dark ? INK : PAPER;
   const soft = quiet(dark);
@@ -153,7 +156,7 @@ export function Card({ model, target, family, marks }: CardProps) {
           </div>
           {/* The reader's place, or how the Hand ended: one line in the page's ink, and under it what the Hand pays. */}
           <div style={{ display: "flex" }}>
-            <Node fg={fg} top={11} />
+            <Node fg={fg} top={thanked ? -8 : 11} {...(thanked ? { hand: marks.thank } : {})} />
             <div style={{ display: "flex", flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: "column" }}>
               {last ? (
                 <div style={{ display: "flex", fontFamily: family, fontSize: 34, fontWeight: 700, lineHeight: 1.3, letterSpacing: "-0.01em" }}>{last}</div>

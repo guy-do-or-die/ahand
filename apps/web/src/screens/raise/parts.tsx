@@ -8,10 +8,13 @@ import { clsx } from "../../lib/clsx";
 import { useLate, useTurns } from "../../lib/turns";
 import type { Mode } from "../../store/db";
 import { t, useLang } from "../../i18n";
+import { setCardInk, useCardInk } from "../../shell/card-ink";
 import { TID } from "../../testids";
 import { Compose, ComposeText } from "../../ui/Compose";
+import { ThemeToggle } from "../../ui/ThemeToggle";
 import darkMark from "../../ui/marks/dark.svg";
 import handMark from "../../ui/marks/hand-raised.png";
+import thankMark from "../../ui/marks/hands-thank.png";
 import lightMark from "../../ui/marks/light.svg";
 import { EXAMPLES, titleKey } from "../landing/examples";
 import { linkShape } from "./link-shape";
@@ -268,6 +271,7 @@ export function Unfurl({ mode, host, address, title, content, reward, decimals, 
   expiry: number | undefined;
 }) {
   const lang = useLang() as Lang;
+  const ink = useCardInk();
   const hidden = mode === "hidden";
   const facts: HandFacts | undefined = hidden
     ? { kind: "generic" }
@@ -298,14 +302,23 @@ export function Unfurl({ mode, host, address, title, content, reward, decimals, 
             <span className="ah-unfurl__site">{SITE_NAME}</span>
             <span className="ah-unfurl__title" data-testid={TID.raise.unfurlTitle}>{meta.title}</span>
             <span className="ah-unfurl__desc">{meta.description}</span>
-            {/* On paper in either theme: that is the picture the service hands to every chat, whose
-                theme it cannot know, so it is what the receiver will see. */}
-            <CardPicture model={cardModelOf(facts, lang, false)} alt={meta.imageAlt} />
+            {/* On paper or on ink by the sender's own choice below, in either theme of this page: the
+                service cannot know a chat's theme, so the picture is what the receiver will see. */}
+            <CardPicture model={cardModelOf(facts, lang, ink)} alt={meta.imageAlt} />
           </div>
         ) : (
           <p className="ah-note m-0">{t("common.time.offline")}</p>
         )}
       </div>
+      {/* The picture's ground is the sender's: the page's own light-or-dark switch, flipped for the picture alone. */}
+      {PREVIEWS && facts && meta ? (
+        <div className="flex items-center gap-1">
+          <ThemeToggle dark={ink} onFlip={() => setCardInk(!ink)} label={t("raise.who.ground")} testId={TID.raise.unfurlGround} className="-ml-[14px]" />
+          <span className="ah-label -ml-2" aria-live="polite" data-testid={TID.raise.unfurlGroundSaid} data-value={ink ? "ink" : "paper"}>
+            {t(ink ? "raise.who.ground.dark" : "raise.who.ground.light")}
+          </span>
+        </div>
+      ) : null}
       {PREVIEWS ? null : <p className="ah-label m-0">{t("raise.who.noPreviews")}</p>}
     </div>
   );
@@ -335,7 +348,7 @@ function CardPicture({ model, alt }: { model: CardModel; alt: string }) {
 }
 
 /** The lockup the header uses, the same files the service draws into its card. */
-const MARKS = { light: lightMark, dark: darkMark, hand: handMark };
+const MARKS = { light: lightMark, dark: darkMark, hand: handMark, thank: thankMark };
 
 /** The site's own name: the title of index.html, all a preview shows where no server writes one. */
 const SITE_NAME = "aHand";

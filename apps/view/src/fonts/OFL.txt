@@ -14,7 +14,7 @@ onest-cyrillic-400-normal.woff, onest-cyrillic-700-normal.woff
   Copyright 2021 The Onest Project Authors
   (https://github.com/simpals/onest)
 
-../og/hand-raised.png (one glyph, U+270B, of Noto Color Emoji 2.051, unchanged)
+../og/hand-raised.png, ../og/hands-thank.png (two glyphs, U+270B and U+1F64F, of Noto Color Emoji 2.051, unchanged)
   Copyright 2022 Google Inc.
   (https://github.com/googlefonts/noto-emoji)
 

@@ -16,21 +16,29 @@ import { useWords } from "./words";
  *
  * It shows the theme on <html>, not one of its own: the person sheet draws the same switch, and
  * each follows whichever was pressed.
+ *
+ * The same switch chooses light or dark for something else when it is given `onFlip`: then it
+ * shows `dark` and leaves the page's theme alone (the picture of a link's preview on /raise).
  */
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({ className, dark, onFlip, label, testId }: { className?: string; dark?: boolean; onFlip?: () => void; label?: string; testId?: string }) {
   const words = useWords();
-  const theme = useSyncExternalStore(subscribeTheme, currentTheme, currentTheme);
+  const pages = useSyncExternalStore(subscribeTheme, currentTheme, currentTheme);
+  const theme: Theme = onFlip ? (dark ? "dark" : "light") : pages;
 
-  const flip = () => {
-    const next: Theme = currentTheme() === "dark" ? "light" : "dark";
-    setTheme(next);
-  };
+  const flip =
+    onFlip ??
+    (() => {
+      const next: Theme = currentTheme() === "dark" ? "light" : "dark";
+      setTheme(next);
+    });
 
   return (
     <button
       type="button"
       onClick={flip}
-      aria-label={words.theme.switch}
+      aria-label={label ?? words.theme.switch}
+      aria-pressed={onFlip ? theme === "dark" : undefined}
+      data-testid={testId}
       className={className}
       style={{
         display: "inline-flex",

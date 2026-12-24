@@ -8,7 +8,7 @@ import { baseHeaders, cspFor, inlineScriptHashes } from "./headers.ts";
 import { cardOf, withCard } from "./meta.ts";
 import { codingFor, compress, compressible, fileCompressor, type Coding } from "./compress.ts";
 import { cardCache, modelOf, shapeOf } from "./og.tsx";
-import { GENERIC, SITE, isTransient, readerFor, type Reader } from "./preview.ts";
+import { GENERIC, SITE, inkOf, isTransient, readerFor, type Reader } from "./preview.ts";
 import { cacheControlOf, fileIn, readDist, typeOf } from "./static.ts";
 import { renderPool } from "./render-pool.ts";
 import { LANGS, langOf, type Lang } from "./words.ts";
@@ -177,7 +177,7 @@ export function createView(config: ViewConfig, options: ViewOptions = {}): Serve
     // escaping ever to slip, a script written in would not be among them.
     const csp = cspFor(config, { inline: inlineScriptHashes(html) });
     const preview = await reader.preview(pathname, rawQuery);
-    const page = Buffer.from(withCard(html, cardOf(preview, config.site, lang, dark, pathname)), "utf8");
+    const page = Buffer.from(withCard(html, cardOf(preview, config.site, lang, inkOf(preview, dark), pathname)), "utf8");
     return sendText(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-cache",

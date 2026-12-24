@@ -12,6 +12,7 @@ import { intakeLink, startIntake } from "./link-intake";
 import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppBack, miniAppReady } from "./miniapp";
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
+import { initCardInk } from "./shell/card-ink";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
@@ -42,6 +43,7 @@ async function boot(): Promise<void> {
   const prefs: Prefs = await Promise.race([loadPrefs().catch((): Prefs => ({})), slow]);
   await initLang(prefs.lang);
   initLens(prefs.lens);
+  initCardInk(prefs.cardInk);
   applyTheme(prefs.theme);
   watchTheme();
   listenForLensKey();

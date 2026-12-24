@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { withInk } from "@ahand/card";
 
 import { useNow } from "../../chain";
 import { navigate } from "../../router";
@@ -11,6 +12,7 @@ import { saved, type Up } from "./flow";
 import { shortOrLong, useShort } from "../../short-view";
 import { Go } from "../../ui/Sectioned";
 import { OnExplorer } from "../../shell/OnExplorer";
+import { useCardInk } from "../../shell/card-ink";
 import { handPath } from "../../chain/paths";
 import { listingOf, offerToLists, outcomeOf, type Answered } from "../../lists";
 import { config, LIST_SHAKERS, type ListShaker } from "../../config";
@@ -46,7 +48,10 @@ export interface ShareProps {
 }
 
 export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow, showing, why, onAgain, message }: ShareProps) {
-  const { raised, written, locked } = up;
+  const { raised, locked } = up;
+  // The address as it is handed over: with this device's choice of the picture's ground in it.
+  const ink = useCardInk();
+  const written = useMemo(() => (up.written ? { ...up.written, address: withInk(up.written.address, ink) } : undefined), [up.written, ink]);
   const handId = raised.hand.handId.toString();
   const [ticked, setTicked] = useState(false);
   const [gone, setGone] = useState(false);

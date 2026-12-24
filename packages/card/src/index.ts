@@ -4,6 +4,7 @@
  * code which only reads or writes words (the stand, the tools) does not load React.
  */
 export { isolate, visible } from "./bidi.ts";
+export { INK_QUERY, inkIn, withInk } from "./theme.ts";
 export { cardModelOf, drawable, metaOf, oneLine, DETAILS_MAX, TITLE_MAX, type CardModel, type HandFacts, type MetaText } from "./model.ts";
 export {
   amountText,

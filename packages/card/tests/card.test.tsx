@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { cardModelOf, endLine, lineText, metaOf, termsLine, WORDS, LANGS, type CardModel, type HandFacts, type Terms } from "../src/index.ts";
+import { cardModelOf, endLine, inkIn, lineText, metaOf, termsLine, withInk, WORDS, LANGS, type CardModel, type HandFacts, type Terms } from "../src/index.ts";
 import { Card } from "../src/Card.tsx";
 
 // 2026-12-20 00:00 UTC
@@ -78,6 +78,9 @@ describe("the model: what the card says for each visibility", () => {
     expect(drawn(terms({ state: "open" }))).toEqual([{ before: "", amount: "$40", after: "Whoever helps and is thanked" }, `open until 20${NB}Dec`, undefined, invite]);
     expect(drawn(terms({ state: "expired" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, `was open until 20${NB}Dec`, "Time's up.", undefined]);
     expect(drawn(terms({ state: "thanked" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, undefined, `Thanked on 20${NB}Dec.`, undefined]);
+    // Only a thank is a gesture the chain can show at the end: time running out is not one.
+    expect(cardModelOf(hand({ terms: terms({ state: "thanked" }) }), "en", false).thanked).toBe(true);
+    expect(cardModelOf(hand({ terms: terms({ state: "expired" }) }), "en", false).thanked).toBeUndefined();
     // A Hand without a reward has the same card: the same places, its own words where the amount stands.
     expect(drawn(terms({ state: "open", amount: undefined }))).toEqual([{ before: "No reward: a thank-you only", after: "" }, `open until 20${NB}Dec`, undefined, invite]);
     expect(drawn(terms({ state: "open", amount: undefined, unknownToken: true }))[0]).toEqual({ before: "A reward in a token aHand does not list", after: "" });
@@ -155,8 +158,30 @@ describe("the words", () => {
   });
 });
 
+describe("the picture's ground in an address", () => {
+  it("puts th=d before # and takes it out again, leaving the rest as written", () => {
+    expect(withInk("https://ahand.in/7?d=AQID#abc", true)).toBe("https://ahand.in/7?d=AQID&th=d#abc");
+    expect(withInk("https://ahand.in/7#abc", true)).toBe("https://ahand.in/7?th=d#abc");
+    expect(withInk("https://ahand.in/h/#abc", true)).toBe("https://ahand.in/h/?th=d#abc");
+    expect(withInk("https://ahand.in/7?d=AQID&th=d#abc", true)).toBe("https://ahand.in/7?d=AQID&th=d#abc");
+    expect(withInk("https://ahand.in/7?th=d&d=AQID#abc", false)).toBe("https://ahand.in/7?d=AQID#abc");
+    expect(withInk("https://ahand.in/7?th=d#abc", false)).toBe("https://ahand.in/7#abc");
+    expect(withInk("https://ahand.in/7?d=AQID#abc", false)).toBe("https://ahand.in/7?d=AQID#abc");
+    // A link's own text may hold the same letters: only what stands before # is read.
+    expect(withInk("https://ahand.in/7#th=d", false)).toBe("https://ahand.in/7#th=d");
+  });
+
+  it("reads the word from a query, whole and nowhere else", () => {
+    expect(inkIn("d=AQID&th=d")).toBe(true);
+    expect(inkIn("?th=d")).toBe(true);
+    expect(inkIn("")).toBe(false);
+    expect(inkIn("d=th=d")).toBe(false);
+    expect(inkIn("th=dark")).toBe(false);
+  });
+});
+
 describe("the drawing", () => {
-  const props = { family: "sans-serif", marks: { light: "/l.svg", dark: "/d.svg", hand: "/hand.png" } };
+  const props = { family: "sans-serif", marks: { light: "/l.svg", dark: "/d.svg", hand: "/hand.png", thank: "/thank.png" } };
 
   it("draws the same elements for both painters, differing only in how a line is clamped", () => {
     const model = cardModelOf(hand({ details: "Third floor" }), "en", false);
