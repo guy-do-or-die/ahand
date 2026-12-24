@@ -1,0 +1,145 @@
+import "fake-indexeddb/auto";
+
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { costOf } from "@ahand/sdk";
+import { plugin } from "bun";
+import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getAddress, type Address } from "viem";
+
+import { testChain, testWallet, type TestChain } from "../../wallet/testchain";
+import type { Checked } from "./check";
+
+/**
+ * /thank as the raiser meets it when its send is not a plain one: the screen, the sending engine
+ * (wallet/send.ts) and the device's store are the real ones, over a chain in memory
+ * (wallet/testchain.ts); what the screen reads of the Hand and which wallet is in are played here.
+ * Run by kept-thank.test.ts in a process of its own: the played modules would stand for other
+ * files too.
+ */
+
+plugin({
+  name: "ahand-config",
+  setup(build) {
+    build.module("virtual:ahand-config", () => ({ contents: `export default ${readFileSync(join(import.meta.dir, "../../config/config.example.json"), "utf8")};`, loader: "js" }));
+  },
+});
+
+const at = (tail: string): Address => getAddress(`0x${tail.padStart(40, "0")}`);
+const RAISER = at("a1");
+const { config } = await import("../../config");
+const CORE = config.cores.canonical as Address;
+const zero = `0x${"0".repeat(64)}`;
+const coreHand = { raiser: RAISER, token: config.tokens[0]!.address, reward: 5_000_000n, openedAt: 1, closedAt: 0, expiry: 2_000_000_000, minClaimBps: 7000, payoutGasK: 250, rootKey: at("b1"), dataHash: zero };
+
+let chain: TestChain;
+/** What the wallet does with a request to send: throws, or lets it go on the chain. */
+let before: (() => void) | undefined;
+let wallet: ReturnType<typeof testWallet>;
+
+const cost = { status: "ok", gas: 60_000n, cost: costOf(60_000n, config.prices) };
+const hooks = await import("../../chain/hooks");
+mock.module("../../chain/hooks", () => ({
+  ...hooks,
+  clientOf: () => chain.client,
+  // One look, one block.
+  watcherOf: () => ({ nextTip: async () => chain.mine(), refresh: async () => undefined }),
+  useHand: () => ({ data: { coreHand, hand: {}, state: "open" }, loading: false }),
+  useNow: () => ({ number: 10n, timestamp: 100, stale: false }),
+  useChainStatus: () => ({ stale: false, offline: false }),
+  useBlockRead: () => ({ loading: true }),
+  useCost: (calls?: unknown[]) => (calls ? cost : { status: "idle" }),
+}));
+const state = await import("../../wallet/state");
+mock.module("../../wallet/state", () => ({
+  ...state,
+  useWallet: () => ({ status: "connected", address: RAISER, onChain: true, canSend: true }),
+  connectedWallet: async () => wallet.wallet,
+  connectedGasOwner: async () => undefined,
+  connectedKeptByPrivy: async () => false,
+}));
+
+beforeAll(async () => {
+  GlobalRegistrator.register({ url: "http://127.0.0.1:18303/thank" });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const { i18n } = await import("@lingui/core");
+  const { compileCatalogue } = await import("../../i18n/catalogue");
+  const [{ default: common }, { default: thank }] = await Promise.all([import("../../i18n/common/en"), import("./en")]);
+  i18n.load("en", compileCatalogue({ ...common, ...thank }));
+  i18n.activate("en");
+});
+afterAll(() => GlobalRegistrator.unregister());
+
+const db = await import("../../store/db");
+let named = 0;
+beforeEach(() => {
+  db.configureDb({ name: `ahand-kept-thank-${process.pid}-${named++}` });
+  // Fifteen seconds a block: the ten blocks and 150 seconds of the wait are ten looks.
+  chain = testChain({ blockSeconds: 15 });
+  before = undefined;
+  wallet = testWallet(chain, RAISER, { before: () => before?.() });
+});
+
+/** The screen for a checked answer, with what its record keeps. */
+async function screen(record: Record<string, unknown> = {}) {
+  const { createRoot } = await import("react-dom/client");
+  const { act } = await import("react");
+  const { ThankFlow } = await import("./Flow");
+  const give = { handHash: zero, routeHash: `0x${"1".repeat(64)}`, claimBps: 10_000, signer: at("d1"), payee: at("d2"), dataHash: zero };
+  const sig = `0x${"1b".padStart(130, "1")}`;
+  const checked = {
+    address: "x",
+    opened: { head: { chainId: config.chain.id, core: CORE, handId: 7n }, hand: { dataHash: zero, raiser: RAISER }, ofHand: { statements: [], attachments: [] }, signedShakes: [], seen: { shape: "bare" } },
+    hand: { handId: 7n, raiser: RAISER },
+    signedShakes: [],
+    signedGive: { give, keySig: sig, giverSig: sig },
+    giveHash: `0x${"2".repeat(64)}`,
+    verdict: "first",
+    dropped: [],
+    firstSeen: 1,
+    checkedAt: 1n,
+    gas: { fits: true, gasLimit: 1_000_000, calldataBytes: 1 },
+    record: { id: `0x${"2".repeat(64)}`, hand: db.handKey(config.chain.id, CORE, 7n), giveLink: "x", firstSeen: 1, routeKeys: [], ...record },
+  } as unknown as Checked;
+  const box = document.createElement("div");
+  document.body.appendChild(box);
+  const root = createRoot(box);
+  const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+  await act(async () => root.render(<ThankFlow checked={checked} onAnother={() => undefined} />));
+  const find = (id: string) => document.querySelector(`[data-testid="${id}"]`);
+  const click = (id: string) =>
+    act(async () => {
+      const element = find(id) as unknown as Record<string, { onClick(event: unknown): void }>;
+      element[Object.keys(element).find((key) => key.startsWith("__reactProps$"))!]!.onClick({ preventDefault() {} });
+    });
+  return {
+    wait,
+    click,
+    find,
+    text: () => document.body.textContent ?? "",
+    button: () => find("thank-swipe") as unknown as HTMLButtonElement,
+    /** Two presses with no hold confirm, as an assistive tool presses (ui/hold.ts). */
+    press: async () => {
+      await click("thank-swipe");
+      if (find("thank-swipe")) await click("thank-swipe");
+      await wait(100);
+    },
+    close: () => act(async () => root.unmount()),
+  };
+}
+
+test("a browser that keeps nothing (its storage is refused): the wallet is asked all the same", async () => {
+  db.configureDb({
+    name: `ahand-refused-${process.pid}`,
+    factory: {
+      open() {
+        throw Object.assign(new Error("The operation is insecure."), { name: "SecurityError" });
+      },
+    } as unknown as IDBFactory,
+  });
+  const thank = await screen();
+  await thank.press();
+  expect(wallet.sends()).toBe(1);
+  await thank.close();
+});

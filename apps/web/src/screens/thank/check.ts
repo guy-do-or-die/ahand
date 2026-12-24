@@ -258,7 +258,7 @@ export async function keepIntent(record: ThankRecord, intent: Intent | undefined
   const next: ThankRecord = { ...record, ...stored };
   if (intent) next.thank = intent;
   else delete next.thank;
-  await put("inbox", next);
+  await put("inbox", next).catch(() => undefined); // without storage the thank still goes; a reload just won't find it
   Object.assign(record, next);
 }
 
