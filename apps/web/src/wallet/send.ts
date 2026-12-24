@@ -301,13 +301,17 @@ export const CAPABILITIES_WAIT_MS = 3_000;
 export async function canBatch(wallet: SignedInWallet, chainId: number, waitMs = CAPABILITIES_WAIT_MS): Promise<boolean> {
   try {
     // A wallet that never answers (a Farcaster client's, seen 2026-12-08) must not hold the send: after a while, one call after another.
-    const silent = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), waitMs));
-    const capabilities = (await Promise.race([wallet.getCapabilities({ account: wallet.account, chainId }), silent])) as { atomic?: { status?: string } } | undefined;
+    const capabilities = (await orSilent(wallet.getCapabilities({ account: wallet.account, chainId }), waitMs)) as { atomic?: { status?: string } } | undefined;
     const status = capabilities?.atomic?.status;
     return status === "supported" || status === "ready";
   } catch {
     return false; // a wallet without EIP-5792 answers with an error: one call after another
   }
+}
+
+/** The wallet's answer, or nothing once `waitMs` have passed without one. */
+function orSilent<T>(answer: Promise<T>, waitMs: number): Promise<T | undefined> {
+  return Promise.race([answer, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), waitMs))]);
 }
 
 /** Replays a reverted call on the block before it, to name Core's error (as `ahand.sh` does) or Signals'. */
@@ -677,7 +681,13 @@ async function settleUserOp(
   }
 }
 
-/** Waits for a batch's hash through the wallet (EIP-5792 `wallet_getCallsStatus`), then follows it. */
+/**
+ * Waits for a batch's hash through the wallet (EIP-5792 `wallet_getCallsStatus`), then follows it.
+ * A wallet that does not answer for its id (it keeps batches only for so long, another device's never
+ * had this one, or it stays silent) is not the last word: the chain is asked too, for the action's own
+ * effect. One that says "pending" is believed.
+ * Such a batch is never called dropped: another account may carry it, whatever this one's nonce says.
+ */
 async function followBatch(
   env: SendEnv,
   wallet: SignedInWallet,
@@ -687,17 +697,28 @@ async function followBatch(
   const { onIntent, onProgress } = options;
   const { of } = intent;
   let hash = intent.hash;
+  let since: Since | undefined;
+  let unseen = false;
   onProgress?.({ phase: "watching", step: 0, of, atomic: true, reached: "sent" });
   while (!hash) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
-    const status = intent.id ? await wallet.getCallsStatus({ id: intent.id }).catch(() => undefined) : undefined;
+    const status = intent.id ? await orSilent(wallet.getCallsStatus({ id: intent.id }), CAPABILITIES_WAIT_MS).catch(() => undefined) : undefined;
     const last = status?.receipts?.at(-1)?.transactionHash;
     if (status?.status === "failure") {
       // A smart account's calls can fail inside a transaction that itself goes through: its receipt says nothing of them.
       return last ? { ok: false, reason: "reverted", step: 0, sent: [last], hash: last } : { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
     }
     if (last) hash = last;
-    else await env.tick();
+    else if (!status && sentOf(intent)) {
+      since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
+      const fate: Fate = since ? await fateOf(env.client, intent, options.probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
+      if (fate.state === "landed") hash = fate.receipt.transactionHash;
+      else if (fate.state !== "waiting" && !unseen) {
+        unseen = true;
+        onProgress?.({ phase: "watching", step: 0, of, atomic: true, reached: "sent", unseen });
+      }
+    }
+    if (!hash) await env.tick();
   }
   const withHash = { ...intent, hash };
   await onIntent?.(withHash);

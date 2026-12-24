@@ -341,6 +341,62 @@ describe("the nonce and the effect decide when the hash cannot", () => {
   });
 });
 
+describe("a batch its wallet no longer knows (EIP-5792, 5730: another device's wallet, or a history cleared)", () => {
+  /** The account's wallet, asked for a batch by its id: it has none, or never answers. */
+  function forgetful(chain: TestChain, silent = false) {
+    let asked = 0;
+    const request = async ({ method, params }: { method: string; params?: unknown }) => {
+      if (method !== "wallet_getCallsStatus") return chain.request({ method, params });
+      asked++;
+      if (silent) return new Promise(() => undefined);
+      throw Object.assign(new Error("Unknown bundle id."), { code: 5730 });
+    };
+    return { wallet: walletOver({ request } as never, ACCOUNT, foundry, 10), asked: () => asked };
+  }
+  const batch = (fromBlock: number): Intent => ({ kind: "batch", chainId: 31337, id: "0x01", of: 1, from: ACCOUNT, nonce: 0, fromBlock, action: "approve" });
+
+  test("is found by its own effect on the chain, and the wallet is not asked for ever", async () => {
+    const chain = testChain();
+    effects(chain, { pending: 0n });
+    const fromBlock = chain.tip();
+    const { to, data } = approveCall(TOKEN, CORE, 5_000_000n);
+    const hash = chain.broadcast({ from: ACCOUNT, to, data });
+    const stop = new AbortController();
+    let ticks = 0;
+    const env: SendEnv = { ...envOf(chain, stop.signal), tick: async () => (++ticks > 50 ? stop.abort(new Error("still looking")) : chain.mine()) };
+    const wallet = forgetful(chain);
+    const kept: Intent[] = [];
+    const found = await resume(env, batch(fromBlock), { wallet: wallet.wallet, probe: approvalProbe(TOKEN, CORE), onIntent: (intent) => void kept.push(intent) });
+    expect(found).toMatchObject({ ok: true, hashes: [hash] });
+    expect(kept).toMatchObject([{ kind: "batch", id: "0x01", hash }]);
+    expect(wallet.asked()).toBe(1);
+  });
+
+  test("a wallet that never answers does not hold the look: the chain finds it", async () => {
+    const chain = testChain();
+    effects(chain, { pending: 0n });
+    const fromBlock = chain.tip();
+    const { to, data } = approveCall(TOKEN, CORE, 5_000_000n);
+    const hash = chain.broadcast({ from: ACCOUNT, to, data });
+    const found = await resume(envOf(chain), batch(fromBlock), { wallet: forgetful(chain, true).wallet, probe: approvalProbe(TOKEN, CORE) });
+    expect(found).toMatchObject({ ok: true, hashes: [hash] });
+  }, 10_000);
+
+  test("and not on the chain: said to be unseen after the wait, and looked for still, never called dropped", async () => {
+    const chain = testChain({ blockSeconds: 2 });
+    const stop = new AbortController();
+    let ticks = 0;
+    const env: SendEnv = { ...envOf(chain, stop.signal), tick: async () => (++ticks > 200 ? stop.abort(new Error("the screen was left")) : chain.mine()) };
+    const fromBlock = chain.tip();
+    // The account's nonce went to something else: a batch may still come from an account that others send for.
+    chain.broadcast({ from: ACCOUNT, to: PAYEE, data: "0x" });
+    const unseen: boolean[] = [];
+    const result = await resume(env, batch(fromBlock), { wallet: forgetful(chain).wallet, probe: approvalProbe(TOKEN, CORE), onProgress: (p) => void unseen.push(p.unseen === true) });
+    expect(unseen.filter(Boolean)).toHaveLength(1);
+    expect(result).toMatchObject({ ok: false, reason: "stopped" });
+  });
+});
+
 describe("the check between two steps", () => {
   test("could not be made (the network did not answer): offline after the first step, never 'stopped'; Core refused: refused by name", async () => {
     for (const [between, reason] of [

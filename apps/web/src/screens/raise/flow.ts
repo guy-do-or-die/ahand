@@ -664,7 +664,18 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
     if (connected.toLowerCase() !== record.raiser) {
       return { ok: false, problem: { id: "raise.error.otherAccount", pending: true, connect: true, code: getAddress(record.raiser) } };
     }
-    intent = { kind: "batch", chainId: ctx.chainId, id: record.batchId, of: 1, action: "raise" };
+    // With the account, its nonce and the block, so its `Raised` is looked for when the wallet no longer knows the batch.
+    const { from, nonce, fromBlock } = record;
+    intent = {
+      kind: "batch",
+      chainId: ctx.chainId,
+      id: record.batchId,
+      of: 1,
+      action: "raise",
+      ...(from !== undefined ? { from } : {}),
+      ...(nonce !== undefined ? { nonce } : {}),
+      ...(fromBlock !== undefined ? { fromBlock } : {}),
+    };
   } else intent = intentOf(record);
   if (!intent) return { ok: false, problem: { id: "common.error.unknown" } };
 
@@ -684,7 +695,9 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
       await dropSeed(kept.intent).catch(() => undefined);
       return { ok: false, problem: { id: "raise.error.reverted" } };
     }
-    if (result.reason === "needs-wallet") return { ok: false, problem: { id: "raise.error.connectToLook", pending: true, connect: true } };
+    // A batch's own word is its wallet's: with none in to ask, a nonce used by something else does not say that it was dropped.
+    const askWallet = result.reason === "dropped" && !kept.txHash && result.intent.kind === "batch";
+    if (result.reason === "needs-wallet" || askWallet) return { ok: false, problem: { id: "raise.error.connectToLook", pending: true, connect: true } };
     if (result.reason === "dropped") {
       await markDropped(kept);
       return { ok: false, problem: { id: "raise.error.dropped" } };

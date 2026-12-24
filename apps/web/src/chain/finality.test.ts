@@ -3,11 +3,12 @@ import "fake-indexeddb/auto";
 import { describe, expect, test } from "bun:test";
 import { CORE_ABI } from "@ahand/sdk";
 import { encodeAbiParameters, encodeEventTopics, keccak256, stringToBytes, TransactionNotFoundError, TransactionReceiptNotFoundError, type Address, type Hex, type PublicClient } from "viem";
+import { foundry } from "viem/chains";
 
 import { configureDb, get, put, type HandRecord } from "../store/db";
 import { resumeRaise, unfinished, type RaiseContext } from "../screens/raise/flow";
 import { PROBE_REREAD, raisedProbe } from "../wallet/effects";
-import { resume } from "../wallet/send";
+import { resume, walletOver } from "../wallet/send";
 import { testChain, type TxIn } from "../wallet/testchain";
 import { opFateOf } from "../wallet/userop";
 import { DROP_BLOCKS, DROP_SECONDS, DroppedError, fateOf, follow, lagBlocks, type Progress } from "./finality";
@@ -341,6 +342,54 @@ describe("one endpoint, several nodes at different blocks", () => {
     expect(await fate(behind(DEEP))).toBe("waiting");
     expect(await fate(() => LANDED + DEEP)).toBe("landed");
     expect(await fate(() => LANDED + DEEP, false)).toBe("dropped");
+  });
+});
+
+describe("a raise that went as a batch its wallet no longer knows", () => {
+  test("is found by its own Raised, from the account, the nonce and the block its record kept", async () => {
+    freshDb();
+    const { txHash: _none, ...rest } = record({ batchId: "0x01", nonce: 0 });
+    const chain = testChain();
+    const stored = { ...rest, fromBlock: chain.tip() };
+    await put("hands", stored);
+    chain.effect = (tx) => ({
+      logs: [
+        {
+          address: CORE,
+          topics: encodeEventTopics({ abi: CORE_ABI, eventName: "Raised", args: { handId: 7n, raiser: tx.from, token: CORE } }) as Hex[],
+          data: encodeAbiParameters(
+            [{ type: "uint256" }, { type: "uint40" }, { type: "address" }, { type: "uint16" }, { type: "uint16" }, { type: "bytes32" }],
+            [50_000_000n, 1_900_000_000, ROOT_KEY, 250, 7000, DATA_HASH],
+          ),
+        },
+      ],
+    });
+    chain.broadcast({ from: RAISER, to: CORE, data: "0x01" });
+    const forgetful = async ({ method, params }: { method: string; params?: unknown }) => {
+      if (method === "wallet_getCallsStatus") throw Object.assign(new Error("Unknown bundle id."), { code: 5730 });
+      return chain.request({ method, params });
+    };
+    const wallet = walletOver({ request: forgetful } as never, RAISER, foundry, 10);
+    const stop = new AbortController();
+    let ticks = 0;
+    const env = { client: chain.client, chainId: 31337, signal: stop.signal, tick: async () => (++ticks > 50 ? stop.abort(new Error("still looking")) : chain.mine()) };
+    const ctx = { client: chain.client, chainId: 31337, core: CORE, token: CORE, maxExpiryPeriod: 0, site: "http://x", options: {} } as unknown as RaiseContext;
+    const out = await resumeRaise(stored, ctx, (intent, options) => resume(env, intent, { ...options, wallet }), RAISER);
+    expect(out).toMatchObject({ ok: true, up: { record: { status: "up", handId: "7" } } });
+  });
+
+  test("with no wallet in to ask, and its nonce gone to something else: the wallet is asked for, and the raise is not called dropped", async () => {
+    freshDb();
+    const { txHash: _none, ...rest } = record({ batchId: "0x01", nonce: 0 });
+    const chain = testChain({ blockSeconds: 15 });
+    const stored = { ...rest, fromBlock: chain.tip() };
+    await put("hands", stored);
+    chain.broadcast({ from: RAISER, to: CORE, data: "0x" });
+    const env = { client: chain.client, chainId: 31337, tick: async () => chain.mine() };
+    const ctx = { client: chain.client, chainId: 31337, core: CORE, token: CORE, maxExpiryPeriod: 0, site: "http://x", options: {} } as unknown as RaiseContext;
+    const out = await resumeRaise(stored, ctx, (intent, options) => resume(env, intent, options), RAISER);
+    expect(out).toMatchObject({ ok: false, problem: { id: "raise.error.connectToLook", pending: true } });
+    expect(await get("hands", stored.intent)).toMatchObject({ status: "sent" });
   });
 });
 
