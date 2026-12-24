@@ -138,7 +138,30 @@
   98% { opacity: 1; }
 }
 
-/* The quiet × beside the figure, shown on hover or keyboard focus. */
+/* Its words on the first visit, beside it: a message as its chat's own, on the card's tone, since
+   it lies over the page. */
+.ah-handy-hello {
+  position: fixed;
+  z-index: 40;
+  width: max-content;
+  max-width: min(284px, calc(100vw - 100px));
+  text-wrap: balance;
+  transform: translateY(-50%);
+  border: var(--bw-hair, 1px) solid var(--ink-a15);
+  border-radius: 18px 18px 6px 18px;
+  padding: 9px 14px 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-body-lg);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.ah-handy-hello:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: 2px; }
+
+/* The quiet × beside the figure, shown on hover or keyboard focus, with its greeting, and always
+   where nothing hovers: a phone has no other sign that Handy can be put away. */
 .ah-handy__hide {
   position: fixed;
   z-index: 41;
@@ -155,9 +178,12 @@
   transition: opacity var(--dur-hover);
 }
 .ah-handy-wrap:hover .ah-handy__hide,
-.ah-handy-wrap:focus-within .ah-handy__hide { opacity: 1; }
+.ah-handy-wrap:focus-within .ah-handy__hide,
+.ah-handy__hide[data-greeting="true"] { opacity: 1; }
 .ah-handy__hide:hover { color: var(--ink); }
-@media (hover: none) { .ah-handy__hide { display: none; } }
+@media (hover: none) { .ah-handy__hide { opacity: 1; } }
+/* A finger's place round the small sign, up and aside, so the figure under it keeps its own. */
+.ah-handy__hide::after { content: ""; position: absolute; inset: -18px -14px -4px -8px; }
 
 /* Hidden: only the eyes peek in from the screen's right edge; a press brings Handy back. */
 .ah-handy-peek {

@@ -18,10 +18,18 @@ interface Asked {
   messages: { role: string; content: string }[];
 }
 
-/** The build with a Handy, whose server answers with `answer`. Returns the bodies the page sent. */
-async function withHandy(page: Page, answer: (route: Route, asked: Asked) => Promise<void>): Promise<{ asked: Asked[]; rated: Record<string, unknown>[] }> {
+/**
+ * The build with a Handy, whose server answers with `answer`. Returns the bodies the page sent.
+ * Handy has greeted here before, unless `first`: then this is a new browser.
+ */
+async function withHandy(page: Page, answer: (route: Route, asked: Asked) => Promise<void>, first = false): Promise<{ asked: Asked[]; rated: Record<string, unknown>[] }> {
   const got: { asked: Asked[]; rated: Record<string, unknown>[] } = { asked: [], rated: [] };
   let named = false;
+  if (!first) {
+    await page.addInitScript(() => {
+      if (localStorage.getItem("ahand-handy") === null) localStorage.setItem("ahand-handy", JSON.stringify({ fx: 0, fy: 0, hidden: true }));
+    });
+  }
   await page.route("**/*.js", async (route) => {
     const served = await route.fetch();
     const text = await served.text();
@@ -112,7 +120,7 @@ test("put away and opened again the conversation is there; closed with × it is 
   await expect(chat(page)).toBeVisible();
   await expect(chat(page)).not.toContainText("It is a request that travels as a link.");
   await page.getByTestId("shell-handy-minimize").click();
-  // A phone has no × beside the figure: it is carried off the right edge.
+  // Carried off the right edge it is put away, as its × does.
   await page.waitForTimeout(700); // it runs back from the chat for half a second
   const figure = (await page.getByTestId("shell-handy").boundingBox())!;
   await page.mouse.move(figure.x + figure.width / 2, figure.y + figure.height / 2);
@@ -123,6 +131,33 @@ test("put away and opened again the conversation is there; closed with × it is 
   await page.reload();
   await expect(page.getByTestId("shell-handy-show")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("shell-handy")).toHaveCount(0);
+});
+
+test("on the first visit Handy greets once, over nothing that can be pressed; its × puts it away for good", async ({ page }) => {
+  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
+  await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
+  // A new browser that comes by the link of a Hand, as most people do.
+  await page.evaluate(() => localStorage.removeItem("ahand-handy"));
+  await page.goto("about:blank");
+  await page.goto(made.address);
+  await expect(page.getByTestId("hand-give")).toBeVisible({ timeout: 20_000 });
+  const hello = page.getByTestId("shell-handy-hello");
+  await expect(hello).toContainText("Hi, I'm Handy.", { timeout: 20_000 });
+  await expect(chat(page)).toHaveCount(0);
+  const words = (await hello.boundingBox())!;
+  for (const id of ["hand-give", "hand-shake"]) {
+    const button = (await page.getByTestId(id).boundingBox())!;
+    const apart = words.y + words.height <= button.y || button.y + button.height <= words.y;
+    expect(apart, `the greeting lies on ${id}`).toBe(true);
+  }
+  await page.getByTestId("shell-handy-hide").click();
+  await expect(page.getByTestId("shell-handy-show")).toBeVisible();
+  await page.goto("about:blank");
+  await page.goto(made.address);
+  await expect(page.getByTestId("hand-give")).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(3_000);
+  await expect(page.getByTestId("shell-handy-show")).toBeVisible();
+  await expect(hello).toHaveCount(0);
 });
 
 test("under the lens Handy is asked for the exact facts, and they stand under its words", async ({ page }) => {

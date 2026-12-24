@@ -36,6 +36,7 @@ export const TID = {
     handy: "shell-handy", // the reference agent's figure; a press opens its chat
     handyHide: "shell-handy-hide",
     handyShow: "shell-handy-show", // the sliver at the edge while Handy is hidden
+    handyHello: "shell-handy-hello", // its words on the first visit; a press opens its chat
     handyDialog: "shell-handy-dialog",
     handyMinimize: "shell-handy-minimize", // puts the chat away and keeps the conversation; the × ends it
     handyLarger: "shell-handy-larger",

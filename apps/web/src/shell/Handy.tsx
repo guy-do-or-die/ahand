@@ -22,7 +22,9 @@ import { HandyChat } from "./HandyChat";
  * The chat is the app's own (HandyChat, in a Sheet in the corner): Handy itself is a server of its
  * own (config.handy.origin) that the site passes /api/handy/ask and /api/handy/rate on to, and it hears nothing until a
  * question is sent. Without it the figure's chat says Handy is not answering, and the app is the
- * same as without it. Nothing opens by itself: Handy waits to be asked.
+ * same as without it. The chat never opens by itself: Handy waits to be asked. Once per browser, on
+ * the first visit, it steps out from the edge, says who it is and goes back, so a person learns that
+ * it is there and where it stays.
  *
  * With reduced motion every move stops and the tone stays: no walking, hopping or eyes travelling;
  * the poses still change (one emoji for another) and the blink is a fade.
@@ -32,6 +34,15 @@ const SIZE = 52;
 /** Nobody has moved the pointer or pressed a key for this long: Handy curls up. */
 const SLEEP_MS = 45_000;
 const NAP_MS = 5_000;
+/** The first visit's greeting: how long the screen is read before it, and how long it stays. */
+const GREET_AFTER_MS = 1_500;
+const GREET_MS = 10_000;
+/** A run between the figure's places takes about half a second. */
+const RUN_MS = 600;
+/** How much of the figure is on the screen where its run to the edge ends: where the eyes peek. */
+const EDGE = 32;
+/** The figure with its words beside it, at their widest (handy.css). */
+const HELLO_WIDTH = 370;
 
 type Spot = { x: number; y: number }; // the figure's top-left corner, in pixels
 type Saved = { fx: number; fy: number; hidden: boolean }; // the corner as fractions of the screen
@@ -46,17 +57,30 @@ function readSaved(): Saved | null {
   }
 }
 
-function writeSaved(spot: Spot, hidden: boolean): void {
+/** Whether it was kept. A spot of 0, 0 means "where it rests" (home), on any screen. */
+function writeSaved(spot: Spot, hidden: boolean): boolean {
   try {
     localStorage.setItem("ahand-handy", JSON.stringify({ fx: spot.x / innerWidth, fy: spot.y / innerHeight, hidden }));
+    return true;
   } catch {
-    // Private windows may refuse storage: Handy then starts in its corner on every visit.
+    // Private windows may refuse storage: Handy then starts at its edge on every visit.
+    return false;
   }
 }
 
-/** Keeps the figure whole on the screen. */
+/** The person is writing, or a sheet is over the page: no moment for a greeting. */
+function occupied(): boolean {
+  return document.activeElement?.matches("input, textarea, select, [contenteditable]") === true || document.querySelector("dialog[open]") !== null;
+}
+
+/** The page's width without the place kept for its scrollbar, which would cut the × beside the figure. */
+function width(): number {
+  return document.documentElement.offsetWidth || innerWidth;
+}
+
+/** Keeps the figure whole on the screen, and its × with it. */
 function clamp(spot: Spot): Spot {
-  return { x: Math.min(Math.max(spot.x, 4), innerWidth - SIZE - 4), y: Math.min(Math.max(spot.y, 4), innerHeight - SIZE - 4) };
+  return { x: Math.min(Math.max(spot.x, 4), width() - SIZE - 14), y: Math.min(Math.max(spot.y, 4), innerHeight - SIZE - 4) };
 }
 
 /**
@@ -65,7 +89,31 @@ function clamp(spot: Spot): Spot {
  * on "I can help" and "Send my answer"; high, on a section's heading.
  */
 function home(): Spot {
-  return clamp({ x: innerWidth - SIZE - 16, y: Math.round(innerHeight * 0.4) });
+  return clamp({ x: width() - SIZE - 16, y: Math.round(innerHeight * 0.4) });
+}
+
+/**
+ * How high it stands to greet: at the screen's foot, where the page has the least to say at first,
+ * in the lowest place where neither it nor its words lie on anything that can be pressed. Its
+ * words reach across a phone's screen, so all of their width counts. A screen with no such place
+ * below where it rests has it above the lowest thing to press.
+ */
+function greetingTop(): number {
+  const footer = document.querySelector(`[data-testid="${TID.shell.footer}"]`)?.getBoundingClientRect().top ?? innerHeight;
+  const lift = Math.max(0, innerHeight - footer);
+  const reach = SIZE + 16; // the figure, and a little for its words and its ×
+  const foot = innerHeight - lift - reach - 8;
+  const pressed = [...document.querySelectorAll("a, button, input, textarea, select, summary")]
+    .filter((el) => !el.closest(".ah-handy-wrap"))
+    .map((el) => el.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.right > width() - HELLO_WIDTH && box.top < innerHeight - lift)
+    .sort((a, b) => b.bottom - a.bottom);
+  const tops = pressed.reduce((found, box) => {
+    const top = found.at(-1)!;
+    return box.bottom > top - 12 && box.top < top + reach ? [...found, box.top - reach] : found;
+  }, [foot]);
+  const top = tops.at(-1)!;
+  return top > home().y ? top : (tops[1] ?? foot);
 }
 
 /**
@@ -218,6 +266,11 @@ function HandyFigure({ path }: { path: string }) {
   const seatRef = useRef<HTMLSpanElement>(null);
   const [seat, setSeat] = useState<Spot | null>(null);
   const [travel, setTravel] = useState(false);
+  // At the edge: the first and the last place of its run in and out of the screen.
+  const [atEdge, setAtEdge] = useState(false);
+  // Greeting, and how high it stands for it.
+  const [greeting, setGreeting] = useState(false);
+  const [stand, setStand] = useState(0);
   // Opening and closing the chat move the figure to its seat and back: it runs, in the same draw.
   const openChat = (next: boolean | ((was: boolean) => boolean)) => {
     setTravel(true);
@@ -249,10 +302,14 @@ function HandyFigure({ path }: { path: string }) {
     const frame = requestAnimationFrame(measure);
     addEventListener("scroll", measure, { passive: true });
     addEventListener("resize", measure);
+    // The page grows as its screen arrives, and its footer goes down with it.
+    const grown = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    grown?.observe(document.body);
     return () => {
       cancelAnimationFrame(frame);
       removeEventListener("scroll", measure);
       removeEventListener("resize", measure);
+      grown?.disconnect();
       root.style.removeProperty("--ah-corner-lift");
     };
   }, [open, large]);
@@ -260,15 +317,93 @@ function HandyFigure({ path }: { path: string }) {
   // Running to the seat and back takes about half a second; the legs paddle on the way.
   useEffect(() => {
     if (!travel) return;
-    const done = setTimeout(() => setTravel(false), 600);
+    const done = setTimeout(() => setTravel(false), RUN_MS);
     return () => clearTimeout(done);
   }, [travel]);
   // Where it is drawn: where it was put, but never over the footer.
   const seated = open && seat !== null;
-  const shown = seated ? seat : { x: spot.x, y: lift ? Math.min(spot.y, innerHeight - lift - SIZE - 8) : spot.y };
+  const shown = seated ? seat : { x: atEdge ? width() - EDGE : spot.x, y: Math.min(greeting ? stand : spot.y, lift ? innerHeight - lift - SIZE - 8 : Infinity) };
+
+  // The first visit's greeting, once: kept before it is said, and not said where it cannot be kept.
+  const greeted = useRef(saved !== null);
+  useEffect(() => {
+    if (greeted.current) return;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const greet = () => {
+      if (greeted.current || document.visibilityState !== "visible") return;
+      if (occupied()) {
+        wait = setTimeout(greet, GREET_AFTER_MS);
+        return;
+      }
+      greeted.current = true;
+      if (!writeSaved({ x: 0, y: 0 }, true)) return;
+      setSpot(home());
+      setAtEdge(true);
+      setHidden(false);
+      setStand(greetingTop());
+      setGreeting(true);
+    };
+    // A tab opened in the background greets when it is looked at.
+    const seen = () => {
+      clearTimeout(wait);
+      if (document.visibilityState === "visible") wait = setTimeout(greet, GREET_AFTER_MS);
+    };
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      clearTimeout(wait);
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, [from]);
+  useEffect(() => {
+    if (!greeting) return;
+    // Drawn at the edge first, so there is a place to run from.
+    const step = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        setTravel(true);
+        setAtEdge(false);
+      }),
+    );
+    let stay = setTimeout(leave, GREET_MS);
+    // While the pointer or the keyboard is on it, it waits; once the person writes, it goes at once.
+    function leave() {
+      if (document.querySelector(".ah-handy-wrap:hover, .ah-handy-wrap:focus-within")) stay = setTimeout(leave, NAP_MS);
+      else tuck();
+    }
+    // The page may still be arriving: what can be pressed came to its place, so it steps up.
+    const read = scrollY;
+    const aside = setInterval(() => {
+      if (scrollY === read) setStand((was) => Math.min(was, greetingTop()));
+    }, 500);
+    const onFocus = () => {
+      if (occupied()) tuck();
+    };
+    addEventListener("focusin", onFocus);
+    return () => {
+      cancelAnimationFrame(step);
+      clearTimeout(stay);
+      clearInterval(aside);
+      removeEventListener("focusin", onFocus);
+    };
+  }, [greeting]);
+  // Goes to the edge and stays there as its eyes: a run, or at once with reduced motion.
+  const tucking = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(tucking.current), []);
+  function tuck() {
+    setGreeting(false);
+    clearTimeout(tucking.current);
+    const end = () => {
+      setHidden(true);
+      setAtEdge(false);
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return end();
+    setTravel(true);
+    setAtEdge(true);
+    tucking.current = setTimeout(end, RUN_MS);
+  }
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || atEdge) return;
     carriedAway.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
     // Held where it is drawn (risen above the footer, perhaps), so it does not jump under the pointer.
@@ -279,22 +414,28 @@ function HandyFigure({ path }: { path: string }) {
     // Seated in its chat it stays put: a press there closes the chat.
     if (!g || seated) return;
     g.x = event.clientX;
-    const next = clamp({ x: event.clientX - g.dx, y: event.clientY - g.dy });
+    const next = { x: event.clientX - g.dx, y: event.clientY - g.dy };
     if (!g.moved && Math.hypot(next.x - shown.x, next.y - shown.y) < 5) return;
     g.moved = true;
     moved.current = true;
+    setGreeting(false);
     setCarried(true);
-    setSpot(next);
+    // It follows over the right edge, so it is seen to go; anywhere else it stays whole.
+    setSpot({ ...clamp(next), x: Math.min(Math.max(next.x, 4), width() - EDGE) });
   };
   const onPointerUp = () => {
     const g = grip.current;
     grip.current = null;
     setCarried(false);
     if (!g) return;
-    // Carried off the right edge: put away, as on a phone there is no × to press.
+    // Carried off the right edge: put away, as its × does.
     carriedAway.current = g.moved;
-    if (g.moved && g.x >= innerWidth - 12) hide();
-    else if (g.moved) writeSaved(spot, false);
+    if (!g.moved) return;
+    const away = g.x >= innerWidth - 12;
+    const rest = clamp(spot);
+    setSpot(rest);
+    setHidden(away);
+    writeSaved(rest, away);
   };
   // The chat opens on the click, never on the finger's lift: a phone sends its click after the
   // lift, at the same spot, and by then the chat (the whole screen there) would be under the
@@ -304,15 +445,25 @@ function HandyFigure({ path }: { path: string }) {
       carriedAway.current = false;
       return;
     }
-    openChat((o) => !o);
+    if (atEdge) return;
+    ask();
   };
+  // Asked from its greeting, it stays out, as when its eyes are asked.
+  function ask() {
+    if (greeting) {
+      setGreeting(false);
+      writeSaved(spot, false);
+    }
+    openChat((o) => !o);
+  }
+  // Its ×: it runs to the edge, which shows where it went.
   function hide() {
-    openChat(false);
-    setHidden(true);
-    writeSaved(spot, true);
+    writeSaved(moved.current || !greeting ? spot : { x: 0, y: 0 }, true);
+    tuck();
   }
   // The eyes are asked: Handy steps out and its chat opens at once, so help is one press away.
   function show() {
+    if (!moved.current) setSpot(place());
     setHidden(false);
     writeSaved(spot, false);
     openChat(true);
@@ -373,10 +524,16 @@ function HandyFigure({ path }: { path: string }) {
             <span className="ah-handy__lids">👀</span>
           </span>
         </button>
-        {open ? null : (
+        {greeting && !atEdge && !travel ? (
+          <button type="button" className="ah-handy-hello" style={{ right: width() - shown.x + 6, top: shown.y + SIZE / 2 }} onClick={ask} data-testid={TID.shell.handyHello}>
+            {t("common.handy.hello")}
+          </button>
+        ) : null}
+        {open || atEdge || travel ? null : (
         <button
           type="button"
           className="ah-handy__hide"
+          data-greeting={greeting}
           style={{ left: shown.x + SIZE - 10, top: shown.y - 6 }}
           aria-label={t("common.handy.hide")}
           title={t("common.handy.hide")}

@@ -85,7 +85,7 @@ Beyond the round:
 | The landing | its one action and one quiet question already, its gesture cards teach the four names |
 | /core | not moved: the contract's page for those who check, five screens of facts at 390 px with two framed blocks, as [the app](app.md) leaves the specialist screens for later |
 
-The same rules hold inside a Farcaster client. Handy stands over the page there as in any browser, and the person tucks it to the edge with one move. No style of the page depends on the client.
+The same rules hold inside a Farcaster client. Handy stands over the page there as in any browser, and the person tucks it to the edge with its × or by carrying it there. No style of the page depends on the client.
 
 ## Decide, then confirm
 
