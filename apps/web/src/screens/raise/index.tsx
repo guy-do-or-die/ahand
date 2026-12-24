@@ -127,6 +127,9 @@ export default function RaiseScreen() {
   const lens = useLens();
   const now = useNow();
   const wallet = useWallet();
+  // A press may log a person in on its way: what the account can do is read when it is needed, not when the button was pressed.
+  const walletNow = useRef(wallet);
+  walletNow.current = wallet;
   const tx = useSend();
   const signer = useKeysSigner();
   // How many times this press has asked for the keys confirmation: the second is the check.
@@ -417,7 +420,7 @@ export default function RaiseScreen() {
         send: (calls, options) => tx.send(calls, { ...options, ...(paid ? { free: "raise" as const } : {}) }),
         free: paid,
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
-        ...(wallet.usdcGas ? { usdcGas: priced.status === "ok" && priced.usdc ? { gasUsdc: priced.usdc.amount } : {} } : {}),
+        ...(walletNow.current.usdcGas ? { usdcGas: priced.status === "ok" && priced.usdc ? { gasUsdc: priced.usdc.amount } : {} } : {}),
         onSent: () => setRaiseSent(true),
       });
       finish(outcome);
