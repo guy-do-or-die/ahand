@@ -263,6 +263,53 @@ test("a send that lands just as the person stops waiting is told as sent, and th
   await again.close();
 });
 
+/** A page opened on a take-out whose wallet's window it never heard from again, once the person may stop waiting for it. */
+async function neverAnswered() {
+  await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 0, fromBlock: 0 } });
+  const page = await screen();
+  await page.until(() => page.kept().stopWaiting !== undefined);
+  blocks = false;
+  await page.wait(20);
+  return page;
+}
+
+test("a send confirmed in the wallet's own window as the person stops waiting is still followed: it stands in the pool, in no block yet", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const page = await neverAnswered();
+  const hash = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  await page.stopWaiting();
+  await page.wait(100);
+  expect(page.held()).toBe(true);
+  await page.press();
+  chain.mine();
+  landed = hash;
+  await page.until(() => told.length > 0);
+  expect(told).toEqual(["landed"]);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
+test("stopping without a network lets go of nothing until one look has been made: a send that landed meanwhile is told as sent", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  let down = false;
+  client = createPublicClient({ chain: foundry, transport: custom({ request: async (args) => (down ? Promise.reject(new Error("no network")) : chain.request(args)) }, { retryCount: 0 }) }) as PublicClient;
+  const page = await neverAnswered();
+  landed = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  down = true;
+  chain.mine();
+  await page.stopWaiting();
+  await page.wait(100);
+  expect(page.held()).toBe(true);
+  down = false;
+  blocks = true;
+  await page.until(() => told.length > 0);
+  expect(told).toEqual(["landed"]);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
 test("a store that never answers holds neither the button nor the send", async () => {
   db.configureDb({ name: "silent", factory: { open: () => ({}) } as unknown as IDBFactory });
   const page = await screen();

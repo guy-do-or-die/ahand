@@ -69,7 +69,7 @@ export interface UseSend {
   send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps"> & { free?: What }): Promise<SendResult>;
   /** Watches a stored intent, or settles an "unknown" one by its nonce and `probe`; sends nothing. */
   resume(intent: Intent, options?: Pick<SendOptions, "onIntent"> & { probe?: Probe }): Promise<SendResult>;
-  /** The person stopped waiting: one more look at once, and the send ends as "stopped" unless that look finds it. */
+  /** The person stopped waiting: one more whole look at once, and the send ends as "stopped" unless that look finds it. */
   letGo(): void;
   reset(): void;
 }

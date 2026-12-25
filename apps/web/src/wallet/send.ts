@@ -680,7 +680,6 @@ async function settleUserOp(
       (): OpFate => ({ state: "waiting" }),
     );
     if (!since && (fate.state === "unseen" || fate.state === "dropped")) {
-      if (last) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
       await env.tick();
       continue;
     }
@@ -701,7 +700,7 @@ async function settleUserOp(
       }
       return followLast(env, found, 0, 1, true, { ...options, usdc: true });
     }
-    if (last && !(fate.state === "waiting" && fate.found)) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
+    if (last && fate.state === "unseen") return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     await env.tick();
   }
 }
@@ -728,7 +727,7 @@ async function followBatch(
   while (!hash) {
     if (env.signal?.aborted) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     const last = env.letGo?.() === true;
-    let found = false;
+    let nowhere = false;
     const status = intent.id ? await orSilent(wallet.getCallsStatus({ id: intent.id }), CAPABILITIES_WAIT_MS).catch(() => undefined) : undefined;
     const carried = status?.receipts?.at(-1)?.transactionHash;
     if (status?.status === "failure") {
@@ -739,14 +738,14 @@ async function followBatch(
     else if (!status && sentOf(intent)) {
       since ??= await sinceNow(env.client, intent.fromBlock).catch(() => undefined);
       const fate: Fate = since ? await fateOf(env.client, intent, options.probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
-      found = fate.state === "waiting" && fate.found === true;
+      nowhere = fate.state === "unseen" || fate.state === "dropped";
       if (fate.state === "landed") hash = fate.receipt.transactionHash;
-      else if (fate.state !== "waiting" && !unseen) {
+      else if (nowhere && !unseen) {
         unseen = true;
         onProgress?.({ phase: "watching", step: 0, of, atomic: true, reached: "sent", unseen });
       }
     }
-    if (!hash && last && !found) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
+    if (!hash && last && nowhere) return { ok: false, reason: "stopped", step: 0, sent: [], intent };
     if (!hash) await env.tick();
   }
   const withHash = { ...intent, hash };
@@ -816,7 +815,7 @@ async function settleUnknown(env: SendEnv, intent: Intent, options: Pick<SendOpt
       await options.onIntent?.(found);
       return followLast(env, found, step, intent.of, atomic, options);
     }
-    if (last && !(fate.state === "waiting" && fate.found)) return { ok: false, reason: "stopped", step, sent: [], intent };
+    if (last && fate.state === "unseen") return { ok: false, reason: "stopped", step, sent: [], intent };
     await env.tick();
   }
 }

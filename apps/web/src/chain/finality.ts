@@ -82,8 +82,8 @@ export interface Sent {
   fromBlock?: number;
 }
 
-/** `found`: its effect is on the chain, and only the receipt has not come from this node yet: never to be let go of. */
-export type Fate = { state: "waiting"; found?: true } | { state: "landed"; receipt: TransactionReceipt } | { state: "unseen" } | { state: "dropped" };
+/** Only "unseen" may be let go of: "waiting" is also a send in a node's pool, one found whose receipt has not come yet, and a look not finished. */
+export type Fate = { state: "waiting" } | { state: "landed"; receipt: TransactionReceipt } | { state: "unseen" } | { state: "dropped" };
 
 /**
  * How many blocks a send may stay unknown to the node, with nothing at its nonce in the node's
@@ -237,7 +237,7 @@ export async function fateOf(client: PublicClient, sent: Sent, probe?: Probe, si
     }
     if (!found) return undefined;
     const receipt = await receiptOrNothing(client, found);
-    return receipt ? { state: "landed", receipt } : { state: "waiting", found: true };
+    return receipt ? { state: "landed", receipt } : { state: "waiting" };
   };
   const early = await effect();
   if (early) return early;
@@ -264,7 +264,7 @@ export interface FollowOptions {
   onProgress?: (progress: Progress) => void;
   /** Stops following; the returned promise then rejects with the signal's reason. */
   signal?: AbortSignal;
-  /** The person stopped waiting: one more look, and a send it does not find ends in `LetGoError`. One it finds is followed on. */
+  /** The person stopped waiting: one more whole look, and a send it does not find ends in `LetGoError`. One it finds, in a block or in a node's pool, is followed on. */
   letGo?: () => boolean;
   /** Resolve at this state instead of following to the end. Default "final". */
   until?: Reached;
@@ -308,13 +308,14 @@ export async function follow(client: PublicClient, first: Hex, options: FollowOp
     while (!receipt) {
       stopIfAborted(signal);
       const last = letGo?.() === true;
-      let found = false;
+      // Without its account and nonce there is nothing more to look at than the receipt.
+      let nowhere = !sent;
       receipt = await receiptOrNothing(client, hash).catch(() => undefined);
       if (!receipt && sent) {
         since ??= await sinceNow(client, sent.fromBlock).catch(() => undefined);
         const fate: Fate = since ? await fateOf(client, { ...sent, hash }, probe, since).catch((): Fate => ({ state: "waiting" })) : { state: "waiting" };
         stopIfAborted(signal);
-        found = fate.state === "waiting" && fate.found === true;
+        nowhere = fate.state === "unseen";
         if (fate.state === "dropped") throw new DroppedError(hash);
         if (fate.state === "unseen" && !unseen) {
           unseen = true;
@@ -328,7 +329,7 @@ export async function follow(client: PublicClient, first: Hex, options: FollowOp
           }
         }
       }
-      if (!receipt && last && !found) throw new LetGoError();
+      if (!receipt && last && nowhere) throw new LetGoError();
       if (!receipt) await tick();
     }
     let reached: Reached = "in-block";

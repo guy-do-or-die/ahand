@@ -421,7 +421,7 @@ describe("an operation's fate", () => {
       // Its calls failed, so the action's effect is not on the chain: it ran all the same, and paid its gas.
       expect(await at({ ran: async () => ({ success: false, txHash: "0xbb", reason: "0x1234" }) }, async () => undefined)).toEqual({ state: "landed", receipt: failed, success: false, reason: "0x1234" });
       // A record whose transaction the node does not give yet: waiting, not dropped.
-      expect(await at({ ran: async () => ({ success: true, txHash: "0xcc" }) })).toEqual({ state: "waiting", found: true });
+      expect(await at({ ran: async () => ({ success: true, txHash: "0xcc" }) })).toEqual({ state: "waiting" });
       // A chain that does not answer is not "no record": the look fails and its caller waits.
       expect(at({ ran: async () => Promise.reject(new Error("block range too large")) })).rejects.toThrow("block range too large");
     });

@@ -512,8 +512,8 @@ export async function handOver(ports: Pick<UserOpPorts, "send">, prepared: Prepa
 
 /** What a user operation's fate is, read once: landed (with its bundle's receipt), failed inside, dropped, not seen, or not known yet. */
 export type OpFate =
-  /** `found`: it ran, and only the receipt has not come from this node yet, as in `Fate`. */
-  | { state: "waiting"; found?: true }
+  /** Not to be let go of, as in `Fate`. */
+  | { state: "waiting" }
   | { state: "landed"; receipt: TransactionReceipt; success: boolean; reason?: Hex }
   | { state: "unseen" }
   | { state: "dropped" };
@@ -556,7 +556,7 @@ export async function opFateOf(
     }
     if (!found) return undefined;
     const receipt = await receiptOrNothing(client, found);
-    return receipt ? { state: "landed", receipt, success: true } : { state: "waiting", found: true };
+    return receipt ? { state: "landed", receipt, success: true } : { state: "waiting" };
   };
   const early = await effect();
   if (early) return early;
@@ -589,7 +589,7 @@ export async function opFateOf(
 /** An operation the bundler or the EntryPoint says ran: landed once its transaction's receipt is read. */
 async function landedAs(client: PublicClient, ran: OpReceipt): Promise<OpFate> {
   const receipt = await receiptOrNothing(client, ran.txHash);
-  if (!receipt) return { state: "waiting", found: true };
+  if (!receipt) return { state: "waiting" };
   return { state: "landed", receipt, success: ran.success, ...(ran.reason ? { reason: ran.reason } : {}) };
 }
 

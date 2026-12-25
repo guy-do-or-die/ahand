@@ -346,7 +346,7 @@ describe("one endpoint, several nodes at different blocks", () => {
 
   test("found on the chain and its receipt not here yet: waiting, and told as found, so nobody lets go of it", async () => {
     const client = nodes((read) => (read === "receipt" ? LANDED - 1 : LANDED + 1));
-    expect(await fateOf(client, sent, probe(), since)).toEqual({ state: "waiting", found: true });
+    expect(await fateOf(client, sent, probe(), since)).toEqual({ state: "waiting" });
   });
 
   test("a node that refuses the logs or the past state for good holds nobody for good, and lets nobody go at the first refusal", async () => {
