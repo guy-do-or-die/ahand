@@ -178,6 +178,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
   const send = useCallback<KeptSend["send"]>(
     async (calls, options = {}) => {
       setResumed(false);
+      // Held from the press on, before anything is waited for: a store may take seconds to answer, and a second press meanwhile would send too.
+      if (id) setHolding(true);
       // Told to the page before the record is read: the screen may be closed and opened again meanwhile.
       let known = () => {};
       if (id) {
@@ -186,14 +188,12 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         void wait.then(() => checking.get(id) === wait && checking.delete(id));
       }
       if (id && !letGo.current) {
-        setHolding(true);
         const other = await found();
         if (other) {
           known();
           void follow(other);
           return { ok: false, reason: "stopped", step: 0, sent: [] };
         }
-        setHolding(false);
       }
       // One the wallet took and the person let go of may still land: a press that sends nothing leaves it on the device.
       const before = letGo.current ? await found() : undefined;
@@ -210,8 +210,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
           return { ok: false, reason: "stopped", step: 0, sent: [] };
         }
         open = seen === "open";
-        setHolding(false);
       }
+      setHolding(false);
       letGo.current = false;
       const first = await tx
         .send(calls, {

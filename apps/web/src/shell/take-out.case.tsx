@@ -38,6 +38,12 @@ let hashed = true;
 /** Whether the network has not seen the send after the whole wait. */
 let unseen = false;
 
+/** How long the store takes over a read, in ms. */
+let slow = 0;
+const store = await import("../store/db");
+const { get } = store;
+mock.module("../store/db", () => ({ ...store, get: async (...args: Parameters<typeof get>) => get(...args).finally(() => Bun.sleep(slow)) }));
+
 const { config } = await import("../config");
 const cost = { status: "ok", gas: 60_000n, cost: costOf(60_000n, config.prices) };
 const hooks = await import("../chain/hooks");
@@ -99,6 +105,7 @@ beforeEach(async () => {
   answer = undefined;
   hashed = true;
   unseen = false;
+  slow = 0;
 });
 
 /** The sheet's money line with Take out open. */
@@ -195,6 +202,26 @@ test("a send nobody can find does not close Take out for good, and is not said t
   expect(later.text()).not.toContain("It isn't known yet");
   expect(later.button().disabled).toBe(false);
   await later.close();
+});
+
+test("held again while a slow store is still read, after Stop waiting: Take out sends once", async () => {
+  const first = await sheet();
+  await first.type("textarea", EXCHANGE);
+  await first.type("input", "20");
+  await first.press();
+  await first.close();
+  unseen = true;
+  const again = await sheet();
+  await again.click('[data-testid="kit-stop-waiting"]');
+  await again.type("textarea", EXCHANGE);
+  await again.type("input", "20");
+  slow = 400;
+  await again.press();
+  await again.press();
+  await new Promise((resolve) => setTimeout(resolve, 4_000));
+  // One before, one now.
+  expect(sent).toHaveLength(2);
+  await again.close();
 });
 
 test("a send the wallet took and the network has not seen: Stop waiting lets go for this visit, and the next one looks again", async () => {

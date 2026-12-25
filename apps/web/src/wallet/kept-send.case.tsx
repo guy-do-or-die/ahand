@@ -345,6 +345,22 @@ async function neverAnswered() {
   return page;
 }
 
+test("pressed twice after a let go, while a slow store is still read: one new send", async () => {
+  const page = await neverAnswered();
+  await page.stopWaiting();
+  blocks = true;
+  await page.until(() => !page.held());
+  blocks = false;
+  slow = 90;
+  await page.press();
+  await page.wait(40);
+  await page.press();
+  await page.until(() => wallet.sends() > 0);
+  await page.wait(300);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
 test("a send confirmed in the wallet's own window as the person stops waiting is still followed: it stands in the pool, in no block yet", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;
