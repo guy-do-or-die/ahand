@@ -120,6 +120,15 @@ export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
 export const HAND_PATHS = "/((?:h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})(?:[.,;:!\\)\\]']|%[0-9A-Fa-f]{2})*)";
 export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})\\.png";
 
+/**
+ * A file under /assets/ that this build does not have: a tab opened before an update asks for the
+ * code it knows. A header rule stands on the path, whatever the answer, so Vercel's own 404 there
+ * says "keep for a year" as a file does, and a browser that kept it goes without the file once a
+ * build that has it is back. The function's Cache-Control stands over the rule's: its 404 is kept
+ * by nobody (apps/view/src/function.ts). Vercel serves a file that is there first.
+ */
+export const ASSET_PATHS = "/assets/(.*)";
+
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */
 export const FUNCTION_ENTRY = "api/view.mjs";
 export const FUNCTION_URL = "/api/view";
@@ -294,6 +303,7 @@ export function vercelJson(config: PublicConfig, exitHtml: string, name: SiteNam
         ? [
             { source: HAND_PATHS, destination: FUNCTION_URL },
             { source: CARD_PATHS, destination: FUNCTION_URL },
+            { source: ASSET_PATHS, destination: FUNCTION_URL },
           ]
         : []),
       // Handy, the reference agent, answers at its own origin; the app asks it here, at its own site.
@@ -313,7 +323,7 @@ export function vercelJson(config: PublicConfig, exitHtml: string, name: SiteNam
       // sha256 among it. The header adds only what a meta tag cannot say, so this file does not
       // move each time the app's code does.
       { source: `/${COPY_FILE}`, headers: asList({ "Content-Security-Policy": "frame-ancestors 'none'" }) },
-      { source: "/assets/(.*)", headers: asList({ "Cache-Control": "public, max-age=31536000, immutable" }) },
+      { source: ASSET_PATHS, headers: asList({ "Cache-Control": "public, max-age=31536000, immutable" }) },
       { source: "/build.json", headers: asList({ "Cache-Control": "no-cache" }) },
       // The worker is the one file a browser checks on its own to learn that keeping changed or stopped.
       { source: "/sw.js", headers: asList({ "Cache-Control": "no-cache" }) },

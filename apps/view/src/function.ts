@@ -19,6 +19,7 @@ import { langOf, type Lang } from "./words.ts";
  *   GET /h/                                     index.html with the generic card: a bare link's
  *   GET /og/<the Hand's path>.png[?d=…]         the card as a PNG; th=d for dark, ar=3x2 for 1200×800
  *   GET /og/generic.png, /og/site.png           the generic card, the site's card
+ *   GET /assets/…                               404, which nobody keeps: a file this build does not have
  *   GET anything else                           index.html as built, which carries the site's card
  *
  * What it says and why is server.ts's: the same reader (preview.ts), the same tags (meta.ts), the
@@ -137,6 +138,9 @@ export function viewFunction(config: FunctionConfig, indexHtml: string, options:
     const { pathname, rawQuery } = withoutMark(url.pathname, url.search.slice(1));
     const lang = langOf(url.searchParams, request.headers.get("accept-language") ?? undefined);
     const dark = url.searchParams.get("th") === "d";
+
+    // The host serves the files that are there, so only another build's comes here (apps/web/deploy.ts ASSET_PATHS).
+    if (pathname.startsWith("/assets/")) return answer(head, 404, indexCsp, { "Content-Type": TEXT, "Cache-Control": "no-store" }, "not a file of this build\n");
 
     const og = OG_PATH.exec(pathname);
     if (og) {

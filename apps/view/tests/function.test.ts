@@ -258,6 +258,13 @@ describe("the view function, called with Requests", () => {
     for (const query of ["", "?th=d", "?l=ru&ar=3x2"]) expect((await call(`/og/site.png${query}`)).status).toBe(200);
   });
 
+  test("a file under /assets/ that this build does not have is a 404 nobody keeps, so a browser asks again once a build that has it is back", async () => {
+    for (const method of ["GET", "HEAD"]) {
+      const answer = await call("/assets/give-Dgq-2r8d.js", { method });
+      expect({ method, status: answer.status, cache: answer.header("cache-control"), type: answer.header("content-type") }).toEqual({ method, status: 404, cache: "no-store", type: "text/plain; charset=utf-8" });
+    }
+  });
+
   test("past its fresh cards for the minute an instance answers a Hand's card with the generic one, which nobody keeps; a card already drawn still comes", async () => {
     const one = await raise({ mode: "unlisted", title: "The first card of the minute", reward: USD });
     const two = await raise({ mode: "unlisted", title: "The second card of the minute", reward: USD });

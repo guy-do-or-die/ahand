@@ -410,7 +410,8 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     expect(asset.file).toBe(join(dist, "assets", script));
     expect(asset.headers["Cache-Control"]).toBe("public, max-age=31536000, immutable");
     expect(serve("/ahand-logo-dark.svg").file).toBe(join(dist, "ahand-logo-dark.svg"));
-    expect(serve("/assets/gone.js").status).toBe(404);
+    // Vercel puts the /assets/ rule's year on its own 404 too, so a file missing there is the function's, whose no-store stands over the rule (apps/view/tests/function.test.ts).
+    expect(serve("/assets/gone.js").fn).toBe(true);
     expect(serve("/build.json").status).toBe(404); // in this scratch build; Vercel's build writes it (next test)
     expect(serve("/favicon.ico").status).toBe(404);
   });
@@ -554,7 +555,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
     expect(off.rewrites).toEqual([{ source: APP_PATHS, destination: "/index.html" }]);
     expect("functions" in off).toBe(false);
     const on = vercelJson({ ...config, previews: undefined, handy: null, notify: undefined, count: undefined }, exit);
-    expect(on.rewrites.map((rule) => rule.destination)).toEqual([FUNCTION_URL, FUNCTION_URL, "/index.html"]);
+    expect(on.rewrites.map((rule) => rule.destination)).toEqual([FUNCTION_URL, FUNCTION_URL, FUNCTION_URL, "/index.html"]);
   });
 
   test("with Handy, the site passes on only the calls the app makes, /api/handy/ask and /api/handy/rate, to Handy's /api/ask and /api/rate, before the app's own paths", () => {

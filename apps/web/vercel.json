@@ -40,6 +40,10 @@
       "destination": "/api/view"
     },
     {
+      "source": "/assets/(.*)",
+      "destination": "/api/view"
+    },
+    {
       "source": "/api/handy/ask",
       "destination": "https://handy-one-sandy.vercel.app/api/ask"
     },
