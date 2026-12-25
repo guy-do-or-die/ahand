@@ -3,7 +3,7 @@ import { approveCall, attributionSuffix, raiseCall, thankCall, worstThankGas, PE
 import { createPublicClient, custom, encodeAbiParameters, encodeErrorResult, encodeEventTopics, http, keccak256, numberToHex, parseAbi, parseAbiParameters, size, stringToBytes, TransactionReceiptNotFoundError, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { createBundlerClient, entryPoint08Abi } from "viem/account-abstraction";
 
-import { DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
+import { BLIND_SECONDS, DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { mostToSend, transferCall } from "../shell/money";
 import { callGasFloor, delegatedTo, opCaps, opGas, overCap, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
@@ -381,8 +381,10 @@ describe("an operation's fate", () => {
     expect(await at(BigInt(140 + DROP_BLOCKS), DROP_SECONDS - 1)).toEqual({ state: "waiting" });
     expect(await at(BigInt(140 + DROP_BLOCKS), DROP_SECONDS)).toEqual({ state: "unseen" });
     expect(await at(1_000n, 10 * DROP_SECONDS, { known: async () => true })).toEqual({ state: "waiting" });
-    // A bundler that does not answer is not "it does not hold it".
-    expect(await at(1_000n, 10 * DROP_SECONDS, { known: async () => Promise.reject(new Error("fetch failed")) })).toEqual({ state: "waiting" });
+    // A bundler that does not answer is not "it does not hold it": the person may stop waiting for it only much later.
+    const gone = { known: async () => Promise.reject(new Error("fetch failed")) };
+    expect(await at(1_000n, BLIND_SECONDS - 1, gone)).toEqual({ state: "waiting" });
+    expect(await at(1_000n, BLIND_SECONDS, gone)).toEqual({ state: "unseen" });
     // Its nonce went past it: dropped when its effect was looked for and is not there; without a probe nothing is certain.
     expect(await at(1_000n, 10 * DROP_SECONDS, { opNonce: async () => 4n }, async () => undefined)).toEqual({ state: "dropped" });
     expect(await at(1_000n, 10 * DROP_SECONDS, { opNonce: async () => 4n })).toEqual({ state: "waiting" });

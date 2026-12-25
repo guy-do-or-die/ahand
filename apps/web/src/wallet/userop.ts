@@ -524,7 +524,7 @@ export type OpFate =
  * account's EntryPoint nonce at that block.
  *
  * While the nonce is free the operation may still run: waiting while the bundler holds it (or
- * does not answer), or until the wait that began at `since` (the hand-over, or a reload) has run
+ * does not answer, for `BLIND_SECONDS` at the most), or until the wait that began at `since` (the hand-over, or a reload) has run
  * its course in blocks and by the clock; after that "unseen", never dropped. The bundler is asked
  * whether it holds it only once that wait is over: until then its word changes nothing.
  *
@@ -566,8 +566,10 @@ export async function opFateOf(
   const nonce = await ports.opNonce(block.number);
   const latest = { block: Number(block.number), at: Number(block.timestamp) };
   if (nonce <= BigInt(sent.opNonce)) {
-    if (!waitedEnough(latest, sent.fromBlock, since) || (await ports.known(sent.opHash).catch(() => true))) return { state: "waiting" };
-    return { state: "unseen" };
+    if (!waitedEnough(latest, sent.fromBlock, since)) return { state: "waiting" };
+    // A bundler that never answers holds nobody for good, as a node that does not.
+    const holds = await ports.known(sent.opHash).catch(async () => !(await blindFor(client, since)));
+    return { state: holds ? "waiting" : "unseen" };
   }
   const ran = ports.ran ? await ports.ran(sent.opHash, sent.fromBlock, latest.block) : undefined;
   if (ran) return landedAs(client, ran);
