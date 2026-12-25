@@ -87,7 +87,12 @@ export function useThankedGive(chainId: number, core: Address | undefined, handI
   return found;
 }
 
-/** This device's own answer, when the Hand was thanked for it: its Give, null when it was not (or nobody was thanked), undefined while unknown. */
+/**
+ * This device's own answer, when the Hand was thanked for it: its Give, null when it was not (or
+ * nobody was thanked), undefined while unknown. A node a block behind the one that said the Hand was
+ * thanked has no thank yet: that is no word of another answer, so it is asked again, as is one that
+ * did not answer.
+ */
 export function useOwnThanked(state: string | undefined, hand: PlaceOfHand, giveLink: string | undefined): Give | null | undefined {
   const route = useOwnThankedRoute(state, hand, giveLink);
   return route ? route.give : route;
@@ -100,14 +105,15 @@ export function useOwnThankedRoute(state: string | undefined, hand: PlaceOfHand,
     if (state === "expired" || state === "refunded") return setOwn(null);
     if (state !== "thanked" || !giveLink) return setOwn(undefined);
     let live = true;
-    (async () => {
+    const stop = untilSaid(async () => {
       const opened = await openAddress(giveLink, GET_HAND, OPTIONS);
       const give = opened.signedGive?.give;
-      const stored = await readThank(clientOf(hand.chainId), hand.core as Address, BigInt(hand.handId));
-      if (live) setOwn(give && stored.giveHash.toLowerCase() === giveHash(opened.hand, give).toLowerCase() ? { give, signedShakes: opened.signedShakes } : null);
-    })().catch(() => undefined);
+      const thanked = await thankedHash(hand.chainId, hand.core as Address, BigInt(hand.handId));
+      if (live) setOwn(give && thanked === giveHash(opened.hand, give).toLowerCase() ? { give, signedShakes: opened.signedShakes } : null);
+    });
     return () => {
       live = false;
+      stop();
     };
   }, [state, giveLink, hand.chainId, hand.core, hand.handId]);
   return own;

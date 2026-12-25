@@ -51,6 +51,10 @@ export function AnswerThread(props: {
   const give = sent.find((entry) => entry.envelope.kind === "give");
   const giveLink = give?.envelope.giveLink;
   const tips = useTips(hand, giveLink ? { kind: "giver", giveLink } : undefined);
+  const state = useHand(hand.core as Hex, BigInt(hand.handId), hand.chainId).data?.state;
+  const thanked = useOwnThanked(state, hand, giveLink);
+  // The Hand ended with no thanks for this answer: nobody is told to wait for a reply any more.
+  const over = thanked === null;
 
   if (!inbox || relayCount() === 0) {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;
@@ -92,8 +96,8 @@ export function AnswerThread(props: {
       {wordless && props.answerNote ? <p className="ah-label m-0">{props.answerNote}</p> : null}
       <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.raiser")} peer="raiser" testId={props.testId} replies={replies.length} />
       {/* What is under the waiting details says the same and more: one line, never both. */}
-      {ready && replies.length === 0 && !waits ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
-      {held && chatKey ? <Gist held={held} waits={waits} chatKey={chatKey} hand={hand} replies={replies} /> : null}
+      {ready && replies.length === 0 && !waits && !over ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
+      {held && chatKey ? <Gist held={held} waits={waits} chatKey={chatKey} hand={hand} replies={replies} thanked={thanked} /> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
       {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
     </div>
@@ -110,7 +114,7 @@ export function AnswerThread(props: {
  * that asker has paid, and need not write any more. Why, and the signed reply itself (with the way
  * to save it as a file), are the lens's: the calm view shows the gist and nothing about signed replies.
  */
-function Gist({ held, waits, chatKey, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; waits: boolean; chatKey: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
+function Gist({ held, waits, chatKey, hand, replies, thanked }: { held: NonNullable<ReturnType<typeof useHeld>>; waits: boolean; chatKey: Hex; hand: HandRef; replies: readonly HeardLine[]; /** This answer, as the Hand's thanks has it (`useOwnThanked`). */ thanked: ReturnType<typeof useOwnThanked> }) {
   const handId = BigInt(hand.handId);
   const read = useHand(hand.core as Hex, handId, hand.chainId);
   const reward = read.data?.coreHand.reward;
@@ -147,14 +151,13 @@ function Gist({ held, waits, chatKey, hand, replies }: { held: NonNullable<Retur
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  const thanked = useOwnThanked(waits ? read.data?.state : undefined, hand, held.giveLink);
   const asked = state === "missing" || state === "wrong" || (state === "waiting" && Boolean(thanked));
   return (
     <div className="flex flex-col gap-3 empty:hidden" data-testid={TID.give.gistState} data-value={waits ? state : "sent"}>
       {waits ? (
         <>
           <Chat
-            lines={[{ id: "gist", mine: true, text: held.gist!, state: "waiting", ...(asked ? {} : { note: t("give.gist.waits") }) }]}
+            lines={[{ id: "gist", mine: true, text: held.gist!, state: "waiting", ...(asked || thanked === null ? {} : { note: t("give.gist.waits") }) }]}
             label={t("give.gist.label")}
             their={t("give.thread.raiser")}
             peer="raiser"

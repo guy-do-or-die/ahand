@@ -10,23 +10,25 @@ import { deviceClock, type GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
 import { TID } from "../../testids";
-import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang, Loading } from "../../ui";
+import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, money, useLang, useWords, Loading } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { useWallet } from "../../wallet";
 import { useGivenRead } from "../../store/helped";
 import { NothingHere, Title, useComing } from "../my/parts";
 import { forgetBrought, relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { useHeld } from "./signed-reply";
-import { deliveryState } from "./flow";
+import { claimAmount, deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { GiverDownLine, GiverDownNote } from "../down/entry";
 import { Donate } from "../thank/Donate";
 import { CameByLink, OpenShelf, OtherDevice } from "./OtherDevice";
 import { tipPaysPasses } from "../thank/model";
-import { useOwnThankedRoute, type PlaceOfHand } from "../thank/thanked";
+import { useOwnThanked, useOwnThankedRoute, type PlaceOfHand } from "../thank/thanked";
 import { AnswerThread } from "./Thread";
 import { watchAnswers } from "./watch";
 import { TipLines, TipsLine } from "../my/tips";
+import { isListed, useDecimals } from "../hand/useHeld";
+import { StateLine } from "../my/List";
 
 /**
  * "Your answers" on /my: every answer this device sent, read from the giver's outbox, which keeps
@@ -70,6 +72,38 @@ export function MyGiven() {
   );
 }
 
+/**
+ * How the Hand ended for an answer: thanked for it and with how much, thanked for another, or closed
+ * with nobody thanked. The words are the ones the Hand's card says on the giver's own beat. Nothing
+ * while the Hand is open, or while the network has not said whose answer was thanked.
+ */
+function AnswerEnding({ hand, giveLink, page = false }: { hand: PlaceOfHand; giveLink: string | undefined; /** On the answer's own page, where the thanks is a sentence. */ page?: boolean }) {
+  const lang = useLang();
+  const { route } = useWords();
+  const read = useHand(hand.core as Address, BigInt(hand.handId), hand.chainId);
+  const give = useOwnThanked(read.data?.state, hand, giveLink);
+  const coreHand = read.data?.coreHand;
+  const decimals = useDecimals(coreHand?.token, hand.chainId);
+  if (!coreHand || give === undefined) return null;
+  const { state } = read.data!;
+  if (!give) {
+    return (
+      <span className="ah-ending" data-testid={TID.my.ending} data-value={state === "thanked" ? "other" : state}>
+        {state === "thanked" ? route.thankedOther : <StateLine state={state} expiry={coreHand.expiry} closedAt={coreHand.closedAt} funded={coreHand.reward > 0n} />}
+      </span>
+    );
+  }
+  return (
+    <>
+      {page ? <span data-testid={TID.my.givenThanked}>{t("thank.fund.thanked")}</span> : <span className="ah-ending">{route.thankedYou}</span>}
+      {coreHand.reward > 0n && decimals !== undefined ? (
+        <span data-testid={TID.my.ending} data-value="thanked">
+          {money(claimAmount(coreHand.reward, give.claimBps), decimals, lang, { listed: isListed(coreHand.token) })}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const lang = useLang();
@@ -90,6 +124,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
           ) : null}
           {delivery === "delivered" ? null : <span>{t("my.mine.notYet")}</span>}
           {brought ? <span>{t("my.other.byLink")}</span> : null}
+          <AnswerEnding hand={envelope.hand} giveLink={envelope.giveLink} />
           {envelope.giveLink ? <TipsLine hand={envelope.hand} place={{ kind: "giver", giveLink: envelope.giveLink }} /> : null}
           <GiverDownNote chatKey={entry.chatKey} inbox={entry.to} hand={envelope.hand} giveLink={envelope.giveLink} />
           <span>{minute(entry.at, lang)}</span>
@@ -111,6 +146,7 @@ function GivenRow({ record }: { record: GivenRecord }) {
         <span className="ah-hand-row__title ah-hand-row__title--words">{record.words || t("my.mine.noWords")}</span>
         <span className="ah-hand-row__state">
           <span>{t("my.mine.byHand")}</span>
+          <AnswerEnding hand={record.hand} giveLink={record.giveLink} />
           <TipsLine hand={record.hand} place={{ kind: "giver", giveLink: record.giveLink }} />
           <span>{minute(record.at, lang)}</span>
         </span>
@@ -159,6 +195,9 @@ function GivenPage({ record }: { record: GivenRecord }) {
       <div className="flex flex-col gap-2">
         <Title>{t("my.mine.one")}</Title>
         <span className="ah-label ah-label--dim">{t("my.mine.written", { time: minute(record.at, lang) })}</span>
+        <p className="ah-label m-0 flex flex-wrap gap-x-3 empty:hidden">
+          <AnswerEnding hand={hand} giveLink={record.giveLink} page />
+        </p>
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
@@ -215,6 +254,9 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
     <div className="flex flex-col gap-6" data-testid={TID.my.givenPage} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <div className="flex flex-col gap-2">
         <Title>{t("my.mine.one")}</Title>
+        <p className="ah-label m-0 flex flex-wrap gap-x-3 empty:hidden">
+          <AnswerEnding hand={hand} giveLink={envelope.giveLink} page />
+        </p>
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
@@ -263,11 +305,11 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
 }
 
 /**
- * On the page of an answer this device sent, once the Hand was thanked for that very answer: the
- * line that says so, which the page says nowhere else, then a tip from the helper's own money to
- * those who passed it on, then what can still be left in Signals (thank/Donate.tsx). The Hand and
- * the thanks are read once for all three, so none of them stands before the others are known. The
- * line stands where neither row does too: with a one-time key, with its 🙌 recorded already.
+ * On the page of an answer this device sent, once the Hand was thanked for that very answer: a tip
+ * from the helper's own money to those who passed it on, then what can still be left in Signals
+ * (thank/Donate.tsx). The Hand and the thanks are read once for both, so neither stands before the
+ * other is known. That it was thanked is said at the page's head (`AnswerEnding`), where neither row
+ * stands too: with a one-time key, with its 🙌 recorded already.
  *
  * The tip is one quiet row that hands this answer's own link to /tip, as the raiser's card does
  * (my/Answer.tsx). It stands only where Tip stands over the build's Core and a tip from the helper
@@ -300,11 +342,6 @@ function HelperThanked({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string
   };
   return (
     <>
-      {config.signals ? (
-        <p className="ah-label m-0 pt-3" data-testid={TID.my.givenThanked}>
-          {t("thank.fund.thanked")}
-        </p>
-      ) : null}
       {tips ? <Row label={t("my.mine.tipPassers")} onPress={tip} testId={TID.my.givenTip} /> : null}
       {config.signals ? <Donate side="giving" chainId={hand.chainId} core={hand.core as Address} handId={handId} hand={coreHand} give={give} /> : null}
     </>

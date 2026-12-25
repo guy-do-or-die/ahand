@@ -70,6 +70,7 @@
 }
 /* Each line beside the amount starts as a line does. */
 .ah-hand__what::first-letter,
+.ah-ending::first-letter,
 .ah-hand__of::first-letter {
   text-transform: uppercase;
 }

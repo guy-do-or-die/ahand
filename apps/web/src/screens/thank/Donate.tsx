@@ -24,8 +24,8 @@ import { useThankedGive } from "./thanked";
 /**
  * What either side of a thanked Hand can still leave in Signals: a quiet row that opens under
  * itself, never by itself. It stands under the raiser's receipt on /thank and last on the raiser's
- * page of the Hand, and last on the page of the helper's own thanked answer, under the line that
- * says it was thanked (give/Mine.tsx `HelperThanked`). Nothing is asked of a person who leaves it shut.
+ * page of the Hand, and last on the page of the helper's own thanked answer (give/Mine.tsx
+ * `HelperThanked`). Nothing is asked of a person who leaves it shut.
  *
  * Where the Hand has a reward in the token Signals counts in, the row is money to a fund (Signals
  * `donate`), with the marks that appear with it. The sum is always 1 % of the reward, which

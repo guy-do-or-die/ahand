@@ -701,6 +701,36 @@ test("thanked without a reply: the helper is offered to send the details, and th
   await close(contexts);
 });
 
+test("two answers, one thanked: whose answer it was, and with how much, stands in the helper's list and on the answer's page, and nobody passed over is told to wait", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const raised = myRaise();
+  const thanked = JSON.parse(runProgram("tests/e2e/lib/craft.ts", ["give", raised.address, ...STAND]).stdout) as { address: string };
+  const context = await browser.newContext(PHONE);
+  const giver = await context.newPage();
+  await giverAnswers(giver, raised.address.replace(/^https?:\/\/[^/]+/, baseURL!), HOOK, GIST);
+  await giver.goto("/my/given");
+  const row = giver.getByTestId("my-given-item");
+  await expect(row).toHaveCount(1, { timeout: 20_000 });
+  await expect(giver.getByTestId("my-ending")).toHaveCount(0);
+  await row.locator("a").click();
+  const waits = [giver.getByText("The raiser's replies appear here."), giver.getByText("The details go after the raiser replies, while this page is open.")] as const;
+  // While details wait, their own line is the only one.
+  await expect(waits[1]).toBeVisible({ timeout: 20_000 });
+
+  const stand = readStand(slot);
+  const data = /0x[0-9a-f]{200,}/.exec(runProgram("tools/ahand.ts", ["thank-calldata", thanked.address, "--rpc", stand.rpc]).stdout)![0] as `0x${string}`;
+  const wallet = createWalletClient({ account: privateKeyToAccount(account(1).privateKey), chain: foundry, transport: http(stand.rpc) });
+  const hash = await wallet.sendTransaction({ to: stand.core, data });
+  expect((await rpc(stand.rpc).client.waitForTransactionReceipt({ hash })).status).toBe("success");
+
+  await expect(giver.getByTestId("my-ending")).toHaveText("they thanked another answer", { timeout: 30_000 });
+  for (const line of waits) await expect(line).toHaveCount(0);
+  await expect(giver.getByTestId("give-gist-send")).toHaveCount(0);
+  await giver.goto("/my/given");
+  await expect(giver.getByTestId("my-ending")).toHaveText("they thanked another answer", { timeout: 20_000 });
+  await context.close();
+});
+
 test("a hand with no reward: the details go once the raiser replies, as the line under the answer says, the raiser is told a reply can bring a 👎, and the helper that it has none with weight", async ({ browser, baseURL }) => {
   const raised = myRaise("--reward", "0");
   const { raiser, giver, contexts } = await two(browser);
