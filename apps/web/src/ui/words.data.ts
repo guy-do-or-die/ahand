@@ -261,6 +261,10 @@ const EN = {
   term: { until: (date: string) => `until ${date}`, pick: "The last day it stays open", earlier: "Earlier month", later: "Later month" },
   link: {
     showQr: "Show QR code",
+    /** With a client's code on the page (`clientQr`): the site's own code, for someone with no Farcaster. */
+    showQrSite: "QR code for a browser",
+    /** Under a code on the page that opens a Farcaster client. */
+    qrInClient: "Opens in Farcaster",
     qrTitle: "QR code",
     print: "Print it",
     more: "Other ways",
@@ -484,6 +488,8 @@ const RU: Words = {
   term: { until: (date: string) => `до ${date}`, pick: "Последний день, когда рука открыта", earlier: "Месяц раньше", later: "Месяц позже" },
   link: {
     showQr: "Показать QR-код",
+    showQrSite: "QR-код для браузера",
+    qrInClient: "Откроется в Farcaster",
     qrTitle: "QR-код",
     print: "Напечатать",
     more: "Другие способы",

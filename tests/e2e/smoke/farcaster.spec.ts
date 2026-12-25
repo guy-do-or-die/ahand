@@ -13,6 +13,8 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { allowClipboard } from "../lib/clipboard";
 import { asked, insideFarcaster } from "../lib/farcaster";
 import { compose, swipe } from "../lib/feat-raise/raise";
+import { STAND_MINI_APP } from "../../../infra/stand/stand";
+import { pickDevAccount } from "../lib/accounts";
 import { linkIn } from "../lib/ways";
 
 const ACCOUNT = 3;
@@ -146,4 +148,53 @@ test("where the client's pages have no share sheet there is no More…, and no g
   await expect(row.locator("button")).toHaveText(BUTTONS.ru.unlisted.slice(0, 3));
   await fits(page, row);
   await page.context().close();
+});
+
+test("after a pass the code stands on the page; made in a client, a public Hand's code opens the mini app on the Hand, in a browser the site", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const raiser = await phone(browser, "en", "light", false);
+  await raised(raiser, "public");
+  const link = await linkIn(raiser.getByTestId("raise-copy"));
+  expect(link).not.toContain("#");
+  await raiser.context().close();
+
+  // Passed on inside a client: the code is on the page and holds the mini app's address with the new short link's path.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(context, { account: 2 });
+  const shaker = await context.newPage();
+  await shaker.goto(link);
+  await shaker.getByTestId("hand-shake").click();
+  await expect(shaker.getByTestId("shake-swipe")).toBeVisible({ timeout: 20_000 });
+  await expect(shaker.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+  await shaker.getByTestId("shake-swipe").click();
+  const code = shaker.getByTestId("shake-qr-code");
+  await expect(code).toBeVisible({ timeout: 30_000 });
+  // The code is in sight as the screen settles: a phone held up shows it without a scroll.
+  const box = (await code.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+  const passed = await linkIn(shaker.getByTestId("shake-copy"));
+  const path = new URL(passed).pathname;
+  await expect(code).toHaveAttribute("data-value", `${STAND_MINI_APP}${path}`);
+  await expect(shaker.getByTestId("shake-qr-code")).toContainText("Opens in Farcaster");
+  // The site's own code stays a row away, for someone with no Farcaster.
+  await shaker.getByTestId("kit-link-more").click();
+  await shaker.getByTestId("shake-qr").click();
+  await expect(shaker.getByTestId("shake-qr-site")).toHaveAttribute("data-value", passed);
+  await shaker.keyboard.press("Escape");
+  await context.close();
+
+  // Passed on in a browser: the same place, the site's own address.
+  const plain = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await plain.goto(link);
+  await plain.getByTestId("hand-shake").click();
+  await expect(plain.getByTestId("shake-swipe")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(plain, 4);
+  await expect(plain.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+  await plain.getByTestId("shake-swipe").click();
+  await expect(plain.getByTestId("shake-qr-code")).toBeVisible({ timeout: 30_000 });
+  const plainPassed = await linkIn(plain.getByTestId("shake-copy"));
+  await expect(plain.getByTestId("shake-qr-code")).toHaveAttribute("data-value", plainPassed);
+  await expect(plain.getByTestId("shake-qr")).toHaveCount(0);
+  await plain.close();
 });

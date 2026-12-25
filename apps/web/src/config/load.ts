@@ -254,6 +254,13 @@ export function parseExitConfig(input: unknown): AppConfig {
       const lists = root.lists.map((entry, i) => listOf(entry, `lists[${i}]`, chain.local === true));
       return lists.length > 0 ? { lists } : {};
     })(),
+    ...(root.miniApp === undefined || root.miniApp === null
+      ? {}
+      : (() => {
+          const link = url(object(root.miniApp, "miniApp").link, "miniApp.link", ["https:"]);
+          if (/[?#]/.test(link) || link.endsWith("/")) throw new ConfigError("miniApp.link must be the mini app's address, with no ? or # in it and no / at its end");
+          return { miniApp: { link } };
+        })()),
     ...(root.names === undefined || root.names === null ? {} : { names: { resolver: new URL(url(object(root.names, "names").resolver, "names.resolver", ["https:", ...(chain.local === true ? ["http:"] : [])])).origin } }),
     ...(root.gas === undefined || root.gas === null ? {} : { gas: { bundler: url(object(root.gas, "gas").bundler, "gas.bundler", ["https:"]) } }),
     ...(root.signals === undefined || root.signals === null

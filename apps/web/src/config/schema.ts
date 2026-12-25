@@ -211,6 +211,14 @@ export interface AppConfig {
   count?: boolean;
   /** Handy, the reference agent: a small figure on every screen that opens a chat with it in a corner. Absent means none. */
   handy?: HandyConfig;
+  /**
+   * The site's Farcaster mini app, by the address Farcaster gives it (https://farcaster.xyz/miniapps/<id>/<name>):
+   * that address with a page's path after it opens the page in the mini app, under the account the
+   * client is logged in with. The code of an open short link made by a Shake inside a client carries
+   * it (screens/shake `MadeView`, in-client.ts), so a camera opens the next person's client and not a
+   * browser with nobody in; every other code carries the site's own address. Absent means all do.
+   */
+  miniApp?: { link: string };
   /** Paying gas in USDC for a wallet Privy keeps; absent means gas in ETH only. */
   gas?: GasConfig;
   /**

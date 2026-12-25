@@ -223,3 +223,47 @@ describe("the ways a link has, the ink button first", () => {
     expect(linkWays("first", NO_COMPOSER, true)).toEqual(["copy", "message", "more"]);
   });
 });
+
+describe("LinkOut with its code on the page (a Shake's)", () => {
+  const CLIENT = "https://farcaster.xyz/miniapps/abc/ahand/abcdefghijkl";
+  const made = { status: "made", address: SHORT, qr: SHORT_QR } as const;
+  const block = (short: Parameters<typeof LinkOut>[0]["short"], clientQr?: string) => (
+    <LinkOut address={LONG} qr={LONG_QR} short={short} copyTestId="copy" qrTestId="qr" codeOnPage {...(clientQr ? { clientQr } : {})} />
+  );
+
+  test("waits with the copy row while the short link is made: no code, no row for it", async () => {
+    const html = draw(block({ status: "making" }), false);
+    expect(html).not.toContain('data-testid="qr-code"');
+    expect(html).not.toContain('data-testid="kit-link-more"');
+  });
+
+  test("once made, the short link's code stands first, when to open it is said once, and the list has no row for the code", async () => {
+    const html = draw(block(made), false);
+    expect(html).toContain(`data-testid="qr-code" data-value="${SHORT_QR}"`);
+    expect(html.indexOf('data-testid="qr-code"')).toBeLessThan(html.indexOf('data-testid="kit-copy-button"'));
+    expect(html.split(esc(WORDS.en.link.short.hint)).length - 1).toBe(1);
+    const list = await ways(block(made), false);
+    expect(list).toContain('data-testid="short-long"');
+    expect(list).not.toContain('data-testid="qr"');
+  });
+
+  test("where no short link could be made, the long address's code stands on the page", () => {
+    expect(draw(block({ status: "none" }), false)).toContain(`data-testid="qr-code" data-value="${LONG_QR}"`);
+  });
+
+  test("a client's code says where it opens, and the site's own code is a row away", async () => {
+    const html = draw(block(made, CLIENT), false);
+    expect(html).toContain(`data-testid="qr-code" data-value="${CLIENT}"`);
+    expect(html).toContain(WORDS.en.link.qrInClient);
+    const list = await ways(block(made, CLIENT), false);
+    expect(list).toContain('data-testid="qr"');
+    expect(list).toContain(WORDS.en.link.showQrSite);
+  });
+
+  test("a code too dense to read stays behind its row", async () => {
+    const dense = `https://ahand.in/#${"7".repeat(4000)}`;
+    const html = draw(<LinkOut address={LONG} qr={dense} copyTestId="copy" qrTestId="qr" codeOnPage />, false);
+    expect(html).not.toContain('data-testid="qr-code"');
+    expect(html).toContain('data-testid="kit-link-more"');
+  });
+});

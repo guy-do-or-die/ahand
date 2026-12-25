@@ -156,7 +156,7 @@ describe("Base mainnet's configuration", () => {
   test("it differs from base-sepolia.json only where the network does: a setting added to one is added to the other or named here", () => {
     const keys = [...new Set([...Object.keys(base), ...Object.keys(sepolia)])].filter((key) => key !== "notShown" && key !== "signals" && key !== "lists"); // each network's own list of Hands, its Signals, held below, and its open lists: a list's node reads one network
     const differing = keys.filter((key) => JSON.stringify(base[key]) !== JSON.stringify(sepolia[key]));
-    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "prices", "privy", "site", "tokens"]);
+    expect(differing.sort()).toEqual(["chain", "cores", "deployment", "faucets", "funds", "gas", "miniApp", "prices", "privy", "site", "tokens"]);
     // The same Core at the same address on both; only the chain and the block it stands at are the network's.
     expect(base.cores!.canonical).toEqual(sepolia.cores!.canonical);
     expect({ ...base.deployment, deployBlock: 0 }).toEqual({ ...sepolia.deployment, deployBlock: 0 });
@@ -269,6 +269,14 @@ describe("Handy, the reference agent", () => {
     expect(() => parseConfig({ ...sepolia, handy: { origin: "http://handy.example" } })).toThrow(/handy.origin must be https/);
     expect(() => parseConfig({ ...sepolia, handy: { origin: "javascript:alert(1)" } })).toThrow(/handy.origin must start with/);
     expect(() => parseConfig({ ...sepolia, handy: {} })).toThrow(/handy.origin must be a string/);
+  });
+
+  test("miniApp: the mini app's address, https, with nothing after its name", () => {
+    expect(parseConfig(sepolia).miniApp).toBeUndefined();
+    expect(parseConfig({ ...sepolia, miniApp: { link: "https://farcaster.xyz/miniapps/abc/ahand" } }).miniApp).toEqual({ link: "https://farcaster.xyz/miniapps/abc/ahand" });
+    expect(() => parseConfig({ ...sepolia, miniApp: { link: "https://farcaster.xyz/miniapps/abc/ahand/" } })).toThrow(/miniApp.link must be/);
+    expect(() => parseConfig({ ...sepolia, miniApp: { link: "https://farcaster.xyz/miniapps/abc/ahand?x=1" } })).toThrow(/no \? or # in it/);
+    expect(() => parseConfig({ ...sepolia, miniApp: { link: "http://farcaster.xyz/miniapps/abc/ahand" } })).toThrow(/miniApp.link must start with/);
   });
 });
 

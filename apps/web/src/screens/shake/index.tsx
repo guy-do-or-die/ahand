@@ -1,5 +1,5 @@
 import { marginOf, shakesLeft, readDescription, type OpenedAddress, type ShakerSigner } from "@ahand/sdk";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { withInk } from "@ahand/card";
 import { useCardInk } from "../../shell/card-ink";
 import type { Address, TypedDataDefinition } from "viem";
@@ -14,6 +14,7 @@ import { navigate } from "../../router";
 import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
+import { inClient } from "./in-client";
 import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
@@ -431,8 +432,11 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
 }
 
 /**
- * The new link: the copy row, Share, a QR on request, and what the written link says, read back
- * from its own bytes and marked "checked here".
+ * The new link: what the written link says, read back from its own bytes and marked "checked
+ * here", then the code to scan, the copy row and Share, then the link as a chat will show it. A
+ * pass is often handed on face to face, a phone held up to another, so the code stands on the page.
+ * Made inside a Farcaster client, an open short link's code opens the next person's client on the
+ * Hand (config `miniApp`), under the account it is logged in with, and not a browser with nobody in.
  */
 function MadeView({ made, decimals, reward, casting, open, message }: { made: Made; decimals: number; reward: bigint; casting: Casting; open: boolean; message?: ((address: string | undefined) => ReactNode) | undefined }) {
   const lang = useLang();
@@ -441,6 +445,16 @@ function MadeView({ made, decimals, reward, casting, open, message }: { made: Ma
   const address = withInk(made.address, useCardInk());
   // The short link of the new address, made once it is on screen (short-view.tsx): open for a public Hand passed on as it came.
   const short = useShort(address, open);
+  const inMiniApp = useInMiniApp();
+  // The screen opens at its top, the code in sight: the form under it was scrolled down to its action.
+  // Again once the short link settles and the code comes in over the copy row, which a browser that
+  // keeps what is in view in place (WebKit) would otherwise scroll down to. Nothing is given back:
+  // whatever scrollTo returns is not the effect's to clean up.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [short.status]);
+  // Made inside a client, an open short link's code opens the next person's client on the Hand.
+  const clientQr = short.status === "made" && inMiniApp ? inClient(short.address, config.miniApp, config.site) : undefined;
   const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
     <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
@@ -478,10 +492,10 @@ function MadeView({ made, decimals, reward, casting, open, message }: { made: Ma
           />
         </span>
       </div>
-      {/* The link and the ways to hand it on: the one block every screen with a ready link uses. */}
+      {/* The link and the ways to hand it on: the one block every screen with a ready link uses, its code on the page. */}
+      <LinkOut address={address} qr={made.qr} short={short} line={t("shake.sendIt")} casting={casting} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} codeOnPage {...(clientQr ? { clientQr } : {})} />
       {/* What was made, as whoever gets it will see it. */}
       {message?.(shortOrLong(short, address))}
-      <LinkOut address={address} qr={made.qr} short={short} line={t("shake.sendIt")} casting={casting} copyTestId={TID.shake.copy} qrTestId={TID.shake.qr} />
       {/* One note, about this link: it lives on this page only. */}
       <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
     </div>

@@ -47,5 +47,6 @@
     { "address": "0x21D0D88CAF045a9a285fE7341AbAC0B6ba1647BB", "name": "GiveDirectly", "via": "Endaoment", "about": { "en": "Gives money straight to people living in extreme poverty.", "ru": "Передаёт деньги напрямую людям в крайней бедности." } }
   ],
   "handy": { "origin": "https://handy-one-sandy.vercel.app" },
+  "miniApp": { "link": "https://farcaster.xyz/miniapps/q2MOF7Npp7kp/ahand" },
   "notShown": []
 }

@@ -185,6 +185,8 @@ export const devUrl = (ports: SlotPorts) => `http://${HOST}:${ports.dev}`;
  * raiser's record in Signals reads as unknown. A fresh stand deploys Signals and names it instead.
  */
 export const STAND_SIGNALS = "0x0000000000000000000000000000000051690000";
+/** The stand's mini app address (config `miniApp`): Farcaster's shape, with an id no mini app has. */
+export const STAND_MINI_APP = "https://farcaster.xyz/miniapps/stand/ahand";
 
 /**
  * Names the stand's relay answers with, in place of the index the app asks on a real network
@@ -240,6 +242,8 @@ export function configOf(
     tip: deployment.tip ?? null,
     relays: [relayUrl(ports)],
     names: { resolver: `http://${HOST}:${ports.relay}` },
+    // A mini app address of the stand's own, for the code a pass made in a client carries (tests/e2e/smoke/farcaster.spec.ts): nothing opens it.
+    miniApp: { link: STAND_MINI_APP },
     site,
     prices,
     // the giver gets at least 70%, room for each payout 250 thousand gas, 7 days.
