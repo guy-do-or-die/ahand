@@ -138,6 +138,8 @@ export interface Before {
   permitNonce: bigint;
   /** The account's next transaction nonce: the EIP-7702 authorization's nonce. */
   txNonce: number;
+  /** The account's next EntryPoint nonce under key 0: the operation's own, and what it is followed by (`opFateOf`). */
+  opNonce: bigint;
   eth: bigint;
   price: CirclePrice;
   paused: boolean;
@@ -161,8 +163,8 @@ export interface UserOpPorts {
   read(): Promise<Before>;
   signAuthorization(nonce: number): Promise<SignedAuthorization>;
   signPermit(value: bigint, nonce: bigint): Promise<Hex>;
-  /** Fills the operation's gas and fees with this paymaster data (the bundler estimates). */
-  prepare(calls: readonly Call[], paymasterData: Hex, authorization: SignedAuthorization | undefined): Promise<PreparedOp>;
+  /** Fills the operation's gas and fees with this nonce and paymaster data (the bundler estimates). */
+  prepare(calls: readonly Call[], nonce: bigint, paymasterData: Hex, authorization: SignedAuthorization | undefined): Promise<PreparedOp>;
   signOp(op: PreparedOp): Promise<Hex>;
   hashOf(op: PreparedOp & { signature: Hex }): Hex;
   /** `eth_sendUserOperation`; resolves with the bundler's hash. */
@@ -449,7 +451,7 @@ export async function prepareUserOp(
 
   const fill = async (): Promise<{ ok: true; op: PreparedOp } | { ok: false; failure: OpFailure }> => {
     try {
-      const op = await ports.prepare(calls, data, authorization);
+      const op = await ports.prepare(calls, before.opNonce, data, authorization);
       // The bundler estimates the usual case; a call's own limit is the case it must survive.
       const floor = callGasFloor(calls);
       return { ok: true, op: op.callGasLimit < floor ? { ...op, callGasLimit: floor } : op };
@@ -725,21 +727,23 @@ export async function viemPorts(client: PublicClient, owner: GasOwner, route: Us
     }
   };
   const usdcAbi = parseAbi(["function nonces(address) view returns (uint256)"]);
+  const watch = watchPorts(client, route.bundler, route.gas.entryPoint, owner.address);
   return {
     async read() {
-      const [code, usdc, allowance, permitNonce, txNonce, eth, price, paused, gasPrice, block] = await Promise.all([
+      const [code, usdc, allowance, permitNonce, txNonce, opNonce, eth, price, paused, gasPrice, block] = await Promise.all([
         client.getCode({ address: owner.address }),
         client.readContract({ address: route.usdc.address, abi: erc20Abi, functionName: "balanceOf", args: [owner.address] }),
         client.readContract({ address: route.usdc.address, abi: erc20Abi, functionName: "allowance", args: [owner.address, route.gas.paymaster] }),
         client.readContract({ address: route.usdc.address, abi: usdcAbi, functionName: "nonces", args: [owner.address] }),
         client.getTransactionCount({ address: owner.address, blockTag: "pending" }),
+        watch.opNonce(),
         client.getBalance({ address: owner.address }),
         readCirclePrice(client, route.gas.paymaster),
         client.readContract({ address: route.gas.paymaster, abi: CIRCLE_PAYMASTER_ABI, functionName: "paused" }),
         client.getGasPrice(),
         client.getBlockNumber({ cacheTime: 0 }),
       ]);
-      return { code, usdc, allowance, permitNonce, txNonce, eth, price, paused, gasPrice, block: Number(block) };
+      return { code, usdc, allowance, permitNonce, txNonce, opNonce, eth, price, paused, gasPrice, block: Number(block) };
     },
     async signAuthorization(nonce) {
       return owner.signAuthorization({ contractAddress: route.gas.account, chainId: route.chainId, nonce });
@@ -747,9 +751,12 @@ export async function viemPorts(client: PublicClient, owner: GasOwner, route: Us
     async signPermit(value, nonce) {
       return signer.signTypedData(circlePermit(route.usdc, route.chainId, owner.address, route.gas, value, nonce));
     },
-    async prepare(calls, paymasterData, authorization) {
+    async prepare(calls, nonce, paymasterData, authorization) {
       const prepared = await raw.prepareUserOperation({
         account,
+        // Left out, viem takes a key of its own from the clock for every operation: the nonce that is
+        // followed would never move, and two operations could both run.
+        nonce,
         calls: calls.map((call) => ({ to: call.to, data: call.data, value: call.value ?? 0n })),
         ...(authorization ? { authorization } : {}),
         ...(route.dataSuffix ? { dataSuffix: route.dataSuffix } : {}),
@@ -771,6 +778,6 @@ export async function viemPorts(client: PublicClient, owner: GasOwner, route: Us
     async send(op) {
       return raw.sendUserOperation({ ...(op as UserOperation<"0.8">), entryPointAddress: route.gas.entryPoint } as never);
     },
-    ...watchPorts(client, route.bundler, route.gas.entryPoint, owner.address),
+    ...watch,
   };
 }

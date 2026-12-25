@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { approveCall, attributionSuffix, raiseCall, thankCall, worstThankGas, PERMIT_CAP, type Hand, type SignedGive, type SignedShake } from "@ahand/sdk";
-import { createPublicClient, custom, encodeAbiParameters, encodeErrorResult, encodeEventTopics, http, keccak256, numberToHex, parseAbi, parseAbiParameters, size, stringToBytes, TransactionReceiptNotFoundError, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { createPublicClient, custom, decodeFunctionData, encodeAbiParameters, encodeErrorResult, encodeEventTopics, http, HttpRequestError, keccak256, numberToHex, parseAbi, parseAbiParameters, size, stringToBytes, TransactionReceiptNotFoundError, zeroAddress, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { createBundlerClient, entryPoint08Abi } from "viem/account-abstraction";
+import { baseSepolia } from "viem/chains";
 
 import { BLIND_SECONDS, DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { mostToSend, transferCall } from "../shell/money";
-import { callGasFloor, delegatedTo, opCaps, opGas, overCap, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, watchPorts, type Before, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
+import { callGasFloor, delegatedTo, opCaps, opGas, overCap, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, viemPorts, watchPorts, type Before, type GasOwner, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -21,7 +22,7 @@ const raise = [approveCall(USDC, CORE, 100_000n), raiseCall(CORE, terms)];
 
 /** Base Sepolia's numbers of 2026-11-29: Circle's oracle at a fixed 3000 USD, 0.0077 gwei. */
 function before(over: Partial<Before> = {}): Before {
-  return { code: undefined, usdc: 1_000_000n, allowance: 0n, permitNonce: 4n, txNonce: 0, eth: 0n, price: { perEther: 3_000_000_000n, spreadBps: 0, extraGas: 35_000n }, paused: false, gasPrice: 7_700_000n, block: 100, ...over };
+  return { code: undefined, usdc: 1_000_000n, allowance: 0n, permitNonce: 4n, txNonce: 0, opNonce: 3n, eth: 0n, price: { perEther: 3_000_000_000n, spreadBps: 0, extraGas: 35_000n }, paused: false, gasPrice: 7_700_000n, block: 100, ...over };
 }
 
 /** The spike's limits; `maxFeePerGas` raised makes the prefund pass the permit's cap. */
@@ -45,7 +46,7 @@ function ports(read: Before, overrides: Partial<UserOpPorts> = {}) {
       permitNonces.push(nonce);
       return ("0x" + "11".repeat(65)) as Hex;
     },
-    prepare: async (_calls, paymasterData) => {
+    prepare: async (_calls, _nonce, paymasterData) => {
       data.push(paymasterData);
       return op();
     },
@@ -337,6 +338,56 @@ describe("handing over", () => {
   });
 });
 
+describe("the app's own ports", () => {
+  /** Nothing is signed here. */
+  const owner = { address: ME } as GasOwner;
+  /** Base Sepolia where three operations of the account ran under key 0 and none under any other; `nonceFails`: its node does not answer for that. */
+  const chain = (nonceFails = false) =>
+    createPublicClient({
+      chain: baseSepolia,
+      transport: custom(
+        {
+          request: async ({ method, params }: { method: string; params?: unknown }) => {
+            if (method === "eth_chainId") return numberToHex(84532);
+            if (method === "eth_getBlockByNumber") return { number: "0x64", baseFeePerGas: numberToHex(5_000_000), timestamp: "0x1", transactions: [] };
+            if (method === "eth_getCode") return `0xef0100${route.gas.account.slice(2)}`;
+            if (method !== "eth_call") return numberToHex(1_000_000);
+            const { to, data } = (params as [{ to: Address; data: Hex }])[0];
+            if (to.toLowerCase() !== route.gas.entryPoint.toLowerCase()) return numberToHex(1, { size: 32 });
+            if (nonceFails) throw new HttpRequestError({ url: "https://rpc.example", status: 503 });
+            const key = (decodeFunctionData({ abi: entryPoint08Abi, data }).args as readonly [Address, bigint])[1];
+            return encodeAbiParameters(parseAbiParameters("uint256"), [key === 0n ? 3n : key << 64n]);
+          },
+        },
+        { retryCount: 0 },
+      ),
+    }) as unknown as PublicClient;
+  const limits = { callGasLimit: "0x5387e", verificationGasLimit: "0xc9f2", preVerificationGas: "0x16dc7", paymasterVerificationGasLimit: "0x30d40", paymasterPostOpGasLimit: "0x88b8" };
+
+  test("an operation carries the account's own next nonce, the one it is followed by", async () => {
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const { id, method } = (await request.json()) as { id: number; method: string };
+        return Response.json({ jsonrpc: "2.0", id, result: method === "eth_estimateUserOperationGas" ? limits : { fast: { maxFeePerGas: "0x895440", maxPriorityFeePerGas: "0xf4240" } } });
+      },
+    });
+    try {
+      const p = await viemPorts(chain(), owner, { ...route, bundler: `http://127.0.0.1:${server.port}` });
+      const { opNonce } = await p.read();
+      expect(opNonce).toBe(await p.opNonce());
+      expect((await p.prepare(raise, opNonce, "0x00", undefined)).nonce).toBe(3n);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a node that does not answer for the nonce is said to be the network, never the bundler", async () => {
+    const p = await viemPorts(chain(true), owner, { ...route, bundler: "http://127.0.0.1:1" });
+    expect(await prepareUserOp(p, route, raise, 1n, () => undefined)).toMatchObject({ ok: false, failure: { kind: "offline" } });
+  });
+});
+
 describe("an operation's fate", () => {
   const receipt = { transactionHash: "0xaa" as Hex, status: "success" } as TransactionReceipt;
   const client = (tip: bigint, known: Record<string, TransactionReceipt> = { "0xaa": receipt }, seconds = 0n) =>
@@ -355,6 +406,11 @@ describe("an operation's fate", () => {
   test("the bundler's receipt: landed, with whether the calls went through", async () => {
     expect(await look(101n, { receipt: async () => ({ success: true, txHash: "0xaa" }) })).toMatchObject({ state: "landed", success: true });
     expect(await look(101n, { receipt: async () => ({ success: false, txHash: "0xaa", reason: "0x" }) })).toMatchObject({ state: "landed", success: false });
+  });
+
+  test("the nonce moved in the newest block and nothing else is found yet: the nodes may stand blocks apart, so it is waiting, never dropped", async () => {
+    const opNonce = async (at?: bigint) => (at! >= 1_000n ? 4n : 3n);
+    expect(await opFateOf(client(1_000n, undefined, BigInt(10 * DROP_SECONDS)), { receipt: async () => undefined, known: async () => false, opNonce, ran: async () => undefined }, sent, async () => undefined, { block: 0, at: 0 })).toEqual({ state: "waiting" });
   });
 
   test("the nonce is read at the block the look then searches up to, not at a later one", async () => {

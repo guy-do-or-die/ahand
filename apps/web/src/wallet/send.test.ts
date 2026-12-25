@@ -614,6 +614,7 @@ describe("gas in USDC: the action as one user operation", () => {
           allowance: opts.allowance ?? 0n,
           permitNonce: 0n,
           txNonce: await client.getTransactionCount({ address: raiser }),
+          opNonce,
           eth: 0n,
           price: PRICE,
           paused: false,
@@ -628,10 +629,10 @@ describe("gas in USDC: the action as one user operation", () => {
       async signPermit() {
         return sign("permit");
       },
-      async prepare(list) {
+      async prepare(list, nonce) {
         opts.prepare?.();
         calls = list;
-        return { sender: raiser, nonce: opNonce, callData: "0x", callGasLimit: 300_000n, verificationGasLimit: 60_000n, preVerificationGas: 90_000n, maxFeePerGas: 1_000_000n, maxPriorityFeePerGas: 1_000n, paymaster: route.gas.paymaster, paymasterVerificationGasLimit: 200_000n, paymasterPostOpGasLimit: 35_000n, paymasterData: "0x00" } as PreparedOp;
+        return { sender: raiser, nonce, callData: "0x", callGasLimit: 300_000n, verificationGasLimit: 60_000n, preVerificationGas: 90_000n, maxFeePerGas: 1_000_000n, maxPriorityFeePerGas: 1_000n, paymaster: route.gas.paymaster, paymasterVerificationGasLimit: 200_000n, paymasterPostOpGasLimit: 35_000n, paymasterData: "0x00" } as PreparedOp;
       },
       async signOp() {
         return sign("operation");
@@ -819,7 +820,7 @@ describe("gas in USDC: the action as one user operation", () => {
         },
         async callData(call) {
           // The bundler's double runs what it was last given to prepare.
-          await fake.ports.prepare([call], undefined as never, undefined as never);
+          await fake.ports.prepare([call], await fake.ports.opNonce(), undefined as never, undefined as never);
           return "0x";
         },
       };
