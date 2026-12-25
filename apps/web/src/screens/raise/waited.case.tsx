@@ -1,11 +1,12 @@
 import "fake-indexeddb/auto";
 
+import { CORE_ABI } from "@ahand/sdk";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
 import { beforeAll, beforeEach, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAddress, type Address } from "viem";
+import { decodeFunctionData, encodeFunctionResult, getAddress, numberToHex, zeroHash, type Address } from "viem";
 
 import { testChain, type TestChain } from "../../wallet/testchain";
 
@@ -39,6 +40,18 @@ mock.module("../../chain/hooks", () => ({
   // One look, one block.
   watcherOf: () => ({ nextTip: () => Bun.sleep(3).then(() => chain.mine()), refresh: async () => undefined }),
   useChainStatus: () => ({ stale: false, offline: false }),
+  useNow: () => ({ number: BigInt(chain.tip()), timestamp: 1_800_000_000, stale: false }),
+}));
+
+/** Who is in, and the window that lets them in: a press on it brings an account that pays the cost in USDC. */
+let who: Record<string, unknown> = { status: "disconnected" };
+const wallet = await import("../../wallet");
+mock.module("../../wallet", () => ({
+  ...wallet,
+  useWallet: () => who,
+  ConnectSheet: ({ onConnected }: { onConnected: (address: Address) => void }) => (
+    <button type="button" data-testid="log-in" onClick={() => ((who = { status: "connected", address: RAISER, chainId: config.chain.id, usdcGas: true }), onConnected(RAISER))} />
+  ),
 }));
 
 const db = await import("../../store/db");
@@ -54,6 +67,7 @@ beforeAll(async () => {
 });
 let named = 0;
 beforeEach(() => {
+  who = { status: "disconnected" };
   db.configureDb({ name: `ahand-waited-${process.pid}-${named++}` });
   chain = testChain({ blockSeconds: 20 });
 });
@@ -84,6 +98,11 @@ async function open() {
       expect(shows()).toBe(want);
     },
     press: (id: string) => act(async () => find(id)!.click()),
+    write: (id: string, value: string) =>
+      act(async () => {
+        const field = find(id) as unknown as Record<string, { onChange: (event: unknown) => void }>;
+        field[Object.keys(field).find((key) => key.startsWith("__reactProps$"))!]!.onChange({ target: { value } });
+      }),
     done: () => act(async () => (root.unmount(), box.remove())),
   };
 }
@@ -165,4 +184,32 @@ test("a device that takes no writes still comes to the form: the first try is lo
   } finally {
     store.put = put;
   }
+});
+
+test("after Stop waiting, an account logged in on the way of the next press pays the cost in USDC, and the raise let go of does not come back", async () => {
+  await asked("let-go", 0);
+  // Core's limits, the token's decimals and, for the account, no money at all.
+  chain.onCall = ({ to, data }) => {
+    if (to.toLowerCase() !== CORE) return numberToHex(data.startsWith("0x313ce567") ? 6 : 0, { size: 32 });
+    const { functionName } = decodeFunctionData({ abi: CORE_ABI, data });
+    if (functionName === "eip712Domain") return encodeFunctionResult({ abi: CORE_ABI, functionName, result: ["0x0f", "aHand", "3", 31337n, CORE as Address, zeroHash, []] });
+    return numberToHex(31_536_000, { size: 32 });
+  };
+  chain.eth.set(RAISER.toLowerCase(), 0n);
+  const screen = await open();
+  await screen.until("waiting");
+  await screen.press("raise-stop-waiting");
+  await screen.write("raise-what", "Who has a spare bicycle pump?");
+  await screen.until("form", () => !(screen.find("raise-swipe") as HTMLButtonElement).disabled);
+  // Two presses with no hold confirm, as an assistive tool presses (ui/hold.ts).
+  await screen.press("raise-swipe");
+  await screen.press("raise-swipe");
+  await screen.press("log-in");
+  await screen.until("form", () => screen.find("raise-error") !== null);
+  expect(screen.find("raise-error")?.dataset.value).toMatch(/^raise\.error\.shortUsdc/);
+  expect(screen.find("raise-error")?.textContent).not.toContain("ETH");
+  await screen.wait(100);
+  expect(screen.shows()).toBe("form");
+  expect((await db.all("hands")).map(({ intent }) => intent)).toEqual(["let-go"]);
+  await screen.done();
 });
