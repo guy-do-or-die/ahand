@@ -55,6 +55,22 @@ describe("my: one inbox record per Give", () => {
     expect(day5.map((r) => [r.id, r.firstSeen, r.words])).toEqual([[await hashOf(A), NOV_1, "I know a quiet flat"]]);
   });
 
+  test("an answer a relay kept while the raiser was away stands at the time it was written; a pasted copy, and a record of an earlier build, take that time with it", async () => {
+    db.configureDb({ name: `inbox-written-before-${process.pid}` });
+    const written = 1_793_534_000;
+    const inbox = newInbox();
+    await deliver(inbox, A, written, "I can do it today until 18:00");
+    // First seen four days later, which is what a re-signed copy is judged by; said at the helper's time.
+    expect((await session(inbox.secret, NOV_5, 1)).map((r) => [r.firstSeen, r.pos])).toEqual([[NOV_5, written * 1000 + 999]]);
+
+    db.closeDb();
+    db.configureDb({ name: `inbox-written-before-paste-${process.pid}` });
+    Date.now = () => NOV_5;
+    await checkThank(A, SITE, client, getHand);
+    expect((await db.forHand("inbox", key)).map((r) => r.pos)).toEqual([undefined]);
+    expect((await session(inbox.secret, NOV_5 + 60_000, 1)).map((r) => [r.firstSeen, r.pos, r.words])).toEqual([[NOV_5, written * 1000 + 999, "I can do it today until 18:00"]]);
+  });
+
   test("an answer that cannot be opened when it arrives is kept under its message id, then moves to its giveHash with its first time", async () => {
     db.configureDb({ name: `inbox-offline-then-open-${process.pid}` });
     const inbox = newInbox();
@@ -423,7 +439,7 @@ describe("my: one card per Give", () => {
   test("an answer that comes again under another chat key keeps both, once each", async () => {
     const inbox = await import("./inbox");
     db.configureDb({ name: `inbox-talks-${process.pid}` });
-    const send = (replyTo: string, id: string) => inbox.intake(key, { v: 1, kind: "give", hand: { chainId: CHAIN, core: CORE, handId: "7" }, giveLink: A, replyTo: replyTo as `0x${string}` }, { id, wrap: id }, getHand);
+    const send = (replyTo: string, id: string) => inbox.intake(key, { v: 1, kind: "give", hand: { chainId: CHAIN, core: CORE, handId: "7" }, giveLink: A, replyTo: replyTo as `0x${string}` }, { id, wrap: id, at: 1, live: false }, getHand);
     const [first, ...others] = Array.from({ length: db.MOST_TALKS + 3 }, () => newChatKey().pub.toLowerCase());
     await send(first!, "m0");
     await send(others[0]!, "m1");
@@ -443,8 +459,17 @@ describe("my: one card per Give", () => {
   });
 });
 
+describe("my: the order of the answers", () => {
+  test("answers read in one visit stand in the order they were written, not in the one the relay gave them", () => {
+    const answer = (giveHash: `0x${string}`): Judged => ({ verdict: "answer", giveHash, opened: {} as never, needsSetup: false, block: 1n });
+    const read = (id: `0x${string}`, firstSeen: number, pos?: number) => ({ record: { id, hand: key, giveLink: A, firstSeen, ...(pos === undefined ? {} : { pos }) }, judged: answer(id) });
+    const shown = onePerGive([read("0x03", NOV_5, NOV_1 + 3), read("0x01", NOV_5 + 1, NOV_1 + 1), read("0x04", NOV_1 + 4), read("0x02", NOV_5 + 2, NOV_1 + 2)]);
+    expect(shown.map((one) => one.record.id)).toEqual(["0x01", "0x02", "0x03", "0x04"]);
+  });
+});
+
 describe("my: inbox intake drops spam and bounds provisional records", () => {
-  const came = (id: string) => ({ id, wrap: "ab".repeat(32) });
+  const came = (id: string) => ({ id, wrap: "ab".repeat(32), at: 1_793_534_000, live: true });
   const envelope = (giveLink: string, hand = { chainId: CHAIN, core: CORE, handId: "7" }): Envelope => ({
     v: 1,
     kind: "give",

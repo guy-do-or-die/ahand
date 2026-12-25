@@ -91,11 +91,14 @@ export async function judgeGive(args: {
   }
 }
 
+/** Where an answer stands in time on the raiser's page (ms): when its helper wrote it, or, on a record that does not say, when this device first saw it. */
+export const writtenAt = (record: InboxRecord): number => record.pos ?? record.firstSeen;
+
 /**
  * One card per Give. Records that Core accepted as the same Give (one
- * giveHash) are one answer, kept in the order this device first saw it: the earliest first-seen
- * time of its copies stands, and the giver's words and chat key come from whichever copy carried
- * them (a pasted copy has neither). Answers come first, in that order; then whatever is still being
+ * giveHash) are one answer: the earliest first-seen time of its copies stands, and the giver's
+ * words, their time and the chat key come from whichever copy carried them (a pasted copy has
+ * none). Answers come first, in the order they were written (`writtenAt`); then whatever is still being
  * checked or waits for the network; then what was refused.
  *
  * An answer is marked `twin` when another Give came under a chat key it came under: the app makes a
@@ -133,6 +136,7 @@ export function onePerGive<T extends { record: InboxRecord; judged?: Judged; twi
     const [first, other] = read.record.firstSeen < before.record.firstSeen ? [read, before] : [before, read];
     const record: InboxRecord = { ...first.record };
     if (!record.words && other.record.words) record.words = other.record.words;
+    if (record.pos === undefined && other.record.pos !== undefined) record.pos = Math.min(other.record.pos, record.firstSeen);
     if (!record.replyTo && other.record.replyTo) record.replyTo = other.record.replyTo;
     // One answer, whichever copy a tip was sent from: every tip stands on its one card.
     if (other.record.tipped) record.tipped = [...(record.tipped ?? []), ...other.record.tipped];
@@ -146,7 +150,7 @@ export function onePerGive<T extends { record: InboxRecord; judged?: Judged; twi
   // Still being checked, or waiting for the network, before what was refused.
   const rank = (read: T) => (read.judged && read.judged.verdict !== "offline" ? 2 : 1);
   return [
-    ...[...answers.values()].sort((a, b) => a.record.firstSeen - b.record.firstSeen),
-    ...rest.sort((a, b) => rank(a) - rank(b) || a.record.firstSeen - b.record.firstSeen),
+    ...[...answers.values()].sort((a, b) => writtenAt(a.record) - writtenAt(b.record)),
+    ...rest.sort((a, b) => rank(a) - rank(b) || writtenAt(a.record) - writtenAt(b.record)),
   ];
 }

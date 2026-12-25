@@ -10,6 +10,7 @@ import { onWake } from "../../shell/wake";
 import { onWhoChange } from "../../wallet/who";
 import { openLines } from "../../store/copies";
 import { ANY_TALK, deviceClock, forHand, get, markAccepted, MOST_TALKS, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
+import { placeOf } from "../give/conversation";
 import { sendToInbox } from "../give/deliver";
 import { hear, keepHeard } from "../give/heard";
 import { OPTIONS } from "./place";
@@ -151,9 +152,9 @@ function copyId(hand: string, id: Hex, copy: string): string {
 
 /**
  * Writes `record` only if no record has its id; resolves with the record the store keeps.
- * A record already there keeps its first-seen time; only the giver's words and chat key, which
- * a pasted copy lacks, are filled in from a delivered one. A chat key other than the first is kept
- * beside it (`talks`): which of them is the giver's own cannot be told here.
+ * A record already there keeps its first-seen time; only the giver's words, their time and the
+ * chat key, which a pasted copy lacks, are filled in from a delivered one. A chat key other than
+ * the first is kept beside it (`talks`): which of them is the giver's own cannot be told here.
  */
 export async function keepOnce(record: InboxRecord): Promise<InboxRecord> {
   if (await putIfAbsent("inbox", record)) return record;
@@ -162,6 +163,8 @@ export async function keepOnce(record: InboxRecord): Promise<InboxRecord> {
   const fill: Partial<InboxRecord> = {};
   // A record read without its key holds its words sealed: they are not missing.
   if (!before.words && !before.sealed && record.words) fill.words = record.words;
+  // A record an earlier build kept has no time of the helper's: the relays' copy brings it.
+  if (before.pos === undefined && record.pos !== undefined) fill.pos = Math.min(record.pos, before.firstSeen);
   if (!before.replyTo && record.replyTo) fill.replyTo = record.replyTo;
   const [talk, had] = [record.replyTo?.toLowerCase(), before.talks ?? []];
   if (talk && before.replyTo && before.replyTo.toLowerCase() !== talk && !had.includes(talk) && !had.includes(ANY_TALK)) fill.talks = [...had, had.length < MOST_TALKS ? talk : ANY_TALK];
@@ -226,7 +229,7 @@ export function handRefOf(hand: string): HandRef | undefined {
 }
 
 /** One delivered "give" envelope into the store: one record per copy of a Give, written once. */
-export async function intake(hand: string, envelope: Envelope, { id: messageId, wrap }: Pick<Meta, "id" | "wrap">, getHand: GetHand = defaultGetHand()): Promise<InboxRecord | undefined> {
+export async function intake(hand: string, envelope: Envelope, { id: messageId, wrap, at, live }: Pick<Meta, "id" | "wrap" | "at" | "live">, getHand: GetHand = defaultGetHand()): Promise<InboxRecord | undefined> {
   if (envelope.kind !== "give" || !envelope.giveLink) return undefined;
   const expected = handRefOf(hand);
   if (
@@ -237,11 +240,13 @@ export async function intake(hand: string, envelope: Envelope, { id: messageId, 
   ) {
     return undefined;
   }
+  const now = deviceClock();
   const record: InboxRecord = {
     id: `${hand}:${messageId}`,
     hand,
     giveLink: envelope.giveLink,
-    firstSeen: deviceClock(),
+    firstSeen: now,
+    pos: placeOf({ at, live }, now),
     ...(envelope.text ? { words: envelope.text } : {}),
     replyTo: envelope.replyTo,
     wrap,

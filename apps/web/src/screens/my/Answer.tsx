@@ -17,6 +17,7 @@ import { awaitsDelivery } from "../give/flow";
 import { useHeard, useHeardLocked, useHeardReady } from "../give/heard";
 import { signedReplyFor } from "../give/signed-reply";
 import { useMeasure } from "../../shell/funds";
+import { writtenAt } from "./answers";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
@@ -122,7 +123,7 @@ export function AnswerCard(props: {
     // (no "Thank", no split) until Core has answered for now.
     return (
       <article ref={card} tabIndex={-1} aria-label={read.record.words} className="ah-answer flex flex-col gap-4 outline-none" data-testid={TID.my.answerKept} data-value={read.record.id} onFocus={props.onOpen} aria-busy={judged ? undefined : "true"}>
-        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
+        <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} began={writtenAt(read.record)} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
         <Loading>{t("my.answers.checking")}</Loading>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
       </article>
@@ -179,7 +180,7 @@ export function AnswerCard(props: {
     <article ref={card} tabIndex={-1} aria-label={read.record.words} className="ah-answer flex flex-col gap-4 outline-none" data-testid={TID.my.answer} data-value={judged.giveHash} onFocus={props.onOpen}>
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
-      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
+      <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} began={writtenAt(read.record)} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
 
       {got.length > 0 ? <p className="m-0 flex flex-wrap gap-x-3 font-semibold">{got}</p> : null}
 
@@ -281,7 +282,7 @@ function ShutRow({ record, handKey, ref_, got, onOpen }: { record: InboxRecord; 
         ) : null}
         {last && last.tries > 0 && awaitsDelivery(peer, relayCount(), last) ? <span>{t("my.mine.notYet")}</span> : null}
         {got}
-        <span>{minute(Math.floor(record.firstSeen / 1000), lang)}</span>
+        <span>{minute(Math.floor(writtenAt(record) / 1000), lang)}</span>
       </span>
     </button>
   );
@@ -303,7 +304,7 @@ function Thread({
   secret,
   peer,
   first,
-  firstSeen,
+  began,
   kept,
   sealed,
   opening,
@@ -316,8 +317,8 @@ function Thread({
   secret: Hex | undefined;
   peer: Hex | undefined;
   first: string | undefined;
-  /** When the answer first reached this device (ms, its clock): the conversation starts there. */
-  firstSeen: number;
+  /** Where the answer stands in time (ms, `writtenAt`): the conversation starts there. */
+  began: number;
   /** Replies an earlier build kept with the answer's record. */
   kept: { text: string; at: number }[] | undefined;
   /** The answer's words are sealed for an account that is not in. */
@@ -347,8 +348,8 @@ function Thread({
   const lockedHeard = useHeardLocked(thread);
   const locked = (sealed ? 1 : 0) + lockedHeard + notes.filter((entry) => entry.envelope.text === undefined).length;
   const lines: ChatLine[] = [
-    ...(first ? [{ id: "answer", mine: false, text: first, at: Math.floor(firstSeen / 1000) }] : []),
-    ...conversation(own, heard, firstSeen),
+    ...(first ? [{ id: "answer", mine: false, text: first, at: Math.floor(began / 1000) }] : []),
+    ...conversation(own, heard, began),
   ];
   const last = notes[notes.length - 1];
   const waiting = last ? awaitsDelivery(peer, relays, last) : false;

@@ -181,6 +181,12 @@ export interface InboxRecord {
   giveLink: string;
   /** This device's clock (`deviceClock`), labelled so wherever it is shown. */
   firstSeen: number;
+  /**
+   * When the helper wrote it, as `HeardRecord.pos` tells a message's place: the moment it arrived
+   * when this device saw it arrive, else its writer's time, never later than `firstSeen`. None on
+   * a pasted copy, which stands at `firstSeen`.
+   */
+  pos?: number;
   /** The route's keys as seen, for judging re-signed Gives. */
   routeKeys?: string[];
   words?: string;
