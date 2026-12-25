@@ -852,6 +852,26 @@ export async function resume(
   return { ok: false, reason: "needs-wallet", step: 0, sent: [], message: "connect the wallet that holds this batch to find it" };
 }
 
+/** A wait that has long run its course: a look that cannot be finished says "unseen". */
+const LONG_AGO: Since = { block: 0, at: 0 };
+
+/**
+ * One look at a send the person let go of, just before the same action is sent anew: minutes may
+ * lie between, and it may have landed or come into a pool meanwhile. "found": it has, or its nonce
+ * went too lately to tell, and it is to be followed (`resume`); "open": nowhere, and it may still
+ * come; "over": it never will. Where the chain does not answer it is "open".
+ */
+export async function lookAgain(client: PublicClient, intent: Intent, probe?: Probe): Promise<"found" | "open" | "over"> {
+  const { from, fromBlock } = intent;
+  const look = async (): Promise<Fate | OpFate> => {
+    if (intent.kind !== "userop") return fateOf(client, intent, probe, LONG_AGO);
+    if (!from) return { state: "unseen" };
+    return opFateOf(client, watchPorts(client, intent.bundler, intent.entryPoint, from), { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: fromBlock ?? 0, from }, probe, LONG_AGO);
+  };
+  const { state } = await look().catch((): Fate => ({ state: "unseen" }));
+  return state === "unseen" ? "open" : state === "dropped" ? "over" : "found";
+}
+
 /** Waits `ms` with the event loop's timer (a pause, not a reading of any clock). */
 export function pause(ms: number): () => Promise<void> {
   return () => new Promise((resolve) => setTimeout(resolve, ms));

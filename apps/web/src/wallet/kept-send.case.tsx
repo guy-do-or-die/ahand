@@ -295,6 +295,26 @@ test("a send let go of stays on the device when the next press is refused in the
   await again.close();
 });
 
+test("a send let go of that landed before the next press: the press tells it as sent, and pays nothing more", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const page = await neverAnswered();
+  await page.stopWaiting();
+  blocks = true;
+  await page.until(() => !page.held());
+  expect(told).toEqual(["stopped"]);
+  // Minutes later it comes after all.
+  landed = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  chain.mine();
+  await page.press();
+  await page.until(() => told.length > 1);
+  expect(told).toEqual(["stopped", "landed"]);
+  await page.until(() => !page.held());
+  expect(wallet.sends()).toBe(1);
+  expect(await db.all("sends")).toEqual([]);
+  await page.close();
+});
+
 /** A page opened on a take-out whose wallet's window it never heard from again, once the person may stop waiting for it. */
 async function neverAnswered() {
   await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 0, fromBlock: 0 } });

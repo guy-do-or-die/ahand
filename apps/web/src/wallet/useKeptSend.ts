@@ -2,8 +2,9 @@ import type { Call } from "@ahand/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { config as app } from "../config";
+import { clientOf } from "../chain/hooks";
 import { get, put, remove } from "../store/db";
-import type { Intent, Probe, SendAction, SendOptions, SendResult } from "./send";
+import { lookAgain, type Intent, type Probe, type SendAction, type SendOptions, type SendResult } from "./send";
 import { useSend, type UseSend } from "./useSend";
 
 /**
@@ -90,6 +91,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
   const [followed, setFollowed] = useState<Intent>();
   /** The person stopped waiting for the kept send: the next press is a new one. */
   const letGo = useRef(false);
+  /** That send, as last known in this visit: one whose record went too is looked for once more all the same. */
+  const left = useRef<Intent>(undefined);
   /** They did, and the last look is still under way. */
   const [leaving, setLeaving] = useState(false);
   const latest = useRef({ probes, onResumed });
@@ -113,6 +116,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       setLeaving(false);
       // Found by the last look, or known never to land: nothing was let go of.
       if (ends(result)) letGo.current = false;
+      else left.current = intent;
       if (ends(result) && id) await answered(remove("sends", id));
       return result;
     },
@@ -191,6 +195,18 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       }
       // One the wallet took and the person let go of may still land: a press that sends nothing leaves it on the device.
       const before = letGo.current ? await found() : undefined;
+      const gone = letGo.current ? (before ?? left.current) : undefined;
+      if (gone) {
+        setHolding(true);
+        if ((await lookAgain(clientOf(app.chain.id), gone, probeOf(gone))) === "found") {
+          // It came after all, while the person was away from it: it is told, and nothing goes twice.
+          letGo.current = false;
+          known();
+          void follow(gone);
+          return { ok: false, reason: "stopped", step: 0, sent: [] };
+        }
+        setHolding(false);
+      }
       letGo.current = false;
       const first = await tx
         .send(calls, {
@@ -214,7 +230,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         return settled;
       }
       if (ends(first) && id) await answered(before && !first.ok ? put("sends", { id, intent: before }) : remove("sends", id));
-      if (before && !first.ok) letGo.current = true;
+      if (!first.ok && first.reason === "stopped" && first.intent) left.current = first.intent;
+      if (gone && !first.ok) letGo.current = true;
       return first;
     },
     [id, found, keep, settle, tx],
