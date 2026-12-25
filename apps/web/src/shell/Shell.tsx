@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { config, TESTNET } from "../config";
 import { t } from "../i18n";
@@ -9,6 +9,7 @@ import { TID } from "../testids";
 import { LogIn } from "../ui/LogIn";
 import { Logo } from "../ui/Logo";
 import { PersonDisc } from "../ui/PersonDisc";
+import { Sheet } from "../ui/Sheet";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { WindowNote } from "../wallet/WindowNote";
 import { useComingBack, useWho } from "../wallet/who";
@@ -16,13 +17,23 @@ import { useLens } from "./lens";
 import { Social } from "./Social";
 import { Handy } from "./Handy";
 import { LangSwitch } from "./LangSwitch";
+import { lazyScreen } from "./lazyScreen";
 import { LensToggle } from "./LensToggle";
-import { askToEnter, showMe, useEntering, usePersonShown } from "./person";
+import { askToEnter, doneEntering, showMe, useEntering, usePersonShown } from "./person";
 import { Loading, Dots } from "../ui";
 
+/** What stands in the sheet's place when its code can't load: a layer over the page, which stays as it was. */
+function InSheet({ children }: { children: ReactNode }) {
+  return (
+    <Sheet label={t("common.person.sheet.other")} onClose={() => doneEntering(false)}>
+      {children}
+    </Sheet>
+  );
+}
+
 /** The person sheet reads the chain and this device's store: it loads when first opened. */
-const PersonSheet = lazy(() => import("./PersonSheet"));
-const PersonEnter = lazy(() => import("./PersonSheet").then((module) => ({ default: module.PersonEnter })));
+const PersonSheet = lazyScreen(() => import("./PersonSheet"), InSheet);
+const PersonEnter = lazyScreen(async () => ({ default: (await import("./PersonSheet")).PersonEnter }), InSheet);
 
 /**
  * The frame every screen is mounted in: the header (the local ribbon, then lockup,

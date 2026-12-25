@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
+import { lazy, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
 
 import { t } from "../i18n";
 import { TID } from "../testids";
@@ -19,13 +19,16 @@ type Load<P> = () => Promise<{ default: ComponentType<P> }>;
  * "can't reach the network" would send the person looking for a fault that is not there. So the
  * stand-in asks the site for its page: if that page no longer names the script this tab runs, it
  * says the site was updated and offers to reload, which is the one thing that helps.
+ *
+ * `Frame` holds the stand-in where a screen's place on the page is not its own: a layer over the
+ * page (Shell.tsx) puts it in a sheet.
  */
-export function lazyScreen<P extends object>(load: Load<P>): LazyExoticComponent<ComponentType<P>> {
+export function lazyScreen<P extends object>(load: Load<P>, Frame: ComponentType<{ children: ReactNode }> = OnPage): LazyExoticComponent<ComponentType<P>> {
   return lazy(async () => {
     try {
       return await load();
     } catch {
-      return { default: notLoaded(load, await siteMoved()) };
+      return { default: notLoaded(load, await siteMoved(), Frame) };
     }
   });
 }
@@ -42,8 +45,14 @@ export async function siteMoved(): Promise<boolean> {
   }
 }
 
-function notLoaded<P extends object>(load: Load<P>, movedAtFirst: boolean): ComponentType<P> {
+/** A screen's own place on the page. */
+function OnPage({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-[680px] px-6 py-12 md:px-10">{children}</div>;
+}
+
+function notLoaded<P extends object>(load: Load<P>, movedAtFirst: boolean, Frame: ComponentType<{ children: ReactNode }>): ComponentType<P> {
   let loaded: ComponentType<P> | undefined;
+  let drawn = false;
   return function NotLoaded(props: P) {
     const [screen, setScreen] = useState<{ Screen: ComponentType<P> } | undefined>(loaded ? { Screen: loaded } : undefined);
     const [trying, setTrying] = useState(false);
@@ -64,6 +73,13 @@ function notLoaded<P extends object>(load: Load<P>, movedAtFirst: boolean): Comp
       }
     }
 
+    // Come back to after it was left (a sheet closed and opened, a screen gone back to): what was
+    // true then may not be now, so it asks again by itself.
+    useEffect(() => {
+      if (drawn && !screen) void retry();
+      drawn = true;
+    }, []);
+
     useEffect(() => {
       if (screen) return;
       const back = () => void retry();
@@ -74,31 +90,35 @@ function notLoaded<P extends object>(load: Load<P>, movedAtFirst: boolean): Comp
     if (screen) return <screen.Screen {...props} />;
     if (moved) {
       return (
-        <section data-testid={TID.shell.offline} data-value="common.updated" className="mx-auto w-full max-w-[680px] px-6 py-12 md:px-10">
+        <Frame>
+          <section data-testid={TID.shell.offline} data-value="common.updated">
+            <ErrorBand
+              what={t("common.updated")}
+              kept={t("common.updated.kept")}
+              action={
+                <button type="button" className="ah-quiet" data-testid={TID.shell.offlineRetry} onClick={() => window.location.reload()}>
+                  {t("common.updated.reload")}
+                </button>
+              }
+            />
+          </section>
+        </Frame>
+      );
+    }
+    return (
+      <Frame>
+        <section data-testid={TID.shell.offline} data-value="common.time.offline">
           <ErrorBand
-            what={t("common.updated")}
-            kept={t("common.updated.kept")}
+            what={t("common.time.offline")}
+            kept={t("common.offline.kept")}
             action={
-              <button type="button" className="ah-quiet" data-testid={TID.shell.offlineRetry} onClick={() => window.location.reload()}>
-                {t("common.updated.reload")}
+              <button type="button" className="ah-quiet" data-testid={TID.shell.offlineRetry} disabled={trying} onClick={() => void retry()}>
+                {t("common.crash.retry")}
               </button>
             }
           />
         </section>
-      );
-    }
-    return (
-      <section data-testid={TID.shell.offline} data-value="common.time.offline" className="mx-auto w-full max-w-[680px] px-6 py-12 md:px-10">
-        <ErrorBand
-          what={t("common.time.offline")}
-          kept={t("common.offline.kept")}
-          action={
-            <button type="button" className="ah-quiet" data-testid={TID.shell.offlineRetry} disabled={trying} onClick={() => void retry()}>
-              {t("common.crash.retry")}
-            </button>
-          }
-        />
-      </section>
+      </Frame>
     );
   };
 }

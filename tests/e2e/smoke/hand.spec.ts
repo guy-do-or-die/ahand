@@ -897,6 +897,42 @@ test("a screen whose code cannot arrive draws the offline band, not the crash sc
   expect(new URL(page.url()).hash).toBe("");
 });
 
+test("Log in whose code cannot arrive leaves the page as it stands: the reason is over it, Try again or a second press opens it, and an answer being written is still there", async ({ page }) => {
+  const sheet = /\/assets\/PersonSheet-[^/]*\.js$/;
+  await page.route(sheet, (route) => route.abort("internetdisconnected"));
+  await page.goto(fixture("unlisted").address);
+  await page.getByTestId("hand-give").click();
+  const words = page.getByTestId("give-words");
+  await words.fill("I know a quiet room in Vake");
+  await page.getByTestId("shell-log-in").click();
+  const layer = page.locator("dialog[open]");
+  await expect(layer.getByTestId("shell-offline")).toContainText("Can't reach the network right now.", { timeout: 20_000 });
+  await expect(words).toHaveValue("I know a quiet room in Vake");
+  await layer.getByTestId("shell-offline-retry").click();
+  await expect(layer.getByTestId("shell-offline-retry")).toBeEnabled();
+
+  // Closed, and pressed again once the network is back: no stale word that it is away.
+  await page.keyboard.press("Escape");
+  await expect(layer).toHaveCount(0);
+  await page.unroute(sheet);
+  await page.getByTestId("shell-log-in").click();
+  await expect(page.getByTestId("dev-account-1")).toBeVisible({ timeout: 20_000 });
+  await expect(words).toHaveValue("I know a quiet room in Vake");
+});
+
+test("a person's sheet whose code cannot arrive is said over the Hand's page, which stays, and Try again opens it", async ({ page }) => {
+  const sheet = /\/assets\/PersonSheet-[^/]*\.js$/;
+  await page.route(sheet, (route) => route.abort("internetdisconnected"));
+  await page.goto(fixture("unlisted").address);
+  await page.getByTestId("hand-card").getByRole("button").first().click();
+  const layer = page.locator("dialog[open]");
+  await expect(layer.getByTestId("shell-offline")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("hand-card")).toBeVisible();
+  await page.unroute(sheet);
+  await layer.getByTestId("shell-offline-retry").click();
+  await expect(page.getByTestId("shell-person")).toHaveAttribute("data-who", "other", { timeout: 20_000 });
+});
+
 test("a screen whose code is gone because the site was updated says so and offers to reload, not that the network is away", async ({ page }) => {
   const unlisted = fixture("unlisted");
   // The site serves another build than this tab will run: /give's chunk as this tab knows it is
