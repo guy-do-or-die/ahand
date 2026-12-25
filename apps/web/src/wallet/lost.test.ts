@@ -416,6 +416,39 @@ describe("a batch its wallet no longer knows (EIP-5792, 5730: another device's w
   });
 });
 
+describe("a batch its wallet calls failed, naming no transaction (EIP-5792: MetaMask's word for one the person sped up)", () => {
+  const failing = (chain: TestChain) =>
+    walletOver({ request: async ({ method, params }: { method: string; params?: unknown }) => (method === "wallet_getCallsStatus" ? { version: "2.0.0", id: "0x01", chainId: "0x7a69", atomic: true, status: 500 } : chain.request({ method, params })) } as never, ACCOUNT, foundry, 10);
+  const batch = (fromBlock: number): Intent => ({ kind: "batch", chainId: 31337, id: "0x01", of: 2, from: ACCOUNT, nonce: 0, fromBlock, action: "approve" });
+  const probe = approvalProbe(TOKEN, CORE);
+
+  test("that landed is found by its own effect, and is no failure", async () => {
+    const chain = testChain();
+    effects(chain, { pending: 0n });
+    const fromBlock = chain.tip();
+    const { to, data } = approveCall(TOKEN, CORE, 5_000_000n);
+    const hash = chain.broadcast({ from: ACCOUNT, to, data });
+    expect(await resume(envOf(chain), batch(fromBlock), { wallet: failing(chain), probe })).toMatchObject({ ok: true, hashes: [hash] });
+  });
+
+  test("that did not is looked for until its nonce went to something else, and only then dropped", async () => {
+    const chain = testChain({ blockSeconds: 20 });
+    effects(chain, { pending: 0n });
+    let unseen = false;
+    let after = 0;
+    const env: SendEnv = {
+      ...envOf(chain),
+      tick: async () => {
+        chain.mine();
+        if (unseen && ++after === 5) chain.broadcast({ from: ACCOUNT, to: TOKEN, data: approveCall(TOKEN, PAYEE, 9n).data });
+      },
+    };
+    const result = await resume(env, batch(chain.tip()), { wallet: failing(chain), probe, onProgress: (p) => void (unseen ||= p.unseen === true) });
+    expect(result).toMatchObject({ ok: false, reason: "dropped" });
+    expect(after).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe("the check between two steps", () => {
   test("could not be made (the network did not answer): offline after the first step, never 'stopped'; Core refused: refused by name", async () => {
     for (const [between, reason] of [

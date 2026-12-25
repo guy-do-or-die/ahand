@@ -48,8 +48,8 @@ interface Double {
   statusAsks: () => number;
 }
 
-/** A batching wallet for `key`. `refuse` makes it answer the batch with the person's "no" (4001). */
-function batchingWallet(key: Hex, opts: { refuse?: boolean } = {}): Double {
+/** A batching wallet for `key`. `refuse` makes it answer the batch with the person's "no" (4001); `loses` makes it take the batch and send nothing. */
+function batchingWallet(key: Hex, opts: { refuse?: boolean; loses?: boolean } = {}): Double {
   const account = privateKeyToAccount(key);
   const signer = createWalletClient({ account, chain: foundry, transport: http(chain.rpc) });
   const sent = new Map<string, Hex[]>();
@@ -71,7 +71,7 @@ function batchingWallet(key: Hex, opts: { refuse?: boolean } = {}): Double {
         await rpc("evm_setAutomine", [false]);
         const hashes: Hex[] = [];
         try {
-          for (const call of calls) hashes.push(await signer.sendTransaction({ to: call.to, data: call.data, gas: 3_000_000n }));
+          for (const call of opts.loses ? [] : calls) hashes.push(await signer.sendTransaction({ to: call.to, data: call.data, gas: 3_000_000n }));
           await mine();
         } finally {
           await rpc("evm_setAutomine", [true]);
@@ -256,14 +256,30 @@ describe("a raise sent as one wallet batch, its follow stopped before the batch'
     expect(resumed.up.raised.hand.raiser).toBe(double.address);
   });
 
-  test("a wallet that reports the batch failed: nothing is deleted on its word, the record waits", async () => {
+  test("a wallet that reports the batch failed: nothing is deleted on its word, the chain is asked", async () => {
     const double = batchingWallet(ANVIL_KEYS[5]!);
     double.report("failed");
-    const outcome = await raise(draft("A batch the wallet calls failed"), ctx, portsOf(double, { repeats: false }));
-    expect(outcome).toMatchObject({ ok: false, problem: { id: "raise.error.lostSight", pending: true } });
+    // It waits for the chain's word, not the wallet's: the Hand is up.
+    const outcome = await raise(draft("Called failed, and up"), ctx, portsOf(double, { repeats: false }));
+    expect(outcome).toMatchObject({ ok: true, up: { locked: true, record: { title: "Called failed, and up", status: "up" } } });
+  });
+
+  test("one the chain does not show either: the record waits when the page is left, and the raise is over once its nonce went elsewhere", async () => {
+    const minute = async () => (await rpc("evm_increaseTime", [60]), mine());
+    const double = batchingWallet(ANVIL_KEYS[5]!, { loses: true });
+    double.report("failed");
+    const left = new AbortController();
+    let looks = 0;
+    const tick = async () => (++looks > 20 ? left.abort(new Error("the screen was left")) : minute());
+    expect(await raise(draft("Called failed, and lost"), ctx, portsOf(double, { repeats: false, signal: left.signal, tick }))).toMatchObject({ ok: false, problem: { id: "raise.error.lostSight", pending: true } });
     const kept = (await all("hands")) as RaiseRecord[];
     expect(kept.map((record) => record.status)).toEqual(["sent"]);
     expect(await lockedIntents()).toEqual([kept[0]!.intent]);
+
+    await createWalletClient({ account: privateKeyToAccount(ANVIL_KEYS[5]!), chain: foundry, transport: http(chain.rpc) }).sendTransaction({ to: double.address });
+    const again = await resumeRaise(kept[0]!, ctx, (intent, options) => resume(env(undefined, minute), intent, { ...options, wallet: double.wallet }), double.address);
+    expect(again).toEqual({ ok: false, problem: { id: "raise.error.dropped" } });
+    expect(await unfinished(ctx)).toBeUndefined();
   });
 });
 

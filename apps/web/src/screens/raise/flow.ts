@@ -696,7 +696,8 @@ export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow
       return { ok: false, problem: { id: "raise.error.reverted" } };
     }
     // A batch's own word is its wallet's: with none in to ask, a nonce used by something else does not say that it was dropped.
-    const askWallet = result.reason === "dropped" && !kept.txHash && result.intent.kind === "batch";
+    // One the wallet has called failed comes back without its id (wallet/send.ts `followBatch`): there is nobody left to ask.
+    const askWallet = result.reason === "dropped" && !kept.txHash && result.intent.kind === "batch" && result.intent.id !== undefined;
     if (result.reason === "needs-wallet" || askWallet) return { ok: false, problem: { id: "raise.error.connectToLook", pending: true, connect: true } };
     if (result.reason === "dropped") {
       await markDropped(kept);

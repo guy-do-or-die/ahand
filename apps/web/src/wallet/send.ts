@@ -711,6 +711,9 @@ async function settleUserOp(
  * had this one, or it stays silent) is not the last word: the chain is asked too, for the action's own
  * effect. One that says "pending" is believed.
  * Such a batch is never called dropped: another account may carry it, whatever this one's nonce says.
+ * One that says "failed" and names no transaction is not believed: MetaMask says so of a batch the
+ * person sped up, and of one its own node lost sight of, and either may have paid. The account's
+ * nonce and the action's effect decide then, as for a send whose answer was lost.
  */
 async function followBatch(
   env: SendEnv,
@@ -732,7 +735,10 @@ async function followBatch(
     const carried = status?.receipts?.at(-1)?.transactionHash;
     if (status?.status === "failure") {
       // A smart account's calls can fail inside a transaction that itself goes through: its receipt says nothing of them.
-      return carried ? { ok: false, reason: "reverted", step: 0, sent: [carried], hash: carried } : { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
+      if (carried) return { ok: false, reason: "reverted", step: 0, sent: [carried], hash: carried };
+      const { id: _failed, ...unnamed } = intent;
+      if (sentOf(intent)) return settleUnknown(env, unnamed, options);
+      return { ok: false, reason: "error", step: 0, sent: [], message: "the wallet reports that the batch failed" };
     }
     if (carried) hash = carried;
     else if (!status && sentOf(intent)) {
