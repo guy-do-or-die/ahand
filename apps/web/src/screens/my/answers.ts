@@ -134,6 +134,8 @@ export function onePerGive<T extends { record: InboxRecord; judged?: Judged; twi
     const record: InboxRecord = { ...first.record };
     if (!record.words && other.record.words) record.words = other.record.words;
     if (!record.replyTo && other.record.replyTo) record.replyTo = other.record.replyTo;
+    // One answer, whichever copy a tip was sent from: every tip stands on its one card.
+    if (other.record.tipped) record.tipped = [...(record.tipped ?? []), ...other.record.tipped];
     answers.set(hash, { ...first, record });
   }
   const crowded = talks.has(ANY_TALK);

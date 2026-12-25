@@ -17,7 +17,7 @@ import { mostToName, predictPayouts, predictTip, tippedAsPredicted, tippedIn, ti
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
-import { handKey } from "../../store/db";
+import { handKey, markTipped } from "../../store/db";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
 
@@ -116,6 +116,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
       ? found.from && tippedIn(result.receipt, { tip, handId: hand.handId, tipper: found.from, routeHash: signedGive.give.routeHash })
       : tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token, routeHash: signedGive.give.routeHash, giveHash: checked.giveHash }) && paid;
     if (!moved) return setOutcome({ kind: "unconfirmed", why: "Tipped" });
+    // Which answer was tipped, and how much, is kept with it: its row on the Hand's page says so (my/Answer.tsx).
+    void markTipped(checked.record.id, result.receipt.transactionHash, moved).catch(() => undefined);
     setOutcome({ kind: "done", paid: moved });
     // The site's notify server may tell the helper, from this transaction's own logs: of a tip found after a reload too.
     toldTipped(result.receipt.transactionHash, checked.record.replyTo);

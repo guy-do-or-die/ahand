@@ -433,6 +433,14 @@ describe("my: one card per Give", () => {
     for (const [n, one] of others.entries()) await send(one, `m${n}`);
     expect(await kept()).toEqual([[first, [...others.slice(0, db.MOST_TALKS), db.ANY_TALK]]]);
   });
+
+  test("tips sent to two copies of one answer stand on its one card", () => {
+    const [shown] = onePerGive([
+      { record: record("0xaa", NOV_5, { tipped: [{ tx: "0x01", amount: "10" }] }), judged: answer("0xaa") },
+      { record: record("0xaa:copy", NOV_1, { tipped: [{ tx: "0x02", amount: "5" }] }), judged: answer("0xaa") },
+    ]);
+    expect(shown!.record.tipped).toEqual([{ tx: "0x02", amount: "5" }, { tx: "0x01", amount: "10" }]);
+  });
 });
 
 describe("my: inbox intake drops spam and bounds provisional records", () => {

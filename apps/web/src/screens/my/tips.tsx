@@ -3,7 +3,7 @@ import { encodeEventTopics, formatLog, getAbiItem, isAddressEqual, numberToHex, 
 
 import { clientOf, useBlockRead, useHand } from "../../chain";
 import { config } from "../../config";
-import { get, put, remove } from "../../store/db";
+import { get, put, remove, type InboxRecord } from "../../store/db";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Emoji, gestureEmoji, minute, money } from "../../ui";
@@ -308,10 +308,14 @@ export function useTipped(hand: { chainId: number; core: string; handId: string 
 /** The tips a row's place got, in the row's state: the tip's hand and the sum, named in words. Nothing while there are none. */
 export function TipsLine({ hand, place }: { hand: { chainId: number; core: string; handId: string }; place: TipPlace | undefined }) {
   const got = useTips(hand, place);
-  if (!got) return null;
+  return got ? <TipsMark amount={got.say(got.sum)} value={got.sum} /> : null;
+}
+
+/** A sum of tips as every row says it: the tip's hand, named in words, and the amount. */
+export function TipsMark({ amount, value }: { amount: string; value: bigint }) {
   return (
-    <span data-testid={TID.my.tipped} data-value={got.sum.toString()}>
-      <Emoji>{gestureEmoji("tip")}</Emoji> {t("my.tipped", { amount: got.say(got.sum) })}
+    <span data-testid={TID.my.tipped} data-value={value.toString()}>
+      <Emoji>{gestureEmoji("tip")}</Emoji> {t("my.tipped", { amount })}
     </span>
   );
 }
@@ -341,4 +345,9 @@ export function TipLines({ hand, giveLink }: { hand: { chainId: number; core: st
       ))}
     </>
   );
+}
+
+/** What was tipped to an answer from this device (`InboxRecord.tipped`): the raiser's own tips, known without reading the chain's logs. */
+export function tippedHere(record: InboxRecord): bigint {
+  return (record.tipped ?? []).reduce((sum, one) => sum + BigInt(one.amount), 0n);
 }

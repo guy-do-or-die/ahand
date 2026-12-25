@@ -34,6 +34,7 @@ import { deviceAll, deviceDelete, devicePut, handKey } from "../lib/feat-my/stor
 import { lensOn } from "../lib/lens";
 import { jump, rpc } from "../lib/rpc";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
+import { HOLD_PRESS_MS } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -837,6 +838,33 @@ test("several answers are read by their first lines: each is a row, the one pres
   await page.goBack();
   await expect(card(second).getByTestId("my-answer-thank")).toBeVisible({ timeout: 20_000 });
   await expect(card(first)).toHaveAttribute("data-shut", "");
+});
+
+test("a tipped answer says how much was tipped to it, on its row and opened, also after a reload; the others say nothing", async ({ page }) => {
+  const hand = myRaise("--days", "3", "--title", "Who helped in part?");
+  const first = answered(hand, "4", "A half of it, for a start.");
+  const second = answered(hand, "5", "The other half.");
+  await openRaised(page, hand);
+  await expect(page.getByTestId("my-answer")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByTestId("my-tipped")).toHaveCount(0);
+
+  await cardOf(page, first).getByTestId("my-answer-row").click();
+  await cardOf(page, first).getByTestId("my-answer-tip-open").click();
+  await page.getByTestId("thank-tip-amount").locator("input").fill("2", { timeout: 20_000 });
+  await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  await page.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("thank-tip-done")).toBeVisible({ timeout: 45_000 });
+
+  // The way back finds the answer open, with the tip said over the button that would send one more.
+  await page.goBack();
+  await expect(cardOf(page, first).getByTestId("my-tipped")).toHaveAttribute("data-value", "2000000", { timeout: 20_000 });
+  await expect(cardOf(page, first).getByTestId("my-answer-tip-open")).toBeVisible();
+  // After a reload both are rows, and only the tipped one's says so.
+  await page.reload();
+  await unlock(page);
+  await expect(cardOf(page, first).getByTestId("my-answer-row").getByTestId("my-tipped")).toContainText("$2", { timeout: 20_000 });
+  await expect(cardOf(page, second).getByTestId("my-answer-row")).toBeVisible();
+  await expect(cardOf(page, second).getByTestId("my-tipped")).toHaveCount(0);
 });
 
 test("a shut answer's row says that its helper wrote more and that a reply did not get through, also after a reload", async ({ page }) => {

@@ -1,5 +1,5 @@
 import type { HandRef } from "@ahand/deliver";
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useHand } from "../../chain";
@@ -20,6 +20,7 @@ import { useMeasure } from "../../shell/funds";
 import { useThanksOnWay, type AnswerRead, type ThankOnWay } from "./hooks";
 import { reply, signerOf, threadKey } from "./inbox";
 import { predictSplit } from "./logic";
+import { TipsMark, tippedHere } from "./tips";
 import { replyDownSaidBy, replyDownShown } from "./reply-down";
 import { Section } from "./parts";
 
@@ -93,11 +94,15 @@ export function AnswerCard(props: {
     props.onOpen?.();
   };
 
+  // What was tipped to it from here, said on its row and over the button that would send one more.
+  const tipped = tippedHere(read.record);
+  const tips = tipped > 0n && decimals !== undefined ? <TipsMark amount={money(tipped, decimals, lang, { listed })} value={tipped} /> : null;
+
   const kept = (!judged || judged.verdict === "offline") && read.record.accepted === true;
   if (props.shut && (kept || judged?.verdict === "answer")) {
     return (
       <article ref={card} className="ah-answer ah-answer--shut" data-shut="" {...(kept ? { "data-testid": TID.my.answerKept, "data-value": read.record.id } : { "data-testid": TID.my.answer, "data-value": judged!.verdict === "answer" ? judged!.giveHash : "" })}>
-        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} onOpen={press} />
+        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} marks={tips} onOpen={press} />
       </article>
     );
   }
@@ -166,6 +171,8 @@ export function AnswerCard(props: {
       {/* The answer is the conversation's first message: the giver's words, then the thread. */}
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
+
+      {tips ? <p className="m-0 font-semibold">{tips}</p> : null}
 
       {/* The conversation ends with its field, and what closes the Hand stands apart from it: twice
           the card's step, so the field and the button under it are not read as one form. */}
@@ -247,7 +254,7 @@ function Twin({ payee, gets, onOk }: { payee: Address; gets: string | undefined;
  * messages the helper wrote after them, and whether the last reply is still not delivered, are said
  * here, since the conversation that shows them is shut: the details a reply asked for come as such a message.
  */
-function ShutRow({ record, handKey, ref_, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; onOpen: () => void }) {
+function ShutRow({ record, handKey, ref_, marks, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; marks: ReactNode; onOpen: () => void }) {
   const lang = useLang();
   const peer = record.replyTo as Hex | undefined;
   const heard = useHeard(peer ? threadKey(handKey, peer) : undefined);
@@ -264,6 +271,7 @@ function ShutRow({ record, handKey, ref_, onOpen }: { record: InboxRecord; handK
           </span>
         ) : null}
         {last && last.tries > 0 && awaitsDelivery(peer, relayCount(), last) ? <span>{t("my.mine.notYet")}</span> : null}
+        {marks}
         <span>{minute(Math.floor(record.firstSeen / 1000), lang)}</span>
       </span>
     </button>

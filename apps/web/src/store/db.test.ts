@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { all, closeDb, configureDb, get, markAccepted, put, putIfAbsent, remove, type InboxRecord, type SendRecord } from "./db";
+import { all, closeDb, configureDb, get, markAccepted, markTipped, put, putIfAbsent, remove, type InboxRecord, type SendRecord } from "./db";
 
 let run = 0;
 afterEach(() => closeDb());
@@ -59,5 +59,18 @@ describe("markAccepted: Core said yes once", () => {
     fresh();
     await markAccepted("0xgone");
     expect(await all("inbox")).toEqual([]);
+  });
+});
+
+describe("markTipped: a tip that went through", () => {
+  test("each transaction is kept once, and nothing else on the record changes", async () => {
+    fresh();
+    await put("inbox", { ...record(1), words: "I know a quiet flat", accepted: true });
+    await markTipped("0xgive", "0xa1", 10_000_000n);
+    await markTipped("0xgive", "0xa1", 10_000_000n);
+    await markTipped("0xgive", "0xa2", 5n);
+    expect(await get("inbox", "0xgive")).toEqual({ ...record(1), words: "I know a quiet flat", accepted: true, tipped: [{ tx: "0xa1", amount: "10000000" }, { tx: "0xa2", amount: "5" }] });
+    await markTipped("0xgone", "0xa3", 5n);
+    expect(await all("inbox")).toHaveLength(1);
   });
 });

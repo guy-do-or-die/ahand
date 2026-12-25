@@ -17,6 +17,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
 import { account } from "../lib/accounts";
+import { deviceAll } from "../lib/feat-my/store";
 import { compose } from "../lib/feat-raise/raise";
 import { craft } from "../lib/feat-thank/fixtures";
 import { answerOpen, answerPasted, answerTo, BROKE, cutNetwork, holdDown, logIn, newcomer, NO, phoneOf, raisedBy, SEND, sendAs, type Person } from "../lib/people";
@@ -455,6 +456,33 @@ test("a tip: yes to the permission, no to the tip, then its answer lost. What st
   expect(wallet.asked(SEND)).toBe(3);
   expect(await held(helping.address)).toBe(3n * USD);
   expect(await held(tipping.address)).toBe(0n);
+  await context.close();
+});
+
+test("the page reloaded while a tip is on its way: the same answer opened again follows it, one tip goes, and the answer keeps how much", async ({ browser }) => {
+  const [asking, helping] = [await newcomer(chain, stand, 10n * USD), await newcomer(chain, stand, 0n)];
+  const link = answerTo(raisedBy(asking, "5").address, helping);
+  const { context, page, wallet } = await phoneOf(browser, stand, asking);
+  const before = await held(asking.address);
+  await answerOpen(page, "/tip", link);
+  await page.getByTestId("thank-tip-amount").locator("input").fill("2");
+  const [permission, tip] = [wallet.hold(SEND), wallet.hold(SEND)];
+  await holdDown(page, "thank-tip-swipe");
+  await expect.poll(() => wallet.asked(SEND), { timeout: 30_000 }).toBe(1);
+  permission();
+  await expect.poll(() => wallet.asked(SEND), { timeout: 30_000 }).toBe(2);
+  await pauseBlocks(chain);
+  tip();
+  await expect(page.getByTestId("thank-tx-rail")).toHaveAttribute("data-phase", "watching", { timeout: 20_000 });
+  await page.waitForTimeout(1_000);
+  await answerPasted(page, "/tip", link);
+  await expect(page.getByTestId("thank-tx-rail")).toHaveAttribute("data-phase", "watching", { timeout: 20_000 });
+  await resumeBlocks(chain);
+  await expect(page.getByTestId("thank-tip-done")).toContainText("$2", { timeout: 45_000 });
+  expect(wallet.asked(SEND)).toBe(2);
+  expect(await held(helping.address)).toBe(2n * USD);
+  expect(await held(asking.address)).toBe(before - 2n * USD);
+  await expect.poll(async () => (await deviceAll<{ tipped?: { amount: string }[] }>(page, "inbox")).flatMap((record) => record.tipped ?? []).map((one) => one.amount)).toEqual([String(2n * USD)]);
   await context.close();
 });
 

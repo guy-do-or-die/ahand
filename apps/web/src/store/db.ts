@@ -195,6 +195,8 @@ export interface InboxRecord {
    * belongs to the answer while Core is being asked, instead of a card that says "checking".
    */
   accepted?: true;
+  /** The tips sent to this answer from this device: each one's transaction and what left the account, in the token's smallest unit. */
+  tipped?: { tx: Hex; amount: string }[];
   /**
    * The raiser's own replies to this answer as an earlier build kept them, oldest first. Read, never
    * written: a reply is now an outbox entry, written down before it is sent.
@@ -965,6 +967,19 @@ export async function markAccepted(id: string): Promise<boolean> {
   };
   await settled(tx);
   return first;
+}
+
+/** Writes down that a tip to this answer went through, once per transaction. */
+export async function markTipped(id: string, hash: Hex, amount: bigint): Promise<void> {
+  const tx = (await openDb()).transaction("inbox", "readwrite");
+  const store = tx.objectStore("inbox");
+  const read = store.get(id) as IDBRequest<InboxRecord | undefined>;
+  read.onsuccess = () => {
+    const record = read.result;
+    const before = record?.tipped ?? [];
+    if (record && !before.some((one) => one.tx === hash)) store.put({ ...record, tipped: [...before, { tx: hash, amount: amount.toString() }] });
+  };
+  await settled(tx);
 }
 
 /** Changes what this device keeps for a watched key in one step, so two tabs lose nothing of each other's; undefined takes the record away. */
