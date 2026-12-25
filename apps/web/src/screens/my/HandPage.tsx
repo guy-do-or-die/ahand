@@ -22,11 +22,12 @@ import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerDownRow } from "../down/entry";
 import { RaiserDonate } from "../thank/Donate";
+import { useThankedHash } from "../thank/thanked";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { useRaisedCopies, useRaisedRead } from "../../store/copies";
 import { AnswerCard } from "./Answer";
 import { HandElsewhere } from "./Elsewhere";
-import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
+import { useAnswers, useInboxSight, useMyHand, useSecrets, giveHashOf } from "./hooks";
 import { openOwnLines, readOf } from "./inbox";
 import { answersLines, daysLeft, formatCode, secondsLeft, wantsCare } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
@@ -136,6 +137,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const cards = answers.filter((answer) => answer.judged?.verdict === "answer" || ((!answer.judged || answer.judged.verdict === "offline") && answer.record.accepted === true));
   const folds = cards.length > 1;
   const [openId, setOpenId] = useState<string | undefined>(() => openedAnswers.get(key));
+  // Among several answers, the one the Hand was thanked for says so; what the Hand's card says of the rest is enough for a lone one.
+  const thanked = useThankedHash(folds ? state : undefined, core, handId, chainId);
   const openAnswer = (id: string) => {
     openedAnswers.set(key, id);
     setOpenId(id);
@@ -271,6 +274,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
               decimals={decimals}
               listed={isListed(view?.token)}
               open={state === "open"}
+              {...(view && thanked && thanked === giveHashOf(answer).toLowerCase() ? { thankedAt: view.closedAt } : {})}
               // Another account's own lock opens nothing here: to it the messages are locked, and said so.
               opening={opening && sight !== "other"}
               {...(secrets?.inbox ? { inboxSecret: secrets.inbox.secret } : {})}

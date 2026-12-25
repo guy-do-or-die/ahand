@@ -1,6 +1,6 @@
 import { giveHash, openAddress, readThank, type Give, type SignalsList, type SignedShake } from "@ahand/sdk";
 import { useEffect, useState } from "react";
-import type { Address, Hex } from "viem";
+import { zeroHash, type Address, type Hex } from "viem";
 
 import { clientOf } from "../../chain";
 import { forHand, handKey } from "../../store/db";
@@ -18,6 +18,52 @@ export interface PlaceOfHand {
   chainId: number;
   core: string;
   handId: string;
+}
+
+/** Where the network has not said whose answer was thanked, it is asked again after this long. */
+const AGAIN_MS = 3_000;
+/** Each pause is twice the last, up to this one. */
+const AGAIN_MOST_MS = 60_000;
+
+/** Asks until the network has said; returns how to stop. */
+function untilSaid(ask: () => Promise<void>): () => void {
+  let live = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const go = (pause: number) =>
+    void ask().catch(() => {
+      if (live) timer = setTimeout(() => go(Math.min(pause * 2, AGAIN_MOST_MS)), pause);
+    });
+  go(AGAIN_MS);
+  return () => {
+    live = false;
+    clearTimeout(timer);
+  };
+}
+
+/** The hash Core keeps of the Give a Hand was thanked for. Throws where the node has none: it stands a block behind the one that said the Hand was thanked. */
+async function thankedHash(chainId: number, core: Address, handId: bigint): Promise<string> {
+  const stored = await readThank(clientOf(chainId), core, handId);
+  if (stored.giveHash === zeroHash) throw new Error("this node does not have the thank yet");
+  return stored.giveHash.toLowerCase();
+}
+
+/** The hash of the Give a thanked Hand was thanked for, asked of Core until it is known; undefined while unknown, or while nobody was thanked. */
+export function useThankedHash(state: string | undefined, core: Address | undefined, handId: bigint, chainId: number): string | undefined {
+  const [found, setFound] = useState<string>();
+  useEffect(() => {
+    setFound(undefined);
+    if (state !== "thanked" || !core) return;
+    let live = true;
+    const stop = untilSaid(async () => {
+      const hash = await thankedHash(chainId, core, handId);
+      if (live) setFound(hash);
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [state, core, handId, chainId]);
+  return found;
 }
 
 /** The thanked answer kept on the raiser's device, and the Hand's whole root list from its link. `give` null: no answer kept here is the one thanked. */

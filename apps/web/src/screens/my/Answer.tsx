@@ -9,7 +9,7 @@ import { loadPrefs, setPref, type InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand, Loading } from "../../ui";
+import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand, Loading, day } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
@@ -48,6 +48,8 @@ export function AnswerCard(props: {
   /** The token is one the build lists: only then are amounts dollars. */
   listed: boolean;
   open: boolean;
+  /** When the Hand was thanked, on the answer it was thanked for among several. */
+  thankedAt?: number;
   /** The Hand's inbox secret, to reply from; none while locked. */
   inboxSecret?: Hex;
   /** The lock is opening by itself: what is sealed is about to open, so the card does not call it locked. */
@@ -94,15 +96,22 @@ export function AnswerCard(props: {
     props.onOpen?.();
   };
 
-  // What was tipped to it from here, said on its row and over the button that would send one more.
+  // What it got already, said on its row and over the button that would send more: the Hand's thank, and the tips sent from here.
   const tipped = tippedHere(read.record);
-  const tips = tipped > 0n && decimals !== undefined ? <TipsMark amount={money(tipped, decimals, lang, { listed })} value={tipped} /> : null;
+  const got = [
+    props.thankedAt ? (
+      <span key="thanked" data-testid={TID.my.answerThanked}>
+        {t("common.state.thanked", { date: day(props.thankedAt, lang) })}
+      </span>
+    ) : null,
+    tipped > 0n && decimals !== undefined ? <TipsMark key="tips" amount={money(tipped, decimals, lang, { listed })} value={tipped} /> : null,
+  ].filter((mark) => mark !== null);
 
   const kept = (!judged || judged.verdict === "offline") && read.record.accepted === true;
   if (props.shut && (kept || judged?.verdict === "answer")) {
     return (
       <article ref={card} className="ah-answer ah-answer--shut" data-shut="" {...(kept ? { "data-testid": TID.my.answerKept, "data-value": read.record.id } : { "data-testid": TID.my.answer, "data-value": judged!.verdict === "answer" ? judged!.giveHash : "" })}>
-        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} marks={tips} onOpen={press} />
+        <ShutRow record={read.record} handKey={props.handKey} ref_={props.ref_} got={got} onOpen={press} />
       </article>
     );
   }
@@ -172,7 +181,7 @@ export function AnswerCard(props: {
       {read.record.words || read.record.sealed ? null : <p className="ah-label ah-label--dim m-0">{t("my.answer.noWords")}</p>}
       <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
 
-      {tips ? <p className="m-0 font-semibold">{tips}</p> : null}
+      {got.length > 0 ? <p className="m-0 flex flex-wrap gap-x-3 font-semibold">{got}</p> : null}
 
       {/* The conversation ends with its field, and what closes the Hand stands apart from it: twice
           the card's step, so the field and the button under it are not read as one form. */}
@@ -254,7 +263,7 @@ function Twin({ payee, gets, onOk }: { payee: Address; gets: string | undefined;
  * messages the helper wrote after them, and whether the last reply is still not delivered, are said
  * here, since the conversation that shows them is shut: the details a reply asked for come as such a message.
  */
-function ShutRow({ record, handKey, ref_, marks, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; marks: ReactNode; onOpen: () => void }) {
+function ShutRow({ record, handKey, ref_, got, onOpen }: { record: InboxRecord; handKey: string; ref_: HandRef; got: ReactNode; onOpen: () => void }) {
   const lang = useLang();
   const peer = record.replyTo as Hex | undefined;
   const heard = useHeard(peer ? threadKey(handKey, peer) : undefined);
@@ -271,7 +280,7 @@ function ShutRow({ record, handKey, ref_, marks, onOpen }: { record: InboxRecord
           </span>
         ) : null}
         {last && last.tries > 0 && awaitsDelivery(peer, relayCount(), last) ? <span>{t("my.mine.notYet")}</span> : null}
-        {marks}
+        {got}
         <span>{minute(Math.floor(record.firstSeen / 1000), lang)}</span>
       </span>
     </button>

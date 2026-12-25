@@ -1,6 +1,6 @@
-import { approveCall, readDescription, readThank, setupCall, tipCall, type Call } from "@ahand/sdk";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { erc20Abi, isAddressEqual, type Address } from "viem";
+import { approveCall, readDescription, setupCall, tipCall, type Call } from "@ahand/sdk";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { erc20Abi, isAddressEqual } from "viem";
 
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
@@ -16,6 +16,7 @@ import { isListed, useDecimals } from "../hand/useHeld";
 import { mostToName, predictPayouts, predictTip, tippedAsPredicted, tippedIn, tipStops, type Payout } from "./model";
 import { Predicted } from "./Predicted";
 import { WithoutUs } from "./Receipt";
+import { useThankedHash } from "./thanked";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
 import { handKey, markTipped } from "../../store/db";
 import { sendFailure } from "../../shell/send-failure";
@@ -63,7 +64,8 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
   const [asking, setAsking] = useState(false);
   const lens = useLens();
   const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
-  const thankedThis = useThankedThis(state, core, hand.handId, checked.giveHash);
+  // The raiser thanked this very Give: its route is on the chain already, so a tip shows nothing new.
+  const thankedThis = useThankedHash(state, core, hand.handId, chainId) === checked.giveHash.toLowerCase();
 
   // What the account may already let Tip move, and holds: read again on every block.
   const funds = useBlockRead(account && view ? `${account}:${view.token}:${tip}` : undefined, async () => {
@@ -303,20 +305,4 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
       </Section>
     </Sectioned>
   );
-}
-
-/** Whether the raiser thanked this very Give: its route is on the chain already, so a tip shows nothing new. */
-function useThankedThis(state: string | undefined, core: Address, handId: bigint, giveHash: string): boolean {
-  const [thanked, setThanked] = useState(false);
-  useEffect(() => {
-    if (state !== "thanked") return;
-    let live = true;
-    readThank(clientOf(), core, handId)
-      .then((stored) => live && setThanked(stored.giveHash.toLowerCase() === giveHash.toLowerCase()))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [state, core, handId, giveHash]);
-  return thanked;
 }

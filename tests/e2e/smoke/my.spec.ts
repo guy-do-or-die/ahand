@@ -867,6 +867,27 @@ test("a tipped answer says how much was tipped to it, on its row and opened, als
   await expect(cardOf(page, second).getByTestId("my-tipped")).toHaveCount(0);
 });
 
+test("of several answers the one the hand was thanked for says so, on its row and opened, also after a reload", async ({ page }) => {
+  const hand = myRaise("--days", "3", "--title", "Whom did I thank?");
+  const first = answered(hand, "4", "The same words.");
+  const second = answered(hand, "5", "The same words.");
+  await openRaised(page, hand);
+  await cardOf(page, second).getByTestId("my-answer-row").click({ timeout: 30_000 });
+  await cardOf(page, second).getByTestId("my-answer-thank").click();
+  await expect(page.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+
+  await page.goBack();
+  await expect(cardOf(page, second).getByTestId("my-answer-tip")).toBeVisible({ timeout: 20_000 });
+  await expect(cardOf(page, second).getByTestId("my-answer-thanked")).toContainText("Thanked on");
+  await page.reload();
+  await unlock(page);
+  await expect(cardOf(page, second).getByTestId("my-answer-row").getByTestId("my-answer-thanked")).toContainText("Thanked on", { timeout: 20_000 });
+  await expect(cardOf(page, first).getByTestId("my-answer-row")).toBeVisible();
+  await expect(cardOf(page, first).getByTestId("my-answer-thanked")).toHaveCount(0);
+});
+
 test("a shut answer's row says that its helper wrote more and that a reply did not get through, also after a reload", async ({ page }) => {
   const hand = myRaise("--days", "3", "--title", "Who knows a dentist open today?");
   const first = answered(hand, "4", "I know a dentist who takes people the same day.");

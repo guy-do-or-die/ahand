@@ -275,6 +275,9 @@ export interface AnswerRead {
   twin?: true;
 }
 
+/** The Give's hash: Core's answer names it, and until then the id a kept record has under it. */
+export const giveHashOf = ({ record, judged }: AnswerRead): string => (judged?.verdict === "answer" ? judged.giveHash : record.id);
+
 export interface Answers {
   reads: AnswerRead[];
   /** Everything the store holds for this Hand now has been read back and judged by Core. */
