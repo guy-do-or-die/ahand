@@ -443,6 +443,7 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
   // Past its end or closed: say so and stop. No form, no amount "if they thank you", no swipe:
   // nothing here could come true any more.
   if (state && state !== "open") {
+    const unsent = answerWords(text, gist);
     return (
       <Frame>
         <Title />
@@ -458,6 +459,13 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
             }
           />
         </div>
+        {/* What was being written when the Hand ended is the giver's own: it stays, to read and to take along. */}
+        {unsent ? (
+          <div className="flex flex-col gap-2" data-testid={TID.give.unsent}>
+            <p className="ah-label m-0">{t("give.error.kept")}</p>
+            <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{unsent}</p>
+          </div>
+        ) : null}
       </Frame>
     );
   }

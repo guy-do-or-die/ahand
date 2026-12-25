@@ -488,7 +488,7 @@ test("the page reloaded while a tip is on its way: the same answer opened again 
 
 /* ─────────────────────────────────────────────────────────── the answer */
 
-test("the raiser thanks somebody else while an answer is being written: the form gives way to one line, and nothing is sent", async ({ browser }) => {
+test("the raiser thanks somebody else while an answer is being written: the form gives way to one line and the words that were typed, and nothing is sent", async ({ browser }) => {
   const [asking, quick, slow] = [await newcomer(chain, stand, 5n * USD), await newcomer(chain, stand, 0n), await newcomer(chain, stand, 0n)];
   const { address } = raisedBy(asking, "5");
   const helper = await phoneOf(browser, stand, slow);
@@ -496,6 +496,7 @@ test("the raiser thanks somebody else while an answer is being written: the form
   await helper.page.getByTestId("hand-give").click();
   await logIn(helper.page);
   await helper.page.getByTestId("give-words").fill("I have one, by the old mill.");
+  await helper.page.getByTestId("give-gist").fill("Ask for Nino.\nAny day before noon.");
   await expect(helper.page.getByTestId("give-swipe")).toBeEnabled({ timeout: 20_000 });
 
   const raiser = await phoneOf(browser, stand, asking);
@@ -506,6 +507,9 @@ test("the raiser thanks somebody else while an answer is being written: the form
   await expect(helper.page.getByTestId("give-error")).toHaveAttribute("data-value", "state-thanked", { timeout: 30_000 });
   await expect(helper.page.getByTestId("give-error")).toContainText("This hand can't be answered any more.");
   await expect(helper.page.getByTestId("give-swipe")).toHaveCount(0);
+  // The form is gone; what was written in it is not.
+  await expect(helper.page.getByTestId("give-unsent")).toContainText("I have one, by the old mill.");
+  await expect(helper.page.getByTestId("give-unsent")).toContainText("Any day before noon.");
   expect(helper.wallet.asked("eth_signTypedData_v4")).toBe(0);
   expect(helper.wallet.asked("personal_sign")).toBe(0);
   await raiser.context.close();

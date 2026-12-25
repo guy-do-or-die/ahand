@@ -506,6 +506,7 @@ export const TID = {
     replySend: "give-reply-send",
     toWaiting: "give-to-waiting",
     error: "give-error",
+    unsent: "give-unsent", // the words being written when the Hand ended
     raiserShake: "give-raiser-shake", // data-value: the Shakes (1-based) at the raiser's own address
     wrongNetwork: "give-wrong-network",
   },
