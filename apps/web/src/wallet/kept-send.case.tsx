@@ -416,6 +416,23 @@ test("the ✋ that wait in the person sheet: recording them can be let go of too
   await act(async () => disc.click());
   await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
   expect(box.textContent).toContain("Already sent from this device");
-  expect(box.querySelector('[data-testid="kit-stop-waiting"]')).not.toBeNull();
+  const stop = () => box.querySelector<HTMLButtonElement>('[data-testid="kit-stop-waiting"]');
+  expect(stop()).not.toBeNull();
+  const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+  const until = async (so: () => boolean) => {
+    for (let n = 0; n < 500 && !so(); n++) await wait(10);
+  };
+  await act(async () => stop()!.click());
+  await until(() => !box.textContent!.includes("Already sent from this device"));
+  await wait(50);
+  expect(wallet.sends()).toBe(0);
+  // The next press shuts the line, and the one after it opens the line and records anew: the ✋ is not held for good.
+  await act(async () => disc.click());
+  await wait(50);
+  expect(wallet.sends()).toBe(0);
+  await act(async () => disc.click());
+  await until(() => wallet.sends() === 1);
+  await wait(50);
+  expect(wallet.sends()).toBe(1);
   await act(async () => (root.unmount(), box.remove()));
 });

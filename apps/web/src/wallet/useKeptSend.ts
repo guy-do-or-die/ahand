@@ -55,6 +55,7 @@ export interface KeptSend {
    * landed. Nothing is sent or cancelled. A send the wallet took keeps its record, so the next
    * visit looks again. One nobody knows went out (`unknown`: the page may have gone while the wallet
    * was still asking) is forgotten with it, or every later visit would hold the button for nothing.
+   * So is one the chain takes once (`once`): its button may be drawn afresh for the next press.
    */
   stopWaiting?: () => void;
 }
@@ -83,7 +84,8 @@ export function pressedNow(kept: KeptSend): boolean {
 /** An action's probe, or one built from the kept intent (its `effect`) when the effect must match the send's own call. */
 export type KeptProbe = Probe | { ofIntent: (intent: Intent) => Probe | undefined };
 
-export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult, intent: Intent) => void): KeptSend {
+/** `once`: the chain refuses a second one of this send, as Signals does a ✋ it holds, and no money can go twice by it. */
+export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult, intent: Intent) => void, once = false): KeptSend {
   const tx = useSend();
   const [holding, setHolding] = useState(id !== undefined);
   const [unknown, setUnknown] = useState<{ said?: string }>();
@@ -123,9 +125,9 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     [id, keep, tx.resume],
   );
 
-  /** Let go of with nothing known of it, not even whether the wallet was answered: its record goes too. */
+  /** Let go of with nothing known of it, not even whether the wallet was answered, or where a second one is refused: its record goes too. */
   const forget = async (intent: Intent, result: SendResult) => {
-    if (id && letGo.current && !ends(result) && nobodyKnows(intent)) await answered(remove("sends", id));
+    if (id && letGo.current && !ends(result) && (once || nobodyKnows(intent))) await answered(remove("sends", id));
   };
 
   /** The send kept for this place, if one is on its way. */
@@ -197,7 +199,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       const before = letGo.current ? await found() : undefined;
       const gone = letGo.current ? (before ?? left.current) : undefined;
       let open = false;
-      if (gone) {
+      if (gone && !once) {
         setHolding(true);
         const seen = await lookAgain(clientOf(app.chain.id), gone, probeOf(gone));
         if (seen === "found") {

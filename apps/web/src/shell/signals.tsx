@@ -327,6 +327,7 @@ function Take({ mine, of, record, onGoing }: { mine: Mine; of: Takable } & Recor
     `signals:${config.chain.id}:${mine.signals.toLowerCase()}:${mine.account.toLowerCase()}:${of.kind}`,
     { mint: { ofIntent: (intent) => (intent.effect?.hand === undefined ? undefined : of.probe(BigInt(intent.effect.hand))) } },
     (result) => settle(result, []),
+    true,
   );
   const { state } = kept.tx;
   const waiting = of.ready.length;
