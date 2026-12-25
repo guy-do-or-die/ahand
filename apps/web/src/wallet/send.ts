@@ -285,10 +285,27 @@ function followFailure(error: unknown, step: number, sent: Hex[], intent: Intent
   return { ok: false, reason: "unknown", step, sent, intent, message: messageOf(error) };
 }
 
-/** What the wallet is about to be asked: the account's pending nonce and the latest block, read now. */
+/** The least each account's next nonce can be, by the client that saw its last transaction land (`sawLand`). */
+const nextNonces = new WeakMap<PublicClient, Map<string, number>>();
+
+/** A send of this account at `nonce` is in a block: the next one's nonce is past it, whatever a node says. */
+function sawLand(client: PublicClient, sent: { from?: Address; nonce?: number }, receipt: TransactionReceipt): void {
+  // Carried by another account (a relayer, a bundler): this one's nonce may not have moved.
+  if (!sent.from || sent.nonce === undefined || receipt.from.toLowerCase() !== sent.from.toLowerCase()) return;
+  const known = nextNonces.get(client) ?? new Map<string, number>();
+  nextNonces.set(client, known);
+  const account = sent.from.toLowerCase();
+  known.set(account, Math.max(known.get(account) ?? 0, sent.nonce + 1));
+}
+
+/**
+ * What the wallet is about to be asked: the account's pending nonce and the latest block, read now.
+ * A node a block behind still counts the step that has just landed as not sent. With that step's
+ * nonce the next one would look used by another transaction, and be called dropped while it waits.
+ */
 async function knownBefore(env: SendEnv, from: Address): Promise<{ nonce: number; fromBlock: number }> {
   const [nonce, block] = await Promise.all([env.client.getTransactionCount({ address: from, blockTag: "pending" }), env.client.getBlockNumber({ cacheTime: 0 })]);
-  return { nonce, fromBlock: Number(block) };
+  return { nonce: Math.max(nonce, nextNonces.get(env.client)?.get(from.toLowerCase()) ?? 0), fromBlock: Number(block) };
 }
 
 function sentOf(intent: Intent): Omit<Sent, "hash"> | undefined {
@@ -513,6 +530,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     } catch (error) {
       return followFailure(error, step, sent, intent, env.signal);
     }
+    sawLand(env.client, intent, receipt);
     if (receipt.transactionHash !== hash) {
       // Replaced (a speed-up): the action landed under another hash, which is the one kept.
       sent[sent.length - 1] = receipt.transactionHash;
@@ -760,6 +778,7 @@ async function followLast(
   } catch (error) {
     return followFailure(error, step, [hash], intent, env.signal);
   }
+  if (sent) sawLand(env.client, sent, receipt);
   if (receipt.transactionHash !== hash) await onIntent?.({ ...intent, hash: receipt.transactionHash });
   if (receipt.status === "reverted") {
     followed.stop();

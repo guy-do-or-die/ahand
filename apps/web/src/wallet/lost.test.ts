@@ -341,6 +341,25 @@ describe("the nonce and the effect decide when the hash cannot", () => {
   });
 });
 
+describe("a node a block behind the send that has just landed", () => {
+  test("does not give the next send the last one's nonce: it is waited for, not called dropped, in one press and in the next", async () => {
+    const chain = testChain({ blockSeconds: 20 });
+    effects(chain, { pending: 0n });
+    const wallet = testWallet(chain, ACCOUNT);
+    const fresh = chain.client.getTransactionCount.bind(chain.client);
+    // Every count of what is pending comes from a node that has not seen the last block.
+    chain.client.getTransactionCount = async (args) => Math.max((await fresh(args)) - (args.blockTag === "pending" ? 1 : 0), 0);
+    const nonces: (number | undefined)[] = [];
+    const press = () =>
+      sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 1n), approveCall(TOKEN, PAYEE, 2n)], {
+        onIntent: (intent) => void (intent.kind === "tx" && !intent.hash && nonces.push(intent.nonce)),
+      });
+    expect(await press()).toMatchObject({ ok: true });
+    expect(await press()).toMatchObject({ ok: true });
+    expect(nonces).toEqual([0, 1, 2, 3]);
+  });
+});
+
 describe("a batch its wallet no longer knows (EIP-5792, 5730: another device's wallet, or a history cleared)", () => {
   /** The account's wallet, asked for a batch by its id: it has none, or never answers. */
   function forgetful(chain: TestChain, silent = false) {
