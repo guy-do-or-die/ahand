@@ -66,7 +66,7 @@ const IDLE: SendState = { phase: "idle", step: 0, of: 0, atomic: false };
 export interface UseSend {
   state: SendState;
   /** `free`: aHand is asked to pay the gas of this raise or thanks, for a Hand with no reward (wallet/freeop.ts). */
-  send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps"> & { free?: What }): Promise<SendResult>;
+  send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps" | "after"> & { free?: What }): Promise<SendResult>;
   /** Watches a stored intent, or settles an "unknown" one by its nonce and `probe`; sends nothing. */
   resume(intent: Intent, options?: Pick<SendOptions, "onIntent"> & { probe?: Probe }): Promise<SendResult>;
   /** The person stopped waiting: one more whole look at once, and the send ends as "stopped" unless that look finds it. */

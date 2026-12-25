@@ -315,6 +315,26 @@ test("a send let go of that landed before the next press: the press tells it as 
   await page.close();
 });
 
+test("an operation let go of that may still run: the next press takes no way beside it, whatever ETH there is", async () => {
+  // Its bundler answers nobody, and the EntryPoint's nonce is free.
+  chain.onCall = () => `0x${"0".repeat(64)}`;
+  const kept = { kind: "userop" as const, chainId: 31337, of: 1, action: "transfer" as const, from: ME, fromBlock: 0, opHash: `0x${"0b".repeat(32)}` as Hex, opNonce: 0, bundler: "http://127.0.0.1:9", entryPoint: at("ee") };
+  await db.put("sends", { id: `transfer:31337:${named}`, intent: kept });
+  const page = await screen();
+  await page.until(() => page.kept().stopWaiting !== undefined);
+  await page.stopWaiting();
+  await page.until(() => !page.held());
+  await page.press();
+  const ended = () => page.kept().tx.state.result;
+  await page.until(() => ended()?.ok === false && (ended() as { reason: string }).reason !== "stopped");
+  expect(ended()).toMatchObject({ ok: false, reason: "offline", sent: [] });
+  await page.wait(50);
+  expect(wallet.sends()).toBe(0);
+  // It is still looked for on the next visit.
+  expect((await db.all("sends")).map(({ intent }) => intent)).toEqual([kept]);
+  await page.close();
+});
+
 /** A page opened on a take-out whose wallet's window it never heard from again, once the person may stop waiting for it. */
 async function neverAnswered() {
   await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 0, fromBlock: 0 } });

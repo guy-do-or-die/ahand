@@ -46,7 +46,7 @@ import { foundry } from "viem/chains";
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../packages/sdk/tests/helpers/anvil";
 import { raisedProbe } from "./effects";
 import type { FreePorts, FreeRoute } from "./freeop";
-import { resume, sendCalls, type Intent, type SendEnv, type SendProgress, type SendResult, type SignedInWallet } from "./send";
+import { lookAgain, resume, sendCalls, type Intent, type SendEnv, type SendProgress, type SendResult, type SignedInWallet } from "./send";
 import type { Before, OpReceipt, PreparedOp, Signing, UserOpPorts, UsdcRoute } from "./userop";
 const HAND_PORT_BASE = process.env.HAND_TEST_PORT_BASE ? Number(process.env.HAND_TEST_PORT_BASE) : undefined;
 
@@ -747,6 +747,25 @@ describe("gas in USDC: the action as one user operation", () => {
     expect(fake.handed).toEqual([]);
   });
 
+  test("a send let go of that may still come: the new one goes only at a nonce of the same kind, so the two never both run", async () => {
+    const calls = [approveCall(usd, chain.core, 6n)];
+    const from = raiser;
+    const op: Intent = { kind: "userop", chainId: foundry.id, of: 1, from, fromBlock: 0, opHash: `0x${"0b".repeat(32)}`, opNonce: 0, bundler: route.bundler, entryPoint: route.gas.entryPoint };
+    // After an operation, a bundler that does not answer opens no way in ETH beside it.
+    const silent = fakePorts({ prepare: () => { throw Object.assign(new Error("fetch failed"), { name: "HttpRequestError" }); } });
+    const first = walletDouble(raiserKey);
+    expect(await sendCalls(env(), first.wallet, calls, { usdc: { route, ports: async () => silent.ports }, after: op })).toMatchObject({ ok: false, sent: [] });
+    expect(first.sendTransactions()).toBe(0);
+    // Another account's has nothing to do with this one's nonces.
+    expect(await sendCalls(env(), first.wallet, calls, { usdc: { route, ports: async () => silent.ports }, after: { ...op, from: chain.core } })).toMatchObject({ ok: true });
+    // After a transaction, no operation beside it.
+    const fake = fakePorts({ delegated: true, allowance: 40_000n });
+    const second = walletDouble(raiserKey);
+    expect(await sendCalls(env(), second.wallet, calls, { usdc: { route, ports: async () => fake.ports }, after: { kind: "tx", chainId: foundry.id, step: 0, of: 1, from, nonce: 0, fromBlock: 0 } })).toMatchObject({ ok: true });
+    expect(second.sendTransactions()).toBe(1);
+    expect(fake.handed).toEqual([]);
+  });
+
   test("a bundler that does not answer: the ETH way, as steps, when the account has ETH; without ETH it fails and says why", async () => {
     const fake = fakePorts({ prepare: () => { throw Object.assign(new Error("fetch failed"), { name: "HttpRequestError" }); } });
     const double = walletDouble(raiserKey);
@@ -873,6 +892,50 @@ describe("gas in USDC: the action as one user operation", () => {
         // Signed only where the server was asked; it took nothing.
         expect(free.signed).toEqual(said === "the day is full" ? ["delegation", "operation"] : []);
       }
+    });
+
+    test("a free operation let go of that may still run: nothing goes in ETH after it, and one paid in USDC takes its nonce", async () => {
+      const calls = [approveCall(usd, chain.core, 7n)];
+      // A gateway's error may come after the server passed it on: not known, never "not sent".
+      const lost = freePortsOf({
+        send: () => {
+          throw Object.assign(new Error("502"), { name: "HttpRequestError", status: 502 });
+        },
+      });
+      const double = walletDouble(raiserKey);
+      const first = await sendCalls(env(), double.wallet, calls, { free: { route: freeRoute(), ports: async () => lost.ports } });
+      if (first.ok || first.reason !== "unknown") throw new Error(`not lost: ${JSON.stringify(first)}`);
+      const after = first.intent;
+      expect(after).toMatchObject({ kind: "userop", from: raiser, bundler: route.bundler, opNonce: 0 });
+      // The server knows no operation by its hash, as `null` says: it is nowhere, and may still run.
+      expect(await lookAgain(client, after)).toBe("open");
+      // The person's own way next, with ETH at hand: with no bundler that answers nothing goes, nor with USDC too little for the gas.
+      const silent = fakePorts({ prepare: () => { throw Object.assign(new Error("fetch failed"), { name: "HttpRequestError" }); } });
+      expect(await sendCalls(env(), double.wallet, calls, { usdc: { route, ports: async () => silent.ports }, after })).toMatchObject({ ok: false, reason: "offline", sent: [] });
+      expect(await sendCalls(env(), double.wallet, calls, { usdc: { route, ports: async () => fakePorts({ usdc: 1n }).ports }, after })).toMatchObject({ ok: false, reason: "short-gas", sent: [] });
+      expect(await sendCalls(env(), double.wallet, calls, { after })).toMatchObject({ ok: false, reason: "offline", sent: [] });
+      // Told free again and turned down: not free, and nothing beside it either.
+      const closed = freePortsOf({ read: () => { throw new Error("the network did not answer"); } });
+      expect(await sendCalls(env(), double.wallet, calls, { free: { route: freeRoute(), ports: async () => closed.ports }, after })).toMatchObject({ ok: false, reason: "not-free", sent: [] });
+      expect(double.sendTransactions()).toBe(0);
+      const kept: Intent[] = [];
+      const paid = fakePorts();
+      expect(await sendCalls(env(), double.wallet, calls, { usdc: { route, ports: async () => paid.ports }, after, onIntent: (intent) => void kept.push(intent) })).toMatchObject({ ok: true });
+      expect(kept[0]).toMatchObject({ kind: "userop", opNonce: after.kind === "userop" ? after.opNonce : undefined });
+      expect(double.sendTransactions()).toBe(0);
+    });
+
+    test("a transaction let go of that may still come: no free operation goes beside it, the press ends not free with nothing sent, and the person's own next one is a transaction", async () => {
+      const calls = [approveCall(usd, chain.core, 8n)];
+      const after: Intent = { kind: "tx", chainId: foundry.id, step: 0, of: 1, from: raiser, nonce: 0, fromBlock: 0 };
+      const double = walletDouble(raiserKey);
+      const free = freePortsOf();
+      const usdc = fakePorts();
+      const ways = { usdc: { route, ports: async () => usdc.ports }, after };
+      expect(await sendCalls(env(), double.wallet, calls, { ...ways, free: { route: freeRoute(), ports: async () => free.ports } })).toMatchObject({ ok: false, reason: "not-free", step: 0, sent: [] });
+      expect({ free: free.signed, usdc: usdc.signed, sends: double.sendTransactions() }).toEqual({ free: [], usdc: [], sends: 0 });
+      expect(await sendCalls(env(), double.wallet, calls, ways)).toMatchObject({ ok: true });
+      expect({ free: free.handed, usdc: usdc.handed, sends: double.sendTransactions() }).toEqual({ free: [], usdc: [], sends: 1 });
     });
   });
 });

@@ -228,6 +228,8 @@ export interface SendOptions {
   onProgress?: (progress: SendProgress) => void;
   /** The wallet takes no batches and is not asked (a wallet Privy keeps: its RPC has no EIP-5792). */
   noBatches?: boolean;
+  /** The send of the same action the person let go of, still able to land (`lookAgain`): the new one goes only where the two exclude each other. */
+  after?: Intent;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
   usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
   /** aHand pays the gas (wallet/freeop.ts), or nothing is sent ("not-free"): a person told that it is free is never charged by the same press. */
@@ -429,17 +431,22 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
       : { ok: false, reason: "failed-check", step: simulation.step, sent, message: simulation.failure };
   }
 
+  // Two sends at one nonce never both run, and the EntryPoint counts its own nonces apart from the
+  // account's: after an operation let go of only an operation goes, after a transaction only a transaction.
+  const after = options.after?.from === from ? options.after.kind : undefined;
   let fallback: string | undefined;
   let shortGas: SendResult | undefined;
   const callsGas = simulation.gas.reduce((sum, gas) => sum + gas, 0n);
   if (options.free) {
+    // aHand's own send is an operation too: beside a transaction let go of it could run as well.
+    if (after !== undefined && after !== "userop") return { ok: false, reason: "not-free", step: 0, sent, message: "a transaction let go of may still run" };
     const { ports, route } = options.free;
     const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(open, route, calls, callsGas, onSigning) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
     return { ok: false, reason: "not-free", step: 0, sent: [], message: viaOp.fallback };
   }
-  if (options.usdc) {
+  if (options.usdc && (after === undefined || after === "userop")) {
     const { ports, route } = options.usdc;
     const way: OpWay<UserOpPorts> = { ports, server: route.bundler, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareUserOp(open, route, calls, callsGas, onSigning) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
@@ -447,6 +454,8 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     // The ETH way, when the account has ETH to pay with (checked next).
     ({ fallback, shortGas } = viaOp);
   }
+
+  if (after === "userop") return shortGas ?? { ok: false, reason: "offline", step: 0, sent, message: fallback ?? "an operation let go of may still run" };
 
   // The cost in ETH, before the wallet is asked: a wallet refuses (or fails) an account that cannot
   // pay it, and then nothing says how much is missing.
@@ -859,7 +868,7 @@ const LONG_AGO: Since = { block: 0, at: 0 };
  * One look at a send the person let go of, just before the same action is sent anew: minutes may
  * lie between, and it may have landed or come into a pool meanwhile. "found": it has, or its nonce
  * went too lately to tell, and it is to be followed (`resume`); "open": nowhere, and it may still
- * come; "over": it never will. Where the chain does not answer it is "open".
+ * come (`SendOptions.after`); "over": it never will. Where the chain does not answer it is "open".
  */
 export async function lookAgain(client: PublicClient, intent: Intent, probe?: Probe): Promise<"found" | "open" | "over"> {
   const { from, fromBlock } = intent;

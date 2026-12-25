@@ -196,21 +196,25 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       // One the wallet took and the person let go of may still land: a press that sends nothing leaves it on the device.
       const before = letGo.current ? await found() : undefined;
       const gone = letGo.current ? (before ?? left.current) : undefined;
+      let open = false;
       if (gone) {
         setHolding(true);
-        if ((await lookAgain(clientOf(app.chain.id), gone, probeOf(gone))) === "found") {
+        const seen = await lookAgain(clientOf(app.chain.id), gone, probeOf(gone));
+        if (seen === "found") {
           // It came after all, while the person was away from it: it is told, and nothing goes twice.
           letGo.current = false;
           known();
           void follow(gone);
           return { ok: false, reason: "stopped", step: 0, sent: [] };
         }
+        open = seen === "open";
         setHolding(false);
       }
       letGo.current = false;
       const first = await tx
         .send(calls, {
           ...options,
+          ...(gone && open ? { after: gone } : {}),
           onIntent: async (intent) => {
             await keep(intent);
             known();
