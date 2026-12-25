@@ -13,6 +13,7 @@ import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
 import { hear, useHeard, useHeardReady } from "./heard";
+import { heldOf, keepHeld } from "./signed-reply";
 import { stillDelivering } from "./waiting";
 
 /**
@@ -324,16 +325,41 @@ function threadOf(chatKey: Hex): string {
   return pub;
 }
 
-/** `thread` → how many callers read it now, and how to stop listening. */
-const hearing = new Map<string, { readers: number; stop: () => void }>();
+/** `thread` → how many callers read it now, how many of them show it to the person, and how to stop listening. */
+const hearing = new Map<string, { readers: number; shown: number; stop: () => void }>();
+
+/**
+ * A reply that came while its conversation was on no screen is on the device and not read: a mark
+ * said then would keep the notification for it, and the next ones, from ringing (notify.ts). Its
+ * wrap waits in the held record until the conversation is shown.
+ */
+async function leaveUnread(thread: string, wrap: string): Promise<void> {
+  const record = await heldOf(thread);
+  if (record) await keepHeld({ ...record, unread: [...(record.unread ?? []).filter((one) => one !== wrap), wrap].slice(-8) });
+}
+
+async function sayRead(thread: string, chatKey: Hex): Promise<void> {
+  const record = await heldOf(thread);
+  if (!record?.unread?.length) return;
+  const { unread } = record;
+  // Empty and not left out: the record is written over the one that stands there (signed-reply.ts `keepHeld`).
+  await keepHeld({ ...record, unread: [] });
+  for (const wrap of unread) void watchKey("giver", chatKey, { read: wrap });
+}
+
+/** Every entry the device's outbox holds now, whichever tab wrote it. */
+export async function outboxNow(): Promise<OutboxEntry[]> {
+  return (await giverOutbox()).list();
+}
 
 /**
  * Listens on a Give's chat key while anything on screen reads its conversation: once per
  * conversation, however many places show it, over the giver's connection to each relay. No `since`: the key was made for this Give, so
  * nothing older can be addressed to it, and a floor on the sender's time would drop the replies of
- * a raiser whose clock runs behind.
+ * a raiser whose clock runs behind. With `unseen` the caller only waits for a signed reply
+ * (release.ts): what comes is kept on the device and not counted as read.
  */
-export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
+export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef, options: { unseen?: boolean } = {}): () => void {
   const thread = threadOf(chatKey);
   let entry = hearing.get(thread);
   if (!entry) {
@@ -341,16 +367,23 @@ export function listenFor(chatKey: Hex, inbox: Hex, hand: HandRef): () => void {
       // Only the Hand's own inbox key is the raiser; anything else addressed to the key is a stranger's.
       if (!fromInbox(from, inbox) || envelope.kind !== "note" || !envelope.text || !sameHand(envelope.hand, hand)) return;
       void hear(thread, { id: meta.id, text: envelope.text, at: meta.at, live: meta.live, ...(envelope.signedReply ? { signedReply: envelope.signedReply } : {}) }, true).then((first) => {
+        if (!first) return;
         // The raiser's own word, read: what comes next may ring again (notify.ts).
-        if (first) void watchKey("giver", chatKey, { read: meta.wrap });
+        if ((hearing.get(thread)?.shown ?? 0) > 0) void watchKey("giver", chatKey, { read: meta.wrap });
+        else void leaveUnread(thread, meta.wrap).catch(() => undefined);
       });
     });
-    entry = { readers: 0, stop };
+    entry = { readers: 0, shown: 0, stop };
     hearing.set(thread, entry);
   }
   entry.readers++;
+  if (!options.unseen) {
+    entry.shown++;
+    void sayRead(thread, chatKey).catch(() => undefined);
+  }
   const mine = entry;
   return () => {
+    if (!options.unseen) mine.shown--;
     if (--mine.readers > 0) return;
     hearing.delete(thread);
     mine.stop();

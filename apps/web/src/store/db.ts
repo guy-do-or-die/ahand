@@ -282,6 +282,10 @@ export interface HeldRecord {
   gist?: string;
   /** When the gist was written into the outbox (seconds, this device's clock); absent while it waits. */
   sent?: number;
+  /** The Hand ended with the gist not sent: no page but the answer's own waits for a reply any more (screens/give/release.ts). */
+  over?: true;
+  /** Gift wraps of the raiser's replies that reached this device while the conversation was on no screen: said as read once it is. */
+  unread?: string[];
   /** When it was written (seconds, this device's clock). */
   at: number;
 }

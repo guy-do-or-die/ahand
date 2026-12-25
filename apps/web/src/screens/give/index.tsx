@@ -55,6 +55,7 @@ import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { Refused } from "../hand/Refused";
 import { isListed, useDecimals, raiserOf, useRouteHands } from "../hand/useHeld";
 import { WORDS } from "../../ui/words";
+import { tendHeld } from "./release";
 import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
 import { AnswerThread } from "./Thread";
 import { answersFrom, useCameBy, type CameBy } from "../shake/own";
@@ -354,6 +355,8 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
         await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, ...(wallet.status === "connected" ? {} : { nobodyIn: true as const }), ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
       }
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
+      // The details go on the raiser's reply wherever in the site the giver stands by then.
+      if (held) void tendHeld().catch(() => undefined);
       // Inside a Farcaster client the giver may be told of the raiser's reply and of the thanks for this Give.
       if (entry.chatKey) {
         const { give } = outcome.signedGive;

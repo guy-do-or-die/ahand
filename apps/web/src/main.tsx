@@ -16,7 +16,7 @@ import { initCardInk } from "./shell/card-ink";
 import { initAskUnlock } from "./store/keys";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
-import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
+import { all, escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
 import { clientMayEnter, wayPresses } from "./wallet/last-way";
 import { privyMarked, privyReturning } from "./wallet/privy-mark";
 import { walletMarked } from "./wallet/wallet-mark";
@@ -65,6 +65,7 @@ async function boot(): Promise<void> {
   );
   void joinMiniApp();
   void resumeOutbox();
+  void resumeHeld();
   void sweepCopies();
   void tendLinks();
   void restoreLogin();
@@ -220,6 +221,21 @@ async function resumeOutbox(): Promise<void> {
     await giverOutbox();
   } catch {
     // Storage refused or the delivery code failed to load: /give itself still retries.
+  }
+}
+
+/**
+ * Details this device holds back until a raiser replies are waited for on every screen
+ * (screens/give/release.ts), not only on the answer's own page, until the Hand ends. A device that
+ * holds none loads no delivery code for it and contacts no relay.
+ */
+async function resumeHeld(): Promise<void> {
+  try {
+    if (!(await all("held")).some((record) => record.gist && record.reply && record.sent === undefined && !record.over)) return;
+    const { tendHeld } = await import("./screens/give/release");
+    await tendHeld();
+  } catch {
+    // Storage refused or the code failed to load: the answer's own page still sends them.
   }
 }
 

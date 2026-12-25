@@ -1,9 +1,8 @@
 import { publicKeyOf, type HandRef, type Hex } from "@ahand/deliver";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { useHand } from "../../chain";
 import { config } from "../../config";
-import { deviceClock } from "../../store/db";
 import { t } from "../../i18n";
 import { useCopyState } from "../../store/copies";
 import { TID } from "../../testids";
@@ -13,7 +12,8 @@ import { TipWords, useTips } from "../my/tips";
 import { conversation, msOf, type HeardLine } from "./conversation";
 import { openGivenLines, relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
-import { keepHeld, signedReplyFileOf, useHeld, useSignedReplyState } from "./signed-reply";
+import { afterReply, release } from "./release";
+import { signedReplyFileOf, useHeld, useSignedReplyState } from "./signed-reply";
 
 /**
  * The giver's conversation with the raiser (ui/Chat.tsx): the giver's own words and notes, read
@@ -92,7 +92,7 @@ export function AnswerThread(props: {
       <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.raiser")} peer="raiser" testId={props.testId} replies={replies.length} />
       {/* What is under the waiting details says the same and more: one line, never both. */}
       {ready && replies.length === 0 && !waits ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
-      {held && chatKey ? <Gist held={held} waits={waits} chatKey={chatKey} inbox={inbox} hand={hand} replies={replies} /> : null}
+      {held && chatKey ? <Gist held={held} waits={waits} chatKey={chatKey} hand={hand} replies={replies} /> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
       {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
     </div>
@@ -101,13 +101,14 @@ export function AnswerThread(props: {
 
 /**
  * The gist the giver held back, under the conversation: a message of theirs that has not left yet,
- * with the clock of one, and under it when it goes. It waits for the asker's reply and goes
- * by itself once a signed reply checks (signed-reply.ts): the giver chose to send it when writing.
+ * with the clock of one, and under it when it goes. It waits for the asker's reply and goes by
+ * itself once a signed reply checks (signed-reply.ts), from any page (release.ts): the giver chose
+ * to send it when writing.
  * A reply without a signature, or with one that does not check, leaves it waiting with one quiet button:
  * sending it then is the giver's own choice. Why, and the signed reply itself (with the way to save
  * it as a file), are the lens's: the calm view shows the gist and nothing about signed replies.
  */
-function Gist({ held, waits, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; waits: boolean; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
+function Gist({ held, waits, chatKey, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; waits: boolean; chatKey: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
   const handId = BigInt(hand.handId);
   const read = useHand(hand.core as Hex, handId, hand.chainId);
   const reward = read.data?.coreHand.reward;
@@ -121,24 +122,12 @@ function Gist({ held, waits, chatKey, inbox, hand, replies }: { held: NonNullabl
   const { state } = useSignedReplyState(replies, place, "gist");
   const { state: down, good } = useSignedReplyState(replies, place, "down");
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
-  const going = useRef(false);
-
-  function send(at?: number) {
-    if (!held.gist || going.current) return;
-    going.current = true;
-    void sendToInbox(inbox, { v: 1, kind: "note", hand, text: held.gist }, chatKey, at === undefined ? {} : { at })
-      .then(() => keepHeld({ ...held, sent: Math.floor(deviceClock() / 1000) }))
-      .catch(() => {
-        going.current = false; // not written down: it waits, and can be sent again
-      });
-  }
+  // Once, whichever page is first (release.ts). Not written down, it waits, and can be sent again.
+  const send = (at?: number) => void release(held.id, true, at).catch(() => undefined);
 
   // A signed reply that checks: the gist goes now, as the giver meant it to.
   useEffect(() => {
-    // Two devices of one person may both see it: the message's time is taken from the first signed
-    // reply, so what they send is one message with one id, and the raiser reads it once.
-    const first = replies.filter((line) => line.signedReply).reduce((least, line) => Math.min(least, line.at), Infinity);
-    if (waits && state === "good") send(Number.isFinite(first) ? first + 1 : undefined);
+    if (waits && state === "good") send(afterReply(replies));
   }, [waits, state]);
 
   function save() {

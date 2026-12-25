@@ -37,6 +37,9 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
+/** Calls `listener` whenever any conversation here changes. */
+export const onHeard = subscribe;
+
 /** Re-renders the caller when any conversation gains a message. */
 export function useHeardVersion(): number {
   return useSyncExternalStore(subscribe, () => version, () => version);

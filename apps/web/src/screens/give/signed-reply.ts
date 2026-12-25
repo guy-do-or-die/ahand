@@ -268,6 +268,18 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** One record as this tab has it, the store read first; of an answer from another device of the account too. */
+export async function heldOf(id: string): Promise<HeldRecord | undefined> {
+  await load();
+  return records.get(id) ?? arrivedHeld(id);
+}
+
+/** Every record this device keeps. */
+export async function allHeld(): Promise<HeldRecord[]> {
+  await load();
+  return [...records.values()];
+}
+
 /** The record of one conversation (`id`: the chat key's public half), re-rendering when it changes. */
 export function useHeld(id: string | undefined): HeldRecord | undefined {
   useEffect(() => {
