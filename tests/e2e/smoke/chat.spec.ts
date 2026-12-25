@@ -677,6 +677,32 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   await close(contexts);
 });
 
+test("a helper who opens the hand's link again finds the answer there, with what came back to it", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const raised = myRaise();
+  const link = raised.address.replace(/^https?:\/\/[^/]+/, baseURL!);
+  const { raiser, giver, contexts } = await two(browser);
+  await raiserOpens(raiser, raised);
+  // Before the answer the hand's page has none.
+  await giver.goto(link);
+  await expect(giver.getByTestId("hand-give")).toBeVisible({ timeout: 20_000 });
+  await expect(giver.getByTestId("hand-answered")).toHaveCount(0);
+  await giverAnswers(giver, link, HOOK, GIST);
+  await expect(raiser.getByTestId("my-thread").locator('[data-from="giver"]')).toHaveCount(1, { timeout: 20_000 });
+  await giver.goto("about:blank");
+  await raiserSays(raiser, "Which café?");
+
+  await giver.goto(link);
+  const row = giver.getByTestId("hand-answered").getByTestId("my-given-item");
+  await expect(row).toContainText(HOOK, { timeout: 20_000 });
+  await expect(row).toContainText("1 message back", { timeout: 20_000 });
+  // Another answer can still be given.
+  await expect(giver.getByTestId("hand-give")).toBeVisible();
+  await row.locator("a").click();
+  await expect(giver.getByTestId("my-given-thread").locator('[data-from="raiser"]')).toHaveCount(1, { timeout: 20_000 });
+  await close(contexts);
+});
+
 test("thanked without a reply: the helper is offered to send the details, and they reach the raiser", async ({ browser, baseURL }) => {
   test.setTimeout(150_000);
   const raised = myRaise();

@@ -422,6 +422,7 @@ export const TID = {
     lost: "hand-lost",
     noLink: "hand-no-link",
     noLinkHands: "hand-no-link-hands",
+    answered: "hand-answered", // the answers this device already sent to this Hand
     closed: "hand-closed",
     newerLook: "hand-newer-look",
     newerCount: "hand-newer-count",

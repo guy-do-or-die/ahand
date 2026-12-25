@@ -6,7 +6,7 @@ import { useHand } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
 import { navigate } from "../../router";
 import { rememberText } from "../../store/memory";
-import { deviceClock, type GivenRecord } from "../../store/db";
+import { deviceClock, type GivenRecord, handKey } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
 import { TID } from "../../testids";
@@ -14,7 +14,7 @@ import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, money, useLang
 import { handPath } from "../../chain/paths";
 import { useWallet } from "../../wallet";
 import { useGivenRead } from "../../store/helped";
-import { NothingHere, Title, useComing } from "../my/parts";
+import { NothingHere, Section, Title, useComing } from "../my/parts";
 import { forgetBrought, relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { useHeld } from "./signed-reply";
 import { claimAmount, deliveryState } from "./flow";
@@ -134,6 +134,26 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
         </svg>
       </a>
     </li>
+  );
+}
+
+/** On a Hand's own page (screens/hand): the answers this device sent to it, as the same rows. */
+export function AnswersTo({ hand }: { hand: PlaceOfHand }) {
+  const isThis = (one: PlaceOfHand) => handKey(one.chainId, one.core, one.handId) === handKey(hand.chainId, hand.core, hand.handId);
+  const entries = useMyAnswers().entries.filter((entry) => isThis(entry.envelope.hand));
+  const records = useGiven().records.filter((record) => isThis(record.hand));
+  if (entries.length + records.length === 0) return null;
+  return (
+    <Section label={t("my.mine.title")} testId={TID.hand.answered}>
+      <ul className="ah-hand-rows">
+        {entries.map((entry) => (
+          <AnswerRow key={entry.key} entry={entry} />
+        ))}
+        {records.map((record) => (
+          <GivenRow key={record.id} record={record} />
+        ))}
+      </ul>
+    </Section>
   );
 }
 

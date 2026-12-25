@@ -1,6 +1,6 @@
 import { marginOf, shakesLeft, readDescription, readDescriptionOf, viewOf, type Hand, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 
 import { useChainStatus, useHand, useNow } from "../../chain";
@@ -13,6 +13,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { openOpenShort } from "../../short";
+import { all, handKey } from "../../store/db";
 import { addressOf, remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
@@ -188,6 +189,34 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
   return <HandBody key={again} core={core ?? config.cores.canonical!} hand={value.hand} description={value.description} own={value.own} {...(value.talk ? { talk: value.talk } : {})} onRetry={reread} />;
 }
 
+const AnswersTo = lazy(() => import("../give/Mine").then((module) => ({ default: module.AnswersTo })));
+
+/**
+ * Whoever answered this Hand from this device and opens its link again finds the answer here, with
+ * what came back to it, and not only the way to answer once more. A device that sent this Hand no
+ * answer loads no delivery code for it and asks no relay.
+ */
+function Answered({ hand }: { hand: { chainId: number; core: string; handId: string } }) {
+  const [any, setAny] = useState(false);
+  const key = handKey(hand.chainId, hand.core, hand.handId);
+  useEffect(() => {
+    let live = true;
+    setAny(false);
+    void Promise.all([all("held"), all("given")]).then(
+      ([sent, byHand]) => live && setAny([...sent, ...byHand].some(({ hand: one }) => handKey(one.chainId, one.core, one.handId) === key)),
+      () => undefined, // storage refused: nothing is kept here
+    );
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return any ? (
+    <Suspense fallback={null}>
+      <AnswersTo hand={hand} />
+    </Suspense>
+  ) : null;
+}
+
 /**
  * The Hand itself: the Hand card, the route, and what can be done from here at the network's
  * time. `opened` is the proven link; without it this is the public view.
@@ -297,6 +326,7 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
           </p>
         ) : null}
         {chain.offline && !closed ? <OtherNetwork /> : null}
+        <Answered hand={{ chainId: opened?.head.chainId ?? config.chain.id, core, handId: hand.handId.toString() }} />
         {actions ? <Actions left={left ?? 0} until={until} funded={funded} inBar={bar} off={cut} /> : null}
         {state === "open" && !opened ? (
           // True of both ways here: the address bar's copy was sent on, or the reader reloaded. A public
