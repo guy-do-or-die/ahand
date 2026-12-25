@@ -189,6 +189,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         }
         setHolding(false);
       }
+      // One the wallet took and the person let go of may still land: a press that sends nothing leaves it on the device.
+      const before = letGo.current ? await found() : undefined;
       letGo.current = false;
       const first = await tx
         .send(calls, {
@@ -211,7 +213,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         setUnknown(undefined);
         return settled;
       }
-      if (ends(first) && id) await answered(remove("sends", id));
+      if (ends(first) && id) await answered(before && !first.ok ? put("sends", { id, intent: before }) : remove("sends", id));
+      if (before && !first.ok) letGo.current = true;
       return first;
     },
     [id, found, keep, settle, tx],

@@ -263,6 +263,38 @@ test("a send that lands just as the person stops waiting is told as sent, and th
   await again.close();
 });
 
+test("a send let go of stays on the device when the next press is refused in the wallet: the next visit looks for it again", async () => {
+  blocks = false;
+  const first = await screen();
+  await first.until(() => !first.held());
+  await first.press();
+  await first.until(() => first.kept().tx.state.phase === "watching");
+  await first.wait(50);
+  await first.close();
+  const [lost] = (await db.all("sends")).map(({ intent }) => intent.hash!);
+  chain.drop(lost!);
+
+  const again = await screen();
+  blocks = true;
+  await again.until(() => again.kept().stopWaiting !== undefined);
+  await again.stopWaiting();
+  await again.until(() => !again.held());
+  const { sendTransaction } = wallet.wallet;
+  wallet.wallet.sendTransaction = async () => {
+    throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+  };
+  await again.press();
+  await again.until(() => again.kept().tx.state.phase === "failed");
+  await again.wait(50);
+  expect((await db.all("sends")).map(({ intent }) => intent.hash)).toEqual([lost]);
+  // In this visit they have already let go of it: the next press sends.
+  wallet.wallet.sendTransaction = sendTransaction;
+  await again.press();
+  await again.until(() => wallet.sends() === 2);
+  expect(wallet.sends()).toBe(2);
+  await again.close();
+});
+
 /** A page opened on a take-out whose wallet's window it never heard from again, once the person may stop waiting for it. */
 async function neverAnswered() {
   await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 0, fromBlock: 0 } });
