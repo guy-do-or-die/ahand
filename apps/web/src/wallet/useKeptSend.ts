@@ -36,6 +36,9 @@ function answered<T>(work: Promise<T>): Promise<T | undefined> {
 /** Sends this page is still checking or having signed, by place: each ends once its intent is kept, or when it goes nowhere. */
 const checking = new Map<string, Promise<void>>();
 
+/** Sends let go of whose records went too, by place: this page still looks for one at the next press, though its screen was closed and opened again. */
+const forgotten = new Map<string, Intent>();
+
 export interface KeptSend {
   tx: UseSend;
   /** Reading the device's record, or following a send from before: the button is held. */
@@ -119,7 +122,10 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       // Found by the last look, or known never to land: nothing was let go of.
       if (ends(result)) letGo.current = false;
       else left.current = intent;
-      if (ends(result) && id) await answered(remove("sends", id));
+      if (ends(result) && id) {
+        forgotten.delete(id);
+        await answered(remove("sends", id));
+      }
       return result;
     },
     [id, keep, tx.resume],
@@ -127,7 +133,9 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
 
   /** Let go of with nothing known of it, not even whether the wallet was answered, or where a second one is refused: its record goes too. */
   const forget = async (intent: Intent, result: SendResult) => {
-    if (id && letGo.current && !ends(result) && (once || nobodyKnows(intent))) await answered(remove("sends", id));
+    if (!id || !letGo.current || ends(result) || !(once || nobodyKnows(intent))) return;
+    if (!once) forgotten.set(id, intent);
+    await answered(remove("sends", id));
   };
 
   /** The send kept for this place, if one is on its way. */
@@ -197,7 +205,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       }
       // One the wallet took and the person let go of may still land: a press that sends nothing leaves it on the device.
       const before = letGo.current ? await found() : undefined;
-      const gone = letGo.current ? (before ?? left.current) : undefined;
+      const gone = letGo.current ? (before ?? left.current) : id ? forgotten.get(id) : undefined;
       let open = false;
       if (gone && !once) {
         setHolding(true);
@@ -216,6 +224,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
           return { ok: false, reason: "offline", step: 0, sent: [], message: "the send let go of could not be looked for" };
         }
         open = seen === "open";
+        if (id && !open) forgotten.delete(id);
       }
       setHolding(false);
       letGo.current = false;
@@ -231,6 +240,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         .finally(known);
       setLeaving(false);
       if (ends(first)) letGo.current = false;
+      if (first.ok && id) forgotten.delete(id);
       if (!first.ok && first.reason === "unknown") {
         setUnknown(first.said ? { said: first.said } : {});
         // Looked for by what was sent, not by what the screen holds now: a field may have changed since.

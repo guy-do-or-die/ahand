@@ -408,6 +408,32 @@ test("with no network at all the next press after a let go sends nothing and say
   await page.close();
 }, 20_000);
 
+test("let go of with nothing known of it, its screen closed and opened again: the next press still looks, and what came meanwhile is told", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const page = await neverAnswered();
+  await page.stopWaiting();
+  blocks = true;
+  await page.until(() => !page.held());
+  await page.close();
+  expect(await db.all("sends")).toEqual([]);
+  landed = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  chain.mine();
+  const again = await screen();
+  expect(again.held()).toBe(false);
+  await again.press();
+  await again.until(() => told.length > 1 || wallet.sends() > 1);
+  expect(told).toEqual(["stopped", "landed"]);
+  expect(wallet.sends()).toBe(1);
+  // It is over: the press after it is a send of its own.
+  await again.until(() => !again.held());
+  probe = undefined;
+  await again.press();
+  await again.until(() => wallet.sends() === 2);
+  expect(wallet.sends()).toBe(2);
+  await again.close();
+});
+
 test("a send confirmed in the wallet's own window as the person stops waiting is still followed: it stands in the pool, in no block yet", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;
