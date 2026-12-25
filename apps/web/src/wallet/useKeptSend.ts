@@ -209,6 +209,12 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
           void follow(gone);
           return { ok: false, reason: "stopped", step: 0, sent: [] };
         }
+        if (seen === "offline") {
+          // It may have come: nothing is asked of the wallet until one look has been made. Still let go of.
+          known();
+          setHolding(false);
+          return { ok: false, reason: "offline", step: 0, sent: [], message: "the send let go of could not be looked for" };
+        }
         open = seen === "open";
       }
       setHolding(false);

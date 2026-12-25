@@ -6,7 +6,7 @@ import { plugin } from "bun";
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAddress, type Address, type Hex } from "viem";
+import { createPublicClient, custom, getAddress, RpcRequestError, type Address, type Hex, type PublicClient } from "viem";
 
 import type { Intent, SendOptions, SendResult } from "../wallet";
 
@@ -47,7 +47,9 @@ mock.module("../store/db", () => ({ ...store, get: async (...args: Parameters<ty
 const { config } = await import("../config");
 const cost = { status: "ok", gas: 60_000n, cost: costOf(60_000n, config.prices) };
 const hooks = await import("../chain/hooks");
-mock.module("../chain/hooks", () => ({ ...hooks, useBlockRead: () => ({ data: 10n ** 18n, loading: false }), useCost: (calls?: unknown[]) => (calls ? cost : { status: "idle" }) }));
+/** A node that answers, and tells nothing. */
+const node = createPublicClient({ transport: custom({ request: async () => Promise.reject(new RpcRequestError({ body: {}, url: "http://node", error: { code: -32601, message: "not here" } })) }, { retryCount: 0 }) }) as PublicClient;
+mock.module("../chain/hooks", () => ({ ...hooks, clientOf: () => node, useBlockRead: () => ({ data: 10n ** 18n, loading: false }), useCost: (calls?: unknown[]) => (calls ? cost : { status: "idle" }) }));
 const wallet = await import("../wallet/useSend");
 mock.module("../wallet/useSend", () => ({
   ...wallet,
@@ -218,7 +220,7 @@ test("held again while a slow store is still read, after Stop waiting: Take out 
   slow = 400;
   await again.press();
   await again.press();
-  await new Promise((resolve) => setTimeout(resolve, 4_000));
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
   // One before, one now.
   expect(sent).toHaveLength(2);
   await again.close();

@@ -864,21 +864,42 @@ export async function resume(
 /** A wait that has long run its course: a look that cannot be finished says "unseen". */
 const LONG_AGO: Since = { block: 0, at: 0 };
 
+/** How long a look the network cut short waits before each new try. */
+const LOOK_MS = [1_000, 3_000];
+
 /**
  * One look at a send the person let go of, just before the same action is sent anew: minutes may
  * lie between, and it may have landed or come into a pool meanwhile. "found": it has, or its nonce
  * went too lately to tell, and it is to be followed (`resume`); "open": nowhere, and it may still
- * come (`SendOptions.after`); "over": it never will. Where the chain does not answer it is "open".
+ * come (`SendOptions.after`); "over": it never will. A look the network cut short says nothing of
+ * the send, so it is made again, and "offline" is the answer while the chain does not speak at all.
+ * Where it does and will not finish the look (it refuses its logs), the send is "open".
  */
-export async function lookAgain(client: PublicClient, intent: Intent, probe?: Probe): Promise<"found" | "open" | "over"> {
+export async function lookAgain(client: PublicClient, intent: Intent, probe?: Probe): Promise<"found" | "open" | "over" | "offline"> {
   const { from, fromBlock } = intent;
-  const look = async (): Promise<Fate | OpFate> => {
-    if (intent.kind !== "userop") return fateOf(client, intent, probe, LONG_AGO);
-    if (!from) return { state: "unseen" };
-    return opFateOf(client, watchPorts(client, intent.bundler, intent.entryPoint, from), { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: fromBlock ?? 0, from }, probe, LONG_AGO);
+  let cut = false;
+  const failed = (error: unknown): never => {
+    cut ||= isNetworkError(error);
+    throw error;
   };
-  const { state } = await look().catch((): Fate => ({ state: "unseen" }));
-  return state === "unseen" ? "open" : state === "dropped" ? "over" : "found";
+  // `fateOf` calls a send unseen when its probe fails after so long a wait: why it failed is kept here.
+  const effect: Probe | undefined = probe && ((asked, since) => probe(asked, since).catch(failed));
+  const look = async (): Promise<Fate | OpFate> => {
+    if (intent.kind !== "userop") return fateOf(client, intent, effect, LONG_AGO);
+    if (!from) return { state: "unseen" };
+    return opFateOf(client, watchPorts(client, intent.bundler, intent.entryPoint, from), { opHash: intent.opHash, opNonce: intent.opNonce, fromBlock: fromBlock ?? 0, from }, effect, LONG_AGO);
+  };
+  for (const again of [...LOOK_MS, undefined]) {
+    cut = false;
+    const { state } = await look().catch(failed).catch((): Fate => ({ state: "unseen" }));
+    if (state === "landed" || state === "waiting") return "found";
+    if (!cut) return state === "unseen" ? "open" : "over";
+    if (again !== undefined) await pause(again)();
+  }
+  return client.getBlockNumber({ cacheTime: 0 }).then(
+    () => "open",
+    () => "offline",
+  );
 }
 
 /** Waits `ms` with the event loop's timer (a pause, not a reading of any clock). */

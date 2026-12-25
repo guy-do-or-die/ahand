@@ -361,6 +361,53 @@ test("pressed twice after a let go, while a slow store is still read: one new se
   await page.close();
 });
 
+/** A chain that turns away the first `fails` requests from the moment it is set, as a phone does that comes back from its wallet's window. */
+function shaky() {
+  const net = { fails: 0 };
+  client = createPublicClient({ chain: foundry, transport: custom({ request: async (args) => (net.fails > 0 ? (net.fails--, Promise.reject(new TypeError("Failed to fetch"))) : chain.request(args)) }, { retryCount: 0 }) }) as PublicClient;
+  return net;
+}
+
+test("a send let go of that landed, and the network fails the next press's look: the look is made again, and nothing goes twice", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const net = shaky();
+  const page = await neverAnswered();
+  await page.stopWaiting();
+  blocks = true;
+  await page.until(() => !page.held());
+  landed = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
+  chain.mine();
+  net.fails = 1;
+  await page.press();
+  await page.until(() => told.length > 1 || wallet.sends() > 1);
+  expect(told).toEqual(["stopped", "landed"]);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
+test("with no network at all the next press after a let go sends nothing and says so, and leaves the button free", async () => {
+  const net = shaky();
+  const page = await neverAnswered();
+  await page.stopWaiting();
+  blocks = true;
+  await page.until(() => !page.held());
+  net.fails = Infinity;
+  let result: unknown;
+  const { act } = await import("react");
+  await act(async () => void page.kept().send([call], { steps: [{ action: "transfer" }] }).then((end) => (result = end)));
+  expect(page.held()).toBe(true);
+  await page.until(() => result !== undefined);
+  expect(result).toMatchObject({ ok: false, reason: "offline", sent: [] });
+  net.fails = 0;
+  await page.until(() => !page.held());
+  expect(wallet.sends()).toBe(0);
+  await page.press();
+  await page.until(() => wallet.sends() === 1);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+}, 20_000);
+
 test("a send confirmed in the wallet's own window as the person stops waiting is still followed: it stands in the pool, in no block yet", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;
