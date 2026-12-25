@@ -1,5 +1,5 @@
 // The Shake screen's words in English. Keys are dotted ids; ru.ts has the
-// same keys. "Where should your share land?" and its three choices are the kit's (ui/words.data.ts).
+// same keys. The three choices of who is thanked for a pass are the kit's (ui/words.data.ts).
 const en = {
   "shake.title": "Pass it on",
   // The sections strip (ui/SectionStrip.tsx): each names a section and what it is set to now.
@@ -10,6 +10,10 @@ const en = {
   "shake.margin.title": "How much do you keep?",
   "shake.margin.custom": "Other",
   "shake.slider": "Your share",
+  // The share's name in the strip, in the heading's own verb: "keep", never a second word for it.
+  "shake.margin.nav": "You keep",
+  // Asked of this pass: the passer names who the raiser's thanks reaches here, not who helps.
+  "shake.payee.ask": "Who is thanked for this pass?",
   "shake.margin": "{pct} — about {amount} if this route is thanked",
   "shake.marginNone": "0% — you keep nothing, it all travels on",
   "shake.marginMax": "At most {pct}: the rest is what the raiser promised the helper.",

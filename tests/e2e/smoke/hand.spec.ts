@@ -187,7 +187,7 @@ test("a shaker who is logged in passes an unlisted Hand on at 0% under 'Me', wit
   // The account arrives: the choice nobody made goes to it.
   await pickDevAccount(page, 3);
   await expect(me).toBeChecked({ timeout: 15_000 });
-  await expect(payeeSection).toContainText("After the thanks, your address is public for good.");
+  await expect(payeeSection).toContainText("If this route is thanked, you can record a 🤝. Your address is then public for good.");
   await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-value", account(3).address);
   await nobody.click();
   await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-none", "true");

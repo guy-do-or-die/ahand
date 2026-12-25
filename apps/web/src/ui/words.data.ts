@@ -218,14 +218,14 @@ const EN = {
     flagged: "Check",
   },
   payee: {
-    /** The section's question on /shake and /give: who is named on the route, and paid if there is money. */
+    /** The section's question on /give: who is named on the route, and paid if there is money. /shake asks it of the pass (shake.payee.ask). */
     ask: "Who gets the thanks?",
     none: "No one",
     me: "Me",
     address: "Someone else",
     accountGive: "If they thank you, the money lands in your account.",
     accountMargin: "Your share lands in your account.",
-    accountName: "After the thanks, your address is public for good.",
+    accountName: "If this route is thanked, you can record a 🤝. Your address is then public for good.",
     addressLabel: "The address",
     addressHint: "Any address will do. An exchange deposit address is fine.",
     oneTime: "A one-time key confirms your answer here and is thrown away.",
@@ -456,7 +456,7 @@ const RU: Words = {
     address: "Другого",
     accountGive: "Если поблагодарят, деньги придут на ваш аккаунт.",
     accountMargin: "Ваша доля придёт на ваш аккаунт.",
-    accountName: "После «спасибо» ваш адрес навсегда виден в сети.",
+    accountName: "Если за этот путь поблагодарят, вы сможете записать 🤝. Тогда ваш адрес навсегда виден в сети.",
     addressLabel: "Адрес",
     addressHint: "Подойдёт любой адрес. Адрес пополнения на бирже тоже.",
     oneTime: "Ваш ответ подтвердит одноразовый ключ прямо здесь, после этого он выбрасывается.",

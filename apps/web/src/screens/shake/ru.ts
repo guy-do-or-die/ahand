@@ -9,6 +9,8 @@ const ru: Record<keyof typeof en, string> = {
   "shake.hand.label": "Рука, которую передаёте",
   "shake.margin.title": "Сколько оставите себе?",
   "shake.slider": "Ваша доля",
+  "shake.margin.nav": "Себе",
+  "shake.payee.ask": "Кого благодарить за эту передачу?",
   "shake.margin.custom": "Другое",
   "shake.margin": "{pct} — около {amount}, если за этот путь поблагодарят",
   "shake.marginNone": "0% — себе ничего, всё идёт дальше",

@@ -31,7 +31,7 @@ import { handKey, put, type Mode } from "../../store/db";
  * Pass it on. The link this tab holds is opened again and passed on in this page:
  * the link key signs the next step, so no account is asked for. The screen stands in the
  * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the raiser's
- * minimum for the giver leaves; "Who gets the thanks?" (the kit's PayeePicker): who this Shake
+ * minimum for the giver leaves; "Who is thanked for this pass?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
  * nobody. With no account in, that is how it starts; with one it starts on "Me", since only a pass
  * that names somebody can ever bring a 🤝 (AHandSignals `mintShake`) and no address can be put into
@@ -330,7 +330,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         label={t("shake.nav.label")}
         testId={TID.shake.nav}
         sections={[
-          { id: "shake-margin", label: t("shake.slider"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
+          { id: "shake-margin", label: t("shake.margin.nav"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
           { id: "shake-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
           ...(name ? [{ id: "shake-name", label: t("shake.name.nav"), value: anonymous ? t("shake.name.none") : name, named: true }] : []),
           { id: "shake-hand", label: t("shake.nav.hand"), beside: true },
@@ -387,9 +387,9 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           )}
         </Section>
 
-        {/* 2. Who gets the thanks: who this Shake names on the route, and where a share kept lands.
+        {/* 2. Who is thanked for this pass: who this Shake names on the route, and where a share kept lands.
             Asked at 0% too, where nobody may be named. The picker's question is the section's heading. */}
-        <Section id="shake-payee" label={<span id="shake-payee-title">{payeeWords.ask}</span>}>
+        <Section id="shake-payee" label={<span id="shake-payee-title">{t("shake.payee.ask")}</span>}>
           <div data-testid={TID.shake.payee} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
             <PayeePicker
               purpose="shake"
