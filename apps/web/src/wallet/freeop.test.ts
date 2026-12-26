@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { HttpRequestError, RpcRequestError, UserRejectedRequestError, type Address, type Hex } from "viem";
 
-import { FREE_CALL_GAS_CAP, freeCallGas, freeRouteOf, prepareFreeOp, type FreePorts, type FreeRoute } from "./freeop";
+import { FREE_CALL_GAS_CAP, freeCallGas, freeRouteOf, freeWayOf, prepareFreeOp, type FreePorts, type FreeRoute } from "./freeop";
 import { handOver, type PreparedOp } from "./userop";
 
 /**
@@ -96,4 +96,35 @@ test("the route stands only where the build says so and the network has an Entry
   expect(freeRouteOf({ chain, sponsor: false }, gas, "https://site.example")).toBeUndefined();
   expect(freeRouteOf({ chain }, gas, "https://site.example")).toBeUndefined();
   expect(freeRouteOf({ chain, sponsor: true }, undefined, "https://site.example")).toBeUndefined();
+});
+
+describe("a send a screen asked to go free (useSend)", () => {
+  const madeWith: string[] = [];
+  const portsOfToken = async (_owner: unknown, _route: FreeRoute, token: string) => (madeWith.push(token), portsOf().ports);
+  const owner = (token: () => Promise<string | null>) => ({ accessToken: token });
+
+  test("asked, with a login that gives its token: aHand's way, its ports made with that token when the send needs them", async () => {
+    const way = await freeWayOf(true, owner(async () => "token"), route, portsOfToken);
+    expect(typeof way === "object" && way.route).toEqual(route);
+    expect(madeWith).toEqual([]);
+    if (typeof way === "object") await way.ports();
+    expect(madeWith).toEqual(["token"]);
+  });
+
+  test("not asked: no way of aHand's, and the token is never read", async () => {
+    let read = 0;
+    expect(await freeWayOf(false, owner(async () => (read++, "token")), route, portsOfToken)).toBeUndefined();
+    expect(read).toBe(0);
+  });
+
+  test("asked, and no route, no login, no token or a token that fails: not free, never the person's own way", async () => {
+    const cases: [Parameters<typeof freeWayOf>[1], FreeRoute | undefined][] = [
+      [owner(async () => "token"), undefined],
+      [undefined, route],
+      [{}, route],
+      [owner(async () => null), route],
+      [owner(() => Promise.reject(new Error("logged out"))), route],
+    ];
+    for (const [who, where] of cases) expect(await freeWayOf(true, who, where, portsOfToken)).toBe("not-free");
+  });
 });

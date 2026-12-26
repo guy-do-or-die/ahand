@@ -10,7 +10,7 @@ import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
-import { ConnectSheet, ownWindow, thankedProbe, freeNow, notFree, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { ConnectSheet, ownWindow, thankedProbe, freeAtPress, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Donate } from "./Donate";
@@ -273,10 +273,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     setOutcome(undefined);
     setStarting(true);
     // Asked at the press too: the line may not have had its answer yet, or it is out of date.
-    const paid = view?.reward === 0n && !needsSetup && (await freeNow("thank"));
+    const paid = await freeAtPress("thank", free, view?.reward === 0n && !needsSetup);
     setStarting(false);
-    if (free && !paid) {
-      notFree("thank");
+    if (paid === "not-free") {
       setOutcome(failureOf({ ok: false, reason: "not-free", step: 0, sent: [], message: "closed" }, calls.length));
       busy.current = false;
       return;

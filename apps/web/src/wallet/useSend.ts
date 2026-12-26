@@ -8,7 +8,7 @@ import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
 import { canBatch, resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
 import { freeUsed, notFree, type What } from "./free";
-import { freePorts } from "./freeop";
+import { freePorts, freeWayOf } from "./freeop";
 import { freeRoute, usdcRoute } from "./route";
 import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain, withClientNetworks } from "./state";
 import { viemPorts, type Signing } from "./userop";
@@ -161,17 +161,15 @@ export function useSend(): UseSend {
       const owner = await connectedGasOwner();
       const route = usdcRoute();
       const usdc = owner && route ? { route, ports: () => viemPorts(env.client, owner, route) } : undefined;
-      const paid = asked ? freeRoute() : undefined;
-      const token = paid && owner?.accessToken ? await owner.accessToken().catch(() => null) : null;
-      const free = owner && paid && token ? { route: paid, ports: () => freePorts(env.client, owner, paid, token) } : undefined;
-      if (asked && !free) {
+      const free = await freeWayOf(asked !== undefined, owner, asked ? freeRoute() : undefined, (owner, route, token) => freePorts(env.client, owner, route, token));
+      if (asked && free === "not-free") {
         // Asked for, and there is no login or no way to ask with it: the person was told it is free.
         notFree(asked);
         return finish({ ok: false, reason: "not-free", step: 0, sent: [], message: "aHand could not be asked" }, options.steps?.at(-1)?.action);
       }
       // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
       const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
-      const result = await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(free ? { free } : {}), ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }));
+      const result = await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(typeof free === "object" ? { free } : {}), ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }));
       if (asked && !result.ok && result.reason === "not-free") notFree(asked, /person's day/.test(result.message));
       if (asked && result.ok) freeUsed(asked);
       return finish(result, options.steps?.at(-1)?.action);

@@ -102,6 +102,18 @@ export async function freeNow(what: What): Promise<boolean> {
   return config.sponsor === true && (await connectedKeptByPrivy().catch(() => false)) && openTo(what, await sponsorOpen());
 }
 
+/**
+ * At the press: whether this send goes at aHand's cost. `told`: the line under the button said it is
+ * free. `could`: the send is of a kind aHand pays for. Told free and not free now, it is "not-free",
+ * and the screen stops with nothing sent: a person told that it is free is never charged by that press.
+ */
+export async function freeAtPress(what: What, told: boolean, could: boolean): Promise<boolean | "not-free"> {
+  const now = could && (await freeNow(what));
+  if (!told || now) return now;
+  notFree(what);
+  return "not-free";
+}
+
 /** `could`: the screen has something aHand could pay for, and an account that can take it. */
 export function useFree(could: boolean, what: What): boolean {
   const ask = could && config.sponsor === true;

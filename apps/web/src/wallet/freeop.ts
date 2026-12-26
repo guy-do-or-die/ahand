@@ -43,6 +43,23 @@ export function freeRouteOf(config: Pick<AppConfig, "chain" | "sponsor">, gas: U
   return { chainId: config.chain.id, server: `${origin}/api/sponsor`, gas, ...(dataSuffix ? { dataSuffix } : {}) };
 }
 
+/**
+ * The way aHand pays, for a send a screen asked to go free (`asked`): undefined when not asked, and
+ * "not-free" when there is no route, no login or no token to ask the server with. The screen told the
+ * person it is free, so the send then ends with nothing sent and never goes their own way.
+ */
+export async function freeWayOf<O extends Pick<GasOwner, "accessToken">>(
+  asked: boolean,
+  owner: O | undefined,
+  route: FreeRoute | undefined,
+  portsOf: (owner: O, route: FreeRoute, token: string) => Promise<FreePorts>,
+): Promise<{ route: FreeRoute; ports: () => Promise<FreePorts> } | "not-free" | undefined> {
+  if (!asked) return undefined;
+  const token = route && owner?.accessToken ? await owner.accessToken().catch(() => null) : null;
+  if (!owner || !route || !token) return "not-free";
+  return { route, ports: () => portsOf(owner, route, token) };
+}
+
 /** What the call may use: half as much again as the chain said it takes as a transaction, and the account's own share. */
 export const freeCallGas = (callGas: bigint) => (callGas * 3n) / 2n + EXECUTE_OVERHEAD_GAS;
 

@@ -21,7 +21,7 @@ export {
   type StepInfo,
 } from "./send";
 export { approvalProbe, donatedProbe, extendedProbe, fundedProbe, mintedProbe, raiseMintedProbe, raisedProbe, shakeMintedProbe, refundedProbe, thankedProbe, tippedProbe, transferredProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
-export { freeNow, notFree, useFree } from "./free";
+export { freeAtPress, useFree } from "./free";
 export { pressedNow, useKeptSend, type KeptProbe, type KeptSend } from "./useKeptSend";
 export {
   addMoneyByCard,

@@ -18,7 +18,7 @@ plugin({
 });
 mock.module("./state", () => ({ connectedKeptByPrivy: async () => true }));
 
-const { forgetFree, freeNow, freeUsed, notFree } = await import("./free");
+const { forgetFree, freeAtPress, freeNow, freeUsed, notFree } = await import("./free");
 
 let says: unknown = { raise: true, thank: true };
 let asked = 0;
@@ -86,5 +86,29 @@ describe("what is free, by kind", () => {
   test("a thanks turned down closes the thanks a while, and nothing else", async () => {
     notFree("thank");
     expect(await both()).toEqual({ raise: true, thank: false });
+  });
+});
+
+describe("at the press: a person told that it is free is never charged by it", () => {
+  test("told free and free now: aHand's way", async () => {
+    expect(await freeAtPress("raise", true, true)).toBe(true);
+  });
+
+  test("told free, and the server is closed now or the send is not of a kind aHand pays for: not free, and the line stops saying free", async () => {
+    says = { raise: false, thank: true };
+    expect(await freeAtPress("raise", true, true)).toBe("not-free");
+    forgetFree();
+    expect(await freeAtPress("thank", true, false)).toBe("not-free");
+    // Turned down: the line stops saying it is free a while, whatever the server says to everybody.
+    expect(await freeNow("thank")).toBe(false);
+  });
+
+  test("not told free: the person's own way when it is not, and aHand's when it is", async () => {
+    says = { raise: false, thank: false };
+    expect(await freeAtPress("raise", false, true)).toBe(false);
+    forgetFree();
+    says = { raise: true, thank: true };
+    expect(await freeAtPress("raise", false, true)).toBe(true);
+    expect(await freeAtPress("thank", false, false)).toBe(false);
   });
 });

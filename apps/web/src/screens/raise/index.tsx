@@ -15,7 +15,7 @@ import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
-import { ConnectSheet, connectedWallet, freeNow, notFree, ownWindow, useFree, useSend, useTypedSigner, useWallet } from "../../wallet";
+import { ConnectSheet, connectedWallet, freeAtPress, ownWindow, useFree, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
@@ -400,10 +400,9 @@ export default function RaiseScreen() {
       keysAsked.current = 0;
       setKeysAgain(false);
       const draft: Draft = { title, content, reward, days, mode, minClaimBps, payoutGasK };
-      const paid = reward === 0n && (await freeNow("raise"));
-      if (free && !paid) {
+      const paid = await freeAtPress("raise", free, reward === 0n);
+      if (paid === "not-free") {
         // The line under the button said it is free, and it is not any more: said first, never charged by this press.
-        notFree("raise");
         setPhase({ kind: "compose" });
         setProblem({ id: "common.error.notFree" });
         return;
