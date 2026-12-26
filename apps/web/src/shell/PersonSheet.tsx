@@ -6,7 +6,7 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, farcasterNameFits, useNames, type AccountName, type NameSource } from "../names";
+import { NAME_SOURCE, farcasterNameFits, indexQuietHere, useNames, type AccountName, type NameSource } from "../names";
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
@@ -175,7 +175,7 @@ function Me({ address }: { address: Address | undefined }) {
           title={address ? (named?.name ?? "…") : t("common.person.me")}
           // Being in needs no words: the money and the way out below say it.
           {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
-          // The name leads to what anyone else is shown of this account, under the same name.
+          // The name leads to what anyone else is shown of this account.
           // That view reads the name the way anyone else's screen does, so it is the one they see.
           {...(address && named ? { onName: () => showPerson(address, { mine: true }) } : {})}
         />
@@ -336,7 +336,8 @@ function Other({ address, name: given, nameFrom: givenFrom, role, mine = false }
   // index (names.ts), asked once the person pressed for it. One's own sheet asks none by itself, and
   // the client's own word for the account is not what anyone else is shown.
   const ownAccounts = useMemo(() => (mine ? [address] : []), [mine, address]);
-  const own = useNames(ownAccounts, mine).get(address.toLowerCase());
+  // Over a hidden Hand's screen nothing is asked: the name is then the worked-out one, as readers there see it.
+  const own = useNames(ownAccounts, mine && !indexQuietHere()).get(address.toLowerCase());
   const name = mine ? own?.name : given;
   const nameFrom = mine ? own?.source : givenFrom;
   const sub = mine ? (

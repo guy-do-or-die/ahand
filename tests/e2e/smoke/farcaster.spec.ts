@@ -374,3 +374,28 @@ test("dropped at 0%, the anonymous pass names nobody; and a wallet that answers 
   await expect(leaver.getByTestId("shake-read-back")).toHaveCount(0);
   await late.close();
 });
+
+test("dropped at 0% after the person pressed for \"Me\" themselves, the anonymous pass still names them", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const raiser = await phone(browser, "en", "light", false);
+  await raised(raiser, "public");
+  const link = await linkIn(raiser.getByTestId("raise-copy"));
+  await raiser.context().close();
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(context, { account: 2, signs: { afterMs: Infinity } });
+  const shaker = await context.newPage();
+  await shaker.goto(link);
+  await shaker.getByTestId("hand-shake").click();
+  await expect(shaker.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+  const payee = shaker.locator("#shake-payee");
+  await payee.getByRole("radio", { name: "No one" }).click();
+  await payee.getByRole("radio", { name: "Me", exact: true }).click();
+  await shaker.getByTestId("shake-swipe").click();
+  await shaker.getByTestId("shake-anonymously").click({ timeout: 20_000 });
+  const readBack = shaker.getByTestId("shake-read-back");
+  await expect(readBack).toBeVisible({ timeout: 30_000 });
+  await expect(readBack).toHaveAttribute("data-payee", account(2).address);
+  await expect(readBack).toHaveAttribute("data-bps", "0");
+  await context.close();
+});

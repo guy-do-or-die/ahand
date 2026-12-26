@@ -74,6 +74,8 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
   const wantsMe = useRef(false);
   // The person chose for themselves: what the screen would start on no longer moves the choice.
   const chose = useRef(false);
+  // The same, for the screen: reported with the choice (`chosen`).
+  const [pressed, setPressed] = useState(false);
   const [reading, setReading] = useState<AddressReading>(() => readAddress(initialAddress, ctx));
   const [keep, setKeep] = useState(false);
 
@@ -81,11 +83,11 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
   if (choice === "none") {
     if (allowNone) picked = "none";
   } else if (choice === "account") {
-    if (account) picked = { choice, payee: account, signing: { kind: "account", address: account } };
+    if (account) picked = { choice, payee: account, signing: { kind: "account", address: account }, ...(pressed ? { chosen: true as const } : {}) };
   } else if (choice === "address") {
     const payee = payeeOf(reading);
     if (payee) {
-      picked = { choice, payee, signing: { kind: "one-time", keep } };
+      picked = { choice, payee, signing: { kind: "one-time", keep }, ...(pressed ? { chosen: true as const } : {}) };
       if (reading.status === "flagged") picked.flagged = reading.problem;
     }
   }
@@ -122,13 +124,14 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
   report.current = onChange;
   const held = useRef(picked);
   held.current = picked;
-  const signature = picked === undefined ? "" : picked === "none" ? "none" : `${picked.choice}:${picked.payee}:${picked.signing.kind}:${picked.signing.kind === "one-time" ? picked.signing.keep : ""}`;
+  const signature = picked === undefined ? "" : picked === "none" ? "none" : `${picked.choice}:${picked.payee}:${picked.signing.kind}:${picked.signing.kind === "one-time" ? picked.signing.keep : ""}:${picked.chosen ? "chosen" : ""}`;
   useEffect(() => {
     report.current(held.current);
   }, [signature]);
 
   const choose = (next: Choice) => {
     chose.current = true;
+    setPressed(true);
     // "Me" with no account is not a choice yet: pressing it logs in (`onPress` below).
     if (next === choice || (next === "account" && !account)) return;
     setChoice(next);

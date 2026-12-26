@@ -22,7 +22,7 @@ import { CLIENTS, clientOf, trusts, useBlockRead, watcherOf } from "../../chain"
 import { config, LIST_SHAKERS } from "../../config";
 import { linkThere } from "../../elsewhere";
 import { LINK_OPTIONS } from "../../chain/paths";
-import { useNames, type AccountName } from "../../names";
+import { useNames, useQuietIndex, type AccountName } from "../../names";
 import { notShown, SITE_NAME } from "../../not-shown";
 import { navigate } from "../../router";
 import { openShort, shortHeld } from "../../short";
@@ -244,7 +244,10 @@ export function useRouteHands(opened: OpenedAddress | undefined, seen?: Mode): R
   const accounts = checked && signed?.of === opened ? signed.accounts : NOBODY;
   // Everyone in one request, so the raiser waits for the signatures too.
   const asked = useMemo(() => (checked ? [opened.hand.raiser, ...accounts.filter((account): account is Address => account !== undefined)] : []), [checked, opened, accounts]);
-  const names = useNames(asked, opened !== undefined && (seen ?? seenAs(opened)) !== "hidden");
+  const hidden = opened !== undefined && (seen ?? seenAs(opened)) === "hidden";
+  // A hidden Hand's screen asks the index nothing, and neither does a sheet opened over it.
+  useQuietIndex(hidden);
+  const names = useNames(asked, opened !== undefined && !hidden);
   return opened ? withPeople(routeHandsOf(opened, { lists: LIST_SHAKERS }), accounts, names) : [];
 }
 

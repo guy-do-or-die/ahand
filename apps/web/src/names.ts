@@ -73,6 +73,28 @@ export async function nameFits(name: string, source: ReadSource): Promise<boolea
   }
 }
 
+/**
+ * Screens that ask no index while they are on (a hidden Hand's): one count of them, so a layer over
+ * them (the person sheet) asks none either, whatever is pressed there.
+ */
+let quietScreens = 0;
+
+/** While `on`, the page under it asks the index nothing (`indexQuietHere`). */
+export function useQuietIndex(on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    quietScreens++;
+    return () => {
+      quietScreens--;
+    };
+  }, [on]);
+}
+
+/** Whether a screen now on asks the index nothing: a layer over it then asks none either. */
+export function indexQuietHere(): boolean {
+  return quietScreens > 0;
+}
+
 /** Whether a Farcaster name may stand on screen as it came: the same check as `nameFits`, at once. */
 export function farcasterNameFits(name: string): boolean {
   return name.length > 0 && name.length <= LONGEST && /^[a-z0-9][a-z0-9-]{0,15}(\.[a-z0-9-]+)*$/.test(name);

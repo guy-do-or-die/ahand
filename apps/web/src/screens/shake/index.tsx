@@ -244,7 +244,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       const pass = await makeShake(opened, terms, config.site, LINK_OPTIONS, signer).catch((error: unknown) => {
         if (!(error instanceof PassedAnonymously)) throw error;
         setAnonymous(true);
-        if (keep === 0 && named && wallet.address && named.toLowerCase() === wallet.address.toLowerCase()) payee = undefined;
+        if (keep === 0 && typeof picked === "object" && !picked.chosen && named && wallet.address && named.toLowerCase() === wallet.address.toLowerCase()) payee = undefined;
         return makeShake(opened, { marginBps: keep, ...(payee ? { payee } : {}) }, config.site, LINK_OPTIONS);
       });
       if (!live.current) return;

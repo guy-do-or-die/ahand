@@ -18,6 +18,8 @@ export interface PayeeChoice {
   signing: GiveSigning;
   /** The payee is the raiser's or the token's own address: allowed, and the person was asked. */
   flagged?: "raiser" | "token";
+  /** The person pressed for this choice themselves, rather than the screen starting on it. */
+  chosen?: true;
 }
 
 /** What the picker reports: a payeeChoice, "none" where nobody may be named, or undefined while the choice is not complete. */
