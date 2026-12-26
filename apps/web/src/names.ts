@@ -33,9 +33,11 @@ export interface AccountName {
   source: NameSource;
   /** Another account earlier on the same route has this very default name. */
   another?: true;
+  /** With a name from Farcaster: the account's number there, as the same answer gave it, to open its profile by. */
+  fid?: number;
 }
 
-export type FoundNames = Partial<Record<ReadSource, string>>;
+export type FoundNames = Partial<Record<ReadSource, string>> & { farcasterFid?: number };
 
 /** Which name stands first: inside a Farcaster client the one people there know, elsewhere the chain's. */
 export function nameOrder(inFarcaster: boolean): readonly ReadSource[] {
@@ -83,7 +85,9 @@ export async function namesIn(answer: unknown, accounts: readonly string[]): Pro
     // A Farcaster account has many addresses; a name on a chain leads to one, and it must be this.
     if (source !== "farcaster" && (typeof item.address !== "string" || item.address.toLowerCase() !== account)) continue;
     if (!(await nameFits(item.identity, source))) continue;
-    found.set(account, { ...found.get(account), [source]: item.identity });
+    // The index writes a Farcaster account's number among its aliases, as "farcaster,#5650".
+    const fid = source === "farcaster" ? (item.aliases as unknown[]).map((alias) => (typeof alias === "string" ? /^farcaster,#(\d{1,12})$/.exec(alias)?.[1] : undefined)).find((each) => each !== undefined) : undefined;
+    found.set(account, { ...found.get(account), [source]: item.identity, ...(fid ? { farcasterFid: Number(fid) } : {}) });
   }
   return found;
 }
@@ -92,7 +96,7 @@ export async function namesIn(answer: unknown, accounts: readonly string[]): Pro
 export function pickName(found: FoundNames | undefined, order: readonly ReadSource[]): AccountName | undefined {
   for (const source of order) {
     const name = found?.[source];
-    if (name) return { name: source === "farcaster" ? `@${name}` : name, source };
+    if (name) return { name: source === "farcaster" ? `@${name}` : name, source, ...(source === "farcaster" && found?.farcasterFid ? { fid: found.farcasterFid } : {}) };
   }
   return undefined;
 }

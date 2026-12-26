@@ -193,7 +193,7 @@ export const STAND_MINI_APP = "https://farcaster.xyz/miniapps/stand/ahand";
  * (src/names.ts): two of anvil's test accounts (5 and 8) have names, every other account has none.
  */
 export const STAND_NAMES = {
-  "0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc": { farcaster: "mila", ens: "mila.eth" },
+  "0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc": { farcaster: "mila", ens: "mila.eth", farcasterFid: 7 },
   "0x23618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8f": { ens: "ravi.eth" },
 } as const;
 

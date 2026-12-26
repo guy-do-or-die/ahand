@@ -7,7 +7,7 @@ import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { NAME_SOURCE, nameFits, useNames, type AccountName, type NameSource } from "../names";
-import { useClientUser } from "../miniapp";
+import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
@@ -95,8 +95,9 @@ function RowLink({ to, label, value, testId }: { to: string; label: string; valu
  * in the calm view and whole under the lens, copied by a press. `sub` is one more quiet line.
  * With `onName` the name is pressed: in the viewer's own sheet it opens the same account as anyone
  * else is shown it, and the mark after the name is the one a row that opens something ends with.
+ * `onNameSays` names what the press opens, when it is not that: a Farcaster profile in a client.
  */
-function Head({ address, title, sub, onName }: { address?: Address | undefined; title: string; sub?: ReactNode; onName?: () => void }) {
+function Head({ address, title, sub, onName, onNameSays }: { address?: Address | undefined; title: string; sub?: ReactNode; onName?: () => void; onNameSays?: { label: string; testId: string } }) {
   const lens = useLens();
   return (
     <div className="ah-person__head">
@@ -104,9 +105,9 @@ function Head({ address, title, sub, onName }: { address?: Address | undefined; 
       <div className="flex min-w-0 flex-col">
         <h2 className="ah-person__name">
           {onName ? (
-            <button type="button" className="ah-person__as" title={t("common.person.asOthers")} data-testid={TID.shell.personAsOthers} onClick={onName}>
+            <button type="button" className="ah-person__as" title={onNameSays?.label ?? t("common.person.asOthers")} data-testid={onNameSays?.testId ?? TID.shell.personAsOthers} onClick={onName}>
               {title}
-              <span className="sr-only">, {t("common.person.asOthers")}</span>
+              <span className="sr-only">, {onNameSays?.label ?? t("common.person.asOthers")}</span>
               {/* A word joiner: the mark never goes to a line of its own, away from the name's last word. */}
               <span aria-hidden="true">{"\u2060"}</span>
               <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
@@ -347,10 +348,17 @@ function Other({ address, name, nameFrom, role, mine = false }: { address: Addre
   ) : undefined;
   const lens = useLens();
   const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} /> : null;
+  const fid = useFarcasterNumber(address, name !== undefined && nameFrom === "farcaster", mine);
   return (
     <>
       <div className="ah-person__who">
-        <Head address={address} title={name ?? t("common.person.other")} sub={sub} />
+        <Head
+          address={address}
+          title={name ?? t("common.person.other")}
+          sub={sub}
+          // Inside a client a Farcaster name opens that account's profile there.
+          {...(fid ? { onName: () => void openProfile(fid), onNameSays: { label: t("common.person.farcasterProfile"), testId: TID.shell.personProfile } } : {})}
+        />
         <Signals key={address} address={address} facts />
       </div>
       {lens ? (
@@ -364,6 +372,23 @@ function Other({ address, name, nameFrom, role, mine = false }: { address: Addre
       )}
     </>
   );
+}
+
+/**
+ * The Farcaster number of an account shown under a name from Farcaster, inside a client only. Another
+ * account's comes with its name in the index's answer, which the screen already asked for it (names.ts
+ * keeps it, so nothing new is asked); the viewer's own is the client's own account (`useClientUser`),
+ * since their own sheet asks no index.
+ */
+function useFarcasterNumber(address: Address, fromFarcaster: boolean, mine: boolean): number | undefined {
+  const inClient = useInMiniApp();
+  const user = useClientUser();
+  const ask = inClient && fromFarcaster && !mine;
+  const accounts = useMemo(() => (ask ? [address] : []), [ask, address]);
+  const indexed = useNames(accounts, ask).get(address.toLowerCase());
+  if (!inClient || !fromFarcaster) return undefined;
+  if (mine) return whoByClient() ? user?.fid : undefined;
+  return indexed?.source === "farcaster" ? indexed.fid : undefined;
 }
 
 /**

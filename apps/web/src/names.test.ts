@@ -33,6 +33,17 @@ describe("whose a name is", () => {
     expect((await namesIn([entry("ens", "mila.eth", MILA, OTHER)], [MILA])).size).toBe(0);
   });
 
+  test("a Farcaster account's number comes from its aliases, and stands with its name when that name is the one picked", async () => {
+    const mila = { ...entry("farcaster", "mila", MILA), aliases: [...entry("farcaster", "mila", MILA).aliases, "farcaster,#5650"] };
+    const found = await namesIn([mila, entry("ens", "mila.eth", MILA)], [MILA]);
+    expect(found.get(MILA.toLowerCase())).toEqual({ farcaster: "mila", ens: "mila.eth", farcasterFid: 5650 });
+    expect(pickName(found.get(MILA.toLowerCase()), ["farcaster", "ens"])).toEqual({ name: "@mila", source: "farcaster", fid: 5650 });
+    expect(pickName(found.get(MILA.toLowerCase()), ["ens", "farcaster"])).toEqual({ name: "mila.eth", source: "ens" });
+    // Anything else among the aliases is no number.
+    const odd = { ...entry("farcaster", "mila", MILA), aliases: [...entry("farcaster", "mila", MILA).aliases, "farcaster,#5x", "ens,#7"] };
+    expect((await namesIn([odd], [MILA])).get(MILA.toLowerCase())).toEqual({ farcaster: "mila" });
+  });
+
   test("a name of an address nobody asked about is dropped, and so is anything that is not a list of names", async () => {
     expect((await namesIn([entry("ens", "mila.eth", OTHER)], [MILA])).size).toBe(0);
     for (const answer of [undefined, null, {}, "x", [null], [{ platform: "ens" }], [{ platform: "lens", identity: "mila", aliases: [] }]]) expect((await namesIn(answer, [MILA])).size, JSON.stringify(answer)).toBe(0);

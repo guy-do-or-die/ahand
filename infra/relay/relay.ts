@@ -101,7 +101,7 @@ export interface RelayOptions {
    * GET /ns/batch/<JSON list of "platform,address"> answers from this table in the index's shape.
    * Keyed by address in lower case. A relay started without it answers with no names.
    */
-  names?: Readonly<Record<string, Readonly<Partial<Record<"farcaster" | "ens" | "basenames", string>>>>>;
+  names?: Readonly<Record<string, Readonly<Partial<Record<"farcaster" | "ens" | "basenames", string>> & { farcasterFid?: number }>>>;
   /** Lower storage limits than the defaults (MAX_EVENTS, MAX_STORED_BYTES, MAX_EVENT_BYTES), for tests. */
   limits?: { maxEvents?: number; maxStoredBytes?: number; maxEventBytes?: number };
 }
@@ -112,7 +112,9 @@ export function namesAnswer(ids: unknown, table: NonNullable<RelayOptions["names
   return ids.flatMap((id) => {
     const [platform, address] = String(id).toLowerCase().split(",") as ["farcaster" | "ens" | "basenames", string];
     const identity = table[address]?.[platform];
-    return identity ? [{ address, identity, platform, displayName: identity, aliases: [`${platform},${identity}`, `${platform},${address}`] }] : [];
+    // A Farcaster account's number stands among its aliases, as the index writes it ("farcaster,#5650").
+    const fid = platform === "farcaster" ? table[address]?.farcasterFid : undefined;
+    return identity ? [{ address, identity, platform, displayName: identity, aliases: [`${platform},${identity}`, `${platform},${address}`, ...(fid ? [`farcaster,#${fid}`] : [])] }] : [];
   });
 }
 

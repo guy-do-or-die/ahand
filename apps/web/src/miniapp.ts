@@ -56,6 +56,8 @@ let client: Sdk | undefined;
 /** The client's own account as the client says it (`context.user`): what it calls the person, not a proof. */
 let clientUser: { fid: number; username?: string } | undefined;
 let sends: ClientSends | undefined;
+/** What the client said it can do (`getCapabilities`), once it said so. */
+let capabilities: readonly string[] = [];
 let asking: Promise<Sdk> | undefined;
 let outside: Promise<undefined> | undefined;
 const listeners = new Set<() => void>();
@@ -92,6 +94,7 @@ export function miniAppAtLast(): Promise<Sdk | undefined> {
         tell();
         resolve(sdk);
         const can = await sdk.getCapabilities();
+        capabilities = can;
         sends = { post: can.includes("actions.composeCast"), message: context.client?.clientFid === FARCASTER_FID && can.includes("actions.openUrl") };
         tell();
       } catch {
@@ -301,6 +304,22 @@ export async function openMessages(): Promise<boolean> {
   if (!sdk) return false;
   try {
     await sdk.actions.openUrl(MESSAGES);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opens a Farcaster account's profile in the client, by its number: the client's own way where it
+ * has one (`viewProfile`), else Farcaster's address for a profile (docs.farcaster.xyz, intent URLs).
+ * False outside a client, or when the client could not.
+ */
+export async function openProfile(fid: number): Promise<boolean> {
+  if (!client || !Number.isSafeInteger(fid) || fid <= 0) return false;
+  try {
+    if (capabilities.includes("actions.viewProfile")) await client.actions.viewProfile({ fid });
+    else await client.actions.openUrl(`https://farcaster.xyz/~/profiles/${fid}`);
     return true;
   } catch {
     return false;

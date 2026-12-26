@@ -43,12 +43,12 @@ export async function insideFarcaster(context: BrowserContext, { account: index,
     };
     const answer = async (name: string, value: unknown): Promise<unknown> => {
       if (name === "context") return { client: { platformType: "mobile", clientFid: 9152, added: false }, user };
-      if (name === "getCapabilities") return ["wallet.getEthereumProvider", "actions.ready", "actions.openUrl", "actions.composeCast"];
+      if (name === "getCapabilities") return ["wallet.getEthereumProvider", "actions.ready", "actions.openUrl", "actions.composeCast", "actions.viewProfile"];
       if (name === "ethProviderRequestV2") {
         const request = value as { id: number; method: string; params?: unknown };
         return { jsonrpc: "2.0", id: request.id, ...(await wallet(request.method, request.params)) };
       }
-      if (name === "openUrl" || name === "composeCast") asked.push(`${name} ${JSON.stringify(value)}`);
+      if (name === "openUrl" || name === "composeCast" || name === "viewProfile") asked.push(`${name} ${JSON.stringify(value)}`);
       return undefined;
     };
     page.ReactNativeWebView = {

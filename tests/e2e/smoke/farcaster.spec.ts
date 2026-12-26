@@ -286,3 +286,35 @@ test("inside a client, logged in with its own account, one's own sheet is under 
   await expect(other.getByTestId("shell-person-as-others")).not.toContainText("@");
   await odd.close();
 });
+
+test("inside a client a name from Farcaster opens that account's profile there; in a browser the name opens nothing more", async ({ browser }) => {
+  test.setTimeout(120_000);
+  // Account 5 is "mila" on Farcaster on the stand (infra/stand/stand.ts STAND_NAMES), number 7.
+  const raising = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(raising, { account: 5 });
+  const raiser = await raising.newPage();
+  await raiser.goto("/raise");
+  await compose(raiser, { title: "Who can lend a ladder this weekend?", reward: "5", mode: "public" });
+  await swipe(raiser, 5);
+  await expect(raiser.getByTestId("raise-up")).toBeVisible({ timeout: 30_000 });
+  const link = await linkIn(raiser.getByTestId("raise-copy"));
+  await raising.close();
+
+  const reading = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(reading, { account: 2 });
+  const reader = await reading.newPage();
+  await reader.goto(link);
+  await reader.getByTestId("kit-hand-raiser").click();
+  const sheet = reader.getByTestId("shell-person");
+  await expect(sheet).toContainText("@mila", { timeout: 20_000 });
+  await reader.getByTestId("shell-person-profile").click();
+  await expect.poll(() => asked(reader)).toContain(`viewProfile ${JSON.stringify({ fid: 7 })}`);
+  await reading.close();
+
+  const plain = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await plain.goto(link);
+  await plain.getByTestId("kit-hand-raiser").click();
+  await expect(plain.getByTestId("shell-person")).toContainText("mila", { timeout: 20_000 });
+  await expect(plain.getByTestId("shell-person-profile")).toHaveCount(0);
+  await plain.close();
+});

@@ -102,6 +102,7 @@ const en = {
   "common.person.sheet.other": "Account",
   "common.person.sheet.asOthers": "How others see you",
   "common.person.asOthers": "how others see you",
+  "common.person.farcasterProfile": "profile on Farcaster",
   "common.person.me": "You",
   "common.person.other": "Someone",
   "common.person.loggedOut": "Not logged in on this device.",

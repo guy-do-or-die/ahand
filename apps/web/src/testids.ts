@@ -83,6 +83,7 @@ export const TID = {
     personLens: "shell-person-lens",
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
     personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
+    personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there
     personBack: "shell-person-back", // from that view back to the viewer's own sheet
     personAdd: "shell-person-add", // "Add money" under the balance; aria-pressed while its ways are open
     personOut: "shell-person-out", // "Take out" under the balance; aria-pressed while its form is open
