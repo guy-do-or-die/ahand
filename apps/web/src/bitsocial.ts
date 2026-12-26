@@ -93,9 +93,13 @@ async function read(url: string, ports: Ports): Promise<Record<string, unknown>>
   return (await response.json()) as Record<string, unknown>;
 }
 
-/** The community's open Hands as its node names them. */
+/** The community's Hands as its node names them: the open ones, then the thanked ones, which an older node does not give. */
 export async function listedHands(config: Place, ports: Ports = {}): Promise<ListedHand[]> {
-  const { hands } = await read(`${config.node}/hands`, ports);
+  const { hands, thanked } = await read(`${config.node}/hands`, ports);
+  return [...listedOf(hands), ...listedOf(thanked).map((one) => ({ ...one, thanked: true as const }))];
+}
+
+function listedOf(hands: unknown): ListedHand[] {
   return (Array.isArray(hands) ? hands : []).flatMap((one: Record<string, unknown>) => {
     const [chain, core, handId, ...more] = String(one?.hand).split("/");
     if (more.length > 0 || !/^[0-9]{1,15}$/.test(chain ?? "") || !isAddress(core ?? "") || !/^[0-9]{1,78}$/.test(handId ?? "") || !isPath(one.link) || !isPath(one.address)) return [];

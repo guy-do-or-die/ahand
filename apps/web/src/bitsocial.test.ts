@@ -118,6 +118,10 @@ test("the board is Hands by number, their paths on this site and nothing that le
   const answer = { hands: [good, { ...good, link: "https://elsewhere.example/x" }, { ...good, address: "//elsewhere.example" }, { ...good, hand: "84532/nothing/62" }, null] };
   const read = (async (url: string) => ((seen.url = url), Response.json(answer))) as unknown as typeof fetch;
   expect(await listedHands(config, { fetch: read })).toEqual([{ hand, link: good.link, address: good.address, comments: 2 }]);
+  expect(await listedHands(config, { fetch: (async () => Response.json({ ...answer, thanked: [{ ...good, hand: `84532/${core}/3` }] })) as unknown as typeof fetch })).toEqual([
+    { hand, link: good.link, address: good.address, comments: 2 },
+    { hand: { ...hand, handId: "3" }, link: good.link, address: good.address, comments: 2, thanked: true },
+  ]);
   expect(seen.url).toBe("https://node.example/hands");
   await expect(listedHands(config, { fetch: (async () => new Response("no", { status: 502 })) as unknown as typeof fetch })).rejects.toThrow("502");
 });

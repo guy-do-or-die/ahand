@@ -147,6 +147,10 @@ describe("the board and its comments", () => {
     ]);
   });
 
+  test("the thanked Hands are given apart from the open ones, and one taken out is in neither", () => {
+    expect(boardOf(talk(), "thanked")).toEqual([{ hand: "84532/0xc0/3", post: "QmOver", link: "/3?d=z", address: "/3?d=z", comments: 1 }]);
+  });
+
   test("a thread is read while its post stands, and written while its Hand is open and the keeper lets it", () => {
     expect(threadOf(talk(), "84532/0xc0/1")).toEqual({ listed: true, post: "QmOne", open: true, comments: [{ id: "a", publication: { content: "hi" }, raiser: "0x1" }] });
     expect(threadOf(talk(), "84532/0xc0/3")).toMatchObject({ listed: true, open: false, comments: [{ id: "c" }] });
@@ -214,7 +218,7 @@ describe("the public door", () => {
         check: async (post): Promise<Checked> => (asked.push(post), { ok: true, key: "k", handId: "1", expiry: 1, block: "1", raiser: "0x0000000000000000000000000000000000000001", address: "/1?d=x" }),
         publish: async () => ({ ok: true, cid: "Qm" }),
         say: async (publication, raiser) => (asked.push({ publication, raiser }), { ok: true, cid: "QmSaid" }),
-        board: () => boardOf(talk()),
+        board: (state) => boardOf(talk(), state),
         thread: (hand) => threadOf(talk(), hand),
         health: () => ({ ok: true }),
         log: () => undefined,
@@ -266,7 +270,8 @@ describe("the public door", () => {
   test("the board and a thread are read, a comment goes through with the raiser's mark, each held to a limit", async () => {
     const { base, asked } = await open({}, new Bucket(2, 60_000));
     const read = async (path: string) => (await fetch(base + path, { headers: { origin: site } })).json();
-    expect(((await read("/hands")) as { hands: unknown[] }).hands).toHaveLength(2);
+    const board = (await read("/hands")) as { hands: unknown[]; thanked: unknown[] };
+    expect([board.hands.length, board.thanked.length]).toEqual([2, 1]);
     expect(await read("/comments?hand=84532%2F0xC0%2F1")).toMatchObject({ listed: true, post: "QmOne" });
     expect(await read("/comments")).toEqual({ listed: false });
     const say = async (body: unknown) => {

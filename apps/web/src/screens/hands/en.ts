@@ -2,7 +2,7 @@
 const en = {
   "hands.title": "Open hands",
   "hands.lead": "Whoever raises a hand decides whether to list it here. The rest are passed on by link only.",
-  "hands.yours": "Need help too?",
+  "hands.thanked": "Thanked",
   "hands.empty": "No open hands right now.",
   "hands.failed": "The list didn't load.",
   "hands.again": "Try again",

@@ -40,6 +40,8 @@ export interface ListedHand {
   /** Its own address with its public words, as a path of this site. */
   address: string;
   comments: number;
+  /** The list names it among the thanked ones, not the open ones. */
+  thanked?: true;
 }
 
 /** A comment whose author's signature was checked. */
@@ -103,7 +105,7 @@ export interface Listing {
   elsewhere: { name: string; at: string; url: string };
   /** Who stands first on the route of a Hand found through it, when the configuration names one. */
   shaker?: ListShaker;
-  /** The open Hands in it, the newest first. Rejects when the list does not answer. */
+  /** The open Hands in it, the newest first, then the thanked ones it still names. Rejects when the list does not answer. */
   hands(): Promise<ListedHand[]>;
   /** What is said of a Hand, by its inbox key; undefined when the list does not have the Hand. */
   thread(hand: HandRef, inbox: Hex | undefined): Promise<Thread | undefined>;

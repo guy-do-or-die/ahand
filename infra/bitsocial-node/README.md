@@ -7,7 +7,7 @@ A public Hand can stand in an open list for readers of another network (`lists` 
 - takes a Hand's post at `POST /relay`, already signed by the raiser's own key for that Hand. It cannot change a word and is not the post's author;
 - lets a post in only if its link opens a live public Hand in Core and its title and details are the Hand's own (`check.ts`), whichever way the post came;
 - closes the post when Core says the Hand was thanked, refunded or ran out of time (`watch.ts`);
-- gives the open Hands it holds at `GET /hands` and what is said under one at `GET /comments?hand=<chain>/<core>/<number>`, for the site's page of open Hands and its comments;
+- gives the open Hands it holds and the thanked ones, apart, at `GET /hands` and what is said under one at `GET /comments?hand=<chain>/<core>/<number>`, for the site's page of open Hands and its comments;
 - takes a comment under an open Hand at `POST /comment`, signed by its author, and from any other Bitsocial client the usual way (`talk.ts`). A comment is plain text of at most 1,000 characters. Another client may put it under another comment, and the site shows all of them in the order of time. A rewritten one is refused, so what people answered to stays what it was. Its author may delete it.
 
 - says to the site a Hand's link is on that a comment came (`tell.ts`, `POST /api/notify/commented` with the Hand and the comment's id), so its notify server can tell the raiser ([notifications](../../docs/notify.md)). The raiser's own comment is not told of.

@@ -38,10 +38,10 @@ export interface Listed {
 const shown = (talk: Talk, cid: string) => (talk.comments?.[cid] ?? []).filter((said) => !said.gone);
 const path = (link: string) => link.slice(new URL(link).origin.length);
 
-/** The open Hands of the community, the newest first. */
-export function boardOf(talk: Talk): Listed[] {
+/** The Hands of the community that stand so in Core, the newest first. */
+export function boardOf(talk: Talk, state: "open" | "thanked" = "open"): Listed[] {
   return Object.entries(talk.posts)
-    .flatMap(([hand, post]) => (post.state === "open" && post.address ? [{ hand, post: post.cid, link: path(post.link), address: post.address, comments: shown(talk, post.cid).length }] : []))
+    .flatMap(([hand, post]) => (post.state === state && post.address ? [{ hand, post: post.cid, link: path(post.link), address: post.address, comments: shown(talk, post.cid).length }] : []))
     .reverse();
 }
 

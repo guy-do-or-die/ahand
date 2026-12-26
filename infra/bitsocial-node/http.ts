@@ -17,7 +17,7 @@ export interface Doors {
   publish(publication: Record<string, unknown>): Promise<Relayed>;
   /** Passes on a comment, with the raiser's mark when it came with one. */
   say(publication: Record<string, unknown>, raiser?: string): Promise<Relayed>;
-  board(): Listed[];
+  board(state: "open" | "thanked"): Listed[];
   thread(hand: string): Thread;
   health(): { ok: boolean } & Record<string, unknown>;
   log(event: string, fields?: Record<string, unknown>): void;
@@ -88,7 +88,7 @@ const askerOf = (req: IncomingMessage) => String(req.headers["x-forwarded-for"] 
 
 /**
  * The public door: `POST /relay {publication}` takes a Hand's post, `POST /comment {publication, raiser?}`
- * a comment under one, `GET /hands` gives the board, `GET /comments?hand=<chain>/<core>/<number>` what is
+ * a comment under one, `GET /hands` gives the open Hands and the thanked ones, `GET /comments?hand=<chain>/<core>/<number>` what is
  * said of a Hand, and `GET /health`. Nothing else. Twenty posts or comments at once from one address and
  * one more every ten seconds: a room behind one address can raise Hands together, a script cannot spend
  * the node's reads of the chain. Reading costs the node no chain, and is held to 120 at once, two a second.
@@ -106,7 +106,7 @@ export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000), reads =
       }
       if ((path === "/hands" || path === "/comments") && req.method === "GET") {
         if (!reads.take(askerOf(req))) throw new Answer(429, "too-many");
-        return send(res, 200, path === "/hands" ? { hands: doors.board() } : doors.thread(new URLSearchParams(query).get("hand")?.toLowerCase() ?? ""));
+        return send(res, 200, path === "/hands" ? { hands: doors.board("open"), thanked: doors.board("thanked") } : doors.thread(new URLSearchParams(query).get("hand")?.toLowerCase() ?? ""));
       }
       if (path !== "/relay" && path !== "/comment") throw new Answer(404, "no-such-route");
       if (req.method === "OPTIONS") {

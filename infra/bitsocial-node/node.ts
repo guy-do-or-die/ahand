@@ -340,7 +340,7 @@ publicDoor({
   check,
   publish,
   say,
-  board: () => boardOf(state),
+  board: (is) => boardOf(state, is),
   thread: (hand) => threadOf(state, hand),
   // Not well once Core has not been read for two minutes: posts would stay open past their Hands.
   health: () => ({ ok: Date.now() - readAt < 120_000, community: publicKey, paused: state.paused === true, block: state.lastBlock ?? null, updatedAt: community.updatedAt ?? null }),
