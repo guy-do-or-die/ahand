@@ -257,3 +257,32 @@ for (const [what, signs] of [
     expect(await linkIn(shaker.getByTestId("shake-copy"))).toBe(made);
     await context.close();
   });
+
+test("inside a client, logged in with its own account, one's own sheet is under the name the client calls it by, and no index is asked for it", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(context, { account: 2, user: { fid: 4242, username: "stand-person" } });
+  const page = await context.newPage();
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (/\/ns\/batch\//.test(request.url())) asked.push(request.url());
+  });
+  await page.goto("/");
+  await page.getByTestId("shell-person-open").click();
+  await expect(page.getByTestId("shell-person-as-others")).toContainText("@stand-person", { timeout: 20_000 });
+  await page.keyboard.press("Escape");
+  await lensOn(page);
+  await page.getByTestId("shell-person-open").click();
+  await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "farcaster");
+  await expect(page.getByTestId("shell-person-name-from")).not.toContainText("read through");
+  expect(asked.filter((url) => url.toLowerCase().includes(account(2).address.slice(2).toLowerCase()))).toEqual([]);
+  // A name the client gives that a name may not be stays the worked-out one.
+  await context.close();
+  const odd = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(odd, { account: 2, user: { fid: 4243, username: "Not A Name!" } });
+  const other = await odd.newPage();
+  await other.goto("/");
+  await other.getByTestId("shell-person-open").click();
+  await expect(other.getByTestId("shell-person-as-others")).toBeVisible({ timeout: 20_000 });
+  await expect(other.getByTestId("shell-person-as-others")).not.toContainText("@");
+  await odd.close();
+});

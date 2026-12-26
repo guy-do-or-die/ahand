@@ -53,6 +53,8 @@ export interface ClientSends {
 }
 
 let client: Sdk | undefined;
+/** The client's own account as the client says it (`context.user`): what it calls the person, not a proof. */
+let clientUser: { fid: number; username?: string } | undefined;
 let sends: ClientSends | undefined;
 let asking: Promise<Sdk> | undefined;
 let outside: Promise<undefined> | undefined;
@@ -82,6 +84,8 @@ export function miniAppAtLast(): Promise<Sdk | undefined> {
         const context = await sdk.context;
         if (!context || client) return;
         client = sdk;
+        const user = context.user;
+        clientUser = user && typeof user.fid === "number" ? { fid: user.fid, ...(typeof user.username === "string" ? { username: user.username } : {}) } : undefined;
         // Every client casts, so "Post" stands until the client's own list leaves it out. Messages wait for that list.
         sends = { post: true, message: false };
         // No style of the page depends on the client: a screen inside it is the screen any phone shows (docs/phone.md).
@@ -136,6 +140,14 @@ function subscribe(listener: () => void): () => void {
 /** Whether this page runs inside a Farcaster client; re-renders once the client answers. */
 export function useInMiniApp(): boolean {
   return useSyncExternalStore(subscribe, inMiniApp, () => false);
+}
+
+/**
+ * The client's own account, as the client says it, undefined outside one. It is the client's word, so
+ * it names only the account the client itself logged in (wallet/who.ts `whoByClient`), never another.
+ */
+export function useClientUser(): { fid: number; username?: string } | undefined {
+  return useSyncExternalStore(subscribe, () => clientUser, () => undefined);
 }
 
 /** Where the client can send a link, undefined outside one; re-renders once the client answers and once it says what it can do. */

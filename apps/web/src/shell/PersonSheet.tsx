@@ -6,7 +6,9 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, useNames, type NameSource } from "../names";
+import { NAME_SOURCE, nameFits, useNames, type AccountName, type NameSource } from "../names";
+import { useClientUser } from "../miniapp";
+import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { handsFor, useMyHands, useShaken } from "../screens/my/hooks";
@@ -127,23 +129,38 @@ function Head({ address, title, sub, onName }: { address?: Address | undefined; 
 }
 
 /**
- * The viewer's own name: the one worked out from their address (names.ts, default-name.ts), the
- * name a Hand's card gives an account no index knows. The sheet asks no index for it: opening
- * one's own sheet would tell the index this reader's network address and account together, on any
- * screen, a hidden Hand's too. A name the account has elsewhere stands where the viewer chose to
- * pass a Hand on under it (/shake).
+ * The viewer's own name. Inside a Farcaster client, logged in with the client's own account, it is
+ * the name the client calls that account by (`context.user.username`, as "@name"): the client knows
+ * it without asking anyone. Elsewhere it is the one worked out from the address (names.ts,
+ * default-name.ts), the name a Hand's card gives an account no index knows. The sheet asks no index
+ * for it: opening one's own sheet would tell the index this reader's network address and account
+ * together, on any screen, a hidden Hand's too. A name the account has elsewhere stands where the
+ * viewer chose to pass a Hand on under it (/shake).
  */
-function useOwnName(address: Address | undefined) {
+function useOwnName(address: Address | undefined): AccountName | undefined {
   const own = useMemo(() => (address ? [address] : []), [address]);
-  return useNames(own, false).get(address?.toLowerCase() ?? "");
+  const worked = useNames(own, false).get(address?.toLowerCase() ?? "");
+  const user = useClientUser();
+  const [said, setSaid] = useState<string>();
+  useEffect(() => {
+    const name = user?.username;
+    setSaid(undefined);
+    if (!name || !address || !whoByClient()) return;
+    let live = true;
+    void nameFits(name, "farcaster").then((fits) => live && fits && setSaid(`@${name}`));
+    return () => {
+      live = false;
+    };
+  }, [user?.username, address]);
+  return said ? { name: said, source: "farcaster" } : worked;
 }
 
-/** Where a name is from, in one quiet line. */
-function NameFrom({ from }: { from: NameSource }) {
+/** Where a name is from, in one quiet line; `asked` false for a name no index was asked for (the client's own word). */
+function NameFrom({ from, asked = true }: { from: NameSource; asked?: boolean }) {
   return (
     <p className="ah-label m-0" data-testid={TID.shell.personNameFrom} data-value={from}>
       {from === "address" ? t("common.person.nameAddress") : from === "list" ? t("common.person.nameList") : t("common.person.nameFrom", { source: NAME_SOURCE[from] })}
-      {config.names && from !== "address" && from !== "list" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
+      {config.names && asked && from !== "address" && from !== "list" ? <Proof> {t("common.person.nameIndex", { index: new URL(config.names.resolver).host })}</Proof> : null}
     </p>
   );
 }
@@ -175,7 +192,8 @@ function Me({ address }: { address: Address | undefined }) {
         {address ? <Money address={address} /> : null}
         {address ? <Signals key={address} address={address} facts={false} own /> : null}
         {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
-        {lens && named ? <NameFrom from={named.source} /> : null}
+        {/* The own sheet asks no index: a name from Farcaster here is the client's own word. */}
+        {lens && named ? <NameFrom from={named.source} asked={false} /> : null}
       </div>
 
       {/* Only an account whose wallet Privy keeps has a count (wallet/state.ts `passkeys`). */}

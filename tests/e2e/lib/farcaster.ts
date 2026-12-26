@@ -20,11 +20,13 @@ export interface Phone {
    * `{ afterMs: Infinity }`, nothing at all. By default it signs at once.
    */
   signs?: { code: number; message: string } | { afterMs: number; refuse?: boolean };
+  /** The client's own account as its context says it (`context.user`); fid 1 with no name by default. */
+  user?: { fid: number; username?: string };
 }
 
-export async function insideFarcaster(context: BrowserContext, { account: index, shares = false, signs }: Phone): Promise<void> {
-  const said = { rpc: readStand().rpc, holder: account(index).address, shares, signs: signs && "afterMs" in signs && !Number.isFinite(signs.afterMs) ? { afterMs: -1 } : (signs ?? null) };
-  await context.addInitScript(({ rpc, holder, shares, signs }) => {
+export async function insideFarcaster(context: BrowserContext, { account: index, shares = false, signs, user = { fid: 1 } }: Phone): Promise<void> {
+  const said = { rpc: readStand().rpc, holder: account(index).address, shares, signs: signs && "afterMs" in signs && !Number.isFinite(signs.afterMs) ? { afterMs: -1 } : (signs ?? null), user };
+  await context.addInitScript(({ rpc, holder, shares, signs, user }) => {
     const asked: string[] = [];
     const page = window as unknown as Record<string, unknown>;
     page.clientAsked = asked;
@@ -40,7 +42,7 @@ export async function insideFarcaster(context: BrowserContext, { account: index,
       return answer.error ? { error: answer.error } : { result: answer.result };
     };
     const answer = async (name: string, value: unknown): Promise<unknown> => {
-      if (name === "context") return { client: { platformType: "mobile", clientFid: 9152, added: false }, user: { fid: 1 } };
+      if (name === "context") return { client: { platformType: "mobile", clientFid: 9152, added: false }, user };
       if (name === "getCapabilities") return ["wallet.getEthereumProvider", "actions.ready", "actions.openUrl", "actions.composeCast"];
       if (name === "ethProviderRequestV2") {
         const request = value as { id: number; method: string; params?: unknown };
