@@ -12,9 +12,15 @@
     </style>
   </head>
   <body>
-    <p>Asks this client's wallet a few requests and writes down the answers. Nothing is sent anywhere, no signature is shown.</p>
+    <p>Asks this client's wallet a few requests and writes down the answers. No signature is shown. "Full round" also asks one transaction of 0 to yourself on Base, which your wallet shows before anything is sent.</p>
+    <button id="full">Full round, now</button>
+    <button id="quiet">After 3 min of quiet</button>
     <button id="bridge">Run, as aHand does</button>
     <button id="sdk">Run, over the SDK</button>
+    <br />
+    <button id="shown">The wallet showed a window</button>
+    <button id="none">No window came</button>
+    <button id="stop">Give up waiting</button>
     <button id="copy">Copy</button>
     <pre id="log"></pre>
     <script type="module" src="/diag/wallet.js"></script>

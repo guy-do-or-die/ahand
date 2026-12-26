@@ -3,7 +3,12 @@
  * down what each answered and how long it took. It exists to learn why the phone apps' wallet
  * refuses aHand's keys confirmation now and then ("Origin not allowed", "wallets:connect"), and
  * keeps nothing: no request leaves the page but to the client, and no signature is shown, only
- * its length. Built by `bun run diag` in apps/web into public/diag/wallet.js.
+ * its length. Each wait is written every 5 s, and each failure whole (code, message, details,
+ * data). "Full round" also asks one transaction of 0 to the account itself, which the wallet shows
+ * before anything is sent, to tell a failure of signatures from one of the wallet as a whole; "After
+ * 3 min of quiet" asks nothing for three minutes, then signs, to tell a cold wallet from a broken
+ * one. The person writes down with two buttons whether the wallet showed its window. Built by
+ * `bun run diag` in apps/web into public/diag/wallet.js.
  */
 import { miniAppHost, sdk } from "@farcaster/miniapp-sdk";
 
@@ -25,8 +30,9 @@ function say(line: string): void {
 
 function wordsOf(error: unknown): string {
   if (!error || typeof error !== "object") return String(error);
-  const e = error as { code?: unknown; message?: unknown; details?: unknown; shortMessage?: unknown };
-  return [e.code, e.message, e.details].filter((x) => x !== undefined && x !== "").map(String).join(" · ").slice(0, 300);
+  const e = error as { code?: unknown; message?: unknown; details?: unknown; data?: unknown };
+  const data = e.data === undefined ? undefined : typeof e.data === "string" ? e.data : JSON.stringify(e.data);
+  return [e.code, e.message, e.details, data].filter((x) => x !== undefined && x !== "").map(String).join(" · ").slice(0, 600);
 }
 
 /** What an answer is, without giving away a signature: its kind and length. */
@@ -45,16 +51,66 @@ const bridgeAsk: Ask = async (method, params) => {
   return response?.result;
 };
 
+/** The longest a request is waited for before the page goes on (and says that what follows may queue behind it). */
+const LONGEST_MS = 180_000;
+/** "Give up waiting": ends the wait for the request now standing. */
+let giveUp: (() => void) | undefined;
+
 async function timed(label: string, ask: Ask, method: string, params?: unknown): Promise<unknown> {
   const t = performance.now();
+  const tick = setInterval(() => say(`…    ${label}: no answer yet, ${Math.round((performance.now() - t) / 1000)} s`), 5_000);
+  const stop = new Promise<"stopped">((resolve) => {
+    giveUp = () => resolve("stopped");
+    setTimeout(() => resolve("stopped"), LONGEST_MS);
+  });
   try {
-    const value = await ask(method, params);
-    say(`ok   ${label} ${Math.round(performance.now() - t)}ms → ${shapeOf(value)}`);
-    return value;
+    const value = await Promise.race([ask(method, params).then((v) => ({ v })), stop]);
+    if (value === "stopped") {
+      say(`STOP ${label} ${Math.round(performance.now() - t)}ms: no answer; what follows may queue behind it`);
+      return undefined;
+    }
+    say(`ok   ${label} ${Math.round(performance.now() - t)}ms → ${shapeOf(value.v)}`);
+    return value.v;
   } catch (error) {
     say(`FAIL ${label} ${Math.round(performance.now() - t)}ms → ${wordsOf(error)}`);
     return undefined;
+  } finally {
+    clearInterval(tick);
+    giveUp = undefined;
   }
+}
+
+const hexOf = (text: string) => "0x" + [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** Fresh after opening: plain reads, a signature, one transaction of 0 to itself, the signature again. */
+async function full(ask: Ask): Promise<void> {
+  say("— full round over the client's bridge (as aHand)");
+  const accounts = (await timed("eth_accounts", ask, "eth_accounts")) as string[] | undefined;
+  const asked = (await timed("eth_requestAccounts", ask, "eth_requestAccounts")) as string[] | undefined;
+  await timed("eth_chainId", ask, "eth_chainId");
+  await timed("eth_blockNumber", ask, "eth_blockNumber");
+  const me = accounts?.[0] ?? asked?.[0];
+  if (!me) return say("no account, round stops");
+  await timed("personal_sign", ask, "personal_sign", [hexOf("aHand wallet check"), me]);
+  say("next: a transaction of 0 to yourself on Base, shown by the wallet first; confirm it if the window comes");
+  await timed("eth_sendTransaction 0 to self", ask, "eth_sendTransaction", [{ from: me, to: me, value: "0x0", chainId: "0x2105" }]);
+  await timed("personal_sign, again", ask, "personal_sign", [hexOf("aHand wallet check, again"), me]);
+  say("— full round done");
+}
+
+/** Nothing asked for three minutes, then the two signatures aHand asks. */
+async function quiet(ask: Ask): Promise<void> {
+  say("— quiet: nothing is asked for 180 s");
+  for (let left = 180; left > 0; left -= 15) {
+    say(`quiet, ${left} s left`);
+    await new Promise((r) => setTimeout(r, 15_000));
+  }
+  const accounts = (await timed("eth_accounts", ask, "eth_accounts")) as string[] | undefined;
+  const me = accounts?.[0];
+  if (!me) return say("no account, round stops");
+  await timed("personal_sign", ask, "personal_sign", [hexOf("aHand wallet check"), me]);
+  await timed("typed, aHand keys exactly", ask, "eth_signTypedData_v4", [me, JSON.stringify(keysTyped(me, PURPOSE))]);
+  say("— quiet round done");
 }
 
 function keysTyped(raiser: string, purpose: string) {
@@ -117,6 +173,11 @@ async function main(): Promise<void> {
 }
 
 document.getElementById("bridge")?.addEventListener("click", () => void round(bridgeAsk, "the client's bridge (as aHand)"));
+document.getElementById("full")?.addEventListener("click", () => void full(bridgeAsk));
+document.getElementById("quiet")?.addEventListener("click", () => void quiet(bridgeAsk));
+document.getElementById("shown")?.addEventListener("click", () => say("person: the wallet showed its window"));
+document.getElementById("none")?.addEventListener("click", () => say("person: no window came"));
+document.getElementById("stop")?.addEventListener("click", () => (giveUp ? giveUp() : say("nothing is being waited for")));
 document.getElementById("sdk")?.addEventListener("click", () => (sdkAsk ? void round(sdkAsk, "the SDK provider") : say("no SDK provider")));
 document.getElementById("copy")?.addEventListener("click", () => void navigator.clipboard?.writeText(lines.join("\n")).then(() => say("copied"), () => say("copy refused")));
 void main();
