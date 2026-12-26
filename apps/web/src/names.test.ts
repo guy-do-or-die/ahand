@@ -34,14 +34,17 @@ describe("whose a name is", () => {
   });
 
   test("a Farcaster account's number comes from its aliases, and stands with its name when that name is the one picked", async () => {
-    const mila = { ...entry("farcaster", "mila", MILA), aliases: [...entry("farcaster", "mila", MILA).aliases, "farcaster,#5650"] };
+    const mila = { ...entry("farcaster", "mila", MILA), aliases: [...entry("farcaster", "mila", MILA).aliases, "farcaster,#123456789"] };
     const found = await namesIn([mila, entry("ens", "mila.eth", MILA)], [MILA]);
-    expect(found.get(MILA.toLowerCase())).toEqual({ farcaster: "mila", ens: "mila.eth", farcasterFid: 5650 });
-    expect(pickName(found.get(MILA.toLowerCase()), ["farcaster", "ens"])).toEqual({ name: "@mila", source: "farcaster", fid: 5650 });
+    expect(found.get(MILA.toLowerCase())).toEqual({ farcaster: "mila", ens: "mila.eth", farcasterFid: 123456789 });
+    expect(pickName(found.get(MILA.toLowerCase()), ["farcaster", "ens"])).toEqual({ name: "@mila", source: "farcaster", fid: 123456789 });
     expect(pickName(found.get(MILA.toLowerCase()), ["ens", "farcaster"])).toEqual({ name: "mila.eth", source: "ens" });
     // Anything else among the aliases is no number.
     const odd = { ...entry("farcaster", "mila", MILA), aliases: [...entry("farcaster", "mila", MILA).aliases, "farcaster,#5x", "ens,#7"] };
     expect((await namesIn([odd], [MILA])).get(MILA.toLowerCase())).toEqual({ farcaster: "mila" });
+    // A later Farcaster name without a number does not keep an earlier one's.
+    const later = entry("farcaster", "milo", MILA);
+    expect((await namesIn([mila, later], [MILA])).get(MILA.toLowerCase())).toEqual({ farcaster: "milo" });
   });
 
   test("a name of an address nobody asked about is dropped, and so is anything that is not a list of names", async () => {

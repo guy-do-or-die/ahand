@@ -20,3 +20,16 @@ test("the relay answers a batch of names from its table, to any page, and nothin
     await relay.stop();
   }
 });
+
+test("a Farcaster account's number stands among its aliases, as the index writes it", async () => {
+  const relay = startRelay({ port: 0, log: () => {}, names: { [MILA]: { farcaster: "mila", ens: "mila.eth", farcasterFid: 7 } } });
+  try {
+    const answer = await fetch(`http://127.0.0.1:${relay.port}/ns/batch/${encodeURIComponent(JSON.stringify([`farcaster,${MILA}`, `ens,${MILA}`]))}`);
+    expect((await answer.json()) as unknown).toEqual([
+      { address: MILA, identity: "mila", platform: "farcaster", displayName: "mila", aliases: ["farcaster,mila", `farcaster,${MILA}`, "farcaster,#7"] },
+      { address: MILA, identity: "mila.eth", platform: "ens", displayName: "mila.eth", aliases: ["ens,mila.eth", `ens,${MILA}`] },
+    ]);
+  } finally {
+    await relay.stop();
+  }
+});

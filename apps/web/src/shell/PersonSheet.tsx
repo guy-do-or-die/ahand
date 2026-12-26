@@ -6,7 +6,7 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, nameFits, useNames, type AccountName, type NameSource } from "../names";
+import { NAME_SOURCE, farcasterNameFits, useNames, type AccountName, type NameSource } from "../names";
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
@@ -142,17 +142,9 @@ function useOwnName(address: Address | undefined): AccountName | undefined {
   const own = useMemo(() => (address ? [address] : []), [address]);
   const worked = useNames(own, false).get(address?.toLowerCase() ?? "");
   const user = useClientUser();
-  const [said, setSaid] = useState<string>();
-  useEffect(() => {
-    const name = user?.username;
-    setSaid(undefined);
-    if (!name || !address || !whoByClient()) return;
-    let live = true;
-    void nameFits(name, "farcaster").then((fits) => live && fits && setSaid(`@${name}`));
-    return () => {
-      live = false;
-    };
-  }, [user?.username, address]);
+  // Worked out as the sheet is drawn, never swapped in a moment later: a name is never changed under the reader's eyes.
+  const name = user?.username;
+  const said = name && address && whoByClient() && farcasterNameFits(name) ? `@${name}` : undefined;
   return said ? { name: said, source: "farcaster" } : worked;
 }
 
@@ -347,7 +339,8 @@ function Other({ address, name, nameFrom, role, mine = false }: { address: Addre
     <span className="ah-label">{t(`common.person.role.${role}`)}</span>
   ) : undefined;
   const lens = useLens();
-  const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} /> : null;
+  // The viewer's own account shown as others see it: its name was asked of no index (useOwnName).
+  const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} asked={!mine} /> : null;
   const fid = useFarcasterNumber(address, name !== undefined && nameFrom === "farcaster", mine);
   return (
     <>

@@ -318,8 +318,15 @@ export async function openMessages(): Promise<boolean> {
 export async function openProfile(fid: number): Promise<boolean> {
   if (!client || !Number.isSafeInteger(fid) || fid <= 0) return false;
   try {
-    if (capabilities.includes("actions.viewProfile")) await client.actions.viewProfile({ fid });
-    else await client.actions.openUrl(`https://farcaster.xyz/~/profiles/${fid}`);
+    if (capabilities.includes("actions.viewProfile")) {
+      await client.actions.viewProfile({ fid });
+      return true;
+    }
+  } catch {
+    // The client's own way failed: its address for a profile below.
+  }
+  try {
+    await client.actions.openUrl(`https://farcaster.xyz/~/profiles/${fid}`);
     return true;
   } catch {
     return false;

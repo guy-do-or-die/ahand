@@ -285,6 +285,10 @@ test("inside a client, logged in with its own account, one's own sheet is under 
   await page.getByTestId("shell-person-open").click();
   await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "farcaster");
   await expect(page.getByTestId("shell-person-name-from")).not.toContainText("read through");
+  // The same in what others are shown of the account: its name was asked of no index either.
+  await page.getByTestId("shell-person-as-others").click();
+  await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "farcaster");
+  await expect(page.getByTestId("shell-person-name-from")).not.toContainText("read through");
   expect(asked.filter((url) => url.toLowerCase().includes(account(2).address.slice(2).toLowerCase()))).toEqual([]);
   // A name the client gives that a name may not be stays the worked-out one.
   await context.close();

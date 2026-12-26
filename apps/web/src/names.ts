@@ -61,7 +61,7 @@ const LONGEST = 64;
  */
 export async function nameFits(name: string, source: ReadSource): Promise<boolean> {
   if (name.length === 0 || name.length > LONGEST) return false;
-  if (source === "farcaster") return /^[a-z0-9][a-z0-9-]{0,15}(\.[a-z0-9-]+)*$/.test(name);
+  if (source === "farcaster") return farcasterNameFits(name);
   if (source === "basenames" && !name.endsWith(".base.eth")) return false;
   if (/^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(name)) return true;
   if (!name.includes(".") || /^[\x00-\x7f]*$/.test(name)) return false;
@@ -71,6 +71,11 @@ export async function nameFits(name: string, source: ReadSource): Promise<boolea
   } catch {
     return false;
   }
+}
+
+/** Whether a Farcaster name may stand on screen as it came: the same check as `nameFits`, at once. */
+export function farcasterNameFits(name: string): boolean {
+  return name.length > 0 && name.length <= LONGEST && /^[a-z0-9][a-z0-9-]{0,15}(\.[a-z0-9-]+)*$/.test(name);
 }
 
 /** The names in an index's answer, by account (lower case), for the accounts asked and no other. */
@@ -87,7 +92,13 @@ export async function namesIn(answer: unknown, accounts: readonly string[]): Pro
     if (!(await nameFits(item.identity, source))) continue;
     // The index writes a Farcaster account's number among its aliases, as "farcaster,#5650".
     const fid = source === "farcaster" ? (item.aliases as unknown[]).map((alias) => (typeof alias === "string" ? /^farcaster,#(\d{1,12})$/.exec(alias)?.[1] : undefined)).find((each) => each !== undefined) : undefined;
-    found.set(account, { ...found.get(account), [source]: item.identity, ...(fid ? { farcasterFid: Number(fid) } : {}) });
+    // A Farcaster name and its number are kept together: a later name never keeps an earlier one's number.
+    const next: FoundNames = { ...found.get(account), [source]: item.identity };
+    if (source === "farcaster") {
+      if (fid) next.farcasterFid = Number(fid);
+      else delete next.farcasterFid;
+    }
+    found.set(account, next);
   }
   return found;
 }
