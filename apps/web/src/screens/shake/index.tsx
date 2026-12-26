@@ -372,9 +372,6 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
               }
             : {})}
         >
-          <p className="ah-label m-0" role="status">
-            {t("shake.making")}
-          </p>
           {ownWindow(wallet) && typed.asking && !dropped ? <WindowWhy>{t("shake.name.window")}</WindowWhy> : null}
         </Busy>
       ) : null}

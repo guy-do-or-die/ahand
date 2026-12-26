@@ -103,7 +103,7 @@ const en = {
   "hand.comments.as": "Comment under your name?",
   "hand.comments.as.own": "Everyone can open your profile from the comment.",
   "hand.comments.as.none": "You get a made-up name, a new one under every hand.",
-  "hand.comments.window": "Your account confirms that the name is yours. Nothing is paid.",
+  "hand.comments.window": "Your account confirms that the name is yours.",
   "hand.comments.noName": "This kind of account can't put its name on a comment. Choose “Anonymously”.",
 };
 

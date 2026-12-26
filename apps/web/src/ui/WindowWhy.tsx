@@ -4,7 +4,7 @@ import { TID } from "../testids";
 
 /**
  * Why the account's own window has just opened, in one line under what is being done: what the
- * thing it asks for does, and what it does not take. A screen shows it only while that window is
+ * thing it asks for does. A screen shows it only while that window is
  * open and only for an account with a window of its own (wallet/state.ts `ownWindow`): an account
  * Privy keeps confirms on the page itself, where the steps already say what is happening.
  *
