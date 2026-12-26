@@ -22,7 +22,7 @@ import { useWords } from "./words";
  * The code opens in a sheet over the page, at a size a camera reads, and closing it leaves the
  * page as it was: a code drawn inside the list would push the list apart. A screen whose link is
  * mostly handed on face to face (`codeOnPage`: a Shake's) draws the code at the top of the block
- * instead, at the same size, and the list has no row for it: the phone is held up as it is. A code
+ * instead, a little smaller, and the list has no row for it: the phone is held up as it is. A code
  * too dense to read stays behind its row. Where the page's code opens a Farcaster client
  * (`clientQr`), one line under it says so, and the list keeps a row for the site's own code, for
  * someone with no Farcaster. The code on paper is the same code in another place, so the way to
@@ -100,7 +100,7 @@ export function LinkOut({
   const client = onPage && clientQr !== undefined;
   // The code to scan: in the page or in its own sheet.
   const codeOf = (value: string, testId: string | undefined, inPage: boolean) => (
-    <div className="ah-qr-sheet" data-testid={testId} data-value={value}>
+    <div className={inPage ? "ah-qr-sheet ah-qr-sheet--page" : "ah-qr-sheet"} data-testid={testId} data-value={value}>
       <Qr value={value} />
       {/* Under the page's code: where a client's code opens. In the sheet: the long address's line, or the short one's, when to open it (on the page that stands under the copy row). */}
       {inPage ? (client ? <p className="ah-label m-0">{words.qrInClient}</p> : null) : made ? <p className="ah-label m-0">{words.short.hint}</p> : qrNote ? <p className="ah-label m-0">{qrNote}</p> : null}

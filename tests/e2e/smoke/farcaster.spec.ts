@@ -174,6 +174,9 @@ test("after a pass the code stands on the page; made in a client, a public Hand'
   const box = (await code.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(844);
+  // And the first of the link's ways under it, on a phone's screen as a client leaves it (about 660 px high).
+  const first = (await shaker.getByTestId("shake-copy").locator("button").first().boundingBox())!;
+  expect(first.y + first.height).toBeLessThanOrEqual(660);
   const passed = await linkIn(shaker.getByTestId("shake-copy"));
   const path = new URL(passed).pathname;
   await expect(code).toHaveAttribute("data-value", `${STAND_MINI_APP}${path}`);

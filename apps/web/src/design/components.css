@@ -2320,6 +2320,14 @@ span.ah-exact[title^="0x"] {
   align-items: center;
   width: min(100%, 340px);
 }
+/* A code on the page (LinkOut `codeOnPage`): a camera still reads it at arm's length, and the first of
+   the link's ways stays in sight under it on a phone. */
+.ah-qr-sheet--page {
+  padding: 0;
+}
+.ah-qr-sheet--page .ah-qr {
+  width: min(100%, 280px);
+}
 
 /* ── Cost line ── */
 .ah-cost {

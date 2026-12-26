@@ -1,5 +1,5 @@
 import { marginOf, shakesLeft, readDescription, type OpenedAddress, type ShakerSigner } from "@ahand/sdk";
-import { useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { withInk } from "@ahand/card";
 import { useCardInk } from "../../shell/card-ink";
 import type { Address, TypedDataDefinition } from "viem";
@@ -439,6 +439,9 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   );
 }
 
+/** Room left over the heading when the ready link's screen opens at it, CSS pixels. */
+const HEADING_ROOM = 16;
+
 /**
  * The new link: what the written link says, read back from its own bytes and marked "checked
  * here", then the code to scan, the copy row and Share, then the link as a chat will show it. A
@@ -454,18 +457,21 @@ function MadeView({ made, decimals, reward, casting, open, message }: { made: Ma
   // The short link of the new address, made once it is on screen (short-view.tsx): open for a public Hand passed on as it came.
   const short = useShort(address, open);
   const inMiniApp = useInMiniApp();
-  // The screen opens at its top, the code in sight: the form under it was scrolled down to its action.
-  // Again once the short link settles and the code comes in over the copy row, which a browser that
-  // keeps what is in view in place (WebKit) would otherwise scroll down to. Nothing is given back:
-  // whatever scrollTo returns is not the effect's to clean up.
+  // The screen opens at its heading, the code and the first of the link's ways in sight: the form
+  // under it was scrolled down to its action, and the site's header above it is not what a person
+  // holding the phone up needs. Again once the short link settles and the code comes in over the
+  // copy row, which a browser that keeps what is in view in place (WebKit) would otherwise scroll
+  // down to. Nothing is given back: whatever scrollTo returns is not the effect's to clean up.
+  const heading = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    window.scrollTo(0, 0);
+    const top = heading.current ? heading.current.getBoundingClientRect().top + window.scrollY - HEADING_ROOM : 0;
+    window.scrollTo(0, Math.max(0, top));
   }, [short.status]);
   // Made inside a client, an open short link's code opens the next person's client on the Hand.
   const clientQr = short.status === "made" && inMiniApp ? inClient(short.address, config.miniApp, config.site) : undefined;
   const sharePct = `${percent(readBack.marginBps, lang)}${reward > 0n ? ` (${money(shareOf(reward, readBack.marginBps), decimals, lang)})` : ""}`;
   return (
-    <div className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
+    <div ref={heading} className="mx-auto flex w-full max-w-[620px] flex-col gap-6">
       <Title>{t("shake.made")}</Title>
       <div className="flex flex-col gap-2" data-testid={TID.shake.readBack} data-payee={readBack.payee ?? ""} data-bps={readBack.marginBps} data-shakes={readBack.shakes}>
         <p className="m-0 text-[length:var(--fs-body-lg)] font-bold leading-snug">
