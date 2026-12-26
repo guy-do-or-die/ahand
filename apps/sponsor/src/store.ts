@@ -1,8 +1,10 @@
 import { createHmac, randomUUID } from "node:crypto";
 
 /**
- * The day's bounds and the turn to send, in Redis over REST as Upstash serves it: the same store and
- * the same two names in the environment as the count server's (apps/count/src/store.ts).
+ * The day's bounds and the turn to send, in Redis over REST as Upstash serves it. The store has two
+ * names of its own in the environment, not the count server's (apps/count/src/store.ts), though both
+ * servers stand in one project: a stranger can use up a store's month through this server, and then
+ * nobody can thank for a free Hand. The counts must not go with it.
  *
  * A day is one hash: `spent` in gwei, how many operations each person and each address had, by a mark
  * of that day alone (`markOf`), and a mark of each operation taken. It ends a day after its day.
@@ -63,8 +65,8 @@ export function restCommand(url: string, token: string, fetchFn: typeof fetch = 
 
 /** The store the environment names, or undefined where either value is missing. */
 export function commandOf(env: Record<string, string | undefined>): Command | undefined {
-  const url = env.UPSTASH_REDIS_REST_URL?.trim();
-  const token = env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const url = env.SPONSOR_REDIS_REST_URL?.trim();
+  const token = env.SPONSOR_REDIS_REST_TOKEN?.trim();
   return url && token ? restCommand(url, token) : undefined;
 }
 

@@ -98,7 +98,7 @@ describe.skipIf(!program)("a real Redis over REST", () => {
         }
       },
     });
-    command = commandOf({ UPSTASH_REDIS_REST_URL: front.url.href, UPSTASH_REDIS_REST_TOKEN: "a-token" })!;
+    command = commandOf({ SPONSOR_REDIS_REST_URL: front.url.href, SPONSOR_REDIS_REST_TOKEN: "a-token" })!;
   });
 
   afterAll(async () => {

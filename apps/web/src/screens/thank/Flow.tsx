@@ -159,7 +159,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   // What it costs stands by the button for as long as it can be pressed, after a press that came to nothing too.
   const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
   const cost = useCost(priced ? calls : undefined, ready ? wallet.address : undefined, chainId);
-  const free = useFree(ready && view?.reward === 0n && !needsSetup && wallet.email === true);
+  const free = useFree(ready && view?.reward === 0n && !needsSetup && wallet.email === true, "thank");
 
   /** Reads this Hand's logs in the receipt's block again and flags each row as the chain shows it. */
   const flagLanded = useCallback(
@@ -273,7 +273,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     setOutcome(undefined);
     setStarting(true);
     // Asked at the press too: the line may not have had its answer yet, or it is out of date.
-    const paid = view?.reward === 0n && !needsSetup && (await freeNow());
+    const paid = view?.reward === 0n && !needsSetup && (await freeNow("thank"));
     setStarting(false);
     if (free && !paid) {
       notFree();

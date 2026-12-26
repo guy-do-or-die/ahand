@@ -187,7 +187,7 @@ async function post(account: PrivateKeyAccount, call: Call, token: string | unde
 }
 
 try {
-  check("the server says it is open", ((await (await fetch(route.server)).json()) as { open: boolean }).open);
+  check("the server says it is open", ((await (await fetch(route.server)).json()) as { raise: boolean }).raise);
 
   const person = privateKeyToAccount(generatePrivateKey());
   const token = await tokenOf("did:privy:one");
@@ -335,7 +335,7 @@ try {
   dayGwei = spent + 10;
   handle = make();
   await refused("anything past the day's bound", post(fresh(), raiseOf().call, await tokenOf("did:privy:late")), /the day is full/);
-  check("the server says it is closed then", !((await (await fetch(route.server)).json()) as { open: boolean }).open);
+  check("the server says it is closed then", !((await (await fetch(route.server)).json()) as { raise: boolean }).raise);
   dayGwei = DAY;
   handle = make();
   await rpc("anvil_setBalance", [payer.address, "0x1"]);

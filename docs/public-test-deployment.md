@@ -15,7 +15,7 @@ How this repository is served at two addresses, one on Base and one on Base Sepo
 | Branches it builds | every one (`<branch>.ahand.in`) | `main` alone (`git.deploymentEnabled`) |
 | Farcaster's manifest and the notify server | yes | no: the manifest is signed for one address |
 | Counts | yes | no: numbers of play are not numbers of use |
-| Variables its functions need | `NOTIFY_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`; to pay the gas of Hands with no reward, `SPONSOR_KEY` too ([turning it on](sponsor.md#turning-it-on)) | none |
+| Variables its functions need | `NOTIFY_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`; to pay the gas of Hands with no reward, `SPONSOR_KEY`, `SPONSOR_REDIS_REST_URL`, `SPONSOR_REDIS_REST_TOKEN` too ([turning it on](sponsor.md#turning-it-on)) | none |
 | Search engines | welcome | told to leave it out (`X-Robots-Tag: noindex`) |
 
 Both come from the same push, so neither falls behind, and each is rolled back on its own. `bun apps/web/deploy.ts write` writes both `vercel.json`, and `apps/web/tests/vercel.test.ts` holds each to a fresh build of its site. An address stands once, as `site` of its network's configuration: the test site's in `base-sepolia.json`, the site's in `base.json`. To rename the test site change it there, run `write`, and let the tests name what else says it (this page, the README and the name the `branch-domains` workflow leaves alone).

@@ -400,7 +400,7 @@ export default function RaiseScreen() {
       keysAsked.current = 0;
       setKeysAgain(false);
       const draft: Draft = { title, content, reward, days, mode, minClaimBps, payoutGasK };
-      const paid = reward === 0n && (await freeNow());
+      const paid = reward === 0n && (await freeNow("raise"));
       if (free && !paid) {
         // The line under the button said it is free, and it is not any more: said first, never charged by this press.
         notFree();
@@ -446,7 +446,7 @@ export default function RaiseScreen() {
 
   /* ── what the swipe would send, tried and priced before anything is sent ── */
   const priced = usePriced(reward, expiry, minClaimBps, payoutGasK, wallet.address);
-  const free = useFree(reward === 0n && wallet.email === true);
+  const free = useFree(reward === 0n && wallet.email === true, "raise");
 
   const reached: TxReached = (tx.state.reached ?? "sent") as TxReached;
   const sentence = (p: Problem) =>

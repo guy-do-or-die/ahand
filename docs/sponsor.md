@@ -4,18 +4,20 @@ A Hand with no reward locks no money, but raising it and thanking for it are tra
 
 It pays for two things and nothing else: `raise` with a reward of zero, and `thank` for a Hand whose reward is zero, asked by its own raiser. Passing a Hand on and answering it are signatures and cost nothing anyway. A Hand with a reward pays its own gas, in USDC or in ETH ([app](app.md#logging-in-through-privy)).
 
-It works for a wallet Privy keeps. A crypto wallet, and the account a Farcaster client gives, send their own transactions and pay for them in ETH: no server can pay in their place.
+The app asks it for a wallet Privy keeps. A crypto wallet, and the account a Farcaster client gives, send their own transactions and pay for them in ETH: they do not sign the operation this server takes. The server itself cannot tell one from the other: Privy's token says who is in, not how they came or which wallet is theirs, so a program that logs in with a key of its own and signs by itself is paid for too, within the same bounds.
+
+It does not pay for keeping a Hand open longer, for closing one after its expiry, for recording Signals, nor for a thanks once the Hand has a reward: its raiser, who had the money to add, pays that one. A thanks to a helper whose account is not on the chain yet takes two steps and is paid by the raiser as well.
 
 ## How it goes
 
-1. The app asks `GET /api/sponsor`. While the day has room it answers `{"open": true}`, and the cost line says "sending it is free for you". Otherwise the line says the cost, as for any other Hand.
+1. The app asks `GET /api/sponsor`. It answers what the day has room for, `{"raise": true, "thank": true}`, and the cost line says "sending it is free for you". Otherwise the line says the cost, as for any other Hand.
 2. The person presses once. Their wallet signs one ERC-4337 operation: this one call, from their own address, with no paymaster and no fee. An address's first operation also carries its EIP-7702 delegation to Simple7702Account, the same one gas in USDC uses.
 3. The app posts the operation with the person's Privy access token. The server checks it, puts it in a transaction of its own to EntryPoint 0.8 and pays for that transaction.
 4. The app follows the operation on the chain, as it follows one it gave a bundler.
 
 The server can send what was signed, once, or not send it. It cannot change the call, act for the person or hold anything of theirs. If it is closed, out of money or gone, the line under the button says what the action costs, and the person pays as everyone did before.
 
-A person who was told it is free is never charged by the same press. When the server turns them down, the app says so and that nothing was sent, the line shows the cost, and the next press is theirs to make. Who had their share of the day is not asked again in that tab. A lost thanks can be given up ("Stop waiting"): Core takes one thanks for a Hand, so another press is safe.
+A person who was told it is free is never charged by the same press. When the server turns them down, the app says so and that nothing was sent, the line shows the cost, and the next press is theirs to make. Who had their share of the day is not asked again in that tab. A lost thanks can be given up ("Stop waiting"): Core takes one thanks for a Hand, so another press sends no second thanks; one that goes the person's own way meanwhile may cost its gas and come to nothing.
 
 ## What it checks
 
@@ -37,10 +39,14 @@ What the trial shows can differ in the block. A sender can change their account'
 ## Its bounds
 
 - A person and an address have `PER_DAY` operations a day each (6): a few Hands with their thanks.
-- A day has a bound for everybody, counted at the most each transaction may cost, about three times what it does: `DAY_ETH`, 0.00135 ETH, about two dollars on 2026-12-21, some four hundred first Hands. A full day then really spends some 70 cents.
+- A day has a bound for everybody, counted at the most each transaction may cost, about three times what it does: `DAY_ETH`, 0.00135 ETH, about two dollars on 2026-12-21, some four hundred first Hands. A full day of ordinary Hands then really spends some 70 cents; one filled on purpose, with operations that use all they may, more than a dollar.
+- Raises may fill two thirds of the day (`RAISES`); the rest is for thanks, so that a day full of new Hands leaves room to thank for those already up.
+- A raise leaves a whole day's bound in the server's account, for thanks alone: with less than that in it no new Hand is paid for.
 - The server's account holds a few dollars. That is the one bound nothing can get past, whatever is wrong with the rest: keep little on it.
 
-Accounts by email are free to make, so the first bound only slows somebody down. A person who wants to can use up a day; others then pay their own gas until midnight in UTC. It takes some 20 to 60 accounts to use up a day.
+Accounts are free to make, and one that logs in with a wallet needs no mailbox, only a new key: a program can make them, so the first bound only slows somebody down. A person who wants to can use up a day, thanks and all; others then pay their own gas until midnight in UTC, and who has nothing cannot thank till then. It takes some 20 to 60 accounts to use up a day.
+
+One transaction goes at a time. Some ten people who press within the same few seconds all get their turn; of more, some are turned down with nothing sent and may press again after a minute.
 
 On a fork of Base Sepolia (2026-12-21) a first raise took 207 000 gas, a later one 167 000 and a thanks with no passes 154 000. At Base's 0.006 gwei and 1 477 dollars an ether that is $0.0018, $0.0015 and $0.0014, and Ethereum's part of the cost is a small addition.
 
@@ -50,23 +56,24 @@ On a fork of Base Sepolia (2026-12-21) a first raise took 207 000 gas, a later o
 
 ## What it keeps
 
-One Redis hash a day, beside the [counts](count.md) and in the same store: gwei spent, a number under a mark for each person and each address, and a mark for each operation. A mark is an HMAC of the day and the id under the server's key: without that key it cannot be read back, matched to the chain or to another day's. The hash ends a day after its day. The log says what was done or refused and why, and names nobody.
+One Redis hash a day, in a store of its own: gwei spent, a number under a mark for each person and each address, and a mark for each operation. A mark is an HMAC of the day and the id under the server's key: without that key it cannot be read back, matched to the chain or to another day's. The hash ends a day after its day. The log says what was done or refused and why, and names nobody.
 
 What anybody can see: the transaction, from the server's address, with the person's address in it. So the Hands aHand paid for are marked on the chain as such. Privy is asked for its public keys only, never about a person. The site's host sees each request as it comes: the IP address, the person's address and their Privy login together. The server keeps none of the three.
 
 ## Turning it on
 
-`"sponsor": true` in the configuration builds the function into the site; the test site leaves it out. It pays nothing until its project's environment has:
+`"sponsor": true` in the configuration builds the function into the site, and the [watcher](watch.md) then asks it every quarter of an hour whether it can pay for a thanks. So the word goes in last, when the account, the store and the rule below are ready: before that the watcher rings, in public. After it run `bun apps/web/deploy.ts write`. The test site leaves the function out. It pays nothing until its project's environment has:
 
 For Production alone, so that no preview pays:
 
 - `SPONSOR_KEY`: the key of a new account of its own, 32 bytes of hex, used for nothing else. It must hold no code.
-- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`: the store, the same as the counts'.
+- `SPONSOR_REDIS_REST_URL`, `SPONSOR_REDIS_REST_TOKEN`: a Redis database of its own, never the [counts](count.md#the-store)'. A request with a good login takes four commands before anything is checked on the chain, and one that is paid for about ten, so somebody with one login can use up a free plan's month, 500 000 commands, in a day, without spending any of the day's bound. Past it the store refuses, nothing is paid, thanks neither, and counts in the same store would stop too. Take a plan paid by use, with a budget.
 - `SPONSOR_DAY_ETH`, optional: another bound for a day, at most 0.05.
+- `SPONSOR_RAISES`, optional: `off` pays for thanks and for no new Hand.
 
-Then limit `/api/sponsor` by IP address in the project's firewall, or give this server a Redis database of its own: refused requests are not counted in the day, and each reads the store and a node. An answer to "is it open" is kept for 30 seconds and shared by all who ask.
+Then limit `/api/sponsor` by IP address in the project's firewall, answering 429 and nothing else: the app reads a 429 as "not sent", and any other status as "may have been sent". People on one Wi-Fi share an address, so size the rule for a room: 300 requests in ten minutes is a start, and with it one address can make the store do at most some 170 000 commands a day. Refused requests are not counted in the day, and each reads the store and a node. An answer to "is it open" is kept for 30 seconds and shared by all who ask.
 
-To stop it, take the key out or empty the account, and build again.
+To stop it, set `SPONSOR_RAISES=off` and deploy again; when the last Hand it paid for has expired or been thanked, take the key out. Taking the key out at once, or emptying the account, stops it on the spot and leaves those raisers to pay for their thanks. A change in the environment takes effect with the next deployment.
 
 ## Tests
 

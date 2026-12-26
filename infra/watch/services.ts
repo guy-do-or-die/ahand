@@ -127,6 +127,16 @@ export async function lookAtSite(
     });
   }
 
+  // Thanks alone: raises may have filled their part of the day, or be closed on purpose.
+  if (config.sponsor) {
+    await add("site-sponsor", "aHand can pay for a thanks", async () => {
+      const response = await get("/api/sponsor");
+      const { thank } = (await response.json().catch(() => ({}))) as { thank?: unknown };
+      need(response.status === 200 && thank === true, `it answers ${response.status}: its day is full, its account is empty, or its key or store is missing`);
+      return "it pays for thanks";
+    });
+  }
+
   const seen: Found = { check: "site-seen", what: "the site's host lets the watcher look", holds: !away, ...(away ? { detail: away } : {}) };
   return { found: [seen, ...found.map((each) => (away && each.holds === false ? { ...each, holds: undefined } : each))], ...(kept ? { kept } : {}) };
 }

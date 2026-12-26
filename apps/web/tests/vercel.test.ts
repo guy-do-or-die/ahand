@@ -1004,11 +1004,11 @@ describe("the sponsor server's Vercel Function, alone under node", () => {
       const sent = await (await handler.fetch(new Request(at, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_sendUserOperation", params: [] }) }))).json();
       console.log("answer " + JSON.stringify({ open, sent }));
     `);
-    const { SPONSOR_KEY: _key, UPSTASH_REDIS_REST_URL: _url, UPSTASH_REDIS_REST_TOKEN: _token, ...env } = process.env;
+    const { SPONSOR_KEY: _key, SPONSOR_REDIS_REST_URL: _url, SPONSOR_REDIS_REST_TOKEN: _token, ...env } = process.env;
     const run = spawnSync(process.env.NODE_BIN ?? "node", [script, join(lambda, "apps/web", SPONSOR_ENTRY)], { encoding: "utf8", cwd: lambda, timeout: 60_000, env });
     expect(run.stderr).toBe("");
     const line = run.stdout.split("\n").find((text) => text.startsWith("answer "))!;
-    expect(JSON.parse(line.slice(7))).toEqual({ open: { open: false }, sent: { jsonrpc: "2.0", id: 1, error: { code: -32000, message: "nothing is paid here" } } });
+    expect(JSON.parse(line.slice(7))).toEqual({ open: { raise: false, thank: false }, sent: { jsonrpc: "2.0", id: 1, error: { code: -32000, message: "nothing is paid here" } } });
   }, 120_000);
 });
 

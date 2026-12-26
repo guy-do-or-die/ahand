@@ -75,11 +75,11 @@ describe("the site", () => {
     "/api/notify/ready": () => Response.json({ ok: true, key: `0x${"c".repeat(64)}` }),
     ...change,
   });
-  const look = async (change?: Record<string, () => Response>, options: { kept?: { hash: string; at: number }; hand?: number; vercelJson?: () => string | undefined } = {}) => {
+  const look = async (change?: Record<string, () => Response>, options: { kept?: { hash: string; at: number }; hand?: number; vercelJson?: () => string | undefined; sponsor?: boolean } = {}) => {
     const asked: string[] = [];
     const site = serve(table(change), asked);
-    const { hand = 29, kept, vercelJson = () => policy } = options;
-    const result = await lookAtSite({ ...config, site }, { commit: COMMIT, vercelJson }, { now: NOW, hand, kept, patience: HASTY });
+    const { hand = 29, kept, vercelJson = () => policy, sponsor = false } = options;
+    const result = await lookAtSite({ ...config, site, sponsor }, { commit: COMMIT, vercelJson }, { now: NOW, hand, kept, patience: HASTY });
     return { ...result, asked };
   };
 
@@ -136,6 +136,13 @@ describe("the site", () => {
     expect(blind.found.find((each) => each.check === "site-files")!.detail).toContain("build.json only");
   });
 
+  test("the server that pays for free Hands: held to thanks alone, and only where the site has it", async () => {
+    const says = (value: unknown) => look({ "/api/sponsor": json(value) }, { sponsor: true });
+    expect(failing((await says({ raise: false, thank: true })).found)).toEqual([]);
+    for (const value of [{ raise: true, thank: false }, { open: true }]) expect(failing((await says(value)).found)).toEqual(["site-sponsor"]);
+    expect((await look()).found.map((each) => each.check)).not.toContain("site-sponsor");
+  });
+
   test("what the notify server says is wrong is passed on", async () => {
     const { found } = await look({ "/api/notify/ready": () => Response.json({ ok: false, why: "this server has no key" }, { status: 503 }) });
     expect(found.find((each) => each.check === "site-notify")!.detail).toBe("it answers 503: this server has no key");
@@ -157,12 +164,12 @@ describe("the site", () => {
   test("with no Hand yet there is no card to ask for; with Core unread that is said", async () => {
     expect((await look(undefined, { hand: 0 })).found.map((each) => each.check)).not.toContain("site-card");
     const site = serve(table());
-    const { found } = await lookAtSite({ ...config, site }, { commit: COMMIT, vercelJson: () => policy }, { now: NOW, patience: HASTY });
+    const { found } = await lookAtSite({ ...config, site, sponsor: false }, { commit: COMMIT, vercelJson: () => policy }, { now: NOW, patience: HASTY });
     expect(unseen(found)).toEqual(["site-card"]);
   });
 
   test("a site that does not answer at all", async () => {
-    const { found } = await lookAtSite({ ...config, site: "http://127.0.0.1:1" }, { commit: COMMIT, vercelJson: () => policy }, { now: NOW, hand: 29, patience: HASTY });
+    const { found } = await lookAtSite({ ...config, site: "http://127.0.0.1:1", sponsor: false }, { commit: COMMIT, vercelJson: () => policy }, { now: NOW, hand: 29, patience: HASTY });
     expect(failing(found)).toEqual(["site-commit", "site-files", "site-card", "site-notify"]);
   });
 });

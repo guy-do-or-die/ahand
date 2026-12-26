@@ -9,7 +9,7 @@ import { before, dayOf, giveBack, inTurn, markOf, spentOn, take, type Command, t
  * The sponsor server as one web-standard handler (docs/sponsor.md). It speaks the part of a bundler's
  * JSON-RPC the app already speaks (ERC-7769), so an operation sent here is followed like any other:
  *
- *   GET  /api/sponsor   {"open": true} while there is something left of the day to pay with
+ *   GET  /api/sponsor   {"raise": true, "thank": true}: what there is something left of the day to pay for
  *   POST /api/sponsor   eth_sendUserOperation, with the person's Privy token as a bearer; the two
  *                       lookups answer null, since the app reads the chain itself
  *
@@ -28,11 +28,20 @@ export interface SponsorConfig {
   whoAsks: WhoAsks;
   /** The most a day may cost, in gwei. */
   dayGwei: number;
+  /** The most of it raises may take the day to, in gwei; the rest waits for thanks. 0 where new Hands are not paid for; RAISES of the day when absent. */
+  raisesGwei?: number;
   /** The most one transaction may cost, in gwei: past it the network is too dear, or a node's word on the fee is wrong. */
   mostGwei?: number;
   now?: () => number;
   log?: (line: string) => void;
 }
+
+/** What aHand pays for now. */
+export interface Open {
+  raise: boolean;
+  thank: boolean;
+}
+const CLOSED: Open = { raise: false, thank: false };
 
 const HEADERS = { "cache-control": "no-store" };
 const plain = (status: number, more: Record<string, string> = {}) => new Response(null, { status, headers: { ...HEADERS, ...more } });
@@ -40,6 +49,13 @@ const plain = (status: number, more: Record<string, string> = {}) => new Respons
 /** JSON-RPC's codes, and ERC-7769's for an operation a bundler does not take. */
 const CODES = { parse: -32700, request: -32600, method: -32601, params: -32602, refused: -32500, limit: -32505, closed: -32000 } as const;
 
+/**
+ * How much of a day raises may fill. A Hand aHand paid for is thanked by somebody who may have nothing,
+ * and before its expiry: a day full of raises would leave them unable to, so a third is kept for thanks.
+ */
+export const RAISES = 2 / 3;
+/** What a raise leaves in the account, in gwei: a whole day's bound, for thanks alone. An account that runs dry leaves people unable to thank as a full day does. */
+const leftFor = (action: "raise" | "thank", dayGwei: number) => (action === "raise" ? BigInt(dayGwei) * 1_000_000_000n : 0n);
 /** What a day has to have left for the server to say it is open: about one raise. */
 const ONE_GWEI = 4_000;
 /** Several raises at the fees of 2026-12-21, and more than a thanks at its largest. */
@@ -51,18 +67,22 @@ const OPEN_KEPT_MS = 30_000;
 
 export function sponsorFunction(config: SponsorConfig): (request: Request) => Promise<Response> {
   const { core, entryPoint, paying, whoAsks, dayGwei, mostGwei = MOST_GWEI, now = Date.now, log = () => undefined } = config;
-  let opened: { at: number; open: Promise<boolean> } | undefined;
+  const upTo = { raise: config.raisesGwei ?? Math.floor(dayGwei * RAISES), thank: dayGwei };
+  let opened: { at: number; open: Promise<Open> } | undefined;
 
-  const isOpen = async (): Promise<boolean> => {
-    if (!paying) return false;
+  const isOpen = async (): Promise<Open> => {
+    if (!paying) return CLOSED;
     if (!opened || now() - opened.at >= OPEN_KEPT_MS) {
       const { chain, store } = paying;
       // Everybody who asks meanwhile waits for this one reading. Not known is closed, and is not kept: the next one asks again.
-      const open: Promise<boolean> = Promise.all([spentOn(store, dayOf(now())), chain.held()]).then(
-        ([spent, held]) => spent + ONE_GWEI <= dayGwei && held >= BigInt(ONE_GWEI) * 1_000_000_000n,
+      const open: Promise<Open> = Promise.all([spentOn(store, dayOf(now())), chain.held()]).then(
+        ([spent, held]) => {
+          const room = (action: "raise" | "thank") => spent + ONE_GWEI <= upTo[action] && held >= BigInt(ONE_GWEI) * 1_000_000_000n + leftFor(action, dayGwei);
+          return { raise: room("raise"), thank: room("thank") };
+        },
         () => {
           if (opened?.open === open) opened = undefined;
-          return false;
+          return CLOSED;
         },
       );
       opened = { at: now(), open };
@@ -72,7 +92,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
 
   return async (request) => {
     if (new URL(request.url).pathname !== SPONSOR_PATH) return plain(404);
-    if (request.method === "GET") return Response.json({ open: await isOpen() }, { headers: HEADERS });
+    if (request.method === "GET") return Response.json(await isOpen(), { headers: HEADERS });
     if (request.method !== "POST") return plain(405, { allow: "GET, POST" });
     const text = await request.text();
     let id: unknown = null;
@@ -102,6 +122,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
     if (!op) return refuse(CODES.params, "not an operation this server reads");
     const paid = paidFor(op, core);
     if ("refused" in paid) return refuse(CODES.refused, paid.refused);
+    if (upTo[paid.action] === 0) return refuse(CODES.closed, "new Hands are not paid for now");
 
     const began = now();
     let room: Room;
@@ -129,7 +150,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
       const tried = await chain.tryOut(op, paid, opHash, authorization !== undefined);
       if ("refused" in tried) return refuse(CODES.refused, tried.refused);
       const { most, held, ...fees } = await chain.price(tried.gas, tried.data);
-      if (held < most) {
+      if (held < most + leftFor(paid.action, dayGwei)) {
         log("sponsor: the account has too little left");
         return refuse(CODES.closed, "nothing is left to pay with");
       }
@@ -145,7 +166,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
 
     let taken: Awaited<ReturnType<typeof take>>;
     try {
-      taken = await take(store, room, dayGwei);
+      taken = await take(store, room, upTo[paid.action]);
     } catch {
       // The store may have written it before the answer was lost: the room is gone at worst, and nothing was sent.
       return refuse(CODES.closed, "the day's count could not be read");

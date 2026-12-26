@@ -14,7 +14,9 @@ import { commandOf } from "./store.ts";
  *   SPONSOR_KEY       the key of the server's own account, 32 bytes of hex. It holds a few dollars of
  *                     ether and nothing else: what it holds is the most that can ever be lost.
  *   SPONSOR_DAY_ETH   the most a day may cost, in ether; DAY_ETH when there is none.
- *   UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN   the store of the day's bounds (store.ts).
+ *   SPONSOR_RAISES    "off": thanks are paid and new Hands are not, the way to close the server with
+ *                     nobody left who cannot thank for a Hand aHand paid for.
+ *   SPONSOR_REDIS_REST_URL, SPONSOR_REDIS_REST_TOKEN   the store of the day's bounds (store.ts).
  *
  * Without the key or the store nothing is paid, and the app says nothing of it.
  */
@@ -59,6 +61,7 @@ export function configOf(settings: SponsorSettings, env: Record<string, string |
     entryPoint,
     whoAsks: privyLogin(settings.privyAppId),
     dayGwei: dayGood ? Math.floor(day * 1e9) : 0,
+    ...(env.SPONSOR_RAISES?.trim().toLowerCase() === "off" ? { raisesGwei: 0 } : {}),
     ...(key && store && dayGood ? { paying: { chain: viemChain({ chainId, rpcUrls, core, entryPoint, implementation }, privateKeyToAccount(key)), store, secret: key } } : {}),
     ...(log ? { log } : {}),
   };

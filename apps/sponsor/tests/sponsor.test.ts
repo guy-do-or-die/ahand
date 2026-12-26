@@ -87,8 +87,9 @@ function server(chainMore: Partial<SponsorChain> = {}, more: Partial<SponsorConf
     return { status: answer.status, ...(answer.status === 200 ? ((await answer.json()) as { result?: unknown; error?: { code: number; message: string } }) : {}) };
   };
   const send = (op: unknown, token?: string, to: unknown = ENTRY_POINT) => ask({ jsonrpc: "2.0", id: 1, method: "eth_sendUserOperation", params: [op, to] }, token);
-  const open = async () => ((await (await handle(new Request("https://site.example/api/sponsor"))).json()) as { open: boolean }).open;
-  return { handle, ask, send, open, sent, store, lines };
+  const openTo = async () => (await (await handle(new Request("https://site.example/api/sponsor"))).json()) as { raise: boolean; thank: boolean };
+  const open = async () => (await openTo()).raise;
+  return { handle, ask, send, open, openTo, sent, store, lines };
 }
 const signed = (i: number) => ({ signature: `0x${i.toString(16).padStart(64, "0")}${"33".repeat(33)}` });
 
@@ -231,6 +232,26 @@ describe("the server", () => {
     expect(await small.open()).toBe(false);
   });
 
+  test("a day full of raises still has room for thanks, and thanks too have an end", async () => {
+    const { send, sent, openTo } = server({}, { dayGwei: 15_000 });
+    const one = (i: number, call: Hex) => send(wire({ ...signed(i), callData: execute(call), callGasLimit: "0x493e0" }), `good${i}`);
+    for (const i of [1, 2, 3]) expect((await one(i, raise())).error).toBeUndefined();
+    expect((await one(4, raise())).error?.message).toBe("the day is full");
+    expect(await openTo()).toEqual({ raise: false, thank: true });
+    // Each address has its own six; here one address thanks, as its raises did.
+    for (const i of [5, 6]) expect((await one(i, thank())).error).toBeUndefined();
+    expect((await one(7, thank())).error?.message).toBe("the day is full");
+    expect(sent).toHaveLength(5);
+  });
+
+  test("closed to new Hands, it still pays for thanks", async () => {
+    const { send, sent, openTo } = server({}, { raisesGwei: 0 });
+    expect(await openTo()).toEqual({ raise: false, thank: true });
+    expect((await send(wire(signed(1)))).error?.message).toBe("new Hands are not paid for now");
+    expect((await send(wire({ ...signed(2), callData: execute(thank()) }))).error).toBeUndefined();
+    expect(sent).toHaveLength(1);
+  });
+
   test("refused by the network: said as such, and the room given back; perhaps sent: never called refused, and the room stays", async () => {
     const no = server({ send: async () => "refused" });
     expect((await no.send(wire(signed(1)))).error?.message).toBe("the network did not take it");
@@ -267,6 +288,15 @@ describe("the server", () => {
     expect(sent.map((tx) => tx.nonce)).toEqual([5, 5]);
   });
 
+  test("raises leave a day's bound in the account, and thanks may take it", async () => {
+    const held = 100_000n * 10n ** 9n + 2_000n * 10n ** 9n;
+    const { send, openTo, sent } = server({ held: async () => held, price: async () => ({ maxFeePerGas: 7_000_000n, maxPriorityFeePerGas: 1n, most: 3_000_000_000_000n, held }) });
+    expect(await openTo()).toEqual({ raise: false, thank: true });
+    expect((await send(wire(signed(1)))).error?.message).toBe("nothing is left to pay with");
+    expect((await send(wire({ ...signed(2), callData: execute(thank()) }))).error).toBeUndefined();
+    expect(sent.length).toBe(1);
+  });
+
   test("however many ask whether it is open, one reading answers them", async () => {
     let read = 0;
     const { open } = server({ held: async () => (read++, 10n ** 16n) });
@@ -297,13 +327,15 @@ describe("the server", () => {
 
 describe("the settings", () => {
   const settings = { chainId: 8453, rpcUrls: ["https://rpc.example"], core: CORE, privyAppId: "app1" };
-  const env = { SPONSOR_KEY: "11".repeat(32), UPSTASH_REDIS_REST_URL: "https://store.example", UPSTASH_REDIS_REST_TOKEN: "t" };
+  const env = { SPONSOR_KEY: "11".repeat(32), SPONSOR_REDIS_REST_URL: "https://store.example", SPONSOR_REDIS_REST_TOKEN: "t" };
 
   test("a key and a store are needed to pay, and a day has a bound of its own", () => {
     expect(configOf(checkSettings(settings), env).paying).toBeDefined();
     expect(configOf(settings as never, env).dayGwei).toBe(DAY_ETH * 1e9);
     expect(configOf(settings as never, { ...env, SPONSOR_DAY_ETH: "0.002" }).dayGwei).toBe(2_000_000);
-    for (const less of [{ SPONSOR_KEY: undefined }, { SPONSOR_KEY: "short" }, { UPSTASH_REDIS_REST_URL: "" }, { SPONSOR_DAY_ETH: "1" }, { SPONSOR_DAY_ETH: "-1" }, { SPONSOR_DAY_ETH: "much" }]) {
+    expect(configOf(settings as never, env).raisesGwei).toBeUndefined();
+    expect(configOf(settings as never, { ...env, SPONSOR_RAISES: "Off" })).toMatchObject({ raisesGwei: 0, dayGwei: DAY_ETH * 1e9 });
+    for (const less of [{ SPONSOR_KEY: undefined }, { SPONSOR_KEY: "short" }, { SPONSOR_REDIS_REST_URL: "" }, { SPONSOR_REDIS_REST_URL: undefined, UPSTASH_REDIS_REST_URL: "https://counts.example", UPSTASH_REDIS_REST_TOKEN: "t" }, { SPONSOR_DAY_ETH: "1" }, { SPONSOR_DAY_ETH: "-1" }, { SPONSOR_DAY_ETH: "much" }]) {
       expect({ less, paying: configOf(settings as never, { ...env, ...less }).paying }).toEqual({ less, paying: undefined });
     }
   });
