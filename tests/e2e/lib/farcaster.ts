@@ -14,16 +14,19 @@ export interface Phone {
   account: number;
   /** Whether the device has a share sheet the client lets its pages open. */
   shares?: boolean;
+  /** What the client's wallet answers every signature with, as the phone apps' wallet sometimes does ("wallets:connect"); by default it signs. */
+  signs?: { code: number; message: string };
 }
 
-export async function insideFarcaster(context: BrowserContext, { account: index, shares = false }: Phone): Promise<void> {
-  const said = { rpc: readStand().rpc, holder: account(index).address, shares };
-  await context.addInitScript(({ rpc, holder, shares }) => {
+export async function insideFarcaster(context: BrowserContext, { account: index, shares = false, signs }: Phone): Promise<void> {
+  const said = { rpc: readStand().rpc, holder: account(index).address, shares, signs: signs ?? null };
+  await context.addInitScript(({ rpc, holder, shares, signs }) => {
     const asked: string[] = [];
     const page = window as unknown as Record<string, unknown>;
     page.clientAsked = asked;
     const wallet = async (method: string, params: unknown) => {
       if (method === "eth_accounts" || method === "eth_requestAccounts") return { result: [holder] };
+      if (signs && (method === "personal_sign" || method === "eth_signTypedData_v4")) return { error: signs };
       const answer = (await (await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: params ?? [] }) })).json()) as { result?: unknown; error?: unknown };
       return answer.error ? { error: answer.error } : { result: answer.result };
     };

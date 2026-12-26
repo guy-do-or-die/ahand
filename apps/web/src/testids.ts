@@ -436,6 +436,7 @@ export const TID = {
     swipe: "shake-swipe",
     copy: "shake-copy",
     qr: "shake-qr",
+    said: "shake-said",
     qrTooLong: "shake-qr-too-long",
     name: "shake-name", // a pass under one's own name or not; data-value: own | none
     readBack: "shake-read-back",

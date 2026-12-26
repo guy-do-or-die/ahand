@@ -15,7 +15,7 @@ import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { inClient } from "./in-client";
-import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy } from "../../ui";
+import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy, useLens } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
 import { shortOrLong, useShort } from "../../short-view";
@@ -161,6 +161,9 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   // The link that was made stands on its history entry: Back to this screen finds it, not the form again.
   const [made, setMade] = useKept<Made>("/shake");
   const [failure, setFailure] = useState<Failure>();
+  // What the account's wallet answered when it gave no confirmation, under the lens beside the problem (wallet/said.ts).
+  const [said, setSaid] = useState<string>();
+  const lens = useLens();
 
   if (!read.data || decimals === undefined) {
     const failure = read.error && !read.data ? failureOf(read.error, { site: config.chain }) : undefined;
@@ -192,7 +195,10 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       address,
       async signTypedData(asked) {
         const answer = await typed.sign(asked as unknown as TypedDataDefinition);
-        if (!answer.ok) throw new ShakeNotConfirmed(answer.reason === "rejected");
+        if (!answer.ok) {
+          setSaid(answer.said ?? answer.message);
+          throw new ShakeNotConfirmed(answer.reason === "rejected");
+        }
         return answer.signature;
       },
     };
@@ -200,6 +206,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
 
   async function make() {
     setFailure(undefined);
+    setSaid(undefined);
     setMaking(true);
     try {
       const pass = await makeShake(opened, { marginBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS, name && !anonymous && wallet.address ? signerOf(wallet.address) : undefined);
@@ -293,6 +300,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           failure ? (
             <div data-testid={TID.shake.error} data-value={failure.id}>
               <ErrorBand what={t(failure.id, failure.values)} code={failure.label ? t(failure.label.id, failure.label.values) : failure.code} />
+              {said && lens ? <p className="ah-label ah-exact m-0" data-testid={TID.shake.said}>{said}</p> : null}
             </div>
           ) : undefined
         }

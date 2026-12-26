@@ -15,6 +15,7 @@ import { asked, insideFarcaster } from "../lib/farcaster";
 import { compose, swipe } from "../lib/feat-raise/raise";
 import { STAND_MINI_APP } from "../../../infra/stand/stand";
 import { pickDevAccount } from "../lib/accounts";
+import { lensOn } from "../lib/lens";
 import { linkIn } from "../lib/ways";
 
 const ACCOUNT = 3;
@@ -197,4 +198,24 @@ test("after a pass the code stands on the page; made in a client, a public Hand'
   await expect(plain.getByTestId("shake-qr-code")).toHaveAttribute("data-value", plainPassed);
   await expect(plain.getByTestId("shake-qr")).toHaveCount(0);
   await plain.close();
+});
+
+test("where the client's wallet signs nothing, a pass under one's name says so, and the lens shows what the wallet answered", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const raiser = await phone(browser, "en", "light", false);
+  await raised(raiser, "public");
+  const link = await linkIn(raiser.getByTestId("raise-copy"));
+  await raiser.context().close();
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(context, { account: 2, signs: { code: -32603, message: "Operation reached timeout: wallets:connect" } });
+  const shaker = await context.newPage();
+  await shaker.goto(link);
+  await shaker.getByTestId("hand-shake").click();
+  await expect(shaker.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+  await lensOn(shaker);
+  await shaker.getByTestId("shake-swipe").click();
+  await expect(shaker.getByTestId("shake-error")).toHaveAttribute("data-value", "shake.error.unconfirmed", { timeout: 30_000 });
+  await expect(shaker.getByTestId("shake-said")).toContainText("wallets:connect");
+  await context.close();
 });
