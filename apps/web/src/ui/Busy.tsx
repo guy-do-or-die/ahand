@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { QuietButton } from "./QuietButton";
 import { useWords } from "./words";
 
 /** How long one step may take before the layer says it is long and offers to uncover the page, in milliseconds. */
@@ -81,16 +82,16 @@ export function Busy({ label, at, asking = false, testId, offer, children }: Bus
             <p className="ah-label m-0" role="status">
               {offer.line}
             </p>
-            <button type="button" className="ah-person-link" data-testid={offer.testId} onClick={offer.onPress}>
+            <QuietButton compact variant="text" className="self-start" data-testid={offer.testId} onClick={offer.onPress}>
               {offer.label}
-            </button>
+            </QuietButton>
           </div>
         ) : waited ? (
           <div className="flex flex-col items-start gap-1">
             {asking ? null : <p className="ah-label m-0">{words.long}</p>}
-            <button type="button" className="ah-person-link" onClick={() => setUncovered(true)}>
+            <QuietButton compact variant="text" className="self-start" onClick={() => setUncovered(true)}>
               {words.uncover}
-            </button>
+            </QuietButton>
           </div>
         ) : null}
       </div>

@@ -63,6 +63,8 @@
 }
 .ah-hand__what {
   font-weight: var(--fw-bold);
+  /* Beside a wide amount the terms' column can be narrower than one long word (Russian, 320 px). */
+  overflow-wrap: anywhere;
 }
 /* Each line beside the amount starts as a line does. */
 .ah-hand__what::first-letter,
@@ -643,6 +645,8 @@ dialog.ah-sheet .ah-sheet__panel {
   font-weight: var(--fw-heavy);
   line-height: 1.1;
   letter-spacing: -0.025em;
+  /* A name is one word ("@a-long-farcaster-name"): it breaks where it must rather than run past the sheet. */
+  overflow-wrap: anywhere;
 }
 /* The viewer's own name is pressed: the name as it is set, and after its last word the mark a row
    that opens something ends with, quiet until it is under the pointer. */

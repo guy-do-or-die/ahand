@@ -1,5 +1,5 @@
 import { marginOf, shakesLeft, readDescription, type OpenedAddress, type ShakerSigner } from "@ahand/sdk";
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { withInk } from "@ahand/card";
 import { useCardInk } from "../../shell/card-ink";
 import type { Address, TypedDataDefinition } from "viem";
@@ -170,6 +170,15 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const dropWait = useRef<(() => void) | undefined>(undefined);
   // Once dropped, the account's window is no longer what the card waits for, whatever it does later.
   const [dropped, setDropped] = useState(false);
+  // Whether this screen is still the one on: a pass whose wallet answers after the person went Back is
+  // dropped, never made behind their back (held, recorded and counted for a screen nobody sees).
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const lens = useLens();
 
   if (!read.data || decimals === undefined) {
@@ -229,12 +238,16 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
     try {
       const terms = { marginBps: keep, ...(named ? { payee: named } : {}) };
       const signer = name && !anonymous && wallet.address ? signerOf(wallet.address) : undefined;
-      // The wait for the name's confirmation dropped: the same pass, the same share and address, with no name on it.
+      // The wait for the name's confirmation dropped: the same pass and share with no name on it. A pass
+      // that keeps nothing then names nobody either, as "Anonymously" does for the "Me" it chose by itself.
+      let payee = named;
       const pass = await makeShake(opened, terms, config.site, LINK_OPTIONS, signer).catch((error: unknown) => {
         if (!(error instanceof PassedAnonymously)) throw error;
         setAnonymous(true);
-        return makeShake(opened, terms, config.site, LINK_OPTIONS);
+        if (keep === 0 && named && wallet.address && named.toLowerCase() === wallet.address.toLowerCase()) payee = undefined;
+        return makeShake(opened, { marginBps: keep, ...(payee ? { payee } : {}) }, config.site, LINK_OPTIONS);
       });
+      if (!live.current) return;
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -242,13 +255,13 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       // place on the route, so a second link made here for the same Hand takes the first one's place.
       const position = opened.signedShakes.length;
       const hand = handKey(opened.head.chainId, opened.head.core, opened.hand.handId);
-      await put("shaken", { id: `${hand}:${position}`, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(named ? { payee: named } : {}) }).catch(() => undefined);
+      await put("shaken", { id: `${hand}:${position}`, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(payee ? { payee } : {}) }).catch(() => undefined);
       setMade(pass);
       tally("passed");
     } catch (error) {
-      setFailure(failureOf(error, { site: config.chain }));
+      if (live.current) setFailure(failureOf(error, { site: config.chain }));
     } finally {
-      setMaking(false);
+      if (live.current) setMaking(false);
     }
   }
 

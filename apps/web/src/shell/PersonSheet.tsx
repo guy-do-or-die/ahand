@@ -176,7 +176,8 @@ function Me({ address }: { address: Address | undefined }) {
           // Being in needs no words: the money and the way out below say it.
           {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
           // The name leads to what anyone else is shown of this account, under the same name.
-          {...(address && named ? { onName: () => showPerson(address, { name: named.name, nameFrom: named.source, mine: true }) } : {})}
+          // That view reads the name the way anyone else's screen does, so it is the one they see.
+          {...(address && named ? { onName: () => showPerson(address, { mine: true }) } : {})}
         />
         {address ? null : (
           // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
@@ -330,7 +331,14 @@ function Settings() {
  * it. The rest is evidence and stands under the lens: that the site knows an account by its address
  * and by nothing else, that a name was worked out from the address, and the chain's own page for it.
  */
-function Other({ address, name, nameFrom, role, mine = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean }) {
+function Other({ address, name: given, nameFrom: givenFrom, role, mine = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean }) {
+  // The viewer's own account as others are shown it: its name as their screens read it, from the
+  // index (names.ts), asked once the person pressed for it. One's own sheet asks none by itself, and
+  // the client's own word for the account is not what anyone else is shown.
+  const ownAccounts = useMemo(() => (mine ? [address] : []), [mine, address]);
+  const own = useNames(ownAccounts, mine).get(address.toLowerCase());
+  const name = mine ? own?.name : given;
+  const nameFrom = mine ? own?.source : givenFrom;
   const sub = mine ? (
     <QuietButton compact variant="text" className="self-start" data-testid={TID.shell.personBack} onClick={showMe}>
       {t("common.word.back")}
@@ -339,15 +347,14 @@ function Other({ address, name, nameFrom, role, mine = false }: { address: Addre
     <span className="ah-label">{t(`common.person.role.${role}`)}</span>
   ) : undefined;
   const lens = useLens();
-  // The viewer's own account shown as others see it: its name was asked of no index (useOwnName).
-  const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} asked={!mine} /> : null;
-  const fid = useFarcasterNumber(address, name !== undefined && nameFrom === "farcaster", mine);
+  const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} /> : null;
+  const fid = useFarcasterNumber(address, name !== undefined && nameFrom === "farcaster");
   return (
     <>
       <div className="ah-person__who">
         <Head
           address={address}
-          title={name ?? t("common.person.other")}
+          title={name ?? (mine ? "…" : t("common.person.other"))}
           sub={sub}
           // Inside a client a Farcaster name opens that account's profile there.
           {...(fid ? { onName: () => void openProfile(fid), onNameSays: { label: t("common.person.farcasterProfile"), testId: TID.shell.personProfile } } : {})}
@@ -368,20 +375,16 @@ function Other({ address, name, nameFrom, role, mine = false }: { address: Addre
 }
 
 /**
- * The Farcaster number of an account shown under a name from Farcaster, inside a client only. Another
- * account's comes with its name in the index's answer, which the screen already asked for it (names.ts
- * keeps it, so nothing new is asked); the viewer's own is the client's own account (`useClientUser`),
- * since their own sheet asks no index.
+ * The Farcaster number of an account shown under a name from Farcaster, inside a client only. It comes
+ * with the name in the index's answer, which was already asked for it (names.ts keeps it, so nothing
+ * new is asked).
  */
-function useFarcasterNumber(address: Address, fromFarcaster: boolean, mine: boolean): number | undefined {
+function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | undefined {
   const inClient = useInMiniApp();
-  const user = useClientUser();
-  const ask = inClient && fromFarcaster && !mine;
+  const ask = inClient && fromFarcaster;
   const accounts = useMemo(() => (ask ? [address] : []), [ask, address]);
   const indexed = useNames(accounts, ask).get(address.toLowerCase());
-  if (!inClient || !fromFarcaster) return undefined;
-  if (mine) return whoByClient() ? user?.fid : undefined;
-  return indexed?.source === "farcaster" ? indexed.fid : undefined;
+  return ask && indexed?.source === "farcaster" ? indexed.fid : undefined;
 }
 
 /**

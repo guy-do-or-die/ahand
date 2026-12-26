@@ -15,6 +15,7 @@ import { asked, insideFarcaster } from "../lib/farcaster";
 import { compose, swipe } from "../lib/feat-raise/raise";
 import { STAND_MINI_APP } from "../../../infra/stand/stand";
 import { account, pickDevAccount } from "../lib/accounts";
+import { deviceAll } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { linkIn } from "../lib/ways";
 
@@ -285,11 +286,13 @@ test("inside a client, logged in with its own account, one's own sheet is under 
   await page.getByTestId("shell-person-open").click();
   await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "farcaster");
   await expect(page.getByTestId("shell-person-name-from")).not.toContainText("read through");
-  // The same in what others are shown of the account: its name was asked of no index either.
-  await page.getByTestId("shell-person-as-others").click();
-  await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "farcaster");
-  await expect(page.getByTestId("shell-person-name-from")).not.toContainText("read through");
+  // One's own sheet asked no index for the account.
   expect(asked.filter((url) => url.toLowerCase().includes(account(2).address.slice(2).toLowerCase()))).toEqual([]);
+  // What others are shown of the account is the name their screens read, not the client's word for it:
+  // this account has no name in the stand's index, so others see the worked-out one.
+  await page.getByTestId("shell-person-as-others").click();
+  await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address", { timeout: 20_000 });
+  await expect(page.getByTestId("shell-person")).not.toContainText("@stand-person");
   // A name the client gives that a name may not be stays the worked-out one.
   await context.close();
   const odd = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -332,4 +335,42 @@ test("inside a client a name from Farcaster opens that account's profile there; 
   await expect(plain.getByTestId("shell-person")).toContainText("mila", { timeout: 20_000 });
   await expect(plain.getByTestId("shell-person-profile")).toHaveCount(0);
   await plain.close();
+});
+
+test("dropped at 0%, the anonymous pass names nobody; and a wallet that answers after the person went Back makes no pass behind their back", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const raiser = await phone(browser, "en", "light", false);
+  await raised(raiser, "public");
+  const link = await linkIn(raiser.getByTestId("raise-copy"));
+  await raiser.context().close();
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(context, { account: 2, signs: { afterMs: Infinity } });
+  const shaker = await context.newPage();
+  await shaker.goto(link);
+  await shaker.getByTestId("hand-shake").click();
+  await expect(shaker.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+  await shaker.getByTestId("shake-swipe").click();
+  await shaker.getByTestId("shake-anonymously").click({ timeout: 20_000 });
+  const readBack = shaker.getByTestId("shake-read-back");
+  await expect(readBack).toBeVisible({ timeout: 30_000 });
+  await expect(readBack).toHaveAttribute("data-payee", "");
+  await expect(readBack).toHaveAttribute("data-bps", "0");
+  await context.close();
+
+  const late = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await insideFarcaster(late, { account: 3, signs: { afterMs: 6_000 } });
+  const leaver = await late.newPage();
+  await leaver.goto(link);
+  await leaver.getByTestId("hand-shake").click();
+  await expect(leaver.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+  await leaver.getByTestId("shake-swipe").click();
+  await expect(leaver.getByTestId("shake-busy")).toBeVisible();
+  await leaver.goBack();
+  await expect(leaver.getByTestId("hand-card")).toBeVisible({ timeout: 20_000 });
+  // The wallet answers now: nothing is made, held or recorded for a screen nobody is on.
+  await leaver.waitForTimeout(9_000);
+  expect(await deviceAll(leaver, "shaken")).toEqual([]);
+  await expect(leaver.getByTestId("shake-read-back")).toHaveCount(0);
+  await late.close();
 });
