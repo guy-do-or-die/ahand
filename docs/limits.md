@@ -105,7 +105,7 @@ The wish to be told is kept on the public relays, for this site's notify server 
 
 The app tells this site's own server which screen was opened, which step was taken, which error came and how fast the page was, as words of closed lists. The server adds one to a counter of the day and keeps nothing else: not who, not which Hand, not what was typed ([counts](count.md)). Yet a day with few people can tell of one of them: put beside the chain, where raises and thanks stand with their accounts, a count of one login or one refusal is most likely the one person's who raised that day. The host that runs it still sees each such request with its IP address and its moment, as it sees every page you open. A browser set not to be tracked (Global Privacy Control, Do Not Track) sends none, and neither does the copy of the app you keep. Anybody can send false numbers, so they prove nothing. The details of a crash leave only when you have read the text and pressed Send.
 
-Where aHand pays the gas of a Hand with no reward, the raise or the thanks goes through this site's server too ([gas paid by aHand](sponsor.md)). The host then sees the IP address, the account and its Privy login in one request. The server keeps none of them, and the chain shows that aHand paid.
+Where aHand pays the gas of a Hand with no reward (off until a configuration turns it on), the raise or the thanks goes through this site's server too ([gas paid by aHand](sponsor.md)). The host then sees the IP address, the account and its Privy login in one request. The server keeps none of them, and the chain shows that aHand paid.
 
 ## Signals
 
