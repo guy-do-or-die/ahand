@@ -168,6 +168,8 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   // drops the wait (`dropWait`). What the wallet answers afterwards changes nothing.
   const [slowWallet, setSlowWallet] = useState(false);
   const dropWait = useRef<(() => void) | undefined>(undefined);
+  // Once dropped, the account's window is no longer what the card waits for, whatever it does later.
+  const [dropped, setDropped] = useState(false);
   const lens = useLens();
 
   if (!read.data || decimals === undefined) {
@@ -199,12 +201,13 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
     return {
       address,
       async signTypedData(asked) {
-        const slow = setTimeout(() => setSlowWallet(true), SLOW_WALLET_MS);
+        // Only where the wallet is known to hang: any other account's window is the person's to read for as long as they like (ui/Busy.tsx).
+        const slow = inMiniApp ? setTimeout(() => setSlowWallet(true), SLOW_WALLET_MS) : undefined;
         const dropped = new Promise<"dropped">((resolve) => {
           dropWait.current = () => resolve("dropped");
         });
         const answer = await Promise.race([typed.sign(asked as unknown as TypedDataDefinition), dropped]).finally(() => {
-          clearTimeout(slow);
+          if (slow) clearTimeout(slow);
           dropWait.current = undefined;
           setSlowWallet(false);
         });
@@ -221,6 +224,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   async function make() {
     setFailure(undefined);
     setSaid(undefined);
+    setDropped(false);
     setMaking(true);
     try {
       const terms = { marginBps: keep, ...(named ? { payee: named } : {}) };
@@ -337,19 +341,28 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       </Go>
       {/* While the link is made the page is covered: the Shake kept and the name on it are what was pressed. */}
       {making ? (
-        <Busy asking={ownWindow(wallet) && typed.asking} label={t("shake.working")} testId={TID.shake.busy}>
+        <Busy
+          asking={ownWindow(wallet) && typed.asking && !dropped}
+          label={t("shake.working")}
+          testId={TID.shake.busy}
+          {...(slowWallet
+            ? {
+                offer: {
+                  line: t("shake.name.slow"),
+                  label: t("shake.name.goAnonymous"),
+                  testId: TID.shake.anonymously,
+                  onPress: () => {
+                    setDropped(true);
+                    dropWait.current?.();
+                  },
+                },
+              }
+            : {})}
+        >
           <p className="ah-label m-0" role="status">
             {t("shake.making")}
           </p>
-          {ownWindow(wallet) && typed.asking ? <WindowWhy>{t("shake.name.window")}</WindowWhy> : null}
-          {slowWallet ? (
-            <div className="flex flex-col items-start gap-1">
-              <p className="ah-label m-0">{t("shake.name.slow")}</p>
-              <button type="button" className="ah-person-link" data-testid={TID.shake.anonymously} onClick={() => dropWait.current?.()}>
-                {t("shake.name.goAnonymous")}
-              </button>
-            </div>
-          ) : null}
+          {ownWindow(wallet) && typed.asking && !dropped ? <WindowWhy>{t("shake.name.window")}</WindowWhy> : null}
         </Busy>
       ) : null}
       {waitingFor ? null : (

@@ -15,6 +15,12 @@ export interface BusyProps {
   /** The account's own window is open and the person is asked there. */
   asking?: boolean;
   testId?: string;
+  /**
+   * A way on that the screen offers in place of the layer's own "Show the page", once the screen
+   * knows the wait is not the person's (a Farcaster client's wallet that hangs): one line on why,
+   * and the press.
+   */
+  offer?: { line: string; label: string; testId?: string; onPress: () => void };
 }
 
 /**
@@ -38,7 +44,7 @@ export interface BusyProps {
  * The form's own lock (ui/Sectioned.tsx `locked`) stays under it for the keyboard; this layer
  * takes the focus when it comes and gives it back when it goes.
  */
-export function Busy({ label, at, asking = false, testId, children }: BusyProps & { children: ReactNode }) {
+export function Busy({ label, at, asking = false, testId, offer, children }: BusyProps & { children: ReactNode }) {
   const words = useWords().busy;
   const card = useRef<HTMLDivElement>(null);
   const [waited, setWaited] = useState(false);
@@ -70,7 +76,16 @@ export function Busy({ label, at, asking = false, testId, children }: BusyProps 
       <div ref={card} className="ah-busy__card" role="dialog" aria-modal="true" aria-label={label} aria-busy="true" tabIndex={-1}>
         <h2 className="ah-busy__title">{label}</h2>
         {children}
-        {waited ? (
+        {offer ? (
+          <div className="flex flex-col items-start gap-1">
+            <p className="ah-label m-0" role="status">
+              {offer.line}
+            </p>
+            <button type="button" className="ah-person-link" data-testid={offer.testId} onClick={offer.onPress}>
+              {offer.label}
+            </button>
+          </div>
+        ) : waited ? (
           <div className="flex flex-col items-start gap-1">
             {asking ? null : <p className="ah-label m-0">{words.long}</p>}
             <button type="button" className="ah-person-link" onClick={() => setUncovered(true)}>

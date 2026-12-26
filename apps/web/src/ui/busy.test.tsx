@@ -89,4 +89,33 @@ describe("the layer over a page while its action is carried out", () => {
     expect(says()).toContain(LONG);
     await done();
   });
+
+  test("a screen's own way on stands in place of the layer's, says why in a live line, and is pressed", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+    const { Ambient } = await import("./ambient");
+    const { Busy, ASKED_PATIENCE_MS } = await import("./Busy");
+    jest.useFakeTimers();
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+    const root = createRoot(box);
+    let pressed = 0;
+    await act(async () =>
+      root.render(
+        <Ambient lang="en" lens={false}>
+          <Busy label="Making your link" asking offer={{ line: "Your account has not answered yet.", label: "Make it anonymously", testId: "drop", onPress: () => void pressed++ }}>
+            <p>making</p>
+          </Busy>
+        </Ambient>,
+      ),
+    );
+    await act(async () => void jest.advanceTimersByTime(ASKED_PATIENCE_MS));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Your account has not answered yet.");
+    expect(text).not.toContain(PAGE);
+    expect(document.querySelector('[role="status"]')?.textContent).toBe("Your account has not answered yet.");
+    await act(async () => void document.querySelector<HTMLButtonElement>('[data-testid="drop"]')!.click());
+    expect(pressed).toBe(1);
+    await act(async () => root.unmount());
+  });
 });
