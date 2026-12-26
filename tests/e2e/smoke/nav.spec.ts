@@ -400,7 +400,7 @@ const lookAtRaise = (page: Page) =>
     return { strip: Math.round(top.top), stripEnd: Math.round(top.bottom), action: [Math.round(action.top), Math.round(action.bottom)], starts, height: window.innerHeight, snap: getComputedStyle(document.documentElement).scrollSnapType };
   });
 
-test("/raise on a phone is read a piece at a time by scrolling: the strip stays at the top and the action at the bottom, the section scrolled to is in front and the rest in shade, the page holds and pulls nothing, any section is reached from any, and the footer is reached and stays", async ({ page }) => {
+test("/raise on a phone is read a piece at a time by scrolling: the strip stays at the top and the action at the bottom, the section scrolled to is in front, the page holds and pulls nothing, any section is reached from any, and the footer is reached and stays", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 1100, "from 1100 px /raise stands in two columns, held by the wide screen's own test below");
   await page.goto("/raise");
   const strip = page.getByTestId("raise-nav");
@@ -443,7 +443,7 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
         return before !== undefined && before === after;
       })
       .toBe(true);
-    // It is the one in front, alone: the rest stand in shade.
+    // It is the one in front, alone.
     expect(await page.locator('.ah-section[data-front="true"]').evaluateAll((all) => all.map((section) => section.id))).toEqual([id]);
     const now = await look();
     // The first section stands under the header at the page's top; from the second on the strip is pinned.
@@ -453,7 +453,7 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
     expect(now.action[0]).toBeGreaterThan(now.height / 2);
     expect(now.action[1]).toBeLessThanOrEqual(now.height);
   }
-  // The scroll alone brings each section in front in turn, and only the light changes.
+  // The scroll alone brings each section in front in turn, and only the line at its left moves.
   await page.evaluate(() => window.scrollTo(0, 0));
   const inTurn: string[] = [];
   const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
@@ -498,7 +498,7 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
   await expect(looks.nth(1)).toBeChecked();
   await swipe(80, 300);
   await expect(looks.nth(0)).toBeChecked();
-  // What stands in shade works at the first touch, and the touch brings its section in front.
+  // What is not in front works at the first touch, and the touch brings its section in front.
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("#raise-ask")).toHaveAttribute("data-front", "true");
   const fifty = page.locator('[data-testid="raise-reward-chip"][data-value="50"]');
@@ -510,7 +510,7 @@ test("/raise on a phone is read a piece at a time by scrolling: the strip stays 
   // …and, the touch over, that section comes up under the strip.
   await expect.poll(async () => (await look()).starts[0]?.id).toBe("raise-reward");
   await expect.poll(async () => { const seen = await look(); return seen.starts[0]!.at - seen.stripEnd; }).toBeLessThan(24);
-  // The same for a section that is in the light but stands lower on the screen: a touch inside
+  // The same for a section that is in front but stands lower on the screen: a touch inside
   // it brings it up to its place.
   const low = await page.evaluate(() => Math.round(document.getElementById("raise-reward")!.getBoundingClientRect().top + window.scrollY));
   await page.evaluate((to) => window.scrollTo(0, to), low - 260);
@@ -638,7 +638,7 @@ test("/raise on a wide screen: the examples and the action stand beside the sect
   expect(await page.locator("#raise-preview").evaluate((box) => getComputedStyle(box).scrollbarWidth)).toBe("none");
 
   // No control steps to the next section on any width: the page scrolls, the strip moves between
-  // the four, and the one in front stands in the light. What stands beside is never in shade.
+  // the four, and the one in front has the line. What stands beside is never in shade.
   await expect(page.getByTestId("raise-nav-next")).toHaveCount(0);
   const items = strip.locator(".ah-strip__item:visible");
   await items.nth(1).click();

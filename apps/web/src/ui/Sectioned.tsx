@@ -24,15 +24,15 @@ const Front = createContext<{ front: string | undefined; last: string | undefine
  * - the strip at the window's top, which names the sections with what each is set to now and
  *   moves to one when it is pressed (ui/SectionStrip.tsx);
  * - the sections (`children`, each a `Section` with an `id`), one under another in a page that
- *   scrolls as any page does. One of them is in front and the rest stand in shade, so a long form
- *   is read a piece at a time and never lies on the screen as one sheet;
+ *   scrolls as any page does. One of them is in front, with a line at its left, and the rest in a light
+ *   shade, so a long form is read a piece at a time;
  * - the side (`side`): what stands beside the sections from 1100 px, in view throughout, and
  *   follows them in one column on a narrower screen. It usually holds a `Section` set `beside`
  *   (what the choices add up to) and the screen's one action in `Go`;
  * - the page's own box (`SectionedScreen`), whose side padding the strip and the action reach across.
  *
  * Which section is in front follows the hand: the one whose head the page is scrolled to, or the
- * one just touched, or the one being typed in. Only its light changes. The page comes to rest
+ * one just touched, or the one being typed in. Only the line and the shade move. The page comes to rest
  * with a section's head under the strip when it is let go near one (design/sections.css), so a
  * short section is as easy to land on as a long one; while a field is being typed in the page is
  * not brought to rest at all, because a keyboard moves the page and the two would fight. The
@@ -127,7 +127,7 @@ export function Sectioned({
     const box = frame.current;
     if (!box) return;
     const wide = typeof window.matchMedia === "function" ? window.matchMedia(WIDE) : undefined;
-    // What stands beside on a wide screen is in view throughout: it is never in front or in shade.
+    // What stands beside on a wide screen is in view throughout: it is never in front.
     const named = () => Array.from(box.querySelectorAll<HTMLElement>(".ah-section[id]")).filter((section) => !(wide?.matches && section.closest(".ah-sided__side")));
 
     // A press that began while a field was typed in and has not ended yet.
@@ -137,7 +137,7 @@ export function Sectioned({
       if (all.length === 0) return;
       let next: string | undefined;
       // A field being typed in keeps its section in front: with a keyboard up the page is moved
-      // by the browser, and the piece in hand must not go dark under it.
+      // by the browser, and the line must not leave the piece in hand.
       const active = document.activeElement;
       const typing = active instanceof HTMLElement && takesText(active);
       if (typing) next = all.find((section) => section.contains(active))?.id;
@@ -186,8 +186,8 @@ export function Sectioned({
       pending = requestAnimationFrame(read);
     };
     // Touching a section brings it in front at once; what was touched works as it always does.
-    // Once the touch has ended the section also comes up under the strip, whether it stood in
-    // shade or in the light lower on the screen.
+    // Once the touch has ended the section also comes up under the strip, whether it was
+    // in front or not.
     let coming: string | undefined;
     const sectionOf = (event: Event) => {
       const section = event.target instanceof Element ? event.target.closest<HTMLElement>(".ah-section[id]") : null;
@@ -360,7 +360,8 @@ export function SectionedScreen({ name, gesture, children }: { name: string; ges
 /**
  * One section: its label as a heading, then its controls. With an `id` it is one of the screen's
  * named sections: the strip moves to it, so it can take the focus and stops below the strip, and
- * it stands in the light when it is the one in front (`data-front`) and in shade when it is not.
+ * it has the line at its left when it is the one in front (`data-front`). The line is as tall as
+ * what the section holds and not as the room kept under the last one, so that is a box of its own.
  *
  * `heading` is `h1` for the section that says what the whole screen is for (a screen in sections
  * has no title above them) and `h2` for the rest.
@@ -400,6 +401,13 @@ export function Section({
   const box = useRef<HTMLElement>(null);
   useClipped(box, beside);
   const { front, last, locked } = useContext(Front);
+  const body = (
+    <>
+      <Heading className={Heading === "h3" ? "ah-label m-0" : "ah-field__label m-0"}>{label}</Heading>
+      {lead ? <p className="ah-label m-0">{lead}</p> : null}
+      {children}
+    </>
+  );
   return (
     <section
       ref={box}
@@ -411,9 +419,7 @@ export function Section({
       data-testid={testId}
       data-state={state}
     >
-      <Heading className={Heading === "h3" ? "ah-label m-0" : "ah-field__label m-0"}>{label}</Heading>
-      {lead ? <p className="ah-label m-0">{lead}</p> : null}
-      {children}
+      {id ? <div className="ah-section__body flex flex-col gap-3">{body}</div> : body}
     </section>
   );
 }

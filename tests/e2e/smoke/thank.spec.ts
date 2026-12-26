@@ -251,7 +251,7 @@ test("the give fixture: Core's check, the predicted table, the thanks, and a rec
   await paste(page, give.giveAddress);
   await expect(page.getByTestId("thank-checking")).toBeHidden({ timeout: 20_000 });
   await readyToThank(page);
-  // One section is in the light at a time here too: with the answer in front, who gets what stands in shade until it is asked for.
+  // One section is in front at a time here too: the answer, and who gets what once it is asked for.
   const strip = page.getByTestId("thank-nav").locator(".ah-strip__item");
   await strip.first().click();
   await expect(page.locator("#thank-answer")).toHaveAttribute("data-front", "true");

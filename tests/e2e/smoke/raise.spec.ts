@@ -239,7 +239,7 @@ async function pausedRaise(page: Page, index: number): Promise<bigint> {
   // The raise is in the pool and its hash is on the device before the reload.
   await expect.poll(async () => JSON.parse(await dumpDb(page)).hands.some((h: { status?: string }) => h.status === "sent"), { timeout: 20_000 }).toBe(true);
   // While the raise is on its way nothing in the form can be changed: what was pressed is what
-  // goes. Every control in the sections is off, none of them is in the light, and the side stays.
+  // goes. Every control in the sections is off, none of them is in front, and the side stays.
   await expect(page.getByTestId("raise-what")).toBeDisabled();
   await expect(page.getByTestId("raise-details")).toBeDisabled();
   await expect(page.getByTestId("raise-reward-chip").first()).toBeDisabled();
