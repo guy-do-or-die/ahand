@@ -23,7 +23,8 @@ import { ownWindow, signText, useWallet } from "../../wallet";
  * "Write a comment" was taken for the place to answer. An answer for the reward goes the private way.
  *
  * Only a public Hand has it. The screens draw this for no other, so no list is ever asked about a
- * Hand that hides something. A Hand no list has, or a list that does not answer, draws nothing.
+ * Hand that hides something. A Hand no list has, or a list that does not answer, draws nothing, and
+ * neither does one that takes no more comments and has none.
  *
  * Each comment is shown when its author's signature holds. An author who put their account on it goes
  * by that account's name (names.ts), with its mark, and the name opens the person. Anyone else goes by
@@ -93,7 +94,8 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   useEffect(() => {
     if (count !== undefined && shown) onSeen?.(count, newest);
   }, [count, newest, onSeen, shown]);
-  if (!found) return null;
+  // Nothing was said and nothing can be: a closed Hand has no place for it.
+  if (!found || (!found.thread.open && found.thread.comments.length === 0)) return null;
   const talk = <Talk key={key} {...found} hand={hand} raiser={raiser} asker={asker} silent={silent} again={again} bare={row} />;
   if (!row) return talk;
   return (
