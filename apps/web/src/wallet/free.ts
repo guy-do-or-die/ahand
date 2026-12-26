@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { config } from "../config";
+import { deviceClock } from "../store/db";
 import { connectedKeptByPrivy } from "./state";
 
 /**
@@ -18,8 +19,8 @@ const CLOSED: Open = { raise: false, thank: false };
 let asked: Promise<Open> | undefined;
 let open = CLOSED;
 let forget: ReturnType<typeof setTimeout> | undefined;
-/** Until when this person was turned down, by kind: the server says "open" to everybody and no to them. */
-const refused: Record<What, number> = { raise: 0, thank: 0 };
+/** This person was turned down a while, by kind: the server says "open" to everybody and no to them. */
+const refused: Record<What, ReturnType<typeof setTimeout> | undefined> = { raise: undefined, thank: undefined };
 /**
  * The day (UTC) this person had their free raise in this tab: the server pays for one a day, so no
  * screen says "free" for another before the next day. A thanks is counted by its Hand, never by the day.
@@ -27,12 +28,13 @@ const refused: Record<What, number> = { raise: 0, thank: 0 };
 let raisedOn: string | undefined;
 const listeners = new Set<() => void>();
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The server's day is its own clock's, in UTC; the device's is near enough to say when the next one comes. */
+const today = () => new Date(deviceClock()).toISOString().slice(0, 10);
 const tell = () => {
   for (const listener of [...listeners]) listener();
 };
 function openTo(what: What, answer: Open): boolean {
-  return answer[what] && Date.now() >= refused[what] && !(what === "raise" && raisedOn === today());
+  return answer[what] && refused[what] === undefined && !(what === "raise" && raisedOn === today());
 }
 
 function say(answer: Open): void {
@@ -72,7 +74,11 @@ function sponsorOpen(): Promise<Open> {
  * server says to everybody. `theirs`: they had the day's raise, and the next one of the day is theirs to pay.
  */
 export function notFree(what: What, theirs = false): void {
-  refused[what] = Date.now() + KEPT_MS;
+  clearTimeout(refused[what]);
+  refused[what] = setTimeout(() => {
+    refused[what] = undefined;
+    tell();
+  }, KEPT_MS);
   if (theirs && what === "raise") raisedOn = today();
   tell();
 }
@@ -110,7 +116,10 @@ export function useFree(could: boolean, what: What): boolean {
 export function forgetFree(): void {
   asked = undefined;
   open = CLOSED;
-  refused.raise = refused.thank = 0;
+  for (const what of ["raise", "thank"] as const) {
+    clearTimeout(refused[what]);
+    refused[what] = undefined;
+  }
   raisedOn = undefined;
   clearTimeout(forget);
 }

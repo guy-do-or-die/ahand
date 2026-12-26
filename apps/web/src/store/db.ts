@@ -393,7 +393,8 @@ export function handKey(chainId: number, core: string, handId: bigint | string |
 
 /**
  * The device's own clock, read here and nowhere in screens/, ui/ or chain/ (the clock guard):
- * it is used only for "first seen on this device" times, which are labelled as such. Every
+ * it is used only for "first seen on this device" times, which are labelled as such, and for the
+ * day in UTC by which aHand's sponsor counts a free raise (wallet/free.ts), its server's clock. Every
  * "now" that a state, a countdown or an expiry depends on is the chain's.
  */
 export function deviceClock(): number {
