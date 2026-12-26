@@ -215,8 +215,8 @@ describe("the test site (apps/test-site): the same commit on the test network, a
     expect(existsSync(join(testSite.dist, ".well-known/farcaster.json"))).toBe(false);
   });
 
-  test("it has no function that needs a key or a store: no notifications, no counts, no paying of gas", () => {
-    expect(Object.keys(settings.functions)).toEqual([FUNCTION_ENTRY]);
+  test("it has no function that needs a key or a store: no notifications, no counts, and no paying of gas unless its network's configuration says so", () => {
+    expect(Object.keys(settings.functions)).toEqual([FUNCTION_ENTRY, ...(built.sponsor === true ? [SPONSOR_ENTRY] : [])]);
     expect(serve("/api/notify/ready", settings, testSite.dist).notify).toBeUndefined();
     expect(serve("/api/count", settings, testSite.dist).count).toBeUndefined();
     expect(serve("/84532/12", settings, testSite.dist).fn).toBe(true);
