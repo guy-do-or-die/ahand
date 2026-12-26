@@ -32,6 +32,7 @@ import {
   numberToHex,
   parseAbi,
   parseEventLogs,
+  RpcRequestError,
   serializeErc6492Signature,
   stringToBytes,
   zeroHash,
@@ -44,6 +45,7 @@ import { foundry } from "viem/chains";
 
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../packages/sdk/tests/helpers/anvil";
 import { raisedProbe } from "./effects";
+import type { FreePorts, FreeRoute } from "./freeop";
 import { resume, sendCalls, type Intent, type SendEnv, type SendProgress, type SendResult, type SignedInWallet } from "./send";
 import type { Before, OpReceipt, PreparedOp, Signing, UserOpPorts, UsdcRoute } from "./userop";
 const HAND_PORT_BASE = process.env.HAND_TEST_PORT_BASE ? Number(process.env.HAND_TEST_PORT_BASE) : undefined;
@@ -797,6 +799,80 @@ describe("gas in USDC: the action as one user operation", () => {
     const probe = raisedProbe(chain.core, { rootKey: terms.rootKey, dataHash: terms.dataHash });
     expect(await resume(env(), kept[0]!, { probe })).toMatchObject({ ok: true, hashes: [first.ok ? first.receipt.transactionHash : "0x"] });
 
+  });
+
+  /**
+   * aHand pays the gas (wallet/freeop.ts): its server stands where the bundler does, and the gas in
+   * USDC and in ETH are both at hand, as they are for a wallet Privy keeps. A person told that it is
+   * free is never charged by that press: whatever keeps it from going aHand's way ends it, with nothing sent.
+   */
+  describe("aHand pays the gas", () => {
+    /** The server's ports over a double of the bundler's: `opts` bend one step. */
+    function freePortsOf(opts: { read?: () => never; send?: () => never } = {}) {
+      const fake = fakePorts(opts.send ? { send: opts.send } : {});
+      const ports: FreePorts = {
+        ...fake.ports,
+        async read() {
+          opts.read?.();
+          const before = await fake.ports.read();
+          return { code: undefined, txNonce: before.txNonce, opNonce: await fake.ports.opNonce(), block: before.block };
+        },
+        async callData(call) {
+          // The bundler's double runs what it was last given to prepare.
+          await fake.ports.prepare([call], undefined as never, undefined as never);
+          return "0x";
+        },
+      };
+      return { ...fake, ports };
+    }
+    const freeRoute = (): FreeRoute => ({ chainId: foundry.id, server: route.bundler, gas: route.gas });
+
+    test("it goes as one operation to aHand's server: the person signs, and neither their USDC nor their ETH pays", async () => {
+      const double = walletDouble(raiserKey);
+      const free = freePortsOf();
+      const usdc = fakePorts();
+      const intents: Intent[] = [];
+      const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, 5n)], {
+        free: { route: freeRoute(), ports: async () => free.ports },
+        usdc: { route, ports: async () => usdc.ports },
+        onIntent: (intent) => {
+          intents.push(intent);
+        },
+      });
+      expect(result).toMatchObject({ ok: true, atomic: true });
+      expect(free.signed).toEqual(["delegation", "operation"]);
+      expect(free.handed).toHaveLength(1);
+      expect(intents[0]).toMatchObject({ kind: "userop", bundler: route.bundler, opHash: free.handed[0] });
+      expect(usdc.signed).toEqual([]);
+      expect(double.sendTransactions()).toBe(0);
+      if (result.ok) expect(await result.settled).toBe("final");
+    });
+
+    test("its server turns it down, its ports do not come, or the network does not answer: not free, and nothing goes the person's own way", async () => {
+      const refusal = () => {
+        throw new RpcRequestError({ body: {}, url: route.bundler, error: { code: -32500, message: "the day is full" } });
+      };
+      const silent = () => {
+        throw Object.assign(new Error("fetch failed"), { name: "HttpRequestError" });
+      };
+      const ways: [string, () => Promise<FreePorts>, ReturnType<typeof freePortsOf>][] = [];
+      for (const opts of [{ send: refusal }, { read: silent }]) {
+        const free = freePortsOf(opts);
+        ways.push([opts.send ? "the day is full" : "did not answer", async () => free.ports, free]);
+      }
+      const none = freePortsOf();
+      ways.push(["no token", () => Promise.reject(new Error("no token")), none]);
+      expect(await client.getBalance({ address: raiser })).toBeGreaterThan(10n ** 18n);
+      for (const [said, ports, free] of ways) {
+        const double = walletDouble(raiserKey);
+        const usdc = fakePorts();
+        const result = await sendCalls(env(), double.wallet, [approveCall(usd, chain.core, 6n)], { free: { route: freeRoute(), ports }, usdc: { route, ports: async () => usdc.ports } });
+        expect(result).toMatchObject({ ok: false, reason: "not-free", step: 0, sent: [], message: expect.stringContaining(said) });
+        expect({ said, usdc: usdc.signed, handed: usdc.handed, sends: double.sendTransactions(), batches: double.sendBatches() }).toEqual({ said, usdc: [], handed: [], sends: 0, batches: 0 });
+        // Signed only where the server was asked; it took nothing.
+        expect(free.signed).toEqual(said === "the day is full" ? ["delegation", "operation"] : []);
+      }
+    });
   });
 });
 
