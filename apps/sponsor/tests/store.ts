@@ -7,24 +7,37 @@ export function memoryStore(): { command: Command; days: Map<string, Map<string,
   const command: Command = async (...args) => {
     const [name, ...rest] = args.map(String) as [string, ...string[]];
     if (name === "EVAL" && (rest[0] === TAKE || rest[0] === GIVE_BACK)) {
-      const [script, , key, person, address, op, gwei, each, most] = rest as [string, string, string, string, string, string, string, string, string];
-      const day = days.get(key) ?? new Map<string, number>();
-      days.set(key, day);
+      const [script, keys, ...more] = rest as [string, string, ...string[]];
+      const [key, hand] = more.slice(0, Number(keys));
+      const argv = more.slice(Number(keys));
+      const [person, address, op, gwei, each] = argv as [string, string, string, string, string];
+      // TAKE: the bound, the day's end, the lasting mark; GIVE_BACK: the lasting mark alone.
+      const [most, lasting] = script === TAKE ? [argv[5], argv[7]] : [undefined, argv[5]];
+      const day = days.get(key!) ?? new Map<string, number>();
+      days.set(key!, day);
       const add = (field: string, by: number) => day.set(field, (day.get(field) ?? 0) + by);
+      const counted = Number(each) > 0;
       if (script === GIVE_BACK) {
         if (!day.delete(op)) return 0;
         add("spent", -Number(gwei));
-        add(person, -1);
-        add(address, -1);
+        if (counted) {
+          add(person, -1);
+          add(address, -1);
+        }
+        if (hand && values.get(hand) === lasting) values.delete(hand);
         return 1;
       }
       if (day.has(op)) return 2;
-      if ((day.get(person) ?? 0) >= Number(each) || (day.get(address) ?? 0) >= Number(each)) return -1;
+      if (counted && ((day.get(person) ?? 0) >= Number(each) || (day.get(address) ?? 0) >= Number(each))) return -1;
+      if (hand && values.has(hand)) return values.get(hand) === lasting ? 2 : -2;
       if ((day.get("spent") ?? 0) + Number(gwei) > Number(most)) return 0;
       add("spent", Number(gwei));
-      add(person, 1);
-      add(address, 1);
+      if (counted) {
+        add(person, 1);
+        add(address, 1);
+      }
       day.set(op, 1);
+      if (hand) values.set(hand, lasting!);
       return 1;
     }
     if (name === "EVAL" && rest[0] === LET_GO) return values.get(rest[2]!) === rest[3] ? Number(values.delete(rest[2]!)) : 0;

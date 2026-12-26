@@ -8,8 +8,8 @@ import { refusedByNode, viemChain, type SponsorChain } from "../src/chain.ts";
 import { checkSettings, configOf, DAY_ETH } from "../src/config.ts";
 import { privyLogin } from "../src/login.ts";
 import { EXECUTE, MAX_CALL_GAS, MAX_SUFFIX, PASS_GAS, paidFor, RAISE_GAS, readOp, THANK_GAS, thankGas } from "../src/rules.ts";
-import { MAX_BODY, MOST_GWEI, sponsorFunction, type SponsorConfig } from "../src/sponsor.ts";
-import { dayKey, NONCE, PER_DAY } from "../src/store.ts";
+import { HAND_HAD, MAX_BODY, MOST_GWEI, PERSON_HAD, sponsorFunction, type SponsorConfig } from "../src/sponsor.ts";
+import { dayKey, NONCE, RAISES_PER_DAY } from "../src/store.ts";
 import { memoryStore } from "./store.ts";
 
 /**
@@ -179,9 +179,13 @@ describe("the server", () => {
   test("keeps no name, no address and no two marks that are alike", async () => {
     const { send, store, lines } = server();
     await send(wire(signed(1)));
+    await send(wire({ ...signed(2), callData: execute(thank()) }));
     const kept = [...store.days.values()].flatMap((day) => [...day.keys()]);
-    expect(kept.filter((key) => /^(person|address|op):[0-9a-f]{32}$/.test(key))).toHaveLength(3);
-    expect(JSON.stringify([kept.filter((key) => key !== "spent"), lines])).not.toMatch(/did:|good|0x|a1/i);
+    expect(kept.filter((key) => /^(person|address|op):[0-9a-f]{32}$/.test(key))).toHaveLength(4);
+    // A thanks is kept under its Hand's mark, holding the operation's: neither names the Hand nor the operation.
+    const hands = [...store.values].filter(([key]) => key.startsWith("ahand:sponsor:hand:"));
+    expect(hands.map(([key, value]) => [/^ahand:sponsor:hand:[0-9a-f]{32}$/.test(key), /^op:[0-9a-f]{32}$/.test(value)])).toEqual([[true, true]]);
+    expect(JSON.stringify([kept.filter((key) => key !== "spent"), hands, lines])).not.toMatch(/did:|good|0x|a1|:7\b/i);
   });
 
   test("what does not belong here ends before anybody is asked", async () => {
@@ -218,14 +222,67 @@ describe("the server", () => {
     }
   });
 
-  test("a person, an address and a day have their bounds", async () => {
+  const someone = (i: number): Address => `0x${String(i).padStart(40, "0")}`;
+  const thankFor = (i: number, handId: bigint) => wire({ ...signed(i), callData: execute(thank(handId)) });
+
+  test("one raise a day for a login, and one for an address", async () => {
+    expect(RAISES_PER_DAY).toBe(1);
+    // The same login from another address, and another login from the same address: the second raise is refused.
+    for (const second of [{ op: wire({ ...signed(2), sender: someone(2) }), token: "good1" }, { op: wire(signed(2)), token: "good2" }]) {
+      const { send, sent } = server();
+      expect((await send(wire(signed(1)), "good1")).error).toBeUndefined();
+      expect((await send(second.op, second.token)).error).toEqual({ code: -32505, message: PERSON_HAD });
+      expect(sent).toHaveLength(1);
+    }
+    // Another login from another address has a raise of its own, and the next day the first has one again.
+    const { send, sent, store } = server();
+    expect((await send(wire(signed(1)), "good1")).error).toBeUndefined();
+    expect((await send(wire({ ...signed(2), sender: someone(2) }), "good2")).error).toBeUndefined();
+    const tomorrow = server({}, { now: () => NOW + 86_400_000 });
+    for (const [key, day] of store.days) tomorrow.store.days.set(key, day);
+    expect((await tomorrow.send(wire(signed(3)), "good1")).error).toBeUndefined();
+    expect([sent.length, tomorrow.sent.length]).toEqual([2, 1]);
+  });
+
+  test("after the day's raise, the thanks for one's own free Hand is still paid for", async () => {
     const { send, sent } = server();
-    for (let i = 0; i < PER_DAY; i++) expect((await send(wire({ ...signed(i), sender: `0x${String(i).padStart(40, "0")}` }))).error).toBeUndefined();
-    expect((await send(wire(signed(90)))).error).toMatchObject({ code: -32505, message: "this person's day is full" });
-    expect(sent).toHaveLength(PER_DAY);
-    const same = server();
-    for (let i = 0; i < PER_DAY; i++) expect((await same.send(wire(signed(i)), `good${i}`)).error).toBeUndefined();
-    expect((await same.send(wire(signed(90)), "good90")).error?.message).toBe("this person's day is full");
+    expect((await send(wire(signed(1)), "good1")).error).toBeUndefined();
+    expect((await send(thankFor(2, 7n), "good1")).error).toBeUndefined();
+    // And for another Hand of one's own, raised on another day: a thanks is counted by its Hand, not by the day.
+    expect((await send(thankFor(3, 8n), "good1")).error).toBeUndefined();
+    expect(sent).toHaveLength(3);
+  });
+
+  test("one thanks for a Hand: a second, by the same login or another, is refused", async () => {
+    const { send, sent } = server();
+    expect((await send(thankFor(1, 7n), "good1")).error).toBeUndefined();
+    for (const token of ["good1", "good2"]) expect((await send(thankFor(2, 7n), token)).error).toEqual({ code: -32500, message: HAND_HAD });
+    expect(sent).toHaveLength(1);
+  });
+
+  test("a thanks lost on its way and pressed again is not paid for twice; one the network refused may be", async () => {
+    // Perhaps sent: the app was told nothing (502), and the person presses again, which signs another operation.
+    const tried: unknown[] = [];
+    const lost = server({ send: async (tx) => (tried.push(tx), "unknown" as const) });
+    expect(await lost.send(thankFor(1, 7n))).toEqual({ status: 502 });
+    expect((await lost.send(thankFor(2, 7n))).error?.message).toBe(HAND_HAD);
+    // The same operation again is on its way as far as this server knows: its hash, and nothing sent.
+    expect((await lost.send(thankFor(1, 7n))).result).toBe(signed(1).signature.slice(0, 66));
+    // The next day too.
+    const tomorrow = server({}, { now: () => NOW + 86_400_000 });
+    for (const [key, value] of lost.store.values) tomorrow.store.values.set(key, value);
+    expect((await tomorrow.send(thankFor(3, 7n))).error?.message).toBe(HAND_HAD);
+    expect([tried.length, tomorrow.sent.length]).toEqual([1, 0]);
+    // Certainly not sent: the Hand's room is given back, and the next press is paid for.
+    let first = true;
+    const went: unknown[] = [];
+    const refused = server({ send: async (tx) => (first ? ((first = false), "refused" as const) : (went.push(tx), "sent" as const)) });
+    expect((await refused.send(thankFor(1, 7n))).error?.message).toBe("the network did not take it");
+    expect((await refused.send(thankFor(2, 7n))).error).toBeUndefined();
+    expect(went).toHaveLength(1);
+  });
+
+  test("a day has a bound for everybody", async () => {
     const small = server({}, { dayGwei: 5_000 });
     expect((await small.send(wire(signed(1)), "good1")).error).toBeUndefined();
     expect((await small.send(wire({ ...signed(2), sender: CORE }), "good2")).error?.message).toBe("the day is full");
@@ -234,22 +291,24 @@ describe("the server", () => {
 
   test("a day full of raises still has room for thanks, and thanks too have an end", async () => {
     const { send, sent, openTo } = server({}, { dayGwei: 15_000 });
-    const one = (i: number, call: Hex) => send(wire({ ...signed(i), callData: execute(call), callGasLimit: "0x493e0" }), `good${i}`);
-    for (const i of [1, 2, 3]) expect((await one(i, raise())).error).toBeUndefined();
-    expect((await one(4, raise())).error?.message).toBe("the day is full");
+    const raiseBy = (i: number) => send(wire({ ...signed(i), sender: someone(i) }), `good${i}`);
+    for (const i of [1, 2, 3]) expect((await raiseBy(i)).error).toBeUndefined();
+    expect((await raiseBy(4)).error?.message).toBe("the day is full");
     expect(await openTo()).toEqual({ raise: false, thank: true });
-    // Each address has its own six; here one address thanks, as its raises did.
-    for (const i of [5, 6]) expect((await one(i, thank())).error).toBeUndefined();
-    expect((await one(7, thank())).error?.message).toBe("the day is full");
+    for (const i of [5, 6]) expect((await send(thankFor(i, BigInt(i)))).error).toBeUndefined();
+    expect((await send(thankFor(7, 7n))).error?.message).toBe("the day is full");
     expect(sent).toHaveLength(5);
   });
 
-  test("closed to new Hands, it still pays for thanks", async () => {
-    const { send, sent, openTo } = server({}, { raisesGwei: 0 });
+  test("closed to new Hands (SPONSOR_RAISES=off), it still pays for the thanks of free Hands, and only for them", async () => {
+    const off = configOf({ chainId: 8453, rpcUrls: ["https://rpc.example"], core: CORE, privyAppId: "app1" }, { SPONSOR_RAISES: "off" });
+    const { send, sent, openTo } = server({}, { raisesGwei: off.raisesGwei });
     expect(await openTo()).toEqual({ raise: false, thank: true });
     expect((await send(wire(signed(1)))).error?.message).toBe("new Hands are not paid for now");
     expect((await send(wire({ ...signed(2), callData: execute(thank()) }))).error).toBeUndefined();
     expect(sent).toHaveLength(1);
+    const funded = server({ hand: async () => ({ raiser: PERSON, reward: 1n }) }, { raisesGwei: off.raisesGwei });
+    expect((await funded.send(wire({ ...signed(3), callData: execute(thank()) }))).error?.message).toBe("the Hand has a reward");
   });
 
   test("refused by the network: said as such, and the room given back; perhaps sent: never called refused, and the room stays", async () => {

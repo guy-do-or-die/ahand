@@ -95,6 +95,10 @@ const lines: string[] = [];
 const DAY = 200_000_000;
 let dayGwei = DAY;
 let nodes = [RPC];
+/** How far ahead of the clock the server's day is: a person's next raise is the next day's. */
+let ahead = 0;
+/** SPONSOR_RAISES=off: 0. */
+let raisesGwei: number | undefined;
 const make = () =>
   sponsorFunction({
     core,
@@ -102,6 +106,8 @@ const make = () =>
     whoAsks,
     dayGwei,
     mostGwei: DAY,
+    now: () => Date.now() + ahead,
+    ...(raisesGwei === undefined ? {} : { raisesGwei }),
     log: (line) => void lines.push(line),
     paying: { chain: viemChain({ chainId: CHAIN, rpcUrls: nodes, core, entryPoint: gas.entryPoint, implementation: gas.account }, payer), store: store.command, secret: "a secret of this run" },
   });
@@ -206,8 +212,12 @@ try {
   check("its receipt says who paid", thanked.ok && spentOf(thanked.receipt, { raiser: person.address, entryPoint: gas.entryPoint }).byAHand === true && spentOf(thanked.receipt, { raiser: payer.address, entryPoint: gas.entryPoint }).byAHand === undefined);
   check("the Hand is closed", (await readHand(client, core, hand!.handId)).coreHand.closedAt !== 0);
 
+  const sameDay = await post(person, raiseOf().call, token);
+  check("a second free Hand the same day is refused, though the first is thanked", /person's day/.test(sameDay.body.error?.message ?? ""), sameDay.body.error?.message);
+  ahead = 86_400_000;
+  before = await paidSoFar();
   const second = await sendFree(person, raiseOf().call, token);
-  check("a second Hand needs no delegation", second.ok, second.ok ? `${second.receipt.gasUsed} gas` : text(second));
+  check("the next day a second Hand goes up, with no delegation", second.ok, second.ok ? `${second.receipt.gasUsed} gas, ${formatEther((await paidSoFar()) - before)} ETH from aHand` : text(second));
   check("the person still has nothing, and paid nothing", (await client.getBalance({ address: person.address })) === 0n);
 
   /* ── what it must not pay for ── */
@@ -250,8 +260,9 @@ try {
     return post(fresh(), free, good, { before: { authorization } });
   })(), /not the sender's/);
   await refused("a raise Core would refuse (it ended before it began)", post(fresh(), raiseCall(core, { token: usdc, reward: 0n, expiry: 1, rootKey: person.address, payoutGasK: 250, minClaimBps: 7_000, dataHash: `0x${"11".repeat(32)}` }), good), /would fail/);
-  await refused("the thanks for a Hand thanked already", post(person, thanks, token), /would fail/);
+  await refused("another thanks for a Hand whose thanks was paid for", post(person, thanks, token), /paid for already/);
 
+  ahead = 2 * 86_400_000;
   const third = raiseOf();
   const owner3 = raisedIn(await sendFree(person, third.call, token))!;
   await refused("the thanks for another's Hand", (async () => post(fresh(), await thankOf(owner3.handId, third), good))(), /another's/);
@@ -281,14 +292,14 @@ try {
   /* ── the day's bounds ── */
   const someone = fresh();
   const busy = await tokenOf("did:privy:three");
-  let went = 0;
-  let last: Awaited<ReturnType<typeof post>> | undefined;
-  for (let i = 0; i < 7; i++) {
-    last = await post(i % 2 ? fresh() : someone, raiseOf().call, busy);
-    if (last.body.result) went++;
-    await Bun.sleep(50);
-  }
-  check("one person has six a day, whatever the address", went === 6 && /person's day/.test(last?.body.error?.message ?? ""), `${went} went`);
+  const once = await post(someone, raiseOf().call, busy);
+  const otherAddress = await post(fresh(), raiseOf().call, busy);
+  const otherLogin = await post(someone, raiseOf().call, await tokenOf("did:privy:four"));
+  check(
+    "one free raise a day for a login, whatever the address, and for an address, whatever the login",
+    once.body.result !== undefined && [otherAddress, otherLogin].every(({ body }) => /person's day/.test(body.error?.message ?? "")),
+    [once, otherAddress, otherLogin].map(({ body }) => body.error?.message ?? "went").join(", "),
+  );
 
   const seventh = privateKeyToAccount(generatePrivateKey());
   await rpc("anvil_setBalance", [seventh.address, numberToHex(parseEther("1"))]);
@@ -330,9 +341,24 @@ try {
   await Bun.sleep(500);
   check("the same operation again is not paid for twice", twice.body.result !== undefined && answered.result === twice.body.result && (await paidSoFar()) === had);
 
-  const spent = store.days.get(dayKey(dayOf(Date.now())))!.get("spent")!;
-  check("the day counts no less than what was paid", BigInt(spent) * 1_000_000_000n >= (await paidSoFar()), `${spent} gwei counted, ${formatEther(await paidSoFar())} ETH paid`);
-  dayGwei = spent + 10;
+  /* ── closed to new Hands: the thanks of one already up is still paid for ── */
+  const late = privateKeyToAccount(generatePrivateKey());
+  const lateToken = await tokenOf("did:privy:closing");
+  const lastOne = raiseOf();
+  const lastHand = raisedIn(await sendFree(late, lastOne.call, lateToken));
+  raisesGwei = 0;
+  handle = make();
+  check("closed to new Hands, the server says so and still pays for thanks", text(await (await fetch(route.server)).json()) === text({ raise: false, thank: true }));
+  await refused("a new Hand once raises are off", post(fresh(), raiseOf().call, await tokenOf("did:privy:after")), /new Hands are not paid for/);
+  const closing = await sendFree(late, await thankOf(lastHand!.handId, lastOne), lateToken);
+  check("the thanks of a free Hand raised before goes, with raises off", closing.ok, closing.ok ? "" : text(closing));
+  raisesGwei = undefined;
+  handle = make();
+
+  const spentOn = (day: number) => store.days.get(dayKey(dayOf(Date.now() + day * 86_400_000)))?.get("spent") ?? 0;
+  const counted = spentOn(0) + spentOn(1) + spentOn(2);
+  check("the days count no less than what was paid", BigInt(counted) * 1_000_000_000n >= (await paidSoFar()), `${counted} gwei counted, ${formatEther(await paidSoFar())} ETH paid`);
+  dayGwei = spentOn(2) + 10;
   handle = make();
   await refused("anything past the day's bound", post(fresh(), raiseOf().call, await tokenOf("did:privy:late")), /the day is full/);
   check("the server says it is closed then", !((await (await fetch(route.server)).json()) as { raise: boolean }).raise);

@@ -6,43 +6,67 @@ import { createHmac, randomUUID } from "node:crypto";
  * servers stand in one project: a stranger can use up a store's month through this server, and then
  * nobody can thank for a free Hand. The counts must not go with it.
  *
- * A day is one hash: `spent` in gwei, how many operations each person and each address had, by a mark
- * of that day alone (`markOf`), and a mark of each operation taken. It ends a day after its day.
+ * A day is one hash: `spent` in gwei, how many raises each person and each address had, by a mark of
+ * that day alone (`markOf`), and a mark of each operation taken. It ends a day after its day. A thanks
+ * is counted under its Hand instead, in a key of its own that holds a lasting mark of the operation
+ * paid for it: one thanks for one Hand, whatever day it comes on (`HAND_SECONDS`).
  */
 export type Command = (...args: (string | number)[]) => Promise<unknown>;
 
-/** How many operations a person, and an address, has in a day: a few Hands with their thanks. */
-export const PER_DAY = 6;
+/** How many Hands aHand pays to raise for a person, and for an address, in a day (UTC): one. */
+export const RAISES_PER_DAY = 1;
+/** How long a Hand's paid thanks is remembered: longer than a Hand can stay open (Core's 180 days), so a second is never paid. */
+export const HAND_SECONDS = 200 * 86_400;
 const STORE_MS = 3_000;
 
 export const dayKey = (day: string) => `ahand:sponsor:${day}`;
+export const handKey = (hand: string) => `ahand:sponsor:${hand}`;
 export const LOCK = "ahand:sponsor:turn";
 export const NONCE = "ahand:sponsor:nonce";
 
-/** Takes an operation's room in the day whole, or nothing of it: 1 taken, 2 had before, 0 the day is full, -1 the person or the address had theirs. */
+/**
+ * Takes an operation's room in the day whole, or nothing of it: 1 taken, 2 had before, 0 the day is
+ * full, -1 the person or the address had their raise, -2 another thanks was paid for the Hand.
+ * KEYS: the day, and for a thanks its Hand's key. ARGV: the person's, the address's and the operation's
+ * marks, the gwei, how many raises each may have (0 for a thanks, which is not counted by them), the
+ * bound, when the day's key ends, the operation's lasting mark and how long the Hand's key stands.
+ */
 export const TAKE = `local day = KEYS[1]
 if redis.call('HEXISTS', day, ARGV[3]) == 1 then return 2 end
 local each = tonumber(ARGV[5])
-if tonumber(redis.call('HGET', day, ARGV[1]) or '0') >= each then return -1 end
-if tonumber(redis.call('HGET', day, ARGV[2]) or '0') >= each then return -1 end
+if each > 0 then
+  if tonumber(redis.call('HGET', day, ARGV[1]) or '0') >= each then return -1 end
+  if tonumber(redis.call('HGET', day, ARGV[2]) or '0') >= each then return -1 end
+end
+if #KEYS > 1 then
+  local paid = redis.call('GET', KEYS[2])
+  if paid == ARGV[8] then return 2 end
+  if paid then return -2 end
+end
 if tonumber(redis.call('HGET', day, 'spent') or '0') + tonumber(ARGV[4]) > tonumber(ARGV[6]) then return 0 end
 redis.call('HINCRBY', day, 'spent', ARGV[4])
-redis.call('HINCRBY', day, ARGV[1], 1)
-redis.call('HINCRBY', day, ARGV[2], 1)
+if each > 0 then
+  redis.call('HINCRBY', day, ARGV[1], 1)
+  redis.call('HINCRBY', day, ARGV[2], 1)
+end
 redis.call('HSET', day, ARGV[3], 1)
 redis.call('EXPIREAT', day, ARGV[7])
+if #KEYS > 1 then redis.call('SET', KEYS[2], ARGV[8], 'EX', ARGV[9]) end
 return 1`;
 
 /** Keeps the turn a while longer, only if it is still this one's: asked right before something is sent. */
 export const STAY = `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
 return 0`;
 
-/** Gives the room back, for an operation that was certainly not sent. */
+/** Gives the room back, for an operation that was certainly not sent: the Hand's key too, if it is this operation's. */
 export const GIVE_BACK = `local day = KEYS[1]
 if redis.call('HDEL', day, ARGV[3]) == 0 then return 0 end
 redis.call('HINCRBY', day, 'spent', -tonumber(ARGV[4]))
-redis.call('HINCRBY', day, ARGV[1], -1)
-redis.call('HINCRBY', day, ARGV[2], -1)
+if tonumber(ARGV[5]) > 0 then
+  redis.call('HINCRBY', day, ARGV[1], -1)
+  redis.call('HINCRBY', day, ARGV[2], -1)
+end
+if #KEYS > 1 and redis.call('GET', KEYS[2]) == ARGV[6] then redis.call('DEL', KEYS[2]) end
 return 1`;
 
 /** Lets the turn go, only if it is still this one's. */
@@ -73,12 +97,15 @@ export function commandOf(env: Record<string, string | undefined>): Command | un
 export const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /**
- * A mark of someone, or of an operation, for one day. Without the server's key it cannot be read back,
- * matched to what stands on the chain, nor told to be the same one's on another day.
+ * A mark of someone, of an operation or of a Hand, for one day. Without the server's key it cannot be
+ * read back, matched to what stands on the chain, nor told to be the same one's on another day.
  */
-export function markOf(secret: string, day: string, kind: "person" | "address" | "op", who: string): string {
+export function markOf(secret: string, day: string, kind: "person" | "address" | "op" | "hand", who: string): string {
   return `${kind}:${createHmac("sha256", secret).update(`${day}|${kind}|${who}`).digest("hex").slice(0, 32)}`;
 }
+
+/** The same for every day: a Hand, and the operation paid for its thanks. */
+export const lastingMarkOf = (secret: string, kind: "op" | "hand", who: string) => markOf(secret, "lasting", kind, who);
 
 export interface Room {
   day: string;
@@ -87,34 +114,44 @@ export interface Room {
   op: string;
   /** The most the transaction may cost. */
   gwei: number;
+  /** A thanks: its Hand's lasting mark and the operation's. A raise has none, and is counted under the person and the address. */
+  thanks?: { hand: string; op: string };
 }
 
-const roomArgs = (room: Room) => [1, dayKey(room.day), room.person, room.address, room.op, room.gwei] as const;
+const keysOf = (room: Room) => (room.thanks ? [2, dayKey(room.day), handKey(room.thanks.hand)] : [1, dayKey(room.day)]);
+const roomArgs = (room: Room) => [room.person, room.address, room.op, room.gwei, room.thanks ? 0 : RAISES_PER_DAY] as const;
 
-export async function take(command: Command, room: Room, dayGwei: number): Promise<"taken" | "again" | "day" | "person"> {
+export async function take(command: Command, room: Room, dayGwei: number): Promise<"taken" | "again" | "day" | "person" | "hand"> {
   const ends = Date.parse(`${room.day}T00:00:00Z`) / 1_000 + 2 * 86_400;
-  const answer = Number(await command("EVAL", TAKE, ...roomArgs(room), PER_DAY, dayGwei, ends));
+  const answer = Number(await command("EVAL", TAKE, ...keysOf(room), ...roomArgs(room), dayGwei, ends, room.thanks?.op ?? "", HAND_SECONDS));
   if (answer === 1) return "taken";
   if (answer === 2) return "again";
   if (answer === -1) return "person";
+  if (answer === -2) return "hand";
   if (answer === 0) return "day";
   throw new Error("the store gave no answer that is known");
 }
 
-/** What the day already says, before any node is asked: the operation was taken (today or the day before, whose key still stands), or the person or the address had theirs. */
-export async function before(command: Command, room: Pick<Room, "day" | "person" | "address" | "op">, yesterday: { day: string; op: string }): Promise<"again" | "person" | undefined> {
-  const [op, old, person, address] = await Promise.all([
+/**
+ * What the store already says, before any node is asked: the operation was taken (today, the day
+ * before, whose key still stands, or for its Hand on any day), the person or the address had their
+ * raise of the day, or another thanks was paid for the Hand.
+ */
+export async function before(command: Command, room: Pick<Room, "day" | "person" | "address" | "op" | "thanks">, yesterday: { day: string; op: string }): Promise<"again" | "person" | "hand" | undefined> {
+  const [op, old, person, address, paid] = await Promise.all([
     command("HGET", dayKey(room.day), room.op),
     command("HGET", dayKey(yesterday.day), yesterday.op),
-    command("HGET", dayKey(room.day), room.person),
-    command("HGET", dayKey(room.day), room.address),
+    room.thanks ? null : command("HGET", dayKey(room.day), room.person),
+    room.thanks ? null : command("HGET", dayKey(room.day), room.address),
+    room.thanks ? command("GET", handKey(room.thanks.hand)) : null,
   ]);
-  if (op != null || old != null) return "again";
-  return Number(person ?? 0) >= PER_DAY || Number(address ?? 0) >= PER_DAY ? "person" : undefined;
+  if (op != null || old != null || (room.thanks && paid === room.thanks.op)) return "again";
+  if (paid != null) return "hand";
+  return Number(person ?? 0) >= RAISES_PER_DAY || Number(address ?? 0) >= RAISES_PER_DAY ? "person" : undefined;
 }
 
 export async function giveBack(command: Command, room: Room): Promise<void> {
-  await command("EVAL", GIVE_BACK, ...roomArgs(room));
+  await command("EVAL", GIVE_BACK, ...keysOf(room), ...roomArgs(room), room.thanks?.op ?? "");
 }
 
 export async function spentOn(command: Command, day: string): Promise<number> {

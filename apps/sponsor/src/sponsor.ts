@@ -3,7 +3,7 @@ import { isAddressEqual, type Address, type Hex } from "viem";
 import type { SponsorChain } from "./chain.ts";
 import type { WhoAsks } from "./login.ts";
 import { paidFor, readOp } from "./rules.ts";
-import { before, dayOf, giveBack, inTurn, markOf, spentOn, take, type Command, type Room } from "./store.ts";
+import { before, dayOf, giveBack, inTurn, lastingMarkOf, markOf, spentOn, take, type Command, type Room } from "./store.ts";
 
 /**
  * The sponsor server as one web-standard handler (docs/sponsor.md). It speaks the part of a bundler's
@@ -45,6 +45,11 @@ const CLOSED: Open = { raise: false, thank: false };
 
 const HEADERS = { "cache-control": "no-store" };
 const plain = (status: number, more: Record<string, string> = {}) => new Response(null, { status, headers: { ...HEADERS, ...more } });
+
+/** The person, or the address, had the day's raise. The app reads "person's day" in it: the next raise of the day is theirs to pay. */
+export const PERSON_HAD = "this person's day is full";
+/** A thanks for this Hand was paid for already, perhaps one that was lost on its way: Core takes one, so no second is paid. */
+export const HAND_HAD = "this Hand's thanks was paid for already";
 
 /** JSON-RPC's codes, and ERC-7769's for an operation a bundler does not take. */
 const CODES = { parse: -32700, request: -32600, method: -32601, params: -32602, refused: -32500, limit: -32505, closed: -32000 } as const;
@@ -134,11 +139,19 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
       const person = token ? await whoAsks(token) : undefined;
       if (!person) return refuse(CODES.refused, "nobody is logged in");
       const [day, yesterday] = [dayOf(began), dayOf(began - 86_400_000)];
-      const marks = { day, person: markOf(secret, day, "person", person), address: markOf(secret, day, "address", op.sender.toLowerCase()), op: markOf(secret, day, "op", opHash) };
+      // A raise is counted under the person and the address, one a day each; a thanks under its Hand, once.
+      const marks = {
+        day,
+        person: markOf(secret, day, "person", person),
+        address: markOf(secret, day, "address", op.sender.toLowerCase()),
+        op: markOf(secret, day, "op", opHash),
+        ...(paid.action === "thank" ? { thanks: { hand: lastingMarkOf(secret, "hand", paid.handId.toString()), op: lastingMarkOf(secret, "op", opHash) } } : {}),
+      };
       const had = await before(store, marks, { day: yesterday, op: markOf(secret, yesterday, "op", opHash) });
       // Sent already, perhaps in a block by now: the checks below would call it refused, and it is not.
       if (had === "again") return answer(opHash);
-      if (had === "person") return refuse(CODES.limit, "this person's day is full");
+      if (had === "person") return refuse(CODES.limit, PERSON_HAD);
+      if (had === "hand") return refuse(CODES.refused, HAND_HAD);
       if (paid.action === "thank") {
         const hand = await chain.hand(paid.handId);
         if (hand.reward !== 0n) return refuse(CODES.refused, "the Hand has a reward");
@@ -171,7 +184,8 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
       // The store may have written it before the answer was lost: the room is gone at worst, and nothing was sent.
       return refuse(CODES.closed, "the day's count could not be read");
     }
-    if (taken === "person") return refuse(CODES.limit, "this person's day is full");
+    if (taken === "person") return refuse(CODES.limit, PERSON_HAD);
+    if (taken === "hand") return refuse(CODES.refused, HAND_HAD);
     if (taken === "day") {
       opened = undefined;
       return refuse(CODES.limit, "the day is full");
