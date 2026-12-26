@@ -7,7 +7,7 @@ import { config as app } from "../config";
 import type { Reached } from "../chain/finality";
 import { clientOf, watcherOf } from "../chain/hooks";
 import { canBatch, resume as resumeIntent, sendCalls, type Intent, type Probe, type SendAction, type SendEnv, type SendOptions, type SendProgress, type SendResult } from "./send";
-import { notFree } from "./free";
+import { freeUsed, notFree, type What } from "./free";
 import { freePorts } from "./freeop";
 import { freeRoute, usdcRoute } from "./route";
 import { connectedGasOwner, connectedKeptByPrivy, connectedWallet, switchToAppChain, withClientNetworks } from "./state";
@@ -65,8 +65,8 @@ const IDLE: SendState = { phase: "idle", step: 0, of: 0, atomic: false };
 
 export interface UseSend {
   state: SendState;
-  /** `free`: aHand is asked to pay the gas first, for a Hand with no reward (wallet/freeop.ts). */
-  send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps"> & { free?: boolean }): Promise<SendResult>;
+  /** `free`: aHand is asked to pay the gas of this raise or thanks, for a Hand with no reward (wallet/freeop.ts). */
+  send(calls: readonly Call[], options?: Pick<SendOptions, "onIntent" | "between" | "steps"> & { free?: What }): Promise<SendResult>;
   /** Watches a stored intent, or settles an "unknown" one by its nonce and `probe`; sends nothing. */
   resume(intent: Intent, options?: Pick<SendOptions, "onIntent"> & { probe?: Probe }): Promise<SendResult>;
   reset(): void;
@@ -166,13 +166,14 @@ export function useSend(): UseSend {
       const free = owner && paid && token ? { route: paid, ports: () => freePorts(env.client, owner, paid, token) } : undefined;
       if (asked && !free) {
         // Asked for, and there is no login or no way to ask with it: the person was told it is free.
-        notFree();
+        notFree(asked);
         return finish({ ok: false, reason: "not-free", step: 0, sent: [], message: "aHand could not be asked" }, options.steps?.at(-1)?.action);
       }
       // A wallet Privy keeps takes no batches: it is not asked, so no failed request shows in the console.
       const noBatches = owner !== undefined || (await connectedKeptByPrivy().catch(() => false));
       const result = await resultWithNetworks(await sendCalls(env, wallet, calls, { ...options, onProgress, ...(free ? { free } : {}), ...(usdc ? { usdc } : {}), ...(noBatches ? { noBatches } : {}) }));
-      if (!result.ok && result.reason === "not-free") notFree(/person's day/.test(result.message));
+      if (asked && !result.ok && result.reason === "not-free") notFree(asked, /person's day/.test(result.message));
+      if (asked && result.ok) freeUsed(asked);
       return finish(result, options.steps?.at(-1)?.action);
     },
     [begin, finish, onProgress],

@@ -276,13 +276,13 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     const paid = view?.reward === 0n && !needsSetup && (await freeNow("thank"));
     setStarting(false);
     if (free && !paid) {
-      notFree();
+      notFree("thank");
       setOutcome(failureOf({ ok: false, reason: "not-free", step: 0, sent: [], message: "closed" }, calls.length));
       busy.current = false;
       return;
     }
     let result = await send.send(calls, {
-      free: paid,
+      ...(paid ? { free: "thank" as const } : {}),
       onIntent: keep,
       between: () => recheck(clientOf(chainId), checked),
       steps: needsSetup ? [{ action: "setup" }, { action: "thank", probe }] : [{ action: "thank", probe }],

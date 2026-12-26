@@ -403,7 +403,7 @@ export default function RaiseScreen() {
       const paid = reward === 0n && (await freeNow("raise"));
       if (free && !paid) {
         // The line under the button said it is free, and it is not any more: said first, never charged by this press.
-        notFree();
+        notFree("raise");
         setPhase({ kind: "compose" });
         setProblem({ id: "common.error.notFree" });
         return;
@@ -416,7 +416,7 @@ export default function RaiseScreen() {
           setKeysAgain(keysAsked.current > 1);
           return signer.sign(typed);
         },
-        send: (calls, options) => tx.send(calls, { ...options, free: paid }),
+        send: (calls, options) => tx.send(calls, { ...options, ...(paid ? { free: "raise" as const } : {}) }),
         free: paid,
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
         ...(wallet.usdcGas ? { usdcGas: priced.status === "ok" && priced.usdc ? { gasUsdc: priced.usdc.amount } : {} } : {}),
