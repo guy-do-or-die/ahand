@@ -7,7 +7,9 @@ import { connectedKeptByPrivy } from "./state";
 /**
  * Whether aHand pays the gas now, asked of the site's sponsor server (docs/sponsor.md) by a screen
  * that would send something it pays for. A server that has no key, has spent its day or does not answer
- * in time says no, and the screen then speaks of the cost as it does anywhere else.
+ * in time says no, and the screen then speaks of the cost as it does anywhere else. Only the server's
+ * own answer is kept a while: one that did not come in time is asked again at the next screen or press,
+ * since the server's first answer may wait for a silent node.
  */
 const KEPT_MS = 60_000;
 const WAIT_MS = 3_000;
@@ -43,14 +45,19 @@ function say(answer: Open): void {
   if (changed) tell();
 }
 
-function keep(answer: Promise<Open>): Promise<Open> {
-  asked = answer;
+function keep(answer: Promise<{ open: Open; kept: boolean }>): Promise<Open> {
+  const told = answer.then(({ open }) => open);
+  asked = told;
   clearTimeout(forget);
   forget = setTimeout(() => (asked = undefined), KEPT_MS);
-  void answer.then((now) => {
-    if (asked === answer) say(now);
+  void answer.then(({ open, kept }) => {
+    if (asked !== told) return;
+    say(open);
+    if (kept) return;
+    asked = undefined;
+    clearTimeout(forget);
   });
-  return answer;
+  return told;
 }
 
 function sponsorOpen(): Promise<Open> {
@@ -60,11 +67,11 @@ function sponsorOpen(): Promise<Open> {
   return keep(
     fetch("/api/sponsor", { credentials: "omit", cache: "no-store", signal: quiet.signal })
       .then(async (answer) => {
-        if (!answer.ok) return CLOSED;
+        if (!answer.ok) return { open: CLOSED, kept: false };
         const { raise, thank } = (await answer.json()) as { raise?: unknown; thank?: unknown };
-        return { raise: raise === true, thank: thank === true };
+        return { open: { raise: raise === true, thank: thank === true }, kept: typeof raise === "boolean" && typeof thank === "boolean" };
       })
-      .catch(() => CLOSED)
+      .catch(() => ({ open: CLOSED, kept: false }))
       .finally(() => clearTimeout(late)),
   );
 }

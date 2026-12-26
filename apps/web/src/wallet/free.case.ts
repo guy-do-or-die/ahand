@@ -55,6 +55,22 @@ describe("what is free, by kind", () => {
     }
   });
 
+  test("no answer is not kept: the next press asks again, and is told it is free once the server answers", async () => {
+    says = new Error("too late");
+    expect(await freeNow("raise")).toBe(false);
+    says = { raise: true, thank: true };
+    expect(await both()).toEqual({ raise: true, thank: true });
+    expect(asked).toBe(2);
+  });
+
+  test("the server's own no is kept a while, as its yes is", async () => {
+    says = { raise: false, thank: false };
+    expect(await freeNow("raise")).toBe(false);
+    says = { raise: true, thank: true };
+    expect(await both()).toEqual({ raise: false, thank: false });
+    expect(asked).toBe(1);
+  });
+
   test("the day's raise had, by a refusal or by a raise paid for: the next raise is not free today, the thanks still is", async () => {
     notFree("raise", true);
     expect(await both()).toEqual({ raise: false, thank: true });
