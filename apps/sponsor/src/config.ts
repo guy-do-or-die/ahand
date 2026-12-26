@@ -27,7 +27,7 @@ export interface SponsorSettings {
   privyAppId: string;
 }
 
-/** About two dollars at 1 477 dollars an ether (2026-12-21): some four hundred first Hands at the most each may cost. */
+/** About two dollars at 1 576 dollars an ether (2026-12-26): some two hundred and fifty free raises, or two hundred first Hands with their thanks, at the most each may cost. */
 export const DAY_ETH = 0.00135;
 /** A day larger than this is a slip of the hand, and nothing is paid. */
 const MOST_DAY_ETH = 0.05;

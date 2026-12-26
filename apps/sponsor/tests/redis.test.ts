@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { before, commandOf, dayKey, handKey, HAND_SECONDS, dayOf, giveBack, inTurn, LOCK, markOf, NONCE, spentOn, take, type Command, type Room } from "../src/store.ts";
+import { before, commandOf, dayKey, freeKey, handKey, HAND_SECONDS, dayOf, giveBack, inTurn, LOCK, markOf, NONCE, spentOn, take, type Command, type Room } from "../src/store.ts";
 import { memoryStore } from "./store.ts";
 
 /**
@@ -12,7 +12,7 @@ import { memoryStore } from "./store.ts";
  */
 const program = Bun.which("redis-server");
 const DAY = dayOf(Date.now());
-const room = (i: number, more: Partial<Room> = {}): Room => ({ day: DAY, person: `person:${i}`, address: `address:${i}`, op: `op:${i}`, gwei: 100, ...more });
+const room = (i: number, more: Partial<Room> = {}): Room => ({ day: DAY, person: `person:${i}`, address: `address:${i}`, op: `op:${i}`, free: `address:${i}`, gwei: 100, ...more });
 
 async function checks(command: Command): Promise<void> {
   expect(await spentOn(command, DAY)).toBe(0);
@@ -22,24 +22,32 @@ async function checks(command: Command): Promise<void> {
   expect(await before(command, room(1), none)).toBe("again");
   expect(await before(command, room(2), { day: DAY, op: "op:1" })).toBe("again");
   expect(await before(command, room(2), none)).toBeUndefined();
+  expect(await command("GET", freeKey("address:1"))).toBe("1");
   await giveBack(command, room(1));
   await giveBack(command, room(1));
   expect(await spentOn(command, DAY)).toBe(0);
+  expect(await command("GET", freeKey("address:1"))).toBe("0");
   // One raise a day for a person, and one for an address.
   expect(await take(command, room(3, { person: "person:a" }), 1_000)).toBe("taken");
   expect(await take(command, room(4, { person: "person:a" }), 1_000)).toBe("person");
   expect(await take(command, room(5, { address: "address:3" }), 1_000)).toBe("person");
   expect(await before(command, room(6, { person: "person:a" }), none)).toBe("person");
-  // A thanks is counted under its Hand, once whatever the day, and not under the person or the address.
-  const thanks = (i: number, hand = "hand:1") => room(i, { person: "person:a", address: "address:3", thanks: { hand, op: `lasting:${i}` } });
+  // A thanks is counted under its Hand, once whatever the day, and not under the person or the address,
+  // and takes one of the address's free Hands: the raise of room 3 left one.
+  const thanks = (i: number, hand = "hand:1") => room(i, { person: "person:a", address: "address:3", free: "address:3", thanks: { hand, op: `lasting:${i}` } });
   expect(await before(command, thanks(7), none)).toBeUndefined();
   expect(await take(command, thanks(7), 1_000)).toBe("taken");
   expect(await take(command, thanks(7), 1_000)).toBe("again");
   expect(await before(command, thanks(7), none)).toBe("again");
   expect(await take(command, thanks(8), 1_000)).toBe("hand");
   expect(await before(command, thanks(8), none)).toBe("hand");
-  expect(await take(command, thanks(9, "hand:2"), 1_000)).toBe("taken");
+  // None of the address's free Hands is left: another Hand's thanks waits for its next free raise.
+  expect(await take(command, thanks(9, "hand:2"), 1_000)).toBe("none");
+  expect(await before(command, thanks(9, "hand:2"), none)).toBe("none");
   const later = dayOf(Date.parse(`${DAY}T00:00:00Z`) + 86_400_000);
+  expect(await take(command, room(10, { day: later, person: "person:a", address: "address:3", free: "address:3" }), 1_000)).toBe("taken");
+  expect(await before(command, thanks(9, "hand:2"), none)).toBeUndefined();
+  expect(await take(command, thanks(9, "hand:2"), 1_000)).toBe("taken");
   expect(await before(command, { ...thanks(7), day: later, op: "op:other" }, none)).toBe("again");
   expect(await take(command, { ...thanks(8), day: later }, 1_000)).toBe("hand");
   // Given back, the Hand's key goes with it, and another thanks may be paid.
@@ -47,6 +55,7 @@ async function checks(command: Command): Promise<void> {
   expect(await take(command, thanks(8), 1_000)).toBe("taken");
   await giveBack(command, thanks(9, "hand:2"));
   expect(await spentOn(command, DAY)).toBe(200);
+  expect(await command("GET", freeKey("address:3"))).toBe("1");
   expect(await take(command, room(21, { gwei: 801 }), 1_000)).toBe("day");
   expect(await take(command, room(21, { gwei: 800 }), 1_000)).toBe("taken");
   expect(await take(command, room(22, { gwei: 1 }), 1_000)).toBe("day");
@@ -131,7 +140,9 @@ describe.skipIf(!program)("a real Redis over REST", () => {
   test("the same, and a day's key ends a day after its day", async () => {
     await checks(command);
     expect(await command("EXPIRETIME", dayKey(DAY))).toBe(Date.parse(`${DAY}T00:00:00Z`) / 1_000 + 2 * 86_400);
-    const left = Number(await command("TTL", handKey("hand:1")));
-    expect(left > HAND_SECONDS - 60 && left <= HAND_SECONDS).toBe(true);
+    for (const key of [handKey("hand:1"), freeKey("address:3")]) {
+      const left = Number(await command("TTL", key));
+      expect({ key, left: left > HAND_SECONDS - 60 && left <= HAND_SECONDS }).toEqual({ key, left: true });
+    }
   });
 });

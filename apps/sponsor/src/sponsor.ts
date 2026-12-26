@@ -50,6 +50,8 @@ const plain = (status: number, more: Record<string, string> = {}) => new Respons
 export const PERSON_HAD = "this person's day is full";
 /** A thanks for this Hand was paid for already, perhaps one that was lost on its way: Core takes one, so no second is paid. */
 export const HAND_HAD = "this Hand's thanks was paid for already";
+/** The address has no Hand aHand paid to raise that waits for its thanks: aHand pays no more thanks than it paid raises. */
+export const NO_FREE_HAND = "no free Hand of this address waits for its thanks";
 
 /** JSON-RPC's codes, and ERC-7769's for an operation a bundler does not take. */
 const CODES = { parse: -32700, request: -32600, method: -32601, params: -32602, refused: -32500, limit: -32505, closed: -32000 } as const;
@@ -139,12 +141,14 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
       const person = token ? await whoAsks(token) : undefined;
       if (!person) return refuse(CODES.refused, "nobody is logged in");
       const [day, yesterday] = [dayOf(began), dayOf(began - 86_400_000)];
-      // A raise is counted under the person and the address, one a day each; a thanks under its Hand, once.
+      // A raise is counted under the person and the address, one a day each; a thanks under its Hand, once,
+      // and against the address's free Hands: one thanks for each raise paid.
       const marks = {
         day,
         person: markOf(secret, day, "person", person),
         address: markOf(secret, day, "address", op.sender.toLowerCase()),
         op: markOf(secret, day, "op", opHash),
+        free: lastingMarkOf(secret, "address", op.sender.toLowerCase()),
         ...(paid.action === "thank" ? { thanks: { hand: lastingMarkOf(secret, "hand", paid.handId.toString()), op: lastingMarkOf(secret, "op", opHash) } } : {}),
       };
       const had = await before(store, marks, { day: yesterday, op: markOf(secret, yesterday, "op", opHash) });
@@ -152,6 +156,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
       if (had === "again") return answer(opHash);
       if (had === "person") return refuse(CODES.limit, PERSON_HAD);
       if (had === "hand") return refuse(CODES.refused, HAND_HAD);
+      if (had === "none") return refuse(CODES.refused, NO_FREE_HAND);
       if (paid.action === "thank") {
         const hand = await chain.hand(paid.handId);
         if (hand.reward !== 0n) return refuse(CODES.refused, "the Hand has a reward");
@@ -186,6 +191,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
     }
     if (taken === "person") return refuse(CODES.limit, PERSON_HAD);
     if (taken === "hand") return refuse(CODES.refused, HAND_HAD);
+    if (taken === "none") return refuse(CODES.refused, NO_FREE_HAND);
     if (taken === "day") {
       opened = undefined;
       return refuse(CODES.limit, "the day is full");

@@ -4,7 +4,7 @@ A Hand with no reward locks no money, but raising it and thanking for it are tra
 
 **It is off.** No configuration has `"sponsor": true` yet, so no site builds the function, and every Hand pays its own gas as before. [Turning it on](#turning-it-on) says what has to be ready first.
 
-It pays for two things and nothing else: one `raise` a day with a reward of zero, and the `thank` of a Hand whose reward is zero, asked by its own raiser, once for that Hand. Passing a Hand on and answering it are signatures and cost nothing anyway. A Hand with a reward pays its own gas, in USDC or in ETH ([app](app.md#logging-in-through-privy)).
+It pays for two things and nothing else: one `raise` a day with a reward of zero, and the `thank` of a Hand whose reward is zero, asked by its own raiser, once for that Hand, and no more thanks for an address than the raises it paid for that address. Passing a Hand on and answering it are signatures and cost nothing anyway. A Hand with a reward pays its own gas, in USDC or in ETH ([app](app.md#logging-in-through-privy)).
 
 The app asks it for a wallet Privy keeps. A crypto wallet, and the account a Farcaster client gives, send their own transactions and pay for them in ETH: they do not sign the operation this server takes. The server itself cannot tell one from the other: Privy's token says who is in, not how they came or which wallet is theirs, so a program that logs in with a key of its own and signs by itself is paid for too, within the same bounds.
 
@@ -19,6 +19,8 @@ It does not pay for keeping a Hand open longer, for closing one after its expiry
 
 The server can send what was signed, once, or not send it. It cannot change the call, act for the person or hold anything of theirs. If it is closed, out of money or gone, the line under the button says what the action costs, and the person pays as everyone did before.
 
+A thanks is told free for any Hand with no reward of the person's own. The server pays it only while the address has a free Hand not yet thanked for: a Hand raised at one's own cost, past that, is turned down at the press as below, and thanked for the person's own way.
+
 A person who was told it is free is never charged by the same press. When the server turns them down, the app says so and that nothing was sent, the line shows the cost, and the next press is theirs to make. Who had the day's free raise is not told that another raise is free in that tab until the next day; the thanks of their free Hands still are free. A lost thanks can be given up ("Stop waiting"): Core takes one thanks for a Hand, so another press sends no second thanks; one that goes the person's own way meanwhile may cost its gas and come to nothing.
 
 ## What it checks
@@ -28,7 +30,7 @@ In this order, the cheapest first:
 - the operation holds only fields it reads: no paymaster, no other factory; its fees are zero, and its gas limits within the bounds of what it does: 300 000 for a raise, 400 000 for a thanks and 30 000 more for each pass, 1 000 000 at the most (`src/rules.ts`);
 - its call is one `execute` to Core with no ether, whose call is `raise` with a zero reward or `thank`, byte for byte, and after it at most a Builder Code;
 - the token is Privy's for this app, by the public keys Privy serves, and not past its time (`src/login.ts`);
-- the operation was not taken before; for a raise, neither the person nor the address had the day's raise; for a thanks, no other thanks was paid for that Hand;
+- the operation was not taken before; for a raise, neither the person nor the address had the day's raise; for a thanks, no other thanks was paid for that Hand, and the address has a free Hand not yet thanked for;
 - for a thanks, the Hand's reward is zero now and its raiser is the sender;
 - the address has no code or the known delegation; a delegation it brings is to that contract, for this network alone, signed by the sender and good now;
 - the whole transaction, tried on the latest block (`eth_simulateV1`), runs, and Core logs the raise or the thanks;
@@ -42,12 +44,13 @@ What the trial shows can differ in the block. A sender can change their account'
 
 - One free Hand a day: a Privy login has one raise a day (UTC), and so has an address, whichever login it comes with (`RAISES_PER_DAY` in `src/store.ts`). A second raise the same day is turned down with nothing sent, and the person can raise it paying the cost as for any other Hand.
 - One thanks for a Hand: a thanks is not counted by the day or by the person but by its Hand. The first operation paid for a Hand's thanks is kept under the Hand's mark (`HAND_SECONDS`, longer than a Hand can stay open), and any other is turned down, so a free Hand raised today can be thanked for tomorrow, and a thanks lost on its way and pressed again is not paid for twice. Only a thanks the network certainly did not take gives its room back.
-- A day has a bound for everybody, counted at the most each transaction may cost, about three times what it does: `DAY_ETH`, 0.00135 ETH, about two dollars at 1 576 dollars an ether (2026-12-26), some four hundred first Hands. A full day of ordinary Hands then really spends some 70 cents; one filled on purpose, with operations that use all they may, more than a dollar.
+- One thanks for each free raise: an address that had a raise paid for has a count of its free Hands not yet thanked for, a paid thanks takes one, and with none left a thanks is turned down. So aHand pays no more thanks than raises, and a Hand with no reward raised at its raiser's own cost is thanked for at their cost too. The count is kept as long as a Hand's thanks.
+- A day has a bound for everybody, counted at the most each transaction may cost, about three times what it does: `DAY_ETH`, 0.00135 ETH, about two dollars at 1 576 dollars an ether (2026-12-26). That is some two hundred and fifty free raises, or some two hundred first Hands with their thanks. A full day of ordinary Hands then really spends some 70 cents; one filled on purpose, with operations that use all they may, more than a dollar.
 - Raises may fill two thirds of the day (`RAISES`); the rest is the thanks' reserve, so that a day full of new Hands leaves room to thank for those already up. Thanks may use the whole day.
 - A raise leaves a whole day's bound in the server's account, for thanks alone: with less than that in it no new Hand is paid for.
 - The server's account holds a few dollars. That is the one bound nothing can get past, whatever is wrong with the rest: keep little on it.
 
-Accounts are free to make, and one that logs in with a wallet needs no mailbox, only a new key: a program can make them, so one raise a login is fairness, not a bound on the money. A person who wants to can use up the raises of a day, with a new login and a new address for each; others then pay their own gas until midnight in UTC. It takes some two hundred and fifty of each at today's fees. The thanks' reserve stays for the Hands already up: a thanks needs a Hand with no reward raised by its sender, once, so the reserve goes no faster than such Hands are raised.
+Accounts are free to make, and one that logs in with a wallet needs no mailbox, only a new key: a program can make them, so one raise a login is fairness, not a bound on the money. A person who wants to can use up the raises of a day, with a new login and a new address for each; others then pay their own gas until midnight in UTC. It takes some two hundred and fifty of each at today's fees. The thanks' reserve stays for the Hands already up: a thanks needs a free raise of the same address before it, so the reserve goes no faster than free Hands are raised. Hands raised at their raiser's own cost do not open it. A thanks is counted at the most its operation may use, which grows with its passes: one with twenty passes counts as some three raises. Filling a day on purpose with such thanks, one for each free raise, takes some hundred logins and addresses.
 
 One transaction goes at a time. Some ten people who press within the same few seconds all get their turn; of more, some are turned down with nothing sent and may press again after a minute.
 
@@ -63,7 +66,7 @@ The nonce: an operation the app sends here takes the account's next EntryPoint n
 
 ## What it keeps
 
-One Redis hash a day, in a store of its own: gwei spent, the raises under a mark for each person and each address, and a mark for each operation. A mark is an HMAC of the day and the id under the server's key: without that key it cannot be read back, matched to the chain or to another day's. The hash ends a day after its day. Beside them, one key for each Hand whose thanks was paid for: a mark of the Hand that holds a mark of the operation, both HMACs under the key and alike every day, ending after 200 days. Neither names the Hand or the person, though the chain shows which Hands' thanks aHand paid. The log says what was done or refused and why, and names nobody.
+One Redis hash a day, in a store of its own: gwei spent, the raises under a mark for each person and each address, and a mark for each operation. A mark is an HMAC of the day and the id under the server's key: without that key it cannot be read back, matched to the chain or to another day's. The hash ends a day after its day. Beside them, one key for each Hand whose thanks was paid for: a mark of the Hand that holds a mark of the operation, both HMACs under the key and alike every day, ending after 200 days. And one for each address that had a raise paid for: the number of its free Hands not yet thanked for, under a lasting mark of the address, ending 200 days after its last free raise. None of them names the Hand, the address or the person, though the chain shows which Hands aHand paid for. The log says what was done or refused and why, and names nobody.
 
 What anybody can see: the transaction, from the server's address, with the person's address in it. So the Hands aHand paid for are marked on the chain as such. Privy is asked for its public keys only, never about a person. The site's host sees each request as it comes: the IP address, the person's address and their Privy login together. The server keeps none of the three.
 

@@ -265,7 +265,10 @@ try {
   ahead = 2 * 86_400_000;
   const third = raiseOf();
   const owner3 = raisedIn(await sendFree(person, third.call, token))!;
-  await refused("the thanks for another's Hand", (async () => post(fresh(), await thankOf(owner3.handId, third), good))(), /another's/);
+  // A stranger with a free Hand of their own, whose thanks aHand would pay.
+  const stranger = fresh();
+  check("a stranger's own free Hand goes up", (await sendFree(stranger, raiseOf().call, good)).ok);
+  await refused("the thanks for another's Hand", (async () => post(stranger, await thankOf(owner3.handId, third), good))(), /another's/);
   // A Hand raised with none, whose raiser added a reward since. USDC's balances stand in slot 9 of Circle's contract.
   const rich = fresh();
   await rpc("anvil_setBalance", [rich.address, numberToHex(parseEther("1"))]);
@@ -286,6 +289,8 @@ try {
   const funded = parseEventLogs({ abi: CORE_ABI, eventName: "Raised", logs: (await plainly(fourth.call)).logs })[0]!.args.handId;
   await plainly({ to: usdc, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [core, 1n] }) });
   const thanksBefore = await thankOf(funded, fourth);
+  await refused("the thanks for a Hand raised at one's own cost, with no free Hand to thank for", post(rich, thanksBefore, good), /no free Hand/);
+  check("a free Hand of the same raiser goes up", (await sendFree(rich, raiseOf().call, await tokenOf("did:privy:rich"))).ok);
   await plainly(fundCall(core, funded, 1n));
   await refused("the thanks once the Hand has a reward", post(rich, thanksBefore, good), /has a reward/);
 

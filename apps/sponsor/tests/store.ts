@@ -8,7 +8,7 @@ export function memoryStore(): { command: Command; days: Map<string, Map<string,
     const [name, ...rest] = args.map(String) as [string, ...string[]];
     if (name === "EVAL" && (rest[0] === TAKE || rest[0] === GIVE_BACK)) {
       const [script, keys, ...more] = rest as [string, string, ...string[]];
-      const [key, hand] = more.slice(0, Number(keys));
+      const [key, free, hand] = more.slice(0, Number(keys));
       const argv = more.slice(Number(keys));
       const [person, address, op, gwei, each] = argv as [string, string, string, string, string];
       // TAKE: the bound, the day's end, the lasting mark; GIVE_BACK: the lasting mark alone.
@@ -16,6 +16,7 @@ export function memoryStore(): { command: Command; days: Map<string, Map<string,
       const day = days.get(key!) ?? new Map<string, number>();
       days.set(key!, day);
       const add = (field: string, by: number) => day.set(field, (day.get(field) ?? 0) + by);
+      const freeHands = (by: number) => values.set(free!, String(Number(values.get(free!) ?? 0) + by));
       const counted = Number(each) > 0;
       if (script === GIVE_BACK) {
         if (!day.delete(op)) return 0;
@@ -24,18 +25,21 @@ export function memoryStore(): { command: Command; days: Map<string, Map<string,
           add(person, -1);
           add(address, -1);
         }
+        freeHands(counted ? -1 : 1);
         if (hand && values.get(hand) === lasting) values.delete(hand);
         return 1;
       }
       if (day.has(op)) return 2;
       if (counted && ((day.get(person) ?? 0) >= Number(each) || (day.get(address) ?? 0) >= Number(each))) return -1;
       if (hand && values.has(hand)) return values.get(hand) === lasting ? 2 : -2;
+      if (hand && Number(values.get(free!) ?? 0) < 1) return -3;
       if ((day.get("spent") ?? 0) + Number(gwei) > Number(most)) return 0;
       add("spent", Number(gwei));
       if (counted) {
         add(person, 1);
         add(address, 1);
       }
+      freeHands(counted ? 1 : -1);
       day.set(op, 1);
       if (hand) values.set(hand, lasting!);
       return 1;
