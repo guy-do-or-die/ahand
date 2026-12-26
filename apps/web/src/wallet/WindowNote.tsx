@@ -1,5 +1,6 @@
 import { usdText } from "@ahand/sdk";
 
+import { config } from "../config";
 import { TID } from "../testids";
 import { useLang, useLens } from "../ui/ambient";
 import { useOpenWindow } from "./window-note";
@@ -20,7 +21,7 @@ export function WindowNote() {
   const usdc = (units: bigint | undefined) => (units === undefined ? "" : lang === "ru" ? usdText(Number(units) / 1e6).replace(".", ",") : usdText(Number(units) / 1e6));
   const text =
     open.signing === "delegation"
-      ? words.window.delegation
+      ? words.window.delegation(config.sponsor === true)
       : open.signing === "permit"
         ? words.window.permit(usdc(open.amount), String(open.amount ?? ""))
         : open.amount === undefined
