@@ -5,7 +5,6 @@ import { bytesToHex, isAddressEqual, keccak256, sliceHex, type Address, type Hex
 
 import { config } from "../../config";
 import { nameLabel, nameOnScreen, routeNames } from "../../default-name";
-import { originHere } from "../../here";
 import { t } from "../../i18n";
 import { listingOf, refKey, type Comment, type Listing, type Thread } from "../../lists";
 import { useNames } from "../../names";
@@ -20,8 +19,8 @@ import { ownWindow, signText, useWallet } from "../../wallet";
 
 /**
  * What everyone says of a public Hand (src/lists.ts): on the Hand's own page and on its raiser's.
- * It is a place to ask and to think aloud. An answer for the reward goes the private way, and the
- * line over the field says so: words written here can be copied by anyone.
+ * It is a place to ask and to think aloud, and a reader's field says so itself, with no line beside it: "Ask a question in public".
+ * "Write a comment" was taken for the place to answer. An answer for the reward goes the private way.
  *
  * Only a public Hand has it. The screens draw this for no other, so no list is ever asked about a
  * Hand that hides something. A Hand no list has, or a list that does not answer, draws nothing.
@@ -217,16 +216,17 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare }: { l
     // One author's comments in a row carry the name once.
     ...(comments[index - 1]?.author === one.author ? {} : whoOf(one)),
   }));
+  const writes = thread.open && !silent;
   const body = (
     <>
       {comments.length === 0 && !going ? (
-        <p className="ah-label ah-label--dim m-0">{t("hand.comments.none")}</p>
+        // The field says it all by itself; with none, the words say why the place is empty.
+        writes ? null : <p className="ah-label ah-label--dim m-0">{t("hand.comments.none")}</p>
       ) : (
         <Chat lines={going ? [...lines, { id: "going", mine: true, text: going.text, at: going.at, state: "waiting" as const }] : lines} label={t("hand.comments.title")} their="" peer="other" />
       )}
-      {thread.open && !silent ? (
+      {writes ? (
         <div className="flex flex-col gap-2">
-          <p className="ah-label m-0">{t(raiser ? "hand.comments.public" : "hand.comments.howto")}</p>
           {account && myName ? (
             // As at Send: the press leaves the caret in the field, or the pinned bar comes back and moves the choice from under the finger.
             <div className="flex flex-col gap-1.5" onMouseDown={(event) => event.preventDefault()}>
@@ -250,22 +250,9 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare }: { l
             </div>
           ) : null}
           {failed ? <ErrorBand what={t(failed)} /> : null}
-          <ChatBox value={draft} onChange={setDraft} onSend={() => void send()} busy={going !== undefined} label={t("hand.comments.write")} maxLength={MOST} inputTestId={TID.hand.commentInput} sendTestId={TID.hand.commentSend} />
+          <ChatBox value={draft} onChange={setDraft} onSend={() => void send()} busy={going !== undefined} label={t(raiser ? "hand.comments.write" : "hand.comments.ask")} maxLength={MOST} inputTestId={TID.hand.commentInput} sendTestId={TID.hand.commentSend} />
           {asking && ownWindow(wallet) ? <WindowWhy>{t("hand.comments.window")}</WindowWhy> : null}
         </div>
-      ) : null}
-      {/* A list is open to anyone's words, so whoever reads one can say that it is wrong. The letter names the Hand itself. */}
-      {listing.report && !raiser && !silent ? (
-        <p className="ah-label ah-label--dim m-0">
-          {t("hand.comments.report")}{" "}
-          <a
-            href={`mailto:${listing.report}?subject=${encodeURIComponent(`aHand #${hand.handId}`)}&body=${encodeURIComponent(`${originHere()}/${hand.handId}\n\n`)}`}
-            className="text-[color:var(--ink-a70)] underline underline-offset-[3px]"
-            data-testid={TID.hand.report}
-          >
-            {listing.report}
-          </a>
-        </p>
       ) : null}
       <Proof>
         <p className="ah-meta ah-meta--exact m-0 break-all">

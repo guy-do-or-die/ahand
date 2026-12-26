@@ -374,7 +374,6 @@ export const TID = {
     commentsRow: "hand-comments-row", // on the raiser's own page: the row that says how many comments there are and opens them
     commentInput: "hand-comment-input",
     commentSend: "hand-comment-send",
-    report: "hand-report", // the mail address for a complaint about this Hand
     commentAs: "hand-comment-as", // under whose name a comment goes; data-value: own | none
     checking: "hand-checking",
     card: "hand-card",

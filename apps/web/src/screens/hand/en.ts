@@ -97,10 +97,8 @@ const en = {
 
   "hand.comments.title": "Comments",
   "hand.comments.none": "No comments yet.",
-  "hand.comments.report": "Report this hand:",
-  "hand.comments.write": "Write a comment",
-  "hand.comments.howto": "Everyone sees comments. To get a share of the reward, press “Pass it on” or “I can help”.",
-  "hand.comments.public": "Everyone sees comments.",
+  "hand.comments.write": "Reply to everyone",
+  "hand.comments.ask": "Ask a question in public",
   "hand.comments.failed": "The comment wasn't sent. Try again.",
   "hand.comments.as": "Comment under your name?",
   "hand.comments.as.own": "Everyone can open your profile from the comment.",

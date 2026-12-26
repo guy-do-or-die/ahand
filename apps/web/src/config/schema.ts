@@ -287,7 +287,7 @@ export interface BitsocialListConfig {
   community: string;
   /** The community's name (`ahand.bso`), when it has one: a post to it is signed with the name too. */
   name?: string;
-  /** Where a complaint about a Hand in the list goes: a mail address people read. Under the page of open Hands and in the community's own description. */
+  /** Where a complaint about a Hand in the list goes: a mail address people read. It stands in the community's own description, which its node writes (infra/bitsocial-node); no screen shows it. */
   report?: string;
   /**
    * Who stands first on the route of a Hand found through the list: the raiser's page makes the list

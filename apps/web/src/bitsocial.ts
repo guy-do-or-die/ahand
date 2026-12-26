@@ -28,7 +28,6 @@ export function bitsocialListing(config: BitsocialListConfig): Listing {
     name: "Bitsocial",
     offer: (words, secret) => offerHandPost(config, secret, words),
     elsewhere: { name: "Seedit", at, url: `https://seedit.app/#/s/${at}` },
-    ...(config.report ? { report: config.report } : {}),
     ...(config.shaker ? { shaker: config.shaker } : {}),
     hands: () => listedHands(config),
     thread: (hand, inbox) => threadOf(config, hand, inbox),

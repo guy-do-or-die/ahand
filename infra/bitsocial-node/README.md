@@ -57,7 +57,7 @@ NEW_COMMUNITY=1 infra/bitsocial-node/beside.sh <user>@<server> base 18501
 
 It asks for a `lists` entry in `base.json` with the new address in `node` (any key in `community` the first time) and for the DNS record of that address. The node makes the community and gives its key at `/health`: put it into the configuration and run the command once more without `NEW_COMMUNITY`. From then on the node does not start when the two differ. Its folder on the server is `/srv/ahand-bitsocial-base`, the keeper's commands work there the same way, and `backup.sh` takes `base` as its third word.
 
-`report` in a `lists` entry is the mail address for complaints: it stands under the page of open Hands and in the community's description. Name one that people read before real Hands stand in the list.
+`report` in a `lists` entry is the mail address for complaints: it stands in the community's description. Name one that people read before real Hands stand in the list.
 
 ## Keeping it
 
