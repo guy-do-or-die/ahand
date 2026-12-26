@@ -221,6 +221,16 @@ describe("the test site (apps/test-site): the same commit on the test network, a
     expect(serve("/api/count", settings, testSite.dist).count).toBeUndefined();
     expect(serve("/84532/12", settings, testSite.dist).fn).toBe(true);
   });
+
+  test("it pays for free Hands, in test ether, only where its network's configuration says so", () => {
+    const sepolia = JSON.parse(readFileSync(join(REPO_ROOT, "apps/web/src/config/base-sepolia.json"), "utf8")) as { sponsor?: boolean };
+    expect(built.sponsor).toBe(sepolia.sponsor);
+    expect(existsSync(join(rootOf("test"), SPONSOR_ENTRY))).toBe(sepolia.sponsor === true);
+    const exit = readFileSync(join(testSite.dist, "exit.html"), "utf8");
+    const on = vercelJson({ ...built, sponsor: true }, exit, "test");
+    expect(Object.keys(on.functions ?? {})).toEqual([FUNCTION_ENTRY, SPONSOR_ENTRY]);
+    expect(Object.keys(functionFiles({ ...built, sponsor: true }))).toContain(SPONSOR_ENTRY);
+  });
 });
 
 describe("the two sites name each other once they are on two networks", () => {

@@ -84,9 +84,11 @@ interface Site {
 /**
  * The two public sites, each a Vercel project that builds `main`. An address is written once, as
  * `site` of its home configuration: the test site's is apps/web/src/config/base-sepolia.json's.
- * The notify server, the counts and the paying of gas are the site's alone: a Farcaster client knows the mini app by
- * the one address its manifest is signed for, and numbers of play are not numbers of use. So the
- * test site needs no key and no store in its project's environment.
+ * The notify server and the counts are the site's alone: a Farcaster client knows the mini app by
+ * the one address its manifest is signed for, and numbers of play are not numbers of use. The paying
+ * of gas goes with each network's configuration (`sponsor`), so it can be tried with test ether first,
+ * from a key and a store of the test site's own; without them the test site needs nothing in its
+ * project's environment.
  */
 export const SITES: Record<SiteName, Site> = {
   main: { network: PUBLIC_NETWORK, home: "base", root: "apps/web" },
@@ -356,7 +358,7 @@ export function siteConfig(name: SiteName, main: Network = SITES.main.network): 
   return {
     ...publicConfig(configFileOf(network), deploymentFileOf(network)),
     site: siteAddress(name),
-    ...(name === "test" ? { notify: false, count: false, sponsor: false } : {}),
+    ...(name === "test" ? { notify: false, count: false } : {}),
     ...(networkOf(other) === network ? {} : { elsewhere }),
   };
 }

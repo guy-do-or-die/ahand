@@ -82,6 +82,10 @@ Then limit `/api/sponsor` by IP address in the project's firewall, answering 429
 
 To stop it, set `SPONSOR_RAISES=off` and deploy again: no new Hand is paid for, and the thanks of free Hands already up still are, from the thanks' reserve. Take the key out 14 days later, once most of those Hands are thanked or have run out (the site raises a Hand for 7 days unless its raiser chooses longer; who chose longer pays for that thanks). Taking the key out at once, or emptying the account, stops it on the spot and leaves those raisers to pay for their thanks. A change in the environment takes effect with the next deployment. Whatever the server says, a screen that cannot have it free says the cost as for any other Hand.
 
+## A rehearsal on the test site
+
+The test site builds the function where `base-sepolia.json` has `"sponsor": true`, as the site does where `base.json` has it, and pays in test ether on Base Sepolia. Neither file has the word yet: the watcher looks at the test site too and would ring there. To rehearse, in the test site's own project, for Production alone: a `SPONSOR_KEY` of a new account with a little Base Sepolia ETH, and a Redis database of its own in `SPONSOR_REDIS_REST_URL`, `SPONSOR_REDIS_REST_TOKEN`. Never the site's key nor its store: the turn to send and the last nonce stand in the store under one name, so two servers on one store would send over each other's nonces and mix their days. Then the word in `base-sepolia.json`, `bun apps/web/deploy.ts write`, and a round from an account with nothing: raise a Hand with no reward, answer it, thank.
+
 ## Tests
 
 - `apps/sponsor/tests/sponsor.test.ts`: what passes and what is refused, the login, the bounds, the three ways a sending ends. One raise a day for a login and for an address, the own free Hand's thanks after the day's raise, another's Hand and a Hand with a reward, a lost thanks pressed again, and `SPONSOR_RAISES=off`. `apps/sponsor/tests/redis.test.ts` runs the store's scripts on a real Redis.

@@ -68,3 +68,4 @@ apps/web/notify/
 apps/web/count/
 # The sponsor server bundled for its Vercel Function, made by the same build
 apps/web/sponsor/
+apps/test-site/sponsor/
