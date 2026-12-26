@@ -163,6 +163,11 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
   const [failure, setFailure] = useState<Failure>();
   // What the account's wallet answered when it gave no confirmation, under the lens beside the problem (wallet/said.ts).
   const [said, setSaid] = useState<string>();
+  // A wallet that is slow to confirm the name (a Farcaster client's sometimes waits a minute and
+  // fails): after a while the waiting card offers to pass it on anonymously instead, and a press
+  // drops the wait (`dropWait`). What the wallet answers afterwards changes nothing.
+  const [slowWallet, setSlowWallet] = useState(false);
+  const dropWait = useRef<(() => void) | undefined>(undefined);
   const lens = useLens();
 
   if (!read.data || decimals === undefined) {
@@ -194,7 +199,16 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
     return {
       address,
       async signTypedData(asked) {
-        const answer = await typed.sign(asked as unknown as TypedDataDefinition);
+        const slow = setTimeout(() => setSlowWallet(true), SLOW_WALLET_MS);
+        const dropped = new Promise<"dropped">((resolve) => {
+          dropWait.current = () => resolve("dropped");
+        });
+        const answer = await Promise.race([typed.sign(asked as unknown as TypedDataDefinition), dropped]).finally(() => {
+          clearTimeout(slow);
+          dropWait.current = undefined;
+          setSlowWallet(false);
+        });
+        if (answer === "dropped") throw new PassedAnonymously();
         if (!answer.ok) {
           setSaid(answer.said ?? answer.message);
           throw new ShakeNotConfirmed(answer.reason === "rejected");
@@ -209,7 +223,14 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
     setSaid(undefined);
     setMaking(true);
     try {
-      const pass = await makeShake(opened, { marginBps: keep, ...(named ? { payee: named } : {}) }, config.site, LINK_OPTIONS, name && !anonymous && wallet.address ? signerOf(wallet.address) : undefined);
+      const terms = { marginBps: keep, ...(named ? { payee: named } : {}) };
+      const signer = name && !anonymous && wallet.address ? signerOf(wallet.address) : undefined;
+      // The wait for the name's confirmation dropped: the same pass, the same share and address, with no name on it.
+      const pass = await makeShake(opened, terms, config.site, LINK_OPTIONS, signer).catch((error: unknown) => {
+        if (!(error instanceof PassedAnonymously)) throw error;
+        setAnonymous(true);
+        return makeShake(opened, terms, config.site, LINK_OPTIONS);
+      });
       // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
       const mark = pass.address.indexOf("#");
       remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
@@ -321,6 +342,14 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
             {t("shake.making")}
           </p>
           {ownWindow(wallet) && typed.asking ? <WindowWhy>{t("shake.name.window")}</WindowWhy> : null}
+          {slowWallet ? (
+            <div className="flex flex-col items-start gap-1">
+              <p className="ah-label m-0">{t("shake.name.slow")}</p>
+              <button type="button" className="ah-person-link" data-testid={TID.shake.anonymously} onClick={() => dropWait.current?.()}>
+                {t("shake.name.goAnonymous")}
+              </button>
+            </div>
+          ) : null}
         </Busy>
       ) : null}
       {waitingFor ? null : (
@@ -437,6 +466,14 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       {connecting ? <ConnectSheet onClose={() => setConnecting(false)} onConnected={() => setConnecting(false)} /> : null}
     </SectionedScreen>
   );
+}
+
+/** How long the name's confirmation is waited for before the waiting card offers to pass it on anonymously. */
+const SLOW_WALLET_MS = 12_000;
+
+/** The person chose to pass it on anonymously while the wallet was still asked for the name. */
+class PassedAnonymously extends Error {
+  override readonly name = "PassedAnonymously";
 }
 
 /** Room left over the heading when the ready link's screen opens at it, CSS pixels. */

@@ -14,7 +14,7 @@ import { allowClipboard } from "../lib/clipboard";
 import { asked, insideFarcaster } from "../lib/farcaster";
 import { compose, swipe } from "../lib/feat-raise/raise";
 import { STAND_MINI_APP } from "../../../infra/stand/stand";
-import { pickDevAccount } from "../lib/accounts";
+import { account, pickDevAccount } from "../lib/accounts";
 import { lensOn } from "../lib/lens";
 import { linkIn } from "../lib/ways";
 
@@ -222,3 +222,38 @@ test("where the client's wallet signs nothing, a pass under one's name says so, 
   await expect(shaker.getByTestId("shake-said")).toContainText("wallets:connect");
   await context.close();
 });
+
+for (const [what, signs] of [
+  ["never answers", { afterMs: Infinity }],
+  ["signs after the press", { afterMs: 16_000 }],
+  ["says no after the press", { afterMs: 16_000, refuse: true }],
+] as const)
+  test(`where the client's wallet ${what}, "Make it anonymously" in the waiting card makes the pass with no name, and the wallet's late answer changes nothing`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const raiser = await phone(browser, "en", "light", false);
+    await raised(raiser, "public");
+    const link = await linkIn(raiser.getByTestId("raise-copy"));
+    await raiser.context().close();
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await insideFarcaster(context, { account: 2, signs });
+    const shaker = await context.newPage();
+    await shaker.goto(link);
+    await shaker.getByTestId("hand-shake").click();
+    await expect(shaker.locator("#shake-name")).toBeVisible({ timeout: 20_000 });
+    await shaker.getByTestId("shake-swipe").click();
+    const anonymously = shaker.getByTestId("shake-anonymously");
+    await expect(shaker.getByTestId("shake-busy")).toContainText("Your account has not answered yet.", { timeout: 20_000 });
+    await anonymously.click();
+    const readBack = shaker.getByTestId("shake-read-back");
+    await expect(readBack).toBeVisible({ timeout: 30_000 });
+    // The same share and address as chosen: "Me", the client's account.
+    await expect(readBack).toHaveAttribute("data-payee", account(2).address);
+    const made = await linkIn(shaker.getByTestId("shake-copy"));
+    // The wallet's late answer comes and goes: the same link, no error over it.
+    await shaker.waitForTimeout(8_000);
+    await expect(readBack).toBeVisible();
+    await expect(shaker.getByTestId("shake-error")).toHaveCount(0);
+    expect(await linkIn(shaker.getByTestId("shake-copy"))).toBe(made);
+    await context.close();
+  });

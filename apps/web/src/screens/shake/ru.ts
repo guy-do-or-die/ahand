@@ -22,6 +22,8 @@ const ru: Record<keyof typeof en, string> = {
   "shake.name.shown": "Имя увидят все, до кого дойдёт эта ссылка.",
   "shake.name.hidden": "Дальше увидят, что передал кто-то.",
   "shake.name.window": "Аккаунт подтверждает, что передаёте вы. Платить не нужно.",
+  "shake.name.slow": "Аккаунт пока не ответил.",
+  "shake.name.goAnonymous": "Сделать анонимно",
   "shake.error.refused": "Вы отказались. Ссылка не сделана.",
   "shake.error.unconfirmed": "Аккаунт не подтвердил. Попробуйте ещё раз или передайте анонимно.",
   "shake.make": "Сделать мою ссылку",

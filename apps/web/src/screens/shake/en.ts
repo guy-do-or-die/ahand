@@ -24,6 +24,9 @@ const en = {
   "shake.name.shown": "Everyone this link reaches next will see it.",
   "shake.name.hidden": "They will see that someone passed it on.",
   "shake.name.window": "Your account confirms that this pass is yours. Nothing is paid.",
+  // In the waiting card once the wallet has been slow to confirm the name: the way to go on without it.
+  "shake.name.slow": "Your account has not answered yet.",
+  "shake.name.goAnonymous": "Make it anonymously",
   "shake.error.refused": "You said no. No link was made.",
   "shake.error.unconfirmed": "Your account didn't confirm. Try again or pass it on anonymously.",
   "shake.make": "Make my link",
