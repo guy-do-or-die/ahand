@@ -500,7 +500,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
   const CARDS = ["/og/generic.png", "/og/site.png", "/og/12.png", "/og/84532/12.png", "/og/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12.png", "/og/AAECAwQFBgcICQoL.png", "/og/AAECAwQFBgcI.png"];
 
   test("the function's files are exactly what the generator writes, and the configuration says previews", () => {
-    for (const [path, text] of Object.entries(functionFiles())) expect(readFileSync(join(VERCEL_ROOT, path), "utf8")).toBe(text);
+    for (const [path, text] of Object.entries(functionFiles(config))) expect(readFileSync(join(VERCEL_ROOT, path), "utf8")).toBe(text);
     expect(readFileSync(join(VERCEL_ROOT, FUNCTION_ENTRY), "utf8")).toContain(`export { default } from "../${FUNCTION_DIR}/handler.mjs";`);
     expect(JSON.parse(readFileSync(join(VERCEL_ROOT, "api/package.json"), "utf8"))).toEqual({ private: true, type: "module", engines: { node: "24.x" } });
     expect(config.previews).toBe(true);
