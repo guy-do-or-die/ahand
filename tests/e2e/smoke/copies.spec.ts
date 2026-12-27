@@ -9,7 +9,7 @@ import { pickDevAccount } from "../lib/accounts";
 import { allowClipboard } from "../lib/clipboard";
 import { deviceAll } from "../lib/feat-my/store";
 import { HOLD_PRESS_MS } from "../lib/ways";
-import { compose, copied, craft, swipe } from "../lib/feat-raise/raise";
+import { compose, copied, craft, dumpDb, swipe } from "../lib/feat-raise/raise";
 
 test.describe.configure({ timeout: 75_000 });
 
@@ -113,7 +113,7 @@ test("what a person answered and passed on stands on their other device, the con
   await a.getByTestId("shell-person-open").click();
   await a.getByTestId("shell-person-log-out").click();
   await a.waitForTimeout(1200);
-  const left = JSON.stringify([await deviceAll(a, "outbox"), await deviceAll(a, "held"), await deviceAll(a, "shaken"), await deviceAll(a, "copies")]);
+  const left = await dumpDb(a);
   expect(left).not.toContain(words);
   expect(left).not.toContain("Is Monday good?");
   expect(await deviceAll(a, "shaken")).toEqual([]);
