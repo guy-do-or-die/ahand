@@ -110,7 +110,8 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
     const [first, later] = await Promise.all([fresh.length > 0 ? readCopies(config.relays, fresh, { ...known, toTheEnd: true }) : undefined, seen.length > 0 ? readCopies(config.relays, seen, { ...known, since: before!.last - 2 * DAY - 900 }) : undefined]);
     if (!live()) return; // the account left meanwhile
     read = { found: new Map([...(first?.found ?? []), ...(later?.found ?? [])]), held: first?.held ?? new Map() };
-    if ([first, later].every((one) => !one || one.held.size > 0)) reads.set(shelf.by, { full: full ? now : before!.full, last: now, keys: new Set(ring.keys()) });
+    // Every relay answered, or the next wake asks from the start: the one that was silent may alone hold a copy older than the look back.
+    if ([first, later].every((one) => !one || one.held.size === config.relays.length)) reads.set(shelf.by, { full: full ? now : before!.full, last: now, keys: new Set(ring.keys()) });
   }
   let fresh = 0;
   for (const { event, records } of read?.found.values() ?? []) {

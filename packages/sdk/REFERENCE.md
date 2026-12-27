@@ -435,10 +435,10 @@ castLine(call: Call, opts?: { rpc?: string; from?: string; }): string
 ### `findLaterHands`
 
 ```ts
-findLaterHands(client: PublicClient, core: Address, handId: bigint, raiser: Address, options?: { forwarder?: Address | null; batch?: number; cap?: number; }): Promise<LaterLook>
+findLaterHands(client: PublicClient, core: Address, handId: bigint, raiser: Address | undefined, options?: { forwarder?: Address | null; batch?: number; cap?: number; }): Promise<LaterLook>
 ```
 
-Later Hands by the same raiser, found by Hand numbers rather than by logs. Core numbers its Hands 1, 2, 3… (`handsCount` is the newest), so every Hand raised after this one has a larger number, and `hands(id).raiser` says whose it is. "Later" means raised after this one: a Hand raised while this one was still open counts too. (`src/chain.ts`)
+Later Hands by the same raiser (by anyone, when none is named), found by Hand numbers rather than by logs. Core numbers its Hands 1, 2, 3… (`handsCount` is the newest), so every Hand raised after this one has a larger number, and `hands(id).raiser` says whose it is. "Later" means raised after this one: a Hand raised while this one was still open counts too. (`src/chain.ts`)
 
 ### `keysTypedData`
 
@@ -959,6 +959,78 @@ type BitsocialWallet = { address: Address; timestamp: number; signature: { signa
 ```
 
 BSIP-22: one entry of `author.wallets`, a wallet's own word that an author key is its. (`src/bitsocial.ts`)
+
+### `handCopyKeys`
+
+```ts
+handCopyKeys(secret: Hex, rootKey: Address): Promise<CopyKeys>
+```
+
+The keys of the copy of what a person has on one Hand, from their secret and the Hand's root key, which Core keeps for everyone: another device lists the Hands by number, makes the keys and asks. (`src/keys.ts`)
+
+### `copyText`
+
+```ts
+copyText(host: string, signed: KeysMessage, turn?: number): string
+```
+
+The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with the site that asks and warns when they differ. Every part of it is fixed for an account: the same text, and so the same signature, on every device. It is good for no login: its nonce never changes. `turn` counts from 1. A person whose device was stolen confirms the next turn: whoever has the keys of the last one, and cannot sign as the account, does not get the next one's. (`src/keys.ts`)
+
+### `copySecretsOf`
+
+```ts
+copySecretsOf(master: Hex, confirmed: { signature: Hex; host: string; turn?: number; } | undefined, signed: KeysMessage): Promise<CopySecrets>
+```
+
+The secrets of an account's sealed copies, from its master and its signature of `copyText`: neither alone gives them. An account whose master came from its own secret (a passkey of the site, a key file) needs no second confirmation: the site's origin is in the passkey's answer already. (`src/keys.ts`)
+
+### `linesKeysOf`
+
+```ts
+linesKeysOf(secret: Hex): Promise<CopyKeys>
+```
+
+The keys of a conversation's own lines, from the secret the conversation is written with (a Hand's inbox secret, a Give's chat key). Whoever writes keeps a sealed copy of each line there, and every device that has the secret reads it. The keys tie the lines to nothing else: not to the inbox, not to the account's copy. (`src/keys.ts`)
+
+### `newCopyCode`
+
+```ts
+newCopyCode(): Hex
+```
+
+16 random bytes that stand for the account where there is none. Made when the person asks for another device, not before. (`src/keys.ts`)
+
+### `copySecretOfCode`
+
+```ts
+copySecretOfCode(code: Hex): Promise<Hex>
+```
+
+The secret of the sealed copies of a person without an account: it stands where an account's `given` does. (`src/keys.ts`)
+
+### `CopyKeys`
+
+```ts
+interface CopyKeys { rcpt: Hex; conversation: Hex; }
+```
+
+What finds and opens a sealed copy: the secret it is sent to, and the key it is sealed with. (`src/keys.ts`)
+
+### `CopySecrets`
+
+```ts
+interface CopySecrets { raised: Hex; given: Hex; }
+```
+
+The two secrets an account's sealed copies are made from: one for the Hands it raised, one for what it answered and passed on. Neither is ever shown to a relay. Each Hand has keys of its own under each (`handCopyKeys`), so no key a relay sees lives longer than one Hand's story, and none says that a raise and an answer are one person's. (`src/keys.ts`)
+
+### `COPY_CODE_BYTES`
+
+```ts
+const COPY_CODE_BYTES: 16
+```
+
+How many bytes a person without an account carries once from the old device to the new one. (`src/keys.ts`)
 
 ## Shaker
 
