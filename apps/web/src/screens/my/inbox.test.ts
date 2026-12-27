@@ -407,6 +407,32 @@ describe("my: one card per Give", () => {
     ]);
     expect(shown.map((read) => [read.record.id, read.twin ?? false])).toEqual([["0xaa", false], ["0xbb", true], ["0xcc", true], ["0xdd", false], ["0xee", false]]);
   });
+
+  test("every chat key a Give came under counts, and so does one that Core refused or was not asked about yet", () => {
+    type Read = { record: InboxRecord; judged?: Judged; twin?: true };
+    const marks = (reads: Read[]) => onePerGive<Read>(reads).filter((read) => read.judged?.verdict === "answer").map((read) => read.twin ?? false);
+    const thief = { record: record("0xbb", 2, { replyTo: "0x01", giveLink: B }), judged: answer("0xbb") };
+    // Somebody else sent the helper's own answer again first, under a key of theirs: the helper's stands beside it.
+    expect(marks([{ record: record("0xaa", 1, { replyTo: "0x99", talks: ["0x01"] }), judged: answer("0xaa") }, thief])).toEqual([true, true]);
+    for (const judged of [undefined, { verdict: "offline" }, { verdict: "refused", messageId: "my.refused.notGive" }] as (Judged | undefined)[]) expect(marks([{ record: record("0xaa", 1, { replyTo: "0x01" }), ...(judged ? { judged } : {}) }, thief])).toEqual([true]);
+    // More keys than are kept: nothing can be ruled out.
+    expect(marks([{ record: record("0xaa", 1, { replyTo: "0x99", talks: [db.ANY_TALK] }), judged: answer("0xaa") }, thief])).toEqual([true, true]);
+    expect(marks([{ record: record("0xaa", 1, { replyTo: "0x99", talks: ["0x02"] }), judged: answer("0xaa") }, thief])).toEqual([false, false]);
+  });
+
+  test("an answer that comes again under another chat key keeps both, once each", async () => {
+    const inbox = await import("./inbox");
+    db.configureDb({ name: `inbox-talks-${process.pid}` });
+    const send = (replyTo: string, id: string) => inbox.intake(key, { v: 1, kind: "give", hand: { chainId: CHAIN, core: CORE, handId: "7" }, giveLink: A, replyTo: replyTo as `0x${string}` }, { id, wrap: id }, getHand);
+    const [first, ...others] = Array.from({ length: db.MOST_TALKS + 3 }, () => newChatKey().pub.toLowerCase());
+    await send(first!, "m0");
+    await send(others[0]!, "m1");
+    await send(others[0]!, "m1");
+    const kept = async () => (await db.forHand("inbox", key)).map((one) => [one.replyTo, one.talks]);
+    expect(await kept()).toEqual([[first, [others[0]]]]);
+    for (const [n, one] of others.entries()) await send(one, `m${n}`);
+    expect(await kept()).toEqual([[first, [...others.slice(0, db.MOST_TALKS), db.ANY_TALK]]]);
+  });
 });
 
 describe("my: inbox intake drops spam and bounds provisional records", () => {

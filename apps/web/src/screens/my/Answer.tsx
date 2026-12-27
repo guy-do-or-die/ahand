@@ -139,6 +139,7 @@ export function AnswerCard(props: {
   const helps = rows[rows.length - 1]!.amount;
   const passed = reward - helps;
   const sum = (amount: bigint) => (decimals === undefined ? "…" : money(amount, decimals, lang, { listed }));
+  const gets = reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) });
   const thank = () => {
     rememberText(read.record.giveLink, "handover");
     navigate("/thank");
@@ -159,14 +160,14 @@ export function AnswerCard(props: {
       {/* The conversation ends with its field, and what closes the Hand stands apart from it: twice
           the card's step, so the field and the button under it are not read as one form. */}
       {read.twin && !compared && (open || tippable) ? (
-        <Twin payee={give.payee} onOk={() => setCompared(true)} />
+        <Twin payee={give.payee} gets={open ? gets : undefined} onOk={() => setCompared(true)} />
       ) : open ? (
         <div className="mt-4 flex flex-col gap-3">
           <SwipeButton gesture="thank" variant="amber" aside={drafting} className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
             {t("my.answer.thank")}
           </SwipeButton>
           {/* Who gets what, in one quiet sentence under the action: the whole split stands on /thank, where the button leads. */}
-          <p className="ah-label ah-label--dim m-0">{reward === 0n ? t("my.answer.gets.none") : passed === 0n ? t("my.answer.gets.all", { amount: sum(helps) }) : t("my.answer.gets.split", { helper: sum(helps), passed: sum(passed) })}</p>
+          <p className="ah-label ah-label--dim m-0">{gets}</p>
           {judged.needsSetup ? <p className="ah-label ah-label--dim m-0">{t("my.answer.setup")}</p> : null}
           {/* Paying an answer that helped in part, and waiting on: quiet, under the one action the card has. */}
           {tippable ? (
@@ -216,12 +217,13 @@ export function AnswerCard(props: {
   );
 }
 
-/** In place of what pays an answer that is not alone in its conversation: somebody else may have sent it with the helper's key, so its address stands in sight and is compared first. */
-function Twin({ payee, onOk }: { payee: Address; onOk: () => void }) {
+/** In place of what pays an answer that is not alone in its conversation: somebody else may have sent it with the helper's key, or be paid for passing it on, so the address and the split stand in sight and are compared first. */
+function Twin({ payee, gets, onOk }: { payee: Address; gets: string | undefined; onOk: () => void }) {
   return (
     <div className="mt-4 flex flex-col items-start gap-3" data-testid={TID.my.answerTwin} data-value={payee}>
       <p className="m-0 font-semibold">{t("my.answer.twin")}</p>
       <Addr address={payee} grouped />
+      {gets ? <p className="m-0">{gets}</p> : null}
       <QuietButton data-testid={TID.my.answerTwinOk} onClick={onOk}>
         {t("my.answer.twinOk")}
       </QuietButton>

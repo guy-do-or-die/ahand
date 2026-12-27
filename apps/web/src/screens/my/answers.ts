@@ -4,7 +4,7 @@ import { isAddressEqual, type Address, type Hex, type PublicClient } from "viem"
 
 import { isNetworkError } from "../../chain/errors";
 import { giveOnChain } from "../../chain/give";
-import type { InboxRecord } from "../../store/db";
+import { ANY_TALK, type InboxRecord } from "../../store/db";
 
 /**
  * Whether a give link that reached this device is an answer to this Hand:
@@ -95,13 +95,30 @@ export async function judgeGive(args: {
  * One card per Give. Records that Core accepted as the same Give (one
  * giveHash) are one answer, kept in the order this device first saw it: the earliest first-seen
  * time of its copies stands, and the giver's words and chat key come from whichever copy carried
- * them (a pasted copy has neither). Two different Gives in one conversation are each marked `twin`:
- * the app makes a chat key for one answer alone, so somebody else may hold this one. Answers come first, in that order; then whatever is still being
+ * them (a pasted copy has neither). Answers come first, in that order; then whatever is still being
  * checked or waits for the network; then what was refused.
+ *
+ * An answer is marked `twin` when another Give came under a chat key it came under: the app makes a
+ * chat key for one answer alone, so somebody else may hold this one. Every key counts, not only the
+ * one its card talks to, and so does a Give that Core refused or was not asked about yet.
  */
 export function onePerGive<T extends { record: InboxRecord; judged?: Judged; twin?: true }>(reads: T[]): T[] {
   const answers = new Map<string, T>();
   const rest: T[] = [];
+  const hashes = new Map<string, string>();
+  for (const read of reads) if (read.judged?.verdict === "answer") hashes.set(read.record.giveLink, read.judged.giveHash.toLowerCase());
+  /** Which Give a read is of: its hash if Core accepted this very link, else the link. */
+  const giveOf = (read: T) => (read.judged?.verdict === "answer" ? read.judged.giveHash.toLowerCase() : (hashes.get(read.record.giveLink) ?? read.record.giveLink));
+  const talks = new Map<string, Set<string>>();
+  const keysOf = new Map<string, Set<string>>();
+  for (const read of reads) {
+    const give = giveOf(read);
+    for (const key of [read.record.replyTo?.toLowerCase(), ...(read.record.talks ?? [])]) {
+      if (!key) continue;
+      talks.set(key, (talks.get(key) ?? new Set()).add(give));
+      keysOf.set(give, (keysOf.get(give) ?? new Set()).add(key));
+    }
+  }
   for (const read of reads) {
     if (read.judged?.verdict !== "answer") {
       rest.push(read);
@@ -119,10 +136,11 @@ export function onePerGive<T extends { record: InboxRecord; judged?: Judged; twi
     if (!record.replyTo && other.record.replyTo) record.replyTo = other.record.replyTo;
     answers.set(hash, { ...first, record });
   }
-  const talks = new Map<string, number>();
-  const talkOf = (read: T) => read.record.replyTo?.toLowerCase();
-  for (const read of answers.values()) if (talkOf(read)) talks.set(talkOf(read)!, (talks.get(talkOf(read)!) ?? 0) + 1);
-  for (const [hash, read] of answers) if ((talks.get(talkOf(read) ?? "") ?? 0) > 1) answers.set(hash, { ...read, twin: true });
+  const crowded = talks.has(ANY_TALK);
+  for (const [hash, read] of answers) {
+    const mine = keysOf.get(hash);
+    if (mine && ((crowded && keysOf.size > 1) || [...mine].some((key) => talks.get(key)!.size > 1))) answers.set(hash, { ...read, twin: true });
+  }
   // Still being checked, or waiting for the network, before what was refused.
   const rank = (read: T) => (read.judged && read.judged.verdict !== "offline" ? 2 : 1);
   return [

@@ -9,7 +9,7 @@ import { watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onWhoChange } from "../../wallet/who";
 import { openLines } from "../../store/copies";
-import { deviceClock, forHand, get, markAccepted, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
+import { ANY_TALK, deviceClock, forHand, get, markAccepted, MOST_TALKS, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
 import { sendToInbox } from "../give/deliver";
 import { hear, keepHeard } from "../give/heard";
 import { OPTIONS } from "./place";
@@ -152,7 +152,8 @@ function copyId(hand: string, id: Hex, copy: string): string {
 /**
  * Writes `record` only if no record has its id; resolves with the record the store keeps.
  * A record already there keeps its first-seen time; only the giver's words and chat key, which
- * a pasted copy lacks, are filled in from a delivered one.
+ * a pasted copy lacks, are filled in from a delivered one. A chat key other than the first is kept
+ * beside it (`talks`): which of them is the giver's own cannot be told here.
  */
 export async function keepOnce(record: InboxRecord): Promise<InboxRecord> {
   if (await putIfAbsent("inbox", record)) return record;
@@ -162,6 +163,8 @@ export async function keepOnce(record: InboxRecord): Promise<InboxRecord> {
   // A record read without its key holds its words sealed: they are not missing.
   if (!before.words && !before.sealed && record.words) fill.words = record.words;
   if (!before.replyTo && record.replyTo) fill.replyTo = record.replyTo;
+  const [talk, had] = [record.replyTo?.toLowerCase(), before.talks ?? []];
+  if (talk && before.replyTo && before.replyTo.toLowerCase() !== talk && !had.includes(talk) && !had.includes(ANY_TALK)) fill.talks = [...had, had.length < MOST_TALKS ? talk : ANY_TALK];
   if (Object.keys(fill).length === 0) return before;
   const filled = { ...before, ...fill };
   await put("inbox", filled);
