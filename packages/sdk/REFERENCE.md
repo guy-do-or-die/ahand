@@ -496,6 +496,14 @@ storeKeyOf(master: Hex): Promise<Hex>
 
 The account's store key: 32 bytes for a symmetric cipher (the app uses AES-256-GCM), the same on every device the account's key signs on, and unrelated to any root seed or inbox secret. (`src/keys.ts`)
 
+### `copyStoreKeyOf`
+
+```ts
+copyStoreKeyOf(master: Hex): Promise<Hex>
+```
+
+The key a device seals the account's copy secrets with (`copySecretsOf`), apart from its store key: what opens the records of one device, and may be carried over a reload, does not open the copies of all of them. (`src/keys.ts`)
+
 ### `keysMarkOf`
 
 ```ts
@@ -974,7 +982,7 @@ The keys of the copy of what a person has on one Hand, from their secret and the
 copyText(host: string, signed: KeysMessage, turn?: number): string
 ```
 
-The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with the site that asks and warns when they differ. Every part of it is fixed for an account: the same text, and so the same signature, on every device. It is good for no login: its nonce never changes. `turn` counts from 1. A person whose device was stolen confirms the next turn: whoever has the keys of the last one, and cannot sign as the account, does not get the next one's. (`src/keys.ts`)
+The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with the site that asks and warns when they differ. Every part of it is fixed for an account: the same text, and so the same signature, on every device. It is good for no login: its nonce never changes. `turn` counts from 1. It is there for a way to begin again after a device was stolen, which no app has yet: until one does, whoever got the keys reads what comes later too. (`src/keys.ts`)
 
 ### `copySecretsOf`
 
@@ -998,7 +1006,7 @@ The keys of a conversation's own lines, from the secret the conversation is writ
 newCopyCode(): Hex
 ```
 
-16 random bytes that stand for the account where there is none. Made when the person asks for another device, not before. (`src/keys.ts`)
+16 random bytes that stand for the account where there is none. Made anew each time the person asks for another device, not before. (`src/keys.ts`)
 
 ### `copySecretOfCode`
 
@@ -1030,7 +1038,7 @@ The two secrets an account's sealed copies are made from: one for the Hands it r
 const COPY_CODE_BYTES: 16
 ```
 
-How many bytes a person without an account carries once from the old device to the new one. (`src/keys.ts`)
+How many bytes a person without an account carries from the old device to the new one. (`src/keys.ts`)
 
 ## Shaker
 
