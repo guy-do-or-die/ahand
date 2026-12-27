@@ -1,5 +1,5 @@
 import type { NostrEvent } from "@ahand/deliver";
-import type { BitsocialWallet } from "@ahand/sdk";
+import type { BitsocialWallet, CopySecrets } from "@ahand/sdk";
 import { bytesToHex, hexToBytes, isHex, type Address, type Hex } from "viem";
 
 import type { Intent } from "../wallet/send";
@@ -45,8 +45,8 @@ import type { Intent } from "../wallet/send";
 
 export const DB_NAME = "ahand";
 /** A new store is a new version. An upgrade makes whichever stores are missing, so it starts from any earlier version. */
-export const DB_VERSION = 10;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors", "voices"] as const;
+export const DB_VERSION = 11;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors", "voices", "copies"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "hidden";
@@ -129,6 +129,8 @@ export interface HandRecord {
   dataHash?: Hex;
   /** A dropped raise /raise has told about, and the raiser has raised again since. */
   droppedSeen?: boolean;
+  /** Raised on another device of the account and brought here (store/copies.ts): shown under that account alone. */
+  came?: true;
   /** `title`, `content` and `salt` as ciphertext; then `title` is "" and the other two are absent. */
   sealed?: Sealed;
 }
@@ -446,6 +448,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("watches")) db.createObjectStore("watches", { keyPath: "pubkey" });
   if (!has("cursors")) db.createObjectStore("cursors", { keyPath: "id" });
   if (!has("voices")) db.createObjectStore("voices", { keyPath: "hand" });
+  if (!has("copies")) db.createObjectStore("copies", { keyPath: "id" }).createIndex("by", "by");
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -499,6 +502,51 @@ async function single<T>(store: StoreName, mode: IDBTransactionMode, act: (s: ID
   await settled(tx);
   return value;
 }
+
+/* ─────────────────────────────────────────── the account's sealed copies ── */
+
+/** One signed event of an account's copy (store/copies.ts): ciphertext, and which records it holds. */
+export interface CopyRecord {
+  id: string;
+  by: string;
+  event: NostrEvent;
+  ids: string[];
+}
+
+export function copiesOf(by: string): Promise<CopyRecord[]> {
+  return single("copies", "readonly", (s) => s.index("by").getAll(by) as IDBRequest<CopyRecord[]>);
+}
+
+export function keepCopy(copy: CopyRecord): Promise<void> {
+  return single("copies", "readwrite", (s) => s.put(copy)).then(() => undefined);
+}
+
+/** Lets go of copies whose records stand in newer ones. */
+export async function dropCopies(ids: readonly string[]): Promise<void> {
+  for (const id of ids) await single("copies", "readwrite", (s) => s.delete(id));
+}
+
+/** The account's copy secrets, sealed under its store key: the second confirmation is asked once on a device. */
+export async function keepCopyKeys(by: string, keys: CopySecrets): Promise<void> {
+  const storeKey = await sealingKey(by);
+  if (!storeKey) return;
+  const sealed = await seal("copies", `keys:${by}`, by, storeKey, { ...keys });
+  await single("copies", "readwrite", (s) => s.put({ id: `keys:${by}`, sealed }));
+}
+
+export async function copyKeysKept(by: string): Promise<CopySecrets | undefined> {
+  const kept = await single("copies", "readonly", (s) => s.get(`keys:${by}`) as IDBRequest<{ sealed?: Sealed } | undefined>);
+  return kept?.sealed ? ((await unseal("copies", `keys:${by}`, kept.sealed)) as unknown as CopySecrets | undefined) : undefined;
+}
+
+const ownWrites = new Set<() => void>();
+/** Calls `listener` after a record a copy may hold was written. */
+export function onOwnWrite(listener: () => void): void {
+  ownWrites.add(listener);
+}
+const wrote = (store: string) => {
+  if (store === "hands") for (const listener of ownWrites) listener();
+};
 
 /* ──────────────────────────────────────────────────────── plain access ── */
 
@@ -561,7 +609,7 @@ const SEALED_FIELDS = {
   inbox: ["words", "sent"],
   heard: ["text"],
 } as const;
-type SealedStore = keyof typeof SEALED_FIELDS | "outbox";
+type SealedStore = keyof typeof SEALED_FIELDS | "outbox" | "copies";
 /** Fields a record type requires: emptied, not removed, when sealed. */
 const REQUIRED: Record<string, string> = { title: "", text: "" };
 
@@ -787,6 +835,7 @@ const fromStoredAll = <S extends Keyed>(store: S, stored: Records[S][]): Promise
 export async function put<S extends Keyed>(store: S, value: Records[S]): Promise<void> {
   const stored = await toStored(store, value);
   await single(store, "readwrite", (s) => s.put(stored));
+  wrote(store);
 }
 
 /**
@@ -890,7 +939,7 @@ interface OutboxShape {
  */
 function replyHand(entry: OutboxShape): string | undefined {
   const envelope = entry.envelope;
-  if (!envelope || envelope.kind !== "note" || entry.chatKey !== undefined || !entry.wrap || !envelope.hand) return undefined;
+  if (!envelope || envelope.kind !== "note" || entry.chatKey !== undefined || !envelope.hand) return undefined;
   return handKey(envelope.hand.chainId, envelope.hand.core, envelope.hand.handId);
 }
 

@@ -1,9 +1,13 @@
 import { bytesToHex, concatBytes, getAddress, hashTypedData, hexToBytes, recoverTypedDataAddress, stringToBytes, type Address, type Hex } from "viem";
 import { privateKeyToAccount, privateKeyToAddress } from "viem/accounts";
+import { createSiweMessage, parseSiweMessage, validateSiweMessage } from "viem/siwe";
 import { describe, expect, it } from "vitest";
 
 import {
   KEY_FILE_TAG,
+  copySecretsOf,
+  copyText,
+  handCopyKeys,
   KEYS_PURPOSE,
   keyFileLine,
   masterOfOwnSecret,
@@ -253,5 +257,45 @@ describe("an account's own secret", () => {
     expect(readKeyFile(line.replace("84532", "8453"))).toBeUndefined();
     // Addresses are written checksummed and read in any case.
     expect(readKeyFile(line.toLowerCase().replace(KEY_FILE_TAG.toLowerCase(), KEY_FILE_TAG))).toEqual({ secret, signed: forAccount });
+  });
+});
+
+describe("the copies' second confirmation", () => {
+  const text = (account = raiser, host = "ahand.in") => copyText(host, message(account));
+  it("is this very text, for good: another word here loses everyone's copies", () => {
+    expect(text()).toBe(
+      [
+        "ahand.in wants you to sign in with your Ethereum account:",
+        "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "",
+        "Opens my aHand hands, answers and conversations on my devices. Whoever gets this signature can read them and write as me. I sign it only on ahand.in.",
+        "",
+        "URI: https://ahand.in",
+        "Version: 1",
+        "Chain ID: 8453",
+        "Nonce: aHandCopy1",
+        "Issued At: 2026-01-01T00:00:00.000Z",
+        "Resources:",
+        `- eip155:8453:${core}`,
+      ].join("\n"),
+    );
+  });
+  it("is EIP-4361 to the letter, and a wallet that compares sees another site", () => {
+    const read = parseSiweMessage(text());
+    expect(createSiweMessage(read as Parameters<typeof createSiweMessage>[0])).toBe(text());
+    expect(validateSiweMessage({ message: read, domain: "ahand.in", address: raiser.address })).toBe(true);
+    expect(validateSiweMessage({ message: read, domain: "evil.example" })).toBe(false);
+  });
+  it("gives the same secrets again, two that differ, and none from the master or the text alone", async () => {
+    const master = await masterOf(await signatureOf(), message());
+    const signature = await raiser.signMessage({ message: text() });
+    const mine = await copySecretsOf(master, { signature, host: "ahand.in" }, message());
+    expect(await copySecretsOf(master, { signature, host: "ahand.in" }, message())).toEqual(mine);
+    expect(mine.raised).not.toBe(mine.given);
+    expect(await copySecretsOf(master, undefined, message())).not.toEqual(mine);
+    expect((await copySecretsOf(`0x${"11".repeat(32)}`, { signature, host: "ahand.in" }, message())).raised).not.toBe(mine.raised);
+    await expect(copySecretsOf(master, { signature: await other.signMessage({ message: text() }), host: "ahand.in" }, message())).rejects.toThrow(NotAKeySignatureError);
+    const [one, two] = await Promise.all([handCopyKeys(mine.raised, core), handCopyKeys(mine.raised, raiser.address)]);
+    expect(new Set([one.rcpt, one.conversation, two.rcpt, two.conversation]).size).toBe(4);
   });
 });

@@ -1,4 +1,4 @@
-import { nostrTransport, publicKeyOf, type Envelope, type GiveTransport, type HandRef, type Meta, type SignedReply } from "@ahand/deliver";
+import { nostrTransport, publicKeyOf, sameHand, type Envelope, type GiveTransport, type HandRef, type Meta, type SignedReply } from "@ahand/deliver";
 import { fromText, getHandFor, giveHash, LinkError, openAddress, openLink, UntrustedCore, type Hand, type LinkHead, type OpenedLink } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import { keccak256, stringToBytes, type Address, type Hex } from "viem";
@@ -8,6 +8,7 @@ import { config } from "../../config";
 import { watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onWhoChange } from "../../wallet/who";
+import { openLines } from "../../store/copies";
 import { deviceClock, forHand, get, markAccepted, put, putIfAbsent, remove, type InboxRecord } from "../../store/db";
 import { sendToInbox } from "../give/deliver";
 import { hear, keepHeard } from "../give/heard";
@@ -423,4 +424,10 @@ export function readOf(hand: string): { read: number; failed: number; storing: b
  */
 export async function reply(ref: HandRef, secret: Hex, to: Hex, text: string, signedReply?: SignedReply): Promise<void> {
   await sendToInbox(to, { v: 1, kind: "note", hand: ref, text, ...(signedReply ? { signedReply } : {}) }, secret, { keepKey: false });
+  void openOwnLines(ref, secret);
+}
+
+/** The raiser's own lines about a Hand, written on any of their devices: read here, and this device's given to the others (store/copies.ts). */
+export function openOwnLines(ref: HandRef, secret: Hex): Promise<void> {
+  return openLines(secret, (entry) => entry.envelope.kind === "note" && entry.chatKey === undefined && sameHand(entry.envelope.hand, ref)).catch(() => undefined);
 }

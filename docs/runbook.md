@@ -92,6 +92,6 @@ Signals' owner keeps the list of donees, the measure and the picture contract. N
 ## A lost link
 
 - **The raiser, on the same device**: `/my/raised` rebuilds the link after one keys confirmation. From a clone: `bun tools/ahand.ts recover --book <16 hex> --rpc <rpc> <handId>`, with the keys signature on standard input. The description does not come back: it is never on chain.
-- **The raiser, on another device**: the Hand stands in `/my/raised` by its number once its account is in, and its reward can be added to, extended or sent back there. The link needs the first device's 16-character code (not a secret), under the lens on `/my/raised`.
+- **The raiser, on another device**: the Hand stands in `/my/raised` by its number once its account is in, and its reward can be added to, extended or sent back there. If the first device gave its copy to the relays ([delivery](delivery.md#what-a-persons-devices-keep-on-the-relays)), the account's confirmation there brings its words and its link too. Otherwise the link needs the first device's 16-character code (not a secret), under the lens on `/my/raised`.
 - **Nobody can rebuild it**: nobody can be thanked. After the expiry anyone can `refund`, and the reward goes back to the raiser.
 - **Someone who passed it on** asks whoever sent it for it again. The Shakes already made still count.

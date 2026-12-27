@@ -814,7 +814,7 @@ export interface LaterLook {
 }
 
 /**
- * Later Hands by the same raiser, found by Hand numbers rather than by logs. Core
+ * Later Hands by the same raiser (by anyone, when none is named), found by Hand numbers rather than by logs. Core
  * numbers its Hands 1, 2, 3… (`handsCount` is the newest), so every Hand raised after this one has
  * a larger number, and `hands(id).raiser` says whose it is. "Later" means raised after this one:
  * a Hand raised while this one was still open counts too.
@@ -831,7 +831,7 @@ export async function findLaterHands(
   client: PublicClient,
   core: Address,
   handId: bigint,
-  raiser: Address,
+  raiser: Address | undefined,
   options: { forwarder?: Address | null; batch?: number; cap?: number } = {},
 ): Promise<LaterLook> {
   const forwarder = options.forwarder ?? client.chain?.contracts?.multicall3?.address ?? null;
@@ -849,7 +849,7 @@ export async function findLaterHands(
   async function readBatch(ids: bigint[]): Promise<LaterHand[]> {
     if (!forwarder) {
       const [owner, , openedAt, , , , , , rootKey] = await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [ids[0]!] });
-      return isAddressEqual(owner, raiser) ? [{ handId: ids[0]!, openedAt, rootKey }] : [];
+      return !raiser || isAddressEqual(owner, raiser) ? [{ handId: ids[0]!, openedAt, rootKey }] : [];
     }
     const data = encodeFunctionData({
       abi: FORWARDER_ABI,
@@ -863,7 +863,7 @@ export async function findLaterHands(
     const found: LaterHand[] = [];
     results.forEach((result, at) => {
       const [owner, , openedAt, , , , , , rootKey] = decodeFunctionResult({ abi: CORE_ABI, functionName: "hands", data: result.returnData });
-      if (isAddressEqual(owner, raiser)) found.push({ handId: ids[at]!, openedAt, rootKey });
+      if (!raiser || isAddressEqual(owner, raiser)) found.push({ handId: ids[at]!, openedAt, rootKey });
     });
     return found;
   }

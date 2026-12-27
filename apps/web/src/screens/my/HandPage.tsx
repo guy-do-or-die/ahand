@@ -22,10 +22,11 @@ import { handPath } from "../../chain/paths";
 import { AskerDownRow } from "../down/entry";
 import { RaiserDonate } from "../thank/Donate";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
+import { useRaisedCopies } from "../../store/copies";
 import { AnswerCard } from "./Answer";
 import { HandElsewhere } from "./Elsewhere";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
-import { readOf } from "./inbox";
+import { openOwnLines, readOf } from "./inbox";
 import { answersLines, daysLeft, formatCode, secondsLeft, wantsCare } from "./logic";
 import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { codeOf } from "../raise/link";
@@ -92,11 +93,18 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
     },
     [chainId, core, handId, inboxSecret],
   );
+  useRaisedCopies();
+  // What the person wrote about this Hand on their other devices.
+  useEffect(() => {
+    if (core && inboxSecret) void openOwnLines({ chainId, core, handId: handId.toString() }, inboxSecret);
+  }, [chainId, core, handId, inboxSecret]);
   // The long link once "Show the link again" has made it: the lens's evidence keeps it beside the number.
   const [long, setLong] = useState<string>();
 
   const view = read.data?.coreHand;
   const state = read.data?.state;
+  // The account's own Hand that this device keeps nothing of.
+  const elsewhere = stored.status === "ok" && !record && view !== undefined && account !== undefined && isAddressEqual(view.raiser, account);
   // Core takes neither a top-up nor a later date once a Hand is closed or its time is up: neither is offered then.
   const over = state !== undefined && state !== "open";
   // Read from the token itself when the build does not list it; never a guess.
@@ -197,13 +205,14 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         ) : (
           <>
             <LogInButton />
-            {record ? <UnlockBar account={account} /> : null}
+            {/* The account's own Hand raised elsewhere: its words may be in the copy these keys open. */}
+            {record || elsewhere ? <UnlockBar account={account} /> : null}
           </>
         )}
       </div>
 
       {stored.status === "ok" && !record ? (
-        view && account && isAddressEqual(view.raiser, account) ? (
+        elsewhere ? (
           // The account's own Hand, raised elsewhere: the list leads here, so nothing is to be added by hand.
           <div className="flex flex-col gap-2" data-testid={TID.my.elsewhere}>
             <p className="m-0 font-semibold">{t("my.hand.elsewhere")}</p>

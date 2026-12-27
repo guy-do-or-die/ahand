@@ -22,8 +22,10 @@ import { useNewSaid, useSaid } from "./said";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
 import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
+import { CopyAsk } from "./CopyAsk";
 import { Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
+import { useCopyState, useRaisedCopies } from "../../store/copies";
 import { handPath } from "../../chain/paths";
 
 /**
@@ -39,12 +41,14 @@ export default function MyList() {
   // With no hand in the list there is nothing to unlock: one phrase, one action, and with nobody in, one line on the hands of other devices.
   const some = mine.length > 0;
   const said = useSaid(mine);
+  const copy = useCopyState();
+  useRaisedCopies();
 
   return (
     <div className="flex flex-col gap-8">
       <Title>{t("my.title")}</Title>
-      {/* The way in, only while it is needed: with hands here and nobody in, or with them still locked. A hand from Core alone has nothing here to unlock. */}
-      {kept > 0 ? (
+      {/* The way in, only while it is needed: with hands of the account and nobody in, or with them still locked. A hand from Core alone may have its words in the copy the keys open. */}
+      {some ? (
         <div className="flex flex-col gap-4 empty:hidden">
           <LogInButton />
           <UnlockBar account={account} />
@@ -73,6 +77,7 @@ export default function MyList() {
           )}
         </div>
       )}
+      {account ? <CopyAsk offer={mine.length > kept} /> : null}
       {others > 0 ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.others}>
           {t("my.others", { n: others })}
@@ -89,8 +94,8 @@ export default function MyList() {
           {t("my.noWords")}
         </p>
       ) : some ? (
-        <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly}>
-          {t("my.deviceOnly")}
+        <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly} data-value={copy}>
+          {t(copy === "open" ? "my.deviceToo" : "my.deviceOnly")}
         </p>
       ) : null}
 

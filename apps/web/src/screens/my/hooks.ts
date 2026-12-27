@@ -6,6 +6,7 @@ import type { Address, Hex } from "viem";
 import { clientOf, trusts, useChainStatus } from "../../chain";
 import { config } from "../../config";
 import { all, forHand, handKey, onStoreKeys, outboxStore, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
+import { onCopies } from "../../store/copies";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, accept, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, notKept, type InboxSight } from "./logic";
@@ -29,6 +30,8 @@ export function listChanged(): void {
 
 // What was read without an account's store key opens when the key arrives, and closes when it leaves.
 onStoreKeys(listChanged);
+// Another device's records were written here.
+onCopies(listChanged);
 
 /** Re-renders the caller when a store key arrives or leaves; returns a number that changes then. */
 export function useStoreKeys(): number {
@@ -116,12 +119,13 @@ async function keptThere(place: "raised" | "shaken" | "given", chainId: number):
  * Whose the raised Hands of this device are, for whoever is in. With an account in, its own are
  * `mine` and the rest are only counted: a list under an account is that account's, and what other
  * accounts raised in this browser is one line. With nobody in there is no "mine" to tell, so all
- * of them are listed, each under its lock.
+ * of them are listed, each under its lock. What an account's other devices raised is that
+ * account's alone: a browser it was in for an evening says nothing of those Hands afterwards.
  */
 export function handsFor(records: readonly HandRecord[], account: string | undefined): { mine: HandRecord[]; others: number } {
-  if (!account) return { mine: [...records], others: 0 };
+  if (!account) return { mine: records.filter((record) => !record.came), others: 0 };
   const mine = records.filter((record) => record.raiser.toLowerCase() === account.toLowerCase());
-  return { mine, others: records.length - mine.length };
+  return { mine, others: records.filter((record) => !record.came && !mine.includes(record)).length };
 }
 
 /** The Hands Core says an account raised. `whole`: every one of them was read; a network that did not answer gives none and `whole: false`. */

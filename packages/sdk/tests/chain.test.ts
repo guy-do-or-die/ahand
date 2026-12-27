@@ -534,6 +534,10 @@ describe("where a Hand's events sit", () => {
     expect((await one.run()).map((hand) => hand.handId)).toEqual(later.map((hand) => hand.handId));
     expect(whole.requests).toHaveLength(1);
 
+    // No raiser named: everyone's, and the request says nothing of whose were looked for.
+    const everyone = await findLaterHands(client, chain.core, earlier.handId, undefined, { forwarder });
+    expect((await everyone.run()).map((hand) => hand.handId)).toEqual([...others, ...later].map((hand) => hand.handId).sort((x, y) => Number(x - y)));
+
     // Capped: only the newest two are read (one of them another raiser's), and the look says it did not read them all.
     const capped = await findLaterHands(client, chain.core, earlier.handId, raiser, { forwarder, batch: 1, cap: 2 });
     expect(capped).toMatchObject({ after: 5n, reads: 2, capped: true, requests: 2 });

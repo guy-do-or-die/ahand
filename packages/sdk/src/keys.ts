@@ -1,4 +1,4 @@
-import { bytesToHex, concatBytes, getAddress, hexToBytes, isAddress, isAddressEqual, numberToBytes, recoverTypedDataAddress, sha256, size, slice, stringToBytes, type Address, type Hex } from "viem";
+import { bytesToHex, concatBytes, getAddress, hexToBytes, isAddress, isAddressEqual, numberToBytes, recoverMessageAddress, recoverTypedDataAddress, sha256, size, slice, stringToBytes, type Address, type Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
 
 import { keyOfSeed } from "./link.js";
@@ -290,4 +290,108 @@ export async function matchRoot(master: Hex, book: Hex, rootKey: Address, maxN: 
     if (isAddressEqual(await rootKeyOf(master, book, n), rootKey)) return n;
   }
   return undefined;
+}
+
+/* ───────────────────────────── the sealed copy an account keeps on the relays ── */
+
+const COPY_SALT = "aHand.copy/1";
+const COPY_RAISED_INFO = "aHand.copy.raised/1";
+const COPY_GIVEN_INFO = "aHand.copy.given/1";
+const COPY_HAND_SALT = "aHand.copy.hand/1";
+const COPY_INBOX_INFO = "aHand.copy.inbox/1";
+const COPY_SEAL_INFO = "aHand.copy.seal/1";
+
+/** What finds and opens a sealed copy: the secret it is sent to, and the key it is sealed with. */
+export interface CopyKeys {
+  rcpt: Hex;
+  conversation: Hex;
+}
+
+/**
+ * The two secrets an account's sealed copies are made from: one for the Hands it raised, one for
+ * what it answered and passed on. Neither is ever shown to a relay. Each Hand has keys of its own
+ * under each (`handCopyKeys`), so no key a relay sees lives longer than one Hand's story, and none
+ * says that a raise and an answer are one person's.
+ */
+export interface CopySecrets {
+  raised: Hex;
+  given: Hex;
+}
+
+/**
+ * The keys of the copy of what a person has on one Hand, from their secret and the Hand's root key,
+ * which Core keeps for everyone: another device lists the Hands by number, makes the keys and asks.
+ */
+export async function handCopyKeys(secret: Hex, rootKey: Address): Promise<CopyKeys> {
+  const own = bytesToHex(await hmac(stringToBytes(COPY_HAND_SALT), concatBytes([hexToBytes(secret), hexToBytes(rootKey)])));
+  return { rcpt: await expand(own, stringToBytes(COPY_INBOX_INFO), 32), conversation: await expand(own, stringToBytes(COPY_SEAL_INFO), 32) };
+}
+
+/**
+ * The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with
+ * the site that asks and warns when they differ. Every part of it is fixed for an account: the same
+ * text, and so the same signature, on every device. It is good for no login: its nonce never changes.
+ * `turn` counts from 1. A person whose device was stolen confirms the next turn: whoever has the
+ * keys of the last one, and cannot sign as the account, does not get the next one's.
+ */
+export function copyText(host: string, signed: KeysMessage, turn = 1): string {
+  return [
+    `${host} wants you to sign in with your Ethereum account:`,
+    getAddress(signed.raiser),
+    "",
+    `Opens my aHand hands, answers and conversations on my devices. Whoever gets this signature can read them and write as me. I sign it only on ${host}.`,
+    "",
+    `URI: https://${host}`,
+    "Version: 1",
+    `Chain ID: ${signed.chainId}`,
+    `Nonce: aHandCopy${turn}`,
+    "Issued At: 2026-01-01T00:00:00.000Z",
+    "Resources:",
+    `- eip155:${signed.chainId}:${getAddress(signed.core)}`,
+  ].join("\n");
+}
+
+/**
+ * The secrets of an account's sealed copies, from its master and its signature of `copyText`: neither
+ * alone gives them. An account whose master came from its own secret (a passkey of the site, a key
+ * file) needs no second confirmation: the site's origin is in the passkey's answer already.
+ */
+export async function copySecretsOf(master: Hex, confirmed: { signature: Hex; host: string; turn?: number } | undefined, signed: KeysMessage): Promise<CopySecrets> {
+  let second = new Uint8Array();
+  if (confirmed) {
+    const core = toCoreSignature(confirmed.signature);
+    const by = await recoverMessageAddress({ message: copyText(confirmed.host, signed, confirmed.turn), signature: core });
+    if (!isAddressEqual(by, signed.raiser)) throw new NotAKeySignatureError();
+    second = new Uint8Array(hexToBytes(core));
+  }
+  const own = bytesToHex(await hmac(stringToBytes(COPY_SALT), concatBytes([hexToBytes(master), second])));
+  return { raised: await expand(own, stringToBytes(COPY_RAISED_INFO), 32), given: await expand(own, stringToBytes(COPY_GIVEN_INFO), 32) };
+}
+
+const LINES_SALT = "aHand.lines/1";
+
+/**
+ * The keys of a conversation's own lines, from the secret the conversation is written with (a
+ * Hand's inbox secret, a Give's chat key). Whoever writes keeps a sealed copy of each line there, and
+ * every device that has the secret reads it. The keys tie the lines to nothing else: not to the
+ * inbox, not to the account's copy.
+ */
+export async function linesKeysOf(secret: Hex): Promise<CopyKeys> {
+  const own = bytesToHex(await hmac(stringToBytes(LINES_SALT), hexToBytes(secret)));
+  return { rcpt: await expand(own, stringToBytes(COPY_INBOX_INFO), 32), conversation: await expand(own, stringToBytes(COPY_SEAL_INFO), 32) };
+}
+
+const COPY_CODE_SALT = "aHand.copy.code/1";
+/** How many bytes a person without an account carries once from the old device to the new one. */
+export const COPY_CODE_BYTES = 16;
+
+/** 16 random bytes that stand for the account where there is none. Made when the person asks for another device, not before. */
+export function newCopyCode(): Hex {
+  return bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(COPY_CODE_BYTES)));
+}
+
+/** The secret of the sealed copies of a person without an account: it stands where an account's `given` does. */
+export async function copySecretOfCode(code: Hex): Promise<Hex> {
+  if (!/^0x[0-9a-fA-F]*$/.test(code) || size(code) !== COPY_CODE_BYTES) throw new Error(`a copy's code is ${COPY_CODE_BYTES} bytes`);
+  return expand(bytesToHex(await hmac(stringToBytes(COPY_CODE_SALT), hexToBytes(code))), stringToBytes(COPY_GIVEN_INFO), 32);
 }

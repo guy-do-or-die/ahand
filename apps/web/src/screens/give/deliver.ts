@@ -7,6 +7,7 @@ import { tally } from "../../count";
 import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
+import { giveLines, onCopies } from "../../store/copies";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
@@ -77,11 +78,21 @@ function changed(entry: OutboxEntry): void {
   tellTabs({ outbox: entry.key });
   // A relay took it: the site's notify server may tell the one it is for (notify.ts).
   toldSent(entry);
+  if (entry.envelope.kind === "note" && entry.deliveredAt !== undefined && !gotThrough.has(entry.key)) {
+    gotThrough.add(entry.key);
+    ownLineThrough(entry);
+  }
+}
+
+const gotThrough = new Set<string>();
+/** A line of one's own got through, on whatever page: it goes to the person's other devices too. */
+function ownLineThrough(entry: OutboxEntry): void {
+  if (!entry.chatKey) void giveLines().catch(() => undefined);
 }
 
 // An account's store key arrived or left: the words of its replies open or close with it, so the
 // entries are read from the store again.
-onStoreKeys(() => {
+const readAgain = () => {
   if (!outbox) return;
   // Until they are read again a conversation's own side is not all there: a screen waits for it.
   listed = false;
@@ -96,7 +107,9 @@ onStoreKeys(() => {
       listed = true;
       notify();
     });
-});
+};
+onStoreKeys(readAgain);
+onCopies(readAgain);
 
 // Another tab wrote or changed an entry: this tab reads it from the store, and tells nobody.
 onTabs((word) => {

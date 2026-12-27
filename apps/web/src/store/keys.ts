@@ -166,6 +166,12 @@ export function useSessionVersion(): number {
  * place): the master must not outlive the account's presence, or "Log out" would leave a tab
  * that can still rebuild its links and open its replies until someone reloads it.
  */
+let atOpening: { opened(signed: KeysMessage, master: Hex, own: boolean): void; forgotten(raiser: string): void } | undefined;
+/** What is told when an account's keys open here and when the account leaves (store/copies.ts). `own`: from its own secret, not a wallet's confirmation. */
+export function tellOpenings(who: NonNullable<typeof atOpening>): void {
+  atOpening = who;
+}
+
 export function forgetAccount(raiser: string): void {
   const tail = `:${raiser.toLowerCase()}`;
   let changed = false;
@@ -175,6 +181,7 @@ export function forgetAccount(raiser: string): void {
   // What the device keeps for the account is ciphertext again from here on, in this tab and after a reload of it.
   dropStoreKeysOf(raiser);
   dropHeld(raiser);
+  atOpening?.forgotten(raiser);
   if (changed) emit();
 }
 
@@ -256,6 +263,7 @@ async function ask(chainId: number, core: Address, raiser: Address, sign: (typed
   if (!(await openWhileIn(raiser, by, result, asker))) return { ok: false, reason: "failed", message: "the account left before its keys were opened" };
   unlocked.set(by, result);
   emit();
+  if (result.master) atOpening?.opened({ chainId, core, raiser }, result.master, false);
   return { ok: true, unlocked: result };
 }
 
@@ -319,6 +327,7 @@ async function adopt(signed: KeysMessage, secret: Hex, way: OwnKey["way"], id: H
   unlocked.set(by, result);
   refused.delete(by);
   emit();
+  atOpening?.opened(signed, master, true);
   return { ok: true, unlocked: result };
 }
 

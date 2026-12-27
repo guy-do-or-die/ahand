@@ -8,7 +8,9 @@ import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title } from "../../ui";
+import { CopyAsk } from "../my/CopyAsk";
 import { saved, type Up } from "./flow";
+import { useRaisedCopies } from "../../store/copies";
 import { shortOrLong, useShort } from "../../short-view";
 import { Go } from "../../ui/Sectioned";
 import { OnExplorer } from "../../shell/OnExplorer";
@@ -72,6 +74,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
     </p>
   ) : null;
 
+  useRaisedCopies();
   // The first time the link is on screen, by the chain's clock: the sweep deletes the locked copy
   // a day later at the latest, ticked or not (sweep.ts).
   const stamped = useRef(false);
@@ -120,6 +123,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
             <TxRail reached={reached} local={local} />
           </div>
         ) : null}
+        <CopyAsk up />
       </div>
 
       {locked && written ? (

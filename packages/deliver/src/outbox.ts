@@ -287,6 +287,8 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
         throw new Error("send: an answer's salt is 32 bytes of 0x-prefixed hex, on a give envelope");
       }
       await known.catch(() => undefined);
+      // The store may hold lines of the same sender written since: another tab's, another device's.
+      await list().then((entries) => entries.forEach(later), () => undefined);
       const before = latest.get(pub.toLowerCase());
       const ms = Math.max(now(), (before?.ms ?? 0) + 1);
       const entry: OutboxEntry = {

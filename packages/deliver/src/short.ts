@@ -134,6 +134,11 @@ export function openBlob(reader: Hex | BlobReader, raw: unknown, accept: (text: 
 export interface ShortRelayOptions {
   /** The WebSocket constructor; the global one by default. */
   WebSocket?: typeof WebSocket;
+  /**
+   * The secret of the key the events are sent to. A relay that serves them to their recipient alone
+   * (NIP-42, as NIP-17 and NIP-59 advise) is shown it, and only when it asks. Absent: such a relay is not read.
+   */
+  as?: Hex;
 }
 
 /**
@@ -178,8 +183,17 @@ export function readFrom(
   timeoutMs: number,
   onEvent: (event: unknown) => boolean,
   signal?: { stopped: boolean; stops: (() => void)[] },
+  as?: Hex,
 ): Promise<"eose" | "found" | "failed"> {
   return new Promise((resolve) => {
+    let challenge: string | undefined;
+    let wanted = false;
+    let auth: NostrEvent | undefined;
+    const prove = () => {
+      if (!wanted || auth || challenge === undefined) return;
+      auth = finalizeEvent({ kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [["relay", url], ["challenge", challenge]], content: "" }, secretBytes(as!));
+      ws!.send(JSON.stringify(["AUTH", auth]));
+    };
     const sub = Math.random().toString(36).slice(2, 10);
     let ws: WebSocket | undefined;
     let done = false;
@@ -201,7 +215,16 @@ export function readFrom(
     ws.onopen = () => ws!.send(JSON.stringify(["REQ", sub, filter]));
     ws.onmessage = (m) => {
       const msg = parse(m.data);
+      if (msg?.[0] === "AUTH" && as && typeof msg[1] === "string" && msg[1].length <= 256) {
+        challenge = msg[1];
+        return prove();
+      }
+      if (msg?.[0] === "OK" && auth && msg[1] === auth.id) return msg[2] === true ? ws!.send(JSON.stringify(["REQ", sub, filter])) : finish("failed");
       if (!msg || msg[1] !== sub) return;
+      if (msg[0] === "CLOSED" && as && !wanted && String(msg[2]).startsWith("auth-required:")) {
+        wanted = true;
+        return prove();
+      }
       if (msg[0] === "EVENT" && onEvent(msg[2])) finish("found");
       else if (msg[0] === "EOSE") finish("eose");
       else if (msg[0] === "CLOSED") finish("failed");
@@ -397,7 +420,7 @@ function publishTo(WS: typeof WebSocket, url: string, event: NostrEvent, timeout
 }
 
 /** Asks one relay, on a connection of its own, for `events` by id, and adds to `seen` each it serves whole. */
-function seeOn(WS: typeof WebSocket, url: string, events: readonly NostrEvent[], seen: Set<string>, timeoutMs: number, signal?: { stopped: boolean; stops: (() => void)[] }): Promise<"eose" | "found" | "failed"> {
+function seeOn(WS: typeof WebSocket, url: string, events: readonly NostrEvent[], seen: Set<string>, timeoutMs: number, signal?: { stopped: boolean; stops: (() => void)[] }, as?: Hex): Promise<"eose" | "found" | "failed"> {
   return readFrom(
     WS,
     url,
@@ -410,6 +433,7 @@ function seeOn(WS: typeof WebSocket, url: string, events: readonly NostrEvent[],
       return seen.size === events.length;
     },
     signal,
+    as,
   );
 }
 
@@ -458,7 +482,7 @@ export async function storeBlobs(relays: readonly string[], events: readonly Nos
         said.forEach((answer, index) => answers[index]!.push(answer));
         if (said.every((answer) => answer.ok) && !signal.stopped) {
           const seen = new Set<string>();
-          await seeOn(WS, url, events, seen, timeoutMs, signal);
+          await seeOn(WS, url, events, seen, timeoutMs, signal, options.as);
           if (seen.size === ids.length) kept.push(url);
         }
         one();
@@ -497,7 +521,7 @@ export async function tendBlobs(relays: readonly string[], events: readonly Nost
   await Promise.all(
     [...new Set(relays)].map(async (url) => {
       const seen = new Set<string>();
-      if ((await seeOn(WS, url, alive, seen, timeoutMs)) === "failed") return;
+      if ((await seeOn(WS, url, alive, seen, timeoutMs, undefined, options.as)) === "failed") return;
       const lost = alive.filter((event) => !seen.has(event.id));
       if (lost.length === 0) {
         tended.held.push(url);
@@ -506,7 +530,7 @@ export async function tendBlobs(relays: readonly string[], events: readonly Nost
       const said = await Promise.all(lost.map((event) => publishTo(WS, url, event, timeoutMs)));
       if (!said.every((answer) => answer.ok)) return;
       const back = new Set<string>();
-      await seeOn(WS, url, lost, back, timeoutMs);
+      await seeOn(WS, url, lost, back, timeoutMs, undefined, options.as);
       if (back.size === lost.length) tended.restored.push(url);
     }),
   );
