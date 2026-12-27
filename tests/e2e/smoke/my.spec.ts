@@ -314,13 +314,13 @@ test("a hand raised on another device stands in the list by its number, with wha
   await expect(row(there)).toContainText(/\$37/);
   await expect(row(there)).toContainText(/(29|30) days left/);
   await expect(row(there)).not.toContainText(title);
-  // It says nothing of answers it cannot read, and there is nothing here to unlock.
+  // It says nothing of answers it cannot read; the account's keys may open the copy its other device gave the relays.
   await expect(row(there).getByTestId("my-answer-count")).toHaveCount(0);
-  await expect(page.getByTestId("my-unlock")).toHaveCount(0);
+  await expect(page.getByTestId("my-unlock")).toHaveCount(1);
   await expect(page.getByTestId("my-no-words")).toBeVisible();
   await expect(page.getByTestId("my-partial")).toHaveCount(0);
   await expect(page.getByTestId("my-device-only")).toHaveCount(0);
-  expect(await deviceAll(page, "hands")).toEqual([]);
+  expect((await deviceAll<{ handId?: string }>(page, "hands")).filter((r) => r.handId === String(there.handId))).toEqual([]);
 
   // The person sheet counts what the list shows.
   const listed = await page.getByTestId("my-item").count();
@@ -374,7 +374,7 @@ test("a thanked and a refunded hand raised on another device stand in the list w
   // Closed: nothing is offered that Core would refuse.
   await expect(page.getByTestId("my-keep-open")).toHaveCount(0);
   await expect(page.getByTestId("my-add-reward")).toHaveCount(0);
-  expect(await deviceAll(page, "hands")).toEqual([]);
+  expect((await deviceAll<{ handId?: string }>(page, "hands")).filter((r) => r.handId === thanked || r.handId === refunded)).toEqual([]);
 });
 
 test("an account that raised nothing is told so; when the network doesn't give the list, the screen says it may be short", async ({ page }) => {
