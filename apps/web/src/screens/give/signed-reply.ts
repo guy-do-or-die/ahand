@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 
 import type { SignalsConfig } from "../../config";
-import { all, put, type HeldRecord } from "../../store/db";
+import { all, get, put, type HeldRecord } from "../../store/db";
 import { arrivedHeld, isArrived, sentArrived } from "../../store/helped";
 import { onCopies } from "../../store/copies";
 import { onTabs, tellTabs } from "../../store/tabs";
@@ -204,6 +204,8 @@ export function signedReplyFileOf(input: {
 /* ─────────────────────────────────────────────────── the device's record ── */
 
 const records = new Map<string, HeldRecord>();
+/** Those the storage refused: this tab is all that has them. */
+const unkept = new Set<string>();
 const listeners = new Set<() => void>();
 let loaded: Promise<void> | undefined;
 let version = 0;
@@ -214,8 +216,11 @@ function notify(): void {
 }
 
 function load(): Promise<void> {
+  const had = [...records.keys()];
   loaded ??= all("held")
     .then((found) => {
+      const still = new Set(found.map((record) => record.id));
+      for (const id of had) if (!still.has(id) && !unkept.has(id)) records.delete(id);
       for (const record of found) records.set(record.id, record);
     })
     .catch(() => undefined)
@@ -247,10 +252,13 @@ export async function keepHeld(record: HeldRecord): Promise<boolean> {
   records.set(record.id, record);
   notify();
   try {
-    await put("held", record);
+    // Over what stands there now: a link made meanwhile has marked it (`byLink`).
+    await put("held", { ...(await get("held", record.id)), ...record });
+    unkept.delete(record.id);
     tellTabs({ held: record.id });
     return true;
   } catch {
+    unkept.add(record.id);
     return false;
   }
 }

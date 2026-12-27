@@ -8,8 +8,7 @@ import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { giveLines, onCopies, openLines } from "../../store/copies";
-import { arrivedAnswers, isArrived, isShared } from "../../store/helped";
-import { dropBrought } from "../../store/by-link";
+import { arrivedAnswers, dropBrought, isArrived, isShared } from "../../store/helped";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
@@ -101,9 +100,13 @@ const readAgain = () => {
   // Until they are read again a conversation's own side is not all there: a screen waits for it.
   listed = false;
   notify();
+  const had = [...entries.keys()];
   void outbox
     .then((box) => box.list())
     .then((again) => {
+      // Let go of meanwhile (an answer a link brought): it is shown no longer.
+      const still = new Set(again.map((entry) => entry.key));
+      for (const key of had) if (!still.has(key)) entries.delete(key);
       for (const entry of again) entries.set(entry.key, entry);
     })
     .catch(() => undefined)

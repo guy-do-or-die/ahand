@@ -156,6 +156,10 @@ export interface SendRecord {
   intent: Intent;
 }
 
+/** How many chat keys beside the first are kept of one Give, and what stands for "more than that". */
+export const MOST_TALKS = 8;
+export const ANY_TALK = "*";
+
 export interface InboxRecord {
   /** The Give's hash, or another id that stands for one Give. */
   id: string;
@@ -168,6 +172,8 @@ export interface InboxRecord {
   routeKeys?: string[];
   words?: string;
   replyTo?: string;
+  /** Other chat keys the same Give came under: whoever has its link can send it again under a key of their own. Past `MOST_TALKS` of them, `ANY_TALK`. */
+  talks?: string[];
   /** The id of the gift wrap it came in, as relays know it; none on a pasted copy. */
   wrap?: string;
   /**

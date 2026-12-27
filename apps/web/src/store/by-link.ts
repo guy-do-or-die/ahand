@@ -1,23 +1,24 @@
 import type { NostrEvent, OutboxEntry } from "@ahand/deliver";
-import { copySecretOfCode, giveTypedData, handCopyKeys, isAnswerOf, LinkError, newCopyCode, normalizeText, openAddress, UntrustedCore, type CopyKeys } from "@ahand/sdk";
+import { copySecretOfCode, giveTypedData, handCopyKeys, isAnswerOf, LinkError, newCopyCode, normalizeText, openAddress, readDescription, UntrustedCore, type CopyKeys } from "@ahand/sdk";
 import { recoverTypedDataAddress, toHex, type Address, type Hex } from "viem";
 
 import { config } from "../config";
 import { GET_HAND, OPTIONS, SITE, coreOn } from "../screens/my/place";
 import { cleanAnswer, type HelpedRecord } from "./clean";
 import { tellCopies, type Copied } from "./copies";
-import { deviceClock, get, heardIn, outboxStore, put, putIfAbsent, remove } from "./db";
-import { answers } from "./helped";
+import { deviceClock, get, outboxStore, put, putIfAbsent } from "./db";
+import { answers, isArrived } from "./helped";
 
 /**
  * Answers carried to another device by a link, for a person with no account.
  *
- * The link is made anew on each press and carries what is here at that moment and nothing later:
- * the 16 bytes after `#` make the key of sealed copies the relays are asked to keep for a day. This
+ * The link is made anew on each press and carries the answers that are here at that moment and none
+ * given later: the 16 bytes after `#` make the key of sealed copies the relays are asked to keep for a day. This
  * browser does not keep the link, so whoever uses it next gives nothing to it. The device that opens
  * the link takes the answers once and keeps no way back to it.
  *
- * Whoever has the link has the answers and their chat keys for good. So the link is shown only once
+ * Whoever has the link has those answers and their chat keys for good, and so what is written in
+ * their conversations afterwards too. So the link is shown only once
  * the relays hold what it opens, and "Remove" asks them to let go of it sooner. What was opened
  * already cannot be taken back, and the words on the screen say so.
  *
@@ -64,7 +65,8 @@ export async function shareByCode(): Promise<CarriedLink> {
   for (let i = 0; i < events.length; i += 8) if (!(await storeBlobs(config.relays, events.slice(i, i + 8), { as: keys.rcpt })).ok) throw new Error("the relays did not keep it");
   // Their conversations have two devices from here on (`helped.ts` `isShared`).
   for (const one of records) {
-    const held = (one.r as HelpedRecord).held;
+    const id = (one.r as HelpedRecord).held?.id;
+    const held = id && (await get("held", id)); // as it is now: the rest of the answer may have gone out meanwhile
     if (held) await put("held", { ...held, byLink: "given" });
   }
   return { code, events };
@@ -80,7 +82,7 @@ export async function stopCode({ code, events }: CarriedLink): Promise<boolean> 
   return left.held.size === new Set(config.relays).size && [...left.held.values()].every((ids) => ids.size === 0);
 }
 
-/** Whether an answer is what its Give in Core's terms says: to this Hand, by this signer, with these very words. Throws when the network could not tell. */
+/** Whether an answer is what its Give in Core's terms says: to this Hand and the inbox its raiser named, by this signer, with these very words. Throws when the network could not tell. */
 async function isGiven({ entry, held }: HelpedRecord): Promise<boolean> {
   const { hand, giveLink, text } = entry.envelope;
   const here = place();
@@ -92,10 +94,13 @@ async function isGiven({ entry, held }: HelpedRecord): Promise<boolean> {
   });
   const signed = opened?.signedGive;
   if (!opened || !signed || opened.head.handId !== BigInt(hand.handId) || opened.head.chainId !== hand.chainId || signed.give.signer.toLowerCase() !== held.giver.toLowerCase()) return false;
+  // Whoever made the link could else stand in the raiser's place: read what is written, and sign a reply that brings out the rest.
+  const said = readDescription(opened);
+  if (said.inbox?.toLowerCase() !== entry.to.toLowerCase() || (held.reply && said.reply?.toLowerCase() !== held.reply.toLowerCase())) return false;
   const [hook, gist] = [held.hook, held.gist].map((words) => normalizeText(words ?? "").trim());
   if (!isAnswerOf(signed.give.dataHash, hook && gist ? `${hook}\n\n${gist}` : hook || gist || "", entry.answerSalt)) return false;
-  // A key's signature is checked here; a contract's own could be asked of the chain alone, and only while the Hand is up.
-  if (signed.giverSig.length !== 132) return true;
+  // An answer written with nobody in is signed by a key made for it, so nothing but a key's signature is taken.
+  if (signed.giverSig.length !== 132) return false;
   const by = await recoverTypedDataAddress({ ...giveTypedData(opened.domain, opened.hand, signed.give), signature: signed.giverSig } as Parameters<typeof recoverTypedDataAddress>[0]).catch(() => undefined);
   return by?.toLowerCase() === held.giver.toLowerCase();
 }
@@ -111,14 +116,17 @@ export async function takeCode(code: Hex): Promise<"here" | "nothing" | "failed"
   let [came, failed] = [0, false];
   const box = outboxStore<OutboxEntry>();
   const have = new Set<string>();
-  for (const key of await box.keys()) have.add((await box.get(key))?.envelope?.replyTo?.toLowerCase() ?? "");
+  for (const key of await box.keys()) {
+    const entry = await box.get(key);
+    if (entry?.envelope?.kind === "give") have.add(entry.envelope.replyTo.toLowerCase());
+  }
   for (const { event, records } of read.found.values()) {
     if ((blobUntil(event) ?? 0) <= nowS()) continue;
     for (const one of records as Copied[]) {
       const record = one?.k === "given" ? cleanAnswer(one.r) : undefined;
       if (!record?.held) continue;
       const thread = record.held.id;
-      if (have.has(thread)) {
+      if (have.has(thread) || isArrived(thread)) {
         came++;
         continue;
       }
@@ -139,20 +147,4 @@ export async function takeCode(code: Hex): Promise<"here" | "nothing" | "failed"
   if (came > 0) tellCopies();
   const relays = new Set(config.relays).size;
   return came > 0 && !failed ? "here" : failed || relays - read.held.size >= acksNeeded(relays) ? "failed" : "nothing";
-}
-
-/** Lets go of an answer a link brought: its words, its key and its conversation leave this device. Any other answer stays. */
-export async function dropBrought(thread: string): Promise<string[]> {
-  const id = thread.toLowerCase();
-  if ((await get("held", id))?.byLink !== "brought") return [];
-  const box = outboxStore<OutboxEntry>();
-  const gone: string[] = [];
-  for (const key of await box.keys()) {
-    if ((await box.get(key))?.envelope?.replyTo?.toLowerCase() !== id) continue;
-    await box.delete(key);
-    gone.push(key);
-  }
-  for (const line of await heardIn(id)) await remove("heard", line.id);
-  await remove("held", id);
-  return gone;
 }

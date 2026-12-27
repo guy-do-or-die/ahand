@@ -1,7 +1,7 @@
 import { checkEnvelope, publicKeyOf, type OutboxEntry } from "@ahand/deliver";
 import type { Address, Hex } from "viem";
 
-import { handKey, type HeldRecord, type ShakenRecord } from "./db";
+import { handKey, type HandRecord, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
  * What came to this device from elsewhere, made anew from the fields it may have. Whoever holds a
@@ -80,6 +80,34 @@ export function cleanAnswer(value: unknown): HelpedRecord | undefined {
       ...(h.sent !== undefined ? { sent: h.sent } : {}),
       at: h.at,
     },
+  };
+}
+
+const MODES: readonly unknown[] = ["public", "unlisted", "hidden"] satisfies HandRecord["mode"][];
+/** A Hand raised on another device of the account: its words, its place in that device's book, and its own secrets where the account's keys do not repeat. */
+export function cleanRaised(value: unknown): HandRecord | undefined {
+  const r = value as Partial<HandRecord> | null | undefined;
+  if (!r || typeof r !== "object" || typeof r.intent !== "string" || r.intent === "" || r.intent.length > 200 || !Number.isSafeInteger(r.chainId) || !isAddress(r.core) || !isAddress(r.raiser)) return undefined;
+  if (typeof r.handId !== "string" || !/^\d{1,78}$/.test(r.handId) || typeof r.book !== "string" || !/^0x([0-9a-f]{2}){1,64}$/i.test(r.book) || !Number.isSafeInteger(r.n) || !MODES.includes(r.mode)) return undefined;
+  if (typeof r.title !== "string" || !isText(r.content) || [r.salt, r.inboxSecret, r.replySecret, r.txHash].some((one) => one !== undefined && !isHex32(one))) return undefined;
+  return {
+    intent: r.intent,
+    raiser: r.raiser,
+    chainId: r.chainId!,
+    core: r.core,
+    book: r.book,
+    n: r.n!,
+    mode: r.mode!,
+    title: r.title,
+    ...(r.content !== undefined ? { content: r.content } : {}),
+    ...(r.salt ? { salt: r.salt } : {}),
+    hand: handKey(r.chainId!, r.core, r.handId),
+    handId: r.handId,
+    ...(r.txHash ? { txHash: r.txHash } : {}),
+    ...(r.inboxSecret ? { inboxSecret: r.inboxSecret } : {}),
+    ...(r.replySecret ? { replySecret: r.replySecret } : {}),
+    status: "up",
+    came: true,
   };
 }
 

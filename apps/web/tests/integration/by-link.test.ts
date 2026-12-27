@@ -5,16 +5,18 @@
  */
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { newChatKey, packCopies, publicKeyOf, readCopies, sealCopy, storeBlobs, type OutboxEntry } from "@ahand/deliver";
-import { copySecretOfCode, handCopyKeys, newCopyCode } from "@ahand/sdk";
+import { copySecretOfCode, handCopyKeys, linesKeysOf, newCopyCode, replyAddressOf } from "@ahand/sdk";
 import { toHex, type Address, type Hex } from "viem";
 
-import { answerWith, CHAIN, client, CORE, relay } from "./relay-fixture";
-import { all, configureDb, loadPrefs, outboxStore, put, type HeldRecord } from "../../src/store/db";
+import { answerWith, CHAIN, client, CORE, raiserInbox, relay, replySecret } from "./relay-fixture";
+import { all, configureDb, copiesOf, loadPrefs, outboxStore, put, type HeldRecord } from "../../src/store/db";
 
 const { config } = (await import("../../src/config/index.ts")) as unknown as { config: { relays: string[] } };
 const { clientOf } = await import("../../src/chain");
-const { dropBrought, shareByCode, stopCode, takeCode } = await import("../../src/store/by-link");
-const { answers, isShared } = await import("../../src/store/helped");
+const { shareByCode, stopCode, takeCode } = await import("../../src/store/by-link");
+const { answers, dropBrought, isShared } = await import("../../src/store/helped");
+const { openLines } = await import("../../src/store/copies");
+const { keepHeld } = await import("../../src/screens/give/signed-reply");
 const { resolve } = await import("../../src/routes");
 
 const chain = clientOf(CHAIN) as unknown as { readContract: unknown };
@@ -38,8 +40,8 @@ async function answered(hook: string, gist = "", over: { signer?: Address; confi
   const { giveLink, signer, salt } = await answerWith(gist ? `${hook}\n\n${gist}` : hook, over.confirmKey);
   const chat = newChatKey();
   const hand = { ...place, handId: "7" };
-  const entry = { key: crypto.randomUUID(), to: newChatKey().pub, envelope: { v: 1, kind: "give", hand, giveLink, text: hook, replyTo: chat.pub }, chatKey: chat.secret, at: 1_800_000_000, id: "ab".repeat(32), relays: {}, acks: 1, of: 1, tries: 1, answerSalt: salt, deliveredAt: 1_800_000_001 } as OutboxEntry;
-  return { entry, held: { id: chat.pub.toLowerCase(), hand, giveLink, giver: over.signer ?? signer, nobodyIn: true, hook, ...(gist ? { gist } : {}), at: 1_800_000_000 } };
+  const entry = { key: crypto.randomUUID(), to: raiserInbox.pub, envelope: { v: 1, kind: "give", hand, giveLink, text: hook, replyTo: chat.pub }, chatKey: chat.secret, at: 1_800_000_000, id: "ab".repeat(32), relays: {}, acks: 1, of: 1, tries: 1, answerSalt: salt, deliveredAt: 1_800_000_001 } as OutboxEntry;
+  return { entry, held: { id: chat.pub.toLowerCase(), hand, giveLink, giver: over.signer ?? signer, reply: replyAddressOf(replySecret), nobodyIn: true, hook, ...(gist ? { gist } : {}), at: 1_800_000_000 } };
 }
 async function write(one: { entry: OutboxEntry; held: HeldRecord }): Promise<void> {
   await box().set(one.entry.key, one.entry);
@@ -118,6 +120,8 @@ test("what a stranger's link brings is taken only when the Give in it says the s
     given({ entry: { ...other.entry, envelope: { ...other.entry.envelope, giveLink: other.entry.envelope.giveLink!.replace("http://127.0.0.1:18300", "https://evil.example") } }, held: other.held }),
     given({ entry: { ...other.entry, envelope: { v: 1, kind: "note", hand: other.held.hand, text: "I will thank you tonight", replyTo: other.entry.envelope.replyTo } }, held: other.held }),
     given({ entry: other.entry }),
+    given({ entry: { ...other.entry, to: stranger.pub }, held: other.held }), // the maker of the link would read it as the raiser
+    given({ entry: other.entry, held: { ...other.held, reply: "0x3333333333333333333333333333333333333333" } }), // and sign as the raiser
     { id: "line:z", k: "line", r: other.entry },
     given(good),
   ]);
@@ -144,3 +148,37 @@ test("an answer written with nobody in and carried nowhere is on no other device
   expect(await isShared(mine.held.id)).toBe(false);
   expect(publicKeyOf(mine.entry.chatKey!).toLowerCase()).toBe(mine.held.id);
 });
+
+test("a conversation let go of takes no more lines, and one from years ahead is never taken", async () => {
+  device();
+  const theirs = await answered("Theirs");
+  expect(await takeCode(await planted([given(theirs)]))).toBe("here");
+  const { chatKey, envelope, to } = theirs.entry;
+  const owns = () => true;
+  const line = (id: string, at: number) => ({ id: `line:${id.repeat(32)}`, k: "line", r: { key: crypto.randomUUID(), to, envelope: { v: 1, kind: "note", hand: envelope.hand, text: `line ${id}`, replyTo: envelope.replyTo }, at, id: id.repeat(32) } });
+  const lay = async (...some: unknown[]) => expect((await storeBlobs(config.relays, [sealCopy(await linesKeysOf(chatKey!), some)])).ok).toBe(true);
+  await lay(line("aa", Math.floor(Date.now() / 1000)), line("bb", 4_000_000_000));
+  await openLines(chatKey!, owns);
+  const words = async () => (await entries()).map((entry) => entry.envelope.text).sort();
+  expect(await words()).toEqual(["Theirs", "line aa"]);
+  expect(await dropBrought(theirs.held.id)).toHaveLength(2);
+  expect([await entries(), await copiesOf(`lines:${theirs.held.id}`)]).toEqual([[], []]);
+});
+
+test("the mark of a carried answer stands when the rest of it goes out, and making a link takes back nothing", async () => {
+  device();
+  const mine = await answered("I mend cameras", "Bring it on Monday");
+  await write(mine);
+  await shareByCode();
+  await keepHeld({ ...mine.held, sent: 1_800_000_100 }); // the page read it before the link was made
+  expect(await all("held")).toMatchObject([{ byLink: "given", sent: 1_800_000_100 }]);
+  await shareByCode();
+  expect(await all("held")).toMatchObject([{ byLink: "given", sent: 1_800_000_100 }]);
+});
+
+test("the account's own answer takes the place of what a link brought under its key, and leaves the tab with the account", () => {
+  const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/by-link-account.case.tsx`], { cwd: `${import.meta.dir}/../..` });
+  const said = `${run.stdout}${run.stderr}`;
+  expect(said).toMatch(/^ 1 pass$/m);
+  expect(run.exitCode, said).toBe(0);
+}, 60_000);

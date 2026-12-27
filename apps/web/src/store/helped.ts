@@ -3,9 +3,9 @@ import { useEffect } from "react";
 import { toHex, type Address, type Hex } from "viem";
 
 import { onWake } from "../shell/wake";
-import { followAccount, ringOf, settleShelf, shelfSettled, syncOn, syncShelf as round, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
+import { closeLines, followAccount, ringOf, settleShelf, shelfSettled, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
 import { cleanAnswer, cleanShaken, type HelpedRecord } from "./clean";
-import { all, copiesOf, get, onOwnWrite, onThreadOwner, outboxStore, type HeldRecord, type ShakenRecord } from "./db";
+import { all, copiesOf, get, heardIn, onOwnWrite, onThreadOwner, outboxStore, remove, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
  * The helper's side of what a person's devices keep (copies.ts): the answers they sent and the
@@ -61,6 +61,24 @@ export function sentArrived(record: HeldRecord): boolean {
   return true;
 }
 
+/** Lets go of an answer a link brought: its words, its key and its conversation leave this device. Any other answer stays. */
+export async function dropBrought(thread: string): Promise<string[]> {
+  const id = thread.toLowerCase();
+  if ((await get("held", id))?.byLink !== "brought") return [];
+  // Its conversation is no longer read here: a round still going would write its lines again.
+  await closeLines(id);
+  const box = outboxStore<OutboxEntry>();
+  const gone: string[] = [];
+  for (const key of await box.keys()) {
+    if ((await box.get(key))?.envelope?.replyTo?.toLowerCase() !== id) continue;
+    await box.delete(key);
+    gone.push(key);
+  }
+  for (const line of await heardIn(id)) await remove("heard", line.id);
+  await remove("held", id);
+  return gone;
+}
+
 /* ─────────────────────────────────────────────────── what goes there ── */
 
 type Place = { chainId: number; core: Address };
@@ -110,6 +128,7 @@ function shelfOver(by: string, secret: Hex, mine: () => Promise<Copied[]>, write
   };
   return {
     by,
+    grows: true,
     ...(reads ? { reads } : {}),
     async ring(): Promise<Ring> {
       return ringOf(secret, Array.from({ length: (await next()) + GAP }, (_, n) => ({ rootKey: turn(n) })));
@@ -120,15 +139,6 @@ function shelfOver(by: string, secret: Hex, mine: () => Promise<Copied[]>, write
     },
     write,
   };
-}
-
-/** Rounds until one finds no new turn in use: what another device left further on is asked for next. */
-async function syncShelf(shelf: Shelf, live?: () => boolean): Promise<void> {
-  for (let before = -1, now = (await shelf.ring()).size; now !== before && (live?.() ?? true); ) {
-    before = now;
-    await round(shelf, live);
-    now = (await shelf.ring()).size;
-  }
 }
 
 /* ──────────────────────────────────────────────────── an account's own ── */
@@ -149,14 +159,21 @@ function shelfOfAccount(at: Opening, secret: Hex): Shelf {
       if (one.k === "shaken") {
         const r = cleanShaken(one.r);
         if (!r || r.chainId !== chainId || r.core.toLowerCase() !== core.toLowerCase() || !passedBy(r, raiser)) return false;
+        if (account?.at !== at) throw new Error("the account left");
         passed.set(r.id, r);
         return true;
       }
       const record = one.k === "given" ? cleanAnswer(one.r) : undefined;
       if (!record || record.held?.giver.toLowerCase() !== raiser.toLowerCase() || record.entry.envelope.hand.chainId !== chainId || record.entry.envelope.hand.core.toLowerCase() !== core.toLowerCase()) return false;
       const thread = threadOf(record);
+      const here = await get("held", thread);
+      // The account left while this came: nothing of it stays in the tab.
+      if (account?.at !== at) throw new Error("the account left");
       // This device's own answer, come back: it has it already.
-      if ((await all("held")).some((have) => have.id.toLowerCase() === thread)) return true;
+      if (here && here.byLink !== "brought") return true;
+      // The account's own takes the place of what a link brought under the same key: anyone can make a link.
+      if (here) await dropBrought(thread);
+      if (account?.at !== at) throw new Error("the account left");
       onThreadOwner(thread, at.by);
       if (!arrived.has(thread)) arrived.set(thread, record);
       return true;
@@ -188,6 +205,8 @@ async function visitAccount(): Promise<void> {
 
 followAccount({
   opened(at, secrets) {
+    arrived.clear();
+    passed.clear();
     const mine = (account = { shelf: shelfOfAccount(at, secrets.given), at });
     // A read that could not begin is not going: no screen waits for it.
     void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by, "unread"));

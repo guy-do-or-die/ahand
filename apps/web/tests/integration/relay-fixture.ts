@@ -4,6 +4,7 @@ import { plugin } from "bun";
 import { nostrTransport, newChatKey, type ChatKey, type Envelope, type Hex } from "@ahand/deliver";
 import {
   answerData,
+  describeHand,
   domain,
   encodeGive,
   encodeLive,
@@ -13,6 +14,7 @@ import {
   newSeed,
   openAddress,
   openLink,
+  replyAddressOf,
   shake,
   signGiveWithKey,
   toAddress,
@@ -61,6 +63,10 @@ export const SITE = "http://127.0.0.1:18300";
 const options = { canonicalCore: CORE };
 const dom = domain(CHAIN, CORE);
 const seed = newSeed();
+/** The raiser's side of the Hand: where answers go, and who signs its replies. */
+export const raiserInbox = newChatKey();
+export const replySecret = generatePrivateKey();
+const described = describeHand({ mode: "hidden", title: "Who mends cameras", inbox: raiserInbox.pub, reply: replyAddressOf(replySecret) });
 export const hand: Hand = {
   handId: 7n,
   raiser: "0x1111111111111111111111111111111111111111",
@@ -68,7 +74,7 @@ export const hand: Hand = {
   rootKey: privateKeyToAddress(keyOfSeed(seed)),
   payoutGasK: 250,
   minClaimBps: 7000,
-  dataHash: zeroHash,
+  dataHash: described.dataHash,
 };
 const at = (label: string) => privateKeyToAddress(keccak256(stringToBytes(label)));
 
@@ -114,7 +120,7 @@ async function give(link: Uint8Array, signerKey: Hex, payee: Address, confirmKey
   return toAddress({ site: SITE, link: bytes, shape: "bare" }, options);
 }
 
-const L0 = await encodeLive({ domain: dom, hand, signedShakes: [], seed }, options);
+const L0 = await encodeLive({ domain: dom, hand, signedShakes: [], seed, attachments: described.linkPart }, options);
 const L1 = await shakeOn(L0, at("P0"));
 const L2 = await shakeOn(L1, at("P1"));
 const L3 = await shakeOn(L2, at("P2"));
@@ -126,9 +132,8 @@ export const Abroken = await give(L3, giverKey, at("H"), generatePrivateKey());
 /** The tail cut: P1 passes again to a fresh key, and a one-time key answers paying the same H. */
 export const B = await give(await shakeOn(L1, at("P1")), generatePrivateKey(), at("H"));
 
-/** An answer with these words from an account of its own, as /give makes it: the link, who signed, and the salt the words were hashed under. `confirmKey` as in `give`. */
-export async function answerWith(words: string, confirmKey?: Hex): Promise<{ giveLink: string; signer: Address; salt: Hex }> {
-  const key = generatePrivateKey();
+/** An answer with these words from an account of its own, as /give makes it: the link, who signed, and the salt the words were hashed under. `confirmKey` as in `give`, `key` the account's. */
+export async function answerWith(words: string, confirmKey?: Hex, key: Hex = generatePrivateKey()): Promise<{ giveLink: string; signer: Address; salt: Hex }> {
   const { dataHash, salt } = answerData(words);
   return { giveLink: await give(L3, key, at("H"), confirmKey ?? key, dataHash), signer: privateKeyToAddress(key), salt };
 }
