@@ -269,6 +269,8 @@ export interface AnswerRead {
   record: InboxRecord;
   /** Undefined while Core is being asked. */
   judged?: Judged;
+  /** Another answer stands in the same conversation (answers.ts `onePerGive`). */
+  twin?: true;
 }
 
 export interface Answers {

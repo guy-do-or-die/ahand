@@ -71,6 +71,8 @@ export function AnswerCard(props: {
   // do, and the action under the conversation steps aside for the field's own button.
   const [draft, setDraft] = useDraft(`${props.handKey}:${read.record.id}`);
   const drafting = draft.trim() !== "";
+  // Two different answers in one conversation: the person compares the address first (`Twin`).
+  const [compared, setCompared] = useState(false);
   const signedReplyAt = { giver, token: props.token, reward: props.token ? reward : undefined, decimals, dataHash: props.dataHash, settled: props.settled === true, replySecret: props.replySecret };
 
   const kept = (!judged || judged.verdict === "offline") && read.record.accepted === true;
@@ -156,7 +158,9 @@ export function AnswerCard(props: {
 
       {/* The conversation ends with its field, and what closes the Hand stands apart from it: twice
           the card's step, so the field and the button under it are not read as one form. */}
-      {open ? (
+      {read.twin && !compared && (open || tippable) ? (
+        <Twin payee={give.payee} onOk={() => setCompared(true)} />
+      ) : open ? (
         <div className="mt-4 flex flex-col gap-3">
           <SwipeButton gesture="thank" variant="amber" aside={drafting} className="w-full" data-testid={TID.my.answerThank} onClick={thank}>
             {t("my.answer.thank")}
@@ -209,6 +213,19 @@ export function AnswerCard(props: {
         </div>
       </Proof>
     </article>
+  );
+}
+
+/** In place of what pays an answer that is not alone in its conversation: somebody else may have sent it with the helper's key, so its address stands in sight and is compared first. */
+function Twin({ payee, onOk }: { payee: Address; onOk: () => void }) {
+  return (
+    <div className="mt-4 flex flex-col items-start gap-3" data-testid={TID.my.answerTwin} data-value={payee}>
+      <p className="m-0 font-semibold">{t("my.answer.twin")}</p>
+      <Addr address={payee} grouped />
+      <QuietButton data-testid={TID.my.answerTwinOk} onClick={onOk}>
+        {t("my.answer.twinOk")}
+      </QuietButton>
+    </div>
   );
 }
 

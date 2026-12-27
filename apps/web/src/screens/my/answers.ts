@@ -95,10 +95,11 @@ export async function judgeGive(args: {
  * One card per Give. Records that Core accepted as the same Give (one
  * giveHash) are one answer, kept in the order this device first saw it: the earliest first-seen
  * time of its copies stands, and the giver's words and chat key come from whichever copy carried
- * them (a pasted copy has neither). Answers come first, in that order; then whatever is still being
+ * them (a pasted copy has neither). Two different Gives in one conversation are each marked `twin`:
+ * the app makes a chat key for one answer alone, so somebody else may hold this one. Answers come first, in that order; then whatever is still being
  * checked or waits for the network; then what was refused.
  */
-export function onePerGive<T extends { record: InboxRecord; judged?: Judged }>(reads: T[]): T[] {
+export function onePerGive<T extends { record: InboxRecord; judged?: Judged; twin?: true }>(reads: T[]): T[] {
   const answers = new Map<string, T>();
   const rest: T[] = [];
   for (const read of reads) {
@@ -118,6 +119,10 @@ export function onePerGive<T extends { record: InboxRecord; judged?: Judged }>(r
     if (!record.replyTo && other.record.replyTo) record.replyTo = other.record.replyTo;
     answers.set(hash, { ...first, record });
   }
+  const talks = new Map<string, number>();
+  const talkOf = (read: T) => read.record.replyTo?.toLowerCase();
+  for (const read of answers.values()) if (talkOf(read)) talks.set(talkOf(read)!, (talks.get(talkOf(read)!) ?? 0) + 1);
+  for (const [hash, read] of answers) if ((talks.get(talkOf(read) ?? "") ?? 0) > 1) answers.set(hash, { ...read, twin: true });
   // Still being checked, or waiting for the network, before what was refused.
   const rank = (read: T) => (read.judged && read.judged.verdict !== "offline" ? 2 : 1);
   return [

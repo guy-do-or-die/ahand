@@ -202,7 +202,10 @@ export const TID = {
     emptyLogIn: "my-empty-log-in",
     otherMake: "my-other-make", // makes the link that carries the answers of a person with no account
     otherLink: "my-other-link", // data-value: that link
-    otherStop: "my-other-stop", // that link carries nothing more
+    otherStop: "my-other-stop", // asks the relays to let go of what that link opens
+    otherStopped: "my-other-stopped", // data-value: whether they all did
+    otherBrought: "my-other-brought", // on an answer a link brought here
+    otherDrop: "my-other-drop", // lets go of it on this device
     otherTake: "my-other-take", // takes what another device's link brings
     copyAsk: "my-copy-ask", // asks the account for its second confirmation again
     raise: "my-raise", // the empty list's swipe to /raise
@@ -225,6 +228,8 @@ export const TID = {
     answerRow: "my-answer-row", // a shut answer's row: its first line and when it came; a press opens it
     answerRefused: "my-answer-refused",
     answerThank: "my-answer-thank",
+    answerTwin: "my-answer-twin", // two different answers in one conversation: nothing is paid before the press on `answerTwinOk`
+    answerTwinOk: "my-answer-twin-ok",
     answerTip: "my-answer-tip",
     answerTipOpen: "my-answer-tip-open",
     pinned: "my-pinned", // the Hand pinned over the window's top while its card is scrolled out of view

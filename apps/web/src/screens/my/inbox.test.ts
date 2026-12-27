@@ -395,6 +395,18 @@ describe("my: one card per Give", () => {
       ["refused", 0, null, null],
     ]);
   });
+
+  test("two different Gives in one conversation are both marked, and one Give delivered twice is not", () => {
+    const shown = onePerGive<{ record: InboxRecord; judged: Judged; twin?: true }>([
+      { record: record("0xaa", 1, { replyTo: "0x01" }), judged: answer("0xaa") },
+      { record: record("0xaa2", 2, { replyTo: "0x01" }), judged: answer("0xaa") },
+      { record: record("0xbb", 3, { replyTo: "0xAB" }), judged: answer("0xbb") },
+      { record: record("0xcc", 4, { replyTo: "0xab" }), judged: answer("0xcc") },
+      { record: record("0xdd", 5), judged: answer("0xdd") },
+      { record: record("0xee", 6), judged: answer("0xee") },
+    ]);
+    expect(shown.map((read) => [read.record.id, read.twin ?? false])).toEqual([["0xaa", false], ["0xbb", true], ["0xcc", true], ["0xdd", false], ["0xee", false]]);
+  });
 });
 
 describe("my: inbox intake drops spam and bounds provisional records", () => {
