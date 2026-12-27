@@ -155,8 +155,6 @@ const en = {
   "common.person.settings.theme": "Theme",
   "common.person.settings.lens": "Details",
   "common.person.settings.sync": "Sync",
-  "common.person.settings.sync.on": "On",
-  "common.person.settings.sync.off": "Off",
   "common.person.settings.sync.onWhy": "Hands, answers and conversations open wherever you log in. Only your account can read them.",
   "common.person.settings.sync.offWhy": "What is new stays on this device. What went before is kept sealed for up to a year.",
   "common.person.counts": "Only numbers leave: which screen, which step, which error. There is no name and no hand in them.",

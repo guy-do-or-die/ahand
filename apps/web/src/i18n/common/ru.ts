@@ -140,8 +140,6 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.settings.theme": "Тема",
   "common.person.settings.lens": "Подробности",
   "common.person.settings.sync": "Синхронизация",
-  "common.person.settings.sync.on": "Вкл",
-  "common.person.settings.sync.off": "Выкл",
   "common.person.settings.sync.onWhy": "Руки, ответы и переписка открываются везде, где вы войдёте. Прочесть их может только ваш аккаунт.",
   "common.person.settings.sync.offWhy": "Новое остаётся на этом устройстве. Отданное раньше хранится зашифрованным до года.",
   "common.person.counts": "Уходят только числа: какой экран, какой шаг, какая ошибка. Ни имени, ни руки в них нет.",

@@ -305,14 +305,24 @@ function Sync() {
     <div>
       <div className="ah-person__row">
         <span id="person-sync">{t("common.person.settings.sync")}</span>
-        <button type="button" role="switch" aria-checked={on} aria-labelledby="person-sync" aria-describedby="person-sync-why" data-testid={TID.shell.personSync} className="ah-lang__btn ah-person__lang" onClick={() => void setSync(!on)}>
-          {t(on ? "common.person.settings.sync.on" : "common.person.settings.sync.off")}
+        <button type="button" role="switch" aria-checked={on} aria-labelledby="person-sync" aria-describedby="person-sync-why" data-testid={TID.shell.personSync} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)]" onClick={() => void setSync(!on)}>
+          <SyncGlyph on={on} />
         </button>
       </div>
       <p id="person-sync-why" className="ah-label ah-label--dim m-0">
         {t(on ? "common.person.settings.sync.onWhy" : "common.person.settings.sync.offWhy")}
       </p>
     </div>
+  );
+}
+
+/** Sync's own mark, in the hand of the lens and theme glyphs: two devices, the second filled when sync is on, so on and off differ by shape. */
+function SyncGlyph({ on }: { on: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 14.5H3.2A1.7 1.7 0 0 1 1.5 12.8V5.2A1.7 1.7 0 0 1 3.2 3.5H13.8A1.7 1.7 0 0 1 15.5 5.2V6" />
+      <rect x="12" y="8" width="6.5" height="10" rx="1.6" fill={on ? "currentColor" : "none"} />
+    </svg>
   );
 }
 
