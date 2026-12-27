@@ -20,6 +20,7 @@ import {
   inboxSecretOf,
   postSecretOf,
   keysMarkOf,
+  copyStoreKeyOf,
   storeKeyOf,
   keysTypedData,
   masterOf,
@@ -109,6 +110,10 @@ describe("master, root seed and inbox secret", () => {
     expect(await storeKeyOf(await masterOf(await signatureOf(other), message(other)))).not.toBe(key);
     expect(await storeKeyOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)))).not.toBe(key);
     await expect(storeKeyOf("0x1234")).rejects.toThrow(/32 bytes/);
+    // What seals the copy secrets on a device is another key again.
+    const copies = await copyStoreKeyOf(master);
+    expect(copies).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", stringToBytes("aHand.store.copies/1"), 32));
+    expect(copies).not.toBe(key);
   });
 
   it("the mark is HKDF-SHA256 with its own info: 16 bytes, the same for the same signature, another for another, unrelated to any key", async () => {

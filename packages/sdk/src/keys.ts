@@ -65,6 +65,7 @@ const INBOX_INFO = "aHand.inbox/1";
 const REPLY_INFO = "aHand.reply/1";
 const POST_INFO = "aHand.post/1";
 const STORE_INFO = "aHand.store/1";
+const COPY_STORE_INFO = "aHand.store.copies/1";
 const MARK_INFO = "aHand.mark/1";
 const OWN_SALT = "aHand.keys.own/1";
 const PASSKEY_SALT = "aHand.passkey/1";
@@ -192,6 +193,15 @@ export async function postSecretOf(master: Hex, book: Hex, n: number, list: stri
  */
 export async function storeKeyOf(master: Hex): Promise<Hex> {
   return expand(master, stringToBytes(STORE_INFO), 32);
+}
+
+/**
+ * The key a device seals the account's copy secrets with (`copySecretsOf`), apart from its store key:
+ * what opens the records of one device, and may be carried over a reload, does not open the copies
+ * of all of them.
+ */
+export async function copyStoreKeyOf(master: Hex): Promise<Hex> {
+  return expand(master, stringToBytes(COPY_STORE_INFO), 32);
 }
 
 /**
@@ -331,8 +341,8 @@ export async function handCopyKeys(secret: Hex, rootKey: Address): Promise<CopyK
  * The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with
  * the site that asks and warns when they differ. Every part of it is fixed for an account: the same
  * text, and so the same signature, on every device. It is good for no login: its nonce never changes.
- * `turn` counts from 1. A person whose device was stolen confirms the next turn: whoever has the
- * keys of the last one, and cannot sign as the account, does not get the next one's.
+ * `turn` counts from 1. It is there for a way to begin again after a device was stolen, which no app
+ * has yet: until one does, whoever got the keys reads what comes later too.
  */
 export function copyText(host: string, signed: KeysMessage, turn = 1): string {
   return [
@@ -382,10 +392,10 @@ export async function linesKeysOf(secret: Hex): Promise<CopyKeys> {
 }
 
 const COPY_CODE_SALT = "aHand.copy.code/1";
-/** How many bytes a person without an account carries once from the old device to the new one. */
+/** How many bytes a person without an account carries from the old device to the new one. */
 export const COPY_CODE_BYTES = 16;
 
-/** 16 random bytes that stand for the account where there is none. Made when the person asks for another device, not before. */
+/** 16 random bytes that stand for the account where there is none. Made anew each time the person asks for another device, not before. */
 export function newCopyCode(): Hex {
   return bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(COPY_CODE_BYTES)));
 }
