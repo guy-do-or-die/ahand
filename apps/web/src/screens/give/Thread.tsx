@@ -72,6 +72,10 @@ export function AnswerThread(props: {
     sendToInbox(inbox, { v: 1, kind: "note", hand, text: words }, chatKey).catch(() => setDraft((now) => now || words)); // not written down: the words go back
   }
 
+  // The details still on this device: written, and shown as the message they will be. They may have gone from
+  // another device: then they stand in the conversation as a line.
+  const waits = Boolean(held?.gist) && held?.sent === undefined && !sent.some((entry) => entry.envelope.kind === "note" && entry.envelope.text === held?.gist);
+
   // An answer sent without words has no message to stand under: its state is then a line of its own.
   const wordless = sent.some((entry) => entry.envelope.kind === "give" && !entry.envelope.text);
 
@@ -79,8 +83,9 @@ export function AnswerThread(props: {
     <div className="flex flex-col gap-4">
       {wordless && props.answerNote ? <p className="ah-label m-0">{props.answerNote}</p> : null}
       <Chat lines={ready ? lines : []} label={t("give.thread.title")} their={t("give.thread.raiser")} peer="raiser" testId={props.testId} replies={replies.length} />
-      {ready && replies.length === 0 ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
-      {held && chatKey ? <Gist held={held} chatKey={chatKey} inbox={inbox} hand={hand} replies={replies} /> : null}
+      {/* What is under the waiting details says the same and more: one line, never both. */}
+      {ready && replies.length === 0 && !waits ? <p className="ah-label ah-label--dim m-0">{t("give.thread.empty")}</p> : null}
+      {held && chatKey ? <Gist held={held} waits={waits} chatKey={chatKey} inbox={inbox} hand={hand} replies={replies} /> : null}
       {/* A reply is the giver's own words. Enter sends it. */}
       {chatKey ? <ChatBox value={draft} onChange={setDraft} onSend={answer} label={t("give.thread.reply")} maxLength={MAX_WORDS} inputTestId={TID.give.replyInput} sendTestId={TID.give.replySend} /> : null}
     </div>
@@ -88,13 +93,14 @@ export function AnswerThread(props: {
 }
 
 /**
- * The gist the giver held back, under the conversation. It waits for the asker's reply and goes
+ * The gist the giver held back, under the conversation: a message of theirs that has not left yet,
+ * with the clock of one, and under it when it goes. It waits for the asker's reply and goes
  * by itself once a signed reply checks (signed-reply.ts): the giver chose to send it when writing.
  * A reply without a signature, or with one that does not check, leaves it waiting with one quiet button:
  * sending it then is the giver's own choice. Why, and the signed reply itself (with the way to save
  * it as a file), are the lens's: the calm view shows the gist and nothing about signed replies.
  */
-function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
+function Gist({ held, waits, chatKey, inbox, hand, replies }: { held: NonNullable<ReturnType<typeof useHeld>>; waits: boolean; chatKey: Hex; inbox: Hex; hand: HandRef; replies: readonly HeardLine[] }) {
   const handId = BigInt(hand.handId);
   const read = useHand(hand.core as Hex, handId, hand.chainId);
   const reward = read.data?.coreHand.reward;
@@ -102,8 +108,6 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const decimals = useDecimals(read.data?.coreHand.token, hand.chainId);
   const signals = config.signals;
   const sent = useThreadSent(chatKey);
-  // It may have gone from another device: then it stands in the conversation as a line.
-  const waits = Boolean(held.gist) && held.sent === undefined && !sent.some((entry) => entry.envelope.kind === "note" && entry.envelope.text === held.gist);
   const place = { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, decimals, dataHash };
   // Two questions: whether the gist may go, and whether a Down can be put. On a Hand whose reward
   // leaves no Down the first holds and the second does not, so what is said of a Down asks the second alone.
@@ -150,16 +154,17 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
     <div className="flex flex-col gap-3 empty:hidden" data-testid={TID.give.gistState} data-value={waits ? state : "sent"}>
       {waits ? (
         <>
-          <p className="ah-label m-0">
-            {t("give.gist.label")}: <span className="ah-label--dim">{held.gist}</span>
-          </p>
+          <Chat
+            lines={[{ id: "gist", mine: true, text: held.gist!, state: "waiting", ...(asked ? {} : { note: t("give.gist.waits") }) }]}
+            label={t("give.gist.label")}
+            their={t("give.thread.raiser")}
+            peer="raiser"
+          />
           {asked ? (
-            <QuietButton compact className="self-start" data-testid={TID.give.gistSend} onClick={() => send()}>
+            <QuietButton compact className="self-end" data-testid={TID.give.gistSend} onClick={() => send()}>
               {t("give.gist.send")}
             </QuietButton>
-          ) : (
-            <p className="ah-label ah-label--dim m-0">{t("give.gist.waits")}</p>
-          )}
+          ) : null}
         </>
       ) : null}
       <Proof>

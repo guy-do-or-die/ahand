@@ -616,6 +616,10 @@ test("hook, reply, gist: the reply is signed by the Hand's reply key, the giver'
   expect(await linesOf(raiser, "my-thread")).toEqual([`giver: ${HOOK}`]);
   await expect(giver.getByTestId("give-gist-state")).toHaveAttribute("data-value", "waiting");
   await expect(giver.getByTestId("give-gist-send")).toHaveCount(0);
+  // They stand as the giver's own message not sent yet, with one line under it and no second one beside it.
+  await expect(giver.getByTestId("give-gist-state").locator('[data-from="you"][data-state="waiting"]')).toContainText(GIST);
+  await expect(giver.getByTestId("give-gist-state")).toContainText("The details go once the raiser replies.");
+  await expect(giver.getByText("The raiser's replies appear here.")).toHaveCount(0);
 
   // The raiser is told once what a reply gives, and replies: no window opens for it.
   await expect(raiser.getByTestId("my-reply-down")).toBeVisible();

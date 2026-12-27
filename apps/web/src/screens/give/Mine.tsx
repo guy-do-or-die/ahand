@@ -193,11 +193,11 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
     <div className="flex flex-col gap-6" data-testid={TID.my.givenPage} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <div className="flex flex-col gap-2">
         <Title>{t("my.mine.one")}</Title>
-        <span className="ah-label ah-label--dim">{t("my.mine.sent", { time: minute(entry.at, lang) })}</span>
         <Proof>
           <span className="ah-meta ah-exact">{t("my.mine.hand", { id: hand.handId })}</span>
         </Proof>
-        {envelope.text ? null : <p className="ah-label ah-label--dim m-0">{t("my.mine.noWords")}</p>}
+        {/* The answer's own message says its day and time: only one with no words has them said here. */}
+        {envelope.text ? null : <p className="ah-label ah-label--dim m-0">{t("my.mine.sent", { time: minute(entry.at, lang) })}</p>}
       </div>
 
       {entry.answerSalt ? <SaltLine salt={entry.answerSalt} /> : null}

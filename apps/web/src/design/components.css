@@ -889,6 +889,9 @@
   font-size: var(--fs-body-xs);
   color: var(--ink-quiet);
 }
+.ah-chat__line[data-from="you"] .ah-chat__note {
+  text-align: end;
+}
 /* The time and the mark stand in the message's last corner, small and quiet: they are read after
    the words, if at all. The time is pressed for the exact moment. */
 .ah-chat__meta {
