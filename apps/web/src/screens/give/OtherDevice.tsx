@@ -1,0 +1,109 @@
+import { useEffect, useState } from "react";
+import type { Address, Hex } from "viem";
+
+import { config } from "../../config";
+import { t } from "../../i18n";
+import { useCopyState } from "../../store/copies";
+import { codeIn, codePart, shareByCode, stopCode, takeCode, useHelpedCopies } from "../../store/helped";
+import { forget, openedLink, useOpened } from "../../store/memory";
+import { TID } from "../../testids";
+import { LinkOut, QuietButton, useLens } from "../../ui";
+import { unlock, unlockRefusedFor, unlockedFor } from "../../store/keys";
+import { useTypedSigner, useWallet } from "../../wallet";
+import { CopyAsk } from "../my/CopyAsk";
+import { coreOn, SITE } from "../my/place";
+
+/**
+ * The way to go on with these answers on another device. An account's own come there by
+ * themselves (store/helped.ts). Where no account's shelf
+ * is open, a link made on the press carries them: it is not made before, since what it opens is
+ * given to the relays then.
+ */
+export function OtherDevice({ account, some }: { account: Address | undefined; some: boolean }) {
+  useHelpedCopies();
+  const copy = useCopyState();
+  const [code, setCode] = useState<Hex | "making" | "failed">();
+  if (config.relays.length === 0) return null;
+  if (account && copy === "open") {
+    if (!some) return null;
+    return (
+      <p className="ah-label ah-label--dim m-0" data-testid={TID.my.otherDevice}>
+        {t("my.other.there")}
+      </p>
+    );
+  }
+  // The link is for a person with no account: it carries nothing an account wrote here.
+  if (account) return <CopyAsk offer />;
+  if (!some) return null;
+  const make = () => {
+    setCode("making");
+    shareByCode().then(setCode, () => setCode("failed"));
+  };
+  if (code && code !== "making" && code !== "failed") {
+    const address = `${SITE}/my/given#${codePart(code)}`;
+    return (
+      <div data-testid={TID.my.otherLink} data-value={address}>
+        <LinkOut address={address} qr={address} casting="never" line={t("my.other.link")} />
+        <QuietButton data-testid={TID.my.otherStop} onClick={() => void stopCode().then(() => setCode(undefined))}>
+          {t("my.other.stop")}
+        </QuietButton>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <QuietButton data-testid={TID.my.otherMake} disabled={code === "making"} onClick={make}>
+        {t("my.other.make")}
+      </QuietButton>
+      {code === "failed" ? <p className="ah-label m-0">{t("my.other.failed")}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * On the screen of an answer just sent: an account that confirms on the page, with no window, has
+ * its keys opened here, so that the answer is on the person's other devices without a visit to
+ * /my/given. An account with a window of its own is asked nothing: it can do it from there.
+ */
+export function KeepAnswer() {
+  useHelpedCopies(false);
+  const wallet = useWallet();
+  const lens = useLens();
+  const { sign } = useTypedSigner();
+  const account = wallet.status === "connected" ? wallet.address : undefined;
+  const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
+  const core = coreOn(config.chain.id);
+  useEffect(() => {
+    if (!account || !quiet || !core || config.relays.length === 0) return;
+    if (!unlockedFor(config.chain.id, core, account) && !unlockRefusedFor(config.chain.id, core, account)) void unlock(config.chain.id, core, account, sign).catch(() => undefined);
+  }, [account, quiet]);
+  return account && quiet ? <CopyAsk /> : null;
+}
+
+/** The page was opened with another device's link: asked first, since what a stranger's link brings is not the person's own. */
+export function CameByLink() {
+  const opened = useOpened();
+  const code = opened ? codeIn(opened.fragment) : undefined;
+  const [stands, setStands] = useState<"taking" | "here" | "nothing">();
+  useEffect(() => () => void (codeIn(openedLink()?.fragment ?? "") && forget()), []);
+  if (stands === "here") return <p className="ah-label ah-label--dim m-0" role="status">{t("my.other.came")}</p>;
+  if (!code) return null;
+  const take = () => {
+    setStands("taking");
+    takeCode(code).then(
+      (came) => {
+        setStands(came ? "here" : "nothing");
+        if (came) forget();
+      },
+      () => setStands("nothing"),
+    );
+  };
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <QuietButton data-testid={TID.my.otherTake} disabled={stands === "taking"} onClick={take}>
+        {t("my.other.take")}
+      </QuietButton>
+      <p className="ah-label ah-label--dim m-0">{t(stands === "nothing" ? "my.other.nothing" : "my.other.takeWhy")}</p>
+    </div>
+  );
+}

@@ -48,6 +48,16 @@ const en = {
   "my.mine.delivered": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
   "my.mine.waiting": "Not delivered yet. While any page of this site is open, this device tries again.",
 
+  "my.other.there": "Your other devices show these answers once you log in there.",
+  "my.other.make": "Continue on another device",
+  "my.other.link": "Open this link once on your other device. Whoever has it reads what you answer from here, later answers too, and can write as you.",
+  "my.other.stop": "Stop this link",
+  "my.other.take": "Bring my answers here",
+  "my.other.takeWhy": "This link brings answers from another device. Go on only if you made it yourself.",
+  "my.other.nothing": "Nothing came yet. Try again in a minute.",
+  "my.other.came": "The answers from your other device are here.",
+  "my.other.failed": "That didn't work. Try again.",
+
   "my.unlock": "Unlock links and replies",
   "my.unlock.why": "One confirmation for this visit. It rebuilds your links and opens the answers sent to you. It can't move any money.",
   "my.unlock.asking": "Waiting for your confirmation…",

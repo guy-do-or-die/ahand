@@ -4,6 +4,8 @@ import { isAddressEqual, parseAbi, type Address, type Hex, type PublicClient } f
 
 import type { SignalsConfig } from "../../config";
 import { all, put, type HeldRecord } from "../../store/db";
+import { arrivedHeld, isArrived, sentArrived } from "../../store/helped";
+import { onCopies } from "../../store/copies";
 import { onTabs, tellTabs } from "../../store/tabs";
 import type { HeardLine } from "./conversation";
 
@@ -221,6 +223,12 @@ function load(): Promise<void> {
   return loaded;
 }
 
+// What another device of the person kept is here now, or no longer.
+onCopies(() => {
+  loaded = undefined;
+  void load();
+});
+
 // Another tab wrote one: read them all again.
 onTabs((word) => {
   if (!word.held) return;
@@ -230,6 +238,12 @@ onTabs((word) => {
 
 /** Writes the record down; false where storage is refused, and then it lives in this tab only. */
 export async function keepHeld(record: HeldRecord): Promise<boolean> {
+  // An answer from another device of the account: nothing of it is written here in the clear.
+  if (isArrived(record.id)) {
+    sentArrived(record);
+    notify();
+    return true;
+  }
   records.set(record.id, record);
   notify();
   try {
@@ -252,7 +266,7 @@ export function useHeld(id: string | undefined): HeldRecord | undefined {
     void load();
   }, []);
   useSyncExternalStore(subscribe, () => version);
-  return id ? records.get(id.toLowerCase()) : undefined;
+  return id ? (records.get(id.toLowerCase()) ?? arrivedHeld(id)) : undefined;
 }
 
 /**

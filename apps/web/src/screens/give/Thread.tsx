@@ -9,7 +9,7 @@ import { TID } from "../../testids";
 import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
 import { useDecimals } from "../hand/useHeld";
 import { conversation, msOf, type HeardLine } from "./conversation";
-import { relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
+import { openGivenLines, relayCount, sendToInbox, useReplies, useRepliesReady, useThreadSent } from "./deliver";
 import { awaitsDelivery, MAX_WORDS, wordsOf } from "./flow";
 import { keepHeld, signedReplyFileOf, useHeld, useSignedReplyState } from "./signed-reply";
 
@@ -39,6 +39,10 @@ export function AnswerThread(props: {
   const [draft, setDraft] = useState("");
   const thread = chatKey ? publicKeyOf(chatKey).toLowerCase() : undefined;
   const held = useHeld(thread);
+  // What the person wrote here on their other devices.
+  useEffect(() => {
+    if (chatKey && inbox && relayCount() > 0) void openGivenLines(chatKey);
+  }, [chatKey, inbox]);
 
   if (!inbox || relayCount() === 0) {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;
@@ -97,20 +101,21 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
   const dataHash = read.data?.coreHand.dataHash;
   const decimals = useDecimals(read.data?.coreHand.token, hand.chainId);
   const signals = config.signals;
-  const waits = Boolean(held.gist) && held.sent === undefined;
+  const sent = useThreadSent(chatKey);
+  // It may have gone from another device: then it stands in the conversation as a line.
+  const waits = Boolean(held.gist) && held.sent === undefined && !sent.some((entry) => entry.envelope.kind === "note" && entry.envelope.text === held.gist);
   const place = { signals: signals?.address, chainId: hand.chainId, handId, giver: held.giver, reply: held.reply, reward, decimals, dataHash };
   // Two questions: whether the gist may go, and whether a Down can be put. On a Hand whose reward
   // leaves no Down the first holds and the second does not, so what is said of a Down asks the second alone.
   const { state } = useSignedReplyState(replies, place, "gist");
   const { state: down, good } = useSignedReplyState(replies, place, "down");
-  const sent = useThreadSent(chatKey);
   const salt = sent.find((entry) => entry.envelope.kind === "give")?.answerSalt;
   const going = useRef(false);
 
-  function send() {
+  function send(at?: number) {
     if (!held.gist || going.current) return;
     going.current = true;
-    void sendToInbox(inbox, { v: 1, kind: "note", hand, text: held.gist }, chatKey)
+    void sendToInbox(inbox, { v: 1, kind: "note", hand, text: held.gist }, chatKey, at === undefined ? {} : { at })
       .then(() => keepHeld({ ...held, sent: Math.floor(deviceClock() / 1000) }))
       .catch(() => {
         going.current = false; // not written down: it waits, and can be sent again
@@ -119,7 +124,10 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
 
   // A signed reply that checks: the gist goes now, as the giver meant it to.
   useEffect(() => {
-    if (waits && state === "good") send();
+    // Two devices of one person may both see it: the message's time is taken from the first signed
+    // reply, so what they send is one message with one id, and the raiser reads it once.
+    const first = replies.filter((line) => line.signedReply).reduce((least, line) => Math.min(least, line.at), Infinity);
+    if (waits && state === "good") send(Number.isFinite(first) ? first + 1 : undefined);
   }, [waits, state]);
 
   function save() {
@@ -146,7 +154,7 @@ function Gist({ held, chatKey, inbox, hand, replies }: { held: NonNullable<Retur
             {t("give.gist.label")}: <span className="ah-label--dim">{held.gist}</span>
           </p>
           {asked ? (
-            <QuietButton compact className="self-start" data-testid={TID.give.gistSend} onClick={send}>
+            <QuietButton compact className="self-start" data-testid={TID.give.gistSend} onClick={() => send()}>
               {t("give.gist.send")}
             </QuietButton>
           ) : (

@@ -108,6 +108,8 @@ export interface SendOptions {
   keepKey?: boolean;
   /** Called with the entry as soon as it is written down, before it is tried. */
   onWritten?: (entry: OutboxEntry) => void;
+  /** The message's time (seconds), when the caller names it: the same words with the same time and key are one message, whichever device sends them. */
+  at?: number;
   /** Kept in the entry and never sent (`OutboxEntry.answerSalt`); 32 bytes. */
   answerSalt?: Hex;
 }
@@ -296,7 +298,7 @@ export function openOutbox(transport: GiveTransport, store: OutboxStore, options
         to: prefixed(to),
         envelope: full,
         ...(sendOptions.keepKey === false ? {} : { chatKey: key }),
-        at: Math.max(Math.floor(now() / 1000), (before?.at ?? 0) + 1),
+        at: sendOptions.at ?? Math.max(Math.floor(now() / 1000), (before?.at ?? 0) + 1),
         ms,
         relays: {},
         acks: 0,

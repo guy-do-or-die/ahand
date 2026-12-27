@@ -48,6 +48,7 @@ import { SectionStrip, usePinned } from "../../ui/SectionStrip";
 import { measureSymbol, useMeasure } from "../../shell/funds";
 import { ConnectSheet, LinkAgain, ownWindow, switchToAppChain, useTypedSigner, useWallet } from "../../wallet";
 import { answerLink, confirmWithKey, confirmWithWallet, type AnswerOutcome, type AnswerStep, type Confirm } from "./answer";
+import { KeepAnswer } from "./OtherDevice";
 import { relayCount, retryNow, sendToInbox, useEntry, useMyAnswers } from "./deliver";
 import { keepGiven, useGiven } from "./given";
 import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, MAX_HOOK, MAX_WORDS, onAppChain, shareText, signatureKind, wordsOf } from "./flow";
@@ -344,7 +345,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       const entry = await sendToInbox(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, undefined, { answerSalt: outcome.answer.salt });
       if (entry.chatKey) {
         // Who signed the Give, which a signed reply must name, and the gist: the device's, beside the outbox entry.
-        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
+        await keepHeld({ id: publicKeyOf(entry.chatKey).toLowerCase(), hand: ref, giveLink: outcome.address, giver: signer, ...(wallet.status === "connected" ? {} : { nobodyIn: true as const }), ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}), at: Math.floor(deviceClock() / 1000) });
       }
       keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
       // Inside a Farcaster client the giver may be told of the raiser's reply and of the thanks for this Give.
@@ -875,6 +876,7 @@ function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "d
 
       {/* The conversation: the answer is its first message, and says itself where it has got to. */}
       <AnswerThread chatKey={phase.chatKey} inbox={inbox} hand={hand} testId={TID.give.thread} answerNote={delivered} />
+      <KeepAnswer />
 
       {/* What was checked, what a relay is and the answer's own figures are proof: the lens's. */}
       <Proof>

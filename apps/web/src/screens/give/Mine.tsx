@@ -9,12 +9,14 @@ import { useInMiniApp } from "../../miniapp";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
 import { handPath } from "../../chain/paths";
-import { Section, Title } from "../my/parts";
+import { useWallet } from "../../wallet";
+import { Title, UnlockBar } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { GiverDownLine, GiverDownNote } from "../down/entry";
 import { HelperDonate } from "../thank/Donate";
+import { CameByLink, OtherDevice } from "./OtherDevice";
 import { AnswerThread } from "./Thread";
 import { watchAnswers } from "./watch";
 import { TipsLine } from "../my/tips";
@@ -33,6 +35,8 @@ import { TipsLine } from "../my/tips";
 export function MyGiven() {
   const { loaded, entries } = useMyAnswers();
   const given = useGiven();
+  const wallet = useWallet();
+  const account = wallet.status === "connected" ? wallet.address : undefined;
   // Inside a Farcaster client the giver may be told of what comes to these answers: watched again as the list opens.
   const told = useInMiniApp() && config.notify === true && loaded;
   useEffect(() => {
@@ -44,11 +48,14 @@ export function MyGiven() {
   return (
     <div className="flex flex-col gap-8" data-testid={TID.my.givenList}>
       <Title>{t("my.mine.title")}</Title>
+      <CameByLink />
+      {account ? <UnlockBar account={account} /> : null}
       {rows.length > 0 ? (
         <ul className="ah-hand-rows">{rows.map(({ row }) => row)}</ul>
       ) : (
         <p className="ah-label m-0">{loaded && given.loaded ? t("my.mine.empty") : t("common.loading")}</p>
       )}
+      <OtherDevice account={account} some={entries.length > 0} />
     </div>
   );
 }

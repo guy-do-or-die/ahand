@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-import { deviceClock, get, heardIn, onStoreKeys, putIfAbsent, type HeardRecord } from "../../store/db";
+import { deviceClock, get, heardIn, onStoreKeys, putIfAbsent, threadOwned, type HeardRecord } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { placeOf, type HeardLine } from "./conversation";
 
@@ -168,12 +168,12 @@ export async function keepHeard(thread: string): Promise<void> {
 onStoreKeys(() => {
   let changed = false;
   for (const thread of [...lines.keys()]) {
-    if (!thread.includes("|")) continue;
+    if (!thread.includes("|") && !threadOwned(thread)) continue;
     lines.delete(thread);
     changed = true;
   }
   for (const thread of [...loads.keys()]) {
-    if (!thread.includes("|")) continue;
+    if (!thread.includes("|") && !threadOwned(thread)) continue;
     ready.delete(thread);
     loads.delete(thread);
     void loadHeard(thread);

@@ -101,7 +101,7 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
   let read: { found: Map<string, { event: NostrEvent; records: unknown[] }>; held: Map<string, Set<string>> } | undefined;
   let full = false;
   const before = reads.get(shelf.by);
-  if (ring.size > 0 && (shelf.reads?.() ?? true) && !(ring.size > 100 && before && now - before.last < REST)) {
+  if (ring.size > 0 && (shelf.reads?.() ?? true) && !(ring.size > 100 && before && now - before.last < REST && [...ring.keys()].every((at) => before.keys.has(at)))) {
     // Each key once in this page's life and all of them once a day, then only what was made since: a copy is back-dated up to two days.
     full = !before || now - before.full > DAY;
     const known = { known: new Set(kept.map((copy) => copy.id)), as: [...ring.values()][0]!.rcpt };
@@ -433,7 +433,8 @@ async function keepEntry(entry: OutboxEntry): Promise<void> {
 }
 
 let soon: ReturnType<typeof setTimeout> | undefined;
-onOwnWrite(() => {
+onOwnWrite((store) => {
+  if (store !== "hands") return;
   clearTimeout(soon);
   soon = setTimeout(() => void syncAccount(), 400);
 });

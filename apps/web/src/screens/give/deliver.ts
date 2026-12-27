@@ -7,7 +7,8 @@ import { tally } from "../../count";
 import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
-import { giveLines, onCopies } from "../../store/copies";
+import { giveLines, onCopies, openLines } from "../../store/copies";
+import { arrivedAnswers, isArrived } from "../../store/helped";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
@@ -87,7 +88,9 @@ function changed(entry: OutboxEntry): void {
 const gotThrough = new Set<string>();
 /** A line of one's own got through, on whatever page: it goes to the person's other devices too. */
 function ownLineThrough(entry: OutboxEntry): void {
-  if (!entry.chatKey) void giveLines().catch(() => undefined);
+  const chatKey = entry.chatKey ?? arrivedAnswers().find((one) => one.envelope.replyTo.toLowerCase() === entry.envelope.replyTo.toLowerCase())?.chatKey;
+  if (chatKey) void openGivenLines(chatKey);
+  else void giveLines().catch(() => undefined);
 }
 
 // An account's store key arrived or left: the words of its replies open or close with it, so the
@@ -178,7 +181,7 @@ function subscribe(listener: () => void): () => void {
 /** One outbox entry, re-rendering the caller on every change (an acknowledgement, a retry). */
 export function useEntry(key: string | undefined): OutboxEntry | undefined {
   useSyncExternalStore(subscribe, () => version);
-  return key ? entries.get(key) : undefined;
+  return key ? (entries.get(key) ?? arrivedAnswers().find((entry) => entry.key === key)) : undefined;
 }
 
 /**
@@ -200,7 +203,8 @@ export function useMyAnswers(): { loaded: boolean; entries: OutboxEntry[] } {
     };
   }, []);
   useSyncExternalStore(subscribe, () => version);
-  const gives = [...entries.values()].filter((entry) => entry.envelope.kind === "give" && entry.envelope.giveLink && trusts(entry.envelope.hand.chainId, entry.envelope.hand.core));
+  const here = new Set([...entries.values()].map((entry) => entry.key));
+  const gives = [...entries.values(), ...arrivedAnswers().filter((entry) => !here.has(entry.key))].filter((entry) => entry.envelope.kind === "give" && entry.envelope.giveLink && trusts(entry.envelope.hand.chainId, entry.envelope.hand.core));
   return { loaded, entries: gives.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key)) };
 }
 
@@ -220,11 +224,30 @@ export function useRepliesReady(chatKey: Hex | undefined): boolean {
 
 const inWritingOrder = (a: OutboxEntry, b: OutboxEntry) => msOf(a) - msOf(b) || a.key.localeCompare(b.key);
 
+/** What was written with this chat key, here or on another device of the person: each message once, by its id. One written for an answer that came from another device keeps no key (`sendToInbox`). */
+function ownLines(chatKey: Hex): OutboxEntry[] {
+  const thread = threadOf(chatKey);
+  const seen = new Set<string>();
+  return [...entries.values(), ...arrivedAnswers()].filter((entry) => {
+    if (entry.chatKey ? entry.chatKey.toLowerCase() !== chatKey.toLowerCase() : entry.envelope.replyTo.toLowerCase() !== thread) return false;
+    const id = entry.id ?? entry.key;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/** The helper's own lines of one conversation: those of their other devices read here, and this one's given to them (store/copies.ts). */
+export function openGivenLines(chatKey: Hex): Promise<void> {
+  const thread = threadOf(chatKey);
+  return openLines(chatKey, (entry) => entry.envelope.kind === "note" && entry.envelope.replyTo.toLowerCase() === thread).catch(() => undefined);
+}
+
 /** Every entry written with this chat key: the giver's own side of the thread, in the order it was written. */
 export function useThreadSent(chatKey: Hex | undefined): OutboxEntry[] {
   useSyncExternalStore(subscribe, () => version);
   if (!chatKey) return [];
-  return [...entries.values()].filter((entry) => entry.chatKey?.toLowerCase() === chatKey.toLowerCase()).sort(inWritingOrder);
+  return ownLines(chatKey).sort(inWritingOrder);
 }
 
 /**
@@ -247,14 +270,17 @@ export function useNotesTo(to: Hex | undefined, hand: HandRef): OutboxEntry[] {
  * soon as it is written down, before that try. With `keepKey: false` the key signs the wrap and
  * is not stored (the raiser's replies, signed by the Hand's inbox key).
  */
-export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean; answerSalt?: Hex } = {}): Promise<OutboxEntry> {
+export async function sendToInbox(inbox: Hex, envelope: Omit<Envelope, "replyTo">, chatKey?: Hex, options: { keepKey?: boolean; answerSalt?: Hex; at?: number } = {}): Promise<OutboxEntry> {
   const box = await giverOutbox();
+  // An answer from another device of the account: its key stays in the sealed event it came in.
+  const kept = chatKey && isArrived(threadOf(chatKey)) ? { ...options, keepKey: false } : options;
   const onWritten = (entry: OutboxEntry) => {
     if (entry.envelope.kind === "give") awaitDelivery(entry.key);
     changed(entry);
   };
-  const entry = await box.send(inbox, envelope, chatKey, { ...options, onWritten });
+  const entry = await box.send(inbox, envelope, chatKey, { ...kept, onWritten });
   changed(entry);
+  if (chatKey && envelope.kind === "note" && options.keepKey !== false) void openGivenLines(chatKey);
   return entry;
 }
 

@@ -199,6 +199,11 @@ export const TID = {
     item: "my-item", // data-value: handKey
     empty: "my-empty",
     emptyLogIn: "my-empty-log-in",
+    otherDevice: "my-other-device", // data-value: how many answers wait to go to the account's other devices
+    otherMake: "my-other-make", // makes the link that carries the answers of a person with no account
+    otherLink: "my-other-link", // data-value: that link
+    otherStop: "my-other-stop", // that link carries nothing more
+    otherTake: "my-other-take", // takes what another device's link brings
     copyAsk: "my-copy-ask", // asks the account for its second confirmation again
     raise: "my-raise", // the empty list's swipe to /raise
     deviceOnly: "my-device-only",

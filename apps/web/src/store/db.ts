@@ -245,6 +245,8 @@ export interface HeldRecord {
   giveLink: string;
   /** The signer of the Give: the giver a signed reply names. */
   giver: Address;
+  /** Written while no account was in: only such an answer goes under this browser's link for another device. */
+  nobodyIn?: true;
   /** The address the Hand's description names under `reply.a1`, the key a signed reply must be signed by; none on a Hand raised before reply keys. */
   reply?: Address;
   hook?: string;
@@ -300,6 +302,9 @@ export interface Prefs {
   signedReplySaid?: boolean;
   /** A Farcaster client has been asked once on this device to add the app, for notifications (notify.ts). */
   notifyAsked?: boolean;
+  /** What this browser's link for another device stands for, and what links from other devices brought here (store/helped.ts). */
+  copyCode?: Hex;
+  copyCodesHere?: Hex[];
   /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
   said?: Record<string, number>;
   /** The previews of the links this device hands over stand on ink (shell/card-ink.ts). */
@@ -539,13 +544,13 @@ export async function copyKeysKept(by: string): Promise<CopySecrets | undefined>
   return kept?.sealed ? ((await unseal("copies", `keys:${by}`, kept.sealed)) as unknown as CopySecrets | undefined) : undefined;
 }
 
-const ownWrites = new Set<() => void>();
-/** Calls `listener` after a record a copy may hold was written. */
-export function onOwnWrite(listener: () => void): void {
+const ownWrites = new Set<(store: string) => void>();
+/** Calls `listener` with the store after a record a copy may hold was written there. */
+export function onOwnWrite(listener: (store: string) => void): void {
   ownWrites.add(listener);
 }
 const wrote = (store: string) => {
-  if (store === "hands") for (const listener of ownWrites) listener();
+  if (store === "hands" || store === "held") for (const listener of ownWrites) listener(store);
 };
 
 /* ──────────────────────────────────────────────────────── plain access ── */
@@ -742,6 +747,15 @@ async function unseal(store: SealedStore, id: string, sealed: Sealed): Promise<R
 }
 
 const handOwners = new Map<string, string>();
+/** Conversations of a giver that came from another device of an account: what is written of them here is sealed for it. */
+const threadOwners = new Map<string, string>();
+export function onThreadOwner(thread: string, by: string): void {
+  threadOwners.set(thread.toLowerCase(), by);
+}
+/** Whether a giver's conversation is an account's, and so opens and closes with its key. */
+export function threadOwned(thread: string): boolean {
+  return threadOwners.has(thread.toLowerCase());
+}
 
 /** The account that raised a Hand this device holds (`handKey` → `ownerKey`), read from `hands` as stored. */
 async function ownerOfHand(hand: string): Promise<string | undefined> {
@@ -760,8 +774,8 @@ function ownerOf(store: keyof typeof SEALED_FIELDS, record: Record<string, unkno
   if (store === "hands") return Promise.resolve(ownerKey(record.chainId as number, record.core as string, record.raiser as string));
   if (store === "inbox") return ownerOfHand(record.hand as string);
   const thread = record.thread as string;
-  // The raiser's side names the Hand before a bar; a giver's conversation has no account.
-  return thread.includes("|") ? ownerOfHand(thread.slice(0, thread.indexOf("|"))) : Promise.resolve(undefined);
+  // The raiser's side names the Hand before a bar; a giver's conversation has an account only when it came from the account's other device.
+  return thread.includes("|") ? ownerOfHand(thread.slice(0, thread.indexOf("|"))) : Promise.resolve(threadOwners.get(thread.toLowerCase()));
 }
 
 /** The private fields a record carries in the clear: a required one counts only when it says something. */
@@ -927,7 +941,7 @@ export async function handsOf(raiser: string): Promise<HandRecord[]> {
 interface OutboxShape {
   chatKey?: unknown;
   wrap?: unknown;
-  envelope?: { kind?: string; text?: string; hand?: { chainId: number; core: string; handId: string } };
+  envelope?: { kind?: string; text?: string; replyTo?: string; hand?: { chainId: number; core: string; handId: string } };
   sealed?: Sealed;
 }
 
@@ -951,7 +965,7 @@ async function outboxToStored<V>(key: string, value: V): Promise<V> {
   const { sealed: unopened, ...rest } = entry;
   const { text, ...envelope } = entry.envelope!;
   if (unopened) return { ...rest, envelope, sealed: unopened } as V;
-  const by = await ownerOfHand(hand).catch(() => undefined);
+  const by = threadOwners.get((entry.envelope!.replyTo ?? "").toLowerCase()) ?? (await ownerOfHand(hand).catch(() => undefined));
   const storeKey = by ? await sealingKey(by) : undefined;
   if (!by || !storeKey) return rest as V;
   return { ...rest, envelope, sealed: await seal("outbox", key, by, storeKey, { text }) } as V;
