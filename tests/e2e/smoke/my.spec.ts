@@ -353,6 +353,29 @@ test("a hand raised on another device stands in the list by its number, with wha
   expect(logs.unbounded).toEqual([]);
 });
 
+test("a thanked and a refunded hand raised on another device stand in the list with how they ended, and the thanked one's page says who got what", async ({ page }) => {
+  const run = seed<{ fixtures: Record<"thanked" | "refunded", { handId: string }> }>(standSlot(), ["thanked", "refunded"]);
+  const row = (handId: string) => page.locator(`[data-testid="my-item"][data-value="${stand.chainId}:${stand.core.toLowerCase()}:${handId}"]`);
+  const thanked = String(run.fixtures.thanked.handId);
+  const refunded = String(run.fixtures.refunded.handId);
+  await page.goto("/my/raised");
+  await pickDevAccount(page, 1);
+  for (const [handId, state, says] of [[thanked, "thanked", /Thanked on /], [refunded, "refunded", /The reward went back on /]] as const) {
+    await expect(row(handId)).toHaveAttribute("data-from", "core", { timeout: 20_000 });
+    await expect(row(handId)).toHaveAttribute("data-state", state);
+    await expect(row(handId)).toContainText(`Hand ${handId}`);
+    await expect(row(handId)).toContainText(says);
+    await expect(row(handId)).not.toContainText(/days left/);
+  }
+  await row(thanked).getByRole("link").click();
+  await expect(page.getByTestId("my-elsewhere")).toBeVisible();
+  await expect(page.getByTestId("my-receipt")).toBeVisible({ timeout: 20_000 });
+  // Closed: nothing is offered that Core would refuse.
+  await expect(page.getByTestId("my-keep-open")).toHaveCount(0);
+  await expect(page.getByTestId("my-add-reward")).toHaveCount(0);
+  expect(await deviceAll(page, "hands")).toEqual([]);
+});
+
 test("an account that raised nothing is told so; when the network doesn't give the list, the screen says it may be short", async ({ page }) => {
   await page.goto("/my/raised");
   await pickDevAccount(page, NOT_SET_UP);
