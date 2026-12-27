@@ -82,7 +82,7 @@ export function blobFilter(reader: Hex | BlobReader): { kinds: number[]; "#p": s
 }
 
 /** Seals `text` (printable ASCII: an address, without white space) into a blob that expires `lifetime` seconds from `now`. */
-export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: number; lifetime?: number } = {}): NostrEvent {
+export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: number; lifetime?: number; /** Counts the lifetime from the back-dated `created_at`: the end then does not say the second it was made. */ fromCreated?: boolean } = {}): NostrEvent {
   if (!PRINTABLE.test(text)) throw new Error("a blob holds printable text without spaces");
   const padded = text + " ".repeat(bucketOf(text.length) - text.length);
   const sign = secretBytes(keys.sign);
@@ -95,7 +95,7 @@ export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: num
       created_at: now - back,
       tags: [
         ["p", to],
-        ["expiration", String(now + (options.lifetime ?? BLOB_LIFETIME))],
+        ["expiration", String(now - (options.fromCreated ? back : 0) + (options.lifetime ?? BLOB_LIFETIME))],
       ],
       content: encrypt(padded, keys.conversation ? secretBytes(keys.conversation) : getConversationKey(sign, to)),
     },
@@ -137,8 +137,9 @@ export interface ShortRelayOptions {
   /**
    * The secret of the key the events are sent to. A relay that serves them to their recipient alone
    * (NIP-42, as NIP-17 and NIP-59 advise) is shown it, and only when it asks. Absent: such a relay is not read.
+   * Several, where one request names several keys: each is shown, and never one the request does not concern.
    */
-  as?: Hex;
+  as?: Hex | readonly Hex[];
 }
 
 /**
@@ -183,16 +184,18 @@ export function readFrom(
   timeoutMs: number,
   onEvent: (event: unknown) => boolean,
   signal?: { stopped: boolean; stops: (() => void)[] },
-  as?: Hex,
+  as?: Hex | readonly Hex[],
 ): Promise<"eose" | "found" | "failed"> {
   return new Promise((resolve) => {
     let challenge: string | undefined;
     let wanted = false;
-    let auth: NostrEvent | undefined;
+    /** The proofs sent and not answered yet. */
+    let auth: Set<string> | undefined;
     const prove = () => {
       if (!wanted || auth || challenge === undefined) return;
-      auth = finalizeEvent({ kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [["relay", url], ["challenge", challenge]], content: "" }, secretBytes(as!));
-      ws!.send(JSON.stringify(["AUTH", auth]));
+      const said = [...new Set(typeof as === "string" ? [as] : as)].map((secret) => finalizeEvent({ kind: 22242, created_at: Math.floor(Date.now() / 1000), tags: [["relay", url], ["challenge", challenge!]], content: "" }, secretBytes(secret)));
+      auth = new Set(said.map((one) => one.id));
+      for (const one of said) ws!.send(JSON.stringify(["AUTH", one]));
     };
     const sub = Math.random().toString(36).slice(2, 10);
     let ws: WebSocket | undefined;
@@ -219,7 +222,11 @@ export function readFrom(
         challenge = msg[1];
         return prove();
       }
-      if (msg?.[0] === "OK" && auth && msg[1] === auth.id) return msg[2] === true ? ws!.send(JSON.stringify(["REQ", sub, filter])) : finish("failed");
+      if (msg?.[0] === "OK" && auth?.delete(String(msg[1]))) {
+        if (msg[2] !== true) return finish("failed");
+        if (auth.size === 0) ws!.send(JSON.stringify(["REQ", sub, filter]));
+        return;
+      }
       if (!msg || msg[1] !== sub) return;
       if (msg[0] === "CLOSED" && as && !wanted && String(msg[2]).startsWith("auth-required:")) {
         wanted = true;
@@ -420,7 +427,7 @@ function publishTo(WS: typeof WebSocket, url: string, event: NostrEvent, timeout
 }
 
 /** Asks one relay, on a connection of its own, for `events` by id, and adds to `seen` each it serves whole. */
-function seeOn(WS: typeof WebSocket, url: string, events: readonly NostrEvent[], seen: Set<string>, timeoutMs: number, signal?: { stopped: boolean; stops: (() => void)[] }, as?: Hex): Promise<"eose" | "found" | "failed"> {
+function seeOn(WS: typeof WebSocket, url: string, events: readonly NostrEvent[], seen: Set<string>, timeoutMs: number, signal?: { stopped: boolean; stops: (() => void)[] }, as?: Hex | readonly Hex[]): Promise<"eose" | "found" | "failed"> {
   return readFrom(
     WS,
     url,

@@ -19,9 +19,10 @@ const ownKey = (keys: BlobReader) => blobFilter(keys)["#p"][0]!;
 const b64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
 
-export function sealCopy(keys: Required<BlobReader>, records: readonly unknown[], now?: number): NostrEvent {
+/** `lifetime`: how long relays are asked to keep it, a year unless said. */
+export function sealCopy(keys: Required<BlobReader>, records: readonly unknown[], now?: number, lifetime?: number): NostrEvent {
   const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, records }));
-  return sealBlob({ sign: keys.rcpt, ...keys }, b64(bytes), { lifetime: COPY_LIFETIME, ...(now === undefined ? {} : { now }) });
+  return sealBlob({ sign: keys.rcpt, ...keys }, b64(bytes), { ...(lifetime === undefined ? { lifetime: COPY_LIFETIME, fromCreated: true } : { lifetime }), ...(now === undefined ? {} : { now }) });
 }
 
 export function openCopy(keys: Required<BlobReader>, event: unknown): unknown[] | undefined {
@@ -72,34 +73,55 @@ export interface CopiesRead {
 
 /** The most keys one request names: a relay may take no more than 100 values in a filter. */
 export const COPY_KEYS_AT_ONCE = 100;
+/** How long one relay's whole read may take, however many pages it makes of it (ms). */
+export const COPY_READ_MS = 20_000;
+
+export interface CopiesOptions extends Omit<ShortRelayOptions, "as"> {
+  /** Copies not to be opened again, by their events' ids. */
+  known?: ReadonlySet<string>;
+  /** How long one page may take (default 6 000). */
+  timeoutMs?: number;
+  /** How long one relay's whole read may take (default `COPY_READ_MS`). */
+  wholeMs?: number;
+  page?: number;
+  pages?: number;
+  /** Only what was made after it (seconds): then `held` says nothing of what is older. */
+  since?: number;
+  /** A relay may give fewer than were asked for and say nothing, so a short page is not the last one; the read ends with a page that brings nothing new. */
+  toTheEnd?: boolean;
+  /** Told each copy once, as the first relay brings it: a silent relay holds the end of the read, not what the others gave. */
+  onCopy?: (copy: FoundCopy) => void;
+}
 
 /**
- * Reads every copy under any of `ring` from every relay, page after page. `known` ones are not opened again.
- * With `since` only what was made after it is read: then `held` says nothing of what is older.
- * `toTheEnd`: a relay may give fewer than were asked for and say nothing, so a short page is not
- * the last one; the read ends with a page that brings nothing new.
- * `onCopy` is told each copy once, as the first relay brings it: a silent relay holds the end of the read, not what the others gave.
+ * Reads every copy under any of `ring` from every relay, page after page.
+ *
+ * No relay is believed for another: an event that does not open, under whatever id a relay sent it,
+ * says nothing of what the next relay sends under the same id. A relay that sends more than a page
+ * holds, or takes longer than `wholeMs` for all of it, has not answered.
  */
-export async function readCopies(relays: readonly string[], ring: readonly Required<BlobReader>[], options: ShortRelayOptions & { known?: ReadonlySet<string>; timeoutMs?: number; page?: number; pages?: number; since?: number; toTheEnd?: boolean; onCopy?: (copy: FoundCopy) => void } = {}): Promise<CopiesRead> {
+export async function readCopies(relays: readonly string[], ring: readonly Required<BlobReader>[], options: CopiesOptions = {}): Promise<CopiesRead> {
   const out: CopiesRead = { found: new Map(), held: new Map() };
-  const strangers = new Set<string>();
   const page = options.page ?? 100;
   const by = new Map(ring.map((keys) => [ownKey(keys), keys]));
   const names = [...by.keys()];
-  const read = async (url: string, holds: Set<string>, some: string[]): Promise<boolean> => {
+  const read = async (url: string, holds: Set<string>, some: string[], ends: number): Promise<boolean> => {
     let until: number | undefined;
     const seen = new Set<string>();
+    const as = some.map((name) => by.get(name)!.rcpt);
     for (let n = 0; n < (options.pages ?? 50); n++) {
+      const left = ends - Date.now();
+      if (left <= 0) return false;
       let [count, fresh, oldest] = [0, 0, Infinity];
-      const how = await readFrom(options.WebSocket ?? globalThis.WebSocket, url, { kinds: [GIFT_WRAP_KIND], "#p": some, authors: some, limit: page, ...(options.since === undefined ? {} : { since: options.since }), ...(until === undefined ? {} : { until }) }, options.timeoutMs ?? 6000, (raw) => {
+      const how = await readFrom(options.WebSocket ?? globalThis.WebSocket, url, { kinds: [GIFT_WRAP_KIND], "#p": some, authors: some, limit: page, ...(options.since === undefined ? {} : { since: options.since }), ...(until === undefined ? {} : { until }) }, Math.min(options.timeoutMs ?? 6000, left), (raw) => {
         const event = raw as NostrEvent;
-        count++;
-        if (typeof event?.id !== "string" || event.kind !== GIFT_WRAP_KIND || seen.has(event.id)) return false;
+        if (++count > page) return true; // more than was asked for: such a relay is not read
+        if (typeof event?.id !== "string" || !/^[0-9a-f]{64}$/.test(event.id) || event.kind !== GIFT_WRAP_KIND || seen.has(event.id)) return false;
         seen.add(event.id);
         fresh++;
         if (typeof event.created_at === "number") oldest = Math.min(oldest, event.created_at);
         if (options.known?.has(event.id) || out.found.has(event.id)) holds.add(event.id);
-        else if (!strangers.has(event.id)) {
+        else {
           const keys = by.get(event.pubkey);
           const records = keys && openCopy(keys, event);
           if (records) {
@@ -107,10 +129,10 @@ export async function readCopies(relays: readonly string[], ring: readonly Requi
             out.found.set(event.id, copy);
             options.onCopy?.(copy);
             holds.add(event.id);
-          } else strangers.add(event.id);
+          }
         }
         return false;
-      }, undefined, options.as);
+      }, undefined, as);
       if (how !== "eose") return false;
       if (fresh === 0 || (count < page && !options.toTheEnd)) break;
       until = oldest;
@@ -120,7 +142,8 @@ export async function readCopies(relays: readonly string[], ring: readonly Requi
   await Promise.all(
     [...new Set(relays)].map(async (url) => {
       const holds = new Set<string>();
-      for (let i = 0; i < names.length; i += COPY_KEYS_AT_ONCE) if (!(await read(url, holds, names.slice(i, i + COPY_KEYS_AT_ONCE)))) return;
+      const ends = Date.now() + (options.wholeMs ?? COPY_READ_MS);
+      for (let i = 0; i < names.length; i += COPY_KEYS_AT_ONCE) if (!(await read(url, holds, names.slice(i, i + COPY_KEYS_AT_ONCE), ends))) return;
       out.held.set(url, holds);
     }),
   );
