@@ -13,7 +13,10 @@ export type HoldState = "idle" | "holding" | "short" | "armed";
 /**
  * A press held to confirm (ui/ActButton.tsx `hold`). The pointer, Space or Enter is held for
  * HOLD_MS, and `confirm` runs when the time is up; let go earlier, nothing runs and the button says
- * to hold. VoiceOver and TalkBack hold with "double-tap and hold". A click that came with no hold
+ * to hold. The press keeps its pointer (`setPointerCapture`): a page still coming to rest under a
+ * section's head, or a line that comes over the button, moves the button from under a pointer that
+ * never moved, and that is not letting go. Sliding off it is: the pointer is then outside both the
+ * button and the place where the button stood when the press began. VoiceOver and TalkBack hold with "double-tap and hold". A click that came with no hold
  * at all (a switch, an assistive tool that only clicks) arms the button instead, and a second click
  * within ARMED_MS confirms. The fill that grows while held is the style sheet's
  * (design/components.css, `.ah-act[data-holding]`), in three still steps with reduced motion.
@@ -24,6 +27,8 @@ export function useHold(confirm: () => void, disabled = false) {
   const back = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Whether the press now ending began with a pointer or a key: then its click is not a press of its own.
   const held = useRef(false);
+  // Where the button stood when the press began.
+  const place = useRef<DOMRect | undefined>(undefined);
   const go = useRef(confirm);
   go.current = confirm;
   useEffect(
@@ -66,7 +71,18 @@ export function useHold(confirm: () => void, disabled = false) {
 
   const handlers = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.button === 0) start();
+      if (event.button !== 0) return;
+      place.current = event.currentTarget.getBoundingClientRect();
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer that is gone already: the press goes on without it, and leaving the button ends it.
+      }
+      start();
+    },
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
+      if (timer.current === undefined || !place.current) return;
+      if (!within(event, place.current) && !within(event, event.currentTarget.getBoundingClientRect())) stop();
     },
     onPointerUp: stop,
     onPointerCancel: stop,
@@ -100,3 +116,6 @@ export function useHold(confirm: () => void, disabled = false) {
   };
   return { state, handlers };
 }
+
+const within = (point: { clientX: number; clientY: number }, box: DOMRect) =>
+  point.clientX >= box.left && point.clientX <= box.right && point.clientY >= box.top && point.clientY <= box.bottom;

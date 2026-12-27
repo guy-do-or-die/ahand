@@ -93,7 +93,7 @@ Two screens in a row must not ask the same thing under the same hand, and an act
 
 1. **A gesture's button is the decision, pressed once.** The button with the gesture's hand (✋ 🤝 🙌 🙏) stands where a person decides: "Raise a hand" on the landing, "Pass it on" and "I can help" on a Hand, "Thank" under an answer. A tap is enough: nothing has happened yet, the next screen is where it will.
 2. **The next screen says what will happen, and its button is the confirmation, in other words and with no hand.** It names the consequence: "Send $20 to the helper", "Put $20 aside and raise", "Send my answer to the raiser". It never repeats the decision's word and hand. Where a screen is both, the decision and its consequence (the raise form, /thank opened from a pasted link), its one button is the confirmation.
-3. **What cannot be undone is confirmed by holding the button**, not by a tap: about 0.7 s, the button's fill growing from left to right as it is held, the action going when the fill reaches the end, nothing going when the finger lifts earlier ("Hold to send" stands in the button for a moment then).
+3. **What cannot be undone is confirmed by holding the button**, not by a tap: about 0.7 s, the button's fill growing from left to right as it is held, the action going when the fill reaches the end, nothing going when the finger lifts earlier ("Hold to send" stands in the button for a moment then). A page that moves by itself under a still finger or pointer does not end the press; sliding off the button does.
 
 | Cannot be undone, held | A tap is enough |
 |---|---|

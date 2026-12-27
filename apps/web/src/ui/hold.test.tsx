@@ -83,6 +83,26 @@ describe("a held button", () => {
     await done();
   });
 
+  test("the button moved from under a still pointer is still held; the pointer slid off it is not", async () => {
+    let sent = 0;
+    const { button, fire, pass, HOLD_MS, done } = await drawn(() => sent++);
+    let top = 600;
+    button.getBoundingClientRect = () => new DOMRect(20, top, 300, 56);
+    await fire("pointerdown", { clientX: 170, clientY: 628 });
+    top = 528; // the page came to rest
+    await fire("pointermove", { clientX: 171, clientY: 629 });
+    await pass(HOLD_MS + 80);
+    expect(sent).toBe(1);
+    await fire("pointerup");
+    await fire("click");
+    await fire("pointerdown", { clientX: 170, clientY: 556 });
+    await fire("pointermove", { clientX: 170, clientY: 480 });
+    expect(button.textContent).toContain("Hold to confirm");
+    await pass(HOLD_MS + 80);
+    expect(sent).toBe(1);
+    await done();
+  });
+
   test("the keyboard holds Space the same way, and a short press of it sends nothing", async () => {
     let sent = 0;
     const { fire, pass, HOLD_MS, done } = await drawn(() => sent++);

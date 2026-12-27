@@ -508,10 +508,11 @@ test("the answer in sections: one level-one heading bound to its field, the mone
   await expect(payeeSection).toContainText(`${PASTED.slice(0, 6)}…${PASTED.slice(-4)}`);
   await expect(page.locator("#give-swipe-note")).toHaveCount(0);
 
-  // Pressing an item moves there and gives it the focus, and writes nothing to the address. The
-  // move is let finish: a press on the strip while the page still glides is preceded, in Chromium,
-  // by the test's own scroll to the pinned item, which stops the glide short.
-  await payeeSection.click();
+  // Pressing an item moves there and gives it the focus, and writes nothing to the address. Pressed
+  // by the mouse where it stands, as a person does: the test's own `click` first scrolls to the
+  // pinned item, though it is in sight, and that scroll cuts the page's glide short.
+  const item = (await payeeSection.boundingBox())!;
+  await page.mouse.click(item.x + item.width / 2, item.y + item.height / 2);
   await expect(page.locator("#give-payee")).toBeFocused();
   await expect(payeeSection).toHaveAttribute("aria-current", "true");
   expect(new URL(page.url()).hash).toBe("");
