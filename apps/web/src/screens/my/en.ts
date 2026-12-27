@@ -4,6 +4,7 @@ const en = {
   "my.title": "Raised hands",
   "my.empty": "No hands raised from this device yet.",
   "my.empty.account": "No hands raised from this account yet.",
+  "my.empty.logIn": "Raised one on another device? Log in to see it.",
   "my.noWords": "Hands shown by number have no words on this device. The links you saved have them.",
   "my.partial": "The network didn't give the whole list. Hands raised on your other devices may be missing here.",
   "my.places.raised": "Raised",

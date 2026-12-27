@@ -147,9 +147,10 @@ test.beforeAll(() => {
 test("raised on this device, reloaded, unlocked: Show the link again writes an address that opens the same hand", async ({ page }) => {
   const logs = watchLogs(page);
   await page.goto("/my/raised");
-  // An empty list is one phrase and one action: no way in, nothing about where the list lives.
+  // An empty list is one phrase and one action, and with nobody in one line on hands raised elsewhere: no second way in under the header's, nothing about where the list lives.
   await expect(page.getByTestId("my-empty")).toBeVisible();
   await expect(page.getByTestId("my-device-only")).toHaveCount(0);
+  await expect(page.getByTestId("my-empty-log-in")).toBeVisible();
   await expect(page.locator('[data-screen="my"]').getByTestId("connect-wallet")).toHaveCount(0);
 
   await openMine(page, mine);
@@ -380,6 +381,7 @@ test("an account that raised nothing is told so; when the network doesn't give t
   await page.goto("/my/raised");
   await pickDevAccount(page, NOT_SET_UP);
   await expect(page.getByTestId("my-empty")).toContainText("No hands raised from this account yet.", { timeout: 20_000 });
+  await expect(page.getByTestId("my-empty-log-in")).toHaveCount(0);
 
   // Only the reads of many Hands at once fail (Multicall3's aggregate3): the page itself is online.
   const origin = new URL(stand.rpc).origin;

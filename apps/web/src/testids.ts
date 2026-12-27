@@ -198,6 +198,7 @@ export const TID = {
     list: "my-list",
     item: "my-item", // data-value: handKey
     empty: "my-empty",
+    emptyLogIn: "my-empty-log-in",
     raise: "my-raise", // the empty list's swipe to /raise
     deviceOnly: "my-device-only",
     noWords: "my-no-words", // data-value: how many of the account's hands Core has and this device does not

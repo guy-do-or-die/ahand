@@ -36,7 +36,7 @@ export default function MyList() {
   const lens = useLens();
   // Under an account the list is that account's; what others raised in this browser is one line under it.
   const { loaded, mine, kept, others, whole } = useRaised(account);
-  // With no hand in the list there is nothing to unlock and nothing to explain: one phrase, one action.
+  // With no hand in the list there is nothing to unlock: one phrase, one action, and with nobody in, one line on the hands of other devices.
   const some = mine.length > 0;
   const said = useSaid(mine);
 
@@ -65,6 +65,12 @@ export default function MyList() {
           <SwipeButton gesture="raise" data-testid={TID.my.raise} onClick={() => navigate("/raise")} className="w-full">
             {t("my.raise")}
           </SwipeButton>
+          {/* Hands raised on other devices are found by the account alone. The way in is the header's: one on the screen is enough. */}
+          {account ? null : (
+            <p className="ah-label ah-label--dim m-0" data-testid={TID.my.emptyLogIn}>
+              {t("my.empty.logIn")}
+            </p>
+          )}
         </div>
       )}
       {others > 0 ? (
