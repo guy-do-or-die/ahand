@@ -6,7 +6,7 @@ import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../config";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
-import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
+import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading, Loading } from "../ui";
 import { addMoneyByCard, transferredProbe, useKeptSend, useUsdcPayer, useWallet } from "../wallet";
 import { Go } from "../ui/Sectioned";
 import { cardLineOf, mostToSend, outFailureOf, transferCall, type OutFailure } from "./money";
@@ -154,7 +154,7 @@ function TakeOut({ address, token, held }: { address: Address; token: TokenConfi
   // What a transfer costs this account in USDC, read once, before there is an address to send to: a transfer of the least to itself.
   const usual = useCost(inUsdc && held ? [transferCall(token.address, address, 1n)] : undefined, address);
   if (held === undefined) return null;
-  if (usual.status === "checking") return <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>;
+  if (usual.status === "checking") return <Loading>{t("common.cost.checking")}</Loading>;
   return <TakeOutForm address={address} token={token} held={held} inUsdc={inUsdc} most={mostToSend(held, usual.status === "ok" ? usual.usdc?.amount : undefined)} />;
 }
 
@@ -242,7 +242,7 @@ function TakeOutForm({ address, token, held, inUsdc, most }: { address: Address;
       ) : cost.status === "offline" ? (
         <p className="ah-label m-0">{t("common.time.offline")}</p>
       ) : call ? (
-        <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
+        <Loading>{t("common.cost.checking")}</Loading>
       ) : null}
       {/* What the button still waits for stands over it, one reason at a time, as on every screen's action
           (docs/phone.md). A refused address says why in its own field. */}

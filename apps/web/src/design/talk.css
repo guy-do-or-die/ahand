@@ -194,7 +194,7 @@ dialog.ah-sheet .ah-sheet__panel {
   transition: transform var(--dur-press) ease;
 }
 /* The mark's place while a kept session is let back in: a disc of tone the mark's size, and in it
-   the three dots of a message on its way (components.css `.ah-chat__writing`), smaller. With
+   the three dots of a message on its way (components.css `.ah-dots`), smaller. With
    reduced motion the dots stand still, and the disc with them still says that something is coming. */
 .ah-person-btn--opening {
   cursor: default;
@@ -209,11 +209,11 @@ dialog.ah-sheet .ah-sheet__panel {
   background: var(--sunken-hi);
   color: var(--ink);
 }
-.ah-person-wait .ah-chat__writing {
+.ah-person-wait .ah-dots {
   gap: 3px;
   height: auto;
 }
-.ah-person-wait .ah-chat__writing i {
+.ah-person-wait .ah-dots i {
   width: 4px;
   height: 4px;
 }
@@ -588,11 +588,11 @@ dialog.ah-sheet .ah-sheet__panel {
   left: -5px;
 }
 /* While they are on their way the figure gives its place to the three dots of a message on its way. */
-.ah-signal__more .ah-chat__writing {
+.ah-signal__more .ah-dots {
   gap: 2px;
   height: 1em;
 }
-.ah-signal__more .ah-chat__writing i {
+.ah-signal__more .ah-dots i {
   width: 3px;
   height: 3px;
   opacity: 0.8;

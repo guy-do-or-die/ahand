@@ -9,7 +9,7 @@ import { loadPrefs, setPref, type InboxRecord } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { TID } from "../../testids";
 import { t } from "../../i18n";
-import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand } from "../../ui";
+import { Addr, Chat, ChatBox, Mark, type ChatLine, Proof, QuietButton, RouteProofs, SwipeButton, count, minute, money, percent, routeHandsOf, shortAddress, useLang, useLens, type RouteHand, Loading } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { conversation, msOf, type OwnLine } from "../give/conversation";
 import { relayCount, retryNow, useNotesTo, useOutboxListed } from "../give/deliver";
@@ -97,7 +97,7 @@ export function AnswerCard(props: {
     return (
       <article className="ah-answer flex flex-col gap-4" data-testid={TID.my.answerKept} data-value={read.record.id} aria-busy={judged ? undefined : "true"}>
         <Thread handKey={props.handKey} ref_={props.ref_} secret={props.inboxSecret} peer={read.record.replyTo as Hex | undefined} first={read.record.words} firstSeen={read.record.firstSeen} kept={read.record.sent} sealed={Boolean(read.record.sealed)} opening={props.opening === true} signedReplyAt={signedReplyAt} text={draft} setText={setDraft} />
-        <p className="ah-label ah-label--dim m-0">{t("my.answers.checking")}</p>
+        <Loading>{t("my.answers.checking")}</Loading>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
       </article>
     );
@@ -107,7 +107,7 @@ export function AnswerCard(props: {
     // Not judged yet: still asking Core, or the network did not answer (asked again when it does).
     return (
       <article className="ah-answer flex flex-col gap-2" aria-busy={judged ? undefined : "true"}>
-        <p className="ah-label m-0">{t("my.answers.checking")}</p>
+        <Loading>{t("my.answers.checking")}</Loading>
         {judged ? <p className="ah-label ah-label--dim m-0">{t("common.time.offline")}</p> : null}
       </article>
     );

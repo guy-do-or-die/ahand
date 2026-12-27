@@ -8,7 +8,7 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, stepOf, TxRail, WindowWhy } from "../../ui";
+import { Carried, CostLine, Disclose, ErrorBand, Mark, Proof, ActButton, stepOf, TxRail, WindowWhy, Loading } from "../../ui";
 import { ConnectSheet, ownWindow, pressedNow, refundedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { sendFailure } from "../../shell/send-failure";
@@ -99,7 +99,7 @@ export function Refund({ core, handId, funded, raiser }: { core: Address; handId
             </ActButton>
           </Go>
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
-          {ready && cost.status === "checking" ? <p className="ah-meta m-0">{t("hand.refund.checking")}</p> : null}
+          {ready && cost.status === "checking" ? <Loading>{t("hand.refund.checking")}</Loading> : null}
           {ready && cost.status === "ok" ? <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} /> : null}
         </>
       )}

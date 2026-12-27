@@ -25,6 +25,23 @@ test("a copy on one Hand is found among 250 and opened by its own keys alone", a
   expect((await readCopies(urls(), await Promise.all([8, 212].map((n) => handCopyKeys(other, root(n)))), {})).found.size).toBe(0);
 });
 
+test("a copy is told once, as the first relay brings it, while another says nothing", async () => {
+  const silent = Bun.serve({ port: 0, fetch: (request, server) => (server.upgrade(request) ? undefined : new Response("", { status: 400 })), websocket: { message() {} } });
+  try {
+    const keys = await handCopyKeys(await copySecretOfCode(newCopyCode()), root(3));
+    await storeBlobs(urls(), [sealCopy(keys, [{ id: "a" }])], { need: 2 });
+    const told: { ids: unknown[]; at: number }[] = [];
+    const began = Date.now();
+    const read = await readCopies([...urls(), `ws://127.0.0.1:${silent.port}`], [keys], { toTheEnd: true, timeoutMs: 1500, onCopy: (copy) => told.push({ ids: copy.records.map((one) => (one as { id: string }).id), at: Date.now() - began }) });
+    expect(told.map((one) => one.ids)).toEqual([["a"]]);
+    expect(told[0]!.at).toBeLessThan(1000);
+    expect(Date.now() - began).toBeGreaterThanOrEqual(1400);
+    expect(read.held.size).toBe(2);
+  } finally {
+    await silent.stop(true);
+  }
+});
+
 test("a relay that lost a copy is given the very same event back", async () => {
   const keys = await handCopyKeys(await copySecretOfCode(newCopyCode()), root(1));
   const event = sealCopy(keys, [{ id: "a" }]);

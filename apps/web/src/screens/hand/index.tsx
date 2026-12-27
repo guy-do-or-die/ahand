@@ -18,7 +18,7 @@ import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { seenAs } from "../shake/seen";
 import { notShown, SITE_NAME } from "../../not-shown";
-import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Row, Rows, Source, addrsIn, SwipeButton, day, shortAddress, useLens, useOpenOne, type HandDescription, type RouteHand, type SignedRoute, Title, Loading } from "../../ui";
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { Comments } from "./Comments";
@@ -118,9 +118,7 @@ function Checking() {
         <span className="h-7 w-3/5 rounded-[var(--r-bar)] bg-[var(--ink-a10)]" />
         <span className="h-4 w-2/5 rounded-[var(--r-bar)] bg-[var(--ink-a10)]" />
       </div>
-      <p className="ah-meta m-0" role="status">
-        {t("common.state.checking")}
-      </p>
+      <Loading>{t("common.state.checking")}</Loading>
     </div>
   );
 }

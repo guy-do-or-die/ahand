@@ -13,7 +13,7 @@ import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
-import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton } from "../../ui";
+import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton, Loading } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, connectedWallet, freeAtPress, ownWindow, useFree, useSend, useTypedSigner, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
@@ -690,7 +690,7 @@ export default function RaiseScreen() {
         ) : priced.status === "checking" ? (
           // It holds the line the cost will stand on: a page at its end is kept there, so a line that
           // came late, or went while the cost is read again, would carry the button from under a finger.
-          <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
+          <Loading>{t("common.cost.checking")}</Loading>
         ) : null}
       </section>
     </>

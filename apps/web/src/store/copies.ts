@@ -1,4 +1,4 @@
-import type { NostrEvent, OutboxEntry } from "@ahand/deliver";
+import type { FoundCopy, NostrEvent, OutboxEntry } from "@ahand/deliver";
 import { copySecretsOf, copyText, describeHand, findLaterHands, handCopyKeys, inboxSecretOf, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, type CopyKeys, type CopySecrets, type LaterHand, type KeysMessage } from "@ahand/sdk";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Hex } from "viem";
@@ -82,10 +82,21 @@ export function syncShelf(shelf: Shelf, live: () => boolean = () => true): Promi
   state.run = (async () => {
     do {
       state.again = false;
+      const asked = shelf.reads?.() ?? true;
       await round(shelf, live).catch(() => undefined); // the next wake, or the next write, tries again
+      if (asked && live()) settleShelf(shelf.by);
     } while (state.again && live());
   })().finally(() => running.delete(shelf.by));
   return state.run;
+}
+
+/** The shelves read to the end at least once while their account is in: before that "nothing here" is not known. */
+const settled = new Set<string>();
+export const shelfSettled = (by: string): boolean => settled.has(by);
+export function settleShelf(by: string): void {
+  if (settled.has(by)) return;
+  settled.add(by);
+  for (const listener of [...stateListeners]) listener();
 }
 
 const until = (copy: CopyRecord) => Number(copy.event.tags.find((tag) => tag[0] === "expiration")?.[1] ?? Infinity);
@@ -98,23 +109,12 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
   const kept = await copiesOf(shelf.by);
   const now = nowS();
   const covered = new Set(kept.flatMap((copy) => copy.ids));
-  let read: { found: Map<string, { event: NostrEvent; records: unknown[] }>; held: Map<string, Set<string>> } | undefined;
-  let full = false;
-  const before = reads.get(shelf.by);
-  if (ring.size > 0 && (shelf.reads?.() ?? true) && !(ring.size > 100 && before && now - before.last < REST && [...ring.keys()].every((at) => before.keys.has(at)))) {
-    // Each key once in this page's life and all of them once a day, then only what was made since: a copy is back-dated up to two days.
-    full = !before || now - before.full > DAY;
-    const known = { known: new Set(kept.map((copy) => copy.id)), as: [...ring.values()][0]!.rcpt };
-    const fresh = [...ring].filter(([at]) => full || !before!.keys.has(at)).map(([, keys]) => keys);
-    const seen = full ? [] : [...ring].filter(([at]) => before!.keys.has(at)).map(([, keys]) => keys);
-    const [first, later] = await Promise.all([fresh.length > 0 ? readCopies(config.relays, fresh, { ...known, toTheEnd: true }) : undefined, seen.length > 0 ? readCopies(config.relays, seen, { ...known, since: before!.last - 2 * DAY - 900 }) : undefined]);
+  let read: { held: Map<string, Set<string>> } | undefined;
+  // A copy is written down as the first relay brings it, one after another: the screens show it then, whatever the slower relays do.
+  let [waits, fresh, lost] = [0, 0, false];
+  let written = Promise.resolve();
+  const take = async ({ event, records }: FoundCopy): Promise<void> => {
     if (!live()) return; // the account left meanwhile
-    read = { found: new Map([...(first?.found ?? []), ...(later?.found ?? [])]), held: first?.held ?? new Map() };
-    // Every relay answered, or the next wake asks from the start: the one that was silent may alone hold a copy older than the look back.
-    if ([first, later].every((one) => !one || one.held.size === config.relays.length)) reads.set(shelf.by, { full: full ? now : before!.full, last: now, keys: new Set(ring.keys()) });
-  }
-  let fresh = 0;
-  for (const { event, records } of read?.found.values() ?? []) {
     const at = byKey.get(event.pubkey)?.at;
     const ids: string[] = [];
     try {
@@ -128,14 +128,38 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
         ids.push(one.id);
       }
     } catch {
-      reads.delete(shelf.by); // not kept: read again from the start next time
-      continue;
+      lost = true; // not kept: read again from the start next time
+      return;
     }
     const copy = { id: event.id, by: shelf.by, event, ids };
     kept.push(copy);
     await keepCopy(copy);
+  };
+  const onCopy = (copy: FoundCopy) => {
+    waits++;
+    written = written.then(() => take(copy)).catch(() => void (lost = true)).then(() => {
+      if (--waits > 0 || fresh === 0 || !live()) return;
+      fresh = 0;
+      for (const listener of [...listeners]) listener();
+    });
+  };
+  let full = false;
+  const before = reads.get(shelf.by);
+  if (ring.size > 0 && (shelf.reads?.() ?? true) && !(ring.size > 100 && before && now - before.last < REST && [...ring.keys()].every((at) => before.keys.has(at)))) {
+    // Each key once in this page's life and all of them once a day, then only what was made since: a copy is back-dated up to two days.
+    full = !before || now - before.full > DAY;
+    const known = { known: new Set(kept.map((copy) => copy.id)), as: [...ring.values()][0]!.rcpt };
+    const unread = [...ring].filter(([at]) => full || !before!.keys.has(at)).map(([, keys]) => keys);
+    const seen = full ? [] : [...ring].filter(([at]) => before!.keys.has(at)).map(([, keys]) => keys);
+    const [first, later] = await Promise.all([unread.length > 0 ? readCopies(config.relays, unread, { ...known, toTheEnd: true, onCopy }) : undefined, seen.length > 0 ? readCopies(config.relays, seen, { ...known, since: before!.last - 2 * DAY - 900, onCopy }) : undefined]);
+    await written;
+    if (!live()) return; // the account left meanwhile
+    read = { held: first?.held ?? new Map() };
+    // Every relay answered, or the next wake asks from the start: the one that was silent may alone hold a copy older than the look back.
+    if (lost) reads.delete(shelf.by);
+    else if ([first, later].every((one) => !one || one.held.size === config.relays.length)) reads.set(shelf.by, { full: full ? now : before!.full, last: now, keys: new Set(ring.keys()) });
   }
-  if (fresh > 0) for (const listener of [...listeners]) listener();
+  if (read) settleShelf(shelf.by); // what follows is only given, and the screens need not wait for it
   // What the relays will let go of soon is sealed again, with whatever is new here.
   const old = kept.filter((copy) => until(copy) - now < RENEW && byKey.has(copy.event.pubkey));
   const stays = new Set(kept.filter((copy) => !old.includes(copy)).flatMap((copy) => copy.ids));
@@ -378,8 +402,26 @@ export function useRaisedCopies(): void {
   useEffect(() => {
     if (wanted) return;
     wanted = true;
+    for (const listener of [...stateListeners]) listener();
     void syncAccount();
   }, []);
+}
+
+/** How far the read of a shelf has come here: nobody asked for it yet, it is going, or it was read to the end once. */
+export type ShelfRead = "idle" | "reading" | "read";
+/** The raiser's shelf (`helped.ts` has the helper's), once it is open. */
+export function useRaisedRead(): ShelfRead {
+  return useShelfRead(() => (!wanted ? "idle" : account && settled.has(account.by) ? "read" : "reading"));
+}
+export function useShelfRead(now: () => ShelfRead): ShelfRead {
+  return useSyncExternalStore(
+    (listener) => {
+      stateListeners.add(listener);
+      return () => stateListeners.delete(listener);
+    },
+    now,
+    now,
+  );
 }
 
 async function syncAccount(): Promise<void> {
@@ -428,6 +470,7 @@ function left(raiser: string): void {
 }
 
 function closeShelves(): void {
+  settled.clear();
   account = undefined;
   lines.clear();
   made.clear();

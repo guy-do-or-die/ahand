@@ -9,7 +9,7 @@ import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, stepOf, TxRail, WindowWhy, day, Title, ActButton } from "../../ui";
+import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, stepOf, TxRail, WindowWhy, day, Title, ActButton, Loading } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
@@ -114,7 +114,7 @@ function GiverDown({ entryKey }: { entryKey: string }) {
     };
   }, [hand, handId, coreHand, held, signals, checked, good, decimals, list]);
 
-  if (!entry) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
+  if (!entry) return <Frame><Loading>{t("common.loading")}</Loading></Frame>;
   return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={described} />;
 }
 
@@ -270,7 +270,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
     ) : undefined;
 
   if (!signals) return <Frame><p className="ah-label m-0">{t("give.down.network")}</p></Frame>;
-  if (!prepared || !coreHand) return <Frame><p className="ah-label m-0">{t("common.loading")}</p></Frame>;
+  if (!prepared || !coreHand) return <Frame><Loading>{t("common.loading")}</Loading></Frame>;
 
   return (
     <Frame>
@@ -359,7 +359,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
               <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
             </div>
           ) : ready && cost.status === "checking" ? (
-            <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
+            <Loading>{t("common.cost.checking")}</Loading>
           ) : null}
 
           {send.state.phase !== "idle" && send.state.phase !== "failed" ? (

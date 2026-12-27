@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { t } from "../i18n";
+import { Loading } from "../ui";
 
 /**
  * `/gallery` (local builds only): the component gallery is its own page, gallery.html, a second
@@ -10,5 +11,5 @@ export default function GalleryRedirect() {
   useEffect(() => {
     window.location.replace("/gallery.html");
   }, []);
-  return <p className="ah-meta px-6 py-12 md:px-10">{t("common.gallery")}</p>;
+  return <Loading className="px-6 py-12 md:px-10">{t("common.gallery")}</Loading>;
 }

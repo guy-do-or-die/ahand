@@ -28,5 +28,5 @@ export type { BlobReadOptions, BlobReader, BlobWriteKeys, ShortRelayOptions, Sto
 export { BLOB_LIFETIME, MAX_BLOB_TEXT, blobFilter, blobUntil, fetchBlob, fetchBlobEvent, fetchWrap, newBlobSigner, openBlob, sealBlob, storeBlobs, tendBlobs } from "./short.ts";
 export type { NotifyRole, NotifyTo, ThanksWatch, Watch, WatchTime } from "./notify.ts";
 export { MAX_PLACES, MAX_READ, WATCH_KIND, WATCH_SECONDS, WATCH_SPREAD, bellOf, commentsBellOf, joinedMarks, newestOf, openWatch, readMark, readWatch, signDeletion, signWatch, wouldBeSeen } from "./notify.ts";
-export type { CopiesRead } from "./copy.ts";
+export type { CopiesRead, FoundCopy } from "./copy.ts";
 export { COPY_LIFETIME, MAX_COPY_BYTES, openCopy, packCopies, readCopies, sealCopy } from "./copy.ts";

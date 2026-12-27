@@ -7,10 +7,11 @@ import { deviceClock, type GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
 import { TID } from "../../testids";
-import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang } from "../../ui";
+import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang, Loading } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { useWallet } from "../../wallet";
-import { Title } from "../my/parts";
+import { useGivenRead } from "../../store/helped";
+import { NothingHere, Title, useComing } from "../my/parts";
 import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
@@ -42,6 +43,7 @@ export function MyGiven() {
   useEffect(() => {
     if (told) void watchAnswers(entries, Math.floor(deviceClock() / 1000)).catch(() => undefined);
   }, [told]);
+  const coming = useComing(account, useGivenRead());
   const rows = [...entries.map((entry) => ({ at: entry.at, key: entry.key, row: <AnswerRow key={entry.key} entry={entry} /> })), ...given.records.map((record) => ({ at: record.at, key: record.id, row: <GivenRow key={record.id} record={record} /> }))].sort(
     (a, b) => b.at - a.at || a.key.localeCompare(b.key),
   );
@@ -52,10 +54,12 @@ export function MyGiven() {
       {rows.length > 0 ? (
         <ul className="ah-hand-rows">{rows.map(({ row }) => row)}</ul>
       ) : (
-        <p className="ah-label m-0">{loaded && given.loaded ? t("my.mine.empty") : t("common.loading")}</p>
+        <NothingHere loaded={loaded && given.loaded} coming={coming} account={account}>
+          {t("my.mine.empty")}
+        </NothingHere>
       )}
       <OpenShelf account={account} />
-      <OtherDevice account={account} some={entries.length > 0} />
+      <OtherDevice account={account} some={rows.length > 0} coming={coming === "copies"} />
     </div>
   );
 }
@@ -172,7 +176,7 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
     return (
       <div className="flex flex-col gap-4">
         <Title>{t("my.mine.one")}</Title>
-        <p className="ah-label m-0">{loaded && given.loaded ? t("my.mine.notHere") : t("common.loading")}</p>
+        {loaded && given.loaded ? <p className="ah-label m-0">{t("my.mine.notHere")}</p> : <Loading>{t("common.loading")}</Loading>}
         {loaded && given.loaded ? (
           <Rows label={t("my.mine.one")}>
             <Row href="/my/given" label={t("my.mine.title")} />

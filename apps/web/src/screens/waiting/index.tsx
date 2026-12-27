@@ -36,8 +36,7 @@ import { addrsIn,
   useLens,
   type AddressReading,
   type Lang,
-  Title,
-} from "../../ui";
+  Title, Loading } from "../../ui";
 import { LogInButton, ConnectSheet, ownWindow, pressedNow, useKeptSend, useUsdcPayer, useWallet, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent, type KeptSend, type SendResult } from "../../wallet";
 import {
   addressFromSearch,
@@ -303,7 +302,7 @@ function Actions({ token, amount, payee, offer, from, kept, why, onFailure, onDo
           <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
         </div>
       ) : call && !busy ? (
-        <p className="ah-label ah-label--dim m-0">{t("waiting.cost.checking")}</p>
+        <Loading>{t("waiting.cost.checking")}</Loading>
       ) : null}
       <Go pinned={false} said={why ?? (ahead && !visitor && !busy ? <FailureBand failure={ahead} {...(cost.status === "failed" ? { said: cost.message } : {})} /> : undefined)}>
         <ActButton
@@ -481,7 +480,7 @@ function Known({ payee, done }: { payee: Address; done: Done[] }) {
     <section className="flex flex-col gap-3" data-testid={TID.waiting.events} data-hands={known && known !== "failed" ? String(known.hands) : ""}>
       <Heading>{t("waiting.events.heading")}</Heading>
       {known === undefined ? (
-        <p className="ah-label m-0">{t("waiting.events.reading")}</p>
+        <Loading>{t("waiting.events.reading")}</Loading>
       ) : known === "failed" ? (
         <p className="ah-label m-0">{t("common.time.offline")}</p>
       ) : known.hands === 0 ? (
@@ -626,7 +625,7 @@ export default function WaitingScreen() {
           <section className="flex flex-col gap-3">
             {waiting.data === undefined ? (
               <>
-                <p className="ah-label m-0">{waiting.error || offline ? t("common.time.offline") : t("waiting.reading")}</p>
+                {waiting.error || offline ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("waiting.reading")}</Loading>}
                 {waiting.error || offline ? <OtherNetwork /> : null}
               </>
             ) : (

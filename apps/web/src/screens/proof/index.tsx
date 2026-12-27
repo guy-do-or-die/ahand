@@ -10,7 +10,7 @@ import { navigate, usePlace } from "../../router";
 import { OpenThere } from "../../shell/OpenThere";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick, Row, Rows } from "../../ui";
+import { ProofPage, CopyRow, Disclose, ErrorBand, QuietButton, Source, addrsIn, useOpenOne, count, day, money, moneyExact, receiptAmounts, shortAddress, useLang, type Lang, Title, Tick, Row, Rows, Loading } from "../../ui";
 import { reproduceLine } from "../core/facts";
 import {
   amountOfCheck,
@@ -474,9 +474,7 @@ function ProofScreenBody({ params }: ScreenProps) {
       </header>
 
       {load.phase === "reading" ? (
-        <p className="ah-meta" role="status">
-          {t("proof.loading")}
-        </p>
+        <Loading>{t("proof.loading")}</Loading>
       ) : null}
 
       {load.phase === "bad" ? (
@@ -539,9 +537,15 @@ function Passport({
 
   return (
     <>
-      <p className="proof-tally" role="status" aria-live="polite" data-testid={TID.proof.tally} data-done={done}>
-        {done ? [tally.fail > 0 ? t("proof.tally.fail", { n: tally.fail }) : "", t(tally.fail > 0 ? "proof.tally.okToo" : "proof.tally.ok", { n: tally.ok }), tally.notCheckable > 0 ? t("proof.tally.nc", { n: tally.notCheckable }) : ""].filter(Boolean).join(" ") : t("proof.again.running")}
-      </p>
+      {done ? (
+        <p className="proof-tally" role="status" aria-live="polite" data-testid={TID.proof.tally} data-done={true}>
+          {[tally.fail > 0 ? t("proof.tally.fail", { n: tally.fail }) : "", t(tally.fail > 0 ? "proof.tally.okToo" : "proof.tally.ok", { n: tally.ok }), tally.notCheckable > 0 ? t("proof.tally.nc", { n: tally.notCheckable }) : ""].filter(Boolean).join(" ")}
+        </p>
+      ) : (
+        <Loading className="proof-tally" data-testid={TID.proof.tally} data-done={false}>
+          {t("proof.again.running")}
+        </Loading>
+      )}
 
       {record.between && !record.between.read ? (
         <div className="ah-note flex flex-col items-start gap-3">

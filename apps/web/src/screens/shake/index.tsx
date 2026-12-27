@@ -15,7 +15,7 @@ import { remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { inClient } from "./in-client";
-import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy, useLens } from "../../ui";
+import { Addr, addrsIn, Busy, castingOf, type Casting, ChipRow, HandCard, ErrorBand, LinkOut, Mark, PayeePicker, Proof, QuietButton, SwipeButton, money, payeeSummary, percent, shortAddress, useWords, type Picked, Title, ActButton, WindowWhy, useLens, Loading } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from "../../wallet";
 import { shortOrLong, useShort } from "../../short-view";
@@ -106,9 +106,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 function Checking() {
   return (
-    <p className="ah-meta m-0" role="status">
-      {t("common.state.checking")}
-    </p>
+    <Loading>{t("common.state.checking")}</Loading>
   );
 }
 

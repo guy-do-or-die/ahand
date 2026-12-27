@@ -10,7 +10,7 @@ import { t, useLang } from "../../i18n";
 import { all } from "../../store/db";
 import { addressOf, openedLink } from "../../store/memory";
 import { TID } from "../../testids";
-import { ErrorBand, QuietButton, TxRail } from "../../ui";
+import { ErrorBand, QuietButton, TxRail, Loading } from "../../ui";
 import { Section, Sectioned, SectionedScreen } from "../../ui/Sectioned";
 import { thankedProbe, useSend, type SendResult } from "../../wallet";
 import { checkThank, isGiveFragment, keepIntent, type CheckResult, type ThankRecord } from "./check";
@@ -116,9 +116,7 @@ export function ThankPage({ tip = false }: { tip?: boolean }) {
             ) : null}
 
             {checking ? (
-              <p className="ah-label m-0" role="status" data-testid={TID.thank.checking}>
-                {t("thank.checking")}
-              </p>
+              <Loading data-testid={TID.thank.checking}>{t("thank.checking")}</Loading>
             ) : null}
 
             {result && !result.ok && result.failure.refused ? (

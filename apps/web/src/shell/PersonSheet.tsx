@@ -14,7 +14,7 @@ import { useMyAnswers } from "../screens/give/deliver";
 import { useRaised, useShaken } from "../screens/my/hooks";
 import { setSync, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
-import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
+import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
@@ -27,6 +27,8 @@ import { LensToggle } from "./LensToggle";
 import { hidePerson, showMe, showPerson, type PersonRole, type PersonShown } from "./person";
 import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting } from "./signals";
 import { Section } from "../ui/Sectioned";
+import { useComing } from "../screens/my/parts";
+import { useGivenRead } from "../store/helped";
 
 /**
  * The sheet of a person: the viewer's own, opened from the header at any time, or anyone else's,
@@ -76,7 +78,7 @@ function go(path: string): void {
 
 
 /** A row that leads to a screen (ui/Rows.tsx): the sheet closes first, so the screen is not left under a layer. */
-function RowLink({ to, label, value, testId }: { to: string; label: string; value?: string | undefined; testId?: string }) {
+function RowLink({ to, label, value, testId }: { to: string; label: string; value?: ReactNode; testId?: string }) {
   return (
     <Row
       href={to}
@@ -275,19 +277,22 @@ function Money({ address }: { address: Address }) {
 /**
  * The viewer's hands. The raised ones are counted as their list shows them (screens/my/hooks.ts
  * `useRaised`): the account's own when one is in, wherever it raised them, and all of the device's
- * when nobody is; no count stands until Core has answered or failed to. What was passed on and answered here belongs to no account.
+ * when nobody is; no count stands until Core has answered or failed to. Of what was passed on and
+ * answered, the account's other devices may hold more: while that is being read the three dots
+ * stand in a zero's place, and where nobody has read it yet no zero is claimed.
  */
 function Hands({ address }: { address: Address | undefined }) {
   const raised = useRaised(address);
   const shaken = useShaken();
   const sent = useMyAnswers();
-  const count = (loaded: { status: string; value?: unknown[] }) => (loaded.status === "ok" && loaded.value ? String(loaded.value.length) : undefined);
+  const coming = useComing(address, useGivenRead());
+  const count = (n: number | undefined) => (n === undefined || (n === 0 && (coming === "keys" || coming === "locked")) ? undefined : n === 0 && coming ? <Dots /> : String(n));
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.hands")}>
       <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.loaded && (!address || raised.whole !== undefined) ? String(raised.mine.length) : undefined} testId={TID.shell.personHands} />
       {/* All three lists stand here whatever they hold, a zero too: the group is the same for everyone and does not grow by a row after a person's first answer. */}
-      <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken)} testId={TID.shell.personShaken} />
-      <RowLink to="/my/given" label={t("common.person.hands.given")} value={sent.loaded ? String(sent.entries.length) : undefined} testId={TID.shell.personGiven} />
+      <RowLink to="/my/shaken" label={t("common.person.hands.shaken")} value={count(shaken.status === "ok" ? shaken.value.length : undefined)} testId={TID.shell.personShaken} />
+      <RowLink to="/my/given" label={t("common.person.hands.given")} value={count(sent.loaded ? sent.entries.length : undefined)} testId={TID.shell.personGiven} />
       <RowLink to="/raise" label={t("common.word.raise")} testId={TID.shell.personRaise} />
     </Section>
   );

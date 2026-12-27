@@ -148,7 +148,8 @@ describe("LinkOut with a short link", () => {
     const html = draw(page);
     expect(html).toContain('data-testid="short-making"');
     expect(html).toContain('role="status"');
-    expect(html).toContain(esc(WORDS.en.link.short.making));
+    // The words, then the dots in place of the ellipsis (ui/Loading.tsx).
+    expect(html).toContain(esc(WORDS.en.link.short.making.replace(/…$/, "")));
     expect(copied(html)).toEqual([]);
     const sheet = await ways(page);
     expect(sheet).not.toContain('data-testid="qr"');

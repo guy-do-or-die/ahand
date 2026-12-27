@@ -6,7 +6,7 @@ import { toHex, type Address, type Hex } from "viem";
 import { config } from "../config";
 import { coreOn } from "../screens/my/place";
 import { onWake } from "../shell/wake";
-import { followAccount, ringOf, syncOn, syncShelf as round, tellCopies, type Copied, type Opening, type Ring, type Shelf } from "./copies";
+import { followAccount, ringOf, settleShelf, shelfSettled, syncOn, syncShelf as round, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
 import { all, copiesOf, dropCopies, loadPrefs, onOwnWrite, onThreadOwner, outboxStore, putIfAbsent, setPref, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
@@ -190,8 +190,9 @@ async function visitAccount(): Promise<void> {
 
 followAccount({
   opened(at, secrets) {
-    account = { shelf: shelfOfAccount(at, secrets.given), at };
-    void openAccount().catch(() => undefined);
+    const mine = (account = { shelf: shelfOfAccount(at, secrets.given), at });
+    // A read that could not begin is not going: no screen waits for it.
+    void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by));
   },
   closed() {
     account = undefined;
@@ -200,6 +201,11 @@ followAccount({
     tellCopies();
   },
 });
+
+/** How far the read of the helper's shelf has come, once it is open. */
+export function useGivenRead(): ShelfRead {
+  return useShelfRead(() => (!listed ? "idle" : account && shelfSettled(account.shelf.by) ? "read" : "reading"));
+}
 
 /** On every screen of the helper's side. `list`: one that shows the answers, and so asks for those of other devices. */
 export function useHelpedCopies(list = true): void {

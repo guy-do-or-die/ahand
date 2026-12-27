@@ -842,16 +842,16 @@
   outline-offset: 2px;
   border-radius: 2px;
 }
-/* The other side is writing: three dots in the message, lighting one after another, as a
-   messenger shows it. With reduced motion they stand still, half lit. */
-.ah-chat__writing {
+/* Something is on its way (ui/Loading.tsx): three dots lighting one after another, as a
+   messenger shows that the other side is writing. With reduced motion they stand still, half lit. */
+.ah-dots {
   display: inline-flex;
   gap: 4px;
   align-items: center;
   height: 1.4em;
   vertical-align: middle;
 }
-.ah-chat__writing i {
+.ah-dots i {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -859,11 +859,22 @@
   opacity: 0.45;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ah-chat__writing i { animation: ah-chat-writing 1.2s ease-in-out infinite; }
-  .ah-chat__writing i:nth-child(2) { animation-delay: 0.15s; }
-  .ah-chat__writing i:nth-child(3) { animation-delay: 0.3s; }
+  .ah-dots i { animation: ah-dots 1.2s ease-in-out infinite; }
+  .ah-dots i:nth-child(2) { animation-delay: 0.15s; }
+  .ah-dots i:nth-child(3) { animation-delay: 0.3s; }
 }
-@keyframes ah-chat-writing {
+/* After the words of a waiting line, where the ellipsis would stand: smaller, on the words' own line. */
+.ah-loading .ah-dots {
+  gap: 3px;
+  height: auto;
+  margin-left: 5px;
+  vertical-align: baseline;
+}
+.ah-loading .ah-dots i {
+  width: 3px;
+  height: 3px;
+}
+@keyframes ah-dots {
   0%, 60%, 100% { opacity: 0.25; }
   30% { opacity: 0.9; }
 }

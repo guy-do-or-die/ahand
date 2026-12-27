@@ -71,7 +71,7 @@ describe("the header's viewer", () => {
     const wait = box.querySelector(`[data-testid="${TID.shell.comingBack}"]`)!;
     expect(wait.getAttribute("role")).toBe("status");
     expect(wait.getAttribute("aria-label")).toBe("Opening your account…");
-    expect(wait.querySelectorAll(".ah-chat__writing i").length).toBe(3);
+    expect(wait.querySelectorAll(".ah-dots i").length).toBe(3);
     expect(wait.querySelector('[aria-hidden="true"]')).not.toBeNull();
     expect(box.querySelector(`[data-testid="${TID.shell.logIn}"]`)).toBeNull();
     expect(box.querySelector(".ah-lang")).toBeNull();

@@ -99,6 +99,20 @@ test("what a person answered and passed on stands on their other device, the con
   await expect.poll(async () => (await deviceAll<{ ids?: string[] }>(b, "copies")).flatMap((one) => one.ids ?? []).map((id) => id.split(":")[0]).sort(), { timeout: 20_000 }).toEqual(["given", "shaken"]);
 
   const a = await device(browser);
+  // The relay is slow: until it has answered the list says that something is on its way, never that there is nothing.
+  let slow = 4000;
+  await a.routeWebSocket(/:\d+\/?$/, (ws) => {
+    const relay = ws.connectToServer();
+    relay.onMessage((message) => void setTimeout(() => ws.send(message), slow));
+  });
+  await into(a, "/my/given", 4);
+  await expect(a.locator(".ah-loading")).toHaveCount(1, { timeout: 20_000 });
+  await expect(a.getByText("Loading", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(a.getByText("No answers sent yet.")).toHaveCount(0);
+  if (process.env.SHOTS) await a.screenshot({ path: `${process.env.SHOTS}/loading.png` });
+  await expect(a.getByTestId("my-given-item").filter({ hasText: words })).toHaveCount(1, { timeout: 40_000 });
+  await expect(a.locator(".ah-loading")).toHaveCount(0, { timeout: 20_000 });
+  slow = 0;
   await into(a, "/my/shaken", 4);
   await expect(a.getByTestId("my-shaken-item").filter({ hasText: `Hand ${handId}` })).toHaveCount(1, { timeout: 30_000 });
   await into(a, "/my/given", 4);

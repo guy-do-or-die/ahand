@@ -57,9 +57,15 @@ export function packCopies<T>(records: readonly T[]): { groups: T[][]; tooLarge:
   return { groups, tooLarge };
 }
 
+/** A copy that opened: the event as it was signed, and what it holds. */
+export interface FoundCopy {
+  event: NostrEvent;
+  records: unknown[];
+}
+
 export interface CopiesRead {
   /** Every copy found that opens, by its event's id. */
-  found: Map<string, { event: NostrEvent; records: unknown[] }>;
+  found: Map<string, FoundCopy>;
   /** What each relay that answered to the end holds of them. */
   held: Map<string, Set<string>>;
 }
@@ -72,8 +78,9 @@ export const COPY_KEYS_AT_ONCE = 100;
  * With `since` only what was made after it is read: then `held` says nothing of what is older.
  * `toTheEnd`: a relay may give fewer than were asked for and say nothing, so a short page is not
  * the last one; the read ends with a page that brings nothing new.
+ * `onCopy` is told each copy once, as the first relay brings it: a silent relay holds the end of the read, not what the others gave.
  */
-export async function readCopies(relays: readonly string[], ring: readonly Required<BlobReader>[], options: ShortRelayOptions & { known?: ReadonlySet<string>; timeoutMs?: number; page?: number; pages?: number; since?: number; toTheEnd?: boolean } = {}): Promise<CopiesRead> {
+export async function readCopies(relays: readonly string[], ring: readonly Required<BlobReader>[], options: ShortRelayOptions & { known?: ReadonlySet<string>; timeoutMs?: number; page?: number; pages?: number; since?: number; toTheEnd?: boolean; onCopy?: (copy: FoundCopy) => void } = {}): Promise<CopiesRead> {
   const out: CopiesRead = { found: new Map(), held: new Map() };
   const strangers = new Set<string>();
   const page = options.page ?? 100;
@@ -96,7 +103,9 @@ export async function readCopies(relays: readonly string[], ring: readonly Requi
           const keys = by.get(event.pubkey);
           const records = keys && openCopy(keys, event);
           if (records) {
-            out.found.set(event.id, { event: { id: event.id, pubkey: event.pubkey, created_at: event.created_at, kind: event.kind, tags: event.tags, content: event.content, sig: event.sig }, records });
+            const copy = { event: { id: event.id, pubkey: event.pubkey, created_at: event.created_at, kind: event.kind, tags: event.tags, content: event.content, sig: event.sig }, records };
+            out.found.set(event.id, copy);
+            options.onCopy?.(copy);
             holds.add(event.id);
           } else strangers.add(event.id);
         }

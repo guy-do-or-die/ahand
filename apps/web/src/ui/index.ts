@@ -51,6 +51,7 @@ export { Linked } from "./Linked";
 export { linksIn, type WordsLink, type WordsPart } from "./links";
 export { Row, Rows } from "./Rows";
 export { LinkOut, type ShortOut } from "./LinkOut";
+export { Dots, Loading } from "./Loading";
 export { ActButton } from "./ActButton";
 export { Busy, Carried, stepOf, underWay } from "./Busy";
 export { StepList, type StepItem } from "./StepList";

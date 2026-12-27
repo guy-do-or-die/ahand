@@ -12,7 +12,7 @@ import { navigate } from "../../router";
 import { notShown } from "../../not-shown";
 import { NotFound } from "../../shell/NotFound";
 import { TID } from "../../testids";
-import { ErrorBand, money, Proof, QuietButton, SwipeButton, Title } from "../../ui";
+import { ErrorBand, money, Proof, QuietButton, SwipeButton, Title, Loading } from "../../ui";
 import { isListed, knownToken } from "../hand/useHeld";
 import { Go } from "../../ui/Sectioned";
 import { StateLine } from "../my/List";
@@ -103,9 +103,7 @@ function Hands() {
         <p className="m-0 text-[length:var(--fs-body-lg)] leading-snug">{t("hands.lead")}</p>
       </header>
       {shown.status === "loading" ? (
-        <p className="ah-label m-0" role="status">
-          {t("common.loading")}
-        </p>
+        <Loading>{t("common.loading")}</Loading>
       ) : shown.status === "failed" ? (
         <div className="flex flex-col items-start gap-3" data-testid={TID.hands.failed}>
           <ErrorBand what={t("hands.failed")} />

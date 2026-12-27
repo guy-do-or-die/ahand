@@ -16,13 +16,13 @@ import { useCardInk } from "../../shell/card-ink";
 import { showPerson } from "../../shell/person";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
-import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription } from "../../ui";
+import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading } from "../../ui";
 import { LogInButton, useWallet } from "../../wallet";
 import { handPath } from "../../chain/paths";
 import { AskerDownRow } from "../down/entry";
 import { RaiserDonate } from "../thank/Donate";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
-import { useRaisedCopies } from "../../store/copies";
+import { useRaisedCopies, useRaisedRead } from "../../store/copies";
 import { AnswerCard } from "./Answer";
 import { HandElsewhere } from "./Elsewhere";
 import { useAnswers, useInboxSight, useMyHand, useSecrets } from "./hooks";
@@ -37,7 +37,7 @@ import { watchKey } from "../../notify";
 import { raiseSettled } from "../give/signed-reply";
 import { ThankedReceipt } from "./Thanked";
 import { CopyAsk } from "./CopyAsk";
-import { Section, Title, UnlockBar, useOpensItself } from "./parts";
+import { Section, Title, UnlockBar, useComing, useOpensItself } from "./parts";
 
 type Shown =
   | { status: "idle" | "building" }
@@ -95,6 +95,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
     [chainId, core, handId, inboxSecret],
   );
   useRaisedCopies();
+  const coming = useComing(account, useRaisedRead());
   // What the person wrote about this Hand on their other devices.
   useEffect(() => {
     if (core && inboxSecret) void openOwnLines({ chainId, core, handId: handId.toString() }, inboxSecret);
@@ -175,7 +176,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             />
           </div>
         ) : (
-          <p className="ah-label m-0">{read.error ? t("common.time.offline") : t("common.loading")}</p>
+          read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("common.loading")}</Loading>
         )}
         {/* Past its end and still open: the reward goes back only when someone sends it, so the button is here as on the Hand's own page.
             The refund is sent on the app's own chain, so only a Hand on that chain gets it here. */}
@@ -215,7 +216,9 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       </div>
 
       {stored.status === "ok" && !record ? (
-        elsewhere ? (
+        elsewhere && coming === "copies" ? (
+          <Loading>{t("common.loading")}</Loading>
+        ) : elsewhere && coming === "keys" ? null : elsewhere ? (
           // The account's own Hand, raised elsewhere: the list leads here, so nothing is to be added by hand.
           <div className="flex flex-col gap-2" data-testid={TID.my.elsewhere}>
             <p className="m-0 font-semibold">{t("my.hand.elsewhere")}</p>
@@ -234,6 +237,7 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
         <Section rule label={t("my.answers.title")} testId={TID.my.answers} state={sight}>
           {answersLines(sight, answers.length, readOf(key)?.read ?? 0).map((line) => {
             const said = (
+              line.id === "my.answers.reading" ? <Loading key={line.id}>{t(line.id)}</Loading> :
               <p className={line.id === "my.answers.listening" ? "ah-label ah-label--dim m-0" : "ah-label m-0"} key={line.id}>
                 {t(line.id, line.values)}
                 {/* How many relays carry the answers is the lens's, added after the same sentence. */}

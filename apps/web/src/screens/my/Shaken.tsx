@@ -4,14 +4,15 @@ import { useHand } from "../../chain";
 import { t } from "../../i18n";
 import type { ShakenRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { useHelpedCopies } from "../../store/helped";
+import { useGivenRead, useHelpedCopies } from "../../store/helped";
 import { useWallet } from "../../wallet";
 import { OpenShelf } from "../give/OtherDevice";
 import { CopyAsk } from "./CopyAsk";
 import { useShaken } from "./hooks";
 import { StateLine } from "./List";
 import { TipsLine } from "./tips";
-import { Title } from "./parts";
+import { NothingHere, Title, useComing } from "./parts";
+import { Loading } from "../../ui";
 
 /** /my/shaken: the Hands this device passed on, and those the account passed on from its other devices, each with its place on the route and where the Hand stands now. */
 export default function MyShaken() {
@@ -19,6 +20,7 @@ export default function MyShaken() {
   const wallet = useWallet();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   useHelpedCopies();
+  const coming = useComing(account, useGivenRead());
   return (
     <div className="flex flex-col gap-8">
       <Title>{t("my.shaken.title")}</Title>
@@ -29,8 +31,11 @@ export default function MyShaken() {
           ))}
         </ul>
       ) : (
-        <p className="ah-label m-0">{shaken.status === "loading" ? t("common.loading") : t("my.shaken.empty")}</p>
+        <NothingHere loaded={shaken.status !== "loading"} coming={coming} account={account}>
+          {t("my.shaken.empty")}
+        </NothingHere>
       )}
+      {coming === "copies" && shaken.status === "ok" && shaken.value.length > 0 ? <Loading>{t("common.loading")}</Loading> : null}
       <OpenShelf account={account} />
       {account ? <CopyAsk offer /> : null}
     </div>

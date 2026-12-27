@@ -9,7 +9,7 @@ import { t, useLang } from "../../i18n";
 import { usePlace } from "../../router";
 import { rememberText, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { CopyRow, HandCard, handDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode, Title } from "../../ui";
+import { CopyRow, HandCard, handDescriptionOf, Disclose, ErrorBand, Qr, QuietButton, ReceiptTable, ActButton, day, money, qrOf, type QrCode, Title, Loading } from "../../ui";
 import { Logo } from "../../ui/Logo";
 import { CODE_MM, DPI_FOR_THREE_DOTS, MIN_MODULE_MM, moduleMm, offered, type Format } from "./fit";
 import { closingOf, namesHand, paperDate } from "./head";
@@ -91,7 +91,7 @@ function LinkPrint() {
       {!held ? (
         <Paste />
       ) : prepared.status === "checking" ? (
-        <p className="ah-label m-0">{t("print.checking")}</p>
+        <Loading>{t("print.checking")}</Loading>
       ) : prepared.status === "failed" ? (
         <ErrorBand what={t(prepared.id)} />
       ) : prepared.status === "refused" ? (
@@ -336,7 +336,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
       {!known ? (
         <ErrorBand what={t("print.receipt.unknown")} />
       ) : !view || decimals === undefined ? (
-        <p className="ah-label m-0">{read.error ? t("common.time.offline") : t("print.checking")}</p>
+        read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("print.checking")}</Loading>
       ) : state !== "thanked" && state !== "refunded" ? (
         <p className="ah-label m-0">{state === "missing" ? t("core.NotRaised") : t("print.receipt.open")}</p>
       ) : (
@@ -356,7 +356,7 @@ function ReceiptPrint({ chainId, handId }: { chainId: number; handId: bigint }) 
                   {t("print.receipt.mark", { chain: chainId })} · CORE <span className="normal-case">{CORE}</span>
                 </p>
               </header>
-              {rows ? <ReceiptTable rows={rows} decimals={decimals} listed={isListed(view?.token)} /> : <p className="ah-label m-0">{t("print.checking")}</p>}
+              {rows ? <ReceiptTable rows={rows} decimals={decimals} listed={isListed(view?.token)} /> : <Loading>{t("print.checking")}</Loading>}
               <div className="ah-print-receipt__foot">
                 <Code code={code} format="receipt" label={passport} />
                 <div className="flex min-w-0 flex-col gap-2">

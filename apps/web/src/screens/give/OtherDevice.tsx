@@ -7,7 +7,7 @@ import { useCopyState, useSyncOn } from "../../store/copies";
 import { codeIn, codePart, shareByCode, stopCode, takeCode, useHelpedCopies } from "../../store/helped";
 import { forget, openedLink, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
-import { LinkOut, QuietButton, useLens } from "../../ui";
+import { LinkOut, QuietButton, useLens, Loading } from "../../ui";
 import { unlock, unlockRefusedFor, unlockedFor } from "../../store/keys";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { CopyAsk } from "../my/CopyAsk";
@@ -20,13 +20,14 @@ import { coreOn, SITE } from "../my/place";
  * is open, a link made on the press carries them: it is not made before, since what it opens is
  * given to the relays then.
  */
-export function OtherDevice({ account, some }: { account: Address | undefined; some: boolean }) {
+export function OtherDevice({ account, some, coming }: { account: Address | undefined; some: boolean; coming: boolean }) {
   useHelpedCopies();
   const copy = useCopyState();
   const [code, setCode] = useState<Hex | "making" | "failed">();
   if (config.relays.length === 0) return null;
   if (account && copy === "open") {
     if (!some) return null;
+    if (coming) return <Loading>{t("common.loading")}</Loading>;
     return (
       <p className="ah-label ah-label--dim m-0" data-testid={TID.my.otherDevice}>
         {t("my.other.there")}

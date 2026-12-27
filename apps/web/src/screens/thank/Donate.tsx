@@ -12,7 +12,7 @@ import { SendNote } from "../../shell/SendNote";
 import { UpNext } from "../../shell/signals";
 import { handKey } from "../../store/db";
 import { TID } from "../../testids";
-import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, stepOf, TxRail, WindowWhy } from "../../ui";
+import { ActButton, addrsIn, Carried, CostLine, ErrorBand, Proof, Row, StepList, stepOf, TxRail, WindowWhy, Loading } from "../../ui";
 import { Go } from "../../ui/Sectioned";
 import { approvalProbe, ConnectSheet, donatedProbe, mintedProbe, ownWindow, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { baresTitle, countAfter } from "../down/model";
@@ -349,7 +349,7 @@ export function Donate({ side, chainId, core, handId, hand, give, list }: { side
                 </div>
               ) : (
                 // It holds the line the cost will stand on, so the button does not move from under a finger when the cost comes.
-                <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p>
+                <Loading>{t("common.cost.checking")}</Loading>
               )
             ) : null}
             <ActButton

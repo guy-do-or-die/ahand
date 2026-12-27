@@ -8,7 +8,7 @@ import { isCopy } from "../../config/own-rpc";
 import { t } from "../../i18n";
 import { KEEPS, readKept, resumeKeeping, stopKeeping, type Kept } from "../../keep";
 import { TID } from "../../testids";
-import { ProofPage, CopyRow, ErrorBand, Mark, QuietButton, count, useLang, Title } from "../../ui";
+import { ProofPage, CopyRow, ErrorBand, Mark, QuietButton, count, useLang, Title, Loading } from "../../ui";
 import { capDays, derive, paidShakesAtWorst, readServedBuild, reproduceLine, type ServedBuild } from "./facts";
 import { LIMIT_NUMBERS } from "./limits";
 import "./core.css";
@@ -198,7 +198,7 @@ function CoreScreenBody() {
             {chainName(config.chain)} · {t("core.chainId", { id: config.chain.id })}
           </span>
         </Row>
-        {chain.state === "reading" ? <p className="ah-meta m-0">{t("core.reading")}</p> : null}
+        {chain.state === "reading" ? <Loading>{t("core.reading")}</Loading> : null}
         {chain.state === "failed" ? <ErrorBand what={t("core.offline")} kept={t("core.offline.kept")} /> : null}
         {absent ? (
           <div className="core-claim" data-testid={TID.core.absent}>
@@ -291,7 +291,7 @@ function CoreScreenBody() {
 
       <Part title={t("core.buildTitle")} testid={TID.core.buildHash} data-state={isCopy() ? "copy" : build.state === "done" ? build.value.kind : build.state}>
         {isCopy() ? <p className="m-0">{t("core.build.copy")}</p> : null}
-        {!isCopy() && build.state !== "done" ? <p className="ah-meta m-0">{t("core.build.reading")}</p> : null}
+        {!isCopy() && build.state !== "done" ? <Loading>{t("core.build.reading")}</Loading> : null}
         {build.state === "done" && build.value.kind === "none" ? <p className="m-0">{t("core.build.none")}</p> : null}
         {build.state === "done" && build.value.kind === "served" ? (
           <>

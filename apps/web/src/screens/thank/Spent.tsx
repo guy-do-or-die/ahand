@@ -6,7 +6,7 @@ import { clientOf } from "../../chain";
 import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Disclose, Proof, count, day, minute } from "../../ui";
+import { Disclose, Proof, count, day, minute, Loading } from "../../ui";
 import { spentOf, totalSpent, usdOfWei, type Spent } from "./model";
 
 /** One transaction's cost, and the time of the block that holds it once that block was read. */
@@ -62,9 +62,12 @@ export function ThankSpent({ sent, inHand, chainId, raiser }: { sent: readonly H
   const reading = useSpent(sent, inHand, chainId, raiser);
   if (sent.length === 0) return null;
   if (reading.status !== "read") {
-    return (
-      <p className="ah-label m-0" role="status" data-testid={TID.thank.spent} data-status={reading.status}>
-        {t(reading.status === "reading" ? "thank.spent.reading" : "thank.spent.unread")}
+    const at = { "data-testid": TID.thank.spent, "data-status": reading.status };
+    return reading.status === "reading" ? (
+      <Loading {...at}>{t("thank.spent.reading")}</Loading>
+    ) : (
+      <p className="ah-label m-0" role="status" {...at}>
+        {t("thank.spent.unread")}
       </p>
     );
   }

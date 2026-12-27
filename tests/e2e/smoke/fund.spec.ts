@@ -568,7 +568,7 @@ test("a sum under a cent is said whole, its cost comes without moving the button
   await page.route((url) => url.href.startsWith(stand.rpc), slow);
   const top = () => send(page).evaluate((button) => Math.round(button.getBoundingClientRect().top + window.scrollY));
   await row(page).click();
-  await expect(page.getByText("Working out what it costs…")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Working out what it costs")).toBeVisible({ timeout: 20_000 });
   await expect(send(page)).toHaveText("Send $0.015");
   const before = await top();
   await expect(page.getByTestId("thank-fund-cost")).toBeVisible({ timeout: 20_000 });

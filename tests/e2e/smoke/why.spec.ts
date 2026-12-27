@@ -135,7 +135,7 @@ test("raise, at the page's end with the network slow: the button does not move w
   await typed(page);
   await page.evaluate(() => window.scrollTo(0, 1e6));
   const cost = page.getByTestId("raise-cost");
-  await expect(page.getByText("Working out what it costs…")).toBeVisible();
+  await expect(page.getByText("Working out what it costs")).toBeVisible();
   await expect(cost).toHaveCount(0);
   const top = () => page.getByTestId("raise-swipe").evaluate((button) => Math.round(button.getBoundingClientRect().top));
   const before = await top();

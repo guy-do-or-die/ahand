@@ -13,7 +13,7 @@ import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { ccipReadIsHere } from "../../chain/ccip";
 import { addressOf, openedLink } from "../../store/memory";
-import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title, Tick, ActButton } from "../../ui";
+import { addrsIn, ProofPage, RaiserText, ErrorBand, Mark, QuietButton, count, day, minute, percent, shortAddress, useLang, type Lang, Title, Tick, ActButton, Loading } from "../../ui";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { agree, answerName, canStillThank, coreSentences, handNow, hereAnswer, standingOf, stepKey, type CoreAnswer, type HandNow, type HereAnswer, type Standing } from "./model";
 import { readOffline, type OfflineReading, type OfflineWords } from "./offline";
@@ -587,7 +587,7 @@ function CheckScreenBody() {
             <p className="m-0">{here.state === "offline" ? t("check.offline.body") : t("check.here.body")}</p>
             {here.state === "offline" && here.reading ? <OfflineView reading={here.reading} lang={lang} /> : null}
             {here.state === "offline" && !here.reading ? <p className="check-unchecked m-0">{t("check.offline.unchecked")}</p> : null}
-            {here.state === "reading" ? <p className="ah-meta m-0">{t("check.core.asking")}</p> : null}
+            {here.state === "reading" ? <Loading>{t("check.core.asking")}</Loading> : null}
             {here.state === "failed" ? (
               <ErrorBand
                 what={`${t("check.error.title")} ${here.other ? t(here.other.id, here.other.values) : t(here.messageId)}`}
@@ -613,7 +613,7 @@ function CheckScreenBody() {
           <section className="check-part" data-testid={TID.check.coreAnswer} data-state={core.state} data-value={core.state === "done" ? answerName(core.answer, "accepted") : ""}>
             <h2 className="check-part__title">{t("check.core.title")}</h2>
             <p className="m-0">{t("check.core.body")}</p>
-            {core.state === "reading" || core.state === "waiting" ? <p className="ah-meta m-0">{t("check.core.asking")}</p> : null}
+            {core.state === "reading" || core.state === "waiting" ? <Loading>{t("check.core.asking")}</Loading> : null}
             {core.state === "offline" ? <p className="check-unchecked m-0">{t("check.core.notAsked")}</p> : null}
             {core.state === "skipped" ? <p className="check-unchecked m-0">{t("check.core.skipped")}</p> : null}
             {core.state === "failed" ? <ErrorBand what={t(UNKNOWN)} kept={t("check.error.kept")} /> : null}

@@ -6,6 +6,7 @@ import { clockTime, day, second } from "./format";
 import { Linked } from "./Linked";
 import { Tick } from "./Tick";
 import { useWords } from "./words";
+import { Dots } from "./Loading";
 
 /** One message of a conversation. */
 export interface ChatLine {
@@ -75,10 +76,8 @@ export function Chat({ lines, label, their, peer, testId, replies, links = true 
             <p className="ah-chat__bubble">
               {line.mine || their ? <span className="sr-only">{line.mine ? words.you : their}: </span> : null}
               {line.writing ? (
-                <span className="ah-chat__writing" role="img" aria-label={words.writing}>
-                  <i />
-                  <i />
-                  <i />
+                <span role="img" aria-label={words.writing}>
+                  <Dots />
                 </span>
               ) : (
                 links ? <Linked text={line.text} /> : line.text

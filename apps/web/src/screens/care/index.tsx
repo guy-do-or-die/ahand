@@ -13,7 +13,7 @@ import { notShown } from "../../not-shown";
 import { handKey } from "../../store/db";
 import { useMyHand } from "../my/hooks";
 import { TID } from "../../testids";
-import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, stepOf, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle } from "../../ui";
+import { RaiserText, Carried, CopyRow, CostLine, StepList, TermPick, WindowWhy, HandCard, handDescriptionOf, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, ActButton, stepOf, TxRail, day, money, type HandDescription, type MoneyReading, type TxReached, Title as ScreenTitle, Loading } from "../../ui";
 import { approvalProbe, LogInButton, extendedProbe, fundedProbe, ownWindow, pressedNow, useKeptSend, useWallet, type KeptSend, type SendResult } from "../../wallet";
 import { handPath, LINK_OPTIONS } from "../../chain/paths";
 import { exactMoney } from "../raise/exact";
@@ -92,7 +92,7 @@ export default function CareScreen({ params }: ScreenProps) {
     return (
       <Frame>
         <Title id={handId} mine={raisedHere} />
-        <p className="ah-label m-0">{read.error ? t("common.time.offline") : t("care.loading")}</p>
+        {read.error ? <p className="ah-label m-0">{t("common.time.offline")}</p> : <Loading>{t("care.loading")}</Loading>}
       </Frame>
     );
   }
@@ -511,7 +511,7 @@ function Priced({ cost }: { cost: CostRead }) {
   }
   if (cost.status === "offline") return <p className="ah-note m-0">{t("common.time.offline")}</p>;
   // It holds the cost's line over the button, which would otherwise move when the cost is known.
-  return cost.status === "checking" ? <p className="ah-label ah-label--dim m-0">{t("common.cost.checking")}</p> : null;
+  return cost.status === "checking" ? <Loading>{t("common.cost.checking")}</Loading> : null;
 }
 
 /**

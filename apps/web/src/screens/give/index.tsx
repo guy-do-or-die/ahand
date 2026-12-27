@@ -40,8 +40,7 @@ import {
   type PayeeChoice,
   useLens,
   useWords,
-  Title as ScreenTitle,
-} from "../../ui";
+  Title as ScreenTitle, Loading } from "../../ui";
 import { Poster } from "../raise/parts";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
 import { SectionStrip, usePinned } from "../../ui/SectionStrip";
@@ -132,9 +131,7 @@ export default function GiveScreen() {
     return (
       <Frame>
         <Title />
-        <p className="ah-meta m-0" data-testid={TID.give.checking}>
-          {t("give.opening")}
-        </p>
+        <Loading data-testid={TID.give.checking}>{t("give.opening")}</Loading>
       </Frame>
     );
   }
@@ -382,7 +379,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       <ErrorBand what={t("common.time.offline")} kept={t("give.offline.kept")} />
     </div>
   ) : (
-    <p className="ah-meta m-0">{t("give.opening")}</p>
+    <Loading>{t("give.opening")}</Loading>
   );
 
   if (phase.kind === "done") {

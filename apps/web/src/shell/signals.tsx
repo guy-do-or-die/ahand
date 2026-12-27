@@ -8,7 +8,7 @@ import { t, useLang } from "../i18n";
 import { TID } from "../testids";
 import { exactMoney } from "../screens/raise/exact";
 import { count } from "../ui/format";
-import { useLens } from "../ui";
+import { useLens, Dots } from "../ui";
 import { SignalRing } from "../ui/SignalRing";
 import type { Probe } from "../chain/finality";
 import { raiseMintedProbe, shakeMintedProbe, takesMany, useKeptSend, type SendResult } from "../wallet";
@@ -488,11 +488,7 @@ export function SignalsRow({ read, lens, facts, mine }: { read: SignalsRead | un
                 <span className="ah-signal__more" aria-hidden="true">
                   {recording && picked?.row.id === row.id ? (
                     // On their way: the three dots of a message on its way, in the figure's place.
-                    <span className="ah-chat__writing">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
+                    <Dots />
                   ) : (
                     `+${more}`
                   )}

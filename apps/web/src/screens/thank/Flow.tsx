@@ -9,7 +9,7 @@ import { clientOf, useChainStatus, useCost, useHand, useNow } from "../../chain"
 import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money } from "../../ui";
+import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money, Loading } from "../../ui";
 import { ConnectSheet, ownWindow, thankedProbe, freeAtPress, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
@@ -358,7 +358,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
               {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
             />
           ) : (
-            <p className="ah-label m-0">{t("common.loading")}</p>
+            <Loading>{t("common.loading")}</Loading>
           )}
 
       </Section>
@@ -397,7 +397,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
               {cost.status === "ok" ? (
                 <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} free={free} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
               ) : (
-                <p className="ah-meta m-0">{t("thank.costChecking")}</p>
+                <Loading>{t("thank.costChecking")}</Loading>
               )}
             </div>
           ) : null}

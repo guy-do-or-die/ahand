@@ -8,7 +8,7 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { TID } from "../../testids";
-import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows, type RouteHand } from "../../ui";
+import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows, type RouteHand, Loading } from "../../ui";
 import { receiptPeople } from "../../ui/receipt-people";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
@@ -65,7 +65,7 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals, listed
   return (
     <div className="flex flex-col gap-5" data-testid={TID.hand.closed} data-value={state}>
       <div className="flex flex-col gap-3">
-        {receipt.status === "reading" ? <p className="ah-meta m-0">{t("hand.receipt.reading")}</p> : null}
+        {receipt.status === "reading" ? <Loading>{t("hand.receipt.reading")}</Loading> : null}
         {receipt.status === "read" ? (
           <>
             <ReceiptTable rows={receipt.rows} {...(route ? { people: receiptPeople(receipt.rows, route.shakes, route.hands) } : {})} decimals={decimals} listed={listed} />

@@ -18,6 +18,7 @@ import { Handy } from "./Handy";
 import { LangSwitch } from "./LangSwitch";
 import { LensToggle } from "./LensToggle";
 import { askToEnter, showMe, useEntering, usePersonShown } from "./person";
+import { Loading, Dots } from "../ui";
 
 /** The person sheet reads the chain and this device's store: it loads when first opened. */
 const PersonSheet = lazy(() => import("./PersonSheet"));
@@ -96,11 +97,7 @@ function Viewer() {
     return (
       <span className="ah-person-btn ah-person-btn--opening" role="status" aria-label={t("common.person.opening")} title={t("common.person.opening")} data-testid={TID.shell.comingBack}>
         <span className="ah-person-wait" aria-hidden="true">
-          <span className="ah-chat__writing">
-            <i />
-            <i />
-            <i />
-          </span>
+          <Dots />
         </span>
       </span>
     );
@@ -242,14 +239,6 @@ export function Footer() {
   );
 }
 
-function Loading() {
-  return (
-    <p role="status" className="m-0 px-6 py-12 text-[length:var(--fs-body-xs)] text-[color:var(--ink-quiet)] md:px-10">
-      {t("common.loading")}
-    </p>
-  );
-}
-
 /** The page: the header (with the ribbon in it), the screen inside its error boundary, footer. */
 export function Shell({ path, children }: { path: string; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
@@ -274,7 +263,7 @@ export function Shell({ path, children }: { path: string; children: ReactNode })
       </button>
       <Header />
       <main ref={main} id="main" tabIndex={-1} data-testid={TID.shell.main} className="flex-1 outline-none">
-        <Suspense fallback={<Loading />}>{children}</Suspense>
+        <Suspense fallback={<Loading className="px-6 py-12 md:px-10">{t("common.loading")}</Loading>}>{children}</Suspense>
       </main>
       <Footer />
       <PersonHost />

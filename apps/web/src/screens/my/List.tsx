@@ -11,7 +11,7 @@ import { refKey } from "../../lists";
 import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
-import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens } from "../../ui";
+import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading } from "../../ui";
 import { LogInButton, resume, useWallet } from "../../wallet";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
@@ -23,9 +23,9 @@ import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
 import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
 import { CopyAsk } from "./CopyAsk";
-import { Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useOpensItself } from "./parts";
+import { Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useComing, useOpensItself } from "./parts";
 import { useTypedSigner } from "../../wallet";
-import { useCopyState, useRaisedCopies } from "../../store/copies";
+import { useCopyState, useRaisedCopies, useRaisedRead } from "../../store/copies";
 import { handPath } from "../../chain/paths";
 
 /**
@@ -43,6 +43,7 @@ export default function MyList() {
   const said = useSaid(mine);
   const copy = useCopyState();
   useRaisedCopies();
+  const coming = useComing(account, useRaisedRead());
 
   return (
     <div className="flex flex-col gap-8">
@@ -62,7 +63,7 @@ export default function MyList() {
           ))}
         </ul>
       ) : !loaded || (account && whole === undefined) ? (
-        <p className="ah-label m-0">{t("common.loading")}</p>
+        <Loading>{t("common.loading")}</Loading>
       ) : (
         <div className="flex flex-col items-start gap-3" data-testid={TID.my.empty}>
           <p className="m-0 text-[length:var(--fs-card-title-lg)] font-extrabold tracking-[-0.02em]">{t(whole ? "my.empty.account" : "my.empty")}</p>
@@ -89,7 +90,9 @@ export default function MyList() {
         </p>
       ) : null}
       {/* One line on where the words are: for the hands that have none here, or else for those that do. */}
-      {mine.length > kept ? (
+      {coming === "copies" && some ? (
+        <Loading>{t("common.loading")}</Loading>
+      ) : coming === "keys" ? null : mine.length > kept ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.noWords} data-value={mine.length - kept}>
           {t(copy === "open" ? "my.noWordsYet" : "my.noWords")}
         </p>
@@ -499,7 +502,7 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
           {t("my.lens.rebuildGo")}
         </QuietButton>
       </form>
-      {state.status === "searching" ? <p className="ah-label m-0">{t("my.lens.rebuildSearching", { max: String(MATCH_ROOT_MAX_N) })}</p> : null}
+      {state.status === "searching" ? <Loading>{t("my.lens.rebuildSearching", { max: String(MATCH_ROOT_MAX_N) })}</Loading> : null}
       {state.status === "error" ? (
         <p className="ah-label m-0" role="status" data-testid={TID.my.rebuildError} data-value={state.id}>
           {t(state.id, state.values)}

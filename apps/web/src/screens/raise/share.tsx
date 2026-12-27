@@ -7,7 +7,7 @@ import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title } from "../../ui";
+import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title, Loading } from "../../ui";
 import { CopyAsk } from "../my/CopyAsk";
 import { saved, type Up } from "./flow";
 import { useRaisedCopies } from "../../store/copies";
@@ -63,7 +63,11 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
   // The short link of the written address, made once it is on screen (short-view.tsx): open for a public Hand.
   const short = useShort(written?.address ?? "", up.record.mode === "public");
   const lists = useLists(up, written ? shortOrLong(short, written.address) : undefined);
-  const listLine = lists ? (
+  const listLine = lists?.value === "offering" ? (
+    <Loading data-testid={TID.raise.listed} data-value={lists.value}>
+      {t(LIST_LINE.offering, { lists: lists.names.join(", ") })}
+    </Loading>
+  ) : lists ? (
     <p className={`ah-label m-0${lists.value === "listed" ? "" : " ah-label--dim"}`} data-testid={TID.raise.listed} data-value={lists.value} role="status">
       {t(LIST_LINE[lists.value], { lists: lists.names.join(", ") })}{" "}
       {lists.value === "listed" && !mustSave ? (

@@ -5,12 +5,13 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
-import { Proof, QuietButton, useLens } from "../../ui";
+import { Proof, QuietButton, useLens, Loading } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
 import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
+import { useCopyState, useSyncOn, type ShelfRead } from "../../store/copies";
 
 /** The heading every screen of this pair carries: the app's one screen heading (ui/Title.tsx). */
 export { Title } from "../../ui";
@@ -40,6 +41,36 @@ export function useOpensItself(account: Address | undefined): boolean {
   if (unlockedFor(place.chainId, place.core, account)) return false;
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
   return quiet && !unlockRefusedFor(place.chainId, place.core, account);
+}
+
+/**
+ * What is still on its way to a list from the account's other devices. "keys": the account is
+ * being let in and its keys open by themselves (`UnlockBar` says so where it stands). "copies":
+ * they are being read. "locked": what they hold is not known, and nothing goes until the person
+ * presses or opens the list. Undefined: nothing is on its way, and the list is all there is.
+ */
+export function useComing(account: Address | undefined, read: ShelfRead): "keys" | "copies" | "locked" | undefined {
+  const opening = useOpensItself(account);
+  const wallet = useWallet();
+  const lens = useLens();
+  const sync = useSyncOn();
+  const copy = useCopyState();
+  const place = keysPlace();
+  if (!place || config.relays.length === 0 || sync === false) return undefined;
+  if (opening) return "keys";
+  if (!account) return undefined;
+  if (copy === "open") return read === "read" ? undefined : read === "reading" ? "copies" : "locked";
+  if (copy === "off") return undefined;
+  if (copy === "closed") return unlockedFor(place.chainId, place.core, account)?.master ? "copies" : "locked";
+  const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
+  return quiet && copy !== "refused" ? "copies" : "locked";
+}
+
+/** In place of an empty list: that it is empty, said only once it is known, and until then one line that it is on its way. */
+export function NothingHere({ loaded, coming, account, children }: { loaded: boolean; coming: ReturnType<typeof useComing>; account: Address | undefined; children: string }) {
+  // With an account in, the line that its keys are opening is `UnlockBar`'s, under the list.
+  if (loaded && coming === "keys" && account) return null;
+  return loaded && (coming === undefined || coming === "locked") ? <p className="ah-label m-0">{children}</p> : <Loading>{t("common.loading")}</Loading>;
 }
 
 /**
@@ -99,9 +130,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   if (!account && comingBack) {
     // Logged in and being let back in: the same quiet line as while the lock opens by itself.
     return (
-      <p className="ah-label ah-label--dim m-0" data-testid={TID.my.unlock} data-value="opening" role="status">
-        {t("my.unlock.opening")}
-      </p>
+      <Loading data-testid={TID.my.unlock} data-value="opening">{t("my.unlock.opening")}</Loading>
     );
   }
   if (!account) return <p className="ah-label m-0">{t("my.unlock.logIn")}</p>;
@@ -123,9 +152,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   // Being asked by itself: one quiet line, and no button to press meanwhile.
   if (quiet && !problem) {
     return (
-      <p className="ah-label ah-label--dim m-0" data-testid={TID.my.unlock} data-value="opening" role="status">
-        {t("my.unlock.opening")}
-      </p>
+      <Loading data-testid={TID.my.unlock} data-value="opening">{t("my.unlock.opening")}</Loading>
     );
   }
   return (

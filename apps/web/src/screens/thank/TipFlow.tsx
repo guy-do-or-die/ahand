@@ -7,7 +7,7 @@ import { config, PAYEE_CONTRACTS } from "../../config";
 import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
-import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, stepOf, TxRail, useLens, WindowWhy, type MoneyReading, ActButton } from "../../ui";
+import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, stepOf, TxRail, useLens, WindowWhy, type MoneyReading, ActButton, Loading } from "../../ui";
 import { approvalProbe, ConnectSheet, ownWindow, tippedProbe, useKeptSend, useWallet, type SendResult } from "../../wallet";
 import { exactMoney } from "../raise/exact";
 import type { Checked } from "./check";
@@ -159,7 +159,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
               {...(now ? { block: { number: now.number, timestamp: now.timestamp } } : {})}
             />
           ) : (
-            <p className="ah-label m-0">{t("common.loading")}</p>
+            <Loading>{t("common.loading")}</Loading>
           )}
 
       </Section>
@@ -187,7 +187,7 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
               {cost.status === "ok" ? (
                 <CostLine cost={cost.cost} prices={config.prices} gas={cost.gas} {...(cost.usdc ? { usdc: cost.usdc } : {})} />
               ) : (
-                <p className="ah-meta m-0">{t("thank.costChecking")}</p>
+                <Loading>{t("thank.costChecking")}</Loading>
               )}
             </div>
           ) : null}

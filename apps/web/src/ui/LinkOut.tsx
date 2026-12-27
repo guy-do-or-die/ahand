@@ -9,6 +9,7 @@ import { QuietButton } from "./QuietButton";
 import { Row, Rows } from "./Rows";
 import { Sheet } from "./Sheet";
 import { useWords } from "./words";
+import { Loading } from "./Loading";
 
 /**
  * A ready link and the ways to hand it on: the one drawing of it, whichever screen made the link
@@ -129,9 +130,7 @@ export function LinkOut({
           {short === undefined ? (
             copyRow(address)
           ) : !settled ? (
-            <p className="ah-meta m-0" role="status" data-testid={TID.short.making}>
-              {words.short.making}
-            </p>
+            <Loading data-testid={TID.short.making}>{words.short.making}</Loading>
           ) : (
             <div className="flex flex-col gap-2" data-testid={TID.short.row} data-value={short.status}>
               {copyRow(shown)}
