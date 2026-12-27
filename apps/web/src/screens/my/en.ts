@@ -13,7 +13,6 @@ const en = {
   "my.places.given": "Given",
   "my.raise": "Raise a hand",
   "my.deviceOnly": "Your words are kept on this device only. Your own link still opens your hand.",
-  "my.deviceToo": "Your other devices show this list once you log in there.",
   "my.copy.ask": "Show them here",
   "my.copy.why": "One more confirmation brings your hands, answers and conversations from your other devices. It moves no money.",
   "my.copy.keep": "Open it on your other devices too",
@@ -49,7 +48,6 @@ const en = {
   "my.mine.delivered": "Delivered to {acks} of {of, plural, one {# relay} other {# relays}}.",
   "my.mine.waiting": "Not delivered yet. While any page of this site is open, this device tries again.",
 
-  "my.other.there": "Your other devices show these answers once you log in there.",
   "my.other.make": "Continue on another device",
   "my.other.link": "Open this link once on your other device. Whoever has it reads what you answer from here, later answers too, and can write as you.",
   "my.other.stop": "Stop this link",

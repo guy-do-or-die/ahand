@@ -200,7 +200,6 @@ export const TID = {
     item: "my-item", // data-value: handKey
     empty: "my-empty",
     emptyLogIn: "my-empty-log-in",
-    otherDevice: "my-other-device", // data-value: how many answers wait to go to the account's other devices
     otherMake: "my-other-make", // makes the link that carries the answers of a person with no account
     otherLink: "my-other-link", // data-value: that link
     otherStop: "my-other-stop", // that link carries nothing more

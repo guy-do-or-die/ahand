@@ -25,15 +25,8 @@ export function OtherDevice({ account, some, coming }: { account: Address | unde
   const copy = useCopyState();
   const [code, setCode] = useState<Hex | "making" | "failed">();
   if (config.relays.length === 0) return null;
-  if (account && copy === "open") {
-    if (!some) return null;
-    if (coming) return <Loading>{t("common.loading")}</Loading>;
-    return (
-      <p className="ah-label ah-label--dim m-0" data-testid={TID.my.otherDevice}>
-        {t("my.other.there")}
-      </p>
-    );
-  }
+  // With an account's shelf open there is nothing to say: it is simply there (the person sheet's Sync says so once).
+  if (account && copy === "open") return some && coming ? <Loading>{t("common.loading")}</Loading> : null;
   // The link is for a person with no account: it carries nothing an account wrote here.
   if (account) return <CopyAsk offer />;
   if (!some) return null;

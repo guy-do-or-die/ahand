@@ -89,16 +89,16 @@ export default function MyList() {
           {t("my.partial")}
         </p>
       ) : null}
-      {/* One line on where the words are: for the hands that have none here, or else for those that do. */}
+      {/* One line on where the words are: for the hands that have none here, or else that they are on this device alone. With sync there is nothing to say. */}
       {coming === "copies" && some ? (
         <Loading>{t("common.loading")}</Loading>
       ) : coming === "keys" ? null : mine.length > kept ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.noWords} data-value={mine.length - kept}>
           {t(copy === "open" ? "my.noWordsYet" : "my.noWords")}
         </p>
-      ) : some ? (
+      ) : some && copy !== "open" ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly} data-value={copy}>
-          {t(copy === "open" ? "my.deviceToo" : "my.deviceOnly")}
+          {t("my.deviceOnly")}
         </p>
       ) : null}
 
