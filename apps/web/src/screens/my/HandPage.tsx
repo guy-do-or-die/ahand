@@ -36,6 +36,7 @@ import { sawSaid } from "./said";
 import { watchKey } from "../../notify";
 import { raiseSettled } from "../give/signed-reply";
 import { ThankedReceipt } from "./Thanked";
+import { CopyAsk } from "./CopyAsk";
 import { Section, Title, UnlockBar, useOpensItself } from "./parts";
 
 type Shown =
@@ -207,6 +208,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             <LogInButton />
             {/* The account's own Hand raised elsewhere: its words may be in the copy these keys open. */}
             {record || elsewhere ? <UnlockBar account={account} /> : null}
+            {/* The second confirmation: with the words here it gives this Hand to the account's other devices, and without them it brings them. Refused, it stands again only where the words are missing. */}
+            {account && (record || elsewhere) ? <CopyAsk up={record !== undefined} offer={elsewhere} /> : null}
           </>
         )}
       </div>
