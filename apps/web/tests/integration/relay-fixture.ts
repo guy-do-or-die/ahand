@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { plugin } from "bun";
 import { nostrTransport, newChatKey, type ChatKey, type Envelope, type Hex } from "@ahand/deliver";
 import {
+  answerData,
   domain,
   encodeGive,
   encodeLive,
@@ -103,10 +104,10 @@ async function shakeOn(link: Uint8Array, payee: Address): Promise<Uint8Array> {
 }
 
 /** A give address on `link`, confirmed by `signerKey`; `confirmKey`, when given, signs in its place (a broken confirmation). */
-async function give(link: Uint8Array, signerKey: Hex, payee: Address, confirmKey: Hex = signerKey): Promise<string> {
+async function give(link: Uint8Array, signerKey: Hex, payee: Address, confirmKey: Hex = signerKey, dataHash: Hex = zeroHash): Promise<string> {
   const opened = await openLink(link, getHand, options);
   const signer = privateKeyToAccount(signerKey).address;
-  const g = { signer, payee, claimBps: opened.end.claimBps, routeHash: opened.end.routeHash, dataHash: zeroHash };
+  const g = { signer, payee, claimBps: opened.end.claimBps, routeHash: opened.end.routeHash, dataHash };
   const keySig = await signGiveWithKey(opened.linkKey!, opened.domain, opened.hand, g);
   const giverSig = toCoreSignature(await privateKeyToAccount(confirmKey).signTypedData(giveTypedData(opened.domain, opened.hand, g)));
   const bytes = await encodeGive({ domain: opened.domain, hand: opened.hand, signedShakes: opened.signedShakes, signedGive: { give: g, keySig, giverSig }, attachments: opened.linkPart }, options);
@@ -124,6 +125,13 @@ export const A = await give(L3, giverKey, at("H"));
 export const Abroken = await give(L3, giverKey, at("H"), generatePrivateKey());
 /** The tail cut: P1 passes again to a fresh key, and a one-time key answers paying the same H. */
 export const B = await give(await shakeOn(L1, at("P1")), generatePrivateKey(), at("H"));
+
+/** An answer with these words from an account of its own, as /give makes it: the link, who signed, and the salt the words were hashed under. `confirmKey` as in `give`. */
+export async function answerWith(words: string, confirmKey?: Hex): Promise<{ giveLink: string; signer: Address; salt: Hex }> {
+  const key = generatePrivateKey();
+  const { dataHash, salt } = answerData(words);
+  return { giveLink: await give(L3, key, at("H"), confirmKey ?? key, dataHash), signer: privateKeyToAddress(key), salt };
+}
 
 /** A Give's hash, as /thank and the inbox key it. */
 export async function hashOf(address: string): Promise<Hex> {

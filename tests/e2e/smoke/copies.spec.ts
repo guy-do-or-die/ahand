@@ -167,3 +167,77 @@ test("sync turned off on a device: a hand raised there stays there, and turned o
   await expect(b.getByTestId("my-item").filter({ hasText: title })).toHaveCount(1, { timeout: 30_000 });
   for (const page of [a, b]) await page.context().close();
 });
+
+/** Answers with nobody logged in: a throwaway account of the page signs. */
+async function answeredAlone(page: Page, address: string, words: string, payee: string): Promise<void> {
+  await onward(page, address, "/give");
+  await page.getByTestId("give-words").fill(words);
+  await page.getByRole("radio", { name: "Someone else" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(payee);
+  await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", payee);
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", /^[1-9]/, { timeout: 30_000 });
+}
+
+test("with no account a link carries the answers that are here now to another device, where they are marked and can be let go of", async ({ browser }) => {
+  const at = Date.now() % 1_000_000;
+  const words = `I know a tailor, since ${at}`;
+  const r = await device(browser);
+  const { address } = await raised(r, 2, `Who knows a tailor ${at}`);
+  const a = await device(browser);
+  await answeredAlone(a, address, words, "0x90F79bf6EB2c4f870365E785982E1f101E93b906");
+  await a.goto("/my/given");
+  await a.getByTestId("my-other-make").click();
+  const link = a.getByTestId("my-other-link");
+  await expect(link).toBeVisible({ timeout: 20_000 });
+  if (process.env.SHOTS) await a.screenshot({ path: `${process.env.SHOTS}/link.png`, fullPage: true });
+  const carried = (await link.getAttribute("data-value"))!;
+
+  const b = await device(browser);
+  await b.goto(carried);
+  await expect(b.getByTestId("my-given-item")).toHaveCount(0);
+  await b.getByTestId("my-other-take").click();
+  const row = b.getByTestId("my-given-item").filter({ hasText: words });
+  await expect(row).toContainText("by link", { timeout: 20_000 });
+  await row.locator("a").first().click();
+  await expect(b.getByTestId("my-other-brought")).toBeVisible();
+  await expect(b.getByTestId("my-given-thread")).toContainText(words);
+  if (process.env.SHOTS) await b.screenshot({ path: `${process.env.SHOTS}/brought.png`, fullPage: true });
+  await b.getByTestId("my-other-drop").click();
+  await expect(b.getByTestId("my-given-list")).toBeVisible();
+  await expect(row).toHaveCount(0);
+  expect(await dumpDb(b)).not.toContain(words);
+
+  await a.getByTestId("my-other-stop").click();
+  await expect(a.getByTestId("my-other-stopped")).toHaveAttribute("data-value", "stopped", { timeout: 20_000 });
+  const c = await device(browser);
+  await c.goto(carried);
+  await c.getByTestId("my-other-take").click();
+  await expect(c.getByText("This link has nothing to bring.")).toBeVisible({ timeout: 20_000 });
+  for (const page of [r, a, b, c]) await page.context().close();
+});
+
+test("a second answer written with the first one's chat key stops the raiser before the money: the address stands to be compared, and only a press brings the button", async ({ browser }) => {
+  const r = await device(browser);
+  const { handId, address } = await raised(r, 2, `Who mends a violin ${Date.now() % 1_000_000}`);
+  const own = craft<{ address: string; giveHash: string }>("give", address, "--giver", "4");
+  const first = craft<{ acks: number; chatSecret: string }>("deliver-send", own.address, "--text", "I do, in Tbilisi");
+  await into(r, `/my/raised/${handId}`, 2);
+  const card = (hash: string) => r.locator(`[data-testid="my-answer"][data-value="${hash}"]`);
+  await expect(card(own.giveHash).getByTestId("my-answer-thank")).toBeVisible({ timeout: 30_000 });
+  await expect(r.getByTestId("my-answer-twin")).toHaveCount(0);
+
+  const taken = craft<{ address: string; giveHash: string; payee: string }>("give", address, "--giver", "5");
+  expect(craft<{ acks: number }>("deliver-send", taken.address, "--text", "Pay me here instead", "--from", first.chatSecret).acks).toBe(1);
+  await into(r, `/my/raised/${handId}`, 2);
+  await expect(r.getByTestId("my-answer")).toHaveCount(2, { timeout: 30_000 });
+  for (const hash of [own.giveHash, taken.giveHash]) {
+    if ((await card(hash).getAttribute("data-shut")) !== null) await card(hash).getByTestId("my-answer-row").click();
+    await expect(card(hash).getByTestId("my-answer-twin")).toHaveAttribute("data-value", /^0x[0-9a-fA-F]{40}$/);
+    await expect(card(hash).getByTestId("my-answer-thank")).toHaveCount(0);
+  }
+  if (process.env.SHOTS) await r.screenshot({ path: `${process.env.SHOTS}/twin.png`, fullPage: true });
+  await card(taken.giveHash).getByTestId("my-answer-twin-ok").click();
+  await expect(card(taken.giveHash).getByTestId("my-answer-thank")).toBeVisible();
+  await r.context().close();
+});

@@ -35,7 +35,7 @@ export default function MyShaken() {
           {t("my.shaken.empty")}
         </NothingHere>
       )}
-      {coming === "copies" && shaken.status === "ok" && shaken.value.length > 0 ? <Loading>{t("common.loading")}</Loading> : null}
+      {shaken.status === "ok" && shaken.value.length > 0 ? coming === "copies" ? <Loading>{t("common.loading")}</Loading> : coming === "unread" ? <p className="ah-label ah-label--dim m-0">{t("my.other.unread")}</p> : null : null}
       <OpenShelf account={account} />
       {account ? <CopyAsk offer /> : null}
     </div>

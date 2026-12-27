@@ -1,13 +1,11 @@
 import type { OutboxEntry } from "@ahand/deliver";
-import { copySecretOfCode, newCopyCode } from "@ahand/sdk";
 import { useEffect } from "react";
 import { toHex, type Address, type Hex } from "viem";
 
-import { config } from "../config";
-import { coreOn } from "../screens/my/place";
 import { onWake } from "../shell/wake";
 import { followAccount, ringOf, settleShelf, shelfSettled, syncOn, syncShelf as round, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
-import { all, copiesOf, dropCopies, loadPrefs, onOwnWrite, onThreadOwner, outboxStore, putIfAbsent, setPref, type HeldRecord, type ShakenRecord } from "./db";
+import { cleanAnswer, cleanShaken, type HelpedRecord } from "./clean";
+import { all, copiesOf, get, onOwnWrite, onThreadOwner, outboxStore, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
  * The helper's side of what a person's devices keep (copies.ts): the answers they sent and the
@@ -24,16 +22,9 @@ import { all, copiesOf, dropCopies, loadPrefs, onOwnWrite, onThreadOwner, outbox
  * What lies here. An account's answers and passes that came from another device are kept on this one inside
  * their sealed events alone, and opened into this tab's memory while the account is in: a device
  * that was borrowed for an evening holds no answer in the clear once the account has left. A
- * person with no account carries a link with 16 bytes to the other device once: the bytes stand
- * where an account's secret does, and what comes lies there as the person's own answers do. Such a
- * link only brings: a device that opened it gives nothing of its own to it, so a link slipped to
- * somebody never collects their answers.
+ * person with no account carries their answers by a link (by-link.ts), and what a link brought is on
+ * no account's shelf.
  */
-
-interface HelpedRecord {
-  entry: OutboxEntry;
-  held?: HeldRecord;
-}
 
 /* ───────────────────────────────────── what came from another device ── */
 
@@ -56,6 +47,12 @@ export function arrivedHeld(thread: string): HeldRecord | undefined {
 export function isArrived(thread: string): boolean {
   return arrived.has(thread.toLowerCase());
 }
+/** Whether an answer's conversation is on another device of the person: the account that is in signed it, or a link carried it. Any other stays on this device alone. */
+export async function isShared(thread: string): Promise<boolean> {
+  if (isArrived(thread)) return true;
+  const held = await get("held", thread.toLowerCase());
+  return held !== undefined && (held.byLink !== undefined || held.giver.toLowerCase() === account?.at.signed.raiser.toLowerCase());
+}
 /** The gist of such an answer went out from here: known in this tab, and later by the line itself. */
 export function sentArrived(record: HeldRecord): boolean {
   const one = arrived.get(record.id.toLowerCase());
@@ -68,8 +65,8 @@ export function sentArrived(record: HeldRecord): boolean {
 
 type Place = { chainId: number; core: Address };
 
-/** The answers of this device that got through, with their chat keys and what was held back: those `giver` signed, or, with none named, those written while nobody was in. */
-async function answers(place: Place, giver: string | undefined): Promise<Copied[]> {
+/** The answers of this device that got through, with their chat keys and what was held back: those `giver` signed, or, with none named, those written while nobody was in. None that a link brought: whose it is is not known. */
+export async function answers(place: Place, giver: string | undefined): Promise<Copied[]> {
   const held = new Map((await all("held")).map((one) => [one.id.toLowerCase(), one]));
   const box = outboxStore<OutboxEntry>();
   const out: Copied[] = [];
@@ -81,6 +78,7 @@ async function answers(place: Place, giver: string | undefined): Promise<Copied[
     if (hand.chainId !== place.chainId || hand.core.toLowerCase() !== place.core.toLowerCase()) continue;
     const thread = entry.envelope.replyTo.toLowerCase();
     const beside = held.get(thread);
+    if (beside?.byLink === "brought") continue;
     if (giver ? beside?.giver.toLowerCase() !== giver.toLowerCase() : !beside?.nobodyIn) continue;
     const { wrap: _wrap, nextTryMs: _next, lastTry: _last, error: _error, ...rest } = entry;
     out.push({ id: `given:${thread}`, k: "given", r: { entry: { ...rest, relays: {}, deliveredAt: 0 }, ...(beside ? { held: beside } : {}) } satisfies HelpedRecord });
@@ -149,13 +147,13 @@ function shelfOfAccount(at: Opening, secret: Hex): Shelf {
     async () => [...(await answers({ chainId, core }, raiser)), ...(await passes({ chainId, core }, raiser))],
     async (one) => {
       if (one.k === "shaken") {
-        const r = one.r as ShakenRecord;
-        if (typeof r?.id !== "string" || typeof r.handId !== "string" || !/^\d+$/.test(r.handId) || !Number.isInteger(r.position) || r.chainId !== chainId || r.core?.toLowerCase() !== core.toLowerCase() || !passedBy(r, raiser)) return false;
+        const r = cleanShaken(one.r);
+        if (!r || r.chainId !== chainId || r.core.toLowerCase() !== core.toLowerCase() || !passedBy(r, raiser)) return false;
         passed.set(r.id, r);
         return true;
       }
-      const record = one.r as HelpedRecord;
-      if (one.k !== "given" || !record?.entry?.chatKey || record.held?.giver.toLowerCase() !== raiser.toLowerCase()) return false;
+      const record = one.k === "given" ? cleanAnswer(one.r) : undefined;
+      if (!record || record.held?.giver.toLowerCase() !== raiser.toLowerCase() || record.entry.envelope.hand.chainId !== chainId || record.entry.envelope.hand.core.toLowerCase() !== core.toLowerCase()) return false;
       const thread = threadOf(record);
       // This device's own answer, come back: it has it already.
       if ((await all("held")).some((have) => have.id.toLowerCase() === thread)) return true;
@@ -192,7 +190,7 @@ followAccount({
   opened(at, secrets) {
     const mine = (account = { shelf: shelfOfAccount(at, secrets.given), at });
     // A read that could not begin is not going: no screen waits for it.
-    void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by));
+    void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by, "unread"));
   },
   closed() {
     account = undefined;
@@ -204,7 +202,7 @@ followAccount({
 
 /** How far the read of the helper's shelf has come, once it is open. */
 export function useGivenRead(): ShelfRead {
-  return useShelfRead(() => (!listed ? "idle" : account && shelfSettled(account.shelf.by) ? "read" : "reading"));
+  return useShelfRead(() => (!listed ? "idle" : ((account && shelfSettled(account.shelf.by)) ?? "reading")));
 }
 
 /** On every screen of the helper's side. `list`: one that shows the answers, and so asks for those of other devices. */
@@ -214,102 +212,14 @@ export function useHelpedCopies(list = true): void {
     wanted = true;
     listed ||= list;
     if (first) void openAccount().catch(() => undefined);
-    if (list) void syncCodes().catch(() => undefined);
   }, []);
-}
-
-/* ─────────────────────────────────────── a link from device to device ── */
-
-const CODE = /^d\.([A-Za-z0-9_-]{22})$/;
-const b64 = (hex: Hex) => btoa(String.fromCharCode(...hex.slice(2).match(/../g)!.map((pair) => parseInt(pair, 16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-/** What stands after `#` in the address that opens these answers on another device. */
-export const codePart = (code: Hex): string => `d.${b64(code)}`;
-
-/** The code in what stood after `#`, if it is one. */
-export function codeIn(fragment: string): Hex | undefined {
-  const found = CODE.exec(fragment)?.[1];
-  if (!found) return undefined;
-  const bytes = atob(found.replace(/-/g, "+").replace(/_/g, "/"));
-  return bytes.length === 16 ? `0x${Array.from(bytes, (char) => char.charCodeAt(0).toString(16).padStart(2, "0")).join("")}` : undefined;
-}
-
-const shelves = new Map<Hex, Shelf>();
-
-/** `from`: the link was made on another device, and this one only reads what it brings. */
-async function shelfOfCode(code: Hex, from: boolean): Promise<Shelf> {
-  let shelf = shelves.get(code);
-  if (!shelf) {
-    const secret = await copySecretOfCode(code);
-    const place = { chainId: config.chain.id, core: coreOn(config.chain.id)! };
-    const { publicKeyOf } = await import("@ahand/deliver");
-    shelf = shelfOver(
-      `code:${publicKeyOf(secret)}`,
-      secret,
-      async () => (from ? [] : answers(place, undefined)),
-      async (one) => {
-        const record = one.r as HelpedRecord;
-        if (one.k !== "given" || !record?.entry?.chatKey) return false;
-        const box = outboxStore<OutboxEntry>();
-        const thread = threadOf(record);
-        for (const key of await box.keys()) if ((await box.get(key))?.envelope?.replyTo?.toLowerCase() === thread) return true;
-        await box.set(record.entry.key, record.entry);
-        if (record.held) await putIfAbsent("held", record.held);
-        return true;
-      },
-      () => from,
-    );
-    shelves.set(code, shelf);
-  }
-  return shelf;
-}
-
-/** Reads what links brought to this browser, and gives what is new to the one it made. */
-async function syncCodes(): Promise<void> {
-  const prefs = await loadPrefs().catch(() => undefined);
-  for (const code of prefs?.copyCodesHere ?? []) await syncShelf(await shelfOfCode(code, true));
-  if (prefs?.copyCode) await syncShelf(await shelfOfCode(prefs.copyCode, false));
-}
-
-/** This browser's link for another device, made now if there is none, with everything here sent under it. */
-export async function shareByCode(): Promise<Hex> {
-  const prefs = await loadPrefs();
-  const code = prefs.copyCode ?? newCopyCode();
-  if (!prefs.copyCode) await setPref("copyCode", code);
-  await syncShelf(await shelfOfCode(code, false));
-  return code;
-}
-
-/** The link made here carries nothing more. What it already brought stays where it was opened. */
-export async function stopCode(): Promise<void> {
-  const code = (await loadPrefs()).copyCode;
-  await setPref("copyCode", undefined);
-  const shelf = code && shelves.get(code);
-  if (!shelf) return;
-  shelves.delete(code);
-  await dropCopies((await copiesOf(shelf.by)).map((copy) => copy.id));
-}
-
-/** The person said that the link this browser was opened with is from a device of their own. False: it brought nothing yet. */
-export async function takeCode(code: Hex): Promise<boolean> {
-  const prefs = await loadPrefs();
-  if (prefs.copyCode === code) return true; // this very browser made it
-  const here = prefs.copyCodesHere ?? [];
-  if (!here.includes(code)) await setPref("copyCodesHere", [...here, code]);
-  const shelf = await shelfOfCode(code, true);
-  await syncShelf(shelf);
-  tellCopies();
-  return (await copiesOf(shelf.by)).length > 0;
 }
 
 // An answer got through, or a Hand was passed on.
 onOwnWrite((store) => {
   if (store === "hands") return;
   void visitAccount().catch(() => undefined);
-  if (store !== "held") return;
-  void loadPrefs().then(async ({ copyCode }) => (copyCode ? syncShelf(await shelfOfCode(copyCode, false)) : undefined)).catch(() => undefined);
 });
 onWake(() => {
   void visitAccount().catch(() => undefined);
-  if (wanted) void syncCodes().catch(() => undefined);
 });

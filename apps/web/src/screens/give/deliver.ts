@@ -8,7 +8,8 @@ import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { giveLines, onCopies, openLines } from "../../store/copies";
-import { arrivedAnswers, isArrived } from "../../store/helped";
+import { arrivedAnswers, isArrived, isShared } from "../../store/helped";
+import { dropBrought } from "../../store/by-link";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
@@ -23,7 +24,7 @@ import { stillDelivering } from "./waiting";
  * retry stops when the tab closes. The relays are the configuration's; none is built in.
  *
  * What is stored: the give link (no secret by format), the giver's words and replies, the salt the
- * words were hashed under (kept, never sent: only the giver can prove the words), the status and
+ * words were hashed under (kept by the giver's own devices, never sent to the raiser: only the giver can prove the words), the status and
  * the per-Give chat key (a chat key only: it can sign no Shake and no Give).
  *
  * The raiser's replies to an answer go through the same outbox (my/inbox.ts `reply`), written down
@@ -237,10 +238,29 @@ function ownLines(chatKey: Hex): OutboxEntry[] {
   });
 }
 
-/** The helper's own lines of one conversation: those of their other devices read here, and this one's given to them (store/copies.ts). */
-export function openGivenLines(chatKey: Hex): Promise<void> {
+/**
+ * The helper's own lines of one conversation: those of their other devices read here, and this one's
+ * given to them (store/copies.ts). Only of an answer that another device has or may have: one
+ * written with nobody in, and carried nowhere, stays here with all its lines.
+ */
+export async function openGivenLines(chatKey: Hex): Promise<void> {
   const thread = threadOf(chatKey);
-  return openLines(chatKey, (entry) => entry.envelope.kind === "note" && entry.envelope.replyTo.toLowerCase() === thread).catch(() => undefined);
+  try {
+    if (!(await isShared(thread))) return;
+    await giverOutbox();
+    const about = [...entries.values(), ...arrivedAnswers()].find((entry) => entry.envelope.kind === "give" && entry.envelope.replyTo.toLowerCase() === thread);
+    if (!about) return;
+    // To the asker of this very answer: a line to anyone else would stand in another conversation.
+    await openLines(chatKey, (entry) => entry.envelope.kind === "note" && entry.envelope.replyTo.toLowerCase() === thread && entry.to.toLowerCase() === about.to.toLowerCase() && sameHand(entry.envelope.hand, about.envelope.hand));
+  } catch {
+    // the next wake, or the next line, tries again
+  }
+}
+
+/** Lets go of an answer a link brought here, with its conversation. */
+export async function forgetBrought(thread: string): Promise<void> {
+  for (const key of await dropBrought(thread)) entries.delete(key);
+  notify();
 }
 
 /** Every entry written with this chat key: the giver's own side of the thread, in the order it was written. */

@@ -6,13 +6,15 @@ import { config } from "../../config";
 import { deviceClock, type GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
+import { navigate } from "../../router";
 import { TID } from "../../testids";
 import { CopyRow, LinkOut, Proof, QuietButton, Row, Rows, minute, useLang, Loading } from "../../ui";
 import { handPath } from "../../chain/paths";
 import { useWallet } from "../../wallet";
 import { useGivenRead } from "../../store/helped";
 import { NothingHere, Title, useComing } from "../my/parts";
-import { relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
+import { forgetBrought, relayCount, retryNow, useMyAnswers, useReplies } from "./deliver";
+import { useHeld } from "./signed-reply";
 import { deliveryState } from "./flow";
 import { useGiven } from "./given";
 import { GiverDownLine, GiverDownNote } from "../down/entry";
@@ -59,7 +61,7 @@ export function MyGiven() {
         </NothingHere>
       )}
       <OpenShelf account={account} />
-      <OtherDevice account={account} some={rows.length > 0} coming={coming === "copies"} />
+      <OtherDevice account={account} some={rows.length > 0} coming={coming} />
     </div>
   );
 }
@@ -71,6 +73,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
   const delivery = deliveryState(entry.to, relayCount(), entry);
   // The raiser's messages are read from the relays while the list is open: how many came says whether to look in.
   const replies = useReplies(entry.chatKey, entry.to, envelope.hand);
+  const brought = useHeld(envelope.replyTo)?.byLink === "brought";
   return (
     <li data-testid={TID.my.givenItem} data-value={envelope.giveLink} data-delivery={delivery} data-acks={`${entry.acks}/${entry.of}`}>
       <a href={`/my/given/${entry.key}`} className="ah-hand-row">
@@ -82,6 +85,7 @@ function AnswerRow({ entry }: { entry: OutboxEntry }) {
             </span>
           ) : null}
           {delivery === "delivered" ? null : <span>{t("my.mine.notYet")}</span>}
+          {brought ? <span>{t("my.other.byLink")}</span> : null}
           {envelope.giveLink ? <TipsLine hand={envelope.hand} place={{ kind: "giver", giveLink: envelope.giveLink }} /> : null}
           <GiverDownNote chatKey={entry.chatKey} inbox={entry.to} hand={envelope.hand} />
           <span>{minute(entry.at, lang)}</span>
@@ -123,6 +127,19 @@ function SaltLine({ salt }: { salt: Hex }) {
         <CopyRow value={salt} link={false} />
       </div>
     </Proof>
+  );
+}
+
+/** On an answer a link brought: that it did, since anyone can make such a link, and the way to let go of it here. */
+function Brought({ thread }: { thread: string }) {
+  if (useHeld(thread)?.byLink !== "brought") return null;
+  return (
+    <div className="flex flex-col items-start gap-2" data-testid={TID.my.otherBrought}>
+      <p className="ah-label m-0">{t("my.other.brought")}</p>
+      <QuietButton data-testid={TID.my.otherDrop} onClick={() => void forgetBrought(thread).then(() => navigate("/my/given"))}>
+        {t("my.other.drop")}
+      </QuietButton>
+    </div>
   );
 }
 
@@ -201,6 +218,8 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
       </div>
 
       {entry.answerSalt ? <SaltLine salt={entry.answerSalt} /> : null}
+
+      <Brought thread={envelope.replyTo} />
 
       {/* The answer is the conversation's first message below, and its mark says it is on its way.
           Only an answer that has not got through says so here, with the way to try again. */}

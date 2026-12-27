@@ -5,6 +5,7 @@ import { useHand } from "../../chain";
 import { config } from "../../config";
 import { deviceClock } from "../../store/db";
 import { t } from "../../i18n";
+import { useCopyState } from "../../store/copies";
 import { TID } from "../../testids";
 import { Chat, ChatBox, Proof, QuietButton } from "../../ui";
 import { useDecimals } from "../hand/useHeld";
@@ -39,10 +40,11 @@ export function AnswerThread(props: {
   const [draft, setDraft] = useState("");
   const thread = chatKey ? publicKeyOf(chatKey).toLowerCase() : undefined;
   const held = useHeld(thread);
-  // What the person wrote here on their other devices.
+  // What the person wrote here on their other devices: asked again as the account's shelf opens.
+  const copies = useCopyState();
   useEffect(() => {
     if (chatKey && inbox && relayCount() > 0) void openGivenLines(chatKey);
-  }, [chatKey, inbox]);
+  }, [chatKey, inbox, copies]);
 
   if (!inbox || relayCount() === 0) {
     return <p className="ah-label ah-label--dim m-0">{t("give.thread.noInbox")}</p>;

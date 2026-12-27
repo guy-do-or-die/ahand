@@ -47,20 +47,23 @@ export function useOpensItself(account: Address | undefined): boolean {
  * What is still on its way to a list from the account's other devices. "keys": the account is
  * being let in and its keys open by themselves (`UnlockBar` says so where it stands). "copies":
  * they are being read. "locked": what they hold is not known, and nothing goes until the person
- * presses or opens the list. Undefined: nothing is on its way, and the list is all there is.
+ * presses or opens the list. "unread": too few relays answered to say what they hold, and they are
+ * asked again. "off": sync is off on this device, so what they hold is not shown here. Undefined:
+ * nothing is on its way, and the list is all there is.
  */
-export function useComing(account: Address | undefined, read: ShelfRead): "keys" | "copies" | "locked" | undefined {
+export function useComing(account: Address | undefined, read: ShelfRead): "keys" | "copies" | "locked" | "unread" | "off" | undefined {
   const opening = useOpensItself(account);
   const wallet = useWallet();
   const lens = useLens();
   const sync = useSyncOn();
   const copy = useCopyState();
   const place = keysPlace();
-  if (!place || config.relays.length === 0 || sync === false) return undefined;
+  if (!place || config.relays.length === 0) return undefined;
+  if (sync === false) return account ? "off" : undefined;
   if (opening) return "keys";
   if (!account) return undefined;
-  if (copy === "open") return read === "read" ? undefined : read === "reading" ? "copies" : "locked";
-  if (copy === "off") return undefined;
+  if (copy === "open") return read === "read" ? undefined : read === "reading" ? "copies" : read === "unread" ? "unread" : "locked";
+  if (copy === "off") return "off";
   if (copy === "closed") return unlockedFor(place.chainId, place.core, account)?.master ? "copies" : "locked";
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
   return quiet && copy !== "refused" ? "copies" : "locked";
@@ -70,6 +73,7 @@ export function useComing(account: Address | undefined, read: ShelfRead): "keys"
 export function NothingHere({ loaded, coming, account, children }: { loaded: boolean; coming: ReturnType<typeof useComing>; account: Address | undefined; children: string }) {
   // With an account in, the line that its keys are opening is `UnlockBar`'s, under the list.
   if (loaded && coming === "keys" && account) return null;
+  if (loaded && coming !== undefined && coming !== "keys" && coming !== "copies" && coming !== "locked") return <p className="ah-label m-0">{t(coming === "off" ? "my.other.off" : "my.other.unread")}</p>;
   return loaded && (coming === undefined || coming === "locked") ? <p className="ah-label m-0">{children}</p> : <Loading>{t("common.loading")}</Loading>;
 }
 

@@ -141,8 +141,8 @@ export async function signWatch(secret: Hex, server: string, watch: Watch | unde
 }
 
 /** A request to the relays to delete this key's events `ids` (NIP-09): a relay may heed it or not. */
-export function signDeletion(secret: Hex, ids: readonly string[], at: number): NostrEvent {
-  return finalizeEvent({ kind: 5, created_at: at, tags: [...ids.map((id) => ["e", id]), ["k", String(WATCH_KIND)]], content: "" }, secretBytes(secret));
+export function signDeletion(secret: Hex, ids: readonly string[], at: number, kind = WATCH_KIND): NostrEvent {
+  return finalizeEvent({ kind: 5, created_at: at, tags: [...ids.map((id) => ["e", id]), ["k", String(kind)]], content: "" }, secretBytes(secret));
 }
 
 /**

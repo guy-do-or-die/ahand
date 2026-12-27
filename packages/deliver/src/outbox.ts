@@ -78,8 +78,8 @@ export interface OutboxEntry {
   error?: string;
   /**
    * A "give" envelope's salt: the 32 bytes under which its words were hashed into the Give's
-   * dataHash (@ahand/sdk `answerData`). Kept here for the sender, beside the words, and never
-   * wrapped: the recipient gets the words and not the salt, so only the sender can prove them.
+   * dataHash (@ahand/sdk `answerData`). Kept here for the sender, beside the words (an app may
+   * keep both on the sender's other devices, sealed), and never wrapped: the recipient gets the words and not the salt, so only the sender can prove them.
    */
   answerSalt?: Hex;
 }

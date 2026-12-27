@@ -6,8 +6,9 @@ import { deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwne
  * An account's store key carried across a reload of this tab, so that a person who is logged in
  * reads what the device keeps for them as soon as the page is back, without waiting for the keys
  * confirmation (about a second). The key itself opens only the device's own store (db.ts
- * "sealing"): it signs nothing, and rebuilds no link and no inbox key; those still wait for the
- * confirmation.
+ * "sealing"): it signs nothing, rebuilds no link and no inbox key, and does not open the secrets of the
+ * account's copies on the relays; those still wait for the confirmation. A Hand that came from
+ * another device, or was raised with keys of its own, has them in that store.
  *
  * How it is carried. The key is split into two shares, each alone a random string:
  *

@@ -94,7 +94,7 @@ export default function MyList() {
         <Loading>{t("common.loading")}</Loading>
       ) : coming === "keys" ? null : mine.length > kept ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.noWords} data-value={mine.length - kept}>
-          {t(copy === "open" ? "my.noWordsYet" : "my.noWords")}
+          {t(coming === "unread" ? "my.other.unread" : copy === "open" ? "my.noWordsYet" : "my.noWords")}
         </p>
       ) : some && copy !== "open" ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly} data-value={copy}>

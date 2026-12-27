@@ -111,7 +111,7 @@ const en = {
   "give.lens.coreSetup": "aggregate3 [setup, checkGive] · eth_call through the forwarder {forwarder} · block {block} · OK",
   "give.lens.giveHash": "giveHash {hash}",
   "give.lens.dataHash": "Give.dataHash {hash} · the words under a salt",
-  "give.lens.salt": "salt {salt} · on this device only, never sent: with the words it proves them",
+  "give.lens.salt": "salt {salt} · only you have it, the raiser is not sent it: with the words it proves them",
   "give.lens.saltTab": "salt {salt} · in this tab only, never sent: copy it to prove the words later",
   "give.lens.keySig": "keySig · the link key {key}",
   "give.lens.sigKey": "giverSig · 65 bytes · a key's",

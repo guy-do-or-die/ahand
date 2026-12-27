@@ -77,6 +77,8 @@ A server never receives what follows `#` in an address, but the code this site s
 
 A raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
 
+What a person's devices keep for each other on the relays opens with that signature and a second one, a text that names the site ([delivery](delivery.md#what-a-persons-devices-keep-on-the-relays)). Whoever gets both, or the mailbox of an account that logs in by email, reads the person's hands, answers and conversations, later ones too, and can write as them. The keys can't be changed yet. A wallet may warn that the text names another site, and not every wallet does.
+
 ### 17. A login account depends on Privy
 
 Someone who logs in with email, a social account or a passkey gets a wallet that Privy keeps ([app](app.md#logging-in-through-privy)). Using it needs Privy's service. Money already in Core waits for that account as for any other.

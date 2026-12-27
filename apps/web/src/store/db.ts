@@ -233,8 +233,8 @@ export interface GivenRecord {
 }
 
 /**
- * What a giver holds back of an answer that was sent: the gist, which leaves the device only when
- * the giver sends it, and the Give's signer, whom a signed reply must name. Keyed by the Give's chat
+ * What a giver holds back of an answer that was sent: the gist, which goes to the raiser only when
+ * the giver sends it (the giver's own devices have it sealed before that, helped.ts), and the Give's signer, whom a signed reply must name. Keyed by the Give's chat
  * key's public half, the conversation's id on the giver's device (`HeardRecord.thread`). The
  * hook went with the Give; the Give's dataHash commits to hook and gist together (screens/give
  * `answerWords`), under the salt the outbox entry keeps. A giver has no account, so it is plain.
@@ -245,8 +245,10 @@ export interface HeldRecord {
   giveLink: string;
   /** The signer of the Give: the giver a signed reply names. */
   giver: Address;
-  /** Written while no account was in: only such an answer goes under this browser's link for another device. */
+  /** Written while no account was in: only such an answer goes under a link for another device (by-link.ts). */
   nobodyIn?: true;
+  /** A link carried it: away from here, or to here, and then nobody knows it for this person's own. */
+  byLink?: "given" | "brought";
   /** The address the Hand's description names under `reply.a1`, the key a signed reply must be signed by; none on a Hand raised before reply keys. */
   reply?: Address;
   hook?: string;
@@ -304,9 +306,6 @@ export interface Prefs {
   signedReplySaid?: boolean;
   /** A Farcaster client has been asked once on this device to add the app, for notifications (notify.ts). */
   notifyAsked?: boolean;
-  /** What this browser's link for another device stands for, and what links from other devices brought here (store/helped.ts). */
-  copyCode?: Hex;
-  copyCodesHere?: Hex[];
   /** The person turned sync off on this device: it gives the account's other devices nothing and asks them for nothing (store/copies.ts). */
   syncOff?: true;
   /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
@@ -520,6 +519,10 @@ export interface CopyRecord {
   by: string;
   event: NostrEvent;
   ids: string[];
+  /** Relays served it back after taking it, or it came from one. Without it the event is given again on every round. */
+  stored?: true;
+  /** It holds a record this device passed over: opened again on the next visit. */
+  passed?: true;
 }
 
 export function copiesOf(by: string): Promise<CopyRecord[]> {
@@ -530,22 +533,33 @@ export function keepCopy(copy: CopyRecord): Promise<void> {
   return single("copies", "readwrite", (s) => s.put(copy)).then(() => undefined);
 }
 
+/** Writes on copies that relays hold them. One dropped meanwhile stays dropped. */
+export async function markStored(ids: readonly string[]): Promise<void> {
+  const tx = (await openDb()).transaction("copies", "readwrite");
+  const store = tx.objectStore("copies");
+  for (const id of ids) {
+    const read = store.get(id) as IDBRequest<CopyRecord | undefined>;
+    read.onsuccess = () => {
+      if (read.result) store.put({ ...read.result, stored: true });
+    };
+  }
+  await settled(tx);
+}
+
 /** Lets go of copies whose records stand in newer ones. */
 export async function dropCopies(ids: readonly string[]): Promise<void> {
   for (const id of ids) await single("copies", "readwrite", (s) => s.delete(id));
 }
 
-/** The account's copy secrets, sealed under its store key: the second confirmation is asked once on a device. */
-export async function keepCopyKeys(by: string, keys: CopySecrets): Promise<void> {
-  const storeKey = await sealingKey(by);
-  if (!storeKey) return;
-  const sealed = await seal("copies", `keys:${by}`, by, storeKey, { ...keys });
+/** The account's copy secrets, sealed under a key of their own that the account's master alone gives (@ahand/sdk `copyStoreKeyOf`): the second confirmation is asked once on a device. */
+export async function keepCopyKeys(by: string, keys: CopySecrets, key: CryptoKey): Promise<void> {
+  const sealed = await seal("copies", `keys:${by}`, by, key, { ...keys });
   await single("copies", "readwrite", (s) => s.put({ id: `keys:${by}`, sealed }));
 }
 
-export async function copyKeysKept(by: string): Promise<CopySecrets | undefined> {
+export async function copyKeysKept(by: string, key: CryptoKey): Promise<CopySecrets | undefined> {
   const kept = await single("copies", "readonly", (s) => s.get(`keys:${by}`) as IDBRequest<{ sealed?: Sealed } | undefined>);
-  return kept?.sealed ? ((await unseal("copies", `keys:${by}`, kept.sealed)) as unknown as CopySecrets | undefined) : undefined;
+  return kept?.sealed ? ((await unseal("copies", `keys:${by}`, kept.sealed, [key])) as unknown as CopySecrets | undefined) : undefined;
 }
 
 /** The device lets go of the account's copy secrets: from here on it can open no copy until the account confirms again. */
@@ -617,12 +631,15 @@ export function ownerKey(chainId: number, core: string, raiser: string): string 
 
 // A Hand's inboxSecret and replySecret stay in the clear: their presence is how a raise that the
 // account cannot rebuild is told apart before the account confirms (screens/raise/flow.ts,
-// screens/my/session.ts), and sealing them hid the locked copy after a reload (2026-12-09).
+// screens/my/session.ts), and sealing them hid the locked copy after a reload (2026-12-09). On a
+// Hand that came from another device they are sealed too (`fieldsOf`): it was not raised here, and
+// whoever uses this device after the account must not read its answers or write as its raiser.
 const SEALED_FIELDS = {
   hands: ["title", "content", "salt"],
   inbox: ["words", "sent"],
   heard: ["text"],
 } as const;
+const fieldsOf = (store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): readonly string[] => (store === "hands" && record.came === true ? [...SEALED_FIELDS.hands, "inboxSecret", "replySecret"] : SEALED_FIELDS[store]);
 type SealedStore = keyof typeof SEALED_FIELDS | "outbox" | "copies";
 /** Fields a record type requires: emptied, not removed, when sealed. */
 const REQUIRED: Record<string, string> = { title: "", text: "" };
@@ -742,8 +759,8 @@ async function seal(store: SealedStore, id: string, by: string, key: CryptoKey, 
 }
 
 /** The sealed fields, or undefined without the account's key (or when the blob is not this record's). */
-async function unseal(store: SealedStore, id: string, sealed: Sealed): Promise<Record<string, unknown> | undefined> {
-  for (const key of [storeKeys.get(sealed.by), spareKeys.get(sealed.by)]) {
+async function unseal(store: SealedStore, id: string, sealed: Sealed, keys: readonly (CryptoKey | undefined)[] = [storeKeys.get(sealed.by), spareKeys.get(sealed.by)]): Promise<Record<string, unknown> | undefined> {
+  for (const key of keys) {
     if (!key) continue;
     try {
       const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed.iv), additionalData: bound(store, id) }, key, new Uint8Array(sealed.ct));
@@ -790,7 +807,7 @@ function ownerOf(store: keyof typeof SEALED_FIELDS, record: Record<string, unkno
 /** The private fields a record carries in the clear: a required one counts only when it says something. */
 function clearFields(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const name of SEALED_FIELDS[store]) {
+  for (const name of fieldsOf(store, record)) {
     const value = record[name];
     if (value === undefined || (name in REQUIRED && value === REQUIRED[name])) continue;
     out[name] = value;
@@ -800,7 +817,7 @@ function clearFields(store: keyof typeof SEALED_FIELDS, record: Record<string, u
 
 function withoutFields(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Record<string, unknown> {
   const out = { ...record };
-  for (const name of SEALED_FIELDS[store]) {
+  for (const name of fieldsOf(store, record)) {
     if (name in REQUIRED) out[name] = REQUIRED[name];
     else delete out[name];
   }

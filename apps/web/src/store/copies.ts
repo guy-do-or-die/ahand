@@ -1,5 +1,5 @@
 import type { FoundCopy, NostrEvent, OutboxEntry } from "@ahand/deliver";
-import { copySecretsOf, copyText, describeHand, findLaterHands, handCopyKeys, inboxSecretOf, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, type CopyKeys, type CopySecrets, type LaterHand, type KeysMessage } from "@ahand/sdk";
+import { copySecretsOf, copyStoreKeyOf, copyText, describeHand, findLaterHands, handCopyKeys, inboxSecretOf, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, type CopyKeys, type CopySecrets, type CoreHand, type LaterHand, type KeysMessage } from "@ahand/sdk";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Hex } from "viem";
 
@@ -7,7 +7,8 @@ import { clientOf } from "../chain";
 import { config } from "../config";
 import { onWake } from "../shell/wake";
 import { signText } from "../wallet/text";
-import { copiesOf, copyKeysKept, deviceClock, dropCopies, dropCopyKeys, handsOf, keepCopy, keepCopyKeys, onOwnWrite, outboxStore, loadPrefs, ownerKey, putIfAbsent, setPref, type CopyRecord, type HandRecord } from "./db";
+import { copiesOf, copyKeysKept, deviceClock, dropCopies, dropCopyKeys, handKey, handsOf, importStoreKey, keepCopy, keepCopyKeys, markStored, onOwnWrite, outboxStore, loadPrefs, ownerKey, putIfAbsent, setPref, type CopyRecord, type HandRecord } from "./db";
+import { cleanEntry } from "./clean";
 import { tellOpenings } from "./keys";
 
 /**
@@ -41,11 +42,11 @@ export interface Shelf {
   by: string;
   /** Every key its records may stand under, on this device or another. */
   ring(): Promise<Ring>;
-  /** False: only what is new here is given to the relays, and nothing is asked of them. */
+  /** False: what is here is given to the relays, and nothing is asked of them. */
   reads?: () => boolean;
   /** Every record of this device that belongs on the shelf. */
   mine(): Promise<Copied[]>;
-  /** Writes what another device put there. False: it is not what it says, and is passed over. Throws when that could not be told now: it is read again. */
+  /** Writes what another device put there. False: it is not what it says, and is passed over until the next visit. Throws when that could not be told now: it is read again. */
   write(one: Copied): Promise<boolean>;
 }
 
@@ -63,18 +64,23 @@ export function onCopies(listener: () => void): () => void {
 
 /* ───────────────────────────────────────────────────── one shelf's sync ── */
 
-const reads = new Map<string, { full: number; last: number; keys: Set<string> }>();
+/** What each relay was asked for in this page's life: a relay that was silent is asked from the start again, and it alone. */
+const reads = new Map<string, Map<string, { full: number; last: number; keys: Set<string> }>>();
 /** The key of a shelf that has one only. */
 export const ONE = "";
 /** A shelf of many keys is asked for no oftener than this (seconds). */
 const REST = 30;
+/** A shelf too few relays answered about is asked again after this long by itself, while its screen stands open. */
+const ASKED_AGAIN_MS = 30_000;
+const again = new Map<string, ReturnType<typeof setTimeout>>();
 const running = new Map<string, { run: Promise<void>; again: boolean }>();
 
-/** One round at a time for a shelf; what is asked meanwhile is one more round after it. */
+/** One round at a time for a shelf; what is asked meanwhile is one more round after it, and what was written meanwhile is given at once. */
 export function syncShelf(shelf: Shelf, live: () => boolean = () => true): Promise<void> {
   const now = running.get(shelf.by);
   if (now) {
     now.again = true;
+    void giveShelf(shelf, live);
     return now.run;
   }
   const state = { run: Promise.resolve(), again: false };
@@ -83,33 +89,77 @@ export function syncShelf(shelf: Shelf, live: () => boolean = () => true): Promi
     do {
       state.again = false;
       const asked = shelf.reads?.() ?? true;
-      await round(shelf, live).catch(() => undefined); // the next wake, or the next write, tries again
-      if (asked && live()) settleShelf(shelf.by);
+      const how = await round(shelf, live).catch(() => "unread" as const); // the next wake, or the next write, tries again
+      if (asked && live() && how) settleShelf(shelf.by, how);
+      if (how === "unread" && !again.has(shelf.by)) again.set(shelf.by, setTimeout(() => (again.delete(shelf.by), live() && void syncShelf(shelf, live)), ASKED_AGAIN_MS));
     } while (state.again && live());
   })().finally(() => running.delete(shelf.by));
   return state.run;
 }
 
-/** The shelves read to the end at least once while their account is in: before that "nothing here" is not known. */
-const settled = new Set<string>();
-export const shelfSettled = (by: string): boolean => settled.has(by);
-export function settleShelf(by: string): void {
-  if (settled.has(by)) return;
-  settled.add(by);
+/**
+ * What is known of each shelf while its account is in. "read": enough relays answered to the end
+ * that a copy which counts as stored would have been found, so "nothing here" is true. "unread":
+ * they did not, and nothing is claimed. A shelf once read stays so: a later silence takes nothing back.
+ */
+const settled = new Map<string, "read" | "unread">();
+export const shelfSettled = (by: string): "read" | "unread" | undefined => settled.get(by);
+export function settleShelf(by: string, how: "read" | "unread"): void {
+  if (settled.get(by) === how || settled.get(by) === "read") return;
+  settled.set(by, how);
   for (const listener of [...stateListeners]) listener();
 }
 
 const until = (copy: CopyRecord) => Number(copy.event.tags.find((tag) => tag[0] === "expiration")?.[1] ?? Infinity);
+const publicPart = (keys: Required<CopyKeys>, publicKeyOf: (secret: string) => Hex) => publicKeyOf(keys.rcpt).slice(-64).toLowerCase();
 
-async function round(shelf: Shelf, live: () => boolean): Promise<void> {
+const gives = new Map<string, Promise<void>>();
+/** Gives the relays what is new here and what they have not taken yet, one after another for a shelf and never behind a read. */
+function giveShelf(shelf: Shelf, live: () => boolean): Promise<void> {
+  const next = (gives.get(shelf.by) ?? Promise.resolve()).then(() => give(shelf, live)).catch(() => undefined);
+  gives.set(shelf.by, next);
+  void next.then(() => gives.get(shelf.by) === next && gives.delete(shelf.by));
+  return next;
+}
+
+async function give(shelf: Shelf, live: () => boolean): Promise<void> {
   if (!live() || config.relays.length === 0) return;
-  const { openCopy, packCopies, publicKeyOf, readCopies, sealCopy, storeBlobs, tendBlobs } = await import("@ahand/deliver");
+  const { packCopies, publicKeyOf, sealCopy, storeBlobs } = await import("@ahand/deliver");
   const ring = await shelf.ring();
-  const byKey = new Map([...ring].map(([at, keys]) => [publicKeyOf(keys.rcpt).slice(-64).toLowerCase(), { at, keys }]));
+  const now = nowS();
+  const kept = await copiesOf(shelf.by);
+  const covered = new Set(kept.flatMap((copy) => copy.ids));
+  const lacking = (await shelf.mine()).filter((one) => !covered.has(one.id));
+  if (!live()) return; // the account left, or sync was turned off: nothing more goes
+  const byKey = new Map([...ring.values()].map((keys) => [publicPart(keys, publicKeyOf), keys.rcpt]));
+  // What was written down before and no relays are known to hold goes again, every time, until they do.
+  const due = kept.filter((copy) => !copy.stored && until(copy) > now && byKey.has(copy.event.pubkey)).map((copy) => copy.event);
+  for (const [at, keys] of ring) {
+    for (const group of packCopies(lacking.filter((one) => (one.at ?? ONE) === at).map(({ id, k, r }) => ({ id, k, r }))).groups) {
+      const event = sealCopy(keys, group, now);
+      // Written down before it is sent: a page that closes now leaves the next one to give it.
+      await keepCopy({ id: event.id, by: shelf.by, event, ids: group.map((one) => one.id) });
+      due.push(event);
+    }
+  }
+  for (let i = 0; i < due.length; i += 8) {
+    if (!live()) return;
+    const some = due.slice(i, i + 8);
+    // An OK is not storage: only what relays served back counts.
+    const { ok } = await storeBlobs(config.relays, some, { as: some.map((event) => byKey.get(event.pubkey)!) });
+    if (ok) await markStored(some.map((event) => event.id));
+  }
+}
+
+async function round(shelf: Shelf, live: () => boolean): Promise<"read" | "unread" | undefined> {
+  if (!live() || config.relays.length === 0) return;
+  const { acksNeeded, openCopy, publicKeyOf, readCopies, sealCopy, tendBlobs } = await import("@ahand/deliver");
+  const given = giveShelf(shelf, live);
+  const ring = await shelf.ring();
+  const byKey = new Map([...ring].map(([at, keys]) => [publicPart(keys, publicKeyOf), { at, keys }]));
   const kept = await copiesOf(shelf.by);
   const now = nowS();
   const covered = new Set(kept.flatMap((copy) => copy.ids));
-  let read: { held: Map<string, Set<string>> } | undefined;
   // A copy is written down as the first relay brings it, one after another: the screens show it then, whatever the slower relays do.
   let [waits, fresh, lost] = [0, 0, false];
   let written = Promise.resolve();
@@ -117,11 +167,15 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
     if (!live()) return; // the account left meanwhile
     const at = byKey.get(event.pubkey)?.at;
     const ids: string[] = [];
+    let passed = false;
     try {
       for (const one of records as Copied[]) {
         if (typeof one?.id !== "string" || typeof one.k !== "string") continue;
         if (!covered.has(one.id)) {
-          if (!(await shelf.write({ ...one, at }))) continue;
+          if (!(await shelf.write({ ...one, at }))) {
+            passed = true;
+            continue;
+          }
           covered.add(one.id);
           fresh++;
         }
@@ -131,11 +185,18 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
       lost = true; // not kept: read again from the start next time
       return;
     }
-    const copy = { id: event.id, by: shelf.by, event, ids };
-    kept.push(copy);
+    const before = kept.findIndex((one) => one.id === event.id);
+    // One a relay brought is held by it; one of this device's own stays as it was.
+    const stored = before < 0 || kept[before]!.stored;
+    const copy: CopyRecord = { id: event.id, by: shelf.by, event, ids, ...(stored ? { stored } : {}), ...(passed ? { passed: true as const } : {}) };
+    if (before < 0) kept.push(copy);
+    else kept[before] = copy;
     await keepCopy(copy);
   };
+  const known = new Set(kept.map((copy) => copy.id));
   const onCopy = (copy: FoundCopy) => {
+    if (known.has(copy.event.id)) return; // two relays brought it in the same moment
+    known.add(copy.event.id);
     waits++;
     written = written.then(() => take(copy)).catch(() => void (lost = true)).then(() => {
       if (--waits > 0 || fresh === 0 || !live()) return;
@@ -143,50 +204,71 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
       for (const listener of [...listeners]) listener();
     });
   };
-  let full = false;
-  const before = reads.get(shelf.by);
-  if (ring.size > 0 && (shelf.reads?.() ?? true) && !(ring.size > 100 && before && now - before.last < REST && [...ring.keys()].every((at) => before.keys.has(at)))) {
-    // Each key once in this page's life and all of them once a day, then only what was made since: a copy is back-dated up to two days.
-    full = !before || now - before.full > DAY;
-    const known = { known: new Set(kept.map((copy) => copy.id)), as: [...ring.values()][0]!.rcpt };
-    const unread = [...ring].filter(([at]) => full || !before!.keys.has(at)).map(([, keys]) => keys);
-    const seen = full ? [] : [...ring].filter(([at]) => before!.keys.has(at)).map(([, keys]) => keys);
-    const [first, later] = await Promise.all([unread.length > 0 ? readCopies(config.relays, unread, { ...known, toTheEnd: true, onCopy }) : undefined, seen.length > 0 ? readCopies(config.relays, seen, { ...known, since: before!.last - 2 * DAY - 900, onCopy }) : undefined]);
-    await written;
+  const before = reads.get(shelf.by) ?? new Map<string, { full: number; last: number; keys: Set<string> }>();
+  let how: "read" | "unread" | undefined;
+  /** What each relay that was asked for everything, and answered, holds. */
+  const held = new Map<string, Set<string>>();
+  if (shelf.reads?.() ?? true) {
+    // A record that was passed over once is put to the shelf again on each visit: the build, or the node that was asked, may have been behind.
+    if (before.size === 0) for (const copy of [...kept]) {
+      const own = copy.passed && byKey.get(copy.event.pubkey);
+      const records = own && openCopy(own.keys, copy.event);
+      if (records) await take({ event: copy.event, records });
+    }
+    let answered = 0;
+    if (ring.size > 0) {
+      await Promise.all([...new Set(config.relays)].map(async (relay) => {
+        const was = before.get(relay);
+        if (ring.size > 100 && was && now - was.last < REST && [...ring.keys()].every((at) => was.keys.has(at))) return void answered++;
+        // Each key once in this page's life and all of them once a day, then only what was made since: a copy is back-dated up to two days.
+        const full = !was || now - was.full > DAY;
+        const unread = [...ring].filter(([at]) => full || !was.keys.has(at)).map(([, keys]) => keys);
+        const seen = full ? [] : [...ring].filter(([at]) => was.keys.has(at)).map(([, keys]) => keys);
+        const [first, later] = await Promise.all([
+          unread.length > 0 ? readCopies([relay], unread, { known, toTheEnd: true, onCopy }) : undefined,
+          seen.length > 0 ? readCopies([relay], seen, { known, since: was!.last - 2 * DAY - 900, onCopy }) : undefined,
+        ]);
+        if (![first, later].every((one) => !one || one.held.has(relay))) return;
+        answered++;
+        before.set(relay, { full: full ? now : was.full, last: now, keys: new Set(ring.keys()) });
+        if (full && first) held.set(relay, first.held.get(relay)!);
+      }));
+      await written;
+    }
     if (!live()) return; // the account left meanwhile
-    read = { held: first?.held ?? new Map() };
-    // Every relay answered, or the next wake asks from the start: the one that was silent may alone hold a copy older than the look back.
     if (lost) reads.delete(shelf.by);
-    else if ([first, later].every((one) => !one || one.held.size === config.relays.length)) reads.set(shelf.by, { full: full ? now : before!.full, last: now, keys: new Set(ring.keys()) });
+    else reads.set(shelf.by, before);
+    // A copy that counts as stored is on `acksNeeded` relays: with fewer than that silent, one of those that answered has it.
+    const relays = new Set(config.relays).size;
+    how = !lost && (ring.size === 0 || relays - answered < acksNeeded(relays)) ? "read" : "unread";
+    settleShelf(shelf.by, how); // what follows is only given, and the screens need not wait for it
   }
-  if (read) settleShelf(shelf.by); // what follows is only given, and the screens need not wait for it
-  // What the relays will let go of soon is sealed again, with whatever is new here.
+  await given;
+  if (!live()) return;
+  // What the relays will let go of soon is sealed again under the same key.
   const old = kept.filter((copy) => until(copy) - now < RENEW && byKey.has(copy.event.pubkey));
-  const stays = new Set(kept.filter((copy) => !old.includes(copy)).flatMap((copy) => copy.ids));
-  const lacking = new Map<string, Copied>();
-  for (const copy of old) {
-    const { at, keys } = byKey.get(copy.event.pubkey)!;
-    for (const one of (openCopy(keys, copy.event) ?? []) as Copied[]) if (copy.ids.includes(one.id) && !stays.has(one.id)) lacking.set(one.id, { ...one, at });
+  if (old.length > 0) {
+    const stays = new Set(kept.filter((copy) => !old.includes(copy)).flatMap((copy) => copy.ids));
+    for (const copy of old) {
+      const { keys } = byKey.get(copy.event.pubkey)!;
+      const records = ((openCopy(keys, copy.event) ?? []) as Copied[]).filter((one) => !stays.has(one?.id));
+      for (const one of records) stays.add(one?.id);
+      const event = records.length > 0 ? sealCopy(keys, records, now) : undefined;
+      if (event) await keepCopy({ id: event.id, by: shelf.by, event, ids: records.map((one) => one.id).filter((id) => copy.ids.includes(id)), ...(copy.passed ? { passed: true as const } : {}) });
+      await dropCopies([copy.id]);
+    }
+    await giveShelf(shelf, live);
   }
-  for (const one of await shelf.mine()) if (!covered.has(one.id)) lacking.set(one.id, one);
-  if (!live()) return; // the account left, or sync was turned off: nothing more goes
-  const events: NostrEvent[] = [];
-  for (const [at, keys] of ring) {
-    for (const group of packCopies([...lacking.values()].filter((one) => (one.at ?? ONE) === at).map(({ id, k, r }) => ({ id, k, r }))).groups) {
-      const event = sealCopy(keys, group, now);
-      // Written down before it is sent: a page that closes now leaves the next one to give it.
-      await keepCopy({ id: event.id, by: shelf.by, event, ids: group.map((one) => one.id) });
-      events.push(event);
+  // What this device has and a relay that answered does not: given back.
+  for (const [relay, ids] of held) {
+    const gone = kept.filter((copy) => !ids.has(copy.id) && !old.includes(copy) && byKey.has(copy.event.pubkey)).map((copy) => copy.event);
+    for (let i = 0; i < gone.length; i += 8) {
+      if (!live()) return;
+      const some = gone.slice(i, i + 8);
+      await tendBlobs([relay], some, { as: some.map((event) => byKey.get(event.pubkey)!.keys.rcpt) });
     }
   }
-  const as = [...ring.values()][0]?.rcpt;
-  for (let i = 0; i < events.length; i += 8) await storeBlobs(config.relays, events.slice(i, i + 8), { ...(as ? { as } : {}) });
-  await dropCopies(old.map((copy) => copy.id));
-  // What this device has and a relay that answered does not: given back.
-  if (full) for (const [relay, ids] of read?.held ?? []) {
-    const lost = kept.filter((copy) => !ids.has(copy.id) && !old.includes(copy)).map((copy) => copy.event);
-    for (let i = 0; i < lost.length; i += 8) await tendBlobs([relay], lost.slice(i, i + 8), { ...(as ? { as } : {}) });
-  }
+  return how;
 }
 
 /* ───────────────────────────────────────────────────────── Core's Hands ── */
@@ -299,6 +381,7 @@ export interface Opening {
   own: boolean;
   by: string;
 }
+const copyStoreKey = async (at: Opening): Promise<CryptoKey> => importStoreKey(await copyStoreKeyOf(at.master));
 /** Whose keys are open in this tab, whether or not its shelf is. */
 let here: Opening | undefined;
 let account: Shelf | undefined;
@@ -317,16 +400,18 @@ function shelfOf(at: Opening, secret: Hex): Shelf {
     async write(one) {
       const r = one.r as HandRecord;
       if (one.k !== "raised" || !ours(r) || !(await isRaised(r, at))) return false;
-      await putIfAbsent("hands", { ...r, came: true });
+      await putIfAbsent("hands", { ...r, hand: handKey(r.chainId, r.core, r.handId!), came: true });
       return true;
     },
   };
 }
 
 /** Whether a Hand another device wrote down is the one Core keeps: raised by this account, under the keys the record stands for, and with these very words. */
-async function isRaised(r: HandRecord, at: Opening): Promise<boolean> {
+export async function isRaised(r: HandRecord, at: Opening, read: (handId: bigint) => Promise<{ coreHand: Pick<CoreHand, "raiser" | "rootKey" | "dataHash"> }> = (handId) => readHand(clientOf(r.chainId), at.signed.core, handId)): Promise<boolean> {
   if (!r.handId || r.n < 0 || !r.title) return false;
-  const { coreHand } = await readHand(clientOf(r.chainId), at.signed.core, BigInt(r.handId));
+  const { coreHand } = await read(BigInt(r.handId));
+  // The account wrote this Hand down once it was up: a node that knows none under the number is behind, and its answer is no answer.
+  if (BigInt(coreHand.raiser) === 0n) throw new Error("the node has no such Hand yet");
   if (coreHand.raiser.toLowerCase() !== at.signed.raiser.toLowerCase()) return false;
   const { publicKeyOf } = await import("@ahand/deliver");
   try {
@@ -360,7 +445,7 @@ async function opened(at: Opening): Promise<void> {
   here = at;
   if (config.relays.length === 0) return;
   if (!(await syncOn())) return here === at ? setState("off") : undefined;
-  const keys = (await copyKeysKept(at.by).catch(() => undefined)) ?? (at.own ? await copySecretsOf(at.master, undefined, at.signed) : undefined);
+  const keys = (await copyKeysKept(at.by, await copyStoreKey(at)).catch(() => undefined)) ?? (at.own ? await copySecretsOf(at.master, undefined, at.signed) : undefined);
   if (here !== at) return;
   if (keys) return open(at, keys);
   setState("waiting");
@@ -383,7 +468,7 @@ export async function askSecond(): Promise<void> {
 }
 
 async function open(at: Opening, keys: CopySecrets): Promise<void> {
-  await keepCopyKeys(at.by, keys).catch(() => undefined); // storage refused: asked again on the next visit
+  await keepCopyKeys(at.by, keys, await copyStoreKey(at)).catch(() => undefined); // storage refused: asked again on the next visit
   if (!(await syncOn())) return dropCopyKeys(); // turned off meanwhile
   if (here !== at) return;
   account = shelfOf(at, keys.raised);
@@ -407,11 +492,11 @@ export function useRaisedCopies(): void {
   }, []);
 }
 
-/** How far the read of a shelf has come here: nobody asked for it yet, it is going, or it was read to the end once. */
-export type ShelfRead = "idle" | "reading" | "read";
+/** How far the read of a shelf has come here: nobody asked for it yet, it is going, it was read to the end once, or too few relays answered to say what is there. */
+export type ShelfRead = "idle" | "reading" | "read" | "unread";
 /** The raiser's shelf (`helped.ts` has the helper's), once it is open. */
 export function useRaisedRead(): ShelfRead {
-  return useShelfRead(() => (!wanted ? "idle" : account && settled.has(account.by) ? "read" : "reading"));
+  return useShelfRead(() => (!wanted ? "idle" : ((account && settled.get(account.by)) ?? "reading")));
 }
 export function useShelfRead(now: () => ShelfRead): ShelfRead {
   return useSyncExternalStore(
@@ -471,6 +556,9 @@ function left(raiser: string): void {
 
 function closeShelves(): void {
   settled.clear();
+  reads.clear();
+  for (const timer of again.values()) clearTimeout(timer);
+  again.clear();
   account = undefined;
   lines.clear();
   made.clear();
@@ -487,7 +575,7 @@ const lines = new Map<string, Shelf>();
  * every device that has it. A line goes there once relays took the line itself: until then it is
  * this device's to deliver. `owns` picks the outbox entries that are lines of this conversation.
  */
-export async function openLines(secret: Hex, owns: (entry: OutboxEntry) => boolean, keep: (entry: OutboxEntry) => Promise<void> = keepEntry): Promise<void> {
+export async function openLines(secret: Hex, owns: (entry: OutboxEntry) => boolean): Promise<void> {
   if (config.relays.length === 0 || !(await syncOn())) return;
   const { publicKeyOf } = await import("@ahand/deliver");
   const id = `lines:${publicKeyOf(secret)}`;
@@ -510,10 +598,13 @@ export async function openLines(secret: Hex, owns: (entry: OutboxEntry) => boole
         return out;
       },
       async write(one) {
-        const entry = one.r as OutboxEntry;
-        if (one.k !== "line" || !entry?.key || !entry.envelope || !owns(entry)) return false;
-        for (const key of await box.keys()) if ((await box.get(key))?.id === entry.id) return true;
-        await keep(entry);
+        const entry = one.k === "line" ? cleanEntry(one.r) : undefined;
+        if (!entry?.id || entry.envelope.kind !== "note" || entry.chatKey || !owns(entry)) return false;
+        const keys = await box.keys();
+        for (const key of keys) if ((await box.get(key))?.id === entry.id) return true;
+        // Never in another entry's place, whatever key it names.
+        const key = keys.includes(entry.key) ? entry.id : entry.key;
+        await box.set(key, { ...entry, key });
         return true;
       },
     };
@@ -521,10 +612,6 @@ export async function openLines(secret: Hex, owns: (entry: OutboxEntry) => boole
   }
   const mine = shelf;
   await syncShelf(mine, () => lines.get(id) === mine);
-}
-
-async function keepEntry(entry: OutboxEntry): Promise<void> {
-  await outboxStore<OutboxEntry>().set(entry.key, entry);
 }
 
 let soon: ReturnType<typeof setTimeout> | undefined;

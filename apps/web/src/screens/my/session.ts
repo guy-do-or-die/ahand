@@ -60,7 +60,8 @@ export function hasBook(record: HandRecord): boolean {
  * gives now (an account's answer can change and come back, store/keys.ts "changed").
  */
 export async function secretsOf(record: HandRecord, session: Unlocked): Promise<HandSecrets> {
-  if (session.master && record.inboxSecret === undefined) {
+  // One that came from another device and did not open here says nothing of its own secrets: none are made up for it.
+  if (session.master && record.inboxSecret === undefined && !(record.came && record.sealed)) {
     if (!hasBook(record)) return { noSeed: "no-book" };
     const secret = await inboxSecretOf(session.master, record.book, record.n);
     const reply = await replySecretOf(session.master, record.book, record.n);

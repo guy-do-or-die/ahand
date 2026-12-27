@@ -12,7 +12,7 @@ import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { useRaised, useShaken } from "../screens/my/hooks";
-import { setSync, useSyncOn } from "../store/copies";
+import { setSync, useCopyState, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -27,8 +27,9 @@ import { LensToggle } from "./LensToggle";
 import { hidePerson, showMe, showPerson, type PersonRole, type PersonShown } from "./person";
 import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting } from "./signals";
 import { Section } from "../ui/Sectioned";
-import { useComing } from "../screens/my/parts";
+import { keysPlace, useComing } from "../screens/my/parts";
 import { useGivenRead } from "../store/helped";
+import { unlockedFor, useSessionVersion } from "../store/keys";
 
 /**
  * The sheet of a person: the viewer's own, opened from the header at any time, or anyone else's,
@@ -286,7 +287,7 @@ function Hands({ address }: { address: Address | undefined }) {
   const shaken = useShaken();
   const sent = useMyAnswers();
   const coming = useComing(address, useGivenRead());
-  const count = (n: number | undefined) => (n === undefined || (n === 0 && (coming === "keys" || coming === "locked")) ? undefined : n === 0 && coming ? <Dots /> : String(n));
+  const count = (n: number | undefined) => (n === undefined || (n === 0 && coming !== undefined && coming !== "copies") ? undefined : n === 0 && coming ? <Dots /> : String(n));
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.hands")}>
       <RowLink to="/my/raised" label={t("common.person.hands.raised")} value={raised.loaded && (!address || raised.whole !== undefined) ? String(raised.mine.length) : undefined} testId={TID.shell.personHands} />
@@ -301,10 +302,15 @@ function Hands({ address }: { address: Address | undefined }) {
 /**
  * Whether this device gives the account's other devices what it keeps, and takes what they keep
  * (store/copies.ts). It stands only with an account in: without one there is nothing to sync by
- * itself. The one line under it says what the setting it is on means, and changes with it.
+ * itself. The one line under it says what is so now: that it works, that it waits for the account's
+ * confirmation, or that this account gives no keys and nothing of it can be synced.
  */
-function Sync() {
+function Sync({ address }: { address: Address }) {
+  useSessionVersion();
   const on = useSyncOn();
+  const copy = useCopyState();
+  const place = keysPlace();
+  const session = place && unlockedFor(place.chainId, place.core, address);
   if (on === undefined) return null;
   return (
     <div>
@@ -315,7 +321,7 @@ function Sync() {
         </button>
       </div>
       <p id="person-sync-why" className="ah-label ah-label--dim m-0">
-        {t(on ? "common.person.settings.sync.onWhy" : "common.person.settings.sync.offWhy")}
+        {t(!on ? "common.person.settings.sync.offWhy" : copy === "open" ? "common.person.settings.sync.onWhy" : session && !session.master ? "common.person.settings.sync.noKeys" : "common.person.settings.sync.waits")}
       </p>
     </div>
   );
@@ -353,7 +359,7 @@ function Settings({ address }: { address: Address | undefined }) {
         <span>{t("common.person.settings.lens")}</span>
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
-      {address && config.relays.length > 0 ? <Sync /> : null}
+      {address && config.relays.length > 0 ? <Sync address={address} /> : null}
       {counting() ? (
         <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
           {t("common.person.counts")}

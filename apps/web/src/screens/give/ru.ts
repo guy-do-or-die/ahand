@@ -111,7 +111,7 @@ const ru: Record<keyof typeof en, string> = {
   "give.lens.coreSetup": "aggregate3 [setup, checkGive] · eth_call через forwarder {forwarder} · блок {block} · OK",
   "give.lens.giveHash": "giveHash {hash}",
   "give.lens.dataHash": "Give.dataHash {hash} · слова под солью",
-  "give.lens.salt": "соль {salt} · только на этом устройстве, не отправляется: со словами доказывает их",
+  "give.lens.salt": "соль {salt} · есть только у вас, поднявшему руку не отправляется: со словами доказывает их",
   "give.lens.saltTab": "соль {salt} · только в этой вкладке, не отправляется: скопируйте её, чтобы потом доказать слова",
   "give.lens.keySig": "keySig · ключ ссылки {key}",
   "give.lens.sigKey": "giverSig · 65 байт · от ключа",
