@@ -723,10 +723,10 @@ A route to write as a link: only one Core would take is written. (`src/link.ts`)
 ### `LaterHand`
 
 ```ts
-interface LaterHand { handId: bigint; openedAt: number; }
+interface LaterHand { handId: bigint; openedAt: number; rootKey: Address; }
 ```
 
-A Hand found by `findLaterHands`: its number and when it was raised (the chain's time). (`src/chain.ts`)
+A Hand found by `findLaterHands`: its number, when it was raised (the chain's time) and its root key. (`src/chain.ts`)
 
 ### `LaterLook`
 
