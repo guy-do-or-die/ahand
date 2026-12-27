@@ -6,6 +6,7 @@ const en = {
   "my.empty.account": "No hands raised from this account yet.",
   "my.empty.logIn": "Raised one on another device? Log in to see it.",
   "my.noWords": "Hands shown by number have no words on this device. The links you saved have them.",
+  "my.noWordsYet": "Hands shown by number have no words here yet. Open aHand once on the device you raised them on.",
   "my.partial": "The network didn't give the whole list. Hands raised on your other devices may be missing here.",
   "my.places.raised": "Raised",
   "my.places.shaken": "Shaken",
@@ -34,7 +35,7 @@ const en = {
   "my.onWay.thanked": "Hand {id} is closed: the thanks went through.",
 
   "my.mine.title": "Your answers",
-  "my.mine.empty": "No answer has been sent from this device yet.",
+  "my.mine.empty": "No answers sent yet.",
   "my.mine.one": "Your answer",
   "my.mine.notHere": "This answer is not on this device.",
   "my.mine.replies": "{n, plural, one {# message back} other {# messages back}}",
@@ -94,8 +95,8 @@ const en = {
   "my.add.logIn": "Log in with the account that raised it first.",
   "my.add.offline": "Can't reach the network right now. Nothing was added.",
 
-  "my.shaken.title": "Hands you passed on from this device",
-  "my.shaken.empty": "No hand has been passed on from this device yet.",
+  "my.shaken.title": "Hands you passed on",
+  "my.shaken.empty": "No hand passed on yet.",
   "my.shaken.item": "Hand {id} · you were hand {place} on its route",
 
   "my.hand.elsewhere": "This hand wasn't raised on this device.",

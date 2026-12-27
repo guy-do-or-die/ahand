@@ -7,6 +7,7 @@ import { clientOf, trusts, useChainStatus } from "../../chain";
 import { config } from "../../config";
 import { all, forHand, handKey, onStoreKeys, outboxStore, storeKeysVersion, type HandRecord, type InboxRecord, type ShakenRecord } from "../../store/db";
 import { onCopies } from "../../store/copies";
+import { arrivedShaken } from "../../store/helped";
 import { judgeGive, onePerGive, type HandPlace, type Judged } from "./answers";
 import { RELAYS, accept, isProvisional, listenOn, readOf, rekey, useInboxVersion, useStoredVersion } from "./inbox";
 import { inboxSight, notKept, type InboxSight } from "./logic";
@@ -199,7 +200,11 @@ export function useMyHand(key: string): Loaded<HandRecord | undefined> {
 }
 
 export function useShaken(): Loaded<ShakenRecord[]> {
-  return useStore(async () => (await all("shaken")).filter((record) => trusts(record.chainId, record.core)), []);
+  return useStore(async () => {
+    const here = await all("shaken");
+    const known = new Set(here.map((record) => record.id));
+    return [...here, ...arrivedShaken().filter((record) => !known.has(record.id))].filter((record) => trusts(record.chainId, record.core));
+  }, []);
 }
 
 /** What /my reads of a thank's intent (A's `Intent`): only its kind, hash and chain. */

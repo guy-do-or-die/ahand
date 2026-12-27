@@ -4,14 +4,21 @@ import { useHand } from "../../chain";
 import { t } from "../../i18n";
 import type { ShakenRecord } from "../../store/db";
 import { TID } from "../../testids";
+import { useHelpedCopies } from "../../store/helped";
+import { useWallet } from "../../wallet";
+import { OpenShelf } from "../give/OtherDevice";
+import { CopyAsk } from "./CopyAsk";
 import { useShaken } from "./hooks";
 import { StateLine } from "./List";
 import { TipsLine } from "./tips";
 import { Title } from "./parts";
 
-/** /my/shaken: the Hands this device passed on, each with its place on the route and where the Hand stands now. */
+/** /my/shaken: the Hands this device passed on, and those the account passed on from its other devices, each with its place on the route and where the Hand stands now. */
 export default function MyShaken() {
   const shaken = useShaken();
+  const wallet = useWallet();
+  const account = wallet.status === "connected" ? wallet.address : undefined;
+  useHelpedCopies();
   return (
     <div className="flex flex-col gap-8">
       <Title>{t("my.shaken.title")}</Title>
@@ -24,6 +31,8 @@ export default function MyShaken() {
       ) : (
         <p className="ah-label m-0">{shaken.status === "loading" ? t("common.loading") : t("my.shaken.empty")}</p>
       )}
+      <OpenShelf account={account} />
+      {account ? <CopyAsk offer /> : null}
     </div>
   );
 }

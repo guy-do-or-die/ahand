@@ -81,6 +81,7 @@ export const TID = {
     personGiven: "shell-person-given",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personSync: "shell-person-sync", // the switch of sync between the account's devices, on this one
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
     personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
     personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there

@@ -91,7 +91,7 @@ export default function MyList() {
       {/* One line on where the words are: for the hands that have none here, or else for those that do. */}
       {mine.length > kept ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.noWords} data-value={mine.length - kept}>
-          {t("my.noWords")}
+          {t(copy === "open" ? "my.noWordsYet" : "my.noWords")}
         </p>
       ) : some ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly} data-value={copy}>

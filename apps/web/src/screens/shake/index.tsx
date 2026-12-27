@@ -21,6 +21,7 @@ import { ConnectSheet, LinkAgain, ownWindow, useTypedSigner, useWallet } from ".
 import { shortOrLong, useShort } from "../../short-view";
 import { useKept } from "../../tab-kept";
 import { failureOf, marginMax, makeShake, shareOf, ShakeNotConfirmed, KEEP_STEP, NOT_SHOWN, type Failure, type Held, type Made } from "../hand/held";
+import { KeepAnswer } from "../give/OtherDevice";
 import { Refused } from "../hand/Refused";
 import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, raiserOf, useRouteHands } from "../hand/useHeld";
@@ -255,7 +256,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       // place on the route, so a second link made here for the same Hand takes the first one's place.
       const position = opened.signedShakes.length;
       const hand = handKey(opened.head.chainId, opened.head.core, opened.hand.handId);
-      await put("shaken", { id: `${hand}:${position}`, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(payee ? { payee } : {}) }).catch(() => undefined);
+      await put("shaken", { id: `${hand}:${position}`, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(payee ? { payee } : {}), ...(wallet.status === "connected" && wallet.address ? { by: wallet.address.toLowerCase() } : {}) }).catch(() => undefined);
       setMade(pass);
       tally("passed");
     } catch (error) {
@@ -572,6 +573,8 @@ function MadeView({ made, decimals, reward, casting, open, message }: { made: Ma
       {message?.(shortOrLong(short, address))}
       {/* One note, about this link: it lives on this page only. */}
       <p className="ah-label ah-label--dim m-0">{t("shake.copyNow")}</p>
+      {/* With an account in, its other devices list this Hand too (store/helped.ts). */}
+      <KeepAnswer />
     </div>
   );
 }

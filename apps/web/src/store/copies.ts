@@ -7,7 +7,7 @@ import { clientOf } from "../chain";
 import { config } from "../config";
 import { onWake } from "../shell/wake";
 import { signText } from "../wallet/text";
-import { copiesOf, copyKeysKept, deviceClock, dropCopies, handsOf, keepCopy, keepCopyKeys, onOwnWrite, outboxStore, ownerKey, putIfAbsent, type CopyRecord, type HandRecord } from "./db";
+import { copiesOf, copyKeysKept, deviceClock, dropCopies, dropCopyKeys, handsOf, keepCopy, keepCopyKeys, onOwnWrite, outboxStore, loadPrefs, ownerKey, putIfAbsent, setPref, type CopyRecord, type HandRecord } from "./db";
 import { tellOpenings } from "./keys";
 
 /**
@@ -145,6 +145,7 @@ async function round(shelf: Shelf, live: () => boolean): Promise<void> {
     for (const one of (openCopy(keys, copy.event) ?? []) as Copied[]) if (copy.ids.includes(one.id) && !stays.has(one.id)) lacking.set(one.id, { ...one, at });
   }
   for (const one of await shelf.mine()) if (!covered.has(one.id)) lacking.set(one.id, one);
+  if (!live()) return; // the account left, or sync was turned off: nothing more goes
   const events: NostrEvent[] = [];
   for (const [at, keys] of ring) {
     for (const group of packCopies([...lacking.values()].filter((one) => (one.at ?? ONE) === at).map(({ id, k, r }) => ({ id, k, r }))).groups) {
@@ -205,8 +206,8 @@ export async function ringOf(secret: Hex, hands: readonly { rootKey: Hex }[]): P
 
 /* ─────────────────────────────────────────────────── the account's shelf ── */
 
-/** Where the account's shelf stands here: closed (its secrets are), waiting for the account's second confirmation, being asked it, refused, or open. */
-export type CopyState = "closed" | "waiting" | "asking" | "refused" | "open";
+/** Where the account's shelf stands here: closed (its secrets are), off (the person turned sync off on this device), waiting for the account's second confirmation, being asked it, refused, or open. */
+export type CopyState = "closed" | "off" | "waiting" | "asking" | "refused" | "open";
 let state: CopyState = "closed";
 const stateListeners = new Set<() => void>();
 function setState(next: CopyState): void {
@@ -222,6 +223,50 @@ export function useCopyState(): CopyState {
     () => state,
     () => state,
   );
+}
+
+/**
+ * Sync, on unless the person turned it off on this device. A person learns that they need it when
+ * the device is gone, and then there is nothing left to turn on. Read from the store before each
+ * round, so what one tab was told holds in the others.
+ */
+let on: boolean | undefined;
+export async function syncOn(): Promise<boolean> {
+  // A store that cannot be read cannot say the person wants it: nothing leaves then.
+  const now = await loadPrefs().then((prefs) => !prefs.syncOff, () => false);
+  if (now !== on) {
+    on = now;
+    for (const listener of [...stateListeners]) listener();
+  }
+  return now;
+}
+/** Undefined until the store has answered. */
+export function useSyncOn(): boolean | undefined {
+  useEffect(() => void syncOn(), []);
+  return useSyncExternalStore(
+    (listener) => {
+      stateListeners.add(listener);
+      return () => stateListeners.delete(listener);
+    },
+    () => on,
+    () => on,
+  );
+}
+/**
+ * Off: every shelf closes at once and the copy secrets go from this device. What came from the
+ * account's other devices stays as it is, and so does what the relays hold, sealed. On: the
+ * account is asked its second confirmation again, if its keys are open here.
+ */
+export async function setSync(to: boolean): Promise<void> {
+  await setPref("syncOff", to ? undefined : true);
+  await syncOn();
+  if (to) {
+    if (here) await opened(here);
+    return;
+  }
+  closeShelves();
+  setState(here ? "off" : "closed");
+  await dropCopyKeys();
 }
 
 export interface Opening {
@@ -290,6 +335,7 @@ export function followAccount(one: Follower): void {
 async function opened(at: Opening): Promise<void> {
   here = at;
   if (config.relays.length === 0) return;
+  if (!(await syncOn())) return here === at ? setState("off") : undefined;
   const keys = (await copyKeysKept(at.by).catch(() => undefined)) ?? (at.own ? await copySecretsOf(at.master, undefined, at.signed) : undefined);
   if (here !== at) return;
   if (keys) return open(at, keys);
@@ -300,19 +346,21 @@ async function opened(at: Opening): Promise<void> {
 /** Asks the account's second confirmation and opens its shelf. */
 export async function askSecond(): Promise<void> {
   const at = here;
-  if (!at || state === "asking" || state === "open") return;
+  if (!at || state === "asking" || state === "open" || state === "off") return;
   setState("asking");
   const host = new URL(config.site).host;
   const answer = await signText(copyText(host, at.signed)).catch(() => ({ ok: false as const }));
   if (here !== at) return;
   const keys = answer.ok ? await copySecretsOf(at.master, { signature: answer.signature, host }, at.signed).catch(() => undefined) : undefined;
-  if (here !== at) return;
+  // Turned off while the window was open: the answer is not used.
+  if (here !== at || !(await syncOn())) return;
   if (!keys) return setState("refused");
   await open(at, keys);
 }
 
 async function open(at: Opening, keys: CopySecrets): Promise<void> {
   await keepCopyKeys(at.by, keys).catch(() => undefined); // storage refused: asked again on the next visit
+  if (!(await syncOn())) return dropCopyKeys(); // turned off meanwhile
   if (here !== at) return;
   account = shelfOf(at, keys.raised);
   setState("open");
@@ -336,7 +384,7 @@ export function useRaisedCopies(): void {
 
 async function syncAccount(): Promise<void> {
   const shelf = account;
-  if (!shelf || !wanted) return;
+  if (!shelf || !wanted || !(await syncOn())) return;
   await syncShelf(shelf, () => account === shelf);
   await giveLines().catch(() => undefined);
 }
@@ -348,7 +396,7 @@ const linesSeen = new Set<string>();
  */
 export async function giveLines(): Promise<void> {
   const at = here;
-  if (!at || !account || !wanted) return;
+  if (!at || !account || !wanted || !(await syncOn())) return;
   const box = outboxStore<OutboxEntry & { sealed?: unknown }>();
   const hands = new Map((await handsOf(at.signed.raiser)).filter((r) => r.chainId === at.signed.chainId && r.core?.toLowerCase() === at.signed.core.toLowerCase() && r.n >= 0 && !r.sealed).map((r) => [r.handId, r]));
   const due = new Map<string, HandRecord>();
@@ -375,12 +423,16 @@ export function tellCopies(): void {
 function left(raiser: string): void {
   if (!here?.by.endsWith(`:${raiser.toLowerCase()}`)) return;
   here = undefined;
+  closeShelves();
+  setState("closed");
+}
+
+function closeShelves(): void {
   account = undefined;
   lines.clear();
   made.clear();
   linesSeen.clear();
   for (const one of followers) one.closed();
-  setState("closed");
 }
 
 /* ──────────────────────────────────────────── a conversation's own lines ── */
@@ -393,7 +445,7 @@ const lines = new Map<string, Shelf>();
  * this device's to deliver. `owns` picks the outbox entries that are lines of this conversation.
  */
 export async function openLines(secret: Hex, owns: (entry: OutboxEntry) => boolean, keep: (entry: OutboxEntry) => Promise<void> = keepEntry): Promise<void> {
-  if (config.relays.length === 0) return;
+  if (config.relays.length === 0 || !(await syncOn())) return;
   const { publicKeyOf } = await import("@ahand/deliver");
   const id = `lines:${publicKeyOf(secret)}`;
   let shelf = lines.get(id);
@@ -440,7 +492,9 @@ onOwnWrite((store) => {
 });
 onWake(() => {
   void syncAccount();
-  for (const [id, shelf] of lines) void syncShelf(shelf, () => lines.get(id) === shelf);
+  void syncOn().then((may) => {
+    if (may) for (const [id, shelf] of lines) void syncShelf(shelf, () => lines.get(id) === shelf);
+  });
 });
 tellOpenings({
   opened: (signed, master, own) => void opened({ signed, master, own, by: ownerKey(signed.chainId, signed.core, signed.raiser) }).catch(() => undefined),

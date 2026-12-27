@@ -12,6 +12,7 @@ import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { useRaised, useShaken } from "../screens/my/hooks";
+import { setSync, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -194,7 +195,7 @@ function Me({ address }: { address: Address | undefined }) {
       {address && wallet.passkeys !== undefined ? <PasskeyRow passkeys={wallet.passkeys} note={note} onAdd={() => void addPasskeyAside(addPasskey)} /> : null}
 
       <Hands address={address} />
-      <Settings />
+      <Settings address={address} />
 
       {address ? (
         <Row
@@ -293,13 +294,36 @@ function Hands({ address }: { address: Address | undefined }) {
 }
 
 /**
+ * Whether this device gives the account's other devices what it keeps, and takes what they keep
+ * (store/copies.ts). It stands only with an account in: without one there is nothing to sync by
+ * itself. The one line under it says what the setting it is on means, and changes with it.
+ */
+function Sync() {
+  const on = useSyncOn();
+  if (on === undefined) return null;
+  return (
+    <div>
+      <div className="ah-person__row">
+        <span id="person-sync">{t("common.person.settings.sync")}</span>
+        <button type="button" role="switch" aria-checked={on} aria-labelledby="person-sync" aria-describedby="person-sync-why" data-testid={TID.shell.personSync} className="ah-lang__btn ah-person__lang" onClick={() => void setSync(!on)}>
+          {t(on ? "common.person.settings.sync.on" : "common.person.settings.sync.off")}
+        </button>
+      </div>
+      <p id="person-sync-why" className="ah-label ah-label--dim m-0">
+        {t(on ? "common.person.settings.sync.onWhy" : "common.person.settings.sync.offWhy")}
+      </p>
+    </div>
+  );
+}
+
+/**
  * This device's settings: the same three the page's edges carry, here with their names, and in a
  * build that counts (count.ts) one line on what leaves this device for it; nothing
  * else (what the settings are and why stands at the page's foot). All three are the footer's own
  * controls (one control for one thing, wherever it is), so a person who knows them there knows
  * them here.
  */
-function Settings() {
+function Settings({ address }: { address: Address | undefined }) {
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.settings")}>
       <div className="ah-person__row">
@@ -314,6 +338,7 @@ function Settings() {
         <span>{t("common.person.settings.lens")}</span>
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
+      {address && config.relays.length > 0 ? <Sync /> : null}
       {counting() ? (
         <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
           {t("common.person.counts")}

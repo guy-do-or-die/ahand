@@ -290,6 +290,8 @@ export interface ShakenRecord {
   /** The shaker's position on the route. */
   position: number;
   payee?: string;
+  /** The account that was in as it was passed on, named in the link or not: whose list it is in on other devices (helped.ts). It is said to nobody else. */
+  by?: string;
 }
 
 export interface Prefs {
@@ -305,6 +307,8 @@ export interface Prefs {
   /** What this browser's link for another device stands for, and what links from other devices brought here (store/helped.ts). */
   copyCode?: Hex;
   copyCodesHere?: Hex[];
+  /** The person turned sync off on this device: it gives the account's other devices nothing and asks them for nothing (store/copies.ts). */
+  syncOff?: true;
   /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
   said?: Record<string, number>;
   /** The previews of the links this device hands over stand on ink (shell/card-ink.ts). */
@@ -544,13 +548,18 @@ export async function copyKeysKept(by: string): Promise<CopySecrets | undefined>
   return kept?.sealed ? ((await unseal("copies", `keys:${by}`, kept.sealed)) as unknown as CopySecrets | undefined) : undefined;
 }
 
+/** The device lets go of the account's copy secrets: from here on it can open no copy until the account confirms again. */
+export async function dropCopyKeys(): Promise<void> {
+  for (const key of (await single("copies", "readonly", (s) => s.getAllKeys())) as IDBValidKey[]) if (String(key).startsWith("keys:")) await single("copies", "readwrite", (s) => s.delete(key));
+}
+
 const ownWrites = new Set<(store: string) => void>();
 /** Calls `listener` with the store after a record a copy may hold was written there. */
 export function onOwnWrite(listener: (store: string) => void): void {
   ownWrites.add(listener);
 }
 const wrote = (store: string) => {
-  if (store === "hands" || store === "held") for (const listener of ownWrites) listener(store);
+  if (store === "hands" || store === "held" || store === "shaken") for (const listener of ownWrites) listener(store);
 };
 
 /* ──────────────────────────────────────────────────────── plain access ── */

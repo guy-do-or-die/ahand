@@ -150,7 +150,7 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await page.reload();
   await mine.click();
   await expect(page).toHaveURL(/\/my\/shaken$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on from this device");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on");
 });
 
 test("logging in from the header brings the person sheet connected: the header carries the account's mark, the sheet shows its address, its money read from the token, this device's settings and the way out", async ({ page }) => {
@@ -178,9 +178,9 @@ test("logging in from the header brings the person sheet connected: the header c
   // The raised ones are the account's, wherever it raised them: the stand's seed raised some, and this device keeps none.
   await expect(sheet.getByTestId("shell-person-hands")).toHaveText(/^Raised\s*[1-9][0-9]*$/);
   // The other two lists stand beside it whatever they hold: a device that passed nothing on and answered nothing says so with a zero.
-  await expect(sheet.getByTestId("shell-person-shaken")).toHaveText(/^Passed on from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-shaken")).toHaveText(/^Passed on\s*0$/);
   await expect(sheet.getByTestId("shell-person-shaken")).toHaveAttribute("href", "/my/shaken");
-  await expect(sheet.getByTestId("shell-person-given")).toHaveText(/^Answered from this device\s*0$/);
+  await expect(sheet.getByTestId("shell-person-given")).toHaveText(/^Answered\s*0$/);
   await expect(sheet.getByTestId("shell-person-given")).toHaveAttribute("href", "/my/given");
   await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
   // The gestures' row leans to neither side: the hands of its left half stand out to the left of their discs, those of the right half to the right, by the same step.

@@ -3,7 +3,7 @@ import type { Address, Hex } from "viem";
 
 import { config } from "../../config";
 import { t } from "../../i18n";
-import { useCopyState } from "../../store/copies";
+import { useCopyState, useSyncOn } from "../../store/copies";
 import { codeIn, codePart, shareByCode, stopCode, takeCode, useHelpedCopies } from "../../store/helped";
 import { forget, openedLink, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
@@ -11,6 +11,7 @@ import { LinkOut, QuietButton, useLens } from "../../ui";
 import { unlock, unlockRefusedFor, unlockedFor } from "../../store/keys";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { CopyAsk } from "../my/CopyAsk";
+import { UnlockBar } from "../my/parts";
 import { coreOn, SITE } from "../my/place";
 
 /**
@@ -61,8 +62,8 @@ export function OtherDevice({ account, some }: { account: Address | undefined; s
 }
 
 /**
- * On the screen of an answer just sent: an account that confirms on the page, with no window, has
- * its keys opened here, so that the answer is on the person's other devices without a visit to
+ * On the screen of an answer just sent, and of a Hand just passed on: an account that confirms on the page, with no window, has
+ * its keys opened here, so that it is on the person's other devices without a visit to
  * /my/given. An account with a window of its own is asked nothing: it can do it from there.
  */
 export function KeepAnswer() {
@@ -72,12 +73,23 @@ export function KeepAnswer() {
   const { sign } = useTypedSigner();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
+  const sync = useSyncOn() === true;
   const core = coreOn(config.chain.id);
   useEffect(() => {
-    if (!account || !quiet || !core || config.relays.length === 0) return;
+    if (!account || !quiet || !sync || !core || config.relays.length === 0) return;
     if (!unlockedFor(config.chain.id, core, account) && !unlockRefusedFor(config.chain.id, core, account)) void unlock(config.chain.id, core, account, sign).catch(() => undefined);
-  }, [account, quiet]);
+  }, [account, quiet, sync]);
   return account && quiet ? <CopyAsk /> : null;
+}
+
+/**
+ * Under a list of the helper's side: what opens the account's shelf, and so brings what its other
+ * devices keep. What this device has is read without it, so it stands after the list, and with
+ * sync off it does not stand at all.
+ */
+export function OpenShelf({ account }: { account: Address | undefined }) {
+  const sync = useSyncOn();
+  return account && sync && config.relays.length > 0 ? <UnlockBar account={account} /> : null;
 }
 
 /** The page was opened with another device's link: asked first, since what a stranger's link brings is not the person's own. */

@@ -6,11 +6,13 @@ import { toHex, type Address, type Hex } from "viem";
 import { config } from "../config";
 import { coreOn } from "../screens/my/place";
 import { onWake } from "../shell/wake";
-import { followAccount, ringOf, syncShelf as round, tellCopies, type Copied, type Opening, type Ring, type Shelf } from "./copies";
-import { all, copiesOf, dropCopies, loadPrefs, onOwnWrite, onThreadOwner, outboxStore, putIfAbsent, setPref, type HeldRecord } from "./db";
+import { followAccount, ringOf, syncOn, syncShelf as round, tellCopies, type Copied, type Opening, type Ring, type Shelf } from "./copies";
+import { all, copiesOf, dropCopies, loadPrefs, onOwnWrite, onThreadOwner, outboxStore, putIfAbsent, setPref, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
- * The helper's side of what a person's devices keep (copies.ts): the answers they sent.
+ * The helper's side of what a person's devices keep (copies.ts): the answers they sent and the
+ * Hands they passed on. A Hand passed on with nobody in is not known to be the account's, and stays
+ * on its device.
  *
  * Where. Under keys taken in turn: the first, the second and so on, made from a secret the raiser's
  * side does not use. Another device asks for those in use and `GAP` more. Neither a key nor its
@@ -19,7 +21,7 @@ import { all, copiesOf, dropCopies, loadPrefs, onOwnWrite, onThreadOwner, outbox
  * same turn lose nothing: both copies stand under it. The two sides are read and written on
  * different screens, as the raiser's and the helper's keys are listened for.
  *
- * What lies here. An account's answers that came from another device are kept on this one inside
+ * What lies here. An account's answers and passes that came from another device are kept on this one inside
  * their sealed events alone, and opened into this tab's memory while the account is in: a device
  * that was borrowed for an evening holds no answer in the clear once the account has left. A
  * person with no account carries a link with 16 bytes to the other device once: the bytes stand
@@ -37,6 +39,11 @@ interface HelpedRecord {
 
 /** By the answer's chat key's public half. */
 const arrived = new Map<string, HelpedRecord>();
+const passed = new Map<string, ShakenRecord>();
+/** The Hands passed on from other devices of the account that is in. */
+export function arrivedShaken(): ShakenRecord[] {
+  return [...passed.values()];
+}
 const threadOf = (record: HelpedRecord): string => record.entry.envelope.replyTo.toLowerCase();
 
 export function arrivedAnswers(): OutboxEntry[] {
@@ -79,6 +86,14 @@ async function answers(place: Place, giver: string | undefined): Promise<Copied[
     out.push({ id: `given:${thread}`, k: "given", r: { entry: { ...rest, relays: {}, deliveredAt: 0 }, ...(beside ? { held: beside } : {}) } satisfies HelpedRecord });
   }
   return out;
+}
+
+/** Whether `who` passed the Hand on: they were in as it was done, or the link names them. */
+const passedBy = (r: ShakenRecord, who: string): boolean => (r.by ?? r.payee)?.toLowerCase() === who.toLowerCase();
+
+/** The Hands `who` passed on from this device. */
+async function passes(place: Place, who: string): Promise<Copied[]> {
+  return (await all("shaken")).filter((r) => r.chainId === place.chainId && r.core.toLowerCase() === place.core.toLowerCase() && passedBy(r, who)).map((r) => ({ id: `shaken:${r.id}`, k: "shaken", r }));
 }
 
 /** How many keys beyond the last one in use are asked for: another device may have gone that far ahead. */
@@ -131,8 +146,14 @@ function shelfOfAccount(at: Opening, secret: Hex): Shelf {
   return shelfOver(
     `given:${at.by}`,
     secret,
-    () => answers({ chainId, core }, raiser),
+    async () => [...(await answers({ chainId, core }, raiser)), ...(await passes({ chainId, core }, raiser))],
     async (one) => {
+      if (one.k === "shaken") {
+        const r = one.r as ShakenRecord;
+        if (typeof r?.id !== "string" || typeof r.handId !== "string" || !/^\d+$/.test(r.handId) || !Number.isInteger(r.position) || r.chainId !== chainId || r.core?.toLowerCase() !== core.toLowerCase() || !passedBy(r, raiser)) return false;
+        passed.set(r.id, r);
+        return true;
+      }
       const record = one.r as HelpedRecord;
       if (one.k !== "given" || !record?.entry?.chatKey || record.held?.giver.toLowerCase() !== raiser.toLowerCase()) return false;
       const thread = threadOf(record);
@@ -164,7 +185,7 @@ async function openAccount(): Promise<void> {
 
 async function visitAccount(): Promise<void> {
   const mine = account;
-  if (mine && wanted) await syncShelf(mine.shelf, () => account === mine);
+  if (mine && wanted && (await syncOn())) await syncShelf(mine.shelf, () => account === mine);
 }
 
 followAccount({
@@ -175,6 +196,7 @@ followAccount({
   closed() {
     account = undefined;
     arrived.clear();
+    passed.clear();
     tellCopies();
   },
 });
@@ -274,10 +296,11 @@ export async function takeCode(code: Hex): Promise<boolean> {
   return (await copiesOf(shelf.by)).length > 0;
 }
 
-// An answer got through.
+// An answer got through, or a Hand was passed on.
 onOwnWrite((store) => {
-  if (store !== "held") return;
+  if (store === "hands") return;
   void visitAccount().catch(() => undefined);
+  if (store !== "held") return;
   void loadPrefs().then(async ({ copyCode }) => (copyCode ? syncShelf(await shelfOfCode(copyCode, false)) : undefined)).catch(() => undefined);
 });
 onWake(() => {

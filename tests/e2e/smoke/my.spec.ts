@@ -645,7 +645,7 @@ test("Add a hand by its number refuses another account's hand and keeps one of i
   const placesGone = () => page.evaluate(() => (window as unknown as { __placesGone: number }).__placesGone);
   await places.getByRole("link", { name: "Shaken" }).click();
   await expect(page).toHaveURL(/\/my\/shaken$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on from this device");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hands you passed on");
   await expect(page.locator(`[data-testid="my-shaken-item"][data-value="${keyOf(mine)}"]`)).toBeVisible();
   expect(await placesGone()).toBe(0);
   await places.getByRole("link", { name: "Raised" }).click();
