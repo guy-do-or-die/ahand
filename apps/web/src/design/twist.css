@@ -235,6 +235,15 @@
 .ah-receipt tfoot th::first-letter {
   text-transform: uppercase;
 }
+/* Who did it, after what they did: a long name breaks rather than push the amount out, and its dots are not a figure's. */
+.ah-receipt__who {
+  font-variant-numeric: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ah-receipt__who--none {
+  color: var(--ink-quiet);
+}
 .ah-receipt__turn .ah-flip__front {
   width: auto;
   min-height: 28px;

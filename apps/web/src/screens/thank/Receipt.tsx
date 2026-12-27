@@ -5,6 +5,7 @@ import { config } from "../../config";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Addr, addrsIn, CopyRow, Disclose, GestureEmoji, Mark, Proof, ReceiptTable, count, money, receiptAmounts, shortAddress, useLens } from "../../ui";
+import type { ReceiptPeople } from "../../ui/receipt-people";
 import { ThankSpent } from "./Spent";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
@@ -20,6 +21,7 @@ import { handPath } from "../../chain/paths";
 export function ThankReceipt({
   receipt,
   landed,
+  people,
   decimals,
   listed = true,
   hash,
@@ -31,6 +33,8 @@ export function ThankReceipt({
 }: {
   receipt: Receipt;
   landed: boolean[] | undefined;
+  /** Who passed the Hand on, as the answer just thanked names them. */
+  people: ReceiptPeople;
   decimals: number;
   /** The token is one the build lists: its amounts are dollars. Default true. */
   listed?: boolean;
@@ -70,7 +74,7 @@ export function ThankReceipt({
       )}
 
       <div data-testid={TID.thank.receipt} data-landed={landed ? landed.map(String).join(",") : ""}>
-        <ReceiptTable rows={receipt.rows} {...(landed ? { landed } : {})} decimals={decimals} listed={listed} />
+        <ReceiptTable rows={receipt.rows} people={people} {...(landed ? { landed } : {})} decimals={decimals} listed={listed} />
       </div>
 
       {payouts.length === 0 ? (

@@ -12,10 +12,12 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { account, pickDevAccount } from "../lib/accounts";
 import { quietDevServer, type SeedRun } from "../lib/feat-hand/helpers";
+import { devicePut, handKey } from "../lib/feat-my/store";
+import { craft } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { nameLabel, nameOnScreen } from "../../../apps/web/src/default-name";
 import { readStand, seed } from "../lib/stand";
-import { linkIn } from "../lib/ways";
+import { HOLD_PRESS_MS, linkIn } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -164,4 +166,63 @@ test("on a hidden Hand nobody is asked for names: the one passing starts anonymo
   expect([...asked, ...next.asked]).toEqual([]);
   await next.page.context().close();
   await page.context().close();
+});
+
+// The last test of the file: it closes the `signed` Hand the tests above read open.
+test("after the thanks the receipt names who passed it on: to the raiser, on the raiser's page of the Hand, and to whoever holds that route, but to nobody who came by its number", async ({ browser }) => {
+  const nobody = nameOnScreen(nameLabel(account(9).address));
+  const named = ["ravi.eth", nobody, "mila.eth"];
+  const handId = String(run.fixtures.signed!.handId);
+  // Another pass of the same Hand by nobody in particular, which the thanks does not go through.
+  const aside = craft<{ address: string }>("shake", address("signed"), "--margin", "0");
+  const answer = craft<{ address: string }>("give", address("signed"), "--giver", "4");
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+  await quietDevServer(context, stand.site!);
+  const raiser = await context.newPage();
+  await raiser.goto("/thank");
+  // The device the Hand was raised on: its record says the Hand is public, which an answer's link does not.
+  await devicePut(raiser, [
+    { store: "hands", value: { intent: `people-${handId}`, raiser: account(1).address.toLowerCase(), chainId: stand.chainId, core: stand.core, mode: "public", hand: handKey(stand.chainId, stand.core, handId), handId, status: "up" } },
+  ]);
+  await raiser.reload();
+  await raiser.getByTestId("thank-input").fill(answer.address);
+  await raiser.getByTestId("thank-open").click();
+  await expect(raiser.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(raiser, 1);
+  await expect(raiser.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
+  await raiser.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(raiser.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+  await expect(raiser.getByTestId("thank-receipt").getByTestId("kit-receipt-who")).toHaveText(named);
+
+  // The raiser's page of the Hand reads the names out of the answer this device keeps.
+  await raiser.goto(`/my/raised/${handId}`);
+  await expect(raiser.getByTestId("my-receipt").getByTestId("kit-receipt-who")).toHaveText(named, { timeout: 20_000 });
+  expect(await raiser.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await context.close();
+
+  const closed = async (at: string) => {
+    const own = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+    await quietDevServer(own, stand.site!);
+    const page = await own.newPage();
+    await page.goto(at);
+    await expect(page.getByTestId("hand-closed")).toHaveAttribute("data-value", "thanked", { timeout: 20_000 });
+    await expect(page.locator(".ah-receipt tbody tr")).toHaveCount(4, { timeout: 20_000 });
+    return page;
+  };
+  const holder = await closed(address("signed"));
+  await expect(holder.getByTestId("kit-receipt-who")).toHaveText(named);
+  const found = await new AxeBuilder({ page: holder }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+  expect(found.violations.map((violation) => violation.id)).toEqual([]);
+  await holder.context().close();
+
+  // The link that went another way shares the first three passes with the thanked route: those it names, and nobody else.
+  const other = await closed(aside.address);
+  await expect(other.getByTestId("kit-receipt-who")).toHaveText(named);
+  await other.context().close();
+
+  // With no link there is no route, so the receipt says what each did and names nobody.
+  const visitor = await closed(`/${handId}`);
+  await expect(visitor.getByTestId("kit-receipt-who")).toHaveCount(0);
+  await visitor.context().close();
 });

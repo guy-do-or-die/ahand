@@ -29,6 +29,7 @@ import { openShort, shortHeld } from "../../short";
 import { openedLink, remember } from "../../store/memory";
 import { handDescriptionOf, type HandDescription } from "../../ui";
 import { routeHandsOf, withPeople, type RouteHand } from "../../ui/route-hands";
+import { forHand, handKey, type Mode } from "../../store/db";
 import { seenAs } from "../shake/seen";
 import { failureOf, notShownFailure, openHeld, type Failure, type Held } from "./held";
 
@@ -218,9 +219,10 @@ export function setupOf(giverSig: `0x${string}`): AccountSetup | undefined {
  * its own Shake, and the name each is known by. An account's key proves its Shake here with no network; a
  * contract's is asked of its code, and one that cannot be asked now stays "someone". Names are
  * read only for those accounts. On a hidden Hand nobody outside is told which route is being read,
- * so there everyone goes by the default name of their address (names.ts).
+ * so there everyone goes by the default name of their address (names.ts). A give link does not say
+ * how its Hand is seen: `seen` is what the raiser's own device keeps of the Hand it raised.
  */
-export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
+export function useRouteHands(opened: OpenedAddress | undefined, seen?: Mode): RouteHand[] {
   const [signed, setSigned] = useState<{ of: OpenedAddress; accounts: (Address | undefined)[] }>();
   useEffect(() => {
     if (!opened || opened.signedShakes.length === 0) return;
@@ -242,8 +244,26 @@ export function useRouteHands(opened: OpenedAddress | undefined): RouteHand[] {
   const accounts = checked && signed?.of === opened ? signed.accounts : NOBODY;
   // Everyone in one request, so the raiser waits for the signatures too.
   const asked = useMemo(() => (checked ? [opened.hand.raiser, ...accounts.filter((account): account is Address => account !== undefined)] : []), [checked, opened, accounts]);
-  const names = useNames(asked, opened !== undefined && seenAs(opened) !== "hidden");
+  const names = useNames(asked, opened !== undefined && (seen ?? seenAs(opened)) !== "hidden");
   return opened ? withPeople(routeHandsOf(opened, { lists: LIST_SHAKERS }), accounts, names) : [];
+}
+
+/** How a Hand raised on this device is seen, as its record here says; undefined on any other device. */
+export function useRaisedMode({ chainId, core, handId }: { chainId: number; core: Address; handId: bigint }): Mode | undefined {
+  const [mode, setMode] = useState<Mode>();
+  const key = handKey(chainId, core, handId);
+  useEffect(() => {
+    let live = true;
+    setMode(undefined);
+    forHand("hands", key).then(
+      (records) => live && setMode(records[0]?.mode),
+      () => undefined, // storage refused: as on a device that did not raise it
+    );
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return mode;
 }
 
 const NOBODY: (Address | undefined)[] = [];

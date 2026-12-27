@@ -9,6 +9,7 @@ import { count, money } from "./format";
 import { Mark } from "./Mark";
 import { Exact } from "./ShakeBack";
 import { lineLanded, receiptAmounts, receiptLines, type ReceiptLine } from "./receipt";
+import type { ReceiptPeople } from "./receipt-people";
 import { Sweep, useSweep, type SweepState } from "./Sweep";
 import { useWords, type Words } from "./words";
 import { TID } from "../testids";
@@ -22,6 +23,8 @@ export interface ReceiptTableProps {
    * read and no sweep is drawn.
    */
   landed?: boolean[];
+  /** Who passed the Hand on, where the reader holds the route that was thanked (`receiptPeople`): a row it reaches names them, or says "someone". */
+  people?: ReceiptPeople;
   /** The token's decimals. */
   decimals: number;
   /** The token is one the build lists: its amounts are dollars. Default true. */
@@ -49,10 +52,13 @@ function label(line: ReceiptLine, words: Words): string {
  * numbers and its events (name, block, transaction). With `landed`, the marker sweeps the rows
  * in order as their flags turn true, and rests under the giver's chip while 🙏 bows.
  *
+ * Names are not Core's: they come from the route in the reader's own hands (`people`) and stand
+ * beside what each did.
+ *
  * The payees' addresses and the turning rows are proof: the calm view (lens off) says who in
  * words and how much, and the rows stay still.
  */
-export function ReceiptTable({ rows, landed, decimals, listed = true, caption, className }: ReceiptTableProps) {
+export function ReceiptTable({ rows, landed, people, decimals, listed = true, caption, className }: ReceiptTableProps) {
   const words = useWords();
   const twist = useTwistWords();
   const lang = useLang();
@@ -81,6 +87,9 @@ export function ReceiptTable({ rows, landed, decimals, listed = true, caption, c
           const what = label(line, words);
           // Core logs a pass that kept nothing with the zero address as its payee: nobody to name.
           const payee = lens && line.payee && line.payee !== zeroAddress ? line.payee : undefined;
+          const place = line.kind === "passed" ? line.position : undefined;
+          const person = place !== undefined && people && place < people.length ? { by: people[place] } : undefined;
+          const who = person ? (person.by?.name ? (person.by.another ? words.routeProofs.another(person.by.name) : person.by.name) : words.routeProofs.someone) : undefined;
           const state: SweepState | undefined = sweep?.[index];
           const back = () => <RowBack line={line} rows={rows} total={total} decimals={decimals} listed={listed} lang={lang} words={twist} />;
           const front = (
@@ -89,6 +98,7 @@ export function ReceiptTable({ rows, landed, decimals, listed = true, caption, c
               <span className="ah-receipt__what">
                 {/* Under the lens the row's words turn it over to how it is counted; the address beside them is a link of its own. */}
                 {lens ? <Flip className="ah-receipt__turn" front={what} backLabel={twist.backOfRow} back={back} /> : <span>{what}</span>}
+                {who ? <span className={person?.by?.name ? "ah-receipt__who" : "ah-receipt__who ah-receipt__who--none"} data-testid={TID.kit.receiptWho}>{who}</span> : null}
                 {payee ? <Addr address={payee} /> : null}
                 {landed && !read ? <span className="sr-only"> ({words.receipt.notRead})</span> : null}
               </span>

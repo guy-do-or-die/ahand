@@ -1,4 +1,4 @@
-import { findLaterHands, handLogsAt, receiptOf, type LaterLook, type ReceiptRow } from "@ahand/sdk";
+import { findLaterHands, handLogsAt, receiptOf, type LaterLook, type ReceiptRow, type SignedShake } from "@ahand/sdk";
 import { useEffect, useRef, useState } from "react";
 import { BaseError, type Address } from "viem";
 
@@ -8,7 +8,8 @@ import { config } from "../../config";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { TID } from "../../testids";
-import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows } from "../../ui";
+import { Mark, Proof, QuietButton, ReceiptTable, Row, Rows, type RouteHand } from "../../ui";
+import { receiptPeople } from "../../ui/receipt-people";
 import { OnExplorer } from "../../shell/OnExplorer";
 import { handPath } from "../../chain/paths";
 
@@ -19,10 +20,10 @@ import { handPath } from "../../chain/paths";
  * way to the Hand's passport, where the receipt checks itself.
  */
 
-type ReceiptRead = { status: "reading" } | { status: "read"; rows: ReceiptRow[]; endedBlock: bigint } | { status: "failed" };
+export type ReceiptRead = { status: "reading" } | { status: "read"; rows: ReceiptRow[]; endedBlock: bigint } | { status: "failed" };
 
 /** The Hand's closing events: every log of this Hand in the blocks that carry its `closedAt` second. */
-function useReceipt(core: Address, handId: bigint, closedAt: number): ReceiptRead {
+export function useReceipt(core: Address, handId: bigint, closedAt: number): ReceiptRead {
   const [read, setRead] = useState<{ key: string; value: ReceiptRead }>();
   const key = `${core}:${handId}:${closedAt}`;
   useEffect(() => {
@@ -55,9 +56,11 @@ export interface ClosedProps {
   listed?: boolean;
   /** The reader holds a link of this Hand (someone sent it to them). */
   sent: boolean;
+  /** The route the reader holds and the people on it: the receipt names those it was thanked through. */
+  route?: { shakes: readonly SignedShake[]; hands: readonly RouteHand[] };
 }
 
-export function Closed({ core, handId, raiser, closedAt, state, decimals, listed = true, sent }: ClosedProps) {
+export function Closed({ core, handId, raiser, closedAt, state, decimals, listed = true, sent, route }: ClosedProps) {
   const receipt = useReceipt(core, handId, closedAt);
   return (
     <div className="flex flex-col gap-5" data-testid={TID.hand.closed} data-value={state}>
@@ -65,7 +68,7 @@ export function Closed({ core, handId, raiser, closedAt, state, decimals, listed
         {receipt.status === "reading" ? <p className="ah-meta m-0">{t("hand.receipt.reading")}</p> : null}
         {receipt.status === "read" ? (
           <>
-            <ReceiptTable rows={receipt.rows} decimals={decimals} listed={listed} />
+            <ReceiptTable rows={receipt.rows} {...(route ? { people: receiptPeople(receipt.rows, route.shakes, route.hands) } : {})} decimals={decimals} listed={listed} />
             <Proof>
               <span className="flex flex-wrap items-center gap-2">
                 <Mark kind="chain" source={<span className="ah-meta ah-meta--exact">{`block ${receipt.endedBlock} · tx ${receipt.rows[0]!.log.transactionHash}`}</span>} />

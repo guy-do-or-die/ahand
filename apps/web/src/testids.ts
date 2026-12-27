@@ -206,6 +206,7 @@ export const TID = {
     careBand: "my-care-band",
     showLink: "my-show-link",
     lockedCopy: "my-locked-copy", // the link comes from the raise's locked copy on this device
+    receipt: "my-receipt", // who got what, on the page of a thanked Hand
     linkRow: "my-link-row",
     keep: "my-keep", // under the lens: the Hand's number and, once shown, its long link, to come back without the site
     keepLong: "my-keep-long", // data-value: the long link
@@ -660,6 +661,7 @@ export const TID = {
     flip: "kit-flip", // data-index: position
     receipt: "kit-receipt",
     receiptRow: "kit-receipt-row", // data-index
+    receiptWho: "kit-receipt-who", // who passed the Hand on, on a row of the receipt
     txRail: "kit-tx-rail",
     txStep: "kit-tx-step", // data-value: sent | in-block | recorded | final
     windowWhy: "kit-window-why", // why the account's own window is open, under the step it asks for

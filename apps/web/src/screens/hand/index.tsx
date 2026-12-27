@@ -316,7 +316,7 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
         {kind === "addressed" && state === "open" ? <p className="ah-note m-0">{t("hand.addressed")}</p> : null}
         {kind === "give" && !closed ? <GiveArrived raiser={isRaiser} check={giveCheck} /> : null}
         {state === "expired" ? <Refund core={core} handId={view.handId} funded={funded} raiser={view.raiser} /> : null}
-        {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} listed={isListed(view.token)} sent={opened !== undefined} /> : null}
+        {closed ? <Closed core={core} handId={view.handId} raiser={view.raiser} closedAt={view.closedAt} state={state} decimals={decimals} listed={isListed(view.token)} sent={opened !== undefined} {...(opened ? { route: { shakes: opened.signedShakes, hands: people } } : {})} /> : null}
         {/* Said while the link can still do something: on a Hand whose time is up or that is closed it opens nothing more.
             Not inside a Farcaster client, where the cast keeps the link and a reload takes it from there (link-intake.ts). */}
         {opened && state === "open" && !inMiniApp ? (

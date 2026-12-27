@@ -19,7 +19,8 @@ import { ThankReceipt, WithoutUs } from "./Receipt";
 import { Go, Section, Sectioned } from "../../ui/Sectioned";
 import { SendNote } from "../../shell/SendNote";
 import { rootListOf } from "../down/model";
-import { isListed, useDecimals } from "../hand/useHeld";
+import { receiptPeople } from "../../ui/receipt-people";
+import { isListed, useDecimals, useRaisedMode, useRouteHands } from "../hand/useHeld";
 import { toldThanked } from "../../notify";
 
 /** What the screen shows after the swipe. */
@@ -87,6 +88,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const core = opened.head.core;
   const chainId = opened.head.chainId;
   const read = useHand(core, hand.handId, chainId);
+  const route = useRouteHands(opened, useRaisedMode({ chainId, core, handId: hand.handId }));
   const now = useNow(chainId);
   const status = useChainStatus(chainId);
   const offline = status.offline || status.stale;
@@ -544,6 +546,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
           <ThankReceipt
             receipt={outcome.receipt}
             landed={landed}
+            people={receiptPeople(outcome.receipt.rows, signedShakes, route)}
             decimals={decimals}
             listed={isListed(view?.token)}
             hash={outcome.hash}
