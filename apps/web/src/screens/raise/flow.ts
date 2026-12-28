@@ -348,8 +348,11 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     notWaited.delete(before.intent);
     return { ok: false, problem: { id: "raise.error.lostSight", pending: true }, record: before, found: true };
   };
-  for (const before of await letGoOf(draft, ctx, raiser)) {
-    const intent = intentOf(before)!;
+  for (const before of await sameOnItsWay(draft, ctx, raiser)) {
+    // Not one this tab stopped waiting for: another tab has raised it since this form was opened, and it may still be asking there.
+    if (!notWaited.has(before.intent)) return foundAgain(before);
+    const intent = intentOf(before);
+    if (!intent) continue;
     const seen = await lookAgain(client, intent, probeOf(before));
     if (seen === "found") return foundAgain(before);
     if (seen === "offline") return { ok: false, problem: { id: "common.error.offline" } };
@@ -638,7 +641,7 @@ const notWaited = new Set<string>();
 /** Of them, those whose nonce was found used at a later press: followed again, and once let go of again nothing of them can come any more. */
 const passed = new Set<string>();
 
-/** "Stop waiting": sends nothing, cancels nothing; /raise opens on the form until a reload checks again, or until the same Hand is raised anew (`letGoOf`). */
+/** "Stop waiting": sends nothing, cancels nothing; /raise opens on the form until a reload checks again, or until the same Hand is raised anew (`sameOnItsWay`). */
 export function stopWaiting(record: HandRecord): void {
   notWaited.add(record.intent);
 }
@@ -648,15 +651,13 @@ export function stoppedWaiting(record: HandRecord): boolean {
   return notWaited.has(record.intent);
 }
 
-/** This account's raises of the same words that this tab stopped waiting for and that may still come. */
-async function letGoOf(draft: Draft, ctx: RaiseContext, raiser: Address): Promise<HandRecord[]> {
+/** This account's raises of the same words that may still come: let go of here, or sent from another tab. */
+async function sameOnItsWay(draft: Draft, ctx: RaiseContext, raiser: Address): Promise<HandRecord[]> {
   const content = draft.content.trim() ? normalizeText(draft.content) : undefined;
   const records = await all("hands").catch((): HandRecord[] => []);
   return records.filter(
     (record) =>
-      notWaited.has(record.intent) &&
       onItsWay(record) &&
-      intentOf(record) !== undefined &&
       record.chainId === ctx.chainId &&
       record.core === ctx.core.toLowerCase() &&
       record.raiser === raiser.toLowerCase() &&

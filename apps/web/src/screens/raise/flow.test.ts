@@ -304,6 +304,15 @@ describe("a raise the raiser stopped waiting for, and the same words raised agai
     expect(await handsCount()).toBe(count + 2n);
   });
 
+  test("two tabs with the form open and the same words: the second press sends nothing and follows the raise of the first tab, which is still on its way", async () => {
+    const { double, count } = await stoppedBatch(ANVIL_KEYS[3]!, false, "Raised in another tab");
+    const [other] = (await all("hands")) as RaiseRecord[];
+    expect(await raise(draft("Raised in another tab"), ctx, portsOf(double, { repeats: false }))).toMatchObject({ ok: false, found: true, record: { intent: other!.intent } });
+    expect(double.batches()).toBe(1);
+    expect(await handsCount()).toBe(count + 1n);
+    expect((await all("hands")).map(({ intent }) => intent)).toEqual([other!.intent]);
+  });
+
   test("nowhere yet: the new one is sent after it, only where the two exclude each other; with no network nothing is sent", async () => {
     const double = batchingWallet(ANVIL_KEYS[4]!, { loses: true });
     const signal = new AbortController();
