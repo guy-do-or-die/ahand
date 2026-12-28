@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { copySecretOfCode, handCopyKeys, newCopyCode } from "../../sdk/src/keys.ts";
-import { MAX_COPY_BYTES, openCopy, packCopies, publicKeyOf, readCopies, sealCopy, storeBlobs, tendBlobs } from "../src/index.ts";
+import { MAX_COPY_BYTES, newBlobSigner, openCopy, packCopies, publicKeyOf, readCopies, readWords, sealBlob, sealCopy, storeBlobs, tendBlobs } from "../src/index.ts";
 import { freePort, spawnRelay, type RelayProcess } from "./helpers.ts";
 
 const root = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as const;
@@ -146,4 +146,28 @@ test("a copy's end is counted from its back-dated time and does not say when it 
   const ends = Array.from({ length: 12 }, () => sealCopy(keys, [{ id: "a" }], 1_900_000_000)).map((event) => ({ left: Number(event.tags.find((tag) => tag[0] === "expiration")![1]) - event.created_at, at: event.created_at }));
   expect(new Set(ends.map((one) => one.left))).toEqual(new Set([365 * 86_400]));
   expect(new Set(ends.map((one) => one.at)).size).toBeGreaterThan(1);
+});
+
+test("a word is found among others' under the same key, whoever sent them, and each relay that holds it is named", async () => {
+  const keys = await handCopyKeys(await copySecretOfCode(newCopyCode()), root(8));
+  const word = (text: string) => sealBlob({ sign: newBlobSigner(), ...keys }, text);
+  const [mine, other] = [word("mine"), word("other")];
+  await storeBlobs(urls(), [mine], { need: 2 });
+  await storeBlobs([urls()[0]!], [other], { need: 1 });
+  const read = await readWords(urls(), keys);
+  expect(new Set(read.answered)).toEqual(new Set(urls()));
+  expect(new Map(read.found.map((one) => [one.text, one.relays.length]))).toEqual(new Map([["mine", 2], ["other", 1]]));
+  const early = await readWords(urls(), keys, { onAnswer: () => true });
+  expect(early.answered).toHaveLength(1);
+});
+
+test("a second flooded under a word's key is no end: such a relay has not answered", async () => {
+  const keys = await handCopyKeys(await copySecretOfCode(newCopyCode()), root(9));
+  const flood = Array.from({ length: 100 }, () => ({ ...sealCopy(keys, [{ id: "x" }]), created_at: 1_900_000_000 })).map((event, n) => ({ ...event, id: n.toString(16).padStart(64, "0") }));
+  const relay = scripted(() => flood);
+  try {
+    expect((await readWords([relay.url], keys, { page: 100 })).answered).toEqual([]);
+  } finally {
+    await relay.stop();
+  }
 });

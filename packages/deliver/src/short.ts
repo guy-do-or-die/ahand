@@ -344,7 +344,7 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
 }
 
 /** The event's own seven fields and nothing a relay put beside them. */
-function bareEvent({ id, pubkey, created_at, kind, tags, content, sig }: NostrEvent): NostrEvent {
+export function bareEvent({ id, pubkey, created_at, kind, tags, content, sig }: NostrEvent): NostrEvent {
   return { id, pubkey, created_at, kind, tags, content, sig };
 }
 

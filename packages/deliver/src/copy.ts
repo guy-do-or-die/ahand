@@ -8,7 +8,7 @@
 import type { NostrEvent } from "nostr-tools/pure";
 
 import { GIFT_WRAP_KIND } from "./wrap.ts";
-import { MAX_BLOB_TEXT, blobFilter, openBlob, readFrom, sealBlob, type BlobReader, type ShortRelayOptions } from "./short.ts";
+import { MAX_BLOB_TEXT, bareEvent, blobFilter, openBlob, readFrom, sealBlob, type BlobReader, type ShortRelayOptions } from "./short.ts";
 
 /** How long a copy asks to be kept. */
 export const COPY_LIFETIME = 365 * 24 * 60 * 60;
@@ -125,7 +125,7 @@ export async function readCopies(relays: readonly string[], ring: readonly Requi
           const keys = by.get(event.pubkey);
           const records = keys && openCopy(keys, event);
           if (records) {
-            const copy = { event: { id: event.id, pubkey: event.pubkey, created_at: event.created_at, kind: event.kind, tags: event.tags, content: event.content, sig: event.sig }, records };
+            const copy = { event: bareEvent(event), records };
             out.found.set(event.id, copy);
             options.onCopy?.(copy);
             holds.add(event.id);
@@ -145,6 +145,70 @@ export async function readCopies(relays: readonly string[], ring: readonly Requi
       const ends = Date.now() + (options.wholeMs ?? COPY_READ_MS);
       for (let i = 0; i < names.length; i += COPY_KEYS_AT_ONCE) if (!(await read(url, holds, names.slice(i, i + COPY_KEYS_AT_ONCE), ends))) return;
       out.held.set(url, holds);
+    }),
+  );
+  return out;
+}
+
+/** No relay is taken to give fewer events than this to one request when it has more. */
+const SURELY_GIVEN = 20;
+
+/** A word left under a key (`readWords`): its text, the event it came in and the relays that hold it. */
+export interface FoundWord {
+  text: string;
+  event: NostrEvent;
+  relays: string[];
+}
+
+/**
+ * Reads every word sent to `reader`, whoever sent it, from every relay to the end. Whoever knows the
+ * key can send others there, so none is preferred here: the reader checks each. `answered` names the
+ * relays that were read to the end; one that sends more than a page holds, more pages than are asked
+ * for, or takes longer than `wholeMs`, is not among them. `onAnswer` is told after each relay, with
+ * what was found so far, and ends the read by returning true.
+ */
+export async function readWords(relays: readonly string[], reader: Required<BlobReader>, options: Omit<CopiesOptions, "known" | "since" | "toTheEnd" | "onCopy"> & { onAnswer?: (so: { found: FoundWord[]; answered: string[] }) => boolean } = {}): Promise<{ found: FoundWord[]; answered: string[] }> {
+  const out = { found: [] as FoundWord[], answered: [] as string[] };
+  const page = options.page ?? 100;
+  const ends = Date.now() + (options.wholeMs ?? COPY_READ_MS);
+  const signal = { stopped: false, stops: [] as (() => void)[] };
+  const read = async (url: string): Promise<boolean> => {
+    let until: number | undefined;
+    const seen = new Set<string>();
+    for (let n = 0; n < (options.pages ?? 50); n++) {
+      const left = ends - Date.now();
+      if (left <= 0 || signal.stopped) return false;
+      let [count, fresh, oldest] = [0, 0, Infinity];
+      const how = await readFrom(options.WebSocket ?? globalThis.WebSocket, url, { ...blobFilter(reader), limit: page, ...(until === undefined ? {} : { until }) }, Math.min(options.timeoutMs ?? 6000, left), (raw) => {
+        const event = raw as NostrEvent;
+        if (++count > page) return true;
+        if (typeof event?.id !== "string" || seen.has(event.id)) return false;
+        seen.add(event.id);
+        fresh++;
+        if (typeof event.created_at === "number") oldest = Math.min(oldest, event.created_at);
+        const had = out.found.find((one) => one.event.id === event.id && one.event.sig === event.sig && one.event.content === event.content);
+        if (had) {
+          had.relays.push(url);
+          return false;
+        }
+        const text = openBlob(reader, event);
+        if (text !== undefined) out.found.push({ text, event: bareEvent(event), relays: [url] });
+        return false;
+      }, signal, reader.rcpt);
+      if (how !== "eose") return false;
+      // The end is a page that brings nothing new. A full one of a single second may hide others of that second: then the end is not known.
+      if (fresh === 0) return count < SURELY_GIVEN;
+      until = oldest;
+    }
+    return false;
+  };
+  await Promise.all(
+    [...new Set(relays)].map(async (url) => {
+      if (!(await read(url)) || signal.stopped) return;
+      out.answered.push(url);
+      if (!options.onAnswer?.(out)) return;
+      signal.stopped = true;
+      for (const stop of signal.stops.splice(0)) stop();
     }),
   );
   return out;
