@@ -68,8 +68,6 @@ const en = {
   "my.unlock.asking": "Waiting for your confirmation…",
   "my.unlock.silent": "Your account has not answered yet. Open its window, or ask again.",
   "my.unlock.opening": "Opening your links and answers…",
-  "my.unlock.done": "Links and replies are unlocked for this visit.",
-  "my.unlock.doneKept": "Links and replies are unlocked on this device.",
   "my.unlock.refused": "You said no. Links and replies stay locked.",
   "my.unlock.failed": "That didn't work: {reason}",
   "my.unlock.differs": "Your account answers differently each time, so this device keeps each hand's reply key itself. A link can be shown again only while its locked copy is still here.",

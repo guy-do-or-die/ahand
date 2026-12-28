@@ -15,7 +15,7 @@ import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useRaised, useShaken } from "../screens/my/hooks";
 import { setSync, useCopyState, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
-import { ChipRow, CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
+import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
@@ -380,26 +380,28 @@ function Settings({ address }: { address: Address | undefined }) {
 
 /**
  * Whether this device keeps links and replies unlocked between visits (the default) or asks for the
- * confirmation on every visit (store/keys.ts "kept unlocks"). Asking on every visit takes out every
- * unlock this device kept.
+ * confirmation on every visit (store/keys.ts "kept unlocks"): a row like the others, its switch a
+ * padlock, open while they are kept. Asking on every visit takes out every unlock this device kept.
  */
 function Unlocks() {
   const ask = useAskUnlock();
   return (
-    <div className="flex flex-col gap-2" data-testid={TID.shell.personUnlocks} data-value={ask ? "ask" : "keep"}>
-      <span>{t("common.person.settings.unlocks")}</span>
-      <ChipRow
-        quiet
-        label={t("common.person.settings.unlocks")}
-        options={[
-          { key: "keep", label: t("common.person.settings.unlocks.keep") },
-          { key: "ask", label: t("common.person.settings.unlocks.ask") },
-        ]}
-        selectedKey={ask ? "ask" : "keep"}
-        onSelect={(key) => void setAskUnlock(key === "ask")}
-        testId={TID.shell.personUnlocksChoice}
-      />
+    <div className="ah-person__row" data-testid={TID.shell.personUnlocks} data-value={ask ? "ask" : "keep"}>
+      <span id="person-unlocks">{t("common.person.settings.unlocks")}</span>
+      <button type="button" role="switch" aria-checked={!ask} aria-labelledby="person-unlocks" data-testid={TID.shell.personUnlocksChoice} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)]" onClick={() => void setAskUnlock(!ask)}>
+        <LockGlyph open={!ask} />
+      </button>
     </div>
+  );
+}
+
+/** A padlock: open while links and replies are kept unlocked, shut while each visit asks. */
+function LockGlyph({ open }: { open: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="9" width="13" height="9" rx="1.8" fill={open ? "none" : "currentColor"} />
+      <path d={open ? "M6.5 9V6a3.5 3.5 0 0 1 6.8-1.2" : "M6.5 9V6a3.5 3.5 0 0 1 7 0v3"} />
+    </svg>
   );
 }
 
