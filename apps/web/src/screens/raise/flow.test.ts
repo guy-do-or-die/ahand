@@ -346,6 +346,42 @@ describe("a raise the raiser stopped waiting for, and the same words raised agai
     expect(await raise(draft("Never came"), { ...ctx, client: away }, ports)).toEqual({ ok: false, problem: { id: "common.error.offline" } });
     expect(asked).toHaveLength(2);
   }, 30_000);
+
+  test("its nonce was found used at a later press: the new one goes after it all the same while that nonce stood only in a pool or went a moment ago, and freely once it went for good", async () => {
+    const double = batchingWallet(ANVIL_KEYS[5]!, { loses: true });
+    const signal = new AbortController();
+    const tick = async () => signal.abort(new Error("the screen was left"));
+    await raise(draft("Passed by"), ctx, portsOf(double, { repeats: false, signal: signal.signal, tick }));
+    const [left] = (await all("hands")) as RaiseRecord[];
+    await rpc("anvil_mine", [numberToHex(DROP_BLOCKS)]);
+    // A node that gives no logs: whether the first one came cannot be looked up, and only its nonce speaks.
+    const silent = { ...ctx, client: new Proxy(client, { get: (target, key) => (key === "getLogs" ? () => Promise.reject(new Error("no logs here")) : Reflect.get(target, key)) }) };
+    const asked: unknown[] = [];
+    let passes = true;
+    const ports: Ports = {
+      ...portsOf(double, { repeats: false }),
+      send: async (_calls, options) => (asked.push(options.after?.nonce), passes ? { ok: false, reason: "stopped", step: 0, sent: [], intent: options.after! } : { ok: false, reason: "rejected", step: 0, sent: [] }),
+    };
+    const press = async () => {
+      stopWaiting(left!);
+      return raise(draft("Passed by"), silent, ports);
+    };
+    expect(await press()).toMatchObject({ ok: false, found: true, record: { intent: left!.intent } });
+    passes = false;
+    // Lost from the pool again: it may come once more.
+    await press();
+    expect(asked).toEqual([left!.nonce, left!.nonce]);
+
+    const account = privateKeyToAccount(ANVIL_KEYS[5]!);
+    const hash = await createWalletClient({ account, chain: foundry, transport: http(chain.rpc) }).sendTransaction({ to: account.address, value: 0n });
+    await client.waitForTransactionReceipt({ hash });
+    await press();
+    expect(asked.slice(2)).toEqual([left!.nonce]);
+    await rpc("anvil_mine", [numberToHex(DROP_BLOCKS)]);
+    await press();
+    expect(asked.slice(3)).toEqual([undefined]);
+    expect((await all("hands")).map(({ intent }) => intent)).toEqual([left!.intent]);
+  }, 30_000);
 });
 
 describe("a batch that never reached the wallet's hands", () => {

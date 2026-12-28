@@ -531,6 +531,38 @@ test("a send let go of whose nonce stands above the account's next one: a new on
   await page.close();
 });
 
+test("a send let go of twice that lands between the next press's look and the reading of its nonce: the wallet is not asked beside it", async () => {
+  let landed: Hex | undefined;
+  let last = false;
+  let looked = false;
+  probe = async () => ((looked = last), landed);
+  // The last look finds its nonce free, and the block comes before anything more is asked of that nonce.
+  const land = () => {
+    looked = last = false;
+    landed = chain.broadcast({ from: ME, to: call.to, data: call.data });
+    chain.mine();
+  };
+  client = createPublicClient({ chain: foundry, transport: custom({ request: async (args) => (looked && args.method === "eth_getTransactionCount" && land(), chain.request(args)) }) }) as PublicClient;
+  const page = await neverAnswered();
+  await letGoOf(page);
+  let pooled: Hex | undefined;
+  chain.onCall = () => void (pooled ??= chain.broadcast({ from: ME, to: call.to, data: call.data }));
+  await page.press();
+  await page.until(() => pooled !== undefined && page.kept().resumed && page.held());
+  chain.onCall = undefined;
+  chain.drop(pooled!);
+  await letGoOf(page);
+  last = true;
+  blocks = true;
+  await page.press();
+  await page.until(() => told.length > 2 || wallet.sends() > 0);
+  await page.wait(50);
+  expect(landed).toBeDefined();
+  expect(wallet.sends()).toBe(0);
+  expect(told.at(-1)).toBe("landed");
+  await page.close();
+});
+
 test("stopping without a network lets go of nothing until one look has been made: a send that landed meanwhile is told as sent", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;

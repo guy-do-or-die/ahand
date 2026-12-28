@@ -1,7 +1,7 @@
 import { TX_GAS_LIMIT, decodeCoreError, decodeSignalsError, type Call, type CoreRefusal } from "@ahand/sdk";
 import { createWalletClient, custom, type Account, type Address, type Chain, type EIP1193Provider, type Hex, type PublicClient, type TransactionReceipt, type Transport, type WalletClient } from "viem";
 
-import { DroppedError, fateOf, follow, LetGoError, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
+import { DroppedError, fateOf, follow, lagBlocks, LetGoError, sinceNow, type Fate, type Probe, type Progress, type Reached, type Sent, type Since } from "../chain/finality";
 import { stopWith } from "../lib/abort";
 import { isNetworkError } from "../chain/errors";
 import { simulateAll, simulateOne } from "../chain/simulate";
@@ -951,13 +951,22 @@ export async function lookAgain(client: PublicClient, intent: Intent, probe?: Pr
 /**
  * Whether nothing of a send let go of can come any more, for its nonce went in a block. One whose
  * nonce only stood in a pool may be lost from it and come again, and the new send still goes after
- * it (`SendOptions.after`). The EntryPoint counts an operation's nonce only once it ran.
+ * it (`SendOptions.after`). So it does after one whose nonce went a moment ago: the look before may
+ * have been made without that block. The EntryPoint counts an operation's nonce only once it ran.
  */
 export async function nonceWent(client: PublicClient, intent: Intent): Promise<boolean> {
   if (intent.kind === "userop") return true;
   if (!intent.from || intent.nonce === undefined) return false;
-  const next = await client.getTransactionCount({ address: intent.from, blockTag: "latest" }).catch(() => 0);
-  return next > intent.nonce;
+  const { from: address, nonce } = intent;
+  try {
+    const tip = Number(await client.getBlockNumber({ cacheTime: 0 }));
+    if ((await client.getTransactionCount({ address, blockTag: "latest" })) <= nonce) return false;
+    // A node that does not tell its past state says nothing against it, as in `fateOf`.
+    const settled = await client.getTransactionCount({ address, blockNumber: BigInt(Math.max(tip - lagBlocks(client), 0)) }).catch((error) => (isNetworkError(error) ? 0 : undefined));
+    return settled === undefined || settled > nonce;
+  } catch {
+    return false;
+  }
 }
 
 /** Waits `ms` with the event loop's timer (a pause, not a reading of any clock). */
