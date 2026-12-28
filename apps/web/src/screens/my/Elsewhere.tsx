@@ -1,9 +1,10 @@
 import { config } from "../../config";
+import { knownChain } from "../../config/chains";
 import { linkThere, placeThere } from "../../elsewhere";
 import { t } from "../../i18n";
 import { OpenThere } from "../../shell/OpenThere";
 import { TID } from "../../testids";
-import { CopyRow, ErrorBand } from "../../ui";
+import { CopyRow, ErrorBand, useLens } from "../../ui";
 import { useKeptThere, type KeptThere } from "./hooks";
 import { formatCode } from "./logic";
 import { Section, Title } from "./parts";
@@ -13,11 +14,14 @@ import { hasBook } from "./session";
 /**
  * What this device keeps from the network this site stood on before, and where each Hand is now.
  * A browser keeps a store for each address, so the other site starts with empty lists: this is the
- * one place that still knows which Hands were raised, passed on and answered here.
+ * one place that still knows which Hands were raised, passed on and answered here. Hands of a test
+ * network stand under the lens only: on the site with real money they are a tester's, not a person's.
  */
 export function Elsewhere({ place }: { place: MyPlace }) {
   const kept = useKeptThere(place);
+  const lens = useLens();
   if (!config.elsewhere || kept.length === 0) return null;
+  if (!lens && knownChain(config.elsewhere.chainId)?.testnet) return null;
   return (
     <Section rule label={t("my.there.title", { site: new URL(config.elsewhere.site).host })} testId={TID.my.there}>
       <ul className="ah-hand-rows">
