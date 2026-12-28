@@ -4,7 +4,10 @@
  * stand's relay (apps/web/src/store/copies.ts, helped.ts). With sync off on a device nothing of
  * its own leaves it.
  */
+import { newBlobSigner, sealBlob, storeBlobs } from "@ahand/deliver";
+import { copySecretsOf, keysText, masterOfText, movedKeysOf } from "@ahand/sdk";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { privateKeyToAccount } from "viem/accounts";
 import { pickDevAccount } from "../lib/accounts";
 import { allowClipboard } from "../lib/clipboard";
 import { deviceAll } from "../lib/feat-my/store";
@@ -255,10 +258,12 @@ test("a wallet is asked once on a new device, and an account that changed its ke
     await holdDown(page, "raise-swipe");
     await expect(page.getByTestId("raise-up")).toBeVisible({ timeout: 45_000 });
   };
-  const open = async (page: Page) => {
+  // The device keeps an unlock, so only a new one asks for it.
+  const open = async (page: Page, first = false) => {
     await page.goto("/my/raised");
     await logIn(page);
-    await page.getByTestId("my-unlock").click({ timeout: 20_000 });
+    if (first) await page.getByTestId("my-unlock").click({ timeout: 20_000 });
+    await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
   };
   const row = (page: Page, title: string) => page.getByTestId("my-item").filter({ hasText: title });
 
@@ -267,36 +272,80 @@ test("a wallet is asked once on a new device, and an account that changed its ke
   // The first Hand's keys are made from an answer that came twice.
   expect(a.wallet.asked("personal_sign")).toBe(2);
   const b = await phoneOf(browser, stand, who);
-  await open(b.page);
+  await open(b.page, true);
   await expect(row(b.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
   expect(b.wallet.asked("personal_sign")).toBe(1);
   expect(b.wallet.asked("eth_signTypedData_v4")).toBe(0);
 
   await open(a.page);
   await expect(row(a.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
-  expect(a.wallet.asked("personal_sign")).toBe(3);
+  expect(a.wallet.asked("personal_sign")).toBe(2);
   await a.page.getByTestId("shell-person-open").click();
   await a.page.getByTestId("shell-person-keys").click();
   if (process.env.SHOTS) await a.page.getByTestId("shell-person-keys-change").scrollIntoViewIfNeeded().then(() => a.page.screenshot({ path: `${process.env.SHOTS}/keys-change.png` }));
   // Nothing was asked by opening it.
-  expect(a.wallet.asked("personal_sign")).toBe(3);
+  expect(a.wallet.asked("personal_sign")).toBe(2);
   await a.page.getByTestId("shell-person-keys-change").click();
   await expect(a.page.getByTestId("shell-person-keys-said")).toHaveAttribute("data-value", "changed", { timeout: 40_000 });
   if (process.env.SHOTS) await a.page.screenshot({ path: `${process.env.SHOTS}/keys-changed.png` });
-  expect(a.wallet.asked("personal_sign")).toBe(5);
+  expect(a.wallet.asked("personal_sign")).toBe(4);
   await raise(a.page, `After ${at}`);
-  // Known on this device to answer the same: asked once in the new load.
-  expect(a.wallet.asked("personal_sign")).toBe(6);
+  // What the change gave is kept too.
+  expect(a.wallet.asked("personal_sign")).toBe(4);
 
   await open(b.page);
   await expect(row(b.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
   await expect(b.page.getByTestId("my-copy-ask")).toBeVisible({ timeout: 30_000 });
   if (process.env.SHOTS) await b.page.screenshot({ path: `${process.env.SHOTS}/keys-elsewhere.png`, fullPage: true });
   await expect(row(b.page, `After ${at}`)).toHaveCount(0);
-  expect(b.wallet.asked("personal_sign")).toBe(2);
+  expect(b.wallet.asked("personal_sign")).toBe(1);
   await b.page.getByTestId("my-copy-ask").click();
   await expect(row(b.page, `After ${at}`)).toHaveCount(1, { timeout: 30_000 });
   await expect(b.page.getByTestId("my-copy-ask")).toHaveCount(0);
-  expect(b.wallet.asked("personal_sign")).toBe(3);
+  expect(b.wallet.asked("personal_sign")).toBe(2);
   for (const one of [a, b]) await one.context.close();
+});
+
+test("an account whose keys somebody uses to hide their change is told so, raises nothing under them, and goes on with new ones", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const stand = readStand();
+  const who = await newcomer(rpc(stand.rpc), stand, 20_000_000n);
+  const { page, wallet, context } = await phoneOf(browser, stand, who);
+  const press = async (title: string) => {
+    await page.goto("/raise");
+    await logIn(page);
+    await compose(page, { title, details: "The details stay in the link.", reward: "5", mode: "hidden" });
+    await holdDown(page, "raise-swipe");
+  };
+  await press("Before the flood");
+  await expect(page.getByTestId("raise-up")).toBeVisible({ timeout: 45_000 });
+  const sent = wallet.asked("eth_sendTransaction");
+
+  // Whoever has the account's keys fills the place where a change of them is looked for.
+  const host = new URL(stand.site!).host;
+  const signed = { chainId: stand.chainId, core: stand.core as `0x${string}`, raiser: who.address };
+  const signature = await privateKeyToAccount(who.privateKey).signMessage({ message: keysText(host, signed, 1) });
+  const secrets = await copySecretsOf(await masterOfText(signature, host, signed, 1));
+  for (const secret of [secrets.raised, secrets.given]) {
+    const place = await movedKeysOf(secret);
+    const events = Array.from({ length: 120 }, (_, n) => sealBlob({ sign: newBlobSigner(), rcpt: place.rcpt, conversation: place.conversation }, `x${n}`));
+    for (let n = 0; n < events.length; n += 8) expect((await storeBlobs([stand.relay!], events.slice(n, n + 8), { as: place.rcpt, need: 1 })).ok).toBe(true);
+  }
+
+  await page.goto("/my/raised");
+  await logIn(page);
+  await expect(page.getByTestId("shell-person-keys-change")).toBeVisible({ timeout: 40_000 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/keys-jammed.png`, fullPage: true });
+  await press("Under a flood");
+  await expect(page.getByTestId("raise-error")).toBeVisible({ timeout: 45_000 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/keys-jammed-raise.png` });
+  expect(wallet.asked("eth_sendTransaction")).toBe(sent);
+
+  await page.goto("/my/raised");
+  await logIn(page);
+  await page.getByTestId("shell-person-keys-change").click({ timeout: 40_000 });
+  await expect(page.getByTestId("shell-person-keys-change")).toHaveCount(0, { timeout: 40_000 });
+  await press("After the flood");
+  await expect(page.getByTestId("raise-up")).toBeVisible({ timeout: 45_000 });
+  await context.close();
 });
