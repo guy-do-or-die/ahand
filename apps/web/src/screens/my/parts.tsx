@@ -8,7 +8,7 @@ import { TID } from "../../testids";
 import { Proof, QuietButton, useLens } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
-import { isOwnProblem, keptFor, keyFileLineFor, makePasskey, openWithPasskey, restoringFor, useAskUnlock, type OwnProblem } from "../../store/keys";
+import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, restoringFor, useAskUnlock, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
@@ -131,12 +131,13 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
     // An account whose confirmation gives no master may take keys of its own: a passkey of this site.
     const keyless = !unlocked.master && !unlocked.changed;
     return (
-      // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
+      // Unlocked is how the page simply is: nothing says so, the lens included; only what is unusual about it is said.
       <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
-        <Proof>
-          <p className="ah-label m-0">{t(!asksEachVisit && keptFor(place.chainId, place.core, account) ? "my.unlock.doneKept" : "my.unlock.done")}</p>
-          {unlocked.own ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.own")}</p> : null}
-        </Proof>
+        {unlocked.own ? (
+          <Proof>
+            <p className="ah-label ah-label--dim m-0">{t("my.unlock.own")}</p>
+          </Proof>
+        ) : null}
         {unlocked.notKey ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.notKey")}</p> : unlocked.changed ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.changed")}</p> : !unlocked.repeats && !unlocked.master ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.differs")}</p> : null}
         {(keyless && passkeysHere()) || madeNow ? <OwnPasskey account={account} made={madeNow} onMade={() => setMadeNow(true)} /> : null}
       </div>

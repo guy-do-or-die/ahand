@@ -82,7 +82,7 @@ export const TID = {
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
     personUnlocks: "shell-person-unlocks", // data-value: "keep" or "ask"
-    personUnlocksChoice: "shell-person-unlocks-choice", // data-value: the chip's key
+    personUnlocksChoice: "shell-person-unlocks-choice", // the switch: aria-checked while kept
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
     personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
     personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there
