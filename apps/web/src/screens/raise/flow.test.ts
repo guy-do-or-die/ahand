@@ -8,8 +8,9 @@ import { foundry } from "viem/chains";
 
 import { ANVIL_KEYS, startChain, type Chain } from "../../../../../packages/sdk/tests/helpers/anvil";
 import { all, bookOf, closeDb, configureDb, lockedIntents, openSeed } from "../../store/db";
+import { DROP_BLOCKS } from "../../chain/finality";
 import { resume, sendCalls, type SendEnv, type SignedInWallet } from "../../wallet/send";
-import { raise, resumeRaise, unfinished, type Draft, type Ports, type RaiseContext, type RaiseRecord } from "./flow";
+import { raise, resumeRaise, stopWaiting, unfinished, type Draft, type Ports, type RaiseContext, type RaiseRecord } from "./flow";
 
 /**
  * The raise flow with a wallet that takes [approve, raise] as one EIP-5792 batch, on a real anvil,
@@ -281,6 +282,61 @@ describe("a raise sent as one wallet batch, its follow stopped before the batch'
     expect(again).toEqual({ ok: false, problem: { id: "raise.error.dropped" } });
     expect(await unfinished(ctx)).toBeUndefined();
   });
+});
+
+describe("a raise the raiser stopped waiting for, and the same words raised again", () => {
+  test("it landed meanwhile: no second Hand goes up, and the first is handed back to be followed; other words are another Hand", async () => {
+    const { double, count } = await stoppedBatch(ANVIL_KEYS[2]!, false, "Raised, and let go of");
+    const [left] = (await all("hands")) as RaiseRecord[];
+    stopWaiting(left!);
+    expect(await unfinished(ctx)).toBeUndefined();
+    double.report("landed");
+
+    const again = await raise(draft("Raised, and let go of"), ctx, portsOf(double, { repeats: false }));
+    expect(again).toMatchObject({ ok: false, found: true, problem: { pending: true }, record: { intent: left!.intent } });
+    expect(double.batches()).toBe(1);
+    expect(await handsCount()).toBe(count + 1n);
+    const followed = await resumeRaise(left!, ctx, (intent, options) => resume(env(), intent, { ...options, wallet: double.wallet }), double.address);
+    expect(followed.ok && followed.up.written?.description).toMatchObject({ title: "Raised, and let go of" });
+
+    const other = await raise(draft("Another question"), ctx, portsOf(double, { repeats: false }));
+    expect(other.ok).toBe(true);
+    expect(await handsCount()).toBe(count + 2n);
+  });
+
+  test("nowhere yet: the new one is sent after it, only where the two exclude each other; with no network nothing is sent", async () => {
+    const double = batchingWallet(ANVIL_KEYS[4]!, { loses: true });
+    const signal = new AbortController();
+    const tick = async () => signal.abort(new Error("the screen was left"));
+    await raise(draft("Never came"), ctx, portsOf(double, { repeats: false, signal: signal.signal, tick }));
+    const [left] = (await all("hands")) as RaiseRecord[];
+    stopWaiting(left!);
+    const asked: unknown[] = [];
+    const ports: Ports = { ...portsOf(double, { repeats: false }), send: async (_calls, options) => (asked.push(options.after), { ok: false, reason: "rejected", step: 0, sent: [] }) };
+    // A moment after it was asked for it may still be on its way: it is followed, not raised beside.
+    expect(await raise(draft("Never came"), ctx, ports)).toMatchObject({ ok: false, found: true });
+    expect(asked).toEqual([]);
+    stopWaiting(left!);
+    await rpc("anvil_mine", [numberToHex(DROP_BLOCKS)]);
+    await raise(draft("Never came"), ctx, ports);
+    expect(asked).toEqual([expect.objectContaining({ from: double.address, nonce: left!.nonce })]);
+    await raise(draft("Never came, in other words"), ctx, ports);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toBeUndefined();
+
+    // Its nonce goes after the look: the wallet was asked nothing, the first is followed, and the new one leaves nothing on the device.
+    const passed: Ports = { ...ports, send: async (_calls, options) => ({ ok: false, reason: "stopped", step: 0, sent: [], intent: options.after! }) };
+    expect(await raise(draft("Never came"), ctx, passed)).toMatchObject({ ok: false, found: true, record: { intent: left!.intent } });
+    expect((await all("hands")).map(({ intent }) => intent)).toEqual([left!.intent]);
+    stopWaiting(left!);
+
+    // The money is read, and then the network goes.
+    const away = new Proxy(client, {
+      get: (target, key) => (["getTransactionCount", "getLogs", "getBlockNumber", "getBlock", "getTransactionReceipt"].includes(String(key)) ? () => Promise.reject(new TypeError("Failed to fetch")) : Reflect.get(target, key)),
+    });
+    expect(await raise(draft("Never came"), { ...ctx, client: away }, ports)).toEqual({ ok: false, problem: { id: "common.error.offline" } });
+    expect(asked).toHaveLength(2);
+  }, 30_000);
 });
 
 describe("a batch that never reached the wallet's hands", () => {

@@ -6,6 +6,7 @@ import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { all, dropSeed, get, handKey, lockSeed, openSeed, ownerKey, put, remove, reserveNumber, stampSeed, takeDeviceStoreKey, type HandRecord, type Mode } from "../../store/db";
 import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, masterFor, type KeysSigner, type Unlocked, type UnlockOutcome } from "../../store/keys";
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
+import { lookAgain } from "../../wallet/send";
 import type { Intent, Probe, SendResult, StepInfo, TypedOutcome } from "../../wallet";
 import { assertNewRoot, expiryFor, inboxKeyOf, MAX_DETAILS, MAX_TITLE, raisedIn, weigh, writeLinks, type Raised, type Weighed, type Written } from "./link";
 import { watchKey } from "../../notify";
@@ -72,7 +73,7 @@ export interface Ports {
   latestKeys?: () => Promise<"latest" | "changed" | "jammed">;
   send(
     calls: readonly Call[],
-    options: { onIntent: (intent: Intent) => Promise<void>; steps: readonly StepInfo[]; between: (step: number, of: number) => Promise<boolean> },
+    options: { onIntent: (intent: Intent) => Promise<void>; steps: readonly StepInfo[]; between: (step: number, of: number) => Promise<boolean>; after?: Intent },
   ): Promise<SendResult>;
   onStep(step: Step, of: number): void;
   /**
@@ -138,9 +139,10 @@ export interface Up {
 
 /**
  * A failure may hand back the record still on its way, for the screen to settle (`resumeRaise`).
- * `past`: a dropped raise the raiser has raised again since, so it is no news.
+ * `past`: a dropped raise the raiser has raised again since, so it is no news. `found`: nothing was
+ * sent, for `record`, the same Hand raised before and no longer waited for, came after all.
  */
-export type Outcome = { ok: true; up: Up } | { ok: false; problem: Problem; record?: HandRecord; past?: boolean };
+export type Outcome = { ok: true; up: Up } | { ok: false; problem: Problem; record?: HandRecord; past?: boolean; found?: boolean };
 
 /* ───────────────────────────────────────── the keys, in memory only ── */
 
@@ -338,6 +340,22 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   }
   if (!keys.ok) return keys;
 
+  // The same words raised a while ago, by a raise the raiser stopped waiting for: it is looked for
+  // once more, or two Hands would stand with two rewards. Read here, for the keys open its words.
+  // Other words are another Hand, which may well go up beside the first.
+  let after: { intent: Intent; record: HandRecord } | undefined;
+  const foundAgain = (before: HandRecord): Outcome => {
+    notWaited.delete(before.intent);
+    return { ok: false, problem: { id: "raise.error.lostSight", pending: true }, record: before, found: true };
+  };
+  for (const before of await letGoOf(draft, ctx, raiser)) {
+    const intent = intentOf(before)!;
+    const seen = await lookAgain(client, intent, probeOf(before));
+    if (seen === "found") return foundAgain(before);
+    if (seen === "offline") return { ok: false, problem: { id: "common.error.offline" } };
+    if (seen === "open" && !passed.has(before.intent)) after = { intent, record: before };
+  }
+
   // 3. The Hand number, reserved before anything is derived; never given back.
   let book: Hex, n: number;
   try {
@@ -450,6 +468,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   const result = await ports.send(calls, {
     steps,
     between: () => sameAccount(),
+    ...(after ? { after: after.intent } : {}),
     onIntent: async (intent) => {
       if (intent.kind !== "userop" && record.userOp) {
         // The bundler turned the operation down and the raise goes the ETH way: the record no
@@ -499,6 +518,12 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     },
   });
 
+  if (after && !result.ok && result.reason === "stopped" && result.intent === after.intent) {
+    // The nonce of the raise let go of went after that look, and nothing was asked of the wallet: it may be its own Hand that is up.
+    await forget(record);
+    passed.add(after.record.intent);
+    return foundAgain(after.record);
+  }
   if (!result.ok) {
     // Whether the raise itself may have left: the wallet gave back its hash or its batch's id, or
     // its answer is not known. Only the chain's own answer ends such a raise: a receipt that says
@@ -610,8 +635,10 @@ export function onItsWay(record: HandRecord): boolean {
 
 /** Raises this tab stopped waiting for ("Stop waiting"): hidden from /raise until this tab checks again. */
 const notWaited = new Set<string>();
+/** Of them, those whose nonce was found used at a later press: followed again, and once let go of again nothing of them can come any more. */
+const passed = new Set<string>();
 
-/** "Stop waiting": sends nothing, cancels nothing; /raise opens on the form until a reload checks again. */
+/** "Stop waiting": sends nothing, cancels nothing; /raise opens on the form until a reload checks again, or until the same Hand is raised anew (`letGoOf`). */
 export function stopWaiting(record: HandRecord): void {
   notWaited.add(record.intent);
 }
@@ -619,6 +646,23 @@ export function stopWaiting(record: HandRecord): void {
 /** Whether this tab was told to stop waiting for that raise. */
 export function stoppedWaiting(record: HandRecord): boolean {
   return notWaited.has(record.intent);
+}
+
+/** This account's raises of the same words that this tab stopped waiting for and that may still come. */
+async function letGoOf(draft: Draft, ctx: RaiseContext, raiser: Address): Promise<HandRecord[]> {
+  const content = draft.content.trim() ? normalizeText(draft.content) : undefined;
+  const records = await all("hands").catch((): HandRecord[] => []);
+  return records.filter(
+    (record) =>
+      notWaited.has(record.intent) &&
+      onItsWay(record) &&
+      intentOf(record) !== undefined &&
+      record.chainId === ctx.chainId &&
+      record.core === ctx.core.toLowerCase() &&
+      record.raiser === raiser.toLowerCase() &&
+      record.title === normalizeText(draft.title) &&
+      record.content === content,
+  );
 }
 
 /** Whether this account has raised again since `record` was asked for: that later raise is up, or on its way. */

@@ -6,7 +6,7 @@ import { plugin } from "bun";
 import { beforeAll, beforeEach, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { decodeFunctionData, encodeFunctionResult, getAddress, numberToHex, zeroHash, type Address } from "viem";
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionResult, getAddress, numberToHex, zeroHash, type Address, type Hex } from "viem";
 
 import { testChain, type TestChain } from "../../wallet/testchain";
 
@@ -186,15 +186,19 @@ test("a device that takes no writes still comes to the form: the first try is lo
   }
 });
 
-test("after Stop waiting, an account logged in on the way of the next press pays the cost in USDC, and the raise let go of does not come back", async () => {
-  await asked("let-go", 0);
-  // Core's limits, the token's decimals and, for the account, no money at all.
+/** Core's limits, the token's decimals, and `money` of it in the account. */
+function holding(money: bigint) {
   chain.onCall = ({ to, data }) => {
-    if (to.toLowerCase() !== CORE) return numberToHex(data.startsWith("0x313ce567") ? 6 : 0, { size: 32 });
+    if (to.toLowerCase() !== CORE) return numberToHex(data.startsWith("0x313ce567") ? 6 : data.startsWith("0x70a08231") ? money : 0, { size: 32 });
     const { functionName } = decodeFunctionData({ abi: CORE_ABI, data });
     if (functionName === "eip712Domain") return encodeFunctionResult({ abi: CORE_ABI, functionName, result: ["0x0f", "aHand", "3", 31337n, CORE as Address, zeroHash, []] });
     return numberToHex(31_536_000, { size: 32 });
   };
+}
+
+test("after Stop waiting, an account logged in on the way of the next press pays the cost in USDC, and the raise let go of does not come back", async () => {
+  await asked("let-go", 0);
+  holding(0n);
   chain.eth.set(RAISER.toLowerCase(), 0n);
   const screen = await open();
   await screen.until("waiting");
@@ -211,5 +215,38 @@ test("after Stop waiting, an account logged in on the way of the next press pays
   await screen.wait(100);
   expect(screen.shows()).toBe("form");
   expect((await db.all("hands")).map(({ intent }) => intent)).toEqual(["let-go"]);
+  await screen.done();
+});
+
+test("after Stop waiting the same words are raised again, and the first raise has come meanwhile: its Hand is shown, and no second one goes up", async () => {
+  const by = db.ownerKey(config.chain.id, CORE, RAISER);
+  db.setStoreKey(by, await db.deviceStoreKey(by)); // the tab that sent it reads its words
+  await asked("came-after-all", 0);
+  const before = (await db.get("hands", "came-after-all"))!;
+  await db.put("books", { raiser: RAISER.toLowerCase(), book: before.book, next: 1, repeats: false });
+  who = { status: "connected", address: RAISER, chainId: config.chain.id };
+  holding(1_000_000_000n);
+  const screen = await open();
+  await screen.until("waiting");
+  await screen.press("raise-stop-waiting");
+  await screen.write("raise-what", "a spare bicycle pump");
+  // The first one, confirmed in the wallet after all.
+  const terms = [{ type: "uint256" }, { type: "uint64" }, { type: "address" }, { type: "uint16" }, { type: "uint16" }, { type: "bytes32" }] as const;
+  chain.effect = () => ({
+    logs: [
+      {
+        address: CORE as Address,
+        topics: encodeEventTopics({ abi: CORE_ABI, eventName: "Raised", args: { handId: 12n, raiser: RAISER, token: at("cc") } }) as Hex[],
+        data: encodeAbiParameters(terms, [20_000_000n, 1_800_100_000n, before.rootKey as Address, 250, 7000, before.dataHash as Hex]),
+      },
+    ],
+  });
+  chain.broadcast({ from: RAISER, to: CORE as Address, data: "0x" });
+  await screen.until("form", () => !(screen.find("raise-swipe") as HTMLButtonElement).disabled);
+  await screen.press("raise-swipe");
+  await screen.press("raise-swipe");
+  await screen.until("nothing", () => screen.find("raise-up") !== null);
+  expect(screen.find("raise-up")?.dataset.handId).toBe("12");
+  expect((await db.all("hands")).map(({ intent, status }) => [intent, status])).toEqual([["came-after-all", "up"]]);
   await screen.done();
 });

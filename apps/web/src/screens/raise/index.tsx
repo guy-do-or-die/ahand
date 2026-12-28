@@ -302,7 +302,8 @@ export default function RaiseScreen() {
       const record = outcome.record;
       // Still on its way, or not known: hold the swipe and keep checking, never send again.
       setPhase((before) => (before.kind === "pending" && before.record.intent === record.intent ? before : { kind: "pending", record, unknown: outcome.problem.id === "raise.error.unknown" }));
-      if (outcome.problem.id === "raise.error.unknown") void settle(record, true, wallet.address, outcome.problem.code);
+      if (outcome.found) void settle(record, false, walletNow.current.address);
+      else if (outcome.problem.id === "raise.error.unknown") void settle(record, true, wallet.address, outcome.problem.code);
       return;
     }
     setPhase((before) => (before.kind === "pending" && outcome.problem.pending ? before : { kind: "compose" }));
