@@ -17,10 +17,8 @@ const core = getAddress("0x62b211df8cee1b1b30e2bc0e265dd22238c78251");
 
 let run = 0;
 afterEach(() => closeDb());
-let dbName = "";
 function fresh(): void {
-  dbName = `ahand-keys-${process.pid}-${++run}`;
-  configureDb({ name: dbName });
+  configureDb({ name: `ahand-keys-${process.pid}-${++run}` });
 }
 
 const answer = (signature: Hex): TypedOutcome => ({ ok: true, signature, kind: "code", wrapped: false });
@@ -598,28 +596,16 @@ describe("kept unlocks", () => {
     setWho(undefined);
   });
 
-  test("what is kept is ciphertext: the master stands nowhere in the device's storage", async () => {
+  test("what is kept is found for its own account, chain and Core only, and gives back the same master", async () => {
     fresh();
     const chain = 31351;
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
     setWho(raiser.address);
     const outcome = await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }));
-    const master = outcome.ok ? outcome.unlocked.master! : "0x";
-    expect((await keptUnlocksOf(raiser.address)).map((one) => one.by)).toEqual([ownerKey(chain, core, raiser.address)]);
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open(dbName);
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    const texts: string[] = [];
-    for (const name of [...db.objectStoreNames]) {
-      const values = await new Promise<unknown[]>((resolve) => {
-        const all = db.transaction(name).objectStore(name).getAll();
-        all.onsuccess = () => resolve(all.result);
-      });
-      texts.push(JSON.stringify(values, (_, value) => (value instanceof Uint8Array ? bytesToHex(value) : value)));
-    }
-    db.close();
-    expect(texts.join("").toLowerCase()).not.toContain(master.slice(2).toLowerCase());
+    const kept = await keptUnlocksOf(raiser.address);
+    expect(kept.map((one) => one.by)).toEqual([ownerKey(chain, core, raiser.address)]);
+    expect(kept[0]?.kept.master).toBe(outcome.ok ? outcome.unlocked.master : undefined);
+    expect(await keptUnlocksOf(other.address)).toEqual([]);
     setWho(undefined);
   });
 

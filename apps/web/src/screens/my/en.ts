@@ -43,7 +43,7 @@ const en = {
   "my.unlock.why": "One confirmation for this visit. It rebuilds your links and opens the answers sent to you. It can't move any money.",
   "my.unlock.whyKept": "One confirmation on this device. It rebuilds your links and opens the answers sent to you. It can't move any money.",
   "my.unlock.asking": "Waiting for your confirmation…",
-  "my.unlock.silent": "No answer from your wallet yet. Open it, or ask again.",
+  "my.unlock.silent": "Your account has not answered yet. Open its window, or ask again.",
   "my.unlock.opening": "Opening your links and answers…",
   "my.unlock.done": "Links and replies are unlocked for this visit.",
   "my.unlock.doneKept": "Links and replies are unlocked on this device.",
