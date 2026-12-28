@@ -945,6 +945,18 @@ export async function lookAgain(client: PublicClient, intent: Intent, probe?: Pr
   );
 }
 
+/**
+ * Whether nothing of a send let go of can come any more, for its nonce went in a block. One whose
+ * nonce only stood in a pool may be lost from it and come again, and the new send still goes after
+ * it (`SendOptions.after`). The EntryPoint counts an operation's nonce only once it ran.
+ */
+export async function nonceWent(client: PublicClient, intent: Intent): Promise<boolean> {
+  if (intent.kind === "userop") return true;
+  if (!intent.from || intent.nonce === undefined) return false;
+  const next = await client.getTransactionCount({ address: intent.from, blockTag: "latest" }).catch(() => 0);
+  return next > intent.nonce;
+}
+
 /** Waits `ms` with the event loop's timer (a pause, not a reading of any clock). */
 export function pause(ms: number): () => Promise<void> {
   return () => new Promise((resolve) => setTimeout(resolve, ms));

@@ -6,7 +6,7 @@ import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { all, dropSeed, get, handKey, lockSeed, openSeed, ownerKey, put, remove, reserveNumber, stampSeed, takeDeviceStoreKey, type HandRecord, type Mode } from "../../store/db";
 import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, masterFor, type KeysSigner, type Unlocked, type UnlockOutcome } from "../../store/keys";
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
-import { lookAgain } from "../../wallet/send";
+import { lookAgain, nonceWent } from "../../wallet/send";
 import type { Intent, Probe, SendResult, StepInfo, TypedOutcome } from "../../wallet";
 import { assertNewRoot, expiryFor, inboxKeyOf, MAX_DETAILS, MAX_TITLE, raisedIn, weigh, writeLinks, type Raised, type Weighed, type Written } from "./link";
 import { watchKey } from "../../notify";
@@ -356,7 +356,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     const seen = await lookAgain(client, intent, probeOf(before));
     if (seen === "found") return foundAgain(before);
     if (seen === "offline") return { ok: false, problem: { id: "common.error.offline" } };
-    if (seen === "open" && !passed.has(before.intent)) after = { intent, record: before };
+    if (seen === "open" && !(passed.has(before.intent) && (await nonceWent(client, intent)))) after = { intent, record: before };
   }
 
   // 3. The Hand number, reserved before anything is derived; never given back.
@@ -638,7 +638,7 @@ export function onItsWay(record: HandRecord): boolean {
 
 /** Raises this tab stopped waiting for ("Stop waiting"): hidden from /raise until this tab checks again. */
 const notWaited = new Set<string>();
-/** Of them, those whose nonce was found used at a later press: followed again, and once let go of again nothing of them can come any more. */
+/** Of them, those whose nonce was found used at a later press: followed again, and once let go of again nothing of them can come any more, if that nonce went in a block (`nonceWent`). */
 const passed = new Set<string>();
 
 /** "Stop waiting": sends nothing, cancels nothing; /raise opens on the form until a reload checks again, or until the same Hand is raised anew (`sameOnItsWay`). */

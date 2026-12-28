@@ -475,6 +475,34 @@ test("a send let go of that lands after the next press's look and before the wal
   await page.close();
 });
 
+test("a send let go of that comes into a pool, is lost from it, let go of again, and comes into the pool once more as the next press is tried: the wallet is not asked beside it", async () => {
+  const page = await neverAnswered();
+  const letGoOf = async () => {
+    blocks = true;
+    await page.until(() => page.kept().stopWaiting !== undefined);
+    await page.stopWaiting();
+    await page.until(() => !page.held());
+    blocks = false;
+  };
+  await letGoOf();
+  for (const round of [1, 2]) {
+    let pooled: Hex | undefined;
+    chain.onCall = () => void (pooled ??= chain.broadcast({ from: ME, to: call.to, data: call.data }));
+    await page.press();
+    await page.until(() => (pooled !== undefined && page.kept().resumed && page.held()) || wallet.sends() > 0);
+    await page.wait(50);
+    expect(wallet.sends(), `round ${round}`).toBe(0);
+    chain.onCall = undefined;
+    chain.drop(pooled!);
+    await letGoOf();
+  }
+  // Nowhere at last: the next press sends, at the nonce of the first.
+  await page.press();
+  await page.until(() => wallet.sends() === 1);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
 test("stopping without a network lets go of nothing until one look has been made: a send that landed meanwhile is told as sent", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;

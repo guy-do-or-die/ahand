@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { config as app } from "../config";
 import { clientOf } from "../chain/hooks";
 import { get, put, remove } from "../store/db";
-import { lookAgain, type Intent, type Probe, type SendAction, type SendOptions, type SendResult } from "./send";
+import { lookAgain, nonceWent, type Intent, type Probe, type SendAction, type SendOptions, type SendResult } from "./send";
 import { useSend, type UseSend } from "./useSend";
 
 /**
@@ -104,7 +104,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
   const letGo = useRef(false);
   /** That send, as last known in this visit: one whose record went too is looked for once more all the same. */
   const left = useRef<Intent>(undefined);
-  /** One whose nonce was found used at a later press: it was followed again, and once it is let go of again nothing of it can come any more. */
+  /** One whose nonce was found used at a later press: it was followed again, and once it is let go of again nothing of it can come any more, if that nonce went in a block (`nonceWent`). */
   const passed = useRef<Intent>(undefined);
   /** They did, and the last look is still under way. */
   const [leaving, setLeaving] = useState(false);
@@ -233,13 +233,14 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         }
         open = seen === "open";
         if (id && !open) forgotten.delete(id);
+        if (open && sameSend(passed.current, gone)) open = !(await nonceWent(clientOf(app.chain.id), gone));
       }
       setHolding(false);
       letGo.current = false;
       const first = await tx
         .send(calls, {
           ...options,
-          ...(gone && open && !sameSend(passed.current, gone) ? { after: gone } : {}),
+          ...(gone && open ? { after: gone } : {}),
           onIntent: async (intent) => {
             await keep(intent);
             known();
