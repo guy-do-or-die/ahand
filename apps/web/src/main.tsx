@@ -13,6 +13,7 @@ import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppBack,
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { initCardInk } from "./shell/card-ink";
+import { initAskUnlock } from "./store/keys";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
@@ -44,6 +45,7 @@ async function boot(): Promise<void> {
   await initLang(prefs.lang);
   initLens(prefs.lens);
   initCardInk(prefs.cardInk);
+  initAskUnlock(prefs.askUnlock);
   applyTheme(prefs.theme);
   watchTheme();
   listenForLensKey();

@@ -6,9 +6,9 @@ import { bytesToHex, getAddress, hexToBytes, type Hex } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { bookOf, closeDb, configureDb, get, handKey, ownerKey, put, setRepeats, storeKeyOwners } from "./db";
+import { bookOf, closeDb, configureDb, get, handKey, keptUnlocksOf, ownerKey, put, setRepeats, storeKeyOwners } from "./db";
 import { setByClient, setWho } from "../wallet/who";
-import { forgetAccount, keyFileLineFor, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
+import { forgetAccount, forgetKeptUnlocks, keyFileLineFor, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, restoringFor, setAskUnlock, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 import type { PasskeyPort } from "./passkey";
 
 // anvil's first public test key: never a real key.
@@ -17,8 +17,10 @@ const core = getAddress("0x62b211df8cee1b1b30e2bc0e265dd22238c78251");
 
 let run = 0;
 afterEach(() => closeDb());
+let dbName = "";
 function fresh(): void {
-  configureDb({ name: `ahand-keys-${process.pid}-${++run}` });
+  dbName = `ahand-keys-${process.pid}-${++run}`;
+  configureDb({ name: dbName });
 }
 
 const answer = (signature: Hex): TypedOutcome => ({ ok: true, signature, kind: "code", wrapped: false });
@@ -559,5 +561,118 @@ describe("keys of its own, and the account leaving", () => {
     const back = await unlock(chain, core, raiser.address, async () => answer(fixed), passkeys);
     expect(back.ok && back.unlocked.own).toBe("passkey");
     expect((await get("hands", "raise-11"))?.title).toBe("Who has a ladder?");
+  });
+});
+
+describe("kept unlocks", () => {
+  const signer = (who: typeof raiser, asked: { n: number }) => async (typed: KeysTyped) => {
+    asked.n++;
+    return { ...answer(await who.signTypedData(typed)), kind: "key" as const };
+  };
+  /** A new visit: the tab's memory is gone, and the account comes in again. */
+  const visitAgain = async (who: typeof raiser) => {
+    setWho(undefined);
+    forgetAccount(who.address);
+    setWho(who.address);
+    for (let i = 0; i < 100 && restoringFor(who.address); i++) await Bun.sleep(10);
+  };
+
+  test("an unlock is kept on the device and opens the next visit without a question, store and all", async () => {
+    fresh();
+    const chain = 31350;
+    const asked = { n: 0 };
+    const hand = handKey(chain, core, 9n);
+    setWho(raiser.address);
+    const first = await unlock(chain, core, raiser.address, signer(raiser, asked));
+    expect(first.ok).toBe(true);
+    const master = first.ok ? first.unlocked.master : undefined;
+    await put("inbox", { id: "0xkept", hand, giveLink: "https://x/#g", firstSeen: 1, words: "the café on the corner" });
+    const before = asked.n;
+
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)?.master).toBe(master!);
+    expect(asked.n).toBe(before);
+    expect((await get("inbox", "0xkept"))?.words).toBe("the café on the corner");
+    setWho(undefined);
+  });
+
+  test("what is kept is ciphertext: the master stands nowhere in the device's storage", async () => {
+    fresh();
+    const chain = 31351;
+    setWho(raiser.address);
+    const outcome = await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }));
+    const master = outcome.ok ? outcome.unlocked.master! : "0x";
+    expect((await keptUnlocksOf(raiser.address)).map((one) => one.by)).toEqual([ownerKey(chain, core, raiser.address)]);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open(dbName);
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const texts: string[] = [];
+    for (const name of [...db.objectStoreNames]) {
+      const values = await new Promise<unknown[]>((resolve) => {
+        const all = db.transaction(name).objectStore(name).getAll();
+        all.onsuccess = () => resolve(all.result);
+      });
+      texts.push(JSON.stringify(values, (_, value) => (value instanceof Uint8Array ? bytesToHex(value) : value)));
+    }
+    db.close();
+    expect(texts.join("").toLowerCase()).not.toContain(master.slice(2).toLowerCase());
+    setWho(undefined);
+  });
+
+  test("a log out takes the account's kept unlock out, and another account's stays", async () => {
+    fresh();
+    const chain = 31352;
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+    setWho(other.address);
+    expect((await unlock(chain, core, other.address, signer(other, { n: 0 }))).ok).toBe(true);
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }))).ok).toBe(true);
+    // Another account in this wallet: its unlock does not open for this one.
+    expect(unlockedFor(chain, core, other.address)).toBeUndefined();
+
+    await forgetKeptUnlocks(raiser.address);
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    await visitAgain(other);
+    expect(unlockedFor(chain, core, other.address)?.master).toBeDefined();
+    setWho(undefined);
+  });
+
+  test("'Ask each visit' takes out every kept unlock and keeps nothing more; back to keeping, what is unlocked now is kept", async () => {
+    fresh();
+    const chain = 31353;
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }))).ok).toBe(true);
+    await setAskUnlock(true);
+    try {
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+      expect((await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }))).ok).toBe(true);
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+      await visitAgain(raiser);
+      expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+      expect((await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }))).ok).toBe(true);
+    } finally {
+      await setAskUnlock(false);
+    }
+    expect((await keptUnlocksOf(raiser.address)).length).toBe(1);
+    setWho(undefined);
+  });
+
+  test("an answer that is not the one this device first saw is not kept: the next visit asks again", async () => {
+    fresh();
+    const chain = 31354;
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }))).ok).toBe(true);
+    await forgetKeptUnlocks(raiser.address);
+    forgetAccount(raiser.address);
+    setWho(raiser.address);
+    // Another key's answer, as a moved or updated signer would give.
+    const moved = privateKeyToAccount("0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a");
+    const changed = await unlock(chain, core, raiser.address, async (typed: KeysTyped) => ({ ...answer(await moved.signTypedData(typed)), kind: "key" as const }));
+    expect(changed.ok && changed.unlocked.changed).toBe(true);
+    expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+    setWho(undefined);
   });
 });

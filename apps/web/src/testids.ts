@@ -81,6 +81,8 @@ export const TID = {
     personGiven: "shell-person-given",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personUnlocks: "shell-person-unlocks", // data-value: "keep" or "ask"
+    personUnlocksChoice: "shell-person-unlocks-choice", // data-value: the chip's key
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
     personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
     personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there
@@ -203,6 +205,7 @@ export const TID = {
     there: "my-there", // what this device keeps from the other site's network
     thereItem: "my-there-item", // data-value: the Hand's number
     unlock: "my-unlock",
+    unlockSilent: "my-unlock-silent", // the wallet has not answered the keys confirmation for a while
     careBand: "my-care-band",
     showLink: "my-show-link",
     lockedCopy: "my-locked-copy", // the link comes from the raise's locked copy on this device

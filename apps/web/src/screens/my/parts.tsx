@@ -8,7 +8,7 @@ import { TID } from "../../testids";
 import { Proof, QuietButton, useLens } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
-import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, type OwnProblem } from "../../store/keys";
+import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, restoringFor, useAskUnlock, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
@@ -38,9 +38,14 @@ export function useOpensItself(account: Address | undefined): boolean {
   if (!place) return false;
   if (!account) return comingBack;
   if (unlockedFor(place.chainId, place.core, account)) return false;
+  // What this device kept of the account's unlock is being read: it opens with no question.
+  if (restoringFor(account)) return true;
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
   return quiet && !unlockRefusedFor(place.chainId, place.core, account);
 }
+
+/** How long a wallet asked for the keys confirmation may stay silent before the bar says so and lets it be asked again. */
+export const SILENT_MS = 20_000;
 
 /**
  * The keys confirmation of /my: one per session, for the connected account, shown only to the
@@ -59,6 +64,16 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const lens = useLens();
   const comingBack = useComingBack();
   const { sign, asking } = useTypedSigner();
+  const asksEachVisit = useAskUnlock();
+  const restoring = restoringFor(account);
+  // A wallet that has not answered for a while (its window closed, its own process asleep): said, and it may be asked again.
+  const [silent, setSilent] = useState(false);
+  useEffect(() => {
+    setSilent(false);
+    if (!asking) return;
+    const timer = setTimeout(() => setSilent(true), SILENT_MS);
+    return () => clearTimeout(timer);
+  }, [asking]);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   // What the wallet answered, under the lens beside the problem (wallet/said.ts).
   const [said, setSaid] = useState<string | undefined>(undefined);
@@ -89,11 +104,11 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   useEffect(() => {
     // Nobody in: the account that comes next is asked afresh, the same one included (it logged out and back in).
     if (!account) asked.current = undefined;
-    if (!place || !account || unlocked || !quiet || asked.current === account) return;
+    if (!place || !account || unlocked || restoring || !quiet || asked.current === account) return;
     asked.current = account;
     void press();
     // `press` is a new closure every render; it runs once per account that confirms on the page.
-  }, [account, unlocked, quiet]);
+  }, [account, unlocked, restoring, quiet]);
 
   if (!place) return null;
   if (!account && comingBack) {
@@ -112,7 +127,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
       <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
         <Proof>
-          <p className="ah-label m-0">{t("my.unlock.done")}</p>
+          <p className="ah-label m-0">{t(asksEachVisit ? "my.unlock.done" : "my.unlock.doneKept")}</p>
           {unlocked.own ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.own")}</p> : null}
         </Proof>
         {unlocked.notKey ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.notKey")}</p> : unlocked.changed ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.changed")}</p> : !unlocked.repeats && !unlocked.master ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.differs")}</p> : null}
@@ -120,8 +135,8 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       </div>
     );
   }
-  // Being asked by itself: one quiet line, and no button to press meanwhile.
-  if (quiet && !problem) {
+  // Being asked by itself, or opened from what this device kept: one quiet line, and no button to press meanwhile.
+  if ((quiet && !problem) || restoring) {
     return (
       <p className="ah-label ah-label--dim m-0" data-testid={TID.my.unlock} data-value="opening" role="status">
         {t("my.unlock.opening")}
@@ -130,10 +145,15 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   }
   return (
     <div className="ah-panel flex flex-col gap-3">
-      <QuietButton data-testid={TID.my.unlock} data-value="locked" disabled={asking} onClick={() => void press()} className="self-start">
-        {asking ? t("my.unlock.asking") : t("my.unlock")}
+      <QuietButton data-testid={TID.my.unlock} data-value="locked" disabled={asking && !silent} onClick={() => void press()} className="self-start">
+        {asking && !silent ? t("my.unlock.asking") : t("my.unlock")}
       </QuietButton>
-      <p className="ah-label ah-label--dim m-0">{t("my.unlock.why")}</p>
+      {asking && silent ? (
+        <p className="ah-label m-0" role="status" data-testid={TID.my.unlockSilent}>
+          {t("my.unlock.silent")}
+        </p>
+      ) : null}
+      <p className="ah-label ah-label--dim m-0">{t(asksEachVisit ? "my.unlock.why" : "my.unlock.whyKept")}</p>
       {problem ? (
         <p className="ah-label m-0" role="status">
           {problem}

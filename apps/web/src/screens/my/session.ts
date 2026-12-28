@@ -8,8 +8,9 @@ import { inboxFits, replyFits } from "./rebuild";
 
 /**
  * "Unlock links and replies": one keys confirmation per session,
- * asked through `store/keys.ts` (the same module /raise uses). The master lives in this tab's
- * memory only; a reload asks again.
+ * asked through `store/keys.ts` (the same module /raise uses). The device keeps the unlock sealed
+ * by default, so the next visit opens without asking; with "Ask each visit" chosen the master lives
+ * in this tab's memory only and a reload asks again.
  *
  * An account whose confirmations differ (a passkey, an MPC or smart account) gives a different
  * master each time: then nothing is derived. Its Hands' inbox secrets were stored on the device

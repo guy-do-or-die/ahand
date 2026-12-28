@@ -13,7 +13,8 @@ import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { handsFor, useMyHands, useShaken } from "../screens/my/hooks";
 import { TID } from "../testids";
-import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
+import { ChipRow, CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress } from "../ui";
+import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
@@ -201,6 +202,8 @@ function Me({ address }: { address: Address | undefined }) {
           label={words.logOut}
           testId={TID.shell.personLogOut}
           onPress={() => {
+            // Nothing of the account's unlocks stays on the device after a log out (store/keys.ts "kept unlocks").
+            void forgetKeptUnlocks(address);
             void disconnectWallet();
             close();
           }}
@@ -294,12 +297,13 @@ function Hands({ address }: { address: Address | undefined }) {
 
 /**
  * This device's settings: the same three the page's edges carry, here with their names, and in a
- * build that counts (count.ts) one line on what leaves this device for it; nothing
- * else (what the settings are and why stands at the page's foot). All three are the footer's own
- * controls (one control for one thing, wherever it is), so a person who knows them there knows
- * them here.
+ * build that counts (count.ts) one line on what leaves this device for it (what the settings are
+ * and why stands at the page's foot). All three are the footer's own controls (one control for one
+ * thing, wherever it is), so a person who knows them there knows them here. Under the lens one more,
+ * which no edge carries: whether links and replies stay unlocked on this device (`Unlocks`).
  */
 function Settings() {
+  const lens = useLens();
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.settings")}>
       <div className="ah-person__row">
@@ -314,12 +318,38 @@ function Settings() {
         <span>{t("common.person.settings.lens")}</span>
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
+      {lens ? <Unlocks /> : null}
       {counting() ? (
         <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
           {t("common.person.counts")}
         </p>
       ) : null}
     </Section>
+  );
+}
+
+/**
+ * Whether this device keeps links and replies unlocked between visits (the default) or asks for the
+ * confirmation on every visit (store/keys.ts "kept unlocks"). Asking on every visit takes out every
+ * unlock this device kept.
+ */
+function Unlocks() {
+  const ask = useAskUnlock();
+  return (
+    <div className="flex flex-col gap-2" data-testid={TID.shell.personUnlocks} data-value={ask ? "ask" : "keep"}>
+      <span>{t("common.person.settings.unlocks")}</span>
+      <ChipRow
+        quiet
+        label={t("common.person.settings.unlocks")}
+        options={[
+          { key: "keep", label: t("common.person.settings.unlocks.keep") },
+          { key: "ask", label: t("common.person.settings.unlocks.ask") },
+        ]}
+        selectedKey={ask ? "ask" : "keep"}
+        onSelect={(key) => void setAskUnlock(key === "ask")}
+        testId={TID.shell.personUnlocksChoice}
+      />
+    </div>
   );
 }
 
