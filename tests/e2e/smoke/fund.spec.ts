@@ -169,8 +169,16 @@ async function thanks(page: Page, link: string, injectedWallet = false): Promise
   if (injectedWallet) {
     await logInFrom(page, page.getByTestId("thank-swipe"));
   } else await pickDevAccount(page, 1);
-  await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
-  await hold(page.getByTestId("thank-swipe"));
+  const swipe = page.getByTestId("thank-swipe");
+  await expect(swipe).toBeEnabled({ timeout: 30_000 });
+  // A page still filling in (the wallet back by itself after the load, smoke/back.spec.ts) can
+  // move the pinned button into the page's flow under a press: nothing was sent, and the button
+  // stands enabled at rest. It is held again then, and only then.
+  await expect(async () => {
+    if ((await page.getByTestId("thank-done").count()) > 0 || !(await swipe.isEnabled())) return;
+    await hold(swipe);
+    await expect(page.getByTestId("thank-done").or(swipe.and(page.locator(":disabled")))).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
 }
 
