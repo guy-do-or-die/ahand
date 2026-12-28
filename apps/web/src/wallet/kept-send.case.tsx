@@ -531,6 +531,64 @@ test("a send let go of whose nonce stands above the account's next one: a new on
   await page.close();
 });
 
+test("let go of with nothing known of it, its screen opened again and a press refused in the wallet: the press after it still looks", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const page = await neverAnswered();
+  await letGoOf(page);
+  await page.close();
+  const again = await screen();
+  const { sendTransaction } = wallet.wallet;
+  wallet.wallet.sendTransaction = async () => {
+    throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+  };
+  await again.press();
+  await again.until(() => again.kept().tx.state.phase === "failed" && !again.held());
+  await again.wait(50);
+  wallet.wallet.sendTransaction = sendTransaction;
+  // The first one, confirmed in the wallet after all.
+  landed = chain.broadcast({ from: ME, to: call.to, data: call.data });
+  chain.mine();
+  blocks = true;
+  await again.press();
+  await again.until(() => told.length > 1 || wallet.sends() > 0);
+  expect(wallet.sends()).toBe(0);
+  expect(told).toEqual(["stopped", "landed"]);
+  await again.close();
+});
+
+test("a send let go of with nothing known of it, found in a pool by the next press: it is on the device again, for a page loaded anew to follow", async () => {
+  const page = await neverAnswered();
+  await letGoOf(page);
+  expect(await db.all("sends")).toEqual([]);
+  chain.broadcast({ from: ME, to: call.to, data: call.data });
+  await page.press();
+  await page.until(() => page.held() && page.kept().resumed);
+  await page.wait(50);
+  expect((await db.all("sends")).map(({ intent }) => intent)).toMatchObject([{ kind: "tx", nonce: 0 }]);
+  await page.close();
+});
+
+test("a send let go of in two screens of one place, and pressed again in one, whose wallet still asks: a press in the other follows that one, and the wallet is asked once", async () => {
+  await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 0, fromBlock: 0, hash: `0x${"1".repeat(64)}` } });
+  const one = await screen();
+  const two = await screen();
+  for (const page of [one, two]) await letGoOf(page);
+  let asked = 0;
+  wallet.wallet.sendTransaction = () => (asked++, new Promise(() => undefined));
+  await one.press();
+  await one.until(() => asked === 1);
+  // The window stays open longer than a send that left takes to be seen.
+  for (let n = 0; n < 12; n++) chain.mine();
+  await two.press();
+  await two.until(() => two.held() && two.kept().resumed);
+  await two.wait(50);
+  expect(asked).toBe(1);
+  expect(two.held()).toBe(true);
+  await one.close();
+  await two.close();
+});
+
 test("a send let go of twice that lands between the next press's look and the reading of its nonce: the wallet is not asked beside it", async () => {
   let landed: Hex | undefined;
   let last = false;
@@ -560,6 +618,33 @@ test("a send let go of twice that lands between the next press's look and the re
   expect(landed).toBeDefined();
   expect(wallet.sends()).toBe(0);
   expect(told.at(-1)).toBe("landed");
+  await page.close();
+});
+
+test("a send let go of that takes the nonce of the next one, for another amount, whose answer is lost too: the press after it looks for the first again", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const page = await neverAnswered();
+  await letGoOf(page);
+  // The wallet asks the person, and meanwhile the first comes: the wallet's own node turns the new one down.
+  const { sendTransaction } = wallet.wallet;
+  wallet.wallet.sendTransaction = async () => {
+    landed = chain.broadcast({ from: ME, to: call.to, data: call.data });
+    chain.mine();
+    throw Object.assign(new Error("nonce too low"), { code: -32000 });
+  };
+  const { act } = await import("react");
+  const pay = () => act(async () => void page.kept().send([call], { steps: [{ action: "transfer", probe: async () => undefined }] }));
+  blocks = true;
+  await pay();
+  await page.until(() => page.kept().tx.state.result?.ok === false && !page.held());
+  expect(page.kept().tx.state.result).toMatchObject({ ok: false, reason: "dropped" });
+  await page.wait(50);
+  wallet.wallet.sendTransaction = sendTransaction;
+  await pay();
+  await page.until(() => told.length > 1 || wallet.sends() > 0);
+  expect(wallet.sends()).toBe(0);
+  expect(told).toEqual(["stopped", "landed"]);
   await page.close();
 });
 

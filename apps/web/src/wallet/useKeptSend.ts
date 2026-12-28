@@ -166,6 +166,12 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
     latest.current.onResumed?.(result, intent);
   };
 
+  /** One let go of is followed again: its record may have gone with it, and a page loaded meanwhile has to find it. */
+  const followAgain = async (gone: Intent) => {
+    void keep(gone);
+    await follow(gone);
+  };
+
   // On load: a send of this action and place from before is followed, never offered again.
   useEffect(() => {
     if (!id) {
@@ -203,17 +209,19 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         checking.set(id, wait);
         void wait.then(() => checking.get(id) === wait && checking.delete(id));
       }
-      if (id && !letGo.current) {
-        const other = await found();
-        if (other) {
-          known();
-          void follow(other);
-          return { ok: false, reason: "stopped", step: 0, sent: [] };
-        }
+      const kept = await found();
+      // Not the one this screen let go of: another tab has sent since, and its wallet may still be asking.
+      if (kept && !(letGo.current && sameSend(left.current, kept))) {
+        known();
+        letGo.current = false;
+        void follow(kept);
+        return { ok: false, reason: "stopped", step: 0, sent: [] };
       }
       // One the wallet took and the person let go of may still land: a press that sends nothing leaves it on the device.
-      const before = letGo.current ? await found() : undefined;
+      const before = kept;
       const gone = letGo.current ? (before ?? left.current) : id ? forgotten.get(id) : undefined;
+      // Known to this screen from here on, or a press that sends nothing would be the last to look for it.
+      left.current = gone;
       let open = false;
       if (gone && !once) {
         setHolding(true);
@@ -222,7 +230,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
           // It came after all, while the person was away from it: it is told, and nothing goes twice.
           letGo.current = false;
           known();
-          void follow(gone);
+          void followAgain(gone);
           return { ok: false, reason: "stopped", step: 0, sent: [] };
         }
         if (seen === "offline") {
@@ -251,7 +259,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       if (gone && !first.ok && first.reason === "stopped" && first.intent === gone) {
         // Its nonce went between the look and the wallet: it may be this very send that landed. It is told, and nothing goes twice.
         passed.current = gone;
-        void follow(gone);
+        void followAgain(gone);
         return { ok: false, reason: "stopped", step: 0, sent: [] };
       }
       if (ends(first)) letGo.current = false;
@@ -263,6 +271,12 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         const sent = first.intent.kind === "tx" ? options.steps?.[first.intent.step] : options.steps?.at(-1);
         const settled = await settle(first.intent, sent?.probe);
         await forget(first.intent, settled);
+        if (gone && !once && ends(settled) && !settled.ok) {
+          // This one came to nothing, and the one let go of before it may be why: it is still looked for at the next press.
+          letGo.current = true;
+          if (id && before) await answered(put("sends", { id, intent: before }));
+          else if (id) forgotten.set(id, gone);
+        }
         setUnknown(undefined);
         return settled;
       }
