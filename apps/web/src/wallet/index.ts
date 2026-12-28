@@ -7,6 +7,7 @@ export { safeIcon } from "./icons";
 export {
   canBatch,
   pause,
+  lookAgain,
   resume,
   sendCalls,
   type Intent,

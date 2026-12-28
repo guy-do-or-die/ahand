@@ -6,7 +6,7 @@ import { plugin } from "bun";
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAddress, type Address } from "viem";
+import { getAddress, type Address, type Hex } from "viem";
 
 import { testChain, testWallet, type TestChain } from "../../wallet/testchain";
 import type { Checked } from "./check";
@@ -165,6 +165,54 @@ test("a thank whose answer was lost on this page is let go of the same way", asy
   await thank.click(STOP);
   await thank.wait(50);
   expect(thank.button().disabled).toBe(false);
+  await thank.close();
+});
+
+test("a thank whose answer was lost may be let go of before the wait has run its course: the button is free, and the record keeps it", async () => {
+  // The chain's clock stands, so no wait is ever over.
+  chain = testChain({ blockSeconds: 0 });
+  wallet = testWallet(chain, RAISER, { before: () => before?.() });
+  before = () => {
+    throw Object.assign(new Error("Internal JSON-RPC error."), { code: -32603 });
+  };
+  const thank = await screen();
+  await thank.press();
+  await thank.wait(100);
+  expect(thank.text()).not.toContain("The network doesn't see it yet.");
+  expect(thank.button().disabled).toBe(true);
+  await thank.click(STOP);
+  await thank.wait(50);
+  expect(thank.find(STOP) === null).toBe(true);
+  expect(thank.button().disabled).toBe(false);
+  expect((await stored())?.thank).toMatchObject({ kind: "tx", from: RAISER, action: "thank" });
+  await thank.close();
+});
+
+test("a thank whose answer was lost and which stands in a node's pool: Stop waiting looks once more, finds it, and frees no button for a second", async () => {
+  chain.automine = false;
+  const mine = chain.mine;
+  chain.mine = () => undefined;
+  let pooled: Hex | undefined;
+  wallet = testWallet(chain, RAISER, {
+    afterBroadcast: (hash) => {
+      pooled = hash;
+      throw Object.assign(new Error("Internal JSON-RPC error."), { code: -32603 });
+    },
+  });
+  const thank = await screen();
+  await thank.press();
+  await thank.click(STOP);
+  await thank.wait(50);
+  expect(thank.button().disabled).toBe(true);
+  // Still looked for, and it may be let go of again: once the pool has lost it, it is.
+  expect(thank.find(STOP) === null).toBe(false);
+  chain.drop(pooled!);
+  chain.mine = mine;
+  await thank.wait(100);
+  await thank.click(STOP);
+  await thank.wait(50);
+  expect(thank.button().disabled).toBe(false);
+  expect(wallet.sends()).toBe(1);
   await thank.close();
 });
 

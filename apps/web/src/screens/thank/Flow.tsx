@@ -10,7 +10,7 @@ import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money, Loading } from "../../ui";
-import { ConnectSheet, ownWindow, thankedProbe, freeAccount, freeAtPress, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { ConnectSheet, ownWindow, thankedProbe, freeAccount, freeAtPress, useFree, useSend, useWallet, type Intent, type SendResult, lookAgain } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Donate } from "./Donate";
@@ -109,7 +109,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   const [anyway, setAnyway] = useState(false);
   /** The wallet's answer was lost: the thanks is being looked for by the nonce and the Hand's `Thanked`. Its words, for the lens, are kept beside. */
   const [unknown, setUnknown] = useState<{ said?: string }>();
-  /** The raiser stopped waiting for it: held until the look has ended. */
+  /** The raiser stopped waiting for it: held until the last look has ended. */
   const [letGo, setLetGo] = useState(false);
   /** The thanks that was let go of: it may still land, so a second press that sends nothing leaves it on the record for the next visit. */
   const waitedFor = useRef<Intent>(undefined);
@@ -299,13 +299,19 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   };
 
   const sending = starting || (send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed");
-  // Its answer was lost, or the network has not seen it after a fair wait: it may never come, so the raiser may stop waiting. Core takes one thanks for a Hand, so a second is safe.
+  // Its answer was lost, or the network has not seen it after a fair wait: it may never come, so the raiser may stop waiting, once one more look has not found it either. Core takes one thanks for a Hand, so a second is safe.
   const unseen = send.state.unseen === true && send.state.phase === "watching";
   const stopWaiting =
     (unknown || unseen) && send.state.phase === "watching" && !letGo
-      ? () => {
-          waitedFor.current = checked.record.thank;
+      ? async () => {
           setLetGo(true);
+          const intent = checked.record.thank;
+          const seen = intent ? await lookAgain(clientOf(chainId), intent, probe) : "open";
+          // The following went on meanwhile, and has found it or ended by itself.
+          if (checked.record.thank !== intent) return;
+          // It came, or a node's pool holds it, or nobody could look: followed on, and it may be let go of again.
+          if (seen === "found" || seen === "offline") return setLetGo(false);
+          waitedFor.current = intent;
           send.reset();
         }
       : undefined;
