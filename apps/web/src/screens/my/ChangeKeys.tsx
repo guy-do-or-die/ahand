@@ -33,7 +33,7 @@ export function ChangeKeys({ jammed = false }: { jammed?: boolean }) {
     if (outcome.ok) setOpen(false);
   };
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-1.5 pt-2">
       {open ? (
         <>
           <p className="ah-label ah-label--dim m-0">{t(jammed ? "common.person.settings.sync.jammedWhy" : "common.person.settings.sync.changeWhy")}</p>
