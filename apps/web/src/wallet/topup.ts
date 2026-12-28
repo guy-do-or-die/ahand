@@ -31,17 +31,24 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("too long")), ms))]);
 }
 
-/** Whether the address holds `atLeast` by now, asked again until it does or `ARRIVE_MS` is over by the clock, however slow a node is. */
+/** How long one look at the balance may take. */
+const ONE_LOOK_MS = 5_000;
+
+/** Whether the address holds `atLeast` by now, asked again until it does or `ARRIVE_MS` is over by a timer of its own, however slow a node is. */
 async function arrived(address: Address, atLeast: bigint): Promise<boolean> {
   const client = clientOf(config.chain.id);
-  const ends = performance.now() + ARRIVE_MS;
-  while (performance.now() < ends) {
-    const left = Math.max(1, ends - performance.now());
-    const has = await within(client.getBalance({ address }), Math.min(left, 5_000)).catch(() => undefined);
-    if (has !== undefined && has >= atLeast) return true;
-    await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
+  let over = false;
+  const timer = setTimeout(() => (over = true), ARRIVE_MS);
+  try {
+    while (!over) {
+      const has = await within(client.getBalance({ address }), ONE_LOOK_MS).catch(() => undefined);
+      if (has !== undefined && has >= atLeast) return true;
+      await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
+    }
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
-  return false;
 }
 
 /**
