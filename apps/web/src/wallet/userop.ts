@@ -199,7 +199,9 @@ export type OpFailure =
 
 /**
  * The nonce of an operation sent after another that was let go of: that one's own, or the two could
- * both run. Undefined when it is used already. A node behind may still say less than it.
+ * both run. Undefined when it is used already. A node behind may still say less than it. One kept by
+ * a build whose operations each had a key of their own (the clock's milliseconds, over 64 bits of
+ * nothing) is a number held exactly, and the new one takes that very nonce too.
  */
 export function atNonce(next: bigint, after: number | undefined): bigint | undefined {
   if (after === undefined) return next;

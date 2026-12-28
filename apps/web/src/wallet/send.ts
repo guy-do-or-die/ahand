@@ -325,7 +325,8 @@ const nextOpNonces = new WeakMap<PublicClient, Map<string, bigint>>();
 /** The EntryPoint's own record of this operation stands in the transaction that carried it: its nonce is used, whatever a node says. */
 function sawRun(client: PublicClient, intent: Extract<Intent, { kind: "userop" }>, receipt: TransactionReceipt): void {
   const op = intent.opHash.toLowerCase();
-  if (!intent.from || !receipt.logs.some((log) => log.address.toLowerCase() === intent.entryPoint.toLowerCase() && log.topics[1]?.toLowerCase() === op)) return;
+  // Not one of a build whose operations had keys of their own: it says nothing of key 0.
+  if (!intent.from || !Number.isSafeInteger(intent.opNonce) || !receipt.logs.some((log) => log.address.toLowerCase() === intent.entryPoint.toLowerCase() && log.topics[1]?.toLowerCase() === op)) return;
   const known = nextOpNonces.get(client) ?? new Map<string, bigint>();
   nextOpNonces.set(client, known);
   const account = intent.from.toLowerCase();

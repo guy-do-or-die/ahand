@@ -6,7 +6,7 @@ import { baseSepolia } from "viem/chains";
 
 import { BLIND_SECONDS, DROP_BLOCKS, DROP_SECONDS } from "../chain/finality";
 import { mostToSend, transferCall } from "../shell/money";
-import { callGasFloor, delegatedTo, opCaps, opGas, overCap, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, viemPorts, watchPorts, type Before, type GasOwner, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
+import { atNonce, callGasFloor, delegatedTo, opCaps, opGas, overCap, usdcRouteOf, gasInUsdc, handOver, intrinsicGas, opFateOf, prepareUserOp, refusalOfOp, signalsRefusalOfOp, refusedByPerson, shortOfUsdc, throttled, usdcSpent, viemPorts, watchPorts, type Before, type GasOwner, type PreparedOp, type Signing, type UserOpPorts, type UsdcRoute, type WatchPorts } from "./userop";
 
 const USDC: Address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
@@ -633,6 +633,16 @@ describe("Take out of all that is held, with the gas in USDC", () => {
 });
 
 describe("small readings", () => {
+  test("the nonce after an operation let go of: its own while it is free, none once it is used, and that of an operation kept by a build with a key for each", () => {
+    expect(atNonce(4n, undefined)).toBe(4n);
+    expect(atNonce(4n, 4)).toBe(4n);
+    // A node behind the one that gave the first its nonce.
+    expect(atNonce(3n, 4)).toBe(4n);
+    expect(atNonce(5n, 4)).toBeUndefined();
+    const own = BigInt(Date.UTC(2026, 11, 28)) << 64n;
+    expect(atNonce(4n, Number(own))).toBe(own);
+  });
+
   test("the USDC an action moves out: its approves of the USDC, never the paymaster's, and its transfers", () => {
     expect(usdcSpent(raise, USDC, route.gas.paymaster)).toBe(100_000n);
     expect(usdcSpent([approveCall(USDC, route.gas.paymaster, 5n), raise[1]!], USDC, route.gas.paymaster)).toBe(0n);
