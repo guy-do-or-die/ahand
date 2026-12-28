@@ -169,7 +169,7 @@ export const COUNT_SRC = join(REPO_ROOT, "apps/count");
 export const SPONSOR_ENTRY = "api/sponsor.mjs";
 export const SPONSOR_URL = "/api/sponsor";
 export const SPONSOR_DIR = "sponsor";
-/** Its checks end by 12 s (apps/sponsor `CHECKS_MS`), a turn to send comes within 5 s, and a silent node is given up on after 5 s and asked last from then on. */
+/** Its checks end by 12 s (apps/sponsor `CHECKS_MS`), a turn to send comes by 17 s or within 5 s after them (`TURN_BY_MS`), and a silent node is given up on after 5 s and asked last from then on. */
 export const SPONSOR_MAX_SECONDS = 30;
 export const SPONSOR_SRC = join(REPO_ROOT, "apps/sponsor");
 

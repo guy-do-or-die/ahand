@@ -69,6 +69,13 @@ const ONE_GWEI = 4_000;
 export const MOST_GWEI = 25_000;
 /** How long the checks may take: past it nothing is sent, so the sending always has the rest of the function's time (apps/web/deploy.ts). */
 const CHECKS_MS = 12_000;
+/**
+ * Until when after the request came a turn to send is still waited for: the checks' bound and five
+ * seconds more. Checks that took a second leave a turn some sixteen to come in, so a room that
+ * presses at once is sent one by one; checks that took long still have their five seconds (`inTurn`).
+ * The sending's own time after it stays within the function's (apps/web/deploy.ts).
+ */
+const TURN_BY_MS = CHECKS_MS + 5_000;
 /** How long the answer to "is it open" is kept in this function. */
 const OPEN_KEPT_MS = 30_000;
 
@@ -206,7 +213,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
         if (!(await stay())) return { went: false, value: "refused" as const };
         const value = await chain.send({ ...tx, nonce, ...(authorization ? { authorization } : {}) }).catch(() => "unknown" as const);
         return { went: value === "sent", value };
-      });
+      }, undefined, () => now() - began < TURN_BY_MS);
     } catch {
       // The store or the nonce did not answer before anything was signed.
       went = undefined;

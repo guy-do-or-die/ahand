@@ -87,6 +87,13 @@ async function checks(command: Command): Promise<void> {
   await command("SET", LOCK, "another", "NX", "PX", 60_000);
   expect(await inTurn(command, async () => 7, async () => ({ went: true, value: 1 }), 1)).toBeUndefined();
   expect(await command("GET", LOCK)).toBe("another");
+  // With time to spare it is waited for past its tries, and only as long as the caller says.
+  let asked = 0;
+  expect(await inTurn(command, async () => 7, async () => ({ went: true, value: 1 }), 1, () => ++asked < 40)).toBeUndefined();
+  expect(asked).toBe(40);
+  setTimeout(() => void command("DEL", LOCK), 60);
+  expect(await inTurn(command, async () => 7, async (nonce) => ({ went: false, value: nonce }), 1, () => true)).toBe(10);
+  await command("SET", LOCK, "another", "NX", "PX", 60_000);
   expect(await command("GET", NONCE)).toBe("9");
 }
 
