@@ -1004,7 +1004,7 @@ describe("the sponsor server's Vercel Function, alone under node", () => {
     await stageSponsor(configFile, join(repo, "apps/web"));
     const { traced, files } = await functionFileList(repo, join(repo, "apps/web"), SPONSOR_ENTRY, SPONSOR_DIR);
     expect(traced).toContain(`apps/web/${SPONSOR_DIR}/handler.mjs`);
-    expect(JSON.parse(readFileSync(join(repo, "apps/web", SPONSOR_DIR, "sponsor.json"), "utf8"))).toEqual({ chainId: config.chain.id, rpcUrls: config.chain.rpcUrls, core: config.cores.canonical, privyAppId: config.privy.appId });
+    expect(JSON.parse(readFileSync(join(repo, "apps/web", SPONSOR_DIR, "sponsor.json"), "utf8"))).toEqual({ chainId: config.chain.id, rpcUrls: config.chain.rpcUrls, core: config.cores.canonical, privyAppId: config.privy.appId, miniAppDomain: new URL(config.site).host });
     const lambda = copyFunction(repo, files, join(scratch, "lambda-sponsor"));
     const script = join(scratch, "call-sponsor.mjs");
     writeFileSync(script, `

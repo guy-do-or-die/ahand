@@ -38,6 +38,8 @@ export interface SponsorChain {
   held(): Promise<bigint>;
   /** What an address holds. */
   balanceOf(address: Address): Promise<bigint>;
+  /** Whether an address has code (a contract, or an account delegated by EIP-7702). */
+  codeOf(address: Address): Promise<boolean>;
   /** The fees now, and the most a plain transfer of ether costs by them, Ethereum's part included. */
   transferPrice(): Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; most: bigint; l1: bigint }>;
   nonce(): Promise<number>;
@@ -181,6 +183,7 @@ export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): 
     },
     held: () => ask((client) => client.getBalance({ address: account.address })),
     balanceOf: (address) => ask((client) => client.getBalance({ address })),
+    codeOf: async (address) => ((await ask((client) => client.getCode({ address }))) ?? "0x") !== "0x",
     async transferPrice() {
       const [fees, l1] = await Promise.all([
         ask((client) => client.estimateFeesPerGas()),

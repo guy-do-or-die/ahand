@@ -81,11 +81,11 @@ export function farcasterLogin(domain: string, keys: Parameters<typeof jwtVerify
   return async (token) => {
     if (token.length > 4_096) return undefined;
     try {
-      const { payload } = await jwtVerify(token, keys as never, { issuer: QUICK_AUTH, audience: domain, clockTolerance: LEEWAY_S });
+      const { payload } = await jwtVerify(token, keys as never, { issuer: QUICK_AUTH, audience: domain, algorithms: ["RS256"], clockTolerance: LEEWAY_S });
       const fid = typeof payload.sub === "number" ? payload.sub : Number(payload.sub);
       return Number.isSafeInteger(fid) && fid > 0 ? fid : undefined;
     } catch (error) {
-      if (error instanceof errors.JWKSTimeout || error instanceof errors.JOSENotSupported) throw error;
+      if (error instanceof errors.JWKSTimeout) throw error;
       if (error instanceof errors.JOSEError) return undefined;
       throw error;
     }

@@ -8,10 +8,10 @@ import { whoByClient, whoNow } from "./who";
 /**
  * Inside a Farcaster phone app the person sends with the client's own wallet, which takes no
  * paymaster (miniapps.farcaster.xyz, wallets: "No paymaster support yet") and signs no operation of
- * the sponsor's. So where aHand pays for a Hand with no reward, it puts a little ether on the
- * person's address first (apps/sponsor `ahand_topUp`, docs/sponsor.md): the person's Quick Auth token
- * says which Farcaster account asks, the server brings the address to what such a Hand and its thanks
- * cost there, at most once a day, and the page waits until the address holds it before the wallet is
+ * the sponsor's. So where aHand pays for a Hand with no reward, it sends the cost of the one action
+ * to the person's address first (apps/sponsor `ahand_topUp`, docs/sponsor.md): the person's Quick
+ * Auth token says which Farcaster account asks, the server sends what a raise or a thanks costs
+ * there, each at most once a day, and the page waits until the address holds it before the wallet is
  * asked. Everything after is the person's own send, as anywhere else.
  */
 
@@ -31,23 +31,24 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("too long")), ms))]);
 }
 
-/** Whether the address holds `need` by now, asked again until it does or `ARRIVE_MS` is over. */
-async function arrived(address: Address, need: bigint): Promise<boolean> {
+/** Whether the address holds `atLeast` by now, asked again until it does or `ARRIVE_MS` is over by the clock, however slow a node is. */
+async function arrived(address: Address, atLeast: bigint): Promise<boolean> {
   const client = clientOf(config.chain.id);
-  for (let waited = 0; waited <= ARRIVE_MS; waited += LOOK_MS) {
-    const has = await client.getBalance({ address }).catch(() => undefined);
-    if (has !== undefined && has >= need) return true;
+  const ends = performance.now() + ARRIVE_MS;
+  while (performance.now() < ends) {
+    const left = Math.max(1, ends - performance.now());
+    const has = await within(client.getBalance({ address }), Math.min(left, 5_000)).catch(() => undefined);
+    if (has !== undefined && has >= atLeast) return true;
     await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
   }
   return false;
 }
 
 /**
- * Asks the sponsor to bring the address that is in to what a Hand with no reward and its thanks cost,
- * and waits until it holds that. True once it does (also when it held enough already); false when the
- * server turned it down, or the ether did not come in time: then the person pays as anywhere else.
+ * Asks the sponsor to send the cost of `what` to the address that is in, and waits until it is there.
+ * True once it is; false when the server turned it down, or the ether did not come in time.
  */
-export async function topUp(): Promise<boolean> {
+export async function topUp(what: "raise" | "thank"): Promise<boolean> {
   const address = whoNow();
   if (!topUpAccount() || !address) return false;
   try {
@@ -60,15 +61,15 @@ export async function topUp(): Promise<boolean> {
         credentials: "omit",
         cache: "no-store",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ahand_topUp", params: [address] }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ahand_topUp", params: [address, what] }),
       }),
       ASK_MS,
     );
     // Turned down, or perhaps sent (a 502): either way the person pays as anywhere else, and nothing is asked again.
     if (!answer.ok) return false;
-    const body = (await answer.json()) as { result?: { need?: unknown } };
-    const need = typeof body.result?.need === "string" && /^0x[0-9a-f]+$/i.test(body.result.need) ? BigInt(body.result.need) : undefined;
-    return need !== undefined && (await arrived(address, need));
+    const body = (await answer.json()) as { result?: { atLeast?: unknown } };
+    const atLeast = typeof body.result?.atLeast === "string" && /^0x[0-9a-f]+$/i.test(body.result.atLeast) ? BigInt(body.result.atLeast) : undefined;
+    return atLeast !== undefined && (await arrived(address, atLeast));
   } catch {
     return false;
   }

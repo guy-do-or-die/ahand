@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 const need = 10_000n * 1_000_000_000n;
-const brings = () => Response.json({ jsonrpc: "2.0", id: 1, result: { need: `0x${need.toString(16)}` } });
+const brings = () => Response.json({ jsonrpc: "2.0", id: 1, result: { value: `0x${need.toString(16)}`, atLeast: `0x${need.toString(16)}` } });
 
 describe("ether put on the address inside a Farcaster phone app", () => {
   test("only a phone app's own account: never in the web client", () => {
@@ -65,16 +65,16 @@ describe("ether put on the address inside a Farcaster phone app", () => {
   test("the client's token goes as a bearer with the address, and the page waits until the ether is there", async () => {
     server = brings;
     balances = [0n, 0n, need];
-    expect(await topUp()).toBe(true);
+    expect(await topUp("raise")).toBe(true);
     expect(tokenAsked).toBe(1);
-    expect(posted).toEqual([{ jsonrpc: "2.0", id: 1, method: "ahand_topUp", params: [ADDRESS], auth: "Bearer qa.token.sig" } as never]);
+    expect(posted).toEqual([{ jsonrpc: "2.0", id: 1, method: "ahand_topUp", params: [ADDRESS, "raise"], auth: "Bearer qa.token.sig" } as never]);
   });
 
   test("turned down, or perhaps sent: false, and nothing is asked again", async () => {
     server = () => Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32505, message: "this person's day is full" } });
-    expect(await topUp()).toBe(false);
+    expect(await topUp("raise")).toBe(false);
     server = () => new Response(null, { status: 502 });
-    expect(await topUp()).toBe(false);
+    expect(await topUp("thank")).toBe(false);
     expect(posted).toHaveLength(2);
   });
 

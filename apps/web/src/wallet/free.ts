@@ -112,7 +112,7 @@ export async function freeAtPress(what: What, told: boolean, could: boolean): Pr
   const now = could && (await freeNow(what));
   // Inside a Farcaster phone app aHand puts the ether on the address, and the person sends as anywhere else (topup.ts).
   if (now && topUpAccount()) {
-    if (await topUp()) {
+    if (await topUp(what)) {
       freeUsed(what);
       return false;
     }

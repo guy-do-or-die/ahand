@@ -59,6 +59,7 @@ function chainOf(more: Partial<SponsorChain> = {}) {
     price: async () => ({ maxFeePerGas: 7_000_000n, maxPriorityFeePerGas: 1n, most: 3_000_000_000_000n, held: 10n ** 16n }),
     held: async () => 10n ** 16n,
     balanceOf: async () => 0n,
+    codeOf: async () => false,
     transferPrice: async () => ({ maxFeePerGas: 7_000_000n, maxPriorityFeePerGas: 1n, most: 21_000n * 7_000_000n, l1: 0n }),
     nonce: async () => 5,
     send: async (tx) => {
@@ -95,7 +96,7 @@ function server(chainMore: Partial<SponsorChain> = {}, more: Partial<SponsorConf
   /** Free Hands of an address not yet thanked for, as raises paid on days before would leave them. */
   const raised = (count = 1, address: Address = PERSON) => store.values.set(freeKey(lastingMarkOf("s", "address", address.toLowerCase())), String(count));
   const freeHandsOf = (address: Address = PERSON) => Number(store.values.get(freeKey(lastingMarkOf("s", "address", address.toLowerCase()))) ?? 0);
-  const topUp = (address: unknown, token?: string) => ask({ jsonrpc: "2.0", id: 2, method: "ahand_topUp", params: [address] }, token);
+  const topUp = (address: unknown, token?: string, what: unknown = "raise") => ask({ jsonrpc: "2.0", id: 2, method: "ahand_topUp", params: [address, what] }, token);
   return { handle, ask, send, open, openTo, sent, store, lines, raised, freeHandsOf, topUp };
 }
 const withFree = <T extends { raised: (count?: number) => void }>(it: T, count = 1): T => (it.raised(count), it);
@@ -545,42 +546,55 @@ describe("the network's answers to a transaction", () => {
 
 describe("ether put on an address inside a Farcaster phone app", () => {
   const OTHER: Address = "0x00000000000000000000000000000000000000b2";
-  const need = needOf(7_000_000n, 0n);
+  const value = needOf(7_000_000n, 0n);
+  const hex = (n: bigint) => `0x${n.toString(16)}`;
 
-  test("what it is brought to: a raise and its thanks at today's fee four times over, never less than the least", () => {
+  test("what is sent for one action: its gas at today's fee four times over, never less than the least", () => {
     expect(needOf(1_000_000n, 0n)).toBe(BigInt(TOP_UP_LEAST_GWEI) * 1_000_000_000n);
-    expect(needOf(100_000_000n, 1_000n)).toBe(400_000n * 100_000_000n * 4n + 2_000n);
+    expect(needOf(100_000_000n, 1_000n)).toBe(250_000n * 100_000_000n * 4n + 2_000n);
   });
 
-  test("an address with too little is brought to what is needed, once a day for an account and for an address", async () => {
+  test("the cost is sent whatever the address holds, and the answer says what it then holds at least", async () => {
     const it = server({ balanceOf: async () => 1_000n });
-    const first = await it.topUp(PERSON, "fid7");
-    expect(first.result).toEqual({ need: `0x${need.toString(16)}` });
+    expect((await it.topUp(PERSON, "fid7")).result).toEqual({ value: hex(value), atLeast: hex(1_000n + value) });
     expect(it.sent).toHaveLength(1);
-    expect(it.sent[0]).toMatchObject({ to: PERSON.toLowerCase(), value: need - 1_000n, data: "0x", gas: 21_000n, nonce: 5 });
-    // The same account again, to another address: its day is had.
+    expect(it.sent[0]).toMatchObject({ to: PERSON.toLowerCase(), value, data: "0x", gas: 21_000n, nonce: 5 });
+    const rich = server({ balanceOf: async () => 10n ** 18n });
+    expect((await rich.topUp(PERSON, "fid7")).result).toEqual({ value: hex(value), atLeast: hex(10n ** 18n + value) });
+    expect(rich.sent).toHaveLength(1);
+  });
+
+  test("once a day for an account and for an address, by kind: a raise's and a thanks' apart", async () => {
+    const it = server();
+    expect((await it.topUp(PERSON, "fid7")).result).toBeDefined();
     expect((await it.topUp(OTHER, "fid7")).error?.message).toBe(PERSON_HAD);
-    // Another account, to the same address: the address's day is had.
     expect((await it.topUp(PERSON, "fid8")).error?.message).toBe(PERSON_HAD);
-    expect(it.sent).toHaveLength(1);
+    expect((await it.topUp(PERSON, "fid7", "thank")).result).toBeDefined();
+    expect((await it.topUp(PERSON, "fid7", "thank")).error?.message).toBe(PERSON_HAD);
+    expect(it.sent).toHaveLength(2);
   });
 
-  test("an address that holds enough is sent nothing, and nothing of the day is taken", async () => {
-    const it = server({ balanceOf: async () => need });
-    expect((await it.topUp(PERSON, "fid7")).result).toEqual({ need: `0x${need.toString(16)}` });
-    expect(it.sent).toHaveLength(0);
-    const fresh = server({ balanceOf: async () => 0n });
-    expect((await fresh.topUp(PERSON, "fid7")).result).toBeDefined();
-    expect(fresh.sent).toHaveLength(1);
+  test("the next day it is had again, and a top-up takes nothing of an address's free raise paid the other way", async () => {
+    let at = NOW;
+    const it = server({}, { now: () => at });
+    expect((await it.topUp(PERSON, "fid7")).result).toBeDefined();
+    at = NOW + 86_400_000;
+    expect((await it.topUp(PERSON, "fid7")).result).toBeDefined();
+    // The same address's raise paid by an operation that day still goes.
+    expect((await it.send({ ...wire(), ...signed(41) })).result).toBeDefined();
+    expect(it.sent).toHaveLength(3);
   });
 
-  test("nobody, a bad address, no domain for the mini app or new Hands closed: refused with nothing sent", async () => {
+  test("nobody, a bad address or kind, an address with code, no domain for the mini app or new Hands closed: refused with nothing sent", async () => {
     const it = server();
     expect((await it.topUp(PERSON, "good-privy")).error?.message).toBe("nobody is logged in");
     expect((await it.topUp(PERSON, undefined)).error?.message).toBe("nobody is logged in");
     expect((await it.topUp("0x12", "fid7")).error?.message).toBe("not an address");
+    expect((await it.topUp(PERSON, "fid7", "tip")).error?.message).toBe("not a raise or a thanks");
+    expect((await server({ codeOf: async () => true }).topUp(PERSON, "fid7")).error?.message).toBe("the address has code");
     expect((await server({}, { whoFarcaster: undefined }).topUp(PERSON, "fid7")).error?.message).toBe("nothing is paid here");
     expect((await server({}, { raisesGwei: 0 }).topUp(PERSON, "fid7")).error?.message).toBe("new Hands are not paid for now");
+    expect((await server({}, { raisesGwei: 0 }).topUp(PERSON, "fid7", "thank")).result).toBeDefined();
     expect(it.sent).toHaveLength(0);
   });
 
@@ -591,7 +605,7 @@ describe("ether put on an address inside a Farcaster phone app", () => {
     expect((await poor.topUp(PERSON, "fid7")).error?.message).toBe("nothing is left to pay with");
     const refused = server({ send: async () => "refused" });
     expect((await refused.topUp(PERSON, "fid7")).error?.message).toBe("the network did not take it");
-    // Given back: the same account may be put on the address again that day.
+    // Given back: the same account may ask again that day.
     expect((await refused.topUp(PERSON, "fid7")).error?.message).toBe("the network did not take it");
     const lost = server({ send: async () => "unknown" });
     expect((await lost.topUp(PERSON, "fid7")).status).toBe(502);
