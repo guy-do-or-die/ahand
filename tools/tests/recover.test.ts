@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import { keysTypedData, masterOf, newBook, rootSeedOf } from "../../packages/sdk/src/keys.ts";
+import { keysText, keysTypedData, masterOf, masterOfText, newBook, rootSeedOf } from "../../packages/sdk/src/keys.ts";
 import { fromText, openLink } from "../../packages/sdk/src/link.ts";
 import { ANVIL_KEYS, chainOn, cli, cliWithInput, leaks, raise, type Chain, type Raised, testPort } from "./fixtures.ts";
 
@@ -74,7 +74,22 @@ describe("recover", () => {
     const foreign = await other.signTypedData(keysTypedData(chain.chainId, chain.core, raised.hand.raiser));
     const run = cliWithInput(foreign, "recover", "--book", book, "--max", "10", "--rpc", chain.rpc, "--core", chain.core, id());
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain(`that key is ${other.address}, not the raiser ${raised.hand.raiser}`);
+    expect(run.stderr).toContain(`as the first form by ${other.address}`);
+    expect(run.stderr).toContain(`not the raiser's (${raised.hand.raiser})`);
+  });
+
+  test("the text's signature is taken too, for the site and the turn it names", async () => {
+    const account = privateKeyToAccount(ANVIL_KEYS[1]!);
+    const signed = { chainId: chain.chainId, core: chain.core, raiser: account.address };
+    const own = await account.signMessage({ message: keysText("ahand.test", signed, 2) });
+    const hand = await raise(chain, { raiser: 1, seed: await rootSeedOf(await masterOfText(own, "ahand.test", signed, 2), book, 3) });
+    const ask = (...more: string[]) => cliWithInput(own, "recover", "--book", book, "--max", "10", "--rpc", chain.rpc, "--core", chain.core, String(hand.hand.handId), ...more);
+    const run = ask("--host", "ahand.test", "--turn", "2");
+    expect(run.stderr + run.stdout).toContain("found: n = 3");
+    expect(leaks(run.stdout + run.stderr, own)).toEqual([]);
+    expect(ask("--host", "ahand.test").status).toBe(1);
+    expect(ask("--turn", "2").stderr).toMatch(/--host and --turn/);
+    expect(ask("--turn", "0").status).toBe(2);
   });
 
   test("the signature is never taken from an argument, and nothing on standard input is a usage error", () => {

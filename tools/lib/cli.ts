@@ -46,6 +46,8 @@ export const VALUE_FLAGS = [
   "--chunk",
   "--book",
   "--max",
+  "--host",
+  "--turn",
   "--site",
 ] as const;
 

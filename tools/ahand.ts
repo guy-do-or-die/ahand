@@ -120,7 +120,7 @@ export const USAGE = `aHand from a clone: bun tools/ahand.ts <command> ... (no s
       found. Each Hand with its number, state and reward. An indexer would replace this search.
       e.g. bun tools/ahand.ts find --rpc $RPC --raiser 0xRaiser --days 7
 
-  recover --book HEX [--max N] --rpc URL [--core 0x...] <handId> [--print-link [--site URL]]
+  recover --book HEX [--max N] [--host HOST] [--turn N] --rpc URL [--core 0x...] <handId> [--print-link [--site URL]]
       Rebuilds a Hand's root key from the raiser's keys signature, read from standard input (never
       from an argument, so it stays out of shell history), and the device's book (its 16-character
       code). Prints whether a number n was found and the root key's first characters; only with
