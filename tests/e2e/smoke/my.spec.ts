@@ -92,10 +92,10 @@ function watchLogs(page: Page): { unbounded: unknown[]; getLogs: number } {
 }
 
 /** Writes the Hand into this browser's device store, in the shape the app's store/db.ts keeps. */
-async function keepOnDevice(page: Page, r: MyRaise, repeats = true): Promise<void> {
-  // An account whose confirmations differ: the verdict is learned at unlock; its inbox secret is kept, as the raise keeps it.
+async function keepOnDevice(page: Page, r: MyRaise, repeats = true, marks?: Record<string, string>): Promise<void> {
+  // An account whose confirmations differ: the raise learned it from two answers, and kept the verdict and the Hand's reply key.
   await devicePut(page, [
-    { store: "books", value: { raiser: r.raiser.toLowerCase(), book: r.book, next: r.n + 1, ...(repeats ? { repeats: true } : {}) } },
+    { store: "books", value: { raiser: r.raiser.toLowerCase(), book: r.book, next: r.n + 1, repeats, ...(marks ? { marks } : {}) } },
     {
       store: "hands",
       value: {
@@ -708,19 +708,20 @@ test("a reply key put into the device's record in place of the Hand's own is not
 
 test("an account this device knew as repeating, that now answers another way: no keys are made from the new answer, and the screen says so", async ({ page }) => {
   const logs = watchLogs(page);
-  // Account 5 confirms with added entropy. The device holds "repeats" for it, and a Hand raised from the answer it gave then.
+  // Account 5 confirms with added entropy. The device holds "repeats" for it, the mark of the answer it gave then, and a Hand raised from it.
   const changed = myRaise("--account", "5", "--title", "Who has a spare bicycle pump?");
   await page.goto("/my/raised");
-  await keepOnDevice(page, changed);
+  const marks = { [`${changed.chainId}:${changed.core}:${changed.raiser}`.toLowerCase()]: `0x${"5a".repeat(16)}` };
+  await keepOnDevice(page, changed, true, marks);
   await page.goto(`/my/raised/${changed.handId}`);
   await unlock(page, 5);
   await expect(page.getByTestId("my-unlock")).toContainText("answered differently than it did on this device before");
 
-  // The verdict stays for the day the earlier answer is back, and no mark was kept from an answer that does not repeat.
+  // The verdict and the mark stay for the day the earlier answer is back, and none was kept from an answer that does not repeat.
   const books = (await deviceAll(page, "books")) as { raiser: string; repeats?: boolean; marks?: unknown }[];
   const book = books.find((one) => one.raiser === changed.raiser.toLowerCase());
   expect(book?.repeats).toBe(true);
-  expect(book?.marks).toBeUndefined();
+  expect(book?.marks).toEqual(marks);
 
   // Nothing is derived for the Hand: no link from a master nobody can get again.
   await page.getByTestId("my-show-link").click();
