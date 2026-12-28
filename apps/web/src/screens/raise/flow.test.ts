@@ -203,7 +203,7 @@ describe("a raise sent as one wallet batch, its follow stopped before the batch'
     expect(record).toMatchObject({ status: "sent", title: "A batch, resumed" });
     if (!record) throw new Error("unreachable");
 
-    // No account connected yet (nothing is kept of a wallet across a reload): the screen asks for it.
+    // No account connected yet (the wallet has not come back after the reload, or is locked): the screen asks for it.
     const asks = double.statusAsks();
     expect(await resumeRaise(record, ctx, () => Promise.reject(new Error("must not look without the account")), undefined)).toEqual({
       ok: false,

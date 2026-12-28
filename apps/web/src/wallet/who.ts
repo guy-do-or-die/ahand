@@ -88,8 +88,8 @@ export function useWho(): Address | undefined {
 }
 
 /**
- * Whether someone is on their way back in: this browser holds the mark of a session
- * (privy-mark.ts) and the app is letting them in without a window, which takes a moment after the
+ * Whether someone is on their way back in: this browser holds the mark of a Privy session
+ * (privy-mark.ts) or of a browser wallet (wallet-mark.ts) and the app is letting them in without a window, which takes a moment after the
  * page loads. Until that ends nobody is connected, yet the page must not tell a person who is
  * logged in to log in: the frame draws no "Log in", and a screen that waits for the account says
  * it is opening. main.tsx sets it around the restore; false again whether it let them in or not.

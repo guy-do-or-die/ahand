@@ -45,6 +45,18 @@ export function wayStands(way: Way): () => boolean {
   return () => outs === at && (last ?? way) === way;
 }
 
+let presses = 0;
+
+/** A way in or out pressed on this page, of any kind (a browser wallet's too): what comes back by itself gives way to it. */
+export function pressWay(): void {
+  presses++;
+}
+
+/** How many ways in or out were pressed on this page: read as a restore starts, and again as it would let someone in. */
+export function wayPresses(): number {
+  return presses;
+}
+
 /** Whether no way in was pressed here: a session coming back by itself gives way to whatever the person presses, another email's code too. */
 export function nothingChosen(): boolean {
   return last === undefined;

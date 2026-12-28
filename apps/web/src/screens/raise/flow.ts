@@ -636,8 +636,8 @@ export type Follow = (intent: Intent, options: { onIntent: (intent: Intent) => P
  * A pending raise found after a reload, or one whose answer was unknown: followed by its stored
  * hash, or settled by its nonce and its own `Raised` log, and never sent again. A batch whose hash
  * was not known yet is asked for by its id, from the wallet that holds it: that needs the raiser's
- * account connected (`connected`), and nothing of a wallet survives a reload, so the first answer
- * is usually "connect it". Landed (under its hash or a replacement's): the link comes back from
+ * account connected (`connected`), which after a reload may still be on its way back (or not
+ * come back at all: a wallet locked or another device), so the first answer may be "connect it". Landed (under its hash or a replacement's): the link comes back from
  * the locked copy, or, for an account that repeats, after one confirmation (`rebuild`). Dropped:
  * the record says so, the locked copy goes, and /raise is free again.
  */

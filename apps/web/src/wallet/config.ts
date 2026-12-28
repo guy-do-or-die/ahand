@@ -15,9 +15,10 @@ import { privyAllowsOrigin, privyConnector, PrivyUnavailableError } from "./priv
  * lists it only when nothing announced), logging in through Privy when the configuration has `privy`
  * (wallet/privy.ts; its SDK loads on the first "Log in", or on idle for a returning person), and in
  * local builds the dev wallet. Nothing of wagmi's is persisted:
- * `storage: null`, so no wallet state is written to this device's storage;
- * after a reload the person connects again (a sent action is still followed: `useSend.resume`
- * needs only its stored hash and the RPC).
+ * `storage: null`, so wagmi writes no wallet state to this device's storage. After a reload a
+ * browser wallet comes back by the app's own mark of its name, with no window (wallet-mark.ts,
+ * `restoreWallet` in state.ts), and a Privy session by Privy's (privy-mark.ts); a sent action is
+ * followed either way (`useSend.resume` needs only its stored hash and the RPC).
  *
  * Inside a Farcaster client (src/miniapp.ts) the client's own account is a way in
  * (`farcasterConnector`), and in a phone app's webview the only one. In the web client's frame

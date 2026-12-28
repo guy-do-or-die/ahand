@@ -32,6 +32,7 @@ export {
   logIn,
   optionAddress,
   restoreSession,
+  restoreWallet,
   switchToAppChain,
   useWallet,
   useWalletOptions,
