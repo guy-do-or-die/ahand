@@ -13,6 +13,7 @@ import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppBack,
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { initCardInk } from "./shell/card-ink";
+import { initAskUnlock } from "./store/keys";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
@@ -40,10 +41,14 @@ async function boot(): Promise<void> {
   preloadLang();
   // Storage that never answers (a blocked upgrade, a locked-down profile) must not hold the page.
   const slow = new Promise<Prefs>((resolve) => setTimeout(() => resolve({}), 1500));
-  const prefs: Prefs = await Promise.race([loadPrefs().catch((): Prefs => ({})), slow]);
+  const loaded = loadPrefs().catch((): Prefs => ({}));
+  const prefs: Prefs = await Promise.race([loaded, slow]);
   await initLang(prefs.lang);
   initLens(prefs.lens);
   initCardInk(prefs.cardInk);
+  initAskUnlock(prefs.askUnlock);
+  // A choice to be asked on every visit holds once storage answers, however late (store/keys.ts also reads it before it keeps anything).
+  void loaded.then((late) => late.askUnlock === true && initAskUnlock(true));
   applyTheme(prefs.theme);
   watchTheme();
   listenForLensKey();

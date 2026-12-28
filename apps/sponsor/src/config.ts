@@ -3,7 +3,7 @@ import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 import { viemChain } from "./chain.ts";
-import { privyLogin } from "./login.ts";
+import { farcasterLogin, privyLogin } from "./login.ts";
 import type { SponsorConfig } from "./sponsor.ts";
 import { commandOf } from "./store.ts";
 
@@ -25,6 +25,8 @@ export interface SponsorSettings {
   rpcUrls: string[];
   core: Address;
   privyAppId: string;
+  /** The site's domain, for which a Farcaster mini app's Quick Auth tokens are made: with it, ether is put on an address inside a Farcaster phone app (sponsor.ts `topUp`). */
+  miniAppDomain?: string;
 }
 
 /** About two dollars at 1 576 dollars an ether (2026-12-26): some two hundred and fifty free raises, or two hundred first Hands with their thanks, at the most each may cost. */
@@ -39,6 +41,7 @@ export function checkSettings(value: unknown): SponsorSettings {
   if (typeof s.core !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(s.core)) throw new Error("sponsor: Core is needed");
   if (typeof s.privyAppId !== "string" || !/^[a-z0-9]+$/.test(s.privyAppId)) throw new Error("sponsor: Privy's app is needed");
   if (!usdcGasOf(s.chainId)) throw new Error(`sponsor: no EntryPoint is known on chain ${s.chainId}`);
+  if (s.miniAppDomain !== undefined && (typeof s.miniAppDomain !== "string" || !/^[a-z0-9.-]+(:[0-9]+)?$/.test(s.miniAppDomain))) throw new Error("sponsor: the mini app's domain is not a host name");
   return s;
 }
 
@@ -60,6 +63,7 @@ export function configOf(settings: SponsorSettings, env: Record<string, string |
     core,
     entryPoint,
     whoAsks: privyLogin(settings.privyAppId),
+    ...(settings.miniAppDomain ? { whoFarcaster: farcasterLogin(settings.miniAppDomain) } : {}),
     dayGwei: dayGood ? Math.floor(day * 1e9) : 0,
     ...(env.SPONSOR_RAISES?.trim().toLowerCase() === "off" ? { raisesGwei: 0 } : {}),
     ...(key && store && dayGood ? { paying: { chain: viemChain({ chainId, rpcUrls, core, entryPoint, implementation }, privateKeyToAccount(key)), store, secret: key } } : {}),

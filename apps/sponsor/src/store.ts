@@ -191,18 +191,20 @@ const NONCE_MS = 20_000;
  * keeps it when `send` says it went. One that may have gone is not kept: if a node holds it, the
  * chain's own count is past it, and if none does its nonce is used again, so no gap is left before
  * those that come after. `stay` is asked right before the sending: false when the turn is another's by
- * now. Undefined when no turn came in time.
+ * now. The turn is asked for `TURN_TRIES` times, and after that again while `longer` says so, so a
+ * caller with time to spare waits behind more people. Undefined when no turn came in time.
  */
 export async function inTurn<T>(
   command: Command,
   nonceNow: () => Promise<number>,
   send: (nonce: number, stay: () => Promise<boolean>) => Promise<{ went: boolean; value: T }>,
   pauseMs = TURN_PAUSE_MS,
+  longer: () => boolean = () => false,
 ): Promise<T | undefined> {
   const own = randomUUID();
   try {
     let mine = false;
-    for (let i = 0; i < TURN_TRIES && !mine; i++) {
+    for (let i = 0; !mine && (i < TURN_TRIES || longer()); i++) {
       if (i > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
       mine = (await command("SET", LOCK, own, "NX", "PX", TURN_MS)) === "OK";
     }

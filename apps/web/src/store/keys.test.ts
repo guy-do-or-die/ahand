@@ -6,9 +6,9 @@ import { bytesToHex, getAddress, hexToBytes, type Hex } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { bookOf, closeDb, configureDb, get, handKey, importStoreKey, keepMark, ownerKey, put, setRepeats, setStoreKey, storeKeyOwners } from "./db";
+import { bookOf, closeDb, configureDb, get, handKey, importStoreKey, keepMark, keepUnlock, keptUnlocksOf, ownerKey, put, setPref, setRepeats, setStoreKey, storeKeyOwners } from "./db";
 import { setByClient, setWho } from "../wallet/who";
-import { askTurn, enterTurn, forgetAccount, keyFileLineFor, KEYS_HOST, masterFor, provenKeys, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, unlock, unlockRefusedFor, unlockedFor, type KeysSigner, type KeysTyped } from "./keys";
+import { askTurn, enterTurn, forgetAccount, forgetKeptUnlocks, keptFor, keyFileLineFor, KEYS_HOST, masterFor, provenKeys, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, restoringFor, setAskUnlock, tellOpenings, unlock, unlockRefusedFor, unlockedFor, type KeysSigner, type KeysTyped } from "./keys";
 import type { PasskeyPort } from "./passkey";
 
 // anvil's first public test key: never a real key.
@@ -665,5 +665,214 @@ describe("keys of its own, and the account leaving", () => {
     const back = await unlock(chain, core, raiser.address, always(fixed), { passkeys });
     expect(back.ok && back.unlocked.own).toBe("passkey");
     expect((await get("hands", "raise-11"))?.title).toBe("Who has a ladder?");
+  });
+});
+
+describe("kept unlocks", () => {
+  /** A new visit: the tab's memory is gone, and the account comes in again. */
+  const visitAgain = async (who: typeof raiser) => {
+    setWho(undefined);
+    forgetAccount(who.address);
+    setWho(who.address);
+    for (let i = 0; i < 100 && restoringFor(who.address); i++) await Bun.sleep(10);
+  };
+
+  test("an unlock is kept on the device and opens the next visit without a question, store and all", async () => {
+    fresh();
+    const chain = 31350;
+    const asked = { n: 0 };
+    const hand = handKey(chain, core, 9n);
+    setWho(raiser.address);
+    const first = await unlock(chain, core, raiser.address, keyOf(raiser, () => asked.n++));
+    expect(first.ok).toBe(true);
+    const master = first.ok ? first.unlocked.master : undefined;
+    await put("inbox", { id: "0xkept", hand, giveLink: "https://x/#g", firstSeen: 1, words: "the café on the corner" });
+    const before = asked.n;
+
+    expect(keptFor(chain, core, raiser.address)).toBe(true);
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)?.master).toBe(master!);
+    expect(keptFor(chain, core, raiser.address)).toBe(true);
+    expect(asked.n).toBe(before);
+    expect((await get("inbox", "0xkept"))?.words).toBe("the café on the corner");
+    setWho(undefined);
+  });
+
+  test("what is kept is found for its own account, chain and Core only, and gives back the same master", async () => {
+    fresh();
+    const chain = 31351;
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+    setWho(raiser.address);
+    const outcome = await unlock(chain, core, raiser.address, keyOf(raiser));
+    const kept = await keptUnlocksOf(raiser.address);
+    expect(kept.map((one) => one.by)).toEqual([ownerKey(chain, core, raiser.address)]);
+    expect(kept[0]?.kept.master).toBe(outcome.ok ? outcome.unlocked.master : undefined);
+    expect(await keptUnlocksOf(other.address)).toEqual([]);
+    setWho(undefined);
+  });
+
+  test("a log out takes the account's kept unlock out, and another account's stays", async () => {
+    fresh();
+    const chain = 31352;
+    const other = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+    setWho(other.address);
+    expect((await unlock(chain, core, other.address, keyOf(other))).ok).toBe(true);
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, keyOf(raiser))).ok).toBe(true);
+    // Another account in this wallet: its unlock does not open for this one.
+    expect(unlockedFor(chain, core, other.address)).toBeUndefined();
+
+    await forgetKeptUnlocks(raiser.address);
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    await visitAgain(other);
+    expect(unlockedFor(chain, core, other.address)?.master).toBeDefined();
+    setWho(undefined);
+  });
+
+  test("'Ask each visit' takes out every kept unlock and keeps nothing more; back to keeping, what is unlocked now is kept", async () => {
+    fresh();
+    const chain = 31353;
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, keyOf(raiser))).ok).toBe(true);
+    await setAskUnlock(true);
+    try {
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+      expect((await unlock(chain, core, raiser.address, keyOf(raiser))).ok).toBe(true);
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+      await visitAgain(raiser);
+      expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+      expect((await unlock(chain, core, raiser.address, keyOf(raiser))).ok).toBe(true);
+    } finally {
+      await setAskUnlock(false);
+    }
+    expect((await keptUnlocksOf(raiser.address)).length).toBe(1);
+    setWho(undefined);
+  });
+
+  test("a choice to keep none made in another tab holds here too: nothing is kept, and the screens are not told it is", async () => {
+    fresh();
+    const chain = 31355;
+    setWho(raiser.address);
+    await setPref("askUnlock", true);
+    try {
+      expect((await unlock(chain, core, raiser.address, keyOf(raiser))).ok).toBe(true);
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+      expect(keptFor(chain, core, raiser.address)).toBe(false);
+    } finally {
+      await setAskUnlock(false);
+    }
+    setWho(undefined);
+  });
+
+  test("a log out pressed while an unlock is being kept leaves nothing kept", async () => {
+    fresh();
+    const chain = 31356;
+    setWho(raiser.address);
+    const unlocking = unlock(chain, core, raiser.address, keyOf(raiser));
+    // The log out as the sheet does it, while the confirmation is still being answered and kept.
+    await Bun.sleep(1);
+    const out = forgetKeptUnlocks(raiser.address);
+    setWho(undefined);
+    await unlocking;
+    await out;
+    await Bun.sleep(20);
+    expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+    expect(keptFor(chain, core, raiser.address)).toBe(false);
+    setWho(undefined);
+  });
+
+  test("an answer that is not the one this device first saw is not kept: the next visit asks again", async () => {
+    fresh();
+    const chain = 31354;
+    setWho(raiser.address);
+    expect((await unlock(chain, core, raiser.address, keyOf(raiser), SURE)).ok).toBe(true);
+    await forgetKeptUnlocks(raiser.address);
+    forgetAccount(raiser.address);
+    setWho(raiser.address);
+    // Another key's answer, as a moved or updated signer would give.
+    const moved = privateKeyToAccount("0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a");
+    const changed = await unlock(chain, core, raiser.address, keyOf(moved));
+    expect(changed.ok && changed.unlocked.changed).toBe(true);
+    expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+    setWho(undefined);
+  });
+
+  test("a change of keys is kept with what went before, and an unlock of the turn before opens no visit", async () => {
+    fresh();
+    const chain = 31357;
+    const signed = { chainId: chain, core, raiser: raiser.address };
+    const by = ownerKey(chain, core, raiser.address);
+    const asked = { n: 0 };
+    setWho(raiser.address);
+    await unlock(chain, core, raiser.address, keyOf(raiser), SURE);
+    const old = (await keptUnlocksOf(raiser.address))[0]!.kept;
+    const later = await askTurn(signed, 2, keyOf(raiser));
+    expect(later.ok && (await enterTurn(signed, 2, later.master, "0x01"))).toBe(true);
+    const opened: number[] = [];
+    tellOpenings({ opened: (_signed, session) => void opened.push(session.turn!), forgotten: () => undefined });
+    opened.length = 0;
+    await visitAgain(raiser);
+    const now = unlockedFor(chain, core, raiser.address)!;
+    expect(now).toMatchObject({ turn: 2, earlier: { 1: old.master! } });
+    expect(masterFor(now, { turn: 1 })).toBe(old.master);
+    expect(opened).toEqual([2]);
+
+    // As if another tab had kept the keys of the turn before.
+    await keepUnlock(by, old);
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+    const again = await unlock(chain, core, raiser.address, keyOf(raiser, () => asked.n++), SURE);
+    expect(again.ok && again.unlocked.turn).toBe(2);
+    expect(asked.n).toBe(1);
+    setWho(undefined);
+  });
+
+  test("an answer heard once is kept as heard once: a raise asks again, and one that differs is taken out", async () => {
+    fresh();
+    const chain = 31358;
+    const asked = { n: 0 };
+    setWho(raiser.address);
+    await unlock(chain, core, raiser.address, signer(hedged));
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)).toMatchObject({ once: true, turn: 1 });
+    const sure = await unlock(chain, core, raiser.address, signer(async (one) => (asked.n++, hedged(one))), SURE);
+    expect(asked.n).toBe(1);
+    expect(sure.ok && sure.unlocked.master).toBeUndefined();
+    await visitAgain(raiser);
+    expect(unlockedFor(chain, core, raiser.address)?.master).toBeUndefined();
+    setWho(undefined);
+  });
+
+  test("an unlock kept before the text was gives the first form's keys unasked, and stays if the text's answer differs", async () => {
+    const chain = 31359;
+    const by = ownerKey(chain, core, raiser.address);
+    const message = keysTypedData(chain, core, raiser.address);
+    const first = await masterOf(await raiser.signTypedData(message), { chainId: chain, core, raiser: raiser.address });
+    for (const steady of [true, false]) {
+      fresh();
+      await setRepeats(raiser.address, true);
+      await keepMark(raiser.address, by, await keysMarkOf(first));
+      await keepUnlock(by, { master: first, repeats: true });
+      await visitAgain(raiser);
+      expect(unlockedFor(chain, core, raiser.address)).toBeUndefined();
+      const asked: string[] = [];
+      const sign = signer(async (one) => (asked.push("text" in one ? "text" : "first form"), steady ? { ...answer(await signs(raiser, one)), kind: "key" } : hedged(one)));
+      const outcome = await unlock(chain, core, raiser.address, sign);
+      expect(outcome.ok && outcome.unlocked).toMatchObject({ turn: 1, once: true, earlier: { 0: first } });
+      const sure = await unlock(chain, core, raiser.address, sign, SURE);
+      expect(asked).toEqual(["text", "text"]);
+      const kept = (await keptUnlocksOf(raiser.address))[0]!.kept;
+      if (steady) {
+        expect(sure.ok && sure.unlocked.once).toBeUndefined();
+        expect(kept).toMatchObject({ turn: 1, earlier: { 0: first } });
+        expect(kept.once).toBeUndefined();
+      } else {
+        expect(sure.ok && sure.unlocked.changed).toBe(true);
+        expect(kept).toEqual({ master: first, repeats: true });
+      }
+      setWho(undefined);
+      forgetAccount(raiser.address);
+    }
   });
 });

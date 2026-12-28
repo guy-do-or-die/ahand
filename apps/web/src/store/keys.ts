@@ -8,16 +8,18 @@ import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { inWebClient } from "../miniapp";
 import { onWhoChange, whoByClient, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
-import { addSpareKey, bookOf, deviceStoreKey, dropStoreKeysOf, earlierKept, handsOf, importStoreKey, keepEarlier, keepMark, keepOwnKey, keepOwnSecret, keepTurn, keptMark, openOwnSecret, ownerKey, ownKeyOf, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey, turnHere, turnName, type Earlier, type OwnKey } from "./db";
+import { addSpareKey, bookOf, deviceStoreKey, dropKeptUnlocks, dropStoreKeysOf, earlierKept, handsOf, importStoreKey, keepEarlier, keepMark, keepOwnKey, keepOwnSecret, keepTurn, keepUnlock, keptMark, keptUnlocksOf, loadPrefs, openOwnSecret, ownerKey, ownKeyOf, sealKept, setPref, setRepeats, setStoreKey, takeDeviceStoreKey, turnHere, turnName, type Earlier, type KeptUnlock, type OwnKey } from "./db";
 import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passkey";
 
 /**
  * The keys confirmation: the one module /raise and /my ask it through.
  *
  * The master it gives can rebuild every link the account raised on this device and open the
- * replies sent to them, so it lives in this tab's memory only, never in storage, the console or a
- * request; a reload asks again. One confirmation serves the whole tab: a raise that asked it
- * leaves /my unlocked for the same account, chain and Core, and the other way round.
+ * replies sent to them. It never reaches the console or a request. By default the device keeps the
+ * unlock, sealed under its vault key ("kept unlocks" below), so the next visit of the same account
+ * opens its links and replies without asking; a person who chose to be asked on every visit keeps
+ * it in this tab's memory only, and a reload asks again. One confirmation serves the whole tab: a
+ * raise that asked it leaves /my unlocked for the same account, chain and Core, and the other way round.
  *
  * It is one text for everything (@ahand/sdk `keysText`): it names the site, so a wallet that knows its
  * shape warns when another site asks it, and one answer opens the links, the replies and what the
@@ -117,6 +119,10 @@ const ownSecrets = new Map<string, Hex>();
 const refused = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
+/** Accounts whose kept unlock is being read: no screen asks them meanwhile. */
+const restoring = new Set<string>();
+/** Session keys whose unlock this device keeps now (written by this tab, or opened from what it kept). */
+const keptHere = new Set<string>();
 
 function emit(): void {
   version++;
@@ -221,6 +227,13 @@ let atOpening: { opened(signed: KeysMessage, session: Unlocked): void; forgotten
 /** What is told when an account's keys open here, and when they go over to a later turn or the account leaves (store/copies.ts). */
 export function tellOpenings(who: NonNullable<typeof atOpening>): void {
   atOpening = who;
+  for (const [by, session] of unlocked) if (session.master) who.opened(messageOf(by), session);
+}
+
+/** The account, chain and Core of a session key. */
+function messageOf(by: string): KeysMessage {
+  const [chainId, core, raiser] = by.split(":");
+  return { chainId: Number(chainId), core: core as Address, raiser: raiser as Address };
 }
 
 export function forgetAccount(raiser: string): void {
@@ -229,6 +242,8 @@ export function forgetAccount(raiser: string): void {
   for (const key of [...unlocked.keys()]) if (key.endsWith(tail)) changed = unlocked.delete(key) || changed;
   for (const key of [...refused]) if (key.endsWith(tail)) changed = refused.delete(key) || changed;
   for (const key of [...ownSecrets.keys()]) if (key.endsWith(tail)) ownSecrets.delete(key);
+  changed = restoring.delete(raiser.toLowerCase()) || changed;
+  for (const key of [...keptHere]) if (key.endsWith(tail)) keptHere.delete(key);
   // What the device keeps for the account is ciphertext again from here on, in this tab and after a reload of it.
   dropStoreKeysOf(raiser);
   dropHeld(raiser);
@@ -240,6 +255,8 @@ onWhoChange((left, now) => {
   if (left) forgetAccount(left);
   // Whoever is in now reads only their own: a key carried for another account goes.
   if (now) keepStoreKeysOf(now);
+  // And what this device kept of their last unlock opens their links and replies without a question.
+  if (now) void restoreUnlocks(now);
 });
 
 /** What this device learned about the account's answers: undefined when it has not (or cannot read it). */
@@ -343,7 +360,14 @@ async function withEarlier(signed: KeysMessage, turn: number, master: Hex, sign:
   let unread = false;
   const kept = await earlierKept(by, turn, key).catch(() => void (unread = true));
   const masters = { ...kept?.masters };
-  if (masters[0] !== undefined || !(await raisedAtFirst(signed))) return { masters };
+  if (masters[0] !== undefined) return { masters };
+  const before = await firstKept(signed.raiser, by);
+  if (before) {
+    masters[0] = before;
+    if (!unread) await keepEarlier(by, turn, { ...(kept ?? {}), masters }, key).catch(() => undefined);
+    return { masters };
+  }
+  if (!(await raisedAtFirst(signed))) return { masters };
   const typed = await sign.typed(keysTypedData(signed.chainId, signed.core, signed.raiser));
   if (!typed.ok) return typed;
   const first = await firstMaster(signed, typed.signature);
@@ -352,6 +376,13 @@ async function withEarlier(signed: KeysMessage, turn: number, master: Hex, sign:
   // Storage refused: asked again on the next visit. What could not be read is not written over.
   if (!unread) await keepEarlier(by, turn, { ...(kept ?? {}), masters }, key).catch(() => undefined);
   return { masters, repeated: first.known };
+}
+
+/** The first form's master, from an unlock this device kept before the text was: its form is not asked for again. */
+async function firstKept(raiser: Address, by: string): Promise<Hex | undefined> {
+  const kept = (await keptUnlocksOf(raiser).catch(() => [])).find((one) => one.by === by)?.kept;
+  if (!kept?.master || kept.own || kept.turn !== undefined) return undefined;
+  return (await keptMark(raiser, by).catch(() => undefined)) === (await keysMarkOf(kept.master)) ? kept.master : undefined;
 }
 
 /** The first form's master from its answer; undefined for one that is not a key's, or not the one this device knows. */
@@ -395,6 +426,7 @@ async function prove(signed: KeysMessage, before: Unlocked, sign: KeysSigner, as
   if (!changed) await setRepeats(signed.raiser, false).catch(() => undefined);
   atOpening?.forgotten(signed.raiser);
   dropStoreKeysOf(signed.raiser);
+  await unkeep(by, before.earlier?.[0]);
   return enter(signed, changed ? { repeats: false, changed } : { repeats: false }, asker);
 }
 
@@ -409,6 +441,7 @@ export async function provenKeys(by: string): Promise<void> {
   emit();
   await setRepeats(raiser, true).catch(() => undefined);
   await keepMark(raiser, turnName(by, session.turn), await keysMarkOf(session.master)).catch(() => undefined);
+  await keepFor(by, sure);
 }
 
 /** Makes what the account gave this tab's. */
@@ -420,6 +453,8 @@ async function enter(signed: KeysMessage, session: Unlocked, asker: string | und
   refused.delete(by);
   emit();
   if (session.master) atOpening?.opened(signed, session);
+  await keepFor(by, session);
+  emit();
   return { ok: true, unlocked: session };
 }
 
@@ -515,6 +550,7 @@ async function adopt(signed: KeysMessage, secret: Hex, way: OwnKey["way"], id: H
   ownSecrets.set(by, secret);
   unlocked.set(by, result);
   refused.delete(by);
+  await keepFor(by, result, secret);
   emit();
   atOpening?.opened(signed, result);
   return { ok: true, unlocked: result };
@@ -580,4 +616,168 @@ export async function openWithKeyFile(chainId: number, core: Address, raiser: Ad
 export function keyFileLineFor(chainId: number, core: Address, raiser: Address): string | undefined {
   const secret = ownSecrets.get(sessionKey(chainId, core, raiser));
   return secret ? keyFileLine(secret, { chainId, core, raiser }) : undefined;
+}
+
+/* ──────────────────────────────────────────────────── kept unlocks ── */
+
+/*
+ * By default an unlock is kept on this device, so a person is not asked for it on every visit
+ * (`keepUnlock` in db.ts: the result and, when keys of the account's own opened it, their secret,
+ * sealed under the device's vault key and bound to the account, chain and Core). When the same
+ * account is in again, the kept unlock opens its store, links and replies without a question.
+ *
+ *   - Not kept: an unlock whose answer was not the one this device first saw (`changed`): the next
+ *     visit asks again, since the earlier answer may come back and open what was made from it.
+ *   - Kept with its turn and the masters of earlier ones, and opened only while its turn is the one
+ *     this device is at. One heard once is kept as such: a raise still asks for the answer again,
+ *     and one that turns out to differ is taken out (`unkeep`).
+ *   - Kept before the text was (a master and no turn): it opens no visit, for new keys come from the
+ *     text; it gives the first form's master when the text is asked (`firstKept`).
+ *   - Taken out: when the person logs out (`forgetKeptUnlocks`), and all of them when the person
+ *     chooses to be asked on every visit (`setAskUnlock`). An account that only goes away (another
+ *     account in the wallet, a session that ended) leaves its unlock kept for its next visit.
+ *   - Where storage refuses nothing is kept, and the confirmation is asked as before.
+ */
+
+let askUnlock = false;
+
+/** Starts with the choice this device kept: asked on every visit, or kept (the default). Called once at boot. */
+export function initAskUnlock(saved: boolean | undefined): void {
+  askUnlock = saved === true;
+  emit();
+}
+
+/** Whether links and replies are unlocked anew on every visit on this device. */
+export function asksUnlockEachVisit(): boolean {
+  return askUnlock;
+}
+
+/** The person's choice. Asked on every visit: every unlock this device kept is taken out. Kept: whatever is unlocked in this tab is kept now. */
+export async function setAskUnlock(next: boolean): Promise<void> {
+  askUnlock = next;
+  emit();
+  await setPref("askUnlock", next ? true : undefined).catch(() => undefined);
+  if (next) {
+    keptHere.clear();
+    await afterKeeps(() => dropKeptUnlocks());
+  } else for (const [by, result] of unlocked) await keepFor(by, result, ownSecrets.get(by));
+  emit();
+}
+
+/** Re-renders the caller when the choice flips; returns it. */
+export function useAskUnlock(): boolean {
+  useSessionVersion();
+  return askUnlock;
+}
+
+/** The keeps under way, one after another: a log out or a choice to keep none waits for them, then takes out what they wrote. */
+let keeping: Promise<unknown> = Promise.resolve();
+
+function afterKeeps(drop: () => Promise<void>): Promise<void> {
+  const done = keeping.then(drop, drop).catch(() => undefined);
+  keeping = done;
+  return done;
+}
+
+/**
+ * Keeps an unlock on this device, unless it is not to be kept: asked on every visit (by this tab's
+ * choice, or by the one storage holds, which another tab may have made), a changed answer, or an
+ * account that is no longer the one in. Whether it was kept is remembered for the screens.
+ */
+function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
+  const run = async () => {
+    if (askUnlock || result.changed) return;
+    if ((await loadPrefs().catch(() => ({ askUnlock: true }))).askUnlock === true) {
+      askUnlock = true;
+      return;
+    }
+    const who = inNow();
+    if (!who || !by.endsWith(`:${who}`) || unlocked.get(by) !== result) return;
+    // Another tab changed the keys: what it kept is the later.
+    if (result.turn !== undefined && result.turn < (await turnHere(who, by).catch(() => 1))) return;
+    const own = secret ?? ownSecrets.get(by);
+    try {
+      await keepUnlock(by, {
+        repeats: result.repeats,
+        ...(result.master ? { master: result.master } : {}),
+        ...(result.turn === undefined ? {} : { turn: result.turn }),
+        ...(result.earlier ? { earlier: result.earlier } : {}),
+        ...(result.once ? { once: true as const } : {}),
+        ...(result.notKey ? { notKey: true as const } : {}),
+        ...(result.own ? { own: result.own } : {}),
+        ...(result.own && own ? { secret: own } : {}),
+      });
+      keptHere.add(by);
+    } catch {
+      // Storage refused: nothing is kept, and the next visit asks as before.
+    }
+  };
+  const done = keeping.then(run, run);
+  keeping = done.catch(() => undefined);
+  return done;
+}
+
+/** Takes out a kept unlock whose answer proved to differ. The first form's master, had from an earlier one, goes back in its place. */
+async function unkeep(by: string, first: Hex | undefined): Promise<void> {
+  keptHere.delete(by);
+  await afterKeeps(() => (first ? keepUnlock(by, { master: first, repeats: true }) : dropKeptUnlocks(by)));
+}
+
+/** What a kept unlock opens now, if anything. */
+async function openingOf(raiser: Address, by: string, kept: KeptUnlock): Promise<Unlocked | undefined> {
+  const { secret: _secret, ...result } = kept;
+  if (!kept.master || kept.own) return result;
+  if (kept.turn === undefined || kept.turn !== (await turnHere(raiser, by).catch(() => undefined))) return undefined;
+  const mark = await keptMark(raiser, turnName(by, kept.turn)).catch(() => undefined);
+  if (mark === undefined ? !kept.once : mark !== (await keysMarkOf(kept.master))) return undefined;
+  return result;
+}
+
+/** Whether this device keeps the account's unlock for its next visit. */
+export function keptFor(chainId: number, core: string, raiser: string | undefined): boolean {
+  return raiser !== undefined && keptHere.has(sessionKey(chainId, core, raiser));
+}
+
+/** Whether the unlock this device kept for the account is being read: the lock is opening by itself. */
+export function restoringFor(raiser: string | undefined): boolean {
+  return raiser !== undefined && restoring.has(raiser.toLowerCase());
+}
+
+/**
+ * Opens what this device kept of the account's unlocks, on every chain and Core it kept one for,
+ * with no question. A master whose mark is not the one this device keeps for the account and the
+ * turn it is at is not taken: that unlock is asked again.
+ */
+export async function restoreUnlocks(raiser: Address): Promise<void> {
+  if (askUnlock) return;
+  const who = raiser.toLowerCase();
+  const asker = inNow();
+  if (asker !== who || restoring.has(who)) return;
+  restoring.add(who);
+  emit();
+  try {
+    const found = await keptUnlocksOf(raiser).catch(() => []);
+    for (const { by, kept } of found) {
+      const result = await openingOf(raiser, by, kept);
+      if (!result || unlocked.has(by)) continue;
+      if (!(await openWhileIn(raiser, by, result, asker))) return;
+      // Asked and answered meanwhile: that answer holds.
+      if (unlocked.has(by)) continue;
+      unlocked.set(by, result);
+      keptHere.add(by);
+      if (kept.secret) ownSecrets.set(by, kept.secret);
+      refused.delete(by);
+      if (result.master) atOpening?.opened(messageOf(by), result);
+    }
+  } finally {
+    restoring.delete(who);
+    emit();
+  }
+}
+
+/** The person logged out: nothing of the account's unlocks stays on this device. */
+export async function forgetKeptUnlocks(raiser: string): Promise<void> {
+  const tail = `:${raiser.toLowerCase()}`;
+  for (const key of [...keptHere]) if (key.endsWith(tail)) keptHere.delete(key);
+  await afterKeeps(() => dropKeptUnlocks(raiser));
 }

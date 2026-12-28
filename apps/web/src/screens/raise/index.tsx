@@ -16,7 +16,7 @@ import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton, Loading } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
-import { ConnectSheet, connectedWallet, freeAtPress, ownWindow, useFree, useKeysSigner, useSend, useWallet } from "../../wallet";
+import { ConnectSheet, connectedWallet, freeAccount, freeAtPress, ownWindow, useFree, useKeysSigner, useSend, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
@@ -450,7 +450,7 @@ export default function RaiseScreen() {
 
   /* ── what the swipe would send, tried and priced before anything is sent ── */
   const priced = usePriced(reward, expiry, minClaimBps, payoutGasK, wallet.address);
-  const free = useFree(reward === 0n && wallet.email === true, "raise");
+  const free = useFree(reward === 0n && freeAccount(wallet), "raise");
 
   const reached: TxReached = (tx.state.reached ?? "sent") as TxReached;
   const sentence = (p: Problem) =>

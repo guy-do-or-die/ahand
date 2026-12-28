@@ -10,7 +10,7 @@ import { currentLang, t, useLang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { addrsIn, Chat, Carried, CostLine, costMoney, ethText, HandCard, handDescriptionOf, ErrorBand, StepList, Mark, Proof, QuietButton, SwipeButton, stepOf, TxRail, WindowWhy, minute, percent, shortAddress, ActButton, money, Loading } from "../../ui";
-import { ConnectSheet, ownWindow, thankedProbe, freeAtPress, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
+import { ConnectSheet, ownWindow, thankedProbe, freeAccount, freeAtPress, useFree, useSend, useWallet, type Intent, type SendResult } from "../../wallet";
 import { keepIntent, recheck, type Checked } from "./check";
 import { closedTo, handLogsOf, landedFlags, payeeFindings, payeeRefusedIn, predictPayouts, verifyThanked, type Payout } from "./model";
 import { Donate } from "./Donate";
@@ -159,7 +159,7 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
   // What it costs stands by the button for as long as it can be pressed, after a press that came to nothing too.
   const priced = ready && (!outcome || (outcome.kind === "failed" && !outcome.held));
   const cost = useCost(priced ? calls : undefined, ready ? wallet.address : undefined, chainId);
-  const free = useFree(ready && view?.reward === 0n && !needsSetup && wallet.email === true, "thank");
+  const free = useFree(ready && view?.reward === 0n && !needsSetup && freeAccount(wallet), "thank");
 
   /** Reads this Hand's logs in the receipt's block again and flags each row as the chain shows it. */
   const flagLanded = useCallback(

@@ -18,8 +18,8 @@ import type { Intent } from "../wallet/send";
  * | inbox   | Gives received or pasted, as give links, with first-seen times         | id             |
  * | outbox  | the giver's envelopes on their way (packages/deliver's OutboxStore)    | any string     |
  * | shaken  | Hands this device passed on: chain, handId, position, payee            | id             |
- * | prefs   | language, lens, theme; a raise form across a social login (≤ 30 min)   | name           |
- * | vault   | one AES-GCM key per device, made non-extractable                      | "device"       |
+ * | prefs   | language, lens, theme; a raise form across a social login (≤ 30 min); whether an unlock is asked on every visit | name |
+ * | vault   | one AES-GCM key per device, made non-extractable; under it, an account's kept unlock and key-file secret | "device", "unlock:…", "own:…" |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
  * | sends   | a money action on its way from this device (care, /waiting, refund) | action + place |
  * | heard   | the other person's messages in a conversation, as they reached here    | thread + message |
@@ -36,7 +36,8 @@ import type { Intent } from "../wallet/send";
  * What a device keeps for an account is sealed (below, "sealing"): the raiser's own words in
  * `hands`, the giver's first words in `inbox`, the conversation in `heard` and the raiser's
  * replies in `outbox` are AES-256-GCM ciphertext under the account's store key, which lives in
- * this tab's memory only while the account is in and has confirmed its keys. Without the account
+ * this tab's memory while the account is in and has confirmed its keys (a kept unlock, sealed under
+ * the vault key, gives it back on a later visit: store/keys.ts "kept unlocks"). Without the account
  * the device holds a skeleton (which Hands, which answers, how many messages, when) and no words.
  * A giver has no account: what a giver's device keeps of a conversation is plain.
  *
@@ -328,6 +329,8 @@ export interface Prefs {
   said?: Record<string, number>;
   /** The previews of the links this device hands over stand on ink (shell/card-ink.ts). */
   cardInk?: boolean;
+  /** Links and replies are unlocked anew on every visit, and nothing of an unlock is kept (store/keys.ts "kept unlocks"). */
+  askUnlock?: boolean;
 }
 
 /**
@@ -1263,6 +1266,65 @@ export async function openOwnSecret(by: string): Promise<Hex | undefined> {
   } catch {
     return undefined;
   }
+}
+
+const unlockName = (by: string) => `unlock:${by}`;
+const unlockBound = (by: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`aHand.unlock/1:${by}`);
+
+/** What an unlock left on this device (store/keys.ts "kept unlocks"): its result, and an account's own secret when that opened it. */
+export interface KeptUnlock {
+  master?: Hex;
+  repeats: boolean;
+  /** Which turn of the keys text the master is from; none for the confirmation's first form and for an own secret's. */
+  turn?: number;
+  /** The masters of earlier turns. */
+  earlier?: Record<number, Hex>;
+  /** Heard once, and not seen to repeat. */
+  once?: true;
+  notKey?: true;
+  own?: OwnKey["way"];
+  secret?: Hex;
+}
+
+/**
+ * Keeps an account's unlock on this device, so the next visit opens its links and replies without
+ * asking: only ciphertext reaches storage, AES-GCM under the device's vault key, bound to the
+ * account, chain and Core. Like a locked copy, it opens for whoever uses this browser's storage with
+ * this site's code.
+ */
+export async function keepUnlock(by: string, kept: KeptUnlock): Promise<void> {
+  const key = await vaultKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify(kept));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: unlockBound(by) }, key, plain));
+  await single("vault", "readwrite", (s) => s.put({ iv, ciphertext }, unlockName(by)));
+}
+
+/** The unlocks this device keeps for an account, by session key (`ownerKey`): any chain and Core. One that no longer opens is left out. */
+export async function keptUnlocksOf(raiser: string): Promise<{ by: string; kept: KeptUnlock }[]> {
+  const tail = `:${raiser.toLowerCase()}`;
+  const names = (await single("vault", "readonly", (s) => s.getAllKeys() as IDBRequest<IDBValidKey[]>)).map(String).filter((name) => name.startsWith("unlock:") && name.toLowerCase().endsWith(tail));
+  const found: { by: string; kept: KeptUnlock }[] = [];
+  for (const name of names) {
+    const by = name.slice("unlock:".length);
+    const sealed = await single("vault", "readonly", (s) => s.get(name) as IDBRequest<{ iv: Uint8Array; ciphertext: Uint8Array } | undefined>);
+    if (!sealed || !(sealed.iv instanceof Uint8Array)) continue;
+    try {
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed.iv), additionalData: unlockBound(by) }, await vaultKey(), new Uint8Array(sealed.ciphertext));
+      const kept = JSON.parse(new TextDecoder().decode(plain)) as KeptUnlock;
+      if (typeof kept.repeats === "boolean") found.push({ by, kept });
+    } catch {
+      // Altered, or sealed under a vault key that is gone: asked again.
+    }
+  }
+  return found;
+}
+
+/** Takes out the unlocks this device keeps: an account's, one session key's, or, with none named, everyone's. */
+export async function dropKeptUnlocks(whose?: string): Promise<void> {
+  const tail = whose ? `:${whose.toLowerCase()}` : "";
+  const names = (await single("vault", "readonly", (s) => s.getAllKeys() as IDBRequest<IDBValidKey[]>)).map(String).filter((name) => name.startsWith("unlock:") && name.toLowerCase().endsWith(tail));
+  for (const name of names) await single("vault", "readwrite", (s) => s.delete(name));
 }
 
 /* ────────────────────────────────────────────── the locked copy ── */

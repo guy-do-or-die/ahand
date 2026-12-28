@@ -36,10 +36,19 @@ export interface SponsorChain {
   price(gas: bigint, data: Hex): Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; most: bigint; held: bigint }>;
   /** What the server's account holds. */
   held(): Promise<bigint>;
+  /** What an address holds. */
+  balanceOf(address: Address): Promise<bigint>;
+  /** Whether an address has code (a contract, or an account delegated by EIP-7702). */
+  codeOf(address: Address): Promise<boolean>;
+  /** The fees now, and the most a plain transfer of ether costs by them, Ethereum's part included. */
+  transferPrice(): Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; most: bigint; l1: bigint }>;
   nonce(): Promise<number>;
-  /** Signs and hands the transaction to the network. */
-  send(tx: { data: Hex; gas: bigint; nonce: number; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; authorization?: SignedAuthorization }): Promise<"sent" | "refused" | "unknown">;
+  /** Signs and hands the transaction to the network: to EntryPoint unless `to` names another address, with `value` ether. */
+  send(tx: { to?: Address; value?: bigint; data: Hex; gas: bigint; nonce: number; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; authorization?: SignedAuthorization }): Promise<"sent" | "refused" | "unknown">;
 }
+
+/** A plain transfer of ether. */
+export const TRANSFER_GAS = 21_000n;
 
 export interface ChainSettings {
   chainId: number;
@@ -173,6 +182,16 @@ export function viemChain(settings: ChainSettings, account: PrivateKeyAccount): 
       return { maxFeePerGas, maxPriorityFeePerGas, most: gas * maxFeePerGas + l1, held };
     },
     held: () => ask((client) => client.getBalance({ address: account.address })),
+    balanceOf: (address) => ask((client) => client.getBalance({ address })),
+    codeOf: async (address) => ((await ask((client) => client.getCode({ address }))) ?? "0x") !== "0x",
+    async transferPrice() {
+      const [fees, l1] = await Promise.all([
+        ask((client) => client.estimateFeesPerGas()),
+        ask((client) => client.readContract({ address: GAS_ORACLE, abi: ORACLE, functionName: "getL1FeeUpperBound", args: [BigInt(ENVELOPE)] })).catch(() => 0n),
+      ]);
+      const { maxFeePerGas, maxPriorityFeePerGas } = fees;
+      return { maxFeePerGas, maxPriorityFeePerGas, most: TRANSFER_GAS * maxFeePerGas + l1, l1 };
+    },
     nonce: () => ask((client) => client.getTransactionCount({ address: account.address, blockTag: "pending" })),
     async send({ authorization, ...tx }) {
       const plain = { chainId, to: entryPoint, value: 0n, ...tx };

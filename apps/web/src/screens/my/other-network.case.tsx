@@ -62,14 +62,15 @@ async function seed(): Promise<string> {
   return core;
 }
 
-async function open(params: Record<string, string>): Promise<{ text: () => string; box: HTMLElement; done: () => Promise<void> }> {
+async function open(params: Record<string, string>, lens?: boolean): Promise<{ text: () => string; box: HTMLElement; done: () => Promise<void> }> {
   const { createRoot } = await import("react-dom/client");
   const { act } = await import("react");
   const { default: MyScreen } = await import("./index");
+  const { Ambient } = await import("../../ui");
   const box = document.createElement("div");
   document.body.appendChild(box);
   const root = createRoot(box);
-  await act(async () => root.render(<MyScreen params={params} />));
+  await act(async () => root.render(lens === undefined ? <MyScreen params={params} /> : <Ambient lens={lens}><MyScreen params={params} /></Ambient>));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
   return { box, text: () => box.textContent ?? "", done: () => act(async () => (root.unmount(), box.remove())) };
 }
@@ -94,9 +95,16 @@ describe("records of a network this site does not read", () => {
     expect(given.text()).not.toContain(String(ELSEWHERE));
     await given.done();
 
-    // Below each list, what it kept from the other network leads to the Hand where it is read: a raised one through its page here.
+    // The other network is a test one: with the lens off, nothing of it stands under the lists.
+    for (const list of ["raised", "shaken", "given"]) {
+      const page = await open({ list }, false);
+      expect(page.box.querySelector('[data-testid="my-there"]')).toBeNull();
+      await page.done();
+    }
+
+    // Under the lens, below each list, what it kept from the other network leads to the Hand where it is read: a raised one through its page here.
     const there = async (list: string) => {
-      const page = await open({ list });
+      const page = await open({ list }, true);
       const rows = [...page.box.querySelectorAll('[data-testid="my-there-item"]')].map((row) => `${row.getAttribute("data-value")} ${row.querySelector("a")!.getAttribute("href")}`);
       const said = page.box.querySelector('[data-testid="my-there"]')?.textContent;
       await page.done();

@@ -33,6 +33,7 @@
   "lists": [{ "kind": "bitsocial", "node": "https://list-test.ahand.in", "community": "12D3KooWPSmcSCpsYVxZzwTp9sEXcRedDoS2KWfWkhdgrRV4kPrN", "name": "ahand.bso", "shaker": { "address": "0xeFc24c1449C211b06B3861BC147Cc73b094d8131", "name": "aHand" } }],
   "names": { "resolver": "https://api.web3.bio" },
   "gas": { "bundler": "https://public.pimlico.io/v2/84532/rpc" },
+  "sponsor": true,
   "faucets": [
     { "asset": "USDC", "url": "https://faucet.circle.com" },
     { "asset": "ETH", "url": "https://docs.base.org/base-chain/tools/network-faucets" }

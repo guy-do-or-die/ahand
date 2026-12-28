@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ahand/abi": "workspace:*",
+    "jose": "6.2.18",
     "viem": "2.58.4"
   },
   "devDependencies": {

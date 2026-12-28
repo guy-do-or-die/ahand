@@ -138,7 +138,8 @@ test("Message copies the link, opens the client's messages and says to paste it 
 
   const id = await page.getByTestId("raise-up").getAttribute("data-hand-id");
   await page.goto(`/my/raised/${id}`);
-  await page.getByTestId("my-unlock").click();
+  // The raise unlocked this account, and the device kept it: the Hand's page opens with no question.
+  await expect(page.getByTestId("my-unlock")).toHaveAttribute("data-value", "unlocked", { timeout: 20_000 });
   await page.getByTestId("my-show-link").click();
   await expect(page.getByTestId("my-link-copy").getByTestId("kit-copy-row").locator("button")).toHaveText([...BUTTONS.en.unlisted]);
   await page.context().close();

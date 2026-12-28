@@ -1,3 +1,5 @@
+import { createRemoteJWKSet, errors, jwtVerify } from "jose";
+
 /**
  * Who asks: the access token Privy gives a person who logged in, an ES256 JWT that says for which app
  * it was made and for whom (docs.privy.io, access tokens). Checked with the app's public keys, which
@@ -61,5 +63,31 @@ export function privyLogin(appId: string, options: { fetchFn?: typeof fetch; now
     const key = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
     const good = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, Buffer.from(signature, "base64url"), new TextEncoder().encode(`${head}.${body}`));
     return good ? claims.sub : undefined;
+  };
+}
+
+/** Farcaster's Quick Auth server: it issues the tokens a mini app asks for (`sdk.quickAuth.getToken()`) and serves their keys. */
+export const QUICK_AUTH = "https://auth.farcaster.xyz";
+
+/** Who asks from inside a Farcaster client: the account's fid, or undefined. */
+export type FarcasterAsks = (token: string) => Promise<number | undefined>;
+
+/**
+ * Reads a Quick Auth token: an RS256 JWT of Farcaster's (`iss` its server) made for this site's
+ * domain (`aud`), whose subject is the account's fid. Checked with the server's public keys; an
+ * expired or forged token, or one for another site, is nobody. Throws when the keys could not be fetched.
+ */
+export function farcasterLogin(domain: string, keys: Parameters<typeof jwtVerify>[1] = createRemoteJWKSet(new URL(`${QUICK_AUTH}/.well-known/jwks.json`), { timeoutDuration: KEYS_WAIT_MS })): FarcasterAsks {
+  return async (token) => {
+    if (token.length > 4_096) return undefined;
+    try {
+      const { payload } = await jwtVerify(token, keys as never, { issuer: QUICK_AUTH, audience: domain, algorithms: ["RS256"], clockTolerance: LEEWAY_S });
+      const fid = typeof payload.sub === "number" ? payload.sub : Number(payload.sub);
+      return Number.isSafeInteger(fid) && fid > 0 ? fid : undefined;
+    } catch (error) {
+      if (error instanceof errors.JWKSTimeout) throw error;
+      if (error instanceof errors.JOSEError) return undefined;
+      throw error;
+    }
   };
 }

@@ -40,6 +40,18 @@ The checks have 12 seconds; past them nothing is sent. A node that fails goes be
 
 What the trial shows can differ in the block. A sender can change their account's code between the two, and a helper's own contract, which Core asks about their signature, can tell a trial from a block. The server then pays for an operation that raises and thanks nothing. It can use its own gas limit at the most, that much is counted in the day, and nothing but gas leaves the server's account.
 
+## Inside a Farcaster phone app
+
+There the person sends with the client's own wallet, which takes no paymaster ("No paymaster support yet", miniapps.farcaster.xyz, wallets) and signs no operation of the server's; Privy does not load there either. So for a Hand with no reward aHand sends the cost of the one action to the person's address first, and the person then sends it as anyone does (`ahand_topUp` in `src/sponsor.ts`, `apps/web/src/wallet/topup.ts`):
+
+- the page asks the client for a Quick Auth token (`sdk.quickAuth.getToken()`) and sends it as a bearer with the address and the action, "raise" or "thank". The server checks it with the keys of Farcaster's Quick Auth server, `https://auth.farcaster.xyz/.well-known/jwks.json` (RS256 only, `iss` that server, `aud` the site's domain, `miniAppDomain` in sponsor.json), and knows the account by its fid alone (`farcasterLogin` in `src/login.ts`);
+- what is sent is the action's gas from a plain account at today's fee, four times over for the wallet's own estimate, with twice its part for Ethereum, and never less than 6 000 gwei (`needOf`, `TOP_UP_LEAST_GWEI`): at Base's 0.006 gwei that is the least, about $0.01. It is sent whatever the address holds, so what aHand says is free is paid by what it sent;
+- a raise's at most once a day (UTC) for a Farcaster account and for an address, a thanks' the same, each counted apart from what the server pays otherwise and within the same part of the day's bound as that action;
+- an address with code (a contract wallet, an account delegated by EIP-7702) is not sent to: a plain transfer would leave it no gas to take the ether;
+- the page waits until the address holds it, at most 30 seconds by the clock, and only then asks the wallet. Turned down, or not there in time, a press that was told it is free stops with nothing sent, as above.
+
+Unlike an operation the server pays for, the ether is the person's once it lands and may go elsewhere: what can be lost so is the day's bound. Not tried yet on a phone: whether the client gives the token without a window of its own, and how much its wallet wants to see on the address before it sends.
+
 ## Its bounds
 
 - One free Hand a day: a Privy login has one raise a day (UTC), and so has an address, whichever login it comes with (`RAISES_PER_DAY` in `src/store.ts`). A second raise the same day is turned down with nothing sent, and the person can raise it paying the cost as for any other Hand.
@@ -52,7 +64,7 @@ What the trial shows can differ in the block. A sender can change their account'
 
 Accounts are free to make, and one that logs in with a wallet needs no mailbox, only a new key: a program can make them, so one raise a login is fairness, not a bound on the money. A person who wants to can use up the raises of a day, with a new login and a new address for each; others then pay their own gas until midnight in UTC. It takes some two hundred and fifty of each at today's fees. The thanks' reserve stays for the Hands already up: a thanks needs a free raise of the same address before it, so the reserve goes no faster than free Hands are raised. Hands raised at their raiser's own cost do not open it. A thanks is counted at the most its operation may use, which grows with its passes: one with twenty passes counts as some three raises. Filling a day on purpose with such thanks, one for each free raise, takes some hundred logins and addresses.
 
-One transaction goes at a time. Some ten people who press within the same few seconds all get their turn; of more, some are turned down with nothing sent and may press again after a minute.
+One transaction goes at a time. A request waits for its turn until 17 seconds after it came, or 5 seconds after checks that took longer (`TURN_BY_MS` in `src/sponsor.ts`), so fifteen people who press within the same second are sent one by one while the store and the node answer within some 100 ms each (a store in the function's own region). Of many more, some are turned down with nothing sent and may press again after a minute.
 
 Measured on 2026-12-26 through this server on local forks of Base and of Base Sepolia, with today's Core on both (`apps/web/tests/sponsor-fork.ts`): a first raise took 207 389 gas, delegation and all, its thanks with no passes 154 073 (154 085 on Base Sepolia), and a later raise of the same address 167 256. At Base's 0.006 gwei and 1 576 dollars an ether that is $0.0020, $0.0015 and $0.0016, so a first free Hand with its thanks costs aHand some $0.0034; Base's part for Ethereum's data adds some $0.00002. On Ethereum, at 0.1 gwei, the same would be $0.033, $0.024 and $0.026, but Core is on Base alone.
 

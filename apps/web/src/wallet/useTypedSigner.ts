@@ -34,7 +34,7 @@ export function rejected(error: unknown): boolean {
 
 export interface UseTypedSigner {
   sign(typedData: TypedDataDefinition): Promise<TypedOutcome>;
-  /** True while the wallet is being asked. */
+  /** True while the wallet is being asked, by any request of this hook still unanswered. */
   asking: boolean;
 }
 
@@ -45,11 +45,12 @@ async function wrongNetwork(): Promise<TypedOutcome> {
 }
 
 export function useTypedSigner(): UseTypedSigner {
-  const [asking, setAsking] = useState(false);
+  // Requests still unanswered: one asked again while the first is open is counted, so the first's answer does not end it.
+  const [open, setOpen] = useState(0);
   const sign = useCallback(async (typedData: TypedDataDefinition): Promise<TypedOutcome> => {
     let wallet = await connectedWallet();
     if (!wallet) return { ok: false, reason: "no-wallet" };
-    setAsking(true);
+    setOpen((n) => n + 1);
     try {
       if ((await wallet.getChainId().catch(() => undefined)) !== app.chain.id) {
         if (!(await switchToAppChain())) return await wrongNetwork();
@@ -63,8 +64,8 @@ export function useTypedSigner(): UseTypedSigner {
       const said = answer ? { said: answer } : {};
       return rejected(error) ? { ok: false, reason: "rejected", ...said } : { ok: false, reason: "failed", message: error instanceof Error ? error.message.split("\n")[0] : String(error), ...said };
     } finally {
-      setAsking(false);
+      setOpen((n) => n - 1);
     }
   }, []);
-  return { sign, asking };
+  return { sign, asking: open > 0 };
 }
