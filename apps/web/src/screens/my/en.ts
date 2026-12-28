@@ -14,7 +14,7 @@ const en = {
   "my.raise": "Raise a hand",
   "my.deviceOnly": "Your words are kept on this device only. Your own link still opens your hand.",
   "my.copy.ask": "Confirm the new keys",
-  "my.copy.why": "This account's keys were changed on another device. Confirm them here, and new hands and answers show again. It moves no money.",
+  "my.copy.why": "You are still logged in. This account's keys were changed on another device: confirm them once, and what is new there shows here too. It moves no money.",
   "my.answers.count": "{n, plural, =0 {No answers yet} one {# answer} other {# answers}}",
   "my.comments.new": "{n, plural, one {# new comment} other {# new comments}}",
   "my.left.days": "{n, plural, one {# day left} other {# days left}}",
