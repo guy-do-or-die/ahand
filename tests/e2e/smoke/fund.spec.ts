@@ -188,12 +188,17 @@ async function injected(browser: Browser, options: { oneByOne?: boolean; as?: Pe
   return { context, page: await context.newPage(), wallet };
 }
 
-/** The person whose wallet is in this browser logs in with it: where the screen asks, else by its own way in, else by the header's. A reload forgets it. */
+/**
+ * The person whose wallet is in this browser logs in with it: where the screen asks, else by its own
+ * way in, else by the header's. A reload keeps them in (smoke/back.spec.ts): someone back is left as they are.
+ */
 async function comesIn(page: Page): Promise<void> {
   const option = page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME });
   const own = page.getByTestId("connect-wallet").first();
   const header = page.getByTestId("shell-log-in");
-  await option.or(own).or(header).first().waitFor({ timeout: 15_000 });
+  const back = page.getByTestId("shell-person-open");
+  await option.or(own).or(header).or(back).first().waitFor({ timeout: 15_000 });
+  if ((await back.isVisible()) && !(await option.isVisible()) && !(await own.isVisible())) return;
   const asked = (await option.isVisible()) || (await own.isVisible());
   if (!(await option.isVisible())) await (asked ? own : header).click();
   await option.click();
@@ -523,7 +528,7 @@ test("the page reloaded while a step is on its way: it is followed, the button h
   await expect(page.getByTestId("thank-fund-error")).toContainText("Some steps went through", { timeout: 30_000 });
   // "It went through." does not stand beside it, and cannot leave from over the button while it is held.
   await expect(page.getByTestId("thank-fund-rail")).toHaveCount(0);
-  // The injected wallet is asked in again after a reload: with nobody in, the press opens the way in and sends nothing.
+  // The injected wallet comes back after the reload by itself; where it has not yet, the press opens the way in and sends nothing.
   if (!(await page.getByTestId("shell-person-open").isVisible())) {
     await send(page).click();
     await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();

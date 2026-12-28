@@ -330,7 +330,8 @@ test("adding to the reward: yes to the permission, no to the adding, then the pa
   await page.reload();
   await expect(page.getByTestId("care-in-flight")).toHaveText(ON_ITS_WAY, { timeout: 30_000 });
   await expect(page.getByTestId("care-in-flight")).toHaveAttribute("data-value", "fund");
-  await logIn(page);
+  // The wallet comes back by itself after the reload (back.spec.ts).
+  await expect(page.getByTestId("shell-person-open")).toHaveAttribute("data-value", new RegExp(asking.address, "i"), { timeout: 15_000 });
   await expect(page.getByTestId("care-fund-swipe")).toBeDisabled();
   await resumeBlocks(chain);
   await expect(page.getByTestId("care-tx-rail-fund-done")).toHaveAttribute("data-reward", String(15n * USD), { timeout: 45_000 });

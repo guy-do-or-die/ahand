@@ -455,7 +455,9 @@ test("a wallet that takes approve and raise as one batch: a reload before the ba
   expect(await escrowKeys(page)).toHaveLength(1);
   await expect(page.getByTestId("raise-tx-rail")).toHaveAttribute("data-value", "sent");
 
-  // The reload: the follow is gone, the wallet is no longer connected.
+  // The reload: the follow is gone, and the wallet does not come back (its mark taken out, as a
+  // wallet locked meanwhile or another browser would leave it): nobody is in.
+  await page.evaluate(() => localStorage.removeItem("ahand-wallet"));
   await page.reload();
   const pending = page.getByTestId("raise-pending");
   await expect(pending).toBeVisible({ timeout: 20_000 });

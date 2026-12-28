@@ -195,6 +195,11 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
  */
 export async function logInFrom(page: Page, action: Locator): Promise<void> {
   const option = page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME });
+  // The wallet that logged in before in this browser comes back by itself (smoke/back.spec.ts):
+  // once the header says who is in, the action is not pressed here, as it would carry it out.
+  const back = page.getByTestId("shell-person-open");
+  await expect(page.getByTestId("shell-log-in").or(back).first()).toBeVisible({ timeout: 15_000 });
+  if (await back.isVisible()) return;
   await expect(async () => {
     if (!(await option.isVisible())) await action.click({ timeout: 2_000 });
     await expect(option).toBeVisible({ timeout: 2_000 });
