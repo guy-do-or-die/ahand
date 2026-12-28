@@ -451,6 +451,30 @@ test("a send confirmed in the wallet's own window as the person stops waiting is
   await page.close();
 });
 
+test("a send let go of that lands after the next press's look and before the wallet is asked: it is told as sent, and the wallet is not asked", async () => {
+  let landed: Hex | undefined;
+  probe = async () => landed;
+  const page = await neverAnswered();
+  await page.stopWaiting();
+  blocks = true;
+  await page.until(() => !page.held());
+  blocks = false;
+  // The look has found nothing; it comes into a block while the new one is being tried.
+  chain.onCall = () => {
+    if (landed) return;
+    landed = chain.broadcast({ from: ME, to: call.to, data: call.data });
+    chain.mine();
+  };
+  await page.press();
+  await page.until(() => told.length > 1 || wallet.sends() > 0);
+  await page.wait(50);
+  expect(wallet.sends()).toBe(0);
+  expect(told).toEqual(["stopped", "landed"]);
+  await page.until(() => !page.held());
+  expect(await db.all("sends")).toEqual([]);
+  await page.close();
+});
+
 test("stopping without a network lets go of nothing until one look has been made: a send that landed meanwhile is told as sent", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;

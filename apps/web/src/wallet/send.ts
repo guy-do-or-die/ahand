@@ -228,7 +228,11 @@ export interface SendOptions {
   onProgress?: (progress: SendProgress) => void;
   /** The wallet takes no batches and is not asked (a wallet Privy keeps: its RPC has no EIP-5792). */
   noBatches?: boolean;
-  /** The send of the same action the person let go of, still able to land (`lookAgain`): the new one goes only where the two exclude each other. */
+  /**
+   * The send of the same action the person let go of, still able to land (`lookAgain`): the new one goes only where the two
+   * exclude each other. When its nonce is used by the time this one is made ready, it may have landed after the look:
+   * nothing is asked of the wallet, and the end is "stopped" with that very intent, to be followed.
+   */
   after?: Intent;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
   usdc?: { ports: () => Promise<UserOpPorts>; route: UsdcRoute };
@@ -308,6 +312,11 @@ function sawLand(client: PublicClient, sent: { from?: Address; nonce?: number },
 async function knownBefore(env: SendEnv, from: Address): Promise<{ nonce: number; fromBlock: number }> {
   const [nonce, block] = await Promise.all([env.client.getTransactionCount({ address: from, blockTag: "pending" }), env.client.getBlockNumber({ cacheTime: 0 })]);
   return { nonce: Math.max(nonce, nextNonces.get(env.client)?.get(from.toLowerCase()) ?? 0), fromBlock: Number(block) };
+}
+
+/** Whether a transaction let go of (`SendOptions.after`) has used its nonce since it was looked for, or stands in a pool: a new one would go at the next nonce, and both could run. */
+function passedBy(after: Intent | undefined, from: Address, nonce: number): boolean {
+  return after !== undefined && after.kind !== "userop" && after.from === from && after.nonce !== undefined && nonce > after.nonce;
 }
 
 function sentOf(intent: Intent): Omit<Sent, "hash"> | undefined {
@@ -433,7 +442,9 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
 
   // Two sends at one nonce never both run, and the EntryPoint counts its own nonces apart from the
   // account's: after an operation let go of only an operation goes, after a transaction only a transaction.
-  const after = options.after?.from === from ? options.after.kind : undefined;
+  const gone = options.after?.from === from ? options.after : undefined;
+  const after = gone?.kind;
+  const goneAt = gone?.kind === "userop" ? gone.opNonce : undefined;
   let fallback: string | undefined;
   let shortGas: SendResult | undefined;
   const callsGas = simulation.gas.reduce((sum, gas) => sum + gas, 0n);
@@ -441,14 +452,14 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     // aHand's own send is an operation too: beside a transaction let go of it could run as well.
     if (after !== undefined && after !== "userop") return { ok: false, reason: "not-free", step: 0, sent, message: "a transaction let go of may still run" };
     const { ports, route } = options.free;
-    const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(open, route, calls, callsGas, onSigning) };
+    const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(open, route, calls, callsGas, onSigning, goneAt) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
     return { ok: false, reason: "not-free", step: 0, sent: [], message: viaOp.fallback };
   }
   if (options.usdc && (after === undefined || after === "userop")) {
     const { ports, route } = options.usdc;
-    const way: OpWay<UserOpPorts> = { ports, server: route.bundler, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareUserOp(open, route, calls, callsGas, onSigning) };
+    const way: OpWay<UserOpPorts> = { ports, server: route.bundler, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareUserOp(open, route, calls, callsGas, onSigning, goneAt) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
     // The ETH way, when the account has ETH to pay with (checked next).
@@ -505,6 +516,7 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     } catch (error) {
       return { ok: false, reason: "offline", step, sent, message: messageOf(error) };
     }
+    if (step === 0 && passedBy(options.after, from, before.nonce)) return { ok: false, reason: "stopped", step, sent, intent: options.after! };
     const info = steps?.[step];
     const asked: Intent = { kind: "tx", chainId: env.chainId, step, of, from, ...before, ...(info ? { action: info.action, ...(info.effect ? { effect: info.effect } : {}) } : {}) };
     await onIntent?.(asked);
@@ -569,6 +581,7 @@ async function sendBatch(env: SendEnv, wallet: SignedInWallet, calls: readonly C
   } catch (error) {
     return { ok: false, reason: "offline", step: 0, sent, message: messageOf(error) };
   }
+  if (passedBy(options.after, from, before.nonce)) return { ok: false, reason: "stopped", step: 0, sent, intent: options.after! };
   const last = steps?.[of - 1];
   const asked: Intent = { kind: "batch", chainId: env.chainId, of, from, ...before, ...(last ? { action: last.action, ...(last.effect ? { effect: last.effect } : {}) } : {}) };
   await onIntent?.(asked);
@@ -596,7 +609,7 @@ interface EthWay {
 }
 
 /** How a failure before the bundler took the operation reads as a send's result. */
-function opFailed(failure: OpFailure): SendResult | EthWay {
+function opFailed(failure: Exclude<OpFailure, { kind: "passed" }>): SendResult | EthWay {
   switch (failure.kind) {
     case "fallback":
       return { fallback: failure.why };
@@ -641,7 +654,10 @@ async function sendUserOperation<P extends WatchPorts & Pick<UserOpPorts, "send"
   const made = await way.prepare(ports, (signing, amount) =>
     onProgress?.({ phase: "asking", step: 0, of: 1, atomic: true, usdc: true, ...(signing ? { signing } : {}), ...(signing && amount !== undefined ? { amount } : {}) }),
   );
-  if (!made.ok) return opFailed(made.failure);
+  if (!made.ok) {
+    const { failure } = made;
+    return failure.kind === "passed" ? { ok: false, reason: "stopped", step: 0, sent: [], intent: options.after! } : opFailed(failure);
+  }
   const { prepared } = made;
   const asked: Extract<Intent, { kind: "userop" }> = {
     kind: "userop",

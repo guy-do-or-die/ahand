@@ -193,7 +193,18 @@ export type OpFailure =
   /** `gasOnly`: the account holds what the calls themselves move, and only the gas does not fit beside it. */
   | { kind: "short"; gas: bigint; gasOnly: boolean }
   | { kind: "offline"; message: string }
+  /** The operation let go of, which this one was to exclude by sharing its nonce, has used it: it may have run (`atNonce`). */
+  | { kind: "passed" }
   | { kind: "error"; message: string; said?: string };
+
+/**
+ * The nonce of an operation sent after another that was let go of: that one's own, or the two could
+ * both run. Undefined when it is used already. A node behind may still say less than it.
+ */
+export function atNonce(next: bigint, after: number | undefined): bigint | undefined {
+  if (after === undefined) return next;
+  return next > BigInt(after) ? undefined : BigInt(after);
+}
 
 /**
  * Everything the bundler or Privy said, with its causes, as one lowercase string. viem writes the
@@ -398,7 +409,8 @@ export function asker(onSigning: (signing: Signing | undefined, amount?: bigint)
 
 /**
  * Everything before the bundler is asked: the reads, the checks, the person's signatures and the
- * operation's hash. Sends nothing; a failure here never needs settling.
+ * operation's hash. Sends nothing; a failure here never needs settling. `after`: the nonce of an
+ * operation let go of, which this one takes (`atNonce`).
  */
 export async function prepareUserOp(
   ports: UserOpPorts,
@@ -406,6 +418,7 @@ export async function prepareUserOp(
   calls: readonly Call[],
   callsGas: bigint,
   onSigning: (signing: Signing | undefined, amount?: bigint) => void,
+  after?: number,
 ): Promise<{ ok: true; prepared: PreparedSend } | { ok: false; failure: OpFailure }> {
   let before: Before;
   try {
@@ -413,6 +426,8 @@ export async function prepareUserOp(
   } catch (error) {
     return { ok: false, failure: { kind: "offline", message: said(error) } };
   }
+  const nonce = atNonce(before.opNonce, after);
+  if (nonce === undefined) return { ok: false, failure: { kind: "passed" } };
   const delegated = delegatedTo(before.code, route.gas.account);
   if (!delegated && before.code !== undefined && before.code !== "0x") return { ok: false, failure: { kind: "fallback", why: "the address has code of its own" } };
   if (before.paused) return { ok: false, failure: { kind: "fallback", why: "the paymaster is paused" } };
@@ -451,7 +466,7 @@ export async function prepareUserOp(
 
   const fill = async (): Promise<{ ok: true; op: PreparedOp } | { ok: false; failure: OpFailure }> => {
     try {
-      const op = await ports.prepare(calls, before.opNonce, data, authorization);
+      const op = await ports.prepare(calls, nonce, data, authorization);
       // The bundler estimates the usual case; a call's own limit is the case it must survive.
       const floor = callGasFloor(calls);
       return { ok: true, op: op.callGasLimit < floor ? { ...op, callGasLimit: floor } : op };
@@ -494,7 +509,7 @@ export async function prepareUserOp(
 }
 
 /** How the bundler's answer to `eth_sendUserOperation` is read. */
-export type SendAnswer = { ok: true; opHash: Hex } | { ok: false; failure: OpFailure } | { ok: false; unknown: string };
+export type SendAnswer = { ok: true; opHash: Hex } | { ok: false; failure: Exclude<OpFailure, { kind: "passed" }> } | { ok: false; unknown: string };
 
 /**
  * Hands the signed operation to the bundler. A JSON-RPC error with a code is the bundler turning

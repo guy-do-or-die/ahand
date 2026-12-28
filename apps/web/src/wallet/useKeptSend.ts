@@ -87,6 +87,12 @@ export function pressedNow(kept: KeptSend): boolean {
 /** An action's probe, or one built from the kept intent (its `effect`) when the effect must match the send's own call. */
 export type KeptProbe = Probe | { ofIntent: (intent: Intent) => Probe | undefined };
 
+/** Whether two records are of one send. */
+function sameSend(a: Intent | undefined, b: Intent): boolean {
+  if (a?.kind === "userop" || b.kind === "userop") return a?.kind === "userop" && b.kind === "userop" && a.opHash === b.opHash;
+  return a !== undefined && a.kind === b.kind && a.from === b.from && a.nonce === b.nonce && a.fromBlock === b.fromBlock;
+}
+
 /** `once`: the chain refuses a second one of this send, as Signals does a ✋ it holds, and no money can go twice by it. */
 export function useKeptSend(id: string | undefined, probes: Partial<Record<SendAction, KeptProbe>>, onResumed?: (result: SendResult, intent: Intent) => void, once = false): KeptSend {
   const tx = useSend();
@@ -98,6 +104,8 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
   const letGo = useRef(false);
   /** That send, as last known in this visit: one whose record went too is looked for once more all the same. */
   const left = useRef<Intent>(undefined);
+  /** One whose nonce was found used at a later press: it was followed again, and once it is let go of again nothing of it can come any more. */
+  const passed = useRef<Intent>(undefined);
   /** They did, and the last look is still under way. */
   const [leaving, setLeaving] = useState(false);
   const latest = useRef({ probes, onResumed });
@@ -231,7 +239,7 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
       const first = await tx
         .send(calls, {
           ...options,
-          ...(gone && open ? { after: gone } : {}),
+          ...(gone && open && !sameSend(passed.current, gone) ? { after: gone } : {}),
           onIntent: async (intent) => {
             await keep(intent);
             known();
@@ -239,6 +247,12 @@ export function useKeptSend(id: string | undefined, probes: Partial<Record<SendA
         })
         .finally(known);
       setLeaving(false);
+      if (gone && !first.ok && first.reason === "stopped" && first.intent === gone) {
+        // Its nonce went between the look and the wallet: it may be this very send that landed. It is told, and nothing goes twice.
+        passed.current = gone;
+        void follow(gone);
+        return { ok: false, reason: "stopped", step: 0, sent: [] };
+      }
       if (ends(first)) letGo.current = false;
       if (first.ok && id) forgotten.delete(id);
       if (!first.ok && first.reason === "unknown") {

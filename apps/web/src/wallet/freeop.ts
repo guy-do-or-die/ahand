@@ -4,7 +4,7 @@ import { concat, http, type Address, type Hex, type PublicClient, type SignedAut
 import { createBundlerClient, getUserOperationHash, toSimple7702SmartAccount, type UserOperation } from "viem/account-abstraction";
 
 import type { AppConfig } from "../config/schema";
-import { asker, delegatedTo, EXECUTE_OVERHEAD_GAS, signerOf, watchPorts, type GasOwner, type OpFailure, type PreparedOp, type PreparedSend, type Signing, type UserOpPorts, type WatchPorts } from "./userop";
+import { asker, atNonce, delegatedTo, EXECUTE_OVERHEAD_GAS, signerOf, watchPorts, type GasOwner, type OpFailure, type PreparedOp, type PreparedSend, type Signing, type UserOpPorts, type WatchPorts } from "./userop";
 
 /**
  * A Hand with no reward, raised or thanked for with aHand paying the gas (docs/sponsor.md). The same
@@ -70,13 +70,14 @@ export const freeCallGas = (callGas: bigint) => (callGas * 3n) / 2n + EXECUTE_OV
  */
 const odd = () => BigInt(crypto.getRandomValues(new Uint16Array(1))[0]! % 1_000);
 
-/** Everything before the server is asked. Sends nothing. */
+/** Everything before the server is asked. Sends nothing. `after`: as in `prepareUserOp`. */
 export async function prepareFreeOp(
   ports: FreePorts,
   route: FreeRoute,
   calls: readonly Call[],
   callsGas: bigint,
   onSigning: (signing: Signing | undefined) => void,
+  after?: number,
 ): Promise<{ ok: true; prepared: PreparedSend } | { ok: false; failure: OpFailure }> {
   const back = (why: string): { ok: false; failure: OpFailure } => ({ ok: false, failure: { kind: "fallback", why } });
   const callGasLimit = freeCallGas(callsGas) + odd();
@@ -88,6 +89,8 @@ export async function prepareFreeOp(
   } catch {
     return back("the network did not answer");
   }
+  const nonce = atNonce(before.opNonce, after);
+  if (nonce === undefined) return { ok: false, failure: { kind: "passed" } };
   const delegated = delegatedTo(before.code, route.gas.account);
   if (!delegated && before.code !== undefined && before.code !== "0x") return back("the address has code of its own");
   const ask = asker(onSigning);
@@ -99,7 +102,7 @@ export async function prepareFreeOp(
   }
   const filled: PreparedOp = {
     sender: undefined as never,
-    nonce: before.opNonce,
+    nonce,
     callData,
     callGasLimit,
     verificationGasLimit: FREE_VERIFICATION_GAS,

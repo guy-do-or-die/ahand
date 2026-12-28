@@ -594,12 +594,12 @@ describe("gas in USDC: the action as one user operation", () => {
   afterAll(() => server?.stop(true));
 
   /** Ports whose `send` runs the operation's calls from the raiser in one block; `opts` bend one step. */
-  function fakePorts(opts: { usdc?: bigint; allowance?: bigint; delegated?: boolean; refuse?: Signing; prepare?: () => never; send?: () => never } = {}) {
+  function fakePorts(opts: { opNonce?: bigint; usdc?: bigint; allowance?: bigint; delegated?: boolean; refuse?: Signing; prepare?: () => never; send?: () => never } = {}) {
     const signed: Signing[] = [];
     const handed: Hex[] = [];
     const raiserWallet = createWalletClient({ account: privateKeyToAccount(raiserKey), chain: foundry, transport: http(chain.rpc) });
     let calls: readonly Call[] = [];
-    let opNonce = 0n;
+    let opNonce = opts.opNonce ?? 0n;
     const salt = Math.random();
     const sign = (what: Signing) => {
       signed.push(what);
@@ -761,9 +761,27 @@ describe("gas in USDC: the action as one user operation", () => {
     // After a transaction, no operation beside it.
     const fake = fakePorts({ delegated: true, allowance: 40_000n });
     const second = walletDouble(raiserKey);
-    expect(await sendCalls(env(), second.wallet, calls, { usdc: { route, ports: async () => fake.ports }, after: { kind: "tx", chainId: foundry.id, step: 0, of: 1, from, nonce: 0, fromBlock: 0 } })).toMatchObject({ ok: true });
+    expect(await sendCalls(env(), second.wallet, calls, { usdc: { route, ports: async () => fake.ports }, after: { kind: "tx", chainId: foundry.id, step: 0, of: 1, from, nonce: await client.getTransactionCount({ address: from }), fromBlock: 0 } })).toMatchObject({ ok: true });
     expect(second.sendTransactions()).toBe(1);
     expect(fake.handed).toEqual([]);
+  });
+
+  test("a send let go of whose nonce is used by the time the new one is made ready: nothing goes at the next nonce, where both would have run", async () => {
+    const calls = [approveCall(usd, chain.core, 9n)];
+    const from = raiser;
+    const op: Intent = { kind: "userop", chainId: foundry.id, of: 1, from, fromBlock: 0, opHash: `0x${"0c".repeat(32)}`, opNonce: 0, bundler: route.bundler, entryPoint: route.gas.entryPoint };
+    // The operation let go of ran after the look: the account's next nonce is 1.
+    const fake = fakePorts({ delegated: true, allowance: 40_000n, opNonce: 1n });
+    const double = walletDouble(raiserKey);
+    expect(await sendCalls(env(), double.wallet, calls, { usdc: { route, ports: async () => fake.ports }, after: op })).toMatchObject({ ok: false, reason: "stopped", sent: [], intent: op });
+    expect({ signed: fake.signed, handed: fake.handed, sends: double.sendTransactions() }).toEqual({ signed: [], handed: [], sends: 0 });
+    // And a transaction, of a wallet that takes batches too.
+    const nonce = (await client.getTransactionCount({ address: raiser })) - 1;
+    const tx: Intent = { kind: "tx", chainId: foundry.id, step: 0, of: 1, from, nonce, fromBlock: 0 };
+    expect(await sendCalls(env(), double.wallet, calls, { after: tx })).toMatchObject({ ok: false, reason: "stopped", sent: [], intent: tx });
+    const batching = walletDouble(raiserKey, { atomic: true });
+    expect(await sendCalls(env(), batching.wallet, [...calls, ...calls], { after: tx })).toMatchObject({ ok: false, reason: "stopped", sent: [], intent: tx });
+    expect({ sends: double.sendTransactions(), batches: batching.sendBatches() }).toEqual({ sends: 0, batches: 0 });
   });
 
   test("a bundler that does not answer: the ETH way, as steps, when the account has ETH; without ETH it fails and says why", async () => {
@@ -927,7 +945,7 @@ describe("gas in USDC: the action as one user operation", () => {
 
     test("a transaction let go of that may still come: no free operation goes beside it, the press ends not free with nothing sent, and the person's own next one is a transaction", async () => {
       const calls = [approveCall(usd, chain.core, 8n)];
-      const after: Intent = { kind: "tx", chainId: foundry.id, step: 0, of: 1, from: raiser, nonce: 0, fromBlock: 0 };
+      const after: Intent = { kind: "tx", chainId: foundry.id, step: 0, of: 1, from: raiser, nonce: await client.getTransactionCount({ address: raiser }), fromBlock: 0 };
       const double = walletDouble(raiserKey);
       const free = freePortsOf();
       const usdc = fakePorts();
