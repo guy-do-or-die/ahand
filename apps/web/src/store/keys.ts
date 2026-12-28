@@ -6,7 +6,7 @@ import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { inWebClient } from "../miniapp";
 import { onWhoChange, whoByClient, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
-import { bookOf, deviceStoreKey, dropKeptUnlocks, dropStoreKeysOf, importStoreKey, keepMark, keepOwnKey, keepOwnSecret, keepUnlock, keptMark, keptUnlocksOf, openOwnSecret, ownerKey, ownKeyOf, sealKept, setPref, setRepeats, setStoreKey, takeDeviceStoreKey, type OwnKey } from "./db";
+import { bookOf, deviceStoreKey, dropKeptUnlocks, dropStoreKeysOf, importStoreKey, keepMark, keepOwnKey, keepOwnSecret, keepUnlock, keptMark, keptUnlocksOf, loadPrefs, openOwnSecret, ownerKey, ownKeyOf, sealKept, setPref, setRepeats, setStoreKey, takeDeviceStoreKey, type OwnKey } from "./db";
 import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passkey";
 
 /**
@@ -79,6 +79,8 @@ const listeners = new Set<() => void>();
 let version = 0;
 /** Accounts whose kept unlock is being read: no screen asks them meanwhile. */
 const restoring = new Set<string>();
+/** Session keys whose unlock this device keeps now (written by this tab, or opened from what it kept). */
+const keptHere = new Set<string>();
 
 function emit(): void {
   version++;
@@ -177,6 +179,7 @@ export function forgetAccount(raiser: string): void {
   for (const key of [...refused]) if (key.endsWith(tail)) changed = refused.delete(key) || changed;
   for (const key of [...ownSecrets.keys()]) if (key.endsWith(tail)) ownSecrets.delete(key);
   changed = restoring.delete(raiser.toLowerCase()) || changed;
+  for (const key of [...keptHere]) if (key.endsWith(tail)) keptHere.delete(key);
   // What the device keeps for the account is ciphertext again from here on, in this tab and after a reload of it.
   dropStoreKeysOf(raiser);
   dropHeld(raiser);
@@ -427,8 +430,11 @@ export async function setAskUnlock(next: boolean): Promise<void> {
   askUnlock = next;
   emit();
   await setPref("askUnlock", next ? true : undefined).catch(() => undefined);
-  if (next) await dropKeptUnlocks().catch(() => undefined);
-  else for (const [by, result] of unlocked) await keepFor(by, result, ownSecrets.get(by));
+  if (next) {
+    keptHere.clear();
+    await afterKeeps(() => dropKeptUnlocks());
+  } else for (const [by, result] of unlocked) await keepFor(by, result, ownSecrets.get(by));
+  emit();
 }
 
 /** Re-renders the caller when the choice flips; returns it. */
@@ -437,16 +443,51 @@ export function useAskUnlock(): boolean {
   return askUnlock;
 }
 
-async function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
-  if (askUnlock || result.changed) return;
-  const own = secret ?? ownSecrets.get(by);
-  await keepUnlock(by, {
-    repeats: result.repeats,
-    ...(result.master ? { master: result.master } : {}),
-    ...(result.notKey ? { notKey: true as const } : {}),
-    ...(result.own ? { own: result.own } : {}),
-    ...(result.own && own ? { secret: own } : {}),
-  }).catch(() => undefined);
+/** The keeps under way, one after another: a log out or a choice to keep none waits for them, then takes out what they wrote. */
+let keeping: Promise<unknown> = Promise.resolve();
+
+function afterKeeps(drop: () => Promise<void>): Promise<void> {
+  const done = keeping.then(drop, drop).catch(() => undefined);
+  keeping = done;
+  return done;
+}
+
+/**
+ * Keeps an unlock on this device, unless it is not to be kept: asked on every visit (by this tab's
+ * choice, or by the one storage holds, which another tab may have made), a changed answer, or an
+ * account that is no longer the one in. Whether it was kept is remembered for the screens.
+ */
+function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
+  const run = async () => {
+    if (askUnlock || result.changed) return;
+    if ((await loadPrefs().catch(() => ({ askUnlock: true }))).askUnlock === true) {
+      askUnlock = true;
+      return;
+    }
+    const who = inNow();
+    if (!who || !by.endsWith(`:${who}`) || !unlocked.has(by)) return;
+    const own = secret ?? ownSecrets.get(by);
+    try {
+      await keepUnlock(by, {
+        repeats: result.repeats,
+        ...(result.master ? { master: result.master } : {}),
+        ...(result.notKey ? { notKey: true as const } : {}),
+        ...(result.own ? { own: result.own } : {}),
+        ...(result.own && own ? { secret: own } : {}),
+      });
+      keptHere.add(by);
+    } catch {
+      // Storage refused: nothing is kept, and the next visit asks as before.
+    }
+  };
+  const done = keeping.then(run, run);
+  keeping = done.catch(() => undefined);
+  return done;
+}
+
+/** Whether this device keeps the account's unlock for its next visit. */
+export function keptFor(chainId: number, core: string, raiser: string | undefined): boolean {
+  return raiser !== undefined && keptHere.has(sessionKey(chainId, core, raiser));
 }
 
 /** Whether the unlock this device kept for the account is being read: the lock is opening by itself. */
@@ -474,6 +515,7 @@ export async function restoreUnlocks(raiser: Address): Promise<void> {
       const result: Unlocked = { repeats: kept.repeats, ...(kept.master ? { master: kept.master } : {}), ...(kept.notKey ? { notKey: true as const } : {}), ...(kept.own ? { own: kept.own } : {}) };
       if (!(await openWhileIn(raiser, by, result, asker))) return;
       unlocked.set(by, result);
+      keptHere.add(by);
       if (kept.secret) ownSecrets.set(by, kept.secret);
       refused.delete(by);
     }
@@ -485,5 +527,7 @@ export async function restoreUnlocks(raiser: Address): Promise<void> {
 
 /** The person logged out: nothing of the account's unlocks stays on this device. */
 export async function forgetKeptUnlocks(raiser: string): Promise<void> {
-  await dropKeptUnlocks(raiser).catch(() => undefined);
+  const tail = `:${raiser.toLowerCase()}`;
+  for (const key of [...keptHere]) if (key.endsWith(tail)) keptHere.delete(key);
+  await afterKeeps(() => dropKeptUnlocks(raiser));
 }

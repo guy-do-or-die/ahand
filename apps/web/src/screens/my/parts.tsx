@@ -8,7 +8,7 @@ import { TID } from "../../testids";
 import { Proof, QuietButton, useLens } from "../../ui";
 import { useTypedSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
-import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, restoringFor, useAskUnlock, type OwnProblem } from "../../store/keys";
+import { isOwnProblem, keptFor, keyFileLineFor, makePasskey, openWithPasskey, restoringFor, useAskUnlock, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
 import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
 
@@ -68,12 +68,15 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const restoring = restoringFor(account);
   // A wallet that has not answered for a while (its window closed, its own process asleep): said, and it may be asked again.
   const [silent, setSilent] = useState(false);
+  // Each press starts the wait anew; only the last press's answer is said.
+  const tries = useRef(0);
+  const [tried, setTried] = useState(0);
   useEffect(() => {
     setSilent(false);
     if (!asking) return;
     const timer = setTimeout(() => setSilent(true), SILENT_MS);
     return () => clearTimeout(timer);
-  }, [asking]);
+  }, [asking, tried]);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   // What the wallet answered, under the lens beside the problem (wallet/said.ts).
   const [said, setSaid] = useState<string | undefined>(undefined);
@@ -84,9 +87,13 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
   const press = async () => {
     if (!place || !account) return;
+    const mine = ++tries.current;
+    setTried(mine);
     setProblem(undefined);
     setSaid(undefined);
     const outcome = await unlock(place.chainId, place.core, account, sign);
+    // An earlier press whose wallet answered late: the press made after it speaks for the bar.
+    if (mine !== tries.current) return;
     if (!outcome.ok) setSaid(outcome.said);
     if (!outcome.ok)
       setProblem(
@@ -127,7 +134,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
       // Unlocked is how the page simply is: the calm view says nothing of it, the lens says so.
       <div className="flex flex-col gap-2 empty:hidden" data-testid={TID.my.unlock} data-value="unlocked">
         <Proof>
-          <p className="ah-label m-0">{t(asksEachVisit ? "my.unlock.done" : "my.unlock.doneKept")}</p>
+          <p className="ah-label m-0">{t(!asksEachVisit && keptFor(place.chainId, place.core, account) ? "my.unlock.doneKept" : "my.unlock.done")}</p>
           {unlocked.own ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.own")}</p> : null}
         </Proof>
         {unlocked.notKey ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.notKey")}</p> : unlocked.changed ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.changed")}</p> : !unlocked.repeats && !unlocked.master ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.differs")}</p> : null}

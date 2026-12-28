@@ -6,9 +6,9 @@ import { bytesToHex, getAddress, hexToBytes, type Hex } from "viem";
 import { privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { TypedOutcome } from "../wallet/useTypedSigner";
-import { bookOf, closeDb, configureDb, get, handKey, keptUnlocksOf, ownerKey, put, setRepeats, storeKeyOwners } from "./db";
+import { bookOf, closeDb, configureDb, get, handKey, keptUnlocksOf, ownerKey, put, setPref, setRepeats, storeKeyOwners } from "./db";
 import { setByClient, setWho } from "../wallet/who";
-import { forgetAccount, forgetKeptUnlocks, keyFileLineFor, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, restoringFor, setAskUnlock, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
+import { forgetAccount, forgetKeptUnlocks, keptFor, keyFileLineFor, makeKeyFile, makePasskey, openKeptStore, openWithKeyFile, ownKeyHere, repeatsOnDevice, restoringFor, setAskUnlock, unlock, unlockRefusedFor, unlockedFor, type KeysTyped } from "./keys";
 import type { PasskeyPort } from "./passkey";
 
 // anvil's first public test key: never a real key.
@@ -589,8 +589,10 @@ describe("kept unlocks", () => {
     await put("inbox", { id: "0xkept", hand, giveLink: "https://x/#g", firstSeen: 1, words: "the café on the corner" });
     const before = asked.n;
 
+    expect(keptFor(chain, core, raiser.address)).toBe(true);
     await visitAgain(raiser);
     expect(unlockedFor(chain, core, raiser.address)?.master).toBe(master!);
+    expect(keptFor(chain, core, raiser.address)).toBe(true);
     expect(asked.n).toBe(before);
     expect((await get("inbox", "0xkept"))?.words).toBe("the café on the corner");
     setWho(undefined);
@@ -657,6 +659,38 @@ describe("kept unlocks", () => {
       await setAskUnlock(false);
     }
     expect((await keptUnlocksOf(raiser.address)).length).toBe(1);
+    setWho(undefined);
+  });
+
+  test("a choice to keep none made in another tab holds here too: nothing is kept, and the screens are not told it is", async () => {
+    fresh();
+    const chain = 31355;
+    setWho(raiser.address);
+    await setPref("askUnlock", true);
+    try {
+      expect((await unlock(chain, core, raiser.address, signer(raiser, { n: 0 }))).ok).toBe(true);
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+      expect(keptFor(chain, core, raiser.address)).toBe(false);
+    } finally {
+      await setAskUnlock(false);
+    }
+    setWho(undefined);
+  });
+
+  test("a log out pressed while an unlock is being kept leaves nothing kept", async () => {
+    fresh();
+    const chain = 31356;
+    setWho(raiser.address);
+    const unlocking = unlock(chain, core, raiser.address, signer(raiser, { n: 0 }));
+    // The log out as the sheet does it, while the confirmation is still being answered and kept.
+    await Bun.sleep(1);
+    const out = forgetKeptUnlocks(raiser.address);
+    setWho(undefined);
+    await unlocking;
+    await out;
+    await Bun.sleep(20);
+    expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+    expect(keptFor(chain, core, raiser.address)).toBe(false);
     setWho(undefined);
   });
 
