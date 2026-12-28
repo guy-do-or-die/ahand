@@ -302,7 +302,8 @@ export default function RaiseScreen() {
       const record = outcome.record;
       // Still on its way, or not known: hold the swipe and keep checking, never send again.
       setPhase((before) => (before.kind === "pending" && before.record.intent === record.intent ? before : { kind: "pending", record, unknown: outcome.problem.id === "raise.error.unknown" }));
-      if (outcome.found) void settle(record, false, walletNow.current.address);
+      // Its wallet may never have answered: then nobody knows that it is on its way.
+      if (outcome.found) void settle(record, record.status === "asked", walletNow.current.address);
       else if (outcome.problem.id === "raise.error.unknown") void settle(record, true, wallet.address, outcome.problem.code);
       return;
     }

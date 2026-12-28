@@ -218,6 +218,28 @@ test("after Stop waiting, an account logged in on the way of the next press pays
   await screen.done();
 });
 
+test("the same words pressed while another tab's raise still waits in its wallet's window: it is not said to be on its way, and Stop waiting frees the next press", async () => {
+  const by = db.ownerKey(config.chain.id, CORE, RAISER);
+  db.setStoreKey(by, await db.deviceStoreKey(by));
+  await db.put("books", { raiser: RAISER.toLowerCase(), book: "0x0102030405060708", next: 1, repeats: false } as never);
+  who = { status: "connected", address: RAISER, chainId: config.chain.id };
+  holding(1_000_000_000n);
+  const screen = await open();
+  await screen.until("form");
+  await screen.write("raise-what", "a spare bicycle pump");
+  await asked("the-other-tab", 0);
+  await screen.until("form", () => !(screen.find("raise-swipe") as HTMLButtonElement).disabled);
+  await screen.press("raise-swipe");
+  await screen.press("raise-swipe");
+  await screen.until("waiting");
+  await screen.wait(50);
+  expect(screen.find("raise-pending")?.dataset.unknown).toBe("true");
+  expect(screen.find("raise-pending")!.textContent).not.toContain("Your last raise is still on its way");
+  await screen.press("raise-stop-waiting");
+  expect(screen.shows()).toBe("form");
+  await screen.done();
+});
+
 test("after Stop waiting the same words are raised again, and the first raise has come meanwhile: its Hand is shown, and no second one goes up", async () => {
   const by = db.ownerKey(config.chain.id, CORE, RAISER);
   db.setStoreKey(by, await db.deviceStoreKey(by)); // the tab that sent it reads its words
