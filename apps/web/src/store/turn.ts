@@ -67,7 +67,7 @@ export async function lookMoved(signed: KeysMessage, secret: Hex, turn: number, 
   return enough(answered.length) ? "here" : crowded.length >= acksNeeded(total) ? "jammed" : "unread";
 }
 
-/** Relays limit how often they are written to, and a change after another leaves several words at once: how long to wait before asking again those that did not keep one (ms). */
+/** Relays limit how often they are written to: how long to wait before asking again those that did not keep one (ms). */
 const PAUSES = [2_000, 4_000];
 
 /** Leaves the word on one side, where the keys of an earlier turn look for it: on more than half of the relays. False: fewer kept it, asked three times. */
@@ -78,7 +78,7 @@ async function leaveWord(moved: Moved, present: Hex, before: Hex): Promise<boole
   let left = [...new Set(config.relays)];
   let need = Math.floor(left.length / 2) + 1;
   for (let tried = 0; ; tried++) {
-    const { ok, kept } = await storeBlobs(left, [event], { as: keys.rcpt, need });
+    const { ok, kept } = await storeBlobs(left, [event], { as: keys.rcpt, need, timeoutMs: 5_000 });
     if (ok || tried === PAUSES.length) return ok;
     // The same word, so a relay that has it after all says so.
     left = left.filter((relay) => !kept.includes(relay));
@@ -135,8 +135,11 @@ export async function changeKeys(signed: KeysMessage, sign: KeysSigner): Promise
   if (!readWord(wordOf(moved)) || !(await saidMoved(moved.said, KEYS_HOST, signed, moved.turn))) return { ok: false, reason: "failed" };
   const present = await copySecretsOf(next.master);
   const before = await Promise.all([master, ...mastersOfTurns(earlier)].map(copySecretsOf));
-  const left = await Promise.all(before.flatMap((secrets) => SIDES.map((side) => leaveWord(moved, present[side], secrets[side]).catch(() => false))));
-  if (!left.every(Boolean)) return { ok: false, reason: "relays" };
+  // One earlier turn after another: a browser opens its connections to one relay in turn, and many words at once wait for each other past the time they are given.
+  for (const secrets of before) {
+    const left = await Promise.all(SIDES.map((side) => leaveWord(moved, present[side], secrets[side]).catch(() => false)));
+    if (!left.every(Boolean)) return { ok: false, reason: "relays" };
+  }
   return (await enterTurn(signed, moved.turn, next.master, moved.said)) ? { ok: true } : { ok: false, reason: "failed" };
 }
 
