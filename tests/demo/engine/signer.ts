@@ -7,7 +7,7 @@
  * engine's burner file.
  */
 import type { BrowserContext } from "@playwright/test";
-import { createPublicClient, createWalletClient, defineChain, http, numberToHex, type Address, type Hex, type TypedDataDefinition } from "viem";
+import { createPublicClient, createWalletClient, defineChain, hexToString, http, numberToHex, type Address, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 import { BURNER_CHAIN_ID, burnerKey } from "./burners";
@@ -51,7 +51,13 @@ export async function injectBurner(context: BrowserContext, rpcUrl: string, n: n
         if (tx.from !== undefined && tx.from.toLowerCase() !== account.address.toLowerCase()) throw Object.assign(new Error("not this account"), { code: 4100 });
         return signer.sendTransaction({ to: tx.to, ...(tx.data ? { data: tx.data } : {}), value: tx.value ? BigInt(tx.value) : 0n, ...(tx.gas ? { gas: BigInt(tx.gas) } : {}) });
       }
-      case "personal_sign":
+      case "personal_sign": {
+        const [raw, from] = params as [Hex, string];
+        if (from.toLowerCase() !== account.address.toLowerCase()) throw Object.assign(new Error("not this account"), { code: 4100 });
+        // A text with no chain in it could be shown for any: only one that names Base Sepolia, as the keys' does.
+        if (!hexToString(raw).includes(`\nChain ID: ${BURNER_CHAIN_ID}\n`)) throw Object.assign(new Error("a burner signs texts for Base Sepolia only"), { code: 4100 });
+        return account.signMessage({ message: { raw } });
+      }
       case "eth_sign":
       case "wallet_sendCalls":
         throw Object.assign(new Error(`the burner wallet does not do ${method}`), { code: 4200 });

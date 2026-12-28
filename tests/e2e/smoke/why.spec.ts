@@ -24,6 +24,7 @@ import { readStand, runProgram, seed, standSlot, type StandInfo } from "../lib/s
 import { HOLD_PRESS_MS } from "../lib/ways";
 
 const SIGN = "eth_signTypedData_v4";
+const KEYS = "personal_sign";
 const SEND = "eth_sendTransaction";
 const NO = { code: 4001, message: "User rejected the request." };
 const BROKE = { code: -32603, message: "Internal JSON-RPC error." };
@@ -152,7 +153,7 @@ for (const answer of ANSWERS) {
     await logIn(page);
     await typed(page);
     await page.evaluate(() => window.scrollTo(0, 0));
-    wallet.refuse(SIGN, answer);
+    wallet.refuse(KEYS, answer);
     await press(page, "raise-swipe");
     await says(page, "raise-swipe", answer === NO ? SAID_NO : /^Something went wrong\. Nothing was sent\.$/, `raise-sign${answer.code}`);
     await context.close();
@@ -386,7 +387,7 @@ test("the link of a raised hand asked for again and refused: the sentence stands
   const show = page.getByTestId("raise-copy-show");
   await expect(show).toBeVisible({ timeout: 30_000 });
   await logIn(page);
-  wallet.refuse(SIGN, NO);
+  wallet.refuse(KEYS, NO);
   await show.click();
   await says(page, "raise-copy-show", SAID_NO, "raise-show");
   await context.close();

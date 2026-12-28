@@ -9,6 +9,9 @@ import { pickDevAccount } from "../lib/accounts";
 import { allowClipboard } from "../lib/clipboard";
 import { deviceAll } from "../lib/feat-my/store";
 import { HOLD_PRESS_MS } from "../lib/ways";
+import { holdDown, logIn, newcomer, phoneOf } from "../lib/people";
+import { rpc } from "../lib/rpc";
+import { readStand } from "../lib/stand";
 import { compose, copied, craft, dumpDb, swipe } from "../lib/feat-raise/raise";
 
 test.describe.configure({ timeout: 75_000 });
@@ -143,8 +146,6 @@ test("sync turned off on a device: a hand raised there stays there, and turned o
   await expect(sync).toHaveAttribute("aria-checked", "true");
   await sync.click();
   await expect(sync).toHaveAttribute("aria-checked", "false");
-  // The keys that open the copies went with it.
-  await expect.poll(async () => (await deviceAll<{ id: string }>(a, "copies")).filter((one) => one.id.startsWith("keys:")).length).toBe(0);
   const before = (await deviceAll(a, "copies")).length;
   const { handId } = await raised(a, 3, title);
   await into(a, "/my/raised", 3);
@@ -240,4 +241,62 @@ test("a second answer written with the first one's chat key stops the raiser bef
   await card(taken.giveHash).getByTestId("my-answer-twin-ok").click();
   await expect(card(taken.giveHash).getByTestId("my-answer-thank")).toBeVisible();
   await r.context().close();
+});
+
+test("a wallet is asked once on a new device, and an account that changed its keys goes on with them on both", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const stand = readStand();
+  const who = await newcomer(rpc(stand.rpc), stand, 20_000_000n);
+  const at = Date.now() % 1_000_000;
+  const raise = async (page: Page, title: string) => {
+    await page.goto("/raise");
+    await logIn(page);
+    await compose(page, { title, details: "The details stay in the link.", reward: "5", mode: "hidden" });
+    await holdDown(page, "raise-swipe");
+    await expect(page.getByTestId("raise-up")).toBeVisible({ timeout: 45_000 });
+  };
+  const open = async (page: Page) => {
+    await page.goto("/my/raised");
+    await logIn(page);
+    await page.getByTestId("my-unlock").click({ timeout: 20_000 });
+  };
+  const row = (page: Page, title: string) => page.getByTestId("my-item").filter({ hasText: title });
+
+  const a = await phoneOf(browser, stand, who);
+  await raise(a.page, `Before ${at}`);
+  // The first Hand's keys are made from an answer that came twice.
+  expect(a.wallet.asked("personal_sign")).toBe(2);
+  const b = await phoneOf(browser, stand, who);
+  await open(b.page);
+  await expect(row(b.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
+  expect(b.wallet.asked("personal_sign")).toBe(1);
+  expect(b.wallet.asked("eth_signTypedData_v4")).toBe(0);
+
+  await open(a.page);
+  await expect(row(a.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
+  expect(a.wallet.asked("personal_sign")).toBe(3);
+  await a.page.getByTestId("shell-person-open").click();
+  await a.page.getByTestId("shell-person-keys").click();
+  if (process.env.SHOTS) await a.page.getByTestId("shell-person-keys-change").scrollIntoViewIfNeeded().then(() => a.page.screenshot({ path: `${process.env.SHOTS}/keys-change.png` }));
+  // Nothing was asked by opening it.
+  expect(a.wallet.asked("personal_sign")).toBe(3);
+  await a.page.getByTestId("shell-person-keys-change").click();
+  await expect(a.page.getByTestId("shell-person-keys-said")).toHaveAttribute("data-value", "changed", { timeout: 40_000 });
+  if (process.env.SHOTS) await a.page.screenshot({ path: `${process.env.SHOTS}/keys-changed.png` });
+  expect(a.wallet.asked("personal_sign")).toBe(5);
+  await raise(a.page, `After ${at}`);
+  // Known on this device to answer the same: asked once in the new load.
+  expect(a.wallet.asked("personal_sign")).toBe(6);
+
+  await open(b.page);
+  await expect(row(b.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
+  await expect(b.page.getByTestId("my-copy-ask")).toBeVisible({ timeout: 30_000 });
+  if (process.env.SHOTS) await b.page.screenshot({ path: `${process.env.SHOTS}/keys-elsewhere.png`, fullPage: true });
+  await expect(row(b.page, `After ${at}`)).toHaveCount(0);
+  expect(b.wallet.asked("personal_sign")).toBe(2);
+  await b.page.getByTestId("my-copy-ask").click();
+  await expect(row(b.page, `After ${at}`)).toHaveCount(1, { timeout: 30_000 });
+  await expect(b.page.getByTestId("my-copy-ask")).toHaveCount(0);
+  expect(b.wallet.asked("personal_sign")).toBe(3);
+  for (const one of [a, b]) await one.context.close();
 });

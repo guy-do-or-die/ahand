@@ -9,7 +9,7 @@
  * (in order, by the account's own nonces) and remembers their hashes under a batch id;
  * `wallet_getCallsStatus` answers as the test tells it to: still pending, landed (the receipts
  * read from the chain), or failed. Its memory lives in the test process, so it survives the page's
- * reloads the way a real wallet's does. `differs` makes its typed-data confirmations differ each
+ * reloads the way a real wallet's does. `differs` makes its confirmations differ each
  * time, as a smart account's do; `oneByOne` makes it a plain wallet that takes no batches. `refuse`
  * answers the next request of a method with an error, as a person who says no or a wallet that fails does;
  * `lose` does what was asked and then answers with an error, as a wallet whose answer never arrived.
@@ -84,12 +84,13 @@ export async function injectBatchWallet(context: BrowserContext, rpcUrl: string,
         return null;
       case "wallet_getCapabilities":
         return { [chainHex]: { atomic: { status: opts.oneByOne ? "unsupported" : "supported" } } };
+      case "personal_sign":
       case "eth_signTypedData_v4": {
-        const typed = JSON.parse(params[1] as string) as TypedDataDefinition;
-        if (!opts.differs) return account.signTypedData(typed);
+        const sign = () => (method === "personal_sign" ? account.signMessage({ message: { raw: params[0] as Hex } }) : account.signTypedData(JSON.parse(params[1] as string) as TypedDataDefinition));
+        if (!opts.differs) return sign();
         setSignEntropy(true);
         try {
-          return await account.signTypedData(typed);
+          return await sign();
         } finally {
           setSignEntropy("0x");
         }

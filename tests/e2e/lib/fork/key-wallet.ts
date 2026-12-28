@@ -74,7 +74,11 @@ export async function injectForkWallet(context: BrowserContext, rpcUrl: string, 
           ...(tx.gas ? { gas: BigInt(tx.gas) } : {}),
         });
       }
-      case "personal_sign":
+      case "personal_sign": {
+        const [raw, from] = params as [Hex, string];
+        if (from.toLowerCase() !== account.address.toLowerCase()) throw Object.assign(new Error("not this account"), { code: 4100 });
+        return account.signMessage({ message: { raw } });
+      }
       case "eth_sign":
       case "wallet_sendCalls":
         throw Object.assign(new Error(`the fork test wallet does not do ${method}`), { code: 4200 });

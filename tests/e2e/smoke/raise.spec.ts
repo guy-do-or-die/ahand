@@ -398,15 +398,15 @@ test("an account with a window of its own: while each window is open, one line u
 
   await compose(page, { title: `Why the window ${Date.now() % 100000}`, details: "Each window says what it asks for.", reward: "5" });
   // Every window held open until the test answers it: the two keys confirmations, then the batch.
-  const firstKeys = wallet.hold("eth_signTypedData_v4");
-  const secondKeys = wallet.hold("eth_signTypedData_v4");
+  const firstKeys = wallet.hold("personal_sign");
+  const secondKeys = wallet.hold("personal_sign");
   const batch = wallet.hold("wallet_sendCalls");
   await swipeWith(page, BATCH_WALLET_NAME);
 
   const steps = page.getByTestId("raise-steps");
   const why = steps.getByTestId("kit-window-why");
   await expect(steps).toHaveAttribute("data-step", "keys");
-  await expect(why).toHaveText("The “aHand keys” confirmation makes your link and the inbox for answers.");
+  await expect(why).toHaveText("This confirmation makes your link and the inbox for answers.");
   await shot(page, "smoke-why-keys");
   firstKeys();
   // The first time on this device the confirmation is asked again, and the line says what for.

@@ -478,6 +478,7 @@ test("the raiser thanks somebody else while an answer is being written: the form
   await expect(helper.page.getByTestId("give-error")).toContainText("This hand can't be answered any more.");
   await expect(helper.page.getByTestId("give-swipe")).toHaveCount(0);
   expect(helper.wallet.asked("eth_signTypedData_v4")).toBe(0);
+  expect(helper.wallet.asked("personal_sign")).toBe(0);
   await raiser.context.close();
   await helper.context.close();
 });
