@@ -67,12 +67,24 @@ export async function lookMoved(signed: KeysMessage, secret: Hex, turn: number, 
   return enough(answered.length) ? "here" : crowded.length >= acksNeeded(total) ? "jammed" : "unread";
 }
 
-/** Leaves the word on one side, where the keys of an earlier turn look for it: on more than half of the relays. False: fewer kept it. */
+/** Relays limit how often they are written to, and a change after another leaves several words at once: how long to wait before asking again those that did not keep one (ms). */
+const PAUSES = [2_000, 4_000];
+
+/** Leaves the word on one side, where the keys of an earlier turn look for it: on more than half of the relays. False: fewer kept it, asked three times. */
 async function leaveWord(moved: Moved, present: Hex, before: Hex): Promise<boolean> {
   const { sealBlob, storeBlobs, COPY_LIFETIME } = await import("@ahand/deliver");
   const keys = await movedKeysOf(before);
   const event = sealBlob({ sign: await movedSignerOf(present), rcpt: keys.rcpt, conversation: keys.conversation }, wordOf(moved), { now: nowS(), lifetime: COPY_LIFETIME, fromCreated: true });
-  return (await storeBlobs(config.relays, [event], { as: keys.rcpt, need: Math.floor(new Set(config.relays).size / 2) + 1 })).ok;
+  let left = [...new Set(config.relays)];
+  let need = Math.floor(left.length / 2) + 1;
+  for (let tried = 0; ; tried++) {
+    const { ok, kept } = await storeBlobs(left, [event], { as: keys.rcpt, need });
+    if (ok || tried === PAUSES.length) return ok;
+    // The same word, so a relay that has it after all says so.
+    left = left.filter((relay) => !kept.includes(relay));
+    need -= kept.length;
+    await new Promise((resolve) => setTimeout(resolve, PAUSES[tried]));
+  }
 }
 
 const again = new Set<string>();

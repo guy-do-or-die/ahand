@@ -54,9 +54,10 @@ async function flood(urls: readonly string[], secret: Hex, n: number): Promise<v
   }
 }
 
-/** A relay kept in this process. `noCopies`: it answers for words and refuses copies. `lag`: it looks a request up so long after it came (ms). */
-function relayOf({ noCopies = false, lag = 0 } = {}): string {
+/** A relay kept in this process. `noCopies`: it answers for words and refuses copies. `lag`: it looks a request up so long after it came (ms). `busy`: it takes a word only when asked a second time. */
+function relayOf({ noCopies = false, lag = 0, busy = false } = {}): string {
   const events = new Map<string, NostrEvent>();
+  const turnedAway = new Set<string>();
   type Filter = { ids?: string[]; authors?: string[]; "#p"?: string[]; until?: number; limit?: number };
   const server = Bun.serve({
     port: 0,
@@ -66,7 +67,9 @@ function relayOf({ noCopies = false, lag = 0 } = {}): string {
         const [kind, a, filter] = JSON.parse(String(data)) as [string, NostrEvent & string, Filter];
         const send = (message: unknown) => void socket.send(JSON.stringify(message));
         if (kind === "EVENT") {
-          const refused = noCopies && a.pubkey === a.tags[0]![1];
+          const copy = a.pubkey === a.tags[0]![1];
+          if (busy && !copy && !turnedAway.has(a.id)) return turnedAway.add(a.id), send(["OK", a.id, false, "rate-limited: too many requests"]);
+          const refused = noCopies && copy;
           if (!refused) events.set(a.id, a);
           return send(["OK", a.id, !refused, ""]);
         }
@@ -358,4 +361,17 @@ test("a change this device was told of is known on its next visit too, with sync
   }
   expect(await latestKeys()).toBe("latest");
   expect(nowOpen().turn).toBe(2);
+}, 60_000);
+
+test("relays that turn a word away for asking too often are asked again, and the change is told", async () => {
+  setRelays([relayOf(), relayOf(), ...Array.from({ length: 4 }, () => relayOf({ busy: true }))]);
+  device("busy-a");
+  await comeIn(true);
+  const first = await theirsOf();
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  for (const side of ["raised", "given"] as const) {
+    const { found } = await readWords(config.relays, await movedKeysOf(first[side]));
+    expect(found.length).toBe(1);
+    expect(found[0]!.relays.length).toBeGreaterThanOrEqual(4);
+  }
 }, 60_000);
