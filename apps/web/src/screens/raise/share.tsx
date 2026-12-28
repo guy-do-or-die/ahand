@@ -7,7 +7,7 @@ import { stampSeed } from "../../store/db";
 import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
-import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title } from "../../ui";
+import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title, useLens } from "../../ui";
 import { saved, type Up } from "./flow";
 import { shortOrLong, useShort } from "../../short-view";
 import { Go } from "../../ui/Sectioned";
@@ -21,7 +21,7 @@ import { makeShort } from "../../short";
 import { listLinkOf } from "./listed";
 
 /**
- * After the raise: "Your hand is up" and the TxRail going on to Final; then what was made, as
+ * After the raise: "Your hand is up" (the TxRail going on to Final is the lens's); then what was made, as
  * whoever gets the link will see it in a chat; the one thing to do with it (copy the link, or
  * share it where the system can); and the other ways as a short list of quiet rows: show the QR
  * (bare, everything inside, digits), print a card, add a reminder. The ways on (another hand, My
@@ -103,6 +103,7 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
     }
   };
 
+  const lens = useLens();
   const go = (to: string) => {
     if (written) rememberText(written.address, "handover");
     navigate(to);
@@ -115,9 +116,10 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           <GestureEmoji kind="raise" className="mr-2" />
           {t("raise.up")}
         </Title>
+        {/* The heading says the hand is up: how far the raise has got is the lens's. */}
         {reached ? (
-          <div data-testid={TID.raise.txRail} data-value={reached}>
-            <TxRail reached={reached} local={local} />
+          <div data-testid={TID.raise.txRail} data-value={reached} hidden={!lens}>
+            {lens ? <TxRail reached={reached} local={local} /> : null}
           </div>
         ) : null}
       </div>
@@ -144,7 +146,6 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
           </Proof>
           {/* Said once it is so. That it is on its way, or that a list did not take it, asks nothing of the raiser: the lens says it. */}
           {lists?.value === "listed" ? listLine : listLine ? <Proof>{listLine}</Proof> : null}
-          {!locked ? <p className="ah-label ah-label--dim m-0">{t("raise.share.tabOnly")}</p> : null}
         </div>
       ) : onShow ? (
         <div className="flex flex-col items-start gap-3">
