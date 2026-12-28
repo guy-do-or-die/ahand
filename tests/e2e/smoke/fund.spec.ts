@@ -42,7 +42,7 @@ import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { abiOf, balanceOf, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, runProgram, standFile, standSlot, tokenOf, type StandInfo } from "../lib/stand";
-import { HOLD_PRESS_MS } from "../lib/ways";
+import { HOLD_PRESS_MS, hold } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(150_000);
@@ -170,7 +170,7 @@ async function thanks(page: Page, link: string, injectedWallet = false): Promise
     await logInFrom(page, page.getByTestId("thank-swipe"));
   } else await pickDevAccount(page, 1);
   await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
-  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+  await hold(page.getByTestId("thank-swipe"));
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
 }
 

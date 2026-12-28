@@ -20,3 +20,41 @@ export async function linkIn(scope: Locator): Promise<string> {
  * a little longer, as a person does. `locator.click({ delay })` holds the pointer that long.
  */
 export const HOLD_PRESS_MS = 900;
+
+/** How long the page keeps still before a held press begins: it comes to rest a moment after a scroll ends (scroll-snap). */
+const STILL_MS = 500;
+
+/**
+ * Holds a button that is held to confirm as a person does: on a page that stands still, the
+ * pointer goes down on the button and comes up there HOLD_PRESS_MS later. `locator.click` scrolls
+ * first, even to a button pinned at the window's foot that is in sight, since the page keeps room
+ * under itself for that button (`scroll-padding-bottom`, design/sections.css). The page comes to
+ * rest a moment after that scroll (`scroll-snap-type`). On a page not much taller than the window
+ * that is its end, where the pinned button rises from under the pointer and the hold lets go.
+ */
+export async function hold(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  await target.evaluate(
+    (_, ms) =>
+      new Promise<void>((done) => {
+        let timer = setTimeout(stop, ms);
+        function moved() {
+          clearTimeout(timer);
+          timer = setTimeout(stop, ms);
+        }
+        function stop() {
+          removeEventListener("scroll", moved, true);
+          done();
+        }
+        addEventListener("scroll", moved, { capture: true, passive: true });
+      }),
+    STILL_MS,
+  );
+  const box = await target.boundingBox();
+  if (!box) throw new Error("the button to hold has no box");
+  const page = target.page();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(HOLD_PRESS_MS);
+  await page.mouse.up();
+}
