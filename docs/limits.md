@@ -75,9 +75,11 @@ A server never receives what follows `#` in an address, but the code this site s
 
 ### 16. Another site can ask for the same keys confirmation
 
-A raiser's link keys and inbox key come from one signature of a fixed message (`keysTypedData` in `packages/sdk/src/keys.ts`). The message names the chain, Core and the raiser's address, not the site. A site that gets the same confirmation can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
+A raiser's link keys and inbox key come from one signature of a fixed text (`keysText` in `packages/sdk/src/keys.ts`). The text names this site, and a wallet may warn when another one asks for it, but not every wallet does. A site that gets the signature can rebuild that raiser's links and read the answers sent to them. It can never take a reward: only the raiser's account thanks or gets it back.
 
-What a person's devices keep for each other on the relays opens with that signature and a second one, a text that names the site ([delivery](delivery.md#what-a-persons-devices-keep-on-the-relays)). Whoever gets both, or the mailbox of an account that logs in by email, reads the person's hands, answers and conversations, later ones too, and can write as them. The keys can't be changed yet. A wallet may warn that the text names another site, and not every wallet does.
+Hands raised before the text was have keys from an earlier message that names no site (`keysTypedData`), so for them no wallet can warn.
+
+What a person's devices keep for each other on the relays opens with the same signature ([delivery](delivery.md#what-a-persons-devices-keep-on-the-relays)). Whoever gets it, or the mailbox of an account that logs in by email, reads the person's hands, answers and conversations, and can write as them. "Change keys" in the person sheet puts what comes later under new keys. It takes back nothing that was read, the Hands already raised keep the keys they have, and it does not help against someone who still has the wallet or the mailbox.
 
 ### 17. A login account depends on Privy
 
