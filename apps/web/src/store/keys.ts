@@ -119,6 +119,8 @@ const ownSecrets = new Map<string, Hex>();
 const refused = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
+/** Accounts whose person pressed "Log out" and that are still in: nothing of theirs is kept from the press on. */
+const leaving = new Set<string>();
 /** Accounts whose kept unlock is being read: no screen asks them meanwhile. */
 const restoring = new Set<string>();
 /** Session keys whose unlock this device keeps now (written by this tab, or opened from what it kept). */
@@ -252,7 +254,10 @@ export function forgetAccount(raiser: string): void {
 }
 
 onWhoChange((left, now) => {
-  if (left) forgetAccount(left);
+  if (left) {
+    forgetAccount(left);
+    leaving.delete(left.toLowerCase());
+  }
   // Whoever is in now reads only their own: a key carried for another account goes.
   if (now) keepStoreKeysOf(now);
   // And what this device kept of their last unlock opens their links and replies without a question.
@@ -480,9 +485,12 @@ export async function enterTurn(signed: KeysMessage, turn: number, master: Hex, 
   const asker = inNow();
   const now = unlocked.get(by);
   if (!now?.master || now.turn === undefined || now.turn >= turn) return false;
-  const masters = { ...now.earlier, [now.turn]: now.master };
+  let masters: Record<number, Hex> = { ...now.earlier, [now.turn]: now.master };
   try {
-    await keepEarlier(by, turn, { masters, moved }, await importStoreKey(await earlierStoreKeyOf(master)));
+    const key = await importStoreKey(await earlierStoreKeyOf(master));
+    // Another tab may have come here by a turn this one never saw: its master stays among them.
+    masters = { ...(await earlierKept(by, turn, key))?.masters, ...masters };
+    await keepEarlier(by, turn, { masters, moved }, key);
     await keepMark(signed.raiser, turnName(by, turn), await keysMarkOf(master));
     await keepTurn(signed.raiser, by, turn);
   } catch {
@@ -692,7 +700,7 @@ function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
       return;
     }
     const who = inNow();
-    if (!who || !by.endsWith(`:${who}`) || unlocked.get(by) !== result) return;
+    if (!who || leaving.has(who) || !by.endsWith(`:${who}`) || unlocked.get(by) !== result) return;
     // Another tab changed the keys: what it kept is the later.
     if (result.turn !== undefined && result.turn < (await turnHere(who, by).catch(() => 1))) return;
     const own = secret ?? ownSecrets.get(by);
@@ -720,7 +728,8 @@ function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
 /** Takes out a kept unlock whose answer proved to differ. The first form's master, had from an earlier one, goes back in its place. */
 async function unkeep(by: string, first: Hex | undefined): Promise<void> {
   keptHere.delete(by);
-  await afterKeeps(() => (first ? keepUnlock(by, { master: first, repeats: true }) : dropKeptUnlocks(by)));
+  const asks = askUnlock || (await loadPrefs().catch(() => ({ askUnlock: true }))).askUnlock === true;
+  await afterKeeps(() => (first && !asks ? keepUnlock(by, { master: first, repeats: true }) : dropKeptUnlocks(by)));
 }
 
 /** What a kept unlock opens now, if anything. */
@@ -778,6 +787,7 @@ export async function restoreUnlocks(raiser: Address): Promise<void> {
 /** The person logged out: nothing of the account's unlocks stays on this device. */
 export async function forgetKeptUnlocks(raiser: string): Promise<void> {
   const tail = `:${raiser.toLowerCase()}`;
+  if (inNow() === raiser.toLowerCase()) leaving.add(raiser.toLowerCase());
   for (const key of [...keptHere]) if (key.endsWith(tail)) keptHere.delete(key);
   await afterKeeps(() => dropKeptUnlocks(raiser));
 }

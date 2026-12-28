@@ -10,7 +10,7 @@ import { useKeysSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
 import { isOwnProblem, keptFor, keyFileLineFor, makePasskey, openWithPasskey, restoringFor, useAskUnlock, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
-import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion } from "./session";
+import { unlock, unlockRefusedFor, unlockedFor, useSessionVersion, type UnlockOutcome } from "./session";
 import { useCopyState, useSyncOn, type ShelfRead } from "../../store/copies";
 
 /** The heading every screen of this pair carries: the app's one screen heading (ui/Title.tsx). */
@@ -172,6 +172,8 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
         </Proof>
         {unlocked.notKey ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.notKey")}</p> : unlocked.changed ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.changed")}</p> : !unlocked.repeats && !unlocked.master ? <p className="ah-label ah-label--dim m-0">{t("my.unlock.differs")}</p> : null}
         {(keyless && passkeysHere()) || madeNow ? <OwnPasskey account={account} made={madeNow} onMade={() => setMadeNow(true)} /> : null}
+        {/* Heard once: it may still turn out to be such an account, with a passkey made on another device. */}
+        {unlocked.once && !madeNow && lens && passkeysHere() ? <OwnPasskey account={account} made={false} onMade={() => undefined} sure={() => unlock(place.chainId, place.core, account, sign, { sure: true })} /> : null}
       </div>
     );
   }
@@ -229,7 +231,7 @@ export function passkeyLabel(account: Address): string {
  * from another device, opens the links and replies of its new hands from now on (store/keys.ts
  * "own keys"). The line under it says, before anything is made, what deleting the passkey does.
  */
-function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean; onMade: () => void }) {
+function OwnPasskey({ account, made, onMade, sure }: { account: Address; made: boolean; onMade: () => void; /** The account was heard once: it is asked again before a passkey, which opens only one whose answers make no keys. */ sure?: () => Promise<UnlockOutcome> }) {
   const [state, setState] = useState<"idle" | "asking" | OwnProblem>("idle");
   const place = keysPlace();
   if (!place) return null;
@@ -254,6 +256,8 @@ function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean
   }
   const run = async (how: "make" | "have") => {
     setState("asking");
+    const heard = await sure?.();
+    if (heard && !heard.ok) return setState(heard.reason === "rejected" ? "rejected" : "failed");
     const outcome = how === "make" ? await makePasskey(place.chainId, place.core, account, passkeyLabel(account)) : await openWithPasskey(place.chainId, place.core, account);
     if (outcome.ok) onMade();
     else setState(outcome.reason);
@@ -262,14 +266,16 @@ function OwnPasskey({ account, made, onMade }: { account: Address; made: boolean
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        <QuietButton data-testid={TID.my.ownMake} disabled={asking} onClick={() => void run("make")}>
-          {asking ? t("my.own.asking") : t("my.own.make")}
-        </QuietButton>
+        {sure ? null : (
+          <QuietButton data-testid={TID.my.ownMake} disabled={asking} onClick={() => void run("make")}>
+            {asking ? t("my.own.asking") : t("my.own.make")}
+          </QuietButton>
+        )}
         <QuietButton data-testid={TID.my.ownHave} disabled={asking} onClick={() => void run("have")}>
           {t("my.own.have")}
         </QuietButton>
       </div>
-      <p className="ah-label ah-label--dim m-0">{t("my.own.why")}</p>
+      {sure ? null : <p className="ah-label ah-label--dim m-0">{t("my.own.why")}</p>}
       {state !== "idle" && state !== "asking" ? (
         <p className="ah-label m-0" role="status" data-testid={TID.my.ownState} data-value={state}>
           {ownProblem(state)}

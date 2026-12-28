@@ -51,7 +51,9 @@ export const hands: { rootKey: Hex; dataHash: Hex }[] = [];
 (clientOf(CHAIN) as unknown as { readContract: unknown }).readContract = async ({ functionName, args }: { functionName: string; args?: [bigint] }) => {
   if (functionName === "handsCount") return BigInt(hands.length);
   if (functionName === "thanks") return [`0x${"0".repeat(64)}`, `0x${"0".repeat(64)}`];
-  const one = hands[Number(args![0]) - 1]!;
+  const one = hands[Number(args![0]) - 1];
+  // Any other is the fixture's own, which `answered` answers.
+  if (!one) return [fixtureHand.raiser, 1_900_000_000, 1_800_000_000, 0, fixtureHand.token, fixtureHand.payoutGasK, fixtureHand.minClaimBps, 100_000_000n, fixtureHand.rootKey, fixtureHand.dataHash];
   return [me.address, 1_900_000_000, 1_800_000_000, 0, fixtureHand.token, 250, 7000, 100_000_000n, one.rootKey, one.dataHash];
 };
 export const book = newBook();

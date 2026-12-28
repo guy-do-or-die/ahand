@@ -70,6 +70,8 @@ export interface BookRecord {
   marks?: Record<string, string>;
   /** Which turn of the keys confirmation this device asks, per chain and Core (`ownerKey`); the first when absent. */
   turns?: Record<string, number>;
+  /** By `ownerKey`: the latest turn the account said on another device that its keys went to (`keepTold`). */
+  told?: Record<string, ToldTurn>;
   /**
    * What opens the account's keys on this device instead of its confirmation, per chain and Core
    * (`ownerKey`), for an account whose confirmation gives no master: its own secret (@ahand/sdk
@@ -1185,6 +1187,27 @@ export const turnName = (by: string, turn: number): string => `${by}#${turn}`;
 /** The turn of the keys confirmation this device asks an account for. */
 export async function turnHere(raiser: string, by: string): Promise<number> {
   return (await bookOf(raiser))?.turns?.[by] ?? 1;
+}
+
+/** What the account said of its keys on another device, kept until this one goes over: a later visit knows it, whatever the relays say then. */
+export interface ToldTurn {
+  turn: number;
+  said: Hex;
+  by?: readonly string[];
+}
+export async function toldHere(raiser: string, by: string): Promise<ToldTurn | undefined> {
+  return (await bookOf(raiser))?.told?.[by];
+}
+export async function keepTold(raiser: string, by: string, told: ToldTurn): Promise<void> {
+  const key = raiser.toLowerCase();
+  const tx = (await openDb()).transaction("books", "readwrite");
+  const store = tx.objectStore("books");
+  const read = store.get(key);
+  read.onsuccess = () => {
+    const record: BookRecord = (read.result as BookRecord | undefined) ?? { raiser: key, book: newBook(), next: 0 };
+    if ((record.told?.[by]?.turn ?? 0) < told.turn) store.put({ ...record, told: { ...record.told, [by]: told } });
+  };
+  await settled(tx);
 }
 
 /** From here on this device asks for a later turn. Never for an earlier one again. */

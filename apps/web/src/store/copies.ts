@@ -8,7 +8,7 @@ import { clientOf } from "../chain";
 import { config } from "../config";
 import { onWake } from "../shell/wake";
 import { signText } from "../wallet/text";
-import { copiesOf, type CopyRecord, deviceClock, dropCopies, earlierKept, handKey, type HandRecord, handsOf, importStoreKey, keepCopy, loadPrefs, markStored, onOwnWrite, outboxStore, ownerKey, putIfAbsent, setPref, turnHere, turnName } from "./db";
+import { copiesOf, type CopyRecord, deviceClock, dropCopies, earlierKept, get, handKey, type HandRecord, handsOf, importStoreKey, keepCopy, keepTold, loadPrefs, markStored, onOwnWrite, outboxStore, ownerKey, put, putIfAbsent, setPref, toldHere, turnHere, turnName } from "./db";
 import { cleanEntry, cleanRaised } from "./clean";
 import { masterFor, provenKeys, tellOpenings, unlockedFor, type KeysSigner, type Unlocked } from "./keys";
 import { changeKeys, followTurn, lookMoved, tendWord, type ChangeOutcome, type Moved, type Side } from "./turn";
@@ -60,7 +60,11 @@ export interface Shelf {
   may?: (fresh: boolean) => Promise<boolean>;
   /** The id a record has by what it says. One that is no record of this shelf has none, and one named otherwise is passed over: it would stand in the place of another. */
   idOf(one: Copied): string | undefined;
-  /** Writes what another device put there. False: it is not what it says, and is passed over until the next visit. Throws when that could not be told now: it is read again. */
+  /** Whether nothing is lost with a record under earlier keys: what stands here in its name says the same, or is borne out by what the keys alone can't make. */
+  keeps?(one: Copied): Promise<boolean>;
+  /** Of two records with one name, whether the first is to be taken before the second. */
+  before?(one: Copied, other: Copied): Promise<boolean>;
+  /** Writes what another device put there, or takes it for what is here already, unless it alone is borne out. False: it is not what it says, and is passed over until the next visit. Throws when that could not be told now: it is read again. */
   write(one: Copied): Promise<boolean>;
 }
 
@@ -164,7 +168,7 @@ function giveShelf(shelf: Shelf, live: () => boolean): Promise<void> {
 }
 
 /** What this device holds of an account's earlier shelves, opened. */
-export async function openOlder(shelf: Pick<Shelf, "older" | "idOf">): Promise<Copied[]> {
+export async function openOlder(shelf: Pick<Shelf, "older" | "idOf" | "before">): Promise<Copied[]> {
   const out = new Map<string, Copied>();
   for (const older of shelf.older ?? []) {
     const kept = await copiesOf(older.by);
@@ -173,7 +177,11 @@ export async function openOlder(shelf: Pick<Shelf, "older" | "idOf">): Promise<C
     const byKey = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys]));
     for (const copy of kept) {
       const keys = byKey.get(copy.event.pubkey);
-      for (const one of ((keys && openCopy(keys, copy.event)) ?? []) as Copied[]) if (copy.ids.includes(one?.id) && !out.has(one.id) && shelf.idOf(one) === one.id) out.set(one.id, { id: one.id, k: one.k, r: one.r });
+      for (const one of ((keys && openCopy(keys, copy.event)) ?? []) as Copied[]) {
+        if (!copy.ids.includes(one?.id) || shelf.idOf(one) !== one.id) continue;
+        const had = out.get(one.id);
+        if (!had || (await shelf.before?.(one, had))) out.set(one.id, { id: one.id, k: one.k, r: one.r });
+      }
     }
   }
   return [...out.values()];
@@ -185,10 +193,20 @@ async function letGoOlder(shelf: Shelf): Promise<void> {
   const held = new Set((await copiesOf(shelf.by)).filter((copy) => copy.stored).flatMap((copy) => copy.ids));
   // One with a record this build passed over stays: a newer build may know it.
   for (const older of shelf.older) {
-    const gone = (await copiesOf(older.by)).filter((copy) => !copy.passed && copy.ids.length > 0 && copy.ids.every((id) => held.has(id)));
+    const covered = (await copiesOf(older.by)).filter((copy) => !copy.passed && copy.ids.length > 0 && copy.ids.every((id) => held.has(id)));
+    if (covered.length === 0) continue;
+    const { openCopy, publicKeyOf, signDeletion, storeBlobs } = await import("@ahand/deliver");
+    const ring = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys]));
+    const byKey = new Map([...ring].map(([key, keys]) => [key, keys.rcpt]));
+    // Whoever had the keys may have put another record under the same name: both stay then, for nobody here can say which is whose.
+    const gone: CopyRecord[] = [];
+    for (const copy of covered) {
+      const keys = ring.get(copy.event.pubkey);
+      const records = ((keys && openCopy(keys, copy.event)) ?? []) as Copied[];
+      const same = await Promise.all(records.map(async (one) => (await shelf.keeps?.(one)) ?? true));
+      if (records.length > 0 && same.every(Boolean)) gone.push(copy);
+    }
     if (gone.length === 0) continue;
-    const { publicKeyOf, signDeletion, storeBlobs } = await import("@ahand/deliver");
-    const byKey = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys.rcpt]));
     const under = new Map<string, string[]>();
     for (const copy of gone) under.set(copy.event.pubkey, [...(under.get(copy.event.pubkey) ?? []), copy.id]);
     const deletions = [...under].flatMap(([key, ids]) => (byKey.has(key) ? [signDeletion(byKey.get(key)!, ids, nowS(), 1059)] : []));
@@ -267,7 +285,6 @@ async function round(shelf: Shelf, live: () => boolean, only = false): Promise<"
   const byKey = new Map([...ring].map(([at, keys]) => [publicPart(keys, publicKeyOf), { at, keys }]));
   const kept = await copiesOf(shelf.by);
   const now = nowS();
-  const covered = new Set(kept.flatMap((copy) => copy.ids));
   // A copy is written down as the first relay brings it, one after another: the screens show it then, whatever the slower relays do.
   let [waits, fresh, lost] = [0, 0, false];
   let written = Promise.resolve();
@@ -285,14 +302,12 @@ async function round(shelf: Shelf, live: () => boolean, only = false): Promise<"
           passed = true;
           continue;
         }
-        if (!covered.has(one.id)) {
-          if (!(await shelf.write({ ...one, at }))) {
-            passed = true;
-            continue;
-          }
-          covered.add(one.id);
-          fresh++;
+        // One whose name is here already is shown to the shelf too: it may be borne out where the first is not.
+        if (!(await shelf.write({ ...one, at }))) {
+          passed = true;
+          continue;
         }
+        fresh++;
         ids.push(one.id);
       }
     } catch {
@@ -507,6 +522,7 @@ export async function setSync(to: boolean): Promise<void> {
     return;
   }
   closeShelves();
+  jams.clear();
   setState(here ? "off" : "closed");
 }
 
@@ -555,10 +571,20 @@ function shelfOf(at: Opening): Shelf {
         return [{ id: `raised:${r.intent}`, k: "raised", r, at: roots.get(r.handId!)! }];
       });
     },
+    async keeps(one) {
+      const r = one.k === "raised" ? cleanRaised(one.r) : undefined;
+      const now = r && (await get("hands", r.intent));
+      if (!now || now.sealed) return false;
+      return now.came !== true || JSON.stringify(cleanRaised(now)) === JSON.stringify(r) || (await standsUnderItsKey(now, at));
+    },
     async write(one) {
       const r = one.k === "raised" ? cleanRaised(one.r) : undefined;
-      if (!r || !ours(r) || !(await isRaised(r, at))) return false;
-      await putIfAbsent("hands", r);
+      if (!r || !ours(r)) return false;
+      const now = await get("hands", r.intent);
+      // This device's own Hand, come back: it has it already.
+      if (now && now.came !== true) return true;
+      if (!(await isRaised(r, at))) return false;
+      if (!(await putIfAbsent("hands", r)) && now && !now.sealed && !(await standsUnderItsKey(now, at)) && (await standsUnderItsKey(r, at))) await put("hands", r);
       return true;
     },
   };
@@ -575,6 +601,14 @@ export async function withItsKeys(r: HandRecord, session: Unlocked): Promise<Han
   if (!master) return undefined;
   const [inboxSecret, replySecret, seed] = await Promise.all([inboxSecretOf(master, r.book, r.n), replySecretOf(master, r.book, r.n), rootSeedOf(master, r.book, r.n)]);
   return { ...r, inboxSecret, replySecret, seed };
+}
+
+/** Whether a Hand's record gives the very key the Hand stands under in Core, so its link can be made from it. One that carries the inbox secret alone opens the answers, and may have been written by whoever had the keys. */
+async function standsUnderItsKey(r: HandRecord, at: Pick<Opening, "signed" | "session">): Promise<boolean> {
+  const root = (await readHand(clientOf(r.chainId), at.signed.core, BigInt(r.handId!))).coreHand.rootKey.toLowerCase();
+  if (r.seed !== undefined) return root === privateKeyToAddress(keyOfSeed(r.seed)).toLowerCase();
+  const master = masterFor(at.session, r);
+  return master !== undefined && root === (await rootKeyOf(master, r.book, r.n)).toLowerCase();
 }
 
 /** Whether a Hand another device wrote down is the one Core keeps: raised by this account, under the keys the record stands for, and with these very words. */
@@ -627,13 +661,16 @@ async function opened(signed: KeysMessage, session: Unlocked): Promise<void> {
   if (account) for (const one of followers) one.closed();
   account = undefined;
   here = at;
-  moved = undefined;
+  // Heard on an earlier visit, and not gone over to yet.
+  const told = await toldHere(signed.raiser, by).catch(() => undefined);
+  if (here !== at) return;
+  moved = told && session.turn !== undefined && told.turn > session.turn ? told : undefined;
   jams.clear();
   if (config.relays.length === 0) return;
   if (!(await syncOn())) return here === at ? setState("off") : undefined;
   if (here !== at) return;
   account = shelfOf(at);
-  setState("open");
+  setState(moved ? "waiting" : "open");
   for (const one of followers) one.opened(at);
   void syncAccount();
 }
@@ -691,6 +728,8 @@ export async function areLatest(at: Opening, side: Side, again: () => void = () 
       return false;
     }
     moved = found;
+    await keepTold(at.signed.raiser, at.by, found).catch(() => undefined); // this tab knows it all the same
+    if (here !== at) return false;
     if (await syncOn()) setState("waiting");
     return false;
   })();
@@ -750,7 +789,7 @@ const LATEST_WAIT_MS = 4_000;
 export async function latestKeys(): Promise<"latest" | "changed" | "jammed"> {
   await ready;
   const at = here;
-  if (at && config.relays.length > 0 && (await syncOn())) await Promise.race([areLatest(at, "raised"), new Promise((resolve) => setTimeout(resolve, LATEST_WAIT_MS))]);
+  if (at && config.relays.length > 0 && (await syncOn())) await Promise.race([areLatest(at, "raised", undefined, FRESH_MS), new Promise((resolve) => setTimeout(resolve, LATEST_WAIT_MS))]);
   if (moved) return (await askMoved()) ? "latest" : "changed";
   if (at && (await wentOver(at))) return "changed";
   return jams.size > 0 ? "jammed" : "latest";
@@ -789,8 +828,8 @@ export function useShelfRead(now: () => ShelfRead): ShelfRead {
 }
 
 async function syncAccount(): Promise<void> {
-  const shelf = account;
-  if (!shelf || !wanted || !here || !(await syncOn()) || !(await areLatest(here, "raised", () => void syncAccount()))) return;
+  const [shelf, at] = [account, here];
+  if (!shelf || !wanted || !at || !(await syncOn()) || !(await areLatest(at, "raised", () => void syncAccount()))) return;
   await syncShelf(shelf, () => account === shelf && stillOurs());
   await giveLines().catch(() => undefined);
 }

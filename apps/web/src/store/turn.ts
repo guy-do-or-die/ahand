@@ -51,7 +51,7 @@ function readWord(text: string): Moved | undefined {
   return turn && said ? { turn: Number(turn), said: said as Hex } : undefined;
 }
 
-/** The latest turn the account said it went over to, for whoever has the keys of `turn` (`secret`: one side's copy secret of that turn); "here" when it said none, "unread" when too few relays answered to know, "jammed" when that is because the place is flooded (`onJam` is told as soon as it shows). */
+/** The latest turn the account said it went over to, for whoever has the keys of `turn` (`secret`: one side's copy secret of that turn); "here" when it said none, "unread" when too few relays answered to know, "jammed" when that is because the place is flooded on so many relays that no single one can say so falsely (`onJam` is told as soon as it shows). */
 export async function lookMoved(signed: KeysMessage, secret: Hex, turn: number, onJam: () => void = () => undefined): Promise<Moved | "here" | "unread" | "jammed"> {
   const { acksNeeded, readWords } = await import("@ahand/deliver");
   const total = new Set(config.relays).size;
@@ -64,7 +64,7 @@ export async function lookMoved(signed: KeysMessage, secret: Hex, turn: number, 
   });
   const words = [...new Set(found.map((one) => one.text))].flatMap((text) => readWord(text) ?? []).filter((one) => one.turn > turn && one.turn - turn <= FURTHEST);
   for (const one of words.sort((a, b) => b.turn - a.turn)) if (await saidMoved(one.said, KEYS_HOST, signed, one.turn)) return { ...one, by: found.filter(({ text }) => text === wordOf(one)).map(({ event }) => event.pubkey) };
-  return enough(answered.length) ? "here" : crowded.length > 0 ? "jammed" : "unread";
+  return enough(answered.length) ? "here" : crowded.length >= acksNeeded(total) ? "jammed" : "unread";
 }
 
 /** Leaves the word on one side, where the keys of an earlier turn look for it: on more than half of the relays. False: fewer kept it. */
@@ -82,12 +82,14 @@ const again = new Set<string>();
  * secrets of this turn and of the earlier ones.
  */
 export async function tendWord(moved: Moved, present: Hex, before: readonly Hex[]): Promise<void> {
-  const { blobUntil, readWords, tendBlobs } = await import("@ahand/deliver");
+  const { blobUntil, publicKeyOf, readWords, tendBlobs } = await import("@ahand/deliver");
+  // Whoever reads the word can leave the same one under a key of their own, for as long as they like: only the account's own counts.
+  const ours = publicKeyOf(await movedSignerOf(present)).slice(-64).toLowerCase();
   for (const secret of before) {
     const keys = await movedKeysOf(secret);
     const { found, answered, crowded } = await readWords(config.relays, keys);
     if (answered.length + crowded.length === 0) continue;
-    const [longest] = found.filter((one) => one.text === wordOf(moved)).sort((a, b) => (blobUntil(b.event) ?? 0) - (blobUntil(a.event) ?? 0));
+    const [longest] = found.filter((one) => one.text === wordOf(moved) && one.event.pubkey === ours).sort((a, b) => (blobUntil(b.event) ?? 0) - (blobUntil(a.event) ?? 0));
     if (!longest || (blobUntil(longest.event) ?? 0) - nowS() < RENEW) {
       // Under a flood it may be there and not be seen: left again once in this page's life.
       if (crowded.length > 0 && again.has(keys.rcpt)) continue;
@@ -137,12 +139,17 @@ export async function followTurn(signed: KeysMessage, moved: Moved, sign: Pick<K
   if (!unlockedFor(signed.chainId, signed.core, signed.raiser)?.master) return { ok: false, reason: "no-keys" };
   const next = await askTurn(signed, moved.turn, sign);
   if (!next.ok) return { ok: false, reason: next.reason === "rejected" ? "rejected" : "failed" };
-  // The device that changed them signed the word with a key of that very master: another answer here would open nothing.
+  // The device that changed them signed the word with a key of that very master: another answer here would
+  // open nothing. Where relays hold another's repost of the word alone, the account is asked once more, and the same answer is taken.
   if (moved.by) {
     const { publicKeyOf } = await import("@ahand/deliver");
     const secrets = await copySecretsOf(next.master);
     const ours = await Promise.all(SIDES.map(async (side) => publicKeyOf(await movedSignerOf(secrets[side])).slice(-64).toLowerCase()));
-    if (!moved.by.some((one) => ours.includes(one))) return { ok: false, reason: "failed" };
+    if (!moved.by.some((one) => ours.includes(one))) {
+      const once = await askTurn(signed, moved.turn, sign);
+      if (!once.ok) return { ok: false, reason: once.reason === "rejected" ? "rejected" : "failed" };
+      if (once.master !== next.master) return { ok: false, reason: "failed" };
+    }
   }
   return (await enterTurn(signed, moved.turn, next.master, moved.said)) ? { ok: true } : { ok: false, reason: "failed" };
 }

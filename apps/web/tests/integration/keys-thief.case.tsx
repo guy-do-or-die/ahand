@@ -2,16 +2,36 @@
  * What somebody who has an account's present keys can do about their change (store/turn.ts), and what a
  * device must not lose on the way. Run by copies.test.ts in a process of its own (account-fixture.ts).
  */
-import { answered, asked, by, comeIn, config, copies, db, device, given, keys, me, nowOpen, page, person, relaysUp, setRelays, show, sign, signed, stored, until } from "./account-fixture";
+import { answered, asked, book, by, comeIn, config, copies, db, device, given, hands, keys, me, nowOpen, page, person, raised, relaysUp, setRelays, show, sign, signed, stored, until } from "./account-fixture";
 
-import { newBlobSigner, openCopy, readCopies, sealBlob, sealCopy, storeBlobs, type NostrEvent } from "@ahand/deliver";
-import { copySecretsOf, keysText, masterOfText, movedKeysOf, movedSignerOf, movedText } from "@ahand/sdk";
+import { newBlobSigner, openCopy, publicKeyOf, readCopies, readWords, sealBlob, sealCopy, storeBlobs, type NostrEvent } from "@ahand/deliver";
+import { copySecretsOf, handCopyKeys, inboxSecretOf, keysText, masterOfText, movedKeysOf, movedSignerOf, movedText, replySecretOf, rootSeedOf } from "@ahand/sdk";
 import { expect, spyOn, test } from "bun:test";
 import { toHex, type Hex } from "viem";
 import { setSignEntropy } from "viem/accounts";
 
-const { changeAccountKeys, latestKeys, ringOf, setSync } = copies;
+import { secretsOf } from "../../src/screens/my/session";
+import { tendWord } from "../../src/store/turn";
+
+const { askMoved, changeAccountKeys, latestKeys, ringOf, setSync } = copies;
 const now = () => Math.floor(Date.now() / 1000);
+const masterAt = async (turn: number) => masterOfText(await me.signMessage({ message: keysText(keys.KEYS_HOST, signed, turn) }), keys.KEYS_HOST, signed, turn);
+const saidAt = async (turn: number) => (await me.signMessage({ message: movedText(keys.KEYS_HOST, signed, turn) })).toLowerCase() as Hex;
+/** The word that the keys went to a later turn, as the device that changed them leaves it; with `as`, as one who has the earlier keys posts it again. */
+async function leaveWord(before: Hex, turn: number, { as, lifetime = 86_400 * 365 }: { as?: Hex; lifetime?: number } = {}): Promise<void> {
+  const [first, later] = [await copySecretsOf(before), await copySecretsOf(await masterAt(turn))];
+  for (const side of ["raised", "given"] as const) {
+    const place = await movedKeysOf(first[side]);
+    const word = sealBlob({ sign: as ?? (await movedSignerOf(later[side])), rcpt: place.rcpt, conversation: place.conversation }, `${turn}:${await saidAt(turn)}`, { lifetime });
+    expect((await storeBlobs(config.relays, [word], { as: place.rcpt })).ok).toBe(true);
+  }
+}
+/** Does something so much later (ms). */
+async function later(ms: number, run: () => Promise<void>): Promise<void> {
+  const real = Date.now;
+  const clock = spyOn(Date, "now").mockImplementation(() => real() + ms);
+  await run().finally(() => clock.mockRestore());
+}
 const theirsOf = async () => copySecretsOf(nowOpen().master!);
 const turns = (secret: Hex) => ringOf(secret, Array.from({ length: 25 }, (_, n) => ({ rootKey: toHex(n, { size: 20 }) })));
 /** What lies on the helper's shelf of these keys. */
@@ -111,13 +131,8 @@ test("a device that knows of the change gives nothing more under the earlier key
   const first = await theirsOf();
   await answered("before");
   await until("the answer before the change", async () => (await under(first.given)).join() === "before");
-  const later = await copySecretsOf(await masterOfText(await me.signMessage({ message: keysText(keys.KEYS_HOST, signed, 2) }), keys.KEYS_HOST, signed, 2));
-  const said = (await me.signMessage({ message: movedText(keys.KEYS_HOST, signed, 2) })).toLowerCase();
-  for (const side of ["raised", "given"] as const) {
-    const place = await movedKeysOf(first[side]);
-    const word = sealBlob({ sign: await movedSignerOf(later[side]), rcpt: place.rcpt, conversation: place.conversation }, `2:${said}`, { lifetime: 86_400 * 365 });
-    expect((await storeBlobs(config.relays, [word], { as: place.rcpt, need: 4 })).ok).toBe(true);
-  }
+  const after = await copySecretsOf(await masterAt(2));
+  await leaveWord(nowOpen().master!, 2);
   person.no = true;
   const real = Date.now;
   const clock = spyOn(Date, "now").mockImplementation(() => real() + 45_000);
@@ -136,7 +151,7 @@ test("a device that knows of the change gives nothing more under the earlier key
     expect(await latestKeys()).toBe("latest");
     expect(nowOpen().turn).toBe(2);
     await setSync(true);
-    await until("both under the later keys", async () => (await under(later.given)).sort().join() === "after,before");
+    await until("both under the later keys", async () => (await under(after.given)).sort().join() === "after,before");
   } finally {
     person.no = false;
     clock.mockRestore();
@@ -207,4 +222,140 @@ test("a device's own copy that comes back shows nothing of whether the account a
   } finally {
     setSignEntropy("0x");
   }
+}, 60_000);
+
+test("a raise asks again whether the keys changed, even minutes after they were known to be the latest", async () => {
+  setRelays(relaysUp(6));
+  device("minutes");
+  await comeIn(true);
+  await until("sync", () => page.state === "open");
+  expect(await latestKeys()).toBe("latest");
+  await leaveWord(nowOpen().master!, 2);
+  person.no = true;
+  await later(5 * 60_000, async () => expect(await latestKeys()).toBe("changed")).finally(() => (person.no = false));
+}, 60_000);
+
+test("a Hand's record that carries less than the honest one neither takes its place nor has it deleted", async () => {
+  setRelays(relaysUp(2));
+  hands.length = 0;
+  device("seedless-from");
+  await comeIn(true);
+  const first = nowOpen().master!;
+  await raised(first, 0, "Honest", 1);
+  await until("the Hand on the relays", () => stored(by, 1));
+  const honest = (await db.copiesOf(by))[0]!;
+  const under = await handCopyKeys((await copySecretsOf(first)).raised, hands[0]!.rootKey);
+  const [record] = openCopy(under, honest.event) as { id: string; r: object }[];
+  let planted: NostrEvent;
+  // Newer than the honest one, so a relay gives it first.
+  do planted = sealCopy(under, [{ id: record!.id, k: "raised", r: { ...record!.r, n: 77, inboxSecret: await inboxSecretOf(first, book, 0), replySecret: await replySecretOf(first, book, 0) } }]);
+  while (planted.created_at <= honest.event.created_at);
+  expect((await storeBlobs(config.relays, [planted], { as: under.rcpt })).ok).toBe(true);
+  const seed = await rootSeedOf(first, book, 0);
+  const linkOf = async () => (await secretsOf((await db.handsOf(me.address))[0]!, nowOpen())).seed;
+
+  device("seedless-new");
+  await comeIn();
+  await until("both copies", async () => (await db.copiesOf(by)).length === 2);
+  expect(await linkOf()).toBe(seed);
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  await until("the Hand to go over", () => stored(`${by}#2`, 1));
+  device("seedless-third");
+  await comeIn();
+  await until("the change", () => page.state === "waiting");
+  expect(await askMoved()).toBe(true);
+  await until("the Hand on a third device", async () => (await db.handsOf(me.address)).length === 1);
+  expect(await linkOf()).toBe(seed);
+  hands.length = 0;
+}, 60_000);
+
+test("an answer planted under its own name neither hides the one the account signed nor has it deleted", async () => {
+  setRelays(relaysUp(2));
+  device("words-from");
+  await comeIn(true);
+  const first = await theirsOf();
+  await answered("honest words");
+  await until("the answer on the relays", () => stored(`given:${by}`, 1));
+  const honest = (await db.copiesOf(`given:${by}`))[0]!;
+  const [mine] = [...(await turns(first.given)).values()];
+  const [record] = openCopy(mine!, honest.event) as { r: { entry: { envelope: { text: string } }; held: { hook: string } } }[];
+  const altered = structuredClone(record!);
+  altered.r.entry.envelope.text = altered.r.held.hook = "other words";
+  let planted: NostrEvent;
+  do planted = sealCopy(mine!, [altered]);
+  while (planted.created_at <= honest.event.created_at || planted.id > honest.event.id);
+  expect((await storeBlobs(config.relays, [planted], { as: mine!.rcpt })).ok).toBe(true);
+
+  device("words-new");
+  await comeIn();
+  await until("both copies", async () => (await db.copiesOf(`given:${by}`)).length === 2);
+  await until("the signed one", () => given().join() === "honest words");
+  expect(await changeAccountKeys(sign)).toEqual({ ok: true });
+  await until("the answer to go over", () => stored(`given:${by}#2`, 1));
+  expect(await under((await theirsOf()).given)).toEqual(["honest words"]);
+}, 60_000);
+
+test("one relay that lies and one that is gone stop neither a raise nor sync for good", async () => {
+  const liar = Bun.serve({
+    port: 0,
+    fetch: (request, self) => (self.upgrade(request) ? undefined : new Response("", { status: 400 })),
+    websocket: {
+      message(socket, data) {
+        const [kind, a, filter] = JSON.parse(String(data));
+        if (kind === "EVENT") return void socket.send(JSON.stringify(["OK", a.id, true, ""]));
+        if (kind !== "REQ") return;
+        if (filter["#p"] && !filter.authors) for (let i = 0; i < 60; i++) socket.send(JSON.stringify(["EVENT", a, { id: `junk${i}`, content: "" }]));
+        socket.send(JSON.stringify(["EOSE", a]));
+      },
+    },
+  });
+  setRelays([...relaysUp(4), `ws://127.0.0.1:${liar.port}`, "ws://127.0.0.1:9"]);
+  device("liar");
+  await comeIn(true);
+  expect(await latestKeys()).toBe("latest");
+  expect(page.state).toBe("open");
+  await liar.stop(true);
+}, 60_000);
+
+test("a repost of the word under another key keeps no word from being left anew, and where it is alone a device still goes over", async () => {
+  setRelays(relaysUp(4));
+  const [first, second] = [await masterAt(1), await masterAt(2)];
+  const [before, present] = [await copySecretsOf(first), await copySecretsOf(second)];
+  const thief = newBlobSigner();
+  await leaveWord(first, 2, { lifetime: 86_400 * 10 });
+  await leaveWord(first, 2, { as: thief, lifetime: 86_400 * 3650 });
+  await tendWord({ turn: 2, said: await saidAt(2) }, present.raised, [before.raised]);
+  const ours = publicKeyOf(await movedSignerOf(present.raised)).slice(-64);
+  expect((await readWords(config.relays, await movedKeysOf(before.raised))).found.filter(({ event }) => event.pubkey === ours)).toHaveLength(2);
+
+  setRelays(relaysUp(4));
+  await leaveWord(first, 2, { as: thief, lifetime: 86_400 * 3650 });
+  device("repost");
+  await comeIn(true);
+  await until("the word", () => page.state === "waiting");
+  asked.length = 0;
+  expect(await askMoved()).toBe(true);
+  expect(asked).toEqual(["aHandKeys2", "aHandKeys2"]);
+  expect(nowOpen().turn).toBe(2);
+}, 60_000);
+
+test("a change this device was told of is known on its next visit too, with sync off or no relay in reach", async () => {
+  setRelays(relaysUp(4));
+  device("told");
+  await comeIn(true);
+  await leaveWord(nowOpen().master!, 2);
+  device("told");
+  await comeIn();
+  await until("the word", () => page.state === "waiting");
+  setRelays(["ws://127.0.0.1:9", "ws://127.0.0.1:9/b", "ws://127.0.0.1:9/c"]);
+  for (const on of [true, false]) {
+    device("told");
+    await setSync(on);
+    await comeIn();
+    person.no = true;
+    expect(await latestKeys()).toBe("changed");
+    person.no = false;
+  }
+  expect(await latestKeys()).toBe("latest");
+  expect(nowOpen().turn).toBe(2);
 }, 60_000);

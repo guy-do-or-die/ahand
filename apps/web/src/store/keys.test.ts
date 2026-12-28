@@ -875,4 +875,59 @@ describe("kept unlocks", () => {
       forgetAccount(raiser.address);
     }
   });
+
+  test("a second tab that goes over to the same keys keeps the turn it never saw", async () => {
+    fresh();
+    const chain = 31360;
+    const signed = { chainId: chain, core, raiser: raiser.address };
+    setWho(raiser.address);
+    const other = (await import("./keys.ts?tab=second" as string)) as typeof import("./keys");
+    for (const tab of [other, { unlock }]) expect((await tab.unlock(chain, core, raiser.address, keyOf(raiser), SURE)).ok).toBe(true);
+    const [second, third] = [await askTurn(signed, 2, keyOf(raiser)), await askTurn(signed, 3, keyOf(raiser))];
+    if (!second.ok || !third.ok) throw new Error("not asked");
+    await enterTurn(signed, 2, second.master, "0x02");
+    await enterTurn(signed, 3, third.master, "0x03");
+    expect(await other.enterTurn(signed, 3, third.master, "0x03")).toBe(true);
+    await forgetKeptUnlocks(raiser.address);
+    await visitAgain(raiser);
+    const again = await unlock(chain, core, raiser.address, keyOf(raiser));
+    expect(again.ok && again.unlocked.earlier?.[2]).toBe(second.master);
+    setWho(undefined);
+  });
+
+  test("nothing is kept from the press on 'Log out', whatever opens before the wallet is out", async () => {
+    fresh();
+    const chain = 31361;
+    setWho(raiser.address);
+    await unlock(chain, core, raiser.address, keyOf(raiser));
+    await forgetKeptUnlocks(raiser.address);
+    await provenKeys(ownerKey(chain, core, raiser.address));
+    expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+    setWho(undefined);
+    setWho(raiser.address);
+    await unlock(chain, core, raiser.address, keyOf(raiser));
+    expect(await keptUnlocksOf(raiser.address)).toHaveLength(1);
+    setWho(undefined);
+  });
+
+  test("with 'Ask each visit' chosen, an answer that turns out to differ leaves nothing kept", async () => {
+    fresh();
+    const chain = 31362;
+    const by = ownerKey(chain, core, raiser.address);
+    const first = await masterOf(await raiser.signTypedData(keysTypedData(chain, core, raiser.address)), { chainId: chain, core, raiser: raiser.address });
+    await setRepeats(raiser.address, true);
+    await keepMark(raiser.address, by, await keysMarkOf(first));
+    await keepUnlock(by, { master: first, repeats: true });
+    setWho(raiser.address);
+    await unlock(chain, core, raiser.address, signer(hedged));
+    await setAskUnlock(true);
+    try {
+      const sure = await unlock(chain, core, raiser.address, signer(hedged), SURE);
+      expect(sure.ok && sure.unlocked.changed).toBe(true);
+      expect(await keptUnlocksOf(raiser.address)).toEqual([]);
+    } finally {
+      await setAskUnlock(false);
+    }
+    setWho(undefined);
+  });
 });

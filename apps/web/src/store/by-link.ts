@@ -83,7 +83,7 @@ export async function stopCode({ code, events }: CarriedLink): Promise<boolean> 
 }
 
 /** Whether an answer is what its Give in Core's terms says: to this Hand and the inbox its raiser named, by this signer, with these very words. Throws when the network could not tell. */
-async function isGiven({ entry, held }: HelpedRecord): Promise<boolean> {
+export async function isGiven({ entry, held }: HelpedRecord): Promise<boolean> {
   const { hand, giveLink, text } = entry.envelope;
   const here = place();
   if (!held || !entry.answerSalt || !giveLink?.startsWith(`${SITE}/`) || hand.chainId !== here.chainId || hand.core.toLowerCase() !== here.core.toLowerCase()) return false;

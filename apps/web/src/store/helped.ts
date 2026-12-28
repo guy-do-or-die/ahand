@@ -166,6 +166,23 @@ function shelfOfAccount(at: Opening): Shelf {
     const [shaken, given] = [pass(one), answer(one)];
     return shaken ? `shaken:${shaken.id}` : given && `given:${threadOf(given)}`;
   };
+  // Whoever had the account's keys can write an answer under any name, and none that the account signed.
+  const signed = async (record: HelpedRecord): Promise<boolean> => (await import("./by-link")).isGiven(record);
+  const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+  const before = async (one: Copied, other: Copied): Promise<boolean> => {
+    const [a, b] = [answer(one), answer(other)];
+    return a !== undefined && b !== undefined && !same(a, b) && !(await signed(b)) && (await signed(a));
+  };
+  const keeps = async (one: Copied): Promise<boolean> => {
+    const r = pass(one);
+    if (r) return same(r, passed.get(r.id)) || (await get("shaken", r.id)) !== undefined;
+    const record = answer(one);
+    if (!record) return false;
+    const own = await get("held", threadOf(record));
+    if (own && own.byLink !== "brought") return true;
+    const shown = arrived.get(threadOf(record));
+    return shown !== undefined && (same(shown, record) || (await signed(shown)));
+  };
   const older = at.older.map(({ name, secrets }) => shelfOver(`given:${name}`, secrets.given, { mine: async () => [], write: async () => false, idOf }));
   const shelf = shelfOver(`given:${at.name}`, at.secrets.given, {
     idOf,
@@ -175,7 +192,7 @@ function shelfOfAccount(at: Opening): Shelf {
       const ids = new Set(own.map((one) => one.id));
       // What came from other devices under earlier keys is on this one in its sealed events alone: it goes over with the rest, as it was shown here.
       const as = ({ id, k, r }: Copied): Copied => ({ id, k, r: (account?.at === at && (k === "given" ? arrived.get(id.slice("given:".length)) : passed.get(id.slice("shaken:".length)))) || r });
-      return [...own, ...(await openOlder({ older, idOf })).filter((one) => !ids.has(one.id)).map(as)];
+      return [...own, ...(await openOlder({ older, idOf, before })).filter((one) => !ids.has(one.id)).map(as)];
     },
     async write(one) {
       if (one.k === "shaken") {
@@ -197,11 +214,15 @@ function shelfOfAccount(at: Opening): Shelf {
       if (here) await dropBrought(thread);
       if (account?.at !== at) throw new Error("the account left");
       onThreadOwner(thread, at.by);
-      if (!arrived.has(thread)) arrived.set(thread, record);
+      const shown = arrived.get(thread);
+      if (!shown || (shown !== record && !same(shown, record) && !(await signed(shown)) && (await signed(record)))) {
+        if (account?.at !== at) throw new Error("the account left");
+        arrived.set(thread, record);
+      }
       return true;
     },
   });
-  return { ...shelf, older, proved: () => void provenKeys(at.by), may: (fresh) => areLatest(at, "given", () => void visitAccount(), fresh ? FRESH_MS : undefined) };
+  return { ...shelf, older, before, keeps, proved: () => void provenKeys(at.by), may: (fresh) => areLatest(at, "given", () => void visitAccount(), fresh ? FRESH_MS : undefined) };
 }
 
 /** What other devices put on the shelf before is here in its sealed events: opened into this tab's memory, then the shelf is visited. */

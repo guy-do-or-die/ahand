@@ -338,7 +338,7 @@ function KeyFile({ account }: { account: Address | undefined }) {
   const session = unlockedFor(place.chainId, place.core, account);
   const line = keyFileLineFor(place.chainId, place.core, account);
   // An account whose confirmation makes its keys, or one that changed, has no key file.
-  if (session && !session.own && (session.master || session.changed)) return null;
+  if (session && !session.own && ((session.master && !session.once) || session.changed)) return null;
   const save = (text: string) => saveKeyFile(account, text);
   const make = async () => {
     const outcome = await makeKeyFile(place.chainId, place.core, account);
@@ -351,8 +351,10 @@ function KeyFile({ account }: { account: Address | undefined }) {
     if (!file) return;
     // The account is asked first where this device has not heard it yet: a key file opens only an
     // account whose own confirmation gives no master (store/keys.ts), never one that makes its keys.
-    if (!unlockedFor(place.chainId, place.core, account)) {
-      const asked = await unlock(place.chainId, place.core, account, sign);
+    // Heard once, it may still turn out to be such an account: it is asked again.
+    const known = unlockedFor(place.chainId, place.core, account);
+    if (!known || known.once) {
+      const asked = await unlock(place.chainId, place.core, account, sign, { sure: true });
       if (!asked.ok) return setState(asked.reason === "rejected" ? "rejected" : "failed");
       if (asked.unlocked.master) return setState("keyed");
     }
@@ -379,7 +381,7 @@ function KeyFile({ account }: { account: Address | undefined }) {
           <p className="ah-label ah-label--dim m-0">{t("my.lens.fileMakeWhy")}</p>
         </>
       ) : null}
-      {!session?.master ? (
+      {!session?.master || session.once ? (
         <label className="ah-field">
           <span className="ah-field__label">{t("my.lens.fileOpen")}</span>
           <input type="file" accept=".txt,text/plain" data-testid={TID.my.fileOpen} onChange={(event) => void open(event.target.files?.[0])} />
