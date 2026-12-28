@@ -343,6 +343,28 @@ describe("the nonce and the effect decide when the hash cannot", () => {
   });
 });
 
+test("an operation whose calls failed inside a bundle that went through: a page closed the moment it was found, and opened again, does not tell it as sent", async () => {
+  const chain = testChain();
+  const opHash: Hex = `0x${"0f".repeat(32)}`;
+  const entryPoint: Address = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108";
+  const txHash = chain.broadcast({ from: PAYEE, to: entryPoint, data: "0x" });
+  const server = Bun.serve({
+    port: 0,
+    fetch: async (request) => {
+      const { id, method } = (await request.json()) as { id: number; method: string };
+      return Response.json({ jsonrpc: "2.0", id, result: method === "eth_getUserOperationReceipt" ? { success: false, receipt: { transactionHash: txHash } } : null });
+    },
+  });
+  try {
+    let kept: Intent = { kind: "userop", chainId: foundry.id, of: 1, action: "transfer", from: ACCOUNT, fromBlock: 0, opHash, opNonce: 0, bundler: `http://127.0.0.1:${server.port}`, entryPoint };
+    const onIntent = (intent: Intent) => void (kept = intent);
+    expect(await resume(envOf(chain), kept, { onIntent })).toMatchObject({ ok: false, reason: "reverted", hash: txHash });
+    expect(await resume(envOf(chain), kept, { onIntent })).toMatchObject({ ok: false, reason: "reverted", hash: txHash });
+  } finally {
+    server.stop(true);
+  }
+});
+
 describe("a node a block behind the send that has just landed", () => {
   test("still says the operation's nonce is free: the next operation takes the one after it, and is not turned down for a nonce already used", async () => {
     const chain = testChain();

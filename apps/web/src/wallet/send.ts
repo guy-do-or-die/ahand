@@ -742,12 +742,13 @@ async function settleUserOp(
       const hash = fate.receipt.transactionHash;
       const found = { ...intent, hash };
       sawRun(env.client, intent, fate.receipt);
-      await onIntent?.(found);
       if (!fate.success) {
+        // Its hash is not kept: the bundle itself went through, and a page opened again on the hash alone would tell it as sent.
         const refusal = refusalOfOp(fate.reason);
         const named = refusal ? undefined : signalsRefusalOfOp(fate.reason);
         return { ok: false, reason: "reverted", step: 0, sent: [hash], hash, ...(refusal ? { refusal } : {}), ...(named ? { named } : {}) };
       }
+      await onIntent?.(found);
       return followLast(env, found, 0, 1, true, { ...options, usdc: true });
     }
     if (last && fate.state === "unseen") return { ok: false, reason: "stopped", step: 0, sent: [], intent };
