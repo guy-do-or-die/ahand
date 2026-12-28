@@ -503,6 +503,34 @@ test("a send let go of that comes into a pool, is lost from it, let go of again,
   await page.close();
 });
 
+/** Lets go of what a page waits for, and holds the blocks again. */
+async function letGoOf(page: Awaited<ReturnType<typeof screen>>) {
+  blocks = true;
+  await page.until(() => page.kept().stopWaiting !== undefined);
+  await page.stopWaiting();
+  await page.until(() => !page.held());
+  blocks = false;
+}
+
+test("a send let go of whose nonce stands above the account's next one: a new one below it would leave it free to run too, so the wallet is not asked", async () => {
+  // It was asked for beside another send, which every pool has lost since.
+  await db.put("sends", { id: `transfer:31337:${named}`, intent: { kind: "tx", chainId: 31337, step: 0, of: 1, action: "transfer", from: ME, nonce: 1, fromBlock: 0, hash: `0x${"1".repeat(64)}` } });
+  const page = await screen();
+  await letGoOf(page);
+  await page.press();
+  await page.until(() => page.held() && page.kept().resumed);
+  await page.wait(50);
+  expect(wallet.sends()).toBe(0);
+  await letGoOf(page);
+  // Something else has taken the nonce below: now the two exclude each other.
+  chain.broadcast({ from: ME, to: call.to, data: call.data });
+  chain.mine();
+  await page.press();
+  await page.until(() => wallet.sends() === 1);
+  expect(wallet.sends()).toBe(1);
+  await page.close();
+});
+
 test("stopping without a network lets go of nothing until one look has been made: a send that landed meanwhile is told as sent", async () => {
   let landed: Hex | undefined;
   probe = async () => landed;

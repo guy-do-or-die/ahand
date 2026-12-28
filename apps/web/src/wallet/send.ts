@@ -230,8 +230,8 @@ export interface SendOptions {
   noBatches?: boolean;
   /**
    * The send of the same action the person let go of, still able to land (`lookAgain`): the new one goes only where the two
-   * exclude each other. When its nonce is used by the time this one is made ready, it may have landed after the look:
-   * nothing is asked of the wallet, and the end is "stopped" with that very intent, to be followed.
+   * exclude each other. When its nonce is used by the time this one is made ready, it may have landed after the look, and
+   * when the account's next one is below it, this one would leave it free to run: nothing is asked of the wallet, and the end is "stopped" with that very intent, to be followed.
    */
   after?: Intent;
   /** Pay the gas in USDC: the ports (wallet/userop.ts `viemPorts`) and the route. */
@@ -314,9 +314,12 @@ async function knownBefore(env: SendEnv, from: Address): Promise<{ nonce: number
   return { nonce: Math.max(nonce, nextNonces.get(env.client)?.get(from.toLowerCase()) ?? 0), fromBlock: Number(block) };
 }
 
-/** Whether a transaction let go of (`SendOptions.after`) has used its nonce since it was looked for, or stands in a pool: a new one would go at the next nonce, and both could run. */
+/**
+ * Whether a new transaction would go at another nonce than one let go of (`SendOptions.after`), so both could run: past it,
+ * for that one has used its nonce since it was looked for, or stands in a pool; or below it, where a send it was asked for beside was lost.
+ */
 function passedBy(after: Intent | undefined, from: Address, nonce: number): boolean {
-  return after !== undefined && after.kind !== "userop" && after.from === from && after.nonce !== undefined && nonce > after.nonce;
+  return after !== undefined && after.kind !== "userop" && after.from === from && after.nonce !== undefined && nonce !== after.nonce;
 }
 
 /** The same of the EntryPoint's nonces (key 0), which it counts apart from the account's. */
