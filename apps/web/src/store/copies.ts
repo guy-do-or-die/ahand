@@ -8,7 +8,7 @@ import { clientOf } from "../chain";
 import { config } from "../config";
 import { onWake } from "../shell/wake";
 import { signText } from "../wallet/text";
-import { copiesOf, deviceClock, dropCopies, earlierKept, handKey, handsOf, importStoreKey, keepCopy, markStored, onOwnWrite, outboxStore, loadPrefs, ownerKey, putIfAbsent, setPref, turnName, type CopyRecord, type HandRecord } from "./db";
+import { copiesOf, type CopyRecord, deviceClock, dropCopies, earlierKept, handKey, type HandRecord, handsOf, importStoreKey, keepCopy, loadPrefs, markStored, onOwnWrite, outboxStore, ownerKey, putIfAbsent, setPref, turnHere, turnName } from "./db";
 import { cleanEntry, cleanRaised } from "./clean";
 import { masterFor, provenKeys, tellOpenings, unlockedFor, type KeysSigner, type Unlocked } from "./keys";
 import { changeKeys, followTurn, lookMoved, tendWord, type ChangeOutcome, type Moved, type Side } from "./turn";
@@ -56,6 +56,10 @@ export interface Shelf {
   older?: readonly Pick<Shelf, "by" | "ring">[];
   /** Told when a copy another device sealed opened here. */
   proved?: () => void;
+  /** Whether the shelf's keys are the account's latest: nothing is given or asked for while they are not. `fresh`: something new is about to go, so an answer from a while ago is not enough. */
+  may?: (fresh: boolean) => Promise<boolean>;
+  /** The id a record has by what it says. One that is no record of this shelf has none, and one named otherwise is passed over: it would stand in the place of another. */
+  idOf(one: Copied): string | undefined;
   /** Writes what another device put there. False: it is not what it says, and is passed over until the next visit. Throws when that could not be told now: it is read again. */
   write(one: Copied): Promise<boolean>;
 }
@@ -115,6 +119,11 @@ export function syncShelf(shelf: Shelf, live: () => boolean = () => true): Promi
   return state.run;
 }
 
+/** Reads a shelf from the relays now and gives them nothing: what is on it before its keys are left behind. */
+export async function readShelf(shelf: Shelf, live: () => boolean): Promise<"read" | "unread"> {
+  return (await round(shelf, live, true).catch(() => undefined)) ?? "unread";
+}
+
 /**
  * What is known of each shelf while its account is in. "read": enough relays answered to the end
  * that a copy which counts as stored would have been found, so "nothing here" is true. "unread":
@@ -155,7 +164,7 @@ function giveShelf(shelf: Shelf, live: () => boolean): Promise<void> {
 }
 
 /** What this device holds of an account's earlier shelves, opened. */
-export async function openOlder(shelf: Pick<Shelf, "older">): Promise<Copied[]> {
+export async function openOlder(shelf: Pick<Shelf, "older" | "idOf">): Promise<Copied[]> {
   const out = new Map<string, Copied>();
   for (const older of shelf.older ?? []) {
     const kept = await copiesOf(older.by);
@@ -164,7 +173,7 @@ export async function openOlder(shelf: Pick<Shelf, "older">): Promise<Copied[]> 
     const byKey = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys]));
     for (const copy of kept) {
       const keys = byKey.get(copy.event.pubkey);
-      for (const one of ((keys && openCopy(keys, copy.event)) ?? []) as Copied[]) if (copy.ids.includes(one?.id)) out.set(one.id, { id: one.id, k: one.k, r: one.r });
+      for (const one of ((keys && openCopy(keys, copy.event)) ?? []) as Copied[]) if (copy.ids.includes(one?.id) && !out.has(one.id) && shelf.idOf(one) === one.id) out.set(one.id, { id: one.id, k: one.k, r: one.r });
     }
   }
   return [...out.values()];
@@ -174,8 +183,9 @@ export async function openOlder(shelf: Pick<Shelf, "older">): Promise<Copied[]> 
 async function letGoOlder(shelf: Shelf): Promise<void> {
   if (!shelf.older?.length) return;
   const held = new Set((await copiesOf(shelf.by)).filter((copy) => copy.stored).flatMap((copy) => copy.ids));
+  // One with a record this build passed over stays: a newer build may know it.
   for (const older of shelf.older) {
-    const gone = (await copiesOf(older.by)).filter((copy) => copy.ids.length > 0 && copy.ids.every((id) => held.has(id)));
+    const gone = (await copiesOf(older.by)).filter((copy) => !copy.passed && copy.ids.length > 0 && copy.ids.every((id) => held.has(id)));
     if (gone.length === 0) continue;
     const { publicKeyOf, signDeletion, storeBlobs } = await import("@ahand/deliver");
     const byKey = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys.rcpt]));
@@ -212,15 +222,16 @@ const apart = new Set<string>();
 
 /** Resolves with whether something is left that the relays did not keep. */
 async function give(shelf: Shelf, live: () => boolean): Promise<boolean> {
-  if (!live() || config.relays.length === 0 || !(await syncOn())) return false;
+  if (!live() || config.relays.length === 0 || !(await syncOn()) || !((await shelf.may?.(false)) ?? true)) return false;
   const { packCopies, publicKeyOf, sealCopy, storeBlobs } = await import("@ahand/deliver");
   const ring = await shelf.ring();
   const now = nowS();
   const kept = await copiesOf(shelf.by);
-  const covered = new Set(kept.flatMap((copy) => copy.ids));
-  const lacking = (await shelf.mine()).filter((one) => !covered.has(one.id));
-  if (!live()) return false; // the account left, or sync was turned off: nothing more goes
   const byKey = new Map([...ring.values()].map((keys) => [publicPart(keys, publicKeyOf), keys.rcpt]));
+  const covered = new Set(kept.filter((copy) => byKey.has(copy.event.pubkey)).flatMap((copy) => copy.ids));
+  const lacking = (await shelf.mine()).filter((one) => !covered.has(one.id));
+  if (lacking.length > 0 && !((await shelf.may?.(true)) ?? true)) return false;
+  if (!live()) return false; // the account left, its keys changed, or sync was turned off: nothing more goes
   // What was written down before and no relays are known to hold goes again, every time, until they do.
   const due = kept.filter((copy) => !copy.stored && until(copy) > now && byKey.has(copy.event.pubkey)).map((copy) => copy.event);
   for (const [at, keys] of ring) {
@@ -247,10 +258,11 @@ async function give(shelf: Shelf, live: () => boolean): Promise<boolean> {
   return owed;
 }
 
-async function round(shelf: Shelf, live: () => boolean): Promise<"read" | "unread" | undefined> {
-  if (!live() || config.relays.length === 0 || !(await syncOn())) return;
+/** Reads what the relays hold, and gives them what they lack. `only`: it is read and nothing else, whatever the shelf's keys are. */
+async function round(shelf: Shelf, live: () => boolean, only = false): Promise<"read" | "unread" | undefined> {
+  if (!live() || config.relays.length === 0 || !(await syncOn()) || (!only && !((await shelf.may?.(false)) ?? true))) return;
   const { acksNeeded, openCopy, publicKeyOf, readCopies, sealCopy, tendBlobs } = await import("@ahand/deliver");
-  const given = giveShelf(shelf, live);
+  const given = only ? undefined : giveShelf(shelf, live);
   const ring = await shelf.ring();
   const byKey = new Map([...ring].map(([at, keys]) => [publicPart(keys, publicKeyOf), { at, keys }]));
   const kept = await copiesOf(shelf.by);
@@ -261,12 +273,18 @@ async function round(shelf: Shelf, live: () => boolean): Promise<"read" | "unrea
   let written = Promise.resolve();
   const take = async ({ event, records }: FoundCopy): Promise<void> => {
     if (!live()) return; // the account left meanwhile
+    // Asked of the store now: one this device sealed while the round went on comes back too, and shows nothing.
+    if (shelf.proved && !kept.some((copy) => copy.id === event.id) && !(await copiesOf(shelf.by)).some((copy) => copy.id === event.id)) shelf.proved();
     const at = byKey.get(event.pubkey)?.at;
     const ids: string[] = [];
     let passed = false;
     try {
       for (const one of records as Copied[]) {
         if (typeof one?.id !== "string" || typeof one.k !== "string") continue;
+        if (shelf.idOf(one) !== one.id) {
+          passed = true;
+          continue;
+        }
         if (!covered.has(one.id)) {
           if (!(await shelf.write({ ...one, at }))) {
             passed = true;
@@ -293,7 +311,6 @@ async function round(shelf: Shelf, live: () => boolean): Promise<"read" | "unrea
   const onCopy = (copy: FoundCopy) => {
     if (known.has(copy.event.id)) return; // two relays brought it in the same moment
     known.add(copy.event.id);
-    shelf.proved?.();
     waits++;
     written = written.then(() => take(copy)).catch(() => void (lost = true)).then(() => {
       if (--waits > 0 || fresh === 0 || !live()) return;
@@ -362,6 +379,7 @@ async function round(shelf: Shelf, live: () => boolean): Promise<"read" | "unrea
     how = !lost && (ring.size === 0 || relays - answered < acksNeeded(relays)) ? "read" : "unread";
     settleShelf(shelf.by, how); // what follows is only given, and the screens need not wait for it
   }
+  if (only) return how;
   await given;
   if (!live()) return;
   // What the relays will let go of soon is sealed again under the same key.
@@ -431,8 +449,8 @@ export async function ringOf(secret: Hex, hands: readonly { rootKey: Hex }[]): P
 
 /* ─────────────────────────────────────────────────── the account's shelf ── */
 
-/** Where the account's shelf stands here: closed (its keys are), off (the person turned sync off on this device), open; or the account's keys changed on another device, and it waits for the account to confirm the new ones, is being asked, or was refused. */
-export type CopyState = "closed" | "off" | "waiting" | "asking" | "refused" | "open";
+/** Where the account's shelf stands here: closed (its keys are), off (the person turned sync off on this device), open; or the account's keys changed on another device, and it waits for the account to confirm the new ones, is being asked, or was refused; or somebody hides from this device whether they changed ("jammed", store/turn.ts), and it waits for the person to change them. */
+export type CopyState = "closed" | "off" | "waiting" | "asking" | "refused" | "jammed" | "open";
 let state: CopyState = "closed";
 const stateListeners = new Set<() => void>();
 function setState(next: CopyState): void {
@@ -521,6 +539,11 @@ function shelfOf(at: Opening): Shelf {
     ring: () => ringFrom(at.secrets.raised),
     older: at.older.map(({ name, secrets }) => ({ by: name, ring: () => ringFrom(secrets.raised) })),
     proved: () => void provenKeys(at.by),
+    may: (fresh) => areLatest(at, "raised", () => void syncAccount(), fresh ? FRESH_MS : undefined),
+    idOf(one) {
+      const r = one.k === "raised" ? cleanRaised(one.r) : undefined;
+      return r && ours(r) ? `raised:${r.intent}` : undefined;
+    },
     async mine() {
       const hands = (await handsOf(at.signed.raiser)).filter(ours);
       const roots = new Map((await coreHands(at.signed.chainId, at.signed.core, at.signed.raiser)).map((hand) => [hand.handId.toString(), hand.rootKey.toLowerCase()]));
@@ -581,8 +604,8 @@ export async function isRaised(r: HandRecord, at: Pick<Opening, "signed" | "sess
 /** Others that open with the account's shelf and close with it (the helper's side, helped.ts). */
 export interface Follower {
   opened(at: Opening): void;
-  /** Reads the whole of its shelf, whatever screen is open. */
-  readAll(): Promise<void>;
+  /** Reads the whole of its shelf now, whatever screen is open, and gives nothing. */
+  readAll(): Promise<"read" | "unread">;
   closed(): void;
 }
 const followers: Follower[] = [];
@@ -605,6 +628,7 @@ async function opened(signed: KeysMessage, session: Unlocked): Promise<void> {
   account = undefined;
   here = at;
   moved = undefined;
+  jams.clear();
   if (config.relays.length === 0) return;
   if (!(await syncOn())) return here === at ? setState("off") : undefined;
   if (here !== at) return;
@@ -621,26 +645,44 @@ let moved: Moved | undefined;
 const looks = new WeakMap<Opening, Map<Side, { at: number; latest: Promise<boolean> }>>();
 /** An answer older than this is asked for again: a page may stand open for days (ms). */
 const LOOK_AGAIN_MS = 10 * 60_000;
+/** The same before something new goes. */
+export const FRESH_MS = 30_000;
+/** The sides where so much lies in the word's place that it can't be seen. */
+const jams = new Set<Side>();
+/** Whether what stands open here may still be written to: not once the account said that its keys changed. */
+export const stillOurs = (): boolean => moved === undefined;
+/** Another tab of this device went over to later keys. */
+const wentOver = async ({ by, signed, session: { turn } }: Opening): Promise<boolean> => turn !== undefined && (await turnHere(signed.raiser, by).catch(() => turn)) > turn;
 /**
  * Whether the keys that are open are the account's latest (store/turn.ts), asked for each side apart
  * and again after a while: nothing is given to a shelf or asked of it before. False: they changed on another
- * device, and the account is to confirm the new ones, or too few relays answered to say; then `again`
- * is called after a while. An account's own secret has no turns.
+ * device, and the account is to confirm the new ones, or nobody can say (too few relays answered, or
+ * the place is flooded); then `again` is called after a while. An account's own secret has no turns.
  */
-export function areLatest(at: Opening, side: Side, again: () => void = () => undefined): Promise<boolean> {
+export async function areLatest(at: Opening, side: Side, again: () => void = () => undefined, within = LOOK_AGAIN_MS): Promise<boolean> {
+  const over = await wentOver(at);
+  if (moved || here !== at) return false;
   const sides = looks.get(at) ?? new Map<Side, { at: number; latest: Promise<boolean> }>();
   looks.set(at, sides);
   const known = sides.get(side);
-  if (known && deviceClock() - known.at < LOOK_AGAIN_MS) return known.latest;
+  if (known && !over && deviceClock() - known.at < within) return (await known.latest) && stillOurs();
   const look = (async () => {
     const { turn } = at.session;
-    const found = turn === undefined ? "here" : await lookMoved(at.signed, at.secrets[side], turn).catch(() => "unread" as const);
-    if (here !== at) return false;
+    const jam = () => {
+      if (here !== at || moved) return;
+      jams.add(side);
+      if (state === "open") setState("jammed");
+    };
+    let found = turn === undefined ? "here" : await lookMoved(at.signed, at.secrets[side], turn, jam).catch(() => "unread" as const);
+    if (here !== at || moved) return false;
+    if (found === "here" && over) found = "unread"; // the word is there, and these relays have lost it
+    if (found === "jammed") jam();
+    else if (jams.delete(side) && jams.size === 0 && state === "jammed") setState("open");
     if (found === "here") {
       void tend(at, side).catch(() => undefined);
       return true;
     }
-    if (found === "unread") {
+    if (found === "unread" || found === "jammed") {
       settleShelf(side === "raised" ? at.name : `given:${at.name}`, "unread");
       setTimeout(() => {
         sides.delete(side);
@@ -648,10 +690,8 @@ export function areLatest(at: Opening, side: Side, again: () => void = () => und
       }, ASKED_AGAIN_MS);
       return false;
     }
-    if (!moved) {
-      moved = found;
-      if (await syncOn()) setState("waiting");
-    }
+    moved = found;
+    if (await syncOn()) setState("waiting");
     return false;
   })();
   sides.set(side, { at: deviceClock(), latest: look });
@@ -669,27 +709,33 @@ async function tend(at: Opening, side: Side): Promise<void> {
 /** Asks the account to confirm the keys it went over to on another device. True once this one has gone over too. */
 export async function askMoved(): Promise<boolean> {
   const [at, to] = [here, moved];
-  if (!at || !to || state === "asking" || state === "off") return false;
+  if (!at || !to || state === "asking") return false;
   setState("asking");
   const outcome = await followTurn(at.signed, to, { text: signText }).catch(() => ({ ok: false as const }));
   // Gone over: `opened` was told, and says where the shelf stands now.
   if (outcome.ok) await ready;
-  else if (here === at && (await syncOn())) setState("refused");
+  else if (here === at) setState((await syncOn()) ? "refused" : "off");
   return outcome.ok;
 }
 
 /**
- * Changes the account's keys (store/turn.ts `changeKeys`). Both shelves are read to the end first: from
- * then on no device reads the earlier ones, and what only they hold must be here to go over.
+ * Changes the account's keys (store/turn.ts `changeKeys`). Both shelves are read first: from then on no
+ * device reads the earlier ones, and what only they hold must be here to go over. "unread": too few
+ * relays answered to say that all of it is. Whoever has the keys can bring that about, so the person may go on
+ * without it (`anyway`), and whether the keys changed elsewhere need not be known: the next turn is the same for all.
  */
-export async function changeAccountKeys(sign: KeysSigner): Promise<ChangeOutcome> {
+export async function changeAccountKeys(sign: KeysSigner, anyway = false): Promise<ChangeOutcome> {
   await ready;
-  const at = here;
-  if (!at || !account || moved) return { ok: false, reason: "no-keys" };
+  const [at, shelf] = [here, account];
+  // They changed elsewhere already: this device goes over to those.
+  const follow = async (): Promise<ChangeOutcome> => ((await askMoved()) ? { ok: true } : { ok: false, reason: "failed" });
+  if (moved) return follow();
+  if (!at || !shelf) return { ok: false, reason: "no-keys" };
   wanted = true;
-  await Promise.all([syncAccount(), ...followers.map((one) => one.readAll())]);
-  if (moved || here !== at) return { ok: false, reason: "no-keys" };
-  if (settled.get(at.name) !== "read" || settled.get(`given:${at.name}`) !== "read") return { ok: false, reason: "relays" };
+  const read = await Promise.all([readShelf(shelf, () => account === shelf), ...followers.map((one) => one.readAll())]);
+  if (moved) return follow();
+  if (here !== at) return { ok: false, reason: "no-keys" };
+  if (!anyway && read.includes("unread")) return { ok: false, reason: "unread" };
   const outcome = await changeKeys(at.signed, sign).catch(() => ({ ok: false, reason: "failed" }) as const);
   if (outcome.ok) await ready;
   return outcome;
@@ -699,12 +745,15 @@ export async function changeAccountKeys(sign: KeysSigner): Promise<ChangeOutcome
 const LATEST_WAIT_MS = 4_000;
 /**
  * Before a Hand's keys are made: whether these are the account's latest, as far as the relays say in a
- * few seconds. False: they changed on another device, and the account did not confirm the new ones.
+ * few seconds. "changed": not, and the account did not confirm the new ones. "jammed": somebody hides it.
  */
-export async function latestKeys(): Promise<boolean> {
+export async function latestKeys(): Promise<"latest" | "changed" | "jammed"> {
   await ready;
-  if (here && config.relays.length > 0 && (await syncOn())) await Promise.race([areLatest(here, "raised"), new Promise((resolve) => setTimeout(resolve, LATEST_WAIT_MS))]);
-  return moved === undefined || askMoved();
+  const at = here;
+  if (at && config.relays.length > 0 && (await syncOn())) await Promise.race([areLatest(at, "raised"), new Promise((resolve) => setTimeout(resolve, LATEST_WAIT_MS))]);
+  if (moved) return (await askMoved()) ? "latest" : "changed";
+  if (at && (await wentOver(at))) return "changed";
+  return jams.size > 0 ? "jammed" : "latest";
 }
 
 /**
@@ -742,7 +791,7 @@ export function useShelfRead(now: () => ShelfRead): ShelfRead {
 async function syncAccount(): Promise<void> {
   const shelf = account;
   if (!shelf || !wanted || !here || !(await syncOn()) || !(await areLatest(here, "raised", () => void syncAccount()))) return;
-  await syncShelf(shelf, () => account === shelf);
+  await syncShelf(shelf, () => account === shelf && stillOurs());
   await giveLines().catch(() => undefined);
 }
 
@@ -783,6 +832,7 @@ function left(raiser: string): void {
   if (!here?.by.endsWith(`:${raiser.toLowerCase()}`)) return;
   here = undefined;
   moved = undefined;
+  jams.clear();
   closeShelves();
   setState("closed");
 }
@@ -820,6 +870,10 @@ export async function openLines(secret: Hex, owns: (entry: OutboxEntry) => boole
     const ring: Ring = new Map([[ONE, await linesKeysOf(secret)]]);
     const own: Shelf = {
       by: id,
+      idOf(one) {
+        const entry = one.k === "line" ? cleanEntry(one.r) : undefined;
+        return entry?.id ? `line:${entry.id}` : undefined;
+      },
       waited: () => lastLines === id,
       ring: async () => ring,
       async mine() {

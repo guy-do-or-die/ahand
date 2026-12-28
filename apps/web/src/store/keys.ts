@@ -340,7 +340,8 @@ async function ask(signed: KeysMessage, sign: KeysSigner, asker: string | undefi
 async function withEarlier(signed: KeysMessage, turn: number, master: Hex, sign: KeysSigner): Promise<{ masters: Earlier["masters"] | undefined; repeated?: boolean } | Extract<UnlockOutcome, { ok: false }>> {
   const by = sessionKey(signed.chainId, signed.core, signed.raiser);
   const key = await importStoreKey(await earlierStoreKeyOf(master));
-  const kept = await earlierKept(by, turn, key).catch(() => undefined);
+  let unread = false;
+  const kept = await earlierKept(by, turn, key).catch(() => void (unread = true));
   const masters = { ...kept?.masters };
   if (masters[0] !== undefined || !(await raisedAtFirst(signed))) return { masters };
   const typed = await sign.typed(keysTypedData(signed.chainId, signed.core, signed.raiser));
@@ -348,7 +349,8 @@ async function withEarlier(signed: KeysMessage, turn: number, master: Hex, sign:
   const first = await firstMaster(signed, typed.signature);
   if (!first) return { masters: undefined };
   masters[0] = first.master;
-  await keepEarlier(by, turn, { ...kept, masters }, key).catch(() => undefined); // storage refused: asked again on the next visit
+  // Storage refused: asked again on the next visit. What could not be read is not written over.
+  if (!unread) await keepEarlier(by, turn, { ...(kept ?? {}), masters }, key).catch(() => undefined);
   return { masters, repeated: first.known };
 }
 

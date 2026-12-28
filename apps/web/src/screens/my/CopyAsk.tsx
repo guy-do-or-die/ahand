@@ -6,11 +6,13 @@ import { TID } from "../../testids";
 import { QuietButton, WindowWhy, useLens } from "../../ui";
 import { useWallet } from "../../wallet";
 import { ownWindow } from "../../wallet/own-window";
+import { ChangeKeys } from "./ChangeKeys";
 
 /**
  * Stands only where the account's keys were changed on another device (store/turn.ts): this one goes
  * over to them with one confirmation. An account that confirms on the page is asked by itself; one
- * with a window of its own is asked by a press, so no window opens by itself.
+ * with a window of its own is asked by a press, so no window opens by itself. Where somebody hides
+ * whether they were changed, the person is offered to change them here.
  */
 export function CopyAsk() {
   const copy = useCopyState();
@@ -20,6 +22,7 @@ export function CopyAsk() {
   useEffect(() => {
     if (copy === "waiting" && quiet) void askMoved();
   }, [copy, quiet]);
+  if (copy === "jammed") return <ChangeKeys jammed />;
   if (copy === "asking") return ownWindow(wallet) && !quiet ? <WindowWhy>{t("my.copy.why")}</WindowWhy> : null;
   if (!(copy === "waiting" && !quiet) && copy !== "refused") return null;
   return (

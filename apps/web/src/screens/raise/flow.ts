@@ -69,7 +69,7 @@ export interface Ports {
   /** The keys confirmation, through the wallet (store/keys.ts). */
   signKeys: KeysSigner;
   /** Whether the account's keys that are open are its latest (store/copies.ts `latestKeys`); not asked where nothing says. */
-  latestKeys?: () => Promise<boolean>;
+  latestKeys?: () => Promise<"latest" | "changed" | "jammed">;
   send(
     calls: readonly Call[],
     options: { onIntent: (intent: Intent) => Promise<void>; steps: readonly StepInfo[]; between: (step: number, of: number) => Promise<boolean> },
@@ -178,7 +178,8 @@ async function keysOf(ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys
     session = outcome.unlocked;
   }
   if (anew && session.master && ports.latestKeys) {
-    if (!(await ports.latestKeys())) return { ok: false, problem: { id: "raise.error.keysChanged" } };
+    const how = await ports.latestKeys();
+    if (how !== "latest") return { ok: false, problem: { id: how === "jammed" ? "raise.error.keysJammed" : "raise.error.keysChanged" } };
     session = unlockedFor(ctx.chainId, ctx.core, raiser) ?? session;
   }
   return { ok: true, session, ...(session.master ? { master: session.master } : {}) };

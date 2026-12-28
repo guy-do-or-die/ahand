@@ -15,11 +15,13 @@ import { askTurn, enterTurn, KEYS_HOST, unlockedFor, unlock, type KeysSigner, ty
  * How the other devices learn of it. The account signs a second text, no secret, that its keys are of
  * that turn now (`movedText`). It is left on the relays for whoever has the keys of an earlier turn,
  * sealed, under a key made from the later ones: the thief can read it, and can neither forge it nor
- * have it deleted. Every device looks there before it gives or asks anything under the keys it has
- * (`lookMoved`), and "it did not move" is said only when so many relays answered that a word they
- * keep would have been seen. The raiser's side and the helper's have a place each, as their shelves
- * do: nothing a relay is asked for stands for both. A thief who floods that place stops the sync of a device with the old
- * keys, and moves it nowhere.
+ * never as its author have it deleted. As the one it is addressed to he may ask that of the relays that
+ * do it (NIP-62), so it goes to most of the relays, not to two. Every device looks there before
+ * it gives or asks anything under the keys it has (`lookMoved`), and "it did not move" is said only when
+ * so many relays answered that a word they keep would have been seen. The raiser's side and the helper's
+ * have a place each, as their shelves do: nothing a relay is asked for stands for both. A thief may flood
+ * that place, so that no word is seen in it. That too says that somebody has the keys: the device gives and
+ * raises nothing under them until the person changes them (`jammed`), and the change needs no look first.
  *
  * What it does not do. A Hand already raised keeps its keys, for Core names them: whoever had
  * them reads what comes to that Hand after too. And whoever can still confirm as the account, with the
@@ -28,8 +30,8 @@ import { askTurn, enterTurn, KEYS_HOST, unlockedFor, unlock, type KeysSigner, ty
 
 /** A word is left anew when it has this long left with the relays (seconds). */
 const RENEW = 60 * 86_400;
-/** More words than this under one key is a flood, and nothing is said of it. */
-const MOST_WORDS = 2_000;
+/** Nobody changes their keys so many times between two visits of a device: a word of a turn further on is passed over. */
+const FURTHEST = 1_000;
 const nowS = () => Math.floor(deviceClock() / 1000);
 
 /** The raiser's side of what an account's devices keep, and the helper's. */
@@ -40,6 +42,8 @@ export interface Moved {
   turn: number;
   /** The account's signature of `movedText` for that turn. */
   said: Hex;
+  /** Who left the word: among them the key only the later turn's master gives, if the account answers the same way each time. */
+  by?: readonly string[];
 }
 const wordOf = ({ turn, said }: Moved): string => `${turn}:${said}`;
 function readWord(text: string): Moved | undefined {
@@ -47,26 +51,31 @@ function readWord(text: string): Moved | undefined {
   return turn && said ? { turn: Number(turn), said: said as Hex } : undefined;
 }
 
-/** The latest turn the account said it went over to, for whoever has the keys of `turn` (`secret`: one side's copy secret of that turn); "here" when it said none, "unread" when too few relays answered to know. */
-export async function lookMoved(signed: KeysMessage, secret: Hex, turn: number): Promise<Moved | "here" | "unread"> {
+/** The latest turn the account said it went over to, for whoever has the keys of `turn` (`secret`: one side's copy secret of that turn); "here" when it said none, "unread" when too few relays answered to know, "jammed" when that is because the place is flooded (`onJam` is told as soon as it shows). */
+export async function lookMoved(signed: KeysMessage, secret: Hex, turn: number, onJam: () => void = () => undefined): Promise<Moved | "here" | "unread" | "jammed"> {
   const { acksNeeded, readWords } = await import("@ahand/deliver");
   const total = new Set(config.relays).size;
   const enough = (answered: number) => total - answered < acksNeeded(total);
-  const { found, answered } = await readWords(config.relays, await movedKeysOf(secret), { onAnswer: (so) => enough(so.answered.length) });
-  const words = [...new Set(found.map((one) => one.text))].flatMap((text) => readWord(text) ?? []).filter((one) => one.turn > turn);
-  if (words.length > MOST_WORDS) return "unread";
-  for (const one of words.sort((a, b) => b.turn - a.turn)) if (await saidMoved(one.said, KEYS_HOST, signed, one.turn)) return one;
-  return enough(answered.length) ? "here" : "unread";
+  const { found, answered, crowded } = await readWords(config.relays, await movedKeysOf(secret), {
+    onAnswer: (so) => {
+      if (so.crowded.length >= acksNeeded(total)) onJam();
+      return enough(so.answered.length);
+    },
+  });
+  const words = [...new Set(found.map((one) => one.text))].flatMap((text) => readWord(text) ?? []).filter((one) => one.turn > turn && one.turn - turn <= FURTHEST);
+  for (const one of words.sort((a, b) => b.turn - a.turn)) if (await saidMoved(one.said, KEYS_HOST, signed, one.turn)) return { ...one, by: found.filter(({ text }) => text === wordOf(one)).map(({ event }) => event.pubkey) };
+  return enough(answered.length) ? "here" : crowded.length > 0 ? "jammed" : "unread";
 }
 
-/** Leaves the word on one side, where the keys of an earlier turn look for it. False: too few relays kept it. */
+/** Leaves the word on one side, where the keys of an earlier turn look for it: on more than half of the relays. False: fewer kept it. */
 async function leaveWord(moved: Moved, present: Hex, before: Hex): Promise<boolean> {
   const { sealBlob, storeBlobs, COPY_LIFETIME } = await import("@ahand/deliver");
   const keys = await movedKeysOf(before);
   const event = sealBlob({ sign: await movedSignerOf(present), rcpt: keys.rcpt, conversation: keys.conversation }, wordOf(moved), { now: nowS(), lifetime: COPY_LIFETIME, fromCreated: true });
-  return (await storeBlobs(config.relays, [event], { as: keys.rcpt })).ok;
+  return (await storeBlobs(config.relays, [event], { as: keys.rcpt, need: Math.floor(new Set(config.relays).size / 2) + 1 })).ok;
 }
 
+const again = new Set<string>();
 /**
  * Gives the word on one side again to relays that lost it, and leaves a new one before the last runs
  * out: a device that comes in a year must learn of it too. `present` and `before`: that side's copy
@@ -76,15 +85,21 @@ export async function tendWord(moved: Moved, present: Hex, before: readonly Hex[
   const { blobUntil, readWords, tendBlobs } = await import("@ahand/deliver");
   for (const secret of before) {
     const keys = await movedKeysOf(secret);
-    const { found, answered } = await readWords(config.relays, keys);
-    if (answered.length === 0) continue;
+    const { found, answered, crowded } = await readWords(config.relays, keys);
+    if (answered.length + crowded.length === 0) continue;
     const [longest] = found.filter((one) => one.text === wordOf(moved)).sort((a, b) => (blobUntil(b.event) ?? 0) - (blobUntil(a.event) ?? 0));
-    if (!longest || (blobUntil(longest.event) ?? 0) - nowS() < RENEW) await leaveWord(moved, present, secret);
+    if (!longest || (blobUntil(longest.event) ?? 0) - nowS() < RENEW) {
+      // Under a flood it may be there and not be seen: left again once in this page's life.
+      if (crowded.length > 0 && again.has(keys.rcpt)) continue;
+      again.add(keys.rcpt);
+      await leaveWord(moved, present, secret);
+    }
     else await tendBlobs(answered.filter((relay) => !longest.relays.includes(relay)), [longest.event], { as: keys.rcpt });
   }
 }
 
-export type ChangeOutcome = { ok: true } | { ok: false; reason: "no-keys" | "rejected" | "relays" | "failed" };
+/** "unread": not everything the account's devices keep under the present keys could be read, and nothing was asked yet. */
+export type ChangeOutcome = { ok: true } | { ok: false; reason: "no-keys" | "rejected" | "unread" | "relays" | "failed" };
 
 /**
  * The person changes the account's keys. The account is asked twice: for the new keys, and for the
@@ -122,5 +137,12 @@ export async function followTurn(signed: KeysMessage, moved: Moved, sign: Pick<K
   if (!unlockedFor(signed.chainId, signed.core, signed.raiser)?.master) return { ok: false, reason: "no-keys" };
   const next = await askTurn(signed, moved.turn, sign);
   if (!next.ok) return { ok: false, reason: next.reason === "rejected" ? "rejected" : "failed" };
+  // The device that changed them signed the word with a key of that very master: another answer here would open nothing.
+  if (moved.by) {
+    const { publicKeyOf } = await import("@ahand/deliver");
+    const secrets = await copySecretsOf(next.master);
+    const ours = await Promise.all(SIDES.map(async (side) => publicKeyOf(await movedSignerOf(secrets[side])).slice(-64).toLowerCase()));
+    if (!moved.by.some((one) => ours.includes(one))) return { ok: false, reason: "failed" };
+  }
   return (await enterTurn(signed, moved.turn, next.master, moved.said)) ? { ok: true } : { ok: false, reason: "failed" };
 }

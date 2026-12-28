@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { toHex, type Address, type Hex } from "viem";
 
 import { onWake } from "../shell/wake";
-import { areLatest, closeLines, followAccount, openOlder, ringOf, settleShelf, shelfSettled, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
+import { areLatest, closeLines, followAccount, FRESH_MS, openOlder, readShelf, ringOf, settleShelf, shelfSettled, stillOurs, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
 import { cleanAnswer, cleanShaken, type HelpedRecord } from "./clean";
 import { provenKeys } from "./keys";
 import { all, copiesOf, get, heardIn, onOwnWrite, onThreadOwner, outboxStore, remove, type HeldRecord, type ShakenRecord } from "./db";
@@ -118,7 +118,7 @@ export const GAP = 20;
 const turn = (n: number) => toHex(n, { size: 20 });
 
 /** A shelf of a person's answers, under keys taken in turn. */
-function shelfOver(by: string, secret: Hex, mine: () => Promise<Copied[]>, write: Shelf["write"], reads?: () => boolean): Shelf {
+function shelfOver(by: string, secret: Hex, { mine, write, idOf, reads }: Pick<Shelf, "mine" | "write" | "idOf" | "reads">): Shelf {
   /** The turn after the last one this device knows to be in use. */
   const next = async (): Promise<number> => {
     const { publicKeyOf } = await import("@ahand/deliver");
@@ -139,6 +139,7 @@ function shelfOver(by: string, secret: Hex, mine: () => Promise<Copied[]>, write
       return (await mine()).map((one) => ({ ...one, at }));
     },
     write,
+    idOf,
   };
 }
 
@@ -152,26 +153,40 @@ let listed = false;
 
 function shelfOfAccount(at: Opening): Shelf {
   const { chainId, core, raiser } = at.signed;
-  const older = at.older.map(({ name, secrets }) => shelfOver(`given:${name}`, secrets.given, async () => [], async () => false));
-  const shelf = shelfOver(
-    `given:${at.name}`,
-    at.secrets.given,
-    async () => {
+  const pass = (one: Copied) => {
+    const r = one.k === "shaken" ? cleanShaken(one.r) : undefined;
+    return r && r.chainId === chainId && r.core.toLowerCase() === core.toLowerCase() && passedBy(r, raiser) ? r : undefined;
+  };
+  const answer = (one: Copied) => {
+    const record = one.k === "given" ? cleanAnswer(one.r) : undefined;
+    const hand = record?.entry.envelope.hand;
+    return record && hand && record.held?.giver.toLowerCase() === raiser.toLowerCase() && hand.chainId === chainId && hand.core.toLowerCase() === core.toLowerCase() ? record : undefined;
+  };
+  const idOf = (one: Copied) => {
+    const [shaken, given] = [pass(one), answer(one)];
+    return shaken ? `shaken:${shaken.id}` : given && `given:${threadOf(given)}`;
+  };
+  const older = at.older.map(({ name, secrets }) => shelfOver(`given:${name}`, secrets.given, { mine: async () => [], write: async () => false, idOf }));
+  const shelf = shelfOver(`given:${at.name}`, at.secrets.given, {
+    idOf,
+    reads: () => listed,
+    async mine() {
       const own = [...(await answers({ chainId, core }, raiser)), ...(await passes({ chainId, core }, raiser))];
       const ids = new Set(own.map((one) => one.id));
-      // What came from other devices under earlier keys is on this one in its sealed events alone: it goes over with the rest.
-      return [...own, ...(await openOlder({ older })).filter((one) => !ids.has(one.id))];
+      // What came from other devices under earlier keys is on this one in its sealed events alone: it goes over with the rest, as it was shown here.
+      const as = ({ id, k, r }: Copied): Copied => ({ id, k, r: (account?.at === at && (k === "given" ? arrived.get(id.slice("given:".length)) : passed.get(id.slice("shaken:".length)))) || r });
+      return [...own, ...(await openOlder({ older, idOf })).filter((one) => !ids.has(one.id)).map(as)];
     },
-    async (one) => {
+    async write(one) {
       if (one.k === "shaken") {
-        const r = cleanShaken(one.r);
-        if (!r || r.chainId !== chainId || r.core.toLowerCase() !== core.toLowerCase() || !passedBy(r, raiser)) return false;
+        const r = pass(one);
+        if (!r) return false;
         if (account?.at !== at) throw new Error("the account left");
         passed.set(r.id, r);
         return true;
       }
-      const record = one.k === "given" ? cleanAnswer(one.r) : undefined;
-      if (!record || record.held?.giver.toLowerCase() !== raiser.toLowerCase() || record.entry.envelope.hand.chainId !== chainId || record.entry.envelope.hand.core.toLowerCase() !== core.toLowerCase()) return false;
+      const record = answer(one);
+      if (!record) return false;
       const thread = threadOf(record);
       const here = await get("held", thread);
       // The account left while this came: nothing of it stays in the tab.
@@ -185,9 +200,8 @@ function shelfOfAccount(at: Opening): Shelf {
       if (!arrived.has(thread)) arrived.set(thread, record);
       return true;
     },
-    () => listed,
-  );
-  return { ...shelf, older, proved: () => void provenKeys(at.by) };
+  });
+  return { ...shelf, older, proved: () => void provenKeys(at.by), may: (fresh) => areLatest(at, "given", () => void visitAccount(), fresh ? FRESH_MS : undefined) };
 }
 
 /** What other devices put on the shelf before is here in its sealed events: opened into this tab's memory, then the shelf is visited. */
@@ -209,7 +223,7 @@ async function openAccount(): Promise<void> {
 
 async function visitAccount(): Promise<void> {
   const mine = account;
-  if (mine && wanted && (await syncOn()) && (await areLatest(mine.at, "given", () => void visitAccount()))) await syncShelf(mine.shelf, () => account === mine);
+  if (mine && wanted && (await syncOn()) && (await areLatest(mine.at, "given", () => void visitAccount()))) await syncShelf(mine.shelf, () => account === mine && stillOurs());
 }
 
 followAccount({
@@ -220,9 +234,10 @@ followAccount({
     // A read that could not begin is not going: no screen waits for it.
     void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by, "unread"));
   },
-  readAll() {
+  async readAll() {
     [wanted, listed] = [true, true];
-    return visitAccount();
+    const mine = account;
+    return mine ? readShelf(mine.shelf, () => account === mine) : "unread";
   },
   closed() {
     account = undefined;

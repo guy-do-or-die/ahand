@@ -133,6 +133,7 @@ const en = {
   "raise.error.cannotSend": "This account can't send from here. Nothing was sent.",
   "raise.error.reverted": "The raise didn't go through. The reward stayed with you.",
   "raise.error.keysChanged": "This account's keys were changed on another device. Confirm the new ones and raise again. Nothing was sent.",
+  "raise.error.keysJammed": "Someone may have this account's keys. Change them in your settings, under Sync, and raise again. Nothing was sent.",
   "raise.error.lostSight": "We lost sight of your raise. Reload this page to look for it again: nothing is sent twice.",
   "raise.error.connectToLook": "Log in with the account that sent this raise, and this screen will look for it. Nothing is sent again.",
   "raise.error.otherAccount": "This raise was sent from another account. Log in with that one to look for it. Nothing is sent again.",

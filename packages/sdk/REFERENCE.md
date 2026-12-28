@@ -1014,7 +1014,7 @@ Where a device with the keys of one turn looks for the word that the account has
 movedSignerOf(secret: Hex): Promise<Hex>
 ```
 
-The key that word is given to the relays with: made from the same side's secret of the later turn, so whoever has the earlier one can't ask a relay to delete it. (`src/keys.ts`)
+The key that word is given to the relays with: made from the same side's secret of the later turn, so whoever has the earlier one can't delete it as its author. (`src/keys.ts`)
 
 ### `handCopyKeys`
 

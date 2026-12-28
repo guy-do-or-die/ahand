@@ -424,7 +424,7 @@ export async function movedKeysOf(secret: Hex): Promise<CopyKeys> {
   return { rcpt: await expand(own, stringToBytes(COPY_INBOX_INFO), 32), conversation: await expand(own, stringToBytes(COPY_SEAL_INFO), 32) };
 }
 
-/** The key that word is given to the relays with: made from the same side's secret of the later turn, so whoever has the earlier one can't ask a relay to delete it. */
+/** The key that word is given to the relays with: made from the same side's secret of the later turn, so whoever has the earlier one can't delete it as its author. */
 export async function movedSignerOf(secret: Hex): Promise<Hex> {
   return expand(secret, stringToBytes(MOVED_SIGN_INFO), 32);
 }

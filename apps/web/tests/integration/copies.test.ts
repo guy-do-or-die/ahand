@@ -76,6 +76,7 @@ async function shelf(secret: Hex, over: Partial<{ by: string; heavy: boolean; wr
     by: over.by ?? `shelf-${made}`,
     ring: async () => ring,
     mine: async () => own,
+    idOf: (one: { r: unknown }) => (one.r as { id?: string } | undefined)?.id,
     write: async (one: { id: string }) => (over.write ? over.write(one) : got.push(one.id) > 0),
   };
 }
@@ -270,6 +271,13 @@ test("the earlier masters kept on a device open with a key of their own, not wit
   expect(await earlierKept(by, 2, own)).toEqual(earlier);
   dropStoreKeysOf(account);
 });
+
+test("whoever has an account's keys neither hides that they changed nor stops the change, and nothing of the account goes under them or is lost", () => {
+  const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/keys-thief.case.tsx`], { cwd: `${import.meta.dir}/../..` });
+  const said = `${run.stdout}${run.stderr}`;
+  expect(said).toMatch(/^ 0 fail$/m);
+  expect(run.exitCode, said).toBe(0);
+}, 120_000);
 
 test("the account's keys changed on one device: the others follow, and the earlier keys give nothing new", () => {
   const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/keys-change.case.tsx`], { cwd: `${import.meta.dir}/../..` });

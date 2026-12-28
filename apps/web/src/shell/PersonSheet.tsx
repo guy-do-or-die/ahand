@@ -11,12 +11,13 @@ import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
+import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useRaised, useShaken } from "../screens/my/hooks";
-import { changeAccountKeys, setSync, useCopyState, useSyncOn } from "../store/copies";
+import { setSync, useCopyState, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { PersonDisc } from "../ui/PersonDisc";
-import { addPasskey, ConnectSheet, disconnectWallet, useKeysSigner, useWallet, useWalletWords } from "../wallet";
+import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
 import { askToEnter, doneEntering } from "./person";
 import { addPasskeyAside, clearPasskeyNote, PasskeyRow, usePasskeyNote } from "./passkey";
 import { OnExplorer } from "./OnExplorer";
@@ -320,54 +321,12 @@ function Sync({ address }: { address: Address }) {
           <SyncGlyph on={on} />
         </button>
       </div>
-      <p id="person-sync-why" className="ah-label ah-label--dim m-0">
-        {t(!on ? "common.person.settings.sync.offWhy" : copy === "open" ? "common.person.settings.sync.onWhy" : session && !session.master ? "common.person.settings.sync.noKeys" : "common.person.settings.sync.waits")}
-      </p>
-      {copy === "open" && session?.turn !== undefined ? <ChangeKeys /> : null}
-    </div>
-  );
-}
-
-const KEYS_SAID = {
-  changing: "common.person.settings.sync.changing",
-  changed: "common.person.settings.sync.changed",
-  rejected: "common.person.settings.sync.change.rejected",
-  relays: "common.person.settings.sync.change.relays",
-  failed: "common.person.settings.sync.change.failed",
-} as const;
-/**
- * For a person who fears that someone else has their account's keys (store/turn.ts). One quiet word:
- * nobody is asked for it, and pressed, it says what it does before it does it.
- */
-function ChangeKeys() {
-  const { sign } = useKeysSigner();
-  const [open, setOpen] = useState(false);
-  const [said, setSaid] = useState<keyof typeof KEYS_SAID>();
-  const change = async () => {
-    setSaid("changing");
-    const outcome = await changeAccountKeys(sign);
-    setSaid(outcome.ok ? "changed" : outcome.reason === "no-keys" ? "failed" : outcome.reason);
-    if (outcome.ok) setOpen(false);
-  };
-  return (
-    <div className="flex flex-col items-start gap-1.5">
-      {open ? (
-        <>
-          <p className="ah-label ah-label--dim m-0">{t("common.person.settings.sync.changeWhy")}</p>
-          <QuietButton data-testid={TID.shell.personKeysChange} disabled={said === "changing"} onClick={() => void change()}>
-            {t("common.person.settings.sync.change")}
-          </QuietButton>
-        </>
-      ) : (
-        <QuietButton variant="text" className="ah-label" data-testid={TID.shell.personKeys} onClick={() => setOpen(true)}>
-          {t("common.person.settings.sync.change")}
-        </QuietButton>
-      )}
-      {said ? (
-        <p className="ah-label m-0" role="status" data-testid={TID.shell.personKeysSaid} data-value={said}>
-          {t(KEYS_SAID[said])}
+      {copy === "jammed" && on ? null : (
+        <p id="person-sync-why" className="ah-label ah-label--dim m-0">
+          {t(!on ? "common.person.settings.sync.offWhy" : copy === "open" ? "common.person.settings.sync.onWhy" : session && !session.master ? "common.person.settings.sync.noKeys" : "common.person.settings.sync.waits")}
         </p>
-      ) : null}
+      )}
+      {(copy === "open" || copy === "jammed") && session?.turn !== undefined ? <ChangeKeys key={copy} jammed={copy === "jammed"} /> : null}
     </div>
   );
 }
