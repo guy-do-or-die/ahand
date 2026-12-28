@@ -40,9 +40,11 @@ let unseen = false;
 
 /** How long the store takes over a read, in ms. */
 let slow = 0;
+/** Reads under way in the store. */
+let reading = 0;
 const store = await import("../store/db");
 const { get } = store;
-mock.module("../store/db", () => ({ ...store, get: async (...args: Parameters<typeof get>) => get(...args).finally(() => Bun.sleep(slow)) }));
+mock.module("../store/db", () => ({ ...store, get: async (...args: Parameters<typeof get>) => (reading++, get(...args).finally(() => (reading--, Bun.sleep(slow)))) }));
 
 const { config } = await import("../config");
 const cost = { status: "ok", gas: 60_000n, cost: costOf(60_000n, config.prices) };
@@ -128,7 +130,9 @@ async function sheet() {
   const show = (held: bigint) => act(async () => root.render(<MoneyWays address={ME} token={token} held={held} sum={null} />));
   await show(HELD);
   await act(async () => props('[data-testid="shell-person-out"]').onClick!({}));
-  await wait(50);
+  // The device's record is read, however long a busy machine takes over it.
+  do await wait(50);
+  while (reading > 0);
   const button = () => box.querySelector('[data-testid="shell-person-out-send"]') as HTMLButtonElement;
   return {
     text: () => box.textContent ?? "",
