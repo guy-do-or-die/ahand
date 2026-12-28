@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { config } from "../config";
 import { deviceClock } from "../store/db";
 import { connectedKeptByPrivy } from "./state";
+import { topUp, topUpAccount } from "./topup";
 
 /**
  * Whether aHand pays the gas now, asked of the site's sponsor server (docs/sponsor.md) by a screen
@@ -99,7 +100,7 @@ export function freeUsed(what: What): void {
 
 /** The same, asked at the press: the account may have come in by that very press, after the screen last read it. */
 export async function freeNow(what: What): Promise<boolean> {
-  return config.sponsor === true && (await connectedKeptByPrivy().catch(() => false)) && openTo(what, await sponsorOpen());
+  return config.sponsor === true && (topUpAccount() || (await connectedKeptByPrivy().catch(() => false))) && openTo(what, await sponsorOpen());
 }
 
 /**
@@ -109,9 +110,24 @@ export async function freeNow(what: What): Promise<boolean> {
  */
 export async function freeAtPress(what: What, told: boolean, could: boolean): Promise<boolean | "not-free"> {
   const now = could && (await freeNow(what));
+  // Inside a Farcaster phone app aHand puts the ether on the address, and the person sends as anywhere else (topup.ts).
+  if (now && topUpAccount()) {
+    if (await topUp()) {
+      freeUsed(what);
+      return false;
+    }
+    if (!told) return false;
+    notFree(what, true);
+    return "not-free";
+  }
   if (!told || now) return now;
   notFree(what);
   return "not-free";
+}
+
+/** Whether aHand may pay for this account's Hands with no reward: a wallet Privy keeps, or a Farcaster phone app's own (topup.ts). */
+export function freeAccount(wallet: { email?: boolean; status: string }): boolean {
+  return wallet.email === true || (wallet.status === "connected" && topUpAccount());
 }
 
 /** `could`: the screen has something aHand could pay for, and an account that can take it. */

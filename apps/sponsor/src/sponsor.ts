@@ -1,7 +1,7 @@
 import { isAddressEqual, type Address, type Hex } from "viem";
 
-import type { SponsorChain } from "./chain.ts";
-import type { WhoAsks } from "./login.ts";
+import { TRANSFER_GAS, type SponsorChain } from "./chain.ts";
+import type { FarcasterAsks, WhoAsks } from "./login.ts";
 import { paidFor, readOp } from "./rules.ts";
 import { before, dayOf, giveBack, inTurn, lastingMarkOf, markOf, spentOn, take, type Command, type Room } from "./store.ts";
 
@@ -12,6 +12,10 @@ import { before, dayOf, giveBack, inTurn, lastingMarkOf, markOf, spentOn, take, 
  *   GET  /api/sponsor   {"raise": true, "thank": true}: what there is something left of the day to pay for
  *   POST /api/sponsor   eth_sendUserOperation, with the person's Privy token as a bearer; the two
  *                       lookups answer null, since the app reads the chain itself
+ *   POST /api/sponsor   ahand_topUp [address], with a Farcaster Quick Auth token as a bearer: inside a
+ *                       Farcaster phone app, whose wallet takes no paymaster, a little ether is put
+ *                       on the address before a Hand with no reward is raised or thanked for
+ *                       (`topUp` below); the answer is the balance the address is brought to
  *
  * An answer with a JSON-RPC error means the operation was certainly not sent, and the app may pay
  * another way. Whenever it may have been sent, the answer is a plain 502, and the app looks for it
@@ -26,6 +30,8 @@ export interface SponsorConfig {
   /** Undefined where the host names no key or no store: nothing is paid. */
   paying?: { chain: SponsorChain; store: Command; secret: string };
   whoAsks: WhoAsks;
+  /** Who asks from inside a Farcaster client (Quick Auth); undefined where the site names no domain for it: nothing is put on an address. */
+  whoFarcaster?: FarcasterAsks;
   /** The most a day may cost, in gwei. */
   dayGwei: number;
   /** The most of it raises may take the day to, in gwei; the rest waits for thanks. 0 where new Hands are not paid for; RAISES of the day when absent. */
@@ -79,8 +85,24 @@ const TURN_BY_MS = CHECKS_MS + 5_000;
 /** How long the answer to "is it open" is kept in this function. */
 const OPEN_KEPT_MS = 30_000;
 
+/**
+ * What an address is brought to inside a Farcaster phone app: a raise with no reward and its thanks
+ * from a plain account at today's fee, four times over for the wallet's own estimate (which asks for
+ * more than it uses), and each one's part for Ethereum; never less than `TOP_UP_LEAST_GWEI`.
+ */
+export const TOP_UP_GAS = 400_000n;
+const TOP_UP_TIMES = 4n;
+export const TOP_UP_LEAST_GWEI = 10_000;
+/** The most one top-up may cost, the transfer with it: past it the network is too dear, or a node's word on the fee is wrong. */
+export const TOP_UP_MOST_GWEI = 60_000;
+export const needOf = (maxFeePerGas: bigint, l1: bigint): bigint => {
+  const counted = TOP_UP_GAS * maxFeePerGas * TOP_UP_TIMES + 2n * l1;
+  const least = BigInt(TOP_UP_LEAST_GWEI) * 1_000_000_000n;
+  return counted > least ? counted : least;
+};
+
 export function sponsorFunction(config: SponsorConfig): (request: Request) => Promise<Response> {
-  const { core, entryPoint, paying, whoAsks, dayGwei, mostGwei = MOST_GWEI, now = Date.now, log = () => undefined } = config;
+  const { core, entryPoint, paying, whoAsks, whoFarcaster, dayGwei, mostGwei = MOST_GWEI, now = Date.now, log = () => undefined } = config;
   const upTo = { raise: config.raisesGwei ?? Math.floor(dayGwei * RAISES), thank: dayGwei };
   let opened: { at: number; open: Promise<Open> } | undefined;
 
@@ -104,6 +126,94 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
     return opened.open;
   };
 
+  /**
+   * Inside a Farcaster phone app the person's wallet is the client's, which takes no paymaster
+   * (miniapps.farcaster.xyz, wallets: "No paymaster support yet") and signs no operation of ours. So
+   * aHand puts on the address what a Hand with no reward and its thanks may cost there, before the
+   * person sends them as anyone does: at most once a day (UTC) for a Farcaster account and for an
+   * address, within the same day's bound as the raises it pays (`upTo.raise`). An address that holds
+   * enough already is sent nothing, and nothing of the day is taken. Unlike a paid operation, the
+   * ether stays the person's and may go elsewhere: what can be lost so is the day's bound.
+   */
+  const topUp = async (request: Request, params: unknown, say: { refuse: (code: number, message: string) => Response; answer: (result: unknown) => Response }): Promise<Response> => {
+    const { refuse, answer } = say;
+    if (!paying || !whoFarcaster) return refuse(CODES.closed, "nothing is paid here");
+    if (upTo.raise === 0) return refuse(CODES.closed, "new Hands are not paid for now");
+    const { chain, store, secret } = paying;
+    const [address] = Array.isArray(params) ? (params as unknown[]) : [];
+    if (typeof address !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(address)) return refuse(CODES.params, "not an address");
+    const to = address.toLowerCase() as Address;
+    const began = now();
+    let room: Room;
+    let fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint };
+    let need: bigint;
+    let value: bigint;
+    try {
+      const token = /^Bearer ([\w.-]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+      const fid = token ? await whoFarcaster(token) : undefined;
+      if (!fid) return refuse(CODES.refused, "nobody is logged in");
+      const [price, held, has] = await Promise.all([chain.transferPrice(), chain.held(), chain.balanceOf(to)]);
+      fees = { maxFeePerGas: price.maxFeePerGas, maxPriorityFeePerGas: price.maxPriorityFeePerGas };
+      need = needOf(price.maxFeePerGas, price.l1);
+      if (has >= need) return answer({ need: `0x${need.toString(16)}` });
+      value = need - has;
+      const day = dayOf(began);
+      const marks = {
+        day,
+        person: markOf(secret, day, "person", `farcaster:${fid}`),
+        address: markOf(secret, day, "address", to),
+        op: markOf(secret, day, "op", `top-up:${fid}`),
+        free: lastingMarkOf(secret, "address", `top-up:${to}`),
+      };
+      const had = await before(store, marks, { day: dayOf(began - 86_400_000), op: markOf(secret, dayOf(began - 86_400_000), "op", `top-up:${fid}`) });
+      if (had === "person" || had === "again") return refuse(CODES.limit, PERSON_HAD);
+      const cost = value + price.most;
+      if (held < cost + leftFor("raise", dayGwei)) {
+        log("sponsor: the account has too little left");
+        return refuse(CODES.closed, "nothing is left to pay with");
+      }
+      const gwei = Number((cost + 999_999_999n) / 1_000_000_000n);
+      if (gwei > TOP_UP_MOST_GWEI) return refuse(CODES.closed, "the network is too dear now");
+      if (now() - began > CHECKS_MS) return refuse(CODES.closed, "the checks took too long");
+      room = { ...marks, gwei };
+    } catch (error) {
+      log(`sponsor: a check failed, ${error instanceof Error ? error.name : "unknown"}`);
+      return refuse(CODES.closed, "the checks could not be made");
+    }
+    let taken: Awaited<ReturnType<typeof take>>;
+    try {
+      taken = await take(store, room, upTo.raise);
+    } catch {
+      return refuse(CODES.closed, "the day's count could not be read");
+    }
+    if (taken === "person" || taken === "again") return refuse(CODES.limit, PERSON_HAD);
+    if (taken === "day") {
+      opened = undefined;
+      return refuse(CODES.limit, "the day is full");
+    }
+    if (taken !== "taken") return refuse(CODES.refused, "not paid");
+    let went: "sent" | "refused" | "unknown" | undefined;
+    try {
+      went = await inTurn(store, chain.nonce, async (nonce, stay) => {
+        if (!(await stay())) return { went: false, value: "refused" as const };
+        const sent = await chain.send({ to, value, data: "0x", gas: TRANSFER_GAS, nonce, ...fees }).catch(() => "unknown" as const);
+        return { went: sent === "sent", value: sent };
+      }, undefined, () => now() - began < TURN_BY_MS);
+    } catch {
+      went = undefined;
+    }
+    if (went === "sent") {
+      log(`sponsor: top-up sent, ${room.gwei} gwei at most`);
+      return answer({ need: `0x${need.toString(16)}` });
+    }
+    if (went === "unknown") {
+      log("sponsor: a top-up may have been sent");
+      return plain(502);
+    }
+    await giveBack(store, room).catch(() => undefined);
+    return refuse(CODES.closed, "the network did not take it");
+  };
+
   return async (request) => {
     if (new URL(request.url).pathname !== SPONSOR_PATH) return plain(404);
     if (request.method === "GET") return Response.json(await isOpen(), { headers: HEADERS });
@@ -125,6 +235,7 @@ export function sponsorFunction(config: SponsorConfig): (request: Request) => Pr
     if (typeof body !== "object" || body === null || Array.isArray(body)) return refuse(CODES.request, "not one request");
     if (typeof body.id === "number" || typeof body.id === "string") id = body.id;
     if (body.method === "eth_getUserOperationReceipt" || body.method === "eth_getUserOperationByHash") return answer(null);
+    if (body.method === "ahand_topUp") return topUp(request, body.params, { refuse, answer });
     if (body.method !== "eth_sendUserOperation") return refuse(CODES.method, "no such method");
     if (!paying) return refuse(CODES.closed, "nothing is paid here");
     const { chain, store, secret } = paying;

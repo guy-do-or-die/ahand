@@ -40,6 +40,17 @@ The checks have 12 seconds; past them nothing is sent. A node that fails goes be
 
 What the trial shows can differ in the block. A sender can change their account's code between the two, and a helper's own contract, which Core asks about their signature, can tell a trial from a block. The server then pays for an operation that raises and thanks nothing. It can use its own gas limit at the most, that much is counted in the day, and nothing but gas leaves the server's account.
 
+## Inside a Farcaster phone app
+
+There the person sends with the client's own wallet, which takes no paymaster ("No paymaster support yet", miniapps.farcaster.xyz, wallets) and signs no operation of the server's; Privy does not load there either. So for a Hand with no reward aHand puts a little ether on the person's address instead, and the person then sends as anyone does (`ahand_topUp` in `src/sponsor.ts`, `apps/web/src/wallet/topup.ts`):
+
+- the page asks the client for a Quick Auth token (`sdk.quickAuth.getToken()`) and sends it as a bearer with the address. The server checks it with the keys of Farcaster's Quick Auth server, `https://auth.farcaster.xyz/.well-known/jwks.json` (RS256, `iss` that server, `aud` the site's domain, `miniAppDomain` in sponsor.json), and knows the account by its fid alone (`farcasterLogin` in `src/login.ts`);
+- the address is brought to what a raise with no reward and its thanks cost from a plain account at today's fee, four times over for the wallet's own estimate, with Ethereum's part, and never less than 10 000 gwei (`needOf`, `TOP_UP_LEAST_GWEI`): at Base's 0.006 gwei that is the least, about $0.016. An address that holds that much already is sent nothing, and nothing of the day is taken;
+- at most once a day (UTC) for a Farcaster account and for an address, counted with the free raises of the same day and within their part of the day's bound;
+- the page waits until the address holds it, at most 30 seconds, and only then asks the wallet. Turned down, or not there in time, a press that was told it is free stops with nothing sent, as above.
+
+Unlike an operation the server pays for, the ether stays the person's and may go elsewhere: what can be lost so is the day's bound. Not tried yet on a phone: whether the client gives the token without a window of its own, and how much its wallet wants to see on the address before it sends.
+
 ## Its bounds
 
 - One free Hand a day: a Privy login has one raise a day (UTC), and so has an address, whichever login it comes with (`RAISES_PER_DAY` in `src/store.ts`). A second raise the same day is turned down with nothing sent, and the person can raise it paying the cost as for any other Hand.

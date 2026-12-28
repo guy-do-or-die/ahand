@@ -617,11 +617,14 @@ export async function buildCount(distDir: string, outDir: string): Promise<void>
   writeFileSync(join(outDir, "count.json"), formatJson(countedBuildOf(distDir)));
 }
 
-/** The sponsor server's settings (apps/sponsor/src/config.ts) from the public configuration: its chain, RPCs, Core and Privy's app. */
-export function sponsorSettingsOf(config: PublicConfig): { chainId: number; rpcUrls: string[]; core: string; privyAppId: string } {
+/**
+ * The sponsor server's settings (apps/sponsor/src/config.ts) from the public configuration: its chain,
+ * RPCs, Core and Privy's app, and the site's domain, for which a Farcaster mini app's Quick Auth tokens are made.
+ */
+export function sponsorSettingsOf(config: PublicConfig): { chainId: number; rpcUrls: string[]; core: string; privyAppId: string; miniAppDomain: string } {
   if (!config.cores.canonical) throw new Error("the sponsor server pays for calls to one Core: the public configuration names none");
   if (!config.privy) throw new Error("the sponsor server knows people by their Privy login: the public configuration has none");
-  return { chainId: config.chain.id, rpcUrls: config.chain.rpcUrls, core: config.cores.canonical, privyAppId: config.privy.appId };
+  return { chainId: config.chain.id, rpcUrls: config.chain.rpcUrls, core: config.cores.canonical, privyAppId: config.privy.appId, miniAppDomain: new URL(config.site).host };
 }
 
 /** The sponsor server's folder (apps/web/sponsor on Vercel): apps/sponsor bundled for Node.js by Bun, and sponsor.json. */
