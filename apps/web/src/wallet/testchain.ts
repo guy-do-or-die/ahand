@@ -84,6 +84,8 @@ export interface TestChain {
   asked: string[];
   /** Each account's ETH, in wei; an account not named has 100 ETH. */
   eth: Map<string, bigint>;
+  /** Each account's code; an account not named has none. */
+  code: Map<string, Hex>;
 }
 
 export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: boolean; startBlock?: number; /** Seconds between two blocks (their timestamps). Default 1. */ blockSeconds?: number } = {}): TestChain {
@@ -102,6 +104,7 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
   const chain: TestChain = {
     asked: [],
     eth: new Map(),
+    code: new Map(),
     automine: options.automine ?? true,
     effect: options.effect ?? (() => ({})),
     tip: () => blocks.length - 1,
@@ -176,6 +179,8 @@ export function testChain(options: { effect?: (tx: TxIn) => Effect; automine?: b
         }
         case "eth_getBalance":
           return numberToHex(chain.eth.get((list[0] as string).toLowerCase()) ?? 10n ** 20n);
+        case "eth_getCode":
+          return chain.code.get((list[0] as string).toLowerCase()) ?? "0x";
         case "eth_estimateGas":
           return numberToHex(60_000);
         case "eth_gasPrice":

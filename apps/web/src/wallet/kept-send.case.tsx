@@ -378,7 +378,8 @@ test("a send let go of that landed, and the network fails the next press's look:
   await page.until(() => !page.held());
   landed = await wallet.wallet.sendTransaction({ to: call.to, data: call.data } as never);
   chain.mine();
-  net.fails = 1;
+  // The reading of how far back to look, and the look itself.
+  net.fails = 2;
   await page.press();
   await page.until(() => told.length > 1 || wallet.sends() > 1);
   expect(told).toEqual(["stopped", "landed"]);

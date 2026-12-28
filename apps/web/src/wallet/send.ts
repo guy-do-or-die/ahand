@@ -914,6 +914,27 @@ const LONG_AGO: Since = { block: 0, at: 0 };
 const LOOK_MS = [1_000, 3_000];
 
 /**
+ * A block up to which nothing of this send has run: its nonce was still free there. A send days old is
+ * then looked for in the newest blocks alone, and not through thousands of reads of the logs between
+ * while the person who pressed waits. An account with code may act in another's transaction, whatever
+ * its own nonce says, so nothing is known of one (code set after the send takes a nonce itself), nor
+ * of an operation whose nonce is not one of key 0. Throws when the node does not tell its past state.
+ */
+async function untouchedTo(client: PublicClient, intent: Intent): Promise<bigint> {
+  const { from } = intent;
+  if (!from) return 0n;
+  const blockNumber = (await client.getBlockNumber({ cacheTime: 0 })) - BigInt(lagBlocks(client));
+  if (blockNumber <= BigInt(intent.fromBlock ?? 0)) return 0n;
+  if (intent.kind === "userop") {
+    if (!Number.isSafeInteger(intent.opNonce)) return 0n;
+    return (await watchPorts(client, intent.bundler, intent.entryPoint, from).opNonce(blockNumber)) <= BigInt(intent.opNonce) ? blockNumber : 0n;
+  }
+  if (intent.nonce === undefined) return 0n;
+  const [used, code] = await Promise.all([client.getTransactionCount({ address: from, blockNumber }), client.getCode({ address: from, blockNumber })]);
+  return used <= intent.nonce && (code === undefined || code === "0x") ? blockNumber : 0n;
+}
+
+/**
  * One look at a send the person let go of, just before the same action is sent anew: minutes may
  * lie between, and it may have landed or come into a pool meanwhile. "found": it has, or its nonce
  * went too lately to tell, and it is to be followed (`resume`); "open": nowhere, and it may still
@@ -928,8 +949,9 @@ export async function lookAgain(client: PublicClient, intent: Intent, probe?: Pr
     cut ||= isNetworkError(error);
     throw error;
   };
+  const untouched = await untouchedTo(client, intent).catch(() => 0n);
   // `fateOf` calls a send unseen when its probe fails after so long a wait: why it failed is kept here.
-  const effect: Probe | undefined = probe && ((asked, since) => probe(asked, since).catch(failed));
+  const effect: Probe | undefined = probe && ((asked, since) => probe(asked, since.fromBlock < untouched ? { ...since, fromBlock: untouched } : since).catch(failed));
   const look = async (): Promise<Fate | OpFate> => {
     if (intent.kind !== "userop") return fateOf(client, intent, effect, LONG_AGO);
     if (!from) return { state: "unseen" };

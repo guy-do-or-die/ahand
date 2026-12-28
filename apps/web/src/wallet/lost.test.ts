@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { approveCall, CORE_ABI, withdrawCall } from "@ahand/sdk";
-import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, numberToHex, zeroAddress, type Address, type Hex } from "viem";
+import { createPublicClient, custom, decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, numberToHex, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { entryPoint08Abi } from "viem/account-abstraction";
 import { foundry } from "viem/chains";
 
 import { approvalProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
 import type { FreePorts } from "./freeop";
-import { resume, sendCalls, walletOver, type Intent, type SendEnv } from "./send";
+import { lookAgain, resume, sendCalls, walletOver, type Intent, type Probe, type SendEnv } from "./send";
 import { testChain, testWallet, type TestChain, type TxIn } from "./testchain";
 
 /**
@@ -625,5 +625,57 @@ describe("an account with too little ETH for the cost", () => {
       throw Object.assign(new Error("execution reverted: BLACKLISTED"), { code: 3, data: "0x" });
     };
     expect(await sendCalls(envOf(chain), wallet.wallet, [approveCall(TOKEN, CORE, 4n)])).toMatchObject({ ok: false, reason: "failed-check" });
+  });
+});
+
+describe("a send days old, looked for once more before the next press", () => {
+  const TIP = 50_000;
+  const tx: Intent = { kind: "tx", chainId: foundry.id, step: 0, of: 1, from: ACCOUNT, nonce: 0, fromBlock: 5 };
+  const op: Intent = { kind: "userop", chainId: foundry.id, of: 1, from: ACCOUNT, opHash: `0x${"0b".repeat(32)}`, opNonce: 0, bundler: "http://127.0.0.1:9", entryPoint: PAYEE, fromBlock: 5 };
+  /** The block its effect is looked for from, and what the look says. */
+  async function lookOver(chain: TestChain, sent: Intent, landed?: Hex) {
+    const from: number[] = [];
+    const probe: Probe = async (_client, since) => (from.push(Number(since.fromBlock)), landed);
+    return { seen: await lookAgain(chain.client, sent, probe), from: Math.min(...from) };
+  }
+
+  test("its nonce is free: nothing of it has run, and only the newest blocks are read, not the days between", async () => {
+    const chain = testChain({ startBlock: TIP });
+    const { seen, from } = await lookOver(chain, tx);
+    expect(seen).toBe("open");
+    expect(from).toBeGreaterThan(TIP - 200);
+    expect(from).toBeLessThan(TIP);
+    chain.onCall = () => numberToHex(0, { size: 32 });
+    const operation = await lookOver(chain, op);
+    expect(operation.seen).toBe("open");
+    expect(operation.from).toBe(from);
+  });
+
+  test("its nonce was used meanwhile, or in the newest blocks: it is looked for from its own block, or from below them, and found", async () => {
+    const chain = testChain({ startBlock: TIP });
+    const hash = chain.broadcast({ from: ACCOUNT, to: TOKEN, data: "0x" });
+    expect((await lookOver(chain, tx, hash)).seen).toBe("found");
+    expect((await lookOver(chain, tx, hash)).from).toBeLessThan(TIP);
+    for (let n = 0; n < 200; n++) chain.mine();
+    expect(await lookOver(chain, tx, hash)).toEqual({ seen: "found", from: 5 });
+    chain.onCall = () => numberToHex(1, { size: 32 });
+    expect(await lookOver(chain, op, hash)).toEqual({ seen: "found", from: 5 });
+  });
+
+  test("what its nonce cannot tell is read whole: an account with code, an operation of a build with a key for each, a node that keeps no past", async () => {
+    const chain = testChain({ startBlock: TIP });
+    chain.onCall = () => numberToHex(0, { size: 32 });
+    expect(await lookOver(chain, { ...op, opNonce: 2 ** 100 })).toEqual({ seen: "open", from: 5 });
+    chain.code.set(ACCOUNT.toLowerCase(), "0xef0100");
+    expect(await lookOver(chain, tx)).toEqual({ seen: "open", from: 5 });
+    chain.code.clear();
+    const { request } = chain;
+    chain.request = async (asked) => {
+      const block = (asked.params as unknown[] | undefined)?.[1];
+      if (asked.method === "eth_getTransactionCount" && String(block).startsWith("0x")) throw Object.assign(new Error("missing trie node"), { code: -32000 });
+      return request(asked);
+    };
+    const pruned = { ...chain, client: createPublicClient({ chain: foundry, transport: custom({ request: chain.request }, { retryCount: 0 }) }) as PublicClient };
+    expect(await lookOver(pruned, tx)).toEqual({ seen: "open", from: 5 });
   });
 });
