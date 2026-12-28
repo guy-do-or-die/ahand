@@ -45,6 +45,7 @@ export { ownWindow } from "./own-window";
 export type { PasskeyOutcome } from "./passkeys";
 export { takesMany, useSend, type SendState, type UseSend } from "./useSend";
 export { signTypedWith, type TypedAnswer } from "./typed";
+export { useKeysSigner } from "./useKeysSigner";
 export { useTypedSigner, type TypedOutcome, type UseTypedSigner } from "./useTypedSigner";
 export { signText, type TextOutcome } from "./text";
 export { useUsdcPayer } from "./who";

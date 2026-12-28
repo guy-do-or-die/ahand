@@ -3,8 +3,9 @@ import { useEffect } from "react";
 import { toHex, type Address, type Hex } from "viem";
 
 import { onWake } from "../shell/wake";
-import { closeLines, followAccount, ringOf, settleShelf, shelfSettled, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
+import { areLatest, closeLines, followAccount, openOlder, ringOf, settleShelf, shelfSettled, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
 import { cleanAnswer, cleanShaken, type HelpedRecord } from "./clean";
+import { provenKeys } from "./keys";
 import { all, copiesOf, get, heardIn, onOwnWrite, onThreadOwner, outboxStore, remove, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
@@ -149,12 +150,18 @@ let wanted = false;
 /** Set by a screen that lists the answers: the one of an answer just sent only gives that answer, and asks for no other. */
 let listed = false;
 
-function shelfOfAccount(at: Opening, secret: Hex): Shelf {
+function shelfOfAccount(at: Opening): Shelf {
   const { chainId, core, raiser } = at.signed;
-  return shelfOver(
-    `given:${at.by}`,
-    secret,
-    async () => [...(await answers({ chainId, core }, raiser)), ...(await passes({ chainId, core }, raiser))],
+  const older = at.older.map(({ name, secrets }) => shelfOver(`given:${name}`, secrets.given, async () => [], async () => false));
+  const shelf = shelfOver(
+    `given:${at.name}`,
+    at.secrets.given,
+    async () => {
+      const own = [...(await answers({ chainId, core }, raiser)), ...(await passes({ chainId, core }, raiser))];
+      const ids = new Set(own.map((one) => one.id));
+      // What came from other devices under earlier keys is on this one in its sealed events alone: it goes over with the rest.
+      return [...own, ...(await openOlder({ older })).filter((one) => !ids.has(one.id))];
+    },
     async (one) => {
       if (one.k === "shaken") {
         const r = cleanShaken(one.r);
@@ -180,6 +187,7 @@ function shelfOfAccount(at: Opening, secret: Hex): Shelf {
     },
     () => listed,
   );
+  return { ...shelf, older, proved: () => void provenKeys(at.by) };
 }
 
 /** What other devices put on the shelf before is here in its sealed events: opened into this tab's memory, then the shelf is visited. */
@@ -193,6 +201,7 @@ async function openAccount(): Promise<void> {
     const own = keys.get(copy.event.pubkey);
     for (const one of ((own && openCopy(own, copy.event)) ?? []) as Copied[]) if (account === mine && copy.ids.includes(one.id)) await mine.shelf.write(one).catch(() => false);
   }
+  for (const one of await openOlder(mine.shelf).catch(() => [])) if (account === mine) await mine.shelf.write(one).catch(() => false);
   if (account !== mine) return;
   tellCopies();
   await visitAccount();
@@ -200,16 +209,20 @@ async function openAccount(): Promise<void> {
 
 async function visitAccount(): Promise<void> {
   const mine = account;
-  if (mine && wanted && (await syncOn())) await syncShelf(mine.shelf, () => account === mine);
+  if (mine && wanted && (await syncOn()) && (await areLatest(mine.at, "given", () => void visitAccount()))) await syncShelf(mine.shelf, () => account === mine);
 }
 
 followAccount({
-  opened(at, secrets) {
+  opened(at) {
     arrived.clear();
     passed.clear();
-    const mine = (account = { shelf: shelfOfAccount(at, secrets.given), at });
+    const mine = (account = { shelf: shelfOfAccount(at), at });
     // A read that could not begin is not going: no screen waits for it.
     void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by, "unread"));
+  },
+  readAll() {
+    [wanted, listed] = [true, true];
+    return visitAccount();
   },
   closed() {
     account = undefined;

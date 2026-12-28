@@ -41,7 +41,7 @@ interface Double {
   wallet: SignedInWallet;
   address: Address;
   /** The key's own signature of typed data: the keys confirmation of an account that repeats. */
-  signTyped: (typed: Parameters<ReturnType<typeof privateKeyToAccount>["signTypedData"]>[0]) => Promise<Hex>;
+  signText: (text: string) => Promise<Hex>;
   /** What `wallet_getCallsStatus` answers from now on. */
   report(as: Report): void;
   batches: () => number;
@@ -108,7 +108,7 @@ function batchingWallet(key: Hex, opts: { refuse?: boolean } = {}): Double {
   return {
     wallet: createWalletClient({ account: account.address, chain: foundry, transport: custom({ request }) }) as SignedInWallet,
     address: account.address,
-    signTyped: (typed) => account.signTypedData(typed),
+    signText: (message) => account.signMessage({ message }),
     report: (as) => {
       reporting = as;
     },
@@ -128,10 +128,10 @@ function portsOf(double: Double, opts: { repeats: boolean; signal?: AbortSignal;
     account: async () => double.address,
     // An account that repeats signs with its key (keys are made only from a key's signature that
     // recovers to the raiser); one that differs answers differently each time.
-    signKeys: async (typed) =>
-      opts.repeats
-        ? { ok: true, signature: await double.signTyped(typed), kind: "key", wrapped: false }
-        : { ok: true, signature: `0x${(++n + 16 * ++run).toString(16).padStart(2, "0").repeat(65)}` as Hex, kind: "code", wrapped: false },
+    signKeys: {
+      text: async (text) => ({ ok: true, signature: opts.repeats ? await double.signText(text) : (`0x${(++n + 16 * ++run).toString(16).padStart(2, "0").repeat(65)}` as Hex) }),
+      typed: () => Promise.reject(new Error("the first form is not asked of a device with no Hands from it")),
+    },
     send: (calls, options) => sendCalls(env(opts.signal, opts.tick), double.wallet, calls, options),
     onStep: () => undefined,
     onSent: (record) => void sent.push(record),
@@ -328,7 +328,7 @@ describe("words that do not fit", () => {
     const double = batchingWallet(ANVIL_KEYS[1]!);
     const ports: Ports = {
       ...portsOf(double, { repeats: true }),
-      signKeys: () => Promise.reject(new Error("the account must not be asked for the keys")),
+      signKeys: { text: () => Promise.reject(new Error("the account must not be asked for the keys")), typed: () => Promise.reject(new Error("the account must not be asked for the keys")) },
       send: () => Promise.reject(new Error("nothing may be sent")),
     };
     expect(await raise(draft("т".repeat(161)), ctx, ports)).toEqual({
@@ -357,7 +357,7 @@ describe("gas paid in USDC", () => {
     const steps: string[] = [];
     const ports: Ports = {
       ...portsOf(double, { repeats: true }),
-      signKeys: () => Promise.reject(new Error("the account must not be asked for the keys")),
+      signKeys: { text: () => Promise.reject(new Error("the account must not be asked for the keys")), typed: () => Promise.reject(new Error("the account must not be asked for the keys")) },
       send: () => Promise.reject(new Error("nothing may be sent")),
       onStep: (step) => void steps.push(step),
       usdcGas: { gasUsdc: 5_000n },

@@ -1,15 +1,17 @@
 import type { FoundCopy, NostrEvent, OutboxEntry } from "@ahand/deliver";
-import { copySecretsOf, copyStoreKeyOf, copyText, describeHand, findLaterHands, handCopyKeys, inboxSecretOf, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, type CopyKeys, type CopySecrets, type CoreHand, type LaterHand, type KeysMessage } from "@ahand/sdk";
+import { copySecretsOf, describeHand, earlierStoreKeyOf, findLaterHands, handCopyKeys, inboxSecretOf, keyOfSeed, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, rootSeedOf, type CopyKeys, type CopySecrets, type CoreHand, type LaterHand, type KeysMessage } from "@ahand/sdk";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Hex } from "viem";
+import { privateKeyToAddress } from "viem/accounts";
 
 import { clientOf } from "../chain";
 import { config } from "../config";
 import { onWake } from "../shell/wake";
 import { signText } from "../wallet/text";
-import { copiesOf, copyKeysKept, deviceClock, dropCopies, dropCopyKeys, handKey, handsOf, importStoreKey, keepCopy, keepCopyKeys, markStored, onOwnWrite, outboxStore, loadPrefs, ownerKey, putIfAbsent, setPref, type CopyRecord, type HandRecord } from "./db";
+import { copiesOf, deviceClock, dropCopies, earlierKept, handKey, handsOf, importStoreKey, keepCopy, markStored, onOwnWrite, outboxStore, loadPrefs, ownerKey, putIfAbsent, setPref, turnName, type CopyRecord, type HandRecord } from "./db";
 import { cleanEntry, cleanRaised } from "./clean";
-import { tellOpenings } from "./keys";
+import { masterFor, provenKeys, tellOpenings, unlockedFor, type KeysSigner, type Unlocked } from "./keys";
+import { changeKeys, followTurn, lookMoved, tendWord, type ChangeOutcome, type Moved, type Side } from "./turn";
 
 /**
  * What a person's devices keep, on every one of them.
@@ -22,7 +24,7 @@ import { tellOpenings } from "./keys";
  *
  * Two shelves. The account's holds the Hands it raised: their words and their place in the book of
  * the device that raised them. Each Hand's record stands under keys of its own, made from the
- * account's two confirmations and the root key Core keeps, so no key a relay sees stands for the
+ * account's confirmation and the root key Core keeps, so no key a relay sees stands for the
  * account. A conversation's holds the person's own lines in it, and its keys come from the key the
  * conversation is written with.
  */
@@ -50,6 +52,10 @@ export interface Shelf {
   waited?: () => boolean;
   /** Every record of this device that belongs on the shelf. */
   mine(): Promise<Copied[]>;
+  /** The shelves of the account's earlier keys (store/turn.ts), on this device's own store: what they hold goes over to this one, and then they are let go of. */
+  older?: readonly Pick<Shelf, "by" | "ring">[];
+  /** Told when a copy another device sealed opened here. */
+  proved?: () => void;
   /** Writes what another device put there. False: it is not what it says, and is passed over until the next visit. Throws when that could not be told now: it is read again. */
   write(one: Copied): Promise<boolean>;
 }
@@ -133,6 +139,7 @@ function giveShelf(shelf: Shelf, live: () => boolean): Promise<void> {
   const run = async () => {
     const owed = await give(shelf, live).catch(() => true);
     if (live()) giveLater(shelf, live, owed);
+    if (live() && !owed) await letGoOlder(shelf).catch(() => undefined); // the next time then
   };
   const mine: { now: Promise<void>; next?: Promise<void> } = going ?? { now: Promise.resolve() };
   const job = mine.now.then(() => {
@@ -145,6 +152,39 @@ function giveShelf(shelf: Shelf, live: () => boolean): Promise<void> {
   gives.set(shelf, mine);
   void job.then(() => gives.get(shelf) === mine && mine.now === job && !mine.next && gives.delete(shelf));
   return job;
+}
+
+/** What this device holds of an account's earlier shelves, opened. */
+export async function openOlder(shelf: Pick<Shelf, "older">): Promise<Copied[]> {
+  const out = new Map<string, Copied>();
+  for (const older of shelf.older ?? []) {
+    const kept = await copiesOf(older.by);
+    if (kept.length === 0) continue;
+    const { openCopy, publicKeyOf } = await import("@ahand/deliver");
+    const byKey = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys]));
+    for (const copy of kept) {
+      const keys = byKey.get(copy.event.pubkey);
+      for (const one of ((keys && openCopy(keys, copy.event)) ?? []) as Copied[]) if (copy.ids.includes(one?.id)) out.set(one.id, { id: one.id, k: one.k, r: one.r });
+    }
+  }
+  return [...out.values()];
+}
+
+/** The copies under earlier keys whose every record relays hold under the present ones: the relays are asked to delete them, and this device lets go of them. */
+async function letGoOlder(shelf: Shelf): Promise<void> {
+  if (!shelf.older?.length) return;
+  const held = new Set((await copiesOf(shelf.by)).filter((copy) => copy.stored).flatMap((copy) => copy.ids));
+  for (const older of shelf.older) {
+    const gone = (await copiesOf(older.by)).filter((copy) => copy.ids.length > 0 && copy.ids.every((id) => held.has(id)));
+    if (gone.length === 0) continue;
+    const { publicKeyOf, signDeletion, storeBlobs } = await import("@ahand/deliver");
+    const byKey = new Map([...(await older.ring()).values()].map((keys) => [publicPart(keys, publicKeyOf), keys.rcpt]));
+    const under = new Map<string, string[]>();
+    for (const copy of gone) under.set(copy.event.pubkey, [...(under.get(copy.event.pubkey) ?? []), copy.id]);
+    const deletions = [...under].flatMap(([key, ids]) => (byKey.has(key) ? [signDeletion(byKey.get(key)!, ids, nowS(), 1059)] : []));
+    for (const relay of new Set(config.relays)) void storeBlobs([relay], deletions).catch(() => undefined);
+    await dropCopies(gone.map((copy) => copy.id));
+  }
 }
 
 /** What the relays did not keep is given again by itself, after a pause that doubles up to `MOST_WAIT_MS`: a relay that refuses is not pressed. */
@@ -253,6 +293,7 @@ async function round(shelf: Shelf, live: () => boolean): Promise<"read" | "unrea
   const onCopy = (copy: FoundCopy) => {
     if (known.has(copy.event.id)) return; // two relays brought it in the same moment
     known.add(copy.event.id);
+    shelf.proved?.();
     waits++;
     written = written.then(() => take(copy)).catch(() => void (lost = true)).then(() => {
       if (--waits > 0 || fresh === 0 || !live()) return;
@@ -390,7 +431,7 @@ export async function ringOf(secret: Hex, hands: readonly { rootKey: Hex }[]): P
 
 /* ─────────────────────────────────────────────────── the account's shelf ── */
 
-/** Where the account's shelf stands here: closed (its secrets are), off (the person turned sync off on this device), waiting for the account's second confirmation, being asked it, refused, or open. */
+/** Where the account's shelf stands here: closed (its keys are), off (the person turned sync off on this device), open; or the account's keys changed on another device, and it waits for the account to confirm the new ones, is being asked, or was refused. */
 export type CopyState = "closed" | "off" | "waiting" | "asking" | "refused" | "open";
 let state: CopyState = "closed";
 const stateListeners = new Set<() => void>();
@@ -437,43 +478,59 @@ export function useSyncOn(): boolean | undefined {
   );
 }
 /**
- * Off: every shelf closes at once and the copy secrets go from this device. What came from the
- * account's other devices stays as it is, and so does what the relays hold, sealed. On: the
- * account is asked its second confirmation again, if its keys are open here.
+ * Off: every shelf closes at once. What came from the account's other devices stays as it is, and
+ * so does what the relays hold, sealed. On: they open again, if the account's keys are open here.
  */
 export async function setSync(to: boolean): Promise<void> {
   await setPref("syncOff", to ? undefined : true);
   await syncOn();
   if (to) {
-    if (here) await opened(here);
+    if (here) await opened(here.signed, here.session);
     return;
   }
   closeShelves();
   setState(here ? "off" : "closed");
-  await dropCopyKeys();
 }
 
 export interface Opening {
   signed: KeysMessage;
-  master: Hex;
-  own: boolean;
+  session: Unlocked & { master: Hex };
+  /** `ownerKey` of the account. */
   by: string;
+  /** The account's name at the turn of its keys: what its shelves are kept under here. */
+  name: string;
+  secrets: CopySecrets;
+  older: { name: string; secrets: CopySecrets }[];
 }
-const copyStoreKey = async (at: Opening): Promise<CryptoKey> => importStoreKey(await copyStoreKeyOf(at.master));
+/** The shelves of a turn stand under the account's name, and under the turn's from the second on. */
+const shelfName = (by: string, turn: number | undefined): string => ((turn ?? 1) > 1 ? turnName(by, turn!) : by);
+/** The secrets the account's shelves of earlier turns were made from, with their names. */
+async function olderOf(by: string, session: Unlocked): Promise<Opening["older"]> {
+  const turns = Object.entries(session.earlier ?? {}).filter(([turn]) => turn !== "0");
+  return Promise.all(turns.map(async ([turn, master]) => ({ name: shelfName(by, Number(turn)), secrets: await copySecretsOf(master) })));
+}
 /** Whose keys are open in this tab, whether or not its shelf is. */
 let here: Opening | undefined;
 let account: Shelf | undefined;
 
-function shelfOf(at: Opening, secret: Hex): Shelf {
+function shelfOf(at: Opening): Shelf {
   const ours = (r: HandRecord) => r.chainId === at.signed.chainId && r.core?.toLowerCase() === at.signed.core.toLowerCase() && r.raiser?.toLowerCase() === at.signed.raiser.toLowerCase();
+  const ringFrom = async (from: Hex) => ringOf(from, await coreHands(at.signed.chainId, at.signed.core, at.signed.raiser, (await handsOf(at.signed.raiser)).filter(ours).map((r) => r.handId)));
   return {
-    by: at.by,
-    ring: async () => ringOf(secret, await coreHands(at.signed.chainId, at.signed.core, at.signed.raiser, (await handsOf(at.signed.raiser)).filter(ours).map((r) => r.handId))),
+    by: at.name,
+    ring: () => ringFrom(at.secrets.raised),
+    older: at.older.map(({ name, secrets }) => ({ by: name, ring: () => ringFrom(secrets.raised) })),
+    proved: () => void provenKeys(at.by),
     async mine() {
       const hands = (await handsOf(at.signed.raiser)).filter(ours);
       const roots = new Map((await coreHands(at.signed.chainId, at.signed.core, at.signed.raiser)).map((hand) => [hand.handId.toString(), hand.rootKey.toLowerCase()]));
       // Once the network has it: a raise that was refused is nobody's Hand.
-      return hands.filter((r) => !r.sealed && r.title !== "" && r.n >= 0 && roots.has(r.handId ?? "")).map(({ came: _came, ...r }) => ({ id: `raised:${r.intent}`, k: "raised", r, at: roots.get(r.handId!)! }));
+      const whole = await Promise.all(hands.filter((r) => !r.sealed && r.title !== "" && r.n >= 0 && roots.has(r.handId ?? "")).map((r) => withItsKeys(r, at.session)));
+      return whole.flatMap((one) => {
+        if (!one) return [];
+        const { came: _came, ...r } = one;
+        return [{ id: `raised:${r.intent}`, k: "raised", r, at: roots.get(r.handId!)! }];
+      });
     },
     async write(one) {
       const r = one.k === "raised" ? cleanRaised(one.r) : undefined;
@@ -484,8 +541,21 @@ function shelfOf(at: Opening, secret: Hex): Shelf {
   };
 }
 
+/**
+ * A Hand's record as another device can open it: one whose keys are from an earlier confirmation
+ * carries them, so a device that hears the present one alone has them too. Undefined when that
+ * confirmation was not heard here.
+ */
+export async function withItsKeys(r: HandRecord, session: Unlocked): Promise<HandRecord | undefined> {
+  if (r.inboxSecret !== undefined || (r.turn ?? 0) === (session.turn ?? 0)) return r;
+  const master = masterFor(session, r);
+  if (!master) return undefined;
+  const [inboxSecret, replySecret, seed] = await Promise.all([inboxSecretOf(master, r.book, r.n), replySecretOf(master, r.book, r.n), rootSeedOf(master, r.book, r.n)]);
+  return { ...r, inboxSecret, replySecret, seed };
+}
+
 /** Whether a Hand another device wrote down is the one Core keeps: raised by this account, under the keys the record stands for, and with these very words. */
-export async function isRaised(r: HandRecord, at: Opening, read: (handId: bigint) => Promise<{ coreHand: Pick<CoreHand, "raiser" | "rootKey" | "dataHash"> }> = (handId) => readHand(clientOf(r.chainId), at.signed.core, handId)): Promise<boolean> {
+export async function isRaised(r: HandRecord, at: Pick<Opening, "signed" | "session">, read: (handId: bigint) => Promise<{ coreHand: Pick<CoreHand, "raiser" | "rootKey" | "dataHash"> }> = (handId) => readHand(clientOf(r.chainId), at.signed.core, handId)): Promise<boolean> {
   if (!r.handId || r.n < 0 || !r.title) return false;
   const { coreHand } = await read(BigInt(r.handId));
   // The account wrote this Hand down once it was up: a node that knows none under the number is behind, and its answer is no answer.
@@ -493,12 +563,16 @@ export async function isRaised(r: HandRecord, at: Opening, read: (handId: bigint
   if (coreHand.raiser.toLowerCase() !== at.signed.raiser.toLowerCase()) return false;
   const { publicKeyOf } = await import("@ahand/deliver");
   try {
-    // An account of keys that differ keeps the Hand's own secrets in the record; for any other the root key is the master's.
-    if (r.inboxSecret === undefined && coreHand.rootKey.toLowerCase() !== (await rootKeyOf(at.master, r.book, r.n)).toLowerCase()) return false;
-    const inbox = publicKeyOf(r.inboxSecret ?? (await inboxSecretOf(at.master, r.book, r.n)));
-    const reply = replyAddressOf(r.replySecret ?? (await replySecretOf(at.master, r.book, r.n)));
+    const root = coreHand.rootKey.toLowerCase();
+    const master = masterFor(at.session, r);
+    // A record that carries the Hand's own secrets needs no master; for any other the root key is the master's.
+    if (r.inboxSecret === undefined && (!master || root !== (await rootKeyOf(master, r.book, r.n)).toLowerCase())) return false;
+    if (r.seed !== undefined && root !== privateKeyToAddress(keyOfSeed(r.seed)).toLowerCase()) return false;
+    const inbox = publicKeyOf(r.inboxSecret ?? (await inboxSecretOf(master!, r.book, r.n)));
+    const secret = r.replySecret ?? (master && (await replySecretOf(master, r.book, r.n)));
+    const reply = secret && replyAddressOf(secret);
     // A Hand raised where no relay was set up names no inbox, and an older one no reply key.
-    return [{ inbox: inbox as Hex, reply }, { inbox: inbox as Hex }, {}].some((names) => describeHand({ mode: r.mode, title: r.title, ...(r.content !== undefined ? { content: r.content } : {}), ...(r.salt && r.mode !== "public" ? { salt: r.salt } : {}), ...names }).dataHash.toLowerCase() === coreHand.dataHash.toLowerCase());
+    return [...(reply ? [{ inbox: inbox as Hex, reply }] : []), { inbox: inbox as Hex }, {}].some((names) => describeHand({ mode: r.mode, title: r.title, ...(r.content !== undefined ? { content: r.content } : {}), ...(r.salt && r.mode !== "public" ? { salt: r.salt } : {}), ...names }).dataHash.toLowerCase() === coreHand.dataHash.toLowerCase());
   } catch {
     return false; // words or keys that make no Hand
   }
@@ -506,7 +580,9 @@ export async function isRaised(r: HandRecord, at: Opening, read: (handId: bigint
 
 /** Others that open with the account's shelf and close with it (the helper's side, helped.ts). */
 export interface Follower {
-  opened(at: Opening, secrets: CopySecrets): void;
+  opened(at: Opening): void;
+  /** Reads the whole of its shelf, whatever screen is open. */
+  readAll(): Promise<void>;
   closed(): void;
 }
 const followers: Follower[] = [];
@@ -515,44 +591,120 @@ export function followAccount(one: Follower): void {
 }
 
 /**
- * The account's keys opened here. Its shelf opens with the copy keys this device keeps for it; on a
- * device that has none the account is asked its second confirmation, once. Not on /raise: there the
- * account is asked for the raise, and the question waits until the Hand is up (CopyAsk).
+ * The account's keys opened here, and its shelves with them: what this device has of them is shown at
+ * once.
  */
-async function opened(at: Opening): Promise<void> {
+async function opened(signed: KeysMessage, session: Unlocked): Promise<void> {
+  const { master } = session;
+  if (!master) return;
+  const by = ownerKey(signed.chainId, signed.core, signed.raiser);
+  const at: Opening = { signed, session: { ...session, master }, by, name: shelfName(by, session.turn), secrets: await copySecretsOf(master), older: await olderOf(by, session) };
+  if (unlockedFor(signed.chainId, signed.core, signed.raiser)?.master !== master) return; // the account left, or went over once more
+  // The same account under other keys, or once more: its shelves are others now, and a conversation's stays as it is.
+  if (account) for (const one of followers) one.closed();
+  account = undefined;
   here = at;
+  moved = undefined;
   if (config.relays.length === 0) return;
   if (!(await syncOn())) return here === at ? setState("off") : undefined;
-  const keys = (await copyKeysKept(at.by, await copyStoreKey(at)).catch(() => undefined)) ?? (at.own ? await copySecretsOf(at.master, undefined, at.signed) : undefined);
   if (here !== at) return;
-  if (keys) return open(at, keys);
-  setState("waiting");
-  if (!/\/raise$/.test(globalThis.location?.pathname ?? "")) await askSecond();
-}
-
-/** Asks the account's second confirmation and opens its shelf. */
-export async function askSecond(): Promise<void> {
-  const at = here;
-  if (!at || state === "asking" || state === "open" || state === "off") return;
-  setState("asking");
-  const host = new URL(config.site).host;
-  const answer = await signText(copyText(host, at.signed)).catch(() => ({ ok: false as const }));
-  if (here !== at) return;
-  const keys = answer.ok ? await copySecretsOf(at.master, { signature: answer.signature, host }, at.signed).catch(() => undefined) : undefined;
-  // Turned off while the window was open: the answer is not used.
-  if (here !== at || !(await syncOn())) return;
-  if (!keys) return setState("refused");
-  await open(at, keys);
-}
-
-async function open(at: Opening, keys: CopySecrets): Promise<void> {
-  await keepCopyKeys(at.by, keys, await copyStoreKey(at)).catch(() => undefined); // storage refused: asked again on the next visit
-  if (!(await syncOn())) return dropCopyKeys(); // turned off meanwhile
-  if (here !== at) return;
-  account = shelfOf(at, keys.raised);
+  account = shelfOf(at);
   setState("open");
-  for (const one of followers) one.opened(at, keys);
-  await syncAccount();
+  for (const one of followers) one.opened(at);
+  void syncAccount();
+}
+
+/** Done once the keys that opened last are this module's too. */
+let ready: Promise<void> = Promise.resolve();
+/** What the account said of its keys on another device, while this one has not gone over. */
+let moved: Moved | undefined;
+const looks = new WeakMap<Opening, Map<Side, { at: number; latest: Promise<boolean> }>>();
+/** An answer older than this is asked for again: a page may stand open for days (ms). */
+const LOOK_AGAIN_MS = 10 * 60_000;
+/**
+ * Whether the keys that are open are the account's latest (store/turn.ts), asked for each side apart
+ * and again after a while: nothing is given to a shelf or asked of it before. False: they changed on another
+ * device, and the account is to confirm the new ones, or too few relays answered to say; then `again`
+ * is called after a while. An account's own secret has no turns.
+ */
+export function areLatest(at: Opening, side: Side, again: () => void = () => undefined): Promise<boolean> {
+  const sides = looks.get(at) ?? new Map<Side, { at: number; latest: Promise<boolean> }>();
+  looks.set(at, sides);
+  const known = sides.get(side);
+  if (known && deviceClock() - known.at < LOOK_AGAIN_MS) return known.latest;
+  const look = (async () => {
+    const { turn } = at.session;
+    const found = turn === undefined ? "here" : await lookMoved(at.signed, at.secrets[side], turn).catch(() => "unread" as const);
+    if (here !== at) return false;
+    if (found === "here") {
+      void tend(at, side).catch(() => undefined);
+      return true;
+    }
+    if (found === "unread") {
+      settleShelf(side === "raised" ? at.name : `given:${at.name}`, "unread");
+      setTimeout(() => {
+        sides.delete(side);
+        if (here === at) again();
+      }, ASKED_AGAIN_MS);
+      return false;
+    }
+    if (!moved) {
+      moved = found;
+      if (await syncOn()) setState("waiting");
+    }
+    return false;
+  })();
+  sides.set(side, { at: deviceClock(), latest: look });
+  return look;
+}
+
+/** The word that the keys changed is looked after by every device that went over. */
+async function tend(at: Opening, side: Side): Promise<void> {
+  const { master, turn } = at.session;
+  if (turn === undefined || at.older.length === 0) return;
+  const kept = await earlierKept(at.by, turn, await importStoreKey(await earlierStoreKeyOf(master)));
+  if (kept?.moved) await tendWord({ turn, said: kept.moved }, at.secrets[side], at.older.map((one) => one.secrets[side]));
+}
+
+/** Asks the account to confirm the keys it went over to on another device. True once this one has gone over too. */
+export async function askMoved(): Promise<boolean> {
+  const [at, to] = [here, moved];
+  if (!at || !to || state === "asking" || state === "off") return false;
+  setState("asking");
+  const outcome = await followTurn(at.signed, to, { text: signText }).catch(() => ({ ok: false as const }));
+  // Gone over: `opened` was told, and says where the shelf stands now.
+  if (outcome.ok) await ready;
+  else if (here === at && (await syncOn())) setState("refused");
+  return outcome.ok;
+}
+
+/**
+ * Changes the account's keys (store/turn.ts `changeKeys`). Both shelves are read to the end first: from
+ * then on no device reads the earlier ones, and what only they hold must be here to go over.
+ */
+export async function changeAccountKeys(sign: KeysSigner): Promise<ChangeOutcome> {
+  await ready;
+  const at = here;
+  if (!at || !account || moved) return { ok: false, reason: "no-keys" };
+  wanted = true;
+  await Promise.all([syncAccount(), ...followers.map((one) => one.readAll())]);
+  if (moved || here !== at) return { ok: false, reason: "no-keys" };
+  if (settled.get(at.name) !== "read" || settled.get(`given:${at.name}`) !== "read") return { ok: false, reason: "relays" };
+  const outcome = await changeKeys(at.signed, sign).catch(() => ({ ok: false, reason: "failed" }) as const);
+  if (outcome.ok) await ready;
+  return outcome;
+}
+
+/** How long a raise waits to hear whether the account's keys changed elsewhere (ms). */
+const LATEST_WAIT_MS = 4_000;
+/**
+ * Before a Hand's keys are made: whether these are the account's latest, as far as the relays say in a
+ * few seconds. False: they changed on another device, and the account did not confirm the new ones.
+ */
+export async function latestKeys(): Promise<boolean> {
+  await ready;
+  if (here && config.relays.length > 0 && (await syncOn())) await Promise.race([areLatest(here, "raised"), new Promise((resolve) => setTimeout(resolve, LATEST_WAIT_MS))]);
+  return moved === undefined || askMoved();
 }
 
 /**
@@ -589,7 +741,7 @@ export function useShelfRead(now: () => ShelfRead): ShelfRead {
 
 async function syncAccount(): Promise<void> {
   const shelf = account;
-  if (!shelf || !wanted || !(await syncOn())) return;
+  if (!shelf || !wanted || !here || !(await syncOn()) || !(await areLatest(here, "raised", () => void syncAccount()))) return;
   await syncShelf(shelf, () => account === shelf);
   await giveLines().catch(() => undefined);
 }
@@ -616,7 +768,9 @@ export async function giveLines(): Promise<void> {
   }
   for (const [handId, r] of due) {
     if (here !== at) return;
-    await openLines(r.inboxSecret ?? (await inboxSecretOf(at.master, r.book, r.n)), (entry) => entry.envelope.kind === "note" && entry.chatKey === undefined && entry.envelope.hand.handId === handId && entry.envelope.hand.chainId === r.chainId && entry.envelope.hand.core.toLowerCase() === at.signed.core.toLowerCase());
+    const master = masterFor(at.session, r);
+    const secret = r.inboxSecret ?? (master && (await inboxSecretOf(master, r.book, r.n)));
+    if (secret) await openLines(secret, (entry) => entry.envelope.kind === "note" && entry.chatKey === undefined && entry.envelope.hand.handId === handId && entry.envelope.hand.chainId === r.chainId && entry.envelope.hand.core.toLowerCase() === at.signed.core.toLowerCase());
   }
 }
 
@@ -628,6 +782,7 @@ export function tellCopies(): void {
 function left(raiser: string): void {
   if (!here?.by.endsWith(`:${raiser.toLowerCase()}`)) return;
   here = undefined;
+  moved = undefined;
   closeShelves();
   setState("closed");
 }
@@ -724,6 +879,6 @@ onWake(() => {
   });
 });
 tellOpenings({
-  opened: (signed, master, own) => void opened({ signed, master, own, by: ownerKey(signed.chainId, signed.core, signed.raiser) }).catch(() => undefined),
+  opened: (signed, session) => void (ready = opened(signed, session).catch(() => undefined)),
   forgotten: left,
 });

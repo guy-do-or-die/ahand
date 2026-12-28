@@ -1,6 +1,6 @@
 import type { Hex } from "viem";
 
-import { deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwners } from "./db";
+import { addSpareKey, deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwners } from "./db";
 
 /**
  * An account's store key carried across a reload of this tab, so that a person who is logged in
@@ -9,6 +9,9 @@ import { deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwne
  * "sealing"): it signs nothing, rebuilds no link and no inbox key, and does not open the secrets of the
  * account's copies on the relays; those still wait for the confirmation. A Hand that came from
  * another device, or was raised with keys of its own, has them in that store.
+ *
+ * An account that went over to other keys, or confirmed in the first form before, has the store
+ * keys of its earlier confirmations carried behind the present one, in the same way.
  *
  * How it is carried. The key is split into two shares, each alone a random string:
  *
@@ -44,14 +47,15 @@ import { deviceClock, dropStoreKeysOf, importStoreKey, setStoreKey, storeKeyOwne
 export const KEY_CARRY_MS = 10 * 60_000;
 
 const NAME_TAG = "ahand-key:";
-const HEX32 = /^0x[0-9a-f]{64}$/;
+/** One key, or several one after another. */
+const KEYS = /^0x([0-9a-f]{64})+$/;
 
 /** `ownerKey` → the key's bytes, its random slot id, and the share of it that stands in `window.name`. */
 const held = new Map<string, { slot: string; key: Hex; pad: Hex }>();
 let watching = false;
 
-const xor = (a: Hex, b: Hex): Hex => `0x${Array.from({ length: 32 }, (_, i) => (parseInt(a.slice(2 + 2 * i, 4 + 2 * i), 16) ^ parseInt(b.slice(2 + 2 * i, 4 + 2 * i), 16)).toString(16).padStart(2, "0")).join("")}`;
-const randomPad = (): Hex => `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+const xor = (a: Hex, b: Hex): Hex => `0x${Array.from({ length: (a.length - 2) / 2 }, (_, i) => (parseInt(a.slice(2 + 2 * i, 4 + 2 * i), 16) ^ parseInt(b.slice(2 + 2 * i, 4 + 2 * i), 16)).toString(16).padStart(2, "0")).join("")}`;
+const randomPad = (length: number): Hex => `0x${Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 const randomSlot = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** Our own `window.name`, or a free one: never one that something else set. */
@@ -91,16 +95,16 @@ function watch(): void {
   });
 }
 
-/** The bytes of the store key this tab holds for an account, if it holds a derived one. */
+/** The bytes of the store keys this tab holds for an account, if it holds a derived one. */
 export function heldKey(by: string): Hex | undefined {
   return held.get(by)?.key;
 }
 
 /** Keeps a derived store key's bytes in this tab, to carry them across a reload. */
 export function holdKey(by: string, key: Hex): void {
-  if (!HEX32.test(key)) return;
+  if (!KEYS.test(key)) return;
   if (held.get(by)?.key === key) return;
-  held.set(by, { slot: randomSlot(), key, pad: randomPad() });
+  held.set(by, { slot: randomSlot(), key, pad: randomPad((key.length - 2) / 2) });
   writeName();
   watch();
 }
@@ -158,7 +162,7 @@ export function takeCarriedKeys(): [string, Hex][] {
     const pad = pads[slot];
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const { by, share } = entry as { by?: unknown; share?: unknown };
-    if (typeof by === "string" && by.length > 0 && typeof share === "string" && typeof pad === "string" && HEX32.test(share) && HEX32.test(pad)) {
+    if (typeof by === "string" && by.length > 0 && typeof share === "string" && typeof pad === "string" && KEYS.test(share) && KEYS.test(pad) && share.length === pad.length) {
       out.push([by, xor(share as Hex, pad as Hex)]);
     }
   }
@@ -169,7 +173,9 @@ export function takeCarriedKeys(): [string, Hex][] {
 export async function openCarried(keys: [string, Hex][]): Promise<void> {
   for (const [by, key] of keys) {
     try {
-      setStoreKey(by, await importStoreKey(key));
+      const [now, ...before] = await Promise.all(key.slice(2).match(/.{64}/g)!.map((one) => importStoreKey(`0x${one}`)));
+      setStoreKey(by, now!);
+      for (const one of before) addSpareKey(by, one);
       holdKey(by, key);
     } catch {
       // not a key: the confirmation opens the store

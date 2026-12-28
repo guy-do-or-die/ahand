@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import type { EIP1193Provider, Hex } from "viem";
+import type { EIP1193Provider } from "viem";
+import { generatePrivateKey, privateKeyToAccount, setSignEntropy } from "viem/accounts";
 
 import type { PrivyHost } from "../src/wallet/privy";
 import { PrivyUnavailableError } from "../src/wallet/privy";
@@ -737,8 +738,15 @@ describe("the screen", () => {
     expect(who.whoByClient()).toBe(true);
     const { unlock } = await import("../src/store/keys");
     let asked = 0;
-    const fresh = async () => ({ ok: true as const, signature: `0x${(++asked).toString(16).padStart(2, "0").repeat(65)}` as Hex, kind: "code" as const, wrapped: false });
-    expect(await unlock(Number(CHAIN), "0x313469E9EC48AaEAE9470496841c50446E28dB49", ACCOUNT, fresh)).toEqual({ ok: true, unlocked: { repeats: false } });
+    let message = "";
+    const key = privateKeyToAccount(generatePrivateKey());
+    const fresh = async () => {
+      asked++;
+      setSignEntropy(true);
+      return { ok: true as const, signature: await key.signMessage({ message }).finally(() => setSignEntropy("0x")), kind: "key" as const, wrapped: false };
+    };
+    const sign = { text: (text: string) => ((message = text), fresh()), typed: () => Promise.reject(new Error("the first form is not asked of a new account")) };
+    expect(await unlock(Number(CHAIN), "0x313469E9EC48AaEAE9470496841c50446E28dB49", key.address, sign, { sure: true })).toEqual({ ok: true, unlocked: { repeats: false } });
     expect(asked).toBe(2);
   });
 

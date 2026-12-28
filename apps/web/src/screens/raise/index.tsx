@@ -11,11 +11,12 @@ import { cameBack, keepInTab, keptInTab } from "../../tab-kept";
 import { clientOf, useChainStatus, useCost, useNow } from "../../chain";
 import { t, useLang, type Lang } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
+import { latestKeys } from "../../store/copies";
 import type { Mode } from "../../store/db";
 import { TID } from "../../testids";
 import { Busy, ChipRow, CostLine, costMoney, ethText, StepList, TermPick, HandCard, Disclose, ErrorBand, MoneyInput, Proof, QuietButton, SwipeButton, stepOf, TxRail, count, day, money, percent, useLens, type MoneyReading, type TxReached, useSideSwipe, Title, ActButton, Loading } from "../../ui";
 import { Go, Section, Sectioned, SectionedScreen, WaitNote } from "../../ui/Sectioned";
-import { ConnectSheet, connectedWallet, freeAtPress, ownWindow, useFree, useSend, useTypedSigner, useWallet } from "../../wallet";
+import { ConnectSheet, connectedWallet, freeAtPress, ownWindow, useFree, useKeysSigner, useSend, useWallet } from "../../wallet";
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
@@ -134,7 +135,7 @@ export default function RaiseScreen() {
   const now = useNow();
   const wallet = useWallet();
   const tx = useSend();
-  const signer = useTypedSigner();
+  const signer = useKeysSigner();
   // How many times this press has asked for the keys confirmation: the second is the check.
   const keysAsked = useRef(0);
   const [keysAgain, setKeysAgain] = useState(false);
@@ -410,11 +411,15 @@ export default function RaiseScreen() {
       const outcome = await raise(draft, { ...ctx, maxExpiryPeriod: facts.cap }, {
         raiser,
         account: async () => (await connectedWallet())?.account.address,
-        signKeys: (typed) => {
-          keysAsked.current += 1;
-          setKeysAgain(keysAsked.current > 1);
-          return signer.sign(typed);
+        signKeys: {
+          ...signer.sign,
+          text: (text) => {
+            keysAsked.current += 1;
+            setKeysAgain(keysAsked.current > 1);
+            return signer.sign.text(text);
+          },
         },
+        latestKeys,
         send: (calls, options) => tx.send(calls, { ...options, ...(paid ? { free: "raise" as const } : {}) }),
         free: paid,
         onStep: (step, of) => setPhase({ kind: "working", step, of }),
@@ -437,7 +442,7 @@ export default function RaiseScreen() {
       return;
     }
     setPhase({ kind: "up", up });
-    const outcome = await rebuild(up, ctx, { raiser, signKeys: (typed) => signer.sign(typed), onStep: () => undefined });
+    const outcome = await rebuild(up, ctx, { raiser, signKeys: signer.sign, onStep: () => undefined });
     setShowing(false);
     if (outcome.ok) setPhase({ kind: "up", up: outcome.up });
     else setProblem(outcome.problem);

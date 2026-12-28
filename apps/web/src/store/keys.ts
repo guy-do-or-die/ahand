@@ -1,12 +1,14 @@
-import { keyFileLine, keysMarkOf, keysTypedData, masterOf, masterOfOwnSecret, newOwnSecret, NotAKeySignatureError, readKeyFile, storeKeyOf, type KeysMessage } from "@ahand/sdk";
+import { earlierStoreKeyOf, keyFileLine, keysMarkOf, keysText, keysTypedData, masterOf, masterOfOwnSecret, masterOfText, newOwnSecret, NotAKeySignatureError, readKeyFile, storeKeyOf, type KeysMessage } from "@ahand/sdk";
 import { useSyncExternalStore } from "react";
 import type { Address, Hex } from "viem";
 
+import { config } from "../config";
+import type { TextOutcome } from "../wallet/text";
 import type { TypedOutcome } from "../wallet/useTypedSigner";
 import { inWebClient } from "../miniapp";
 import { onWhoChange, whoByClient, whoNow } from "../wallet/who";
 import { dropHeld, dropHeldFor, heldKey, holdKey, keepStoreKeysOf } from "./key-carry";
-import { bookOf, deviceStoreKey, dropStoreKeysOf, importStoreKey, keepMark, keepOwnKey, keepOwnSecret, keptMark, openOwnSecret, ownerKey, ownKeyOf, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey, type OwnKey } from "./db";
+import { addSpareKey, bookOf, deviceStoreKey, dropStoreKeysOf, earlierKept, handsOf, importStoreKey, keepEarlier, keepMark, keepOwnKey, keepOwnSecret, keepTurn, keptMark, openOwnSecret, ownerKey, ownKeyOf, sealKept, setRepeats, setStoreKey, takeDeviceStoreKey, turnHere, turnName, type Earlier, type OwnKey } from "./db";
 import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passkey";
 
 /**
@@ -17,11 +19,18 @@ import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passke
  * request; a reload asks again. One confirmation serves the whole tab: a raise that asked it
  * leaves /my unlocked for the same account, chain and Core, and the other way round.
  *
- * First time on this device for an account, the confirmation is asked twice and the answers
- * compared; the verdict ("repeats" or not) is kept in the device's `books`. An account whose
- * answers differ (a passkey, an MPC or smart account) gives no master: nothing is derived from it.
- * Nor does one whose answers repeat but are not its own key's signature (a smart account with a
- * key owner, a wrapped one): its verdict stays "repeats", and `notKey` says why there is no master.
+ * It is one text for everything (@ahand/sdk `keysText`): it names the site, so a wallet that knows its
+ * shape warns when another site asks it, and one answer opens the links, the replies and what the
+ * account's other devices keep (store/copies.ts).
+ *
+ * An account whose answers differ (an MPC account, a wallet that signs with fresh randomness) must be
+ * told apart before a Hand's keys are made from one: no later visit would get them again. So the
+ * answer is asked a second time and compared before the first raise (`sure`), unless it has shown
+ * already that it repeats: on an earlier visit to this device, or by opening what another device of
+ * the account sealed (`provenKeys`). Until then `once` stands on it, and what the device writes for
+ * the account is sealed with the device's own key, never with one no later visit may get. The verdict ("repeats" or not)
+ * is kept in the device's `books`. An account whose answers differ gives no master, and nor does one
+ * whose answer is not its own key's signature (a smart account, a passkey): `notKey`.
  *
  * The verdict is watched ever after. With it the device keeps a mark of what the first
  * confirmation gave (`keysMarkOf` of the master: not a secret, and nothing of any key), and every
@@ -30,7 +39,12 @@ import { browserPasskeys, type PasskeyPort, type PasskeyProblem } from "./passke
  * such a visit the account is served as one whose answers differ: a new Hand's keys are made at
  * random and kept by the device, never derived from an answer no later visit can get again. What
  * was raised from the earlier answer stays sealed until that answer is back, and then both open.
- * A device that holds the verdict and no mark yet (an earlier build's) asks twice once more.
+ *
+ * Earlier keys. The confirmation has turns: a person who fears for their keys goes over to the next
+ * one (store/turn.ts), and a Hand's record says which turn its keys are from. Before the text there
+ * was a first form, typed data that names no site (`keysTypedData`), turn 0 here. A device that
+ * raised Hands with it asks for it once more, beside the text. The masters of earlier turns are then
+ * kept on the device, sealed under a key only the present one gives, so each is asked once.
  *
  * The same confirmation opens what the device keeps for the account: its store key is derived
  * from the master and handed to the store for as long as the account is in (`openStore`), and let
@@ -60,6 +74,34 @@ export interface Unlocked {
   changed?: true;
   /** The master is the account's own secret's, from a passkey of this site or a key file. */
   own?: OwnKey["way"];
+  /** Which turn of the confirmation the master is from; absent for an own secret's. */
+  turn?: number;
+  /** The masters of the account's earlier turns, 0 for the first form of the confirmation. */
+  earlier?: Record<number, Hex>;
+  /** Heard once, and nothing has shown yet that the account answers the same way again: no new Hand's keys are made from it. */
+  once?: true;
+}
+
+/** Asks the account: for the text, and for the confirmation's first form. */
+export interface KeysSigner {
+  text(text: string): Promise<TextOutcome>;
+  typed(typed: KeysTyped): Promise<TypedOutcome>;
+}
+
+/** The site the text names: the one this build is, wherever it is opened from. */
+export const KEYS_HOST = new URL(config.site).host;
+
+/** The master a Hand's keys were made from, if it is among those this confirmation opened. */
+export function masterFor(session: Pick<Unlocked, "master" | "turn" | "earlier">, record: { turn?: number }): Hex | undefined {
+  const turn = record.turn ?? 0;
+  return turn === (session.turn ?? 0) ? session.master : session.earlier?.[turn];
+}
+
+/** Every master this confirmation opened, with what a Hand's record says of it: the present one first. */
+export function mastersOf(session: Unlocked): { master: Hex; turn?: number }[] {
+  if (!session.master) return [];
+  const before = Object.entries(session.earlier ?? {}).map(([turn, master]) => ({ master, ...(turn === "0" ? {} : { turn: Number(turn) }) }));
+  return [{ master: session.master, ...(session.turn === undefined ? {} : { turn: session.turn }) }, ...before];
 }
 
 /** The mark kept for an account whose confirmation repeats and gives no master. */
@@ -94,10 +136,19 @@ export function sessionKey(chainId: number, core: string, raiser: string): strin
  */
 async function openStore(by: string, session: Unlocked): Promise<void> {
   try {
-    if (session.master) {
-      const bytes = await storeKeyOf(session.master);
-      // Carried into this load already (key-carry.ts): the same key, so nothing is read again.
-      if (heldKey(by) !== bytes) setStoreKey(by, await importStoreKey(bytes));
+    if (session.master && session.once) {
+      dropHeldFor(by);
+      setStoreKey(by, await deviceStoreKey(by));
+      for (const one of mastersOf(session)) addSpareKey(by, await importStoreKey(await storeKeyOf(one.master)));
+    } else if (session.master) {
+      const all = await Promise.all(mastersOf(session).map((one) => storeKeyOf(one.master)));
+      const bytes: Hex = `0x${all.map((one) => one.slice(2)).join("")}`;
+      // Carried into this load already (key-carry.ts): the same keys, so nothing is read again.
+      if (heldKey(by) !== bytes) {
+        const [now, ...before] = await Promise.all(all.map(importStoreKey));
+        setStoreKey(by, now!);
+        for (const one of before) addSpareKey(by, one);
+      }
       holdKey(by, bytes);
       // What a "changed" visit sealed with the device's key opens beside it.
       await takeDeviceStoreKey(by).catch(() => false);
@@ -166,8 +217,8 @@ export function useSessionVersion(): number {
  * place): the master must not outlive the account's presence, or "Log out" would leave a tab
  * that can still rebuild its links and open its replies until someone reloads it.
  */
-let atOpening: { opened(signed: KeysMessage, master: Hex, own: boolean): void; forgotten(raiser: string): void } | undefined;
-/** What is told when an account's keys open here and when the account leaves (store/copies.ts). `own`: from its own secret, not a wallet's confirmation. */
+let atOpening: { opened(signed: KeysMessage, session: Unlocked): void; forgotten(raiser: string): void } | undefined;
+/** What is told when an account's keys open here, and when they go over to a later turn or the account leaves (store/copies.ts). */
 export function tellOpenings(who: NonNullable<typeof atOpening>): void {
   atOpening = who;
 }
@@ -197,74 +248,210 @@ export async function repeatsOnDevice(raiser: Address): Promise<boolean | undefi
 }
 
 /**
- * Asks the account for the keys confirmation, twice until this device holds something to compare
- * the answer with (once when it is a Farcaster phone app's own wallet, which repeats), and keeps the result for this tab.
+ * Asks the account for the keys confirmation and keeps the result for this tab. `sure`: a Hand's keys
+ * are to be made from it, so an answer nothing has shown to repeat is asked a second time.
  */
-export async function unlock(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>, passkeys: PasskeyPort = browserPasskeys): Promise<UnlockOutcome> {
+export async function unlock(chainId: number, core: Address, raiser: Address, sign: KeysSigner, options: { sure?: boolean; passkeys?: PasskeyPort } = {}): Promise<UnlockOutcome> {
   const key = sessionKey(chainId, core, raiser);
+  const signed = { chainId, core, raiser };
   refused.delete(key);
   const asker = inNow();
   const own = await ownKeyOf(raiser, key).catch(() => undefined);
-  const outcome = (own ? await openOwn({ chainId, core, raiser }, own, passkeys, asker) : undefined) ?? (await ask(chainId, core, raiser, sign, asker));
+  const before = unlocked.get(key);
+  let outcome: UnlockOutcome = options.sure && before?.master ? { ok: true, unlocked: before } : ((own ? await openOwn(signed, own, options.passkeys ?? browserPasskeys, asker) : undefined) ?? (await ask(signed, sign, asker)));
+  if (outcome.ok && options.sure && outcome.unlocked.once) outcome = await prove(signed, outcome.unlocked, sign, asker);
   // An account that left meanwhile is not remembered as refused: back in, its lock opens as usual.
-  if (!outcome.ok && inNow() === asker) {
+  if (!outcome.ok && inNow() === asker && !unlocked.has(key)) {
     refused.add(key);
     emit();
   }
   return outcome;
 }
 
-async function ask(chainId: number, core: Address, raiser: Address, sign: (typed: KeysTyped) => Promise<TypedOutcome>, asker: string | undefined): Promise<UnlockOutcome> {
+const failed = (err: unknown): UnlockOutcome => ({ ok: false, reason: "failed", message: err instanceof Error ? err.message : String(err) });
+const LEFT: UnlockOutcome = { ok: false, reason: "failed", message: "the account left before its keys were opened" };
+
+/** The master of an answer; undefined for one that is not a key's own signature. Only that refusal is caught: any other failure is reported, never turned into a locked copy. */
+async function heard(master: Promise<Hex>): Promise<Hex | undefined> {
+  try {
+    return await master;
+  } catch (err) {
+    if (err instanceof NotAKeySignatureError) return undefined;
+    throw err;
+  }
+}
+
+/** Whether this device raised Hands from the confirmation's first form: their keys, and what is sealed beside them, need it. */
+async function raisedAtFirst(signed: KeysMessage): Promise<boolean> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  const hands = await handsOf(signed.raiser).catch(() => []);
+  return hands.some((r) => ownerKey(r.chainId, r.core, r.raiser) === by && r.n >= 0 && r.turn === undefined && r.inboxSecret === undefined && r.came !== true);
+}
+
+async function ask(signed: KeysMessage, sign: KeysSigner, asker: string | undefined): Promise<UnlockOutcome> {
+  const { chainId, core, raiser } = signed;
   const by = sessionKey(chainId, core, raiser);
-  const typed = keysTypedData(chainId, core, raiser);
-  const first = await sign(typed);
+  const turn = await turnHere(raiser, by).catch(() => 1);
+  const first = await sign.text(keysText(KEYS_HOST, signed, turn));
   if (!first.ok) return first;
-  let verdict = await repeatsOnDevice(raiser);
-  // A Farcaster phone app's account is the one wallet the app itself keeps, and it is taken to answer
-  // the same each time: it is not asked twice. Were it ever to answer differently, the mark kept below
-  // tells, as for any account whose answers changed. In Farcaster's web client the account is whatever
-  // extension the person chose there, one that signs with fresh randomness too: asked twice, as on the site.
-  const phoneApps = whoByClient() && !inWebClient();
-  if (verdict === undefined && phoneApps) {
-    verdict = true;
-    await setRepeats(raiser, true).catch(() => undefined);
-  }
-  const kept = verdict ? await keptMark(raiser, by).catch(() => undefined) : undefined;
-  // Asked again when there is nothing to compare the answer with: no verdict yet, or a verdict and no mark.
-  let same = verdict === true;
-  if (verdict === undefined || (verdict && kept === undefined && !phoneApps)) {
-    const second = await sign(typed);
-    if (!second.ok) return second;
-    same = first.signature.toLowerCase() === second.signature.toLowerCase();
-    if (verdict === undefined) await setRepeats(raiser, same).catch(() => undefined); // storage refused: the verdict holds for this tab
-  }
-  // Keys are made only from a key's own signature that recovers to the raiser (the SDK refuses an
-  // account's or a passkey's, which may be stored or predictable): for such a signature this device
-  // keeps a random seed and inbox, as it does when answers differ. Only that refusal is caught; any
-  // other failure is reported, never turned into a locked copy.
-  // An account that repeated before and does not now has changed, and its verdict stays: the
-  // earlier answer may come back, and what was made from it with it.
-  let result: Unlocked = verdict && !same ? { repeats: false, changed: true } : { repeats: false };
-  if (same) {
-    let master: Hex | undefined;
-    try {
-      master = await masterOf(first.signature, { chainId, core, raiser });
-    } catch (err) {
-      if (!(err instanceof NotAKeySignatureError)) return { ok: false, reason: "failed", message: err instanceof Error ? err.message : String(err) };
-    }
+  let result: Unlocked;
+  try {
+    const verdict = await repeatsOnDevice(raiser);
+    const master = await heard(masterOfText(first.signature, KEYS_HOST, signed, turn));
+    const kept = await keptMark(raiser, turnName(by, turn)).catch(() => undefined);
     const mark = master ? await keysMarkOf(master) : NO_MASTER;
-    if (kept === undefined) await keepMark(raiser, by, mark).catch(() => undefined); // storage refused: asked twice again next time
-    const was = kept ?? mark;
-    if (was === NO_MASTER) result = { repeats: true, notKey: true };
-    else if (master && was === mark) result = { master, repeats: true };
-    else result = { repeats: false, changed: true };
+    if (kept === NO_MASTER || (kept === undefined && !master)) {
+      // What such an account gives is never made into keys: a raise need not ask it (`repeats` false in the book).
+      result = { repeats: true, notKey: true };
+      if (verdict === undefined) await setRepeats(raiser, false).catch(() => undefined);
+      if (kept === undefined) await keepMark(raiser, turnName(by, turn), mark).catch(() => undefined);
+    } else if (kept !== undefined && kept !== mark) {
+      // It repeated before and does not now: it has changed, and its verdict stays, for the earlier answer may
+      // come back, and what was made from it with it. Never seen to repeat: its answers differ.
+      result = verdict ? { repeats: false, changed: true } : { repeats: false };
+      if (verdict === undefined) await setRepeats(raiser, false).catch(() => undefined);
+    } else if (!master || verdict === false) result = { repeats: false };
+    else {
+      const opened = await withEarlier(signed, turn, master, sign);
+      if ("ok" in opened) return opened;
+      if (!opened.masters) result = { repeats: false, changed: true };
+      else {
+        // The one wallet a Farcaster phone app itself keeps is taken to answer the same each time. In
+        // Farcaster's web client the account is whatever extension the person chose there: as on the site.
+        const phoneApps = whoByClient() && !inWebClient();
+        const sure = kept !== undefined || phoneApps || opened.repeated === true;
+        if (sure && verdict === undefined) await setRepeats(raiser, true).catch(() => undefined);
+        // Of an account that repeated before the text, a lone answer is not kept: were it not the one that comes back, the account would stay "changed" for good.
+        if (kept === undefined && (sure || verdict === undefined)) await keepMark(raiser, turnName(by, turn), mark).catch(() => undefined);
+        result = { master, turn, repeats: true, ...(Object.keys(opened.masters).length > 0 ? { earlier: opened.masters } : {}), ...(sure ? {} : { once: true as const }) };
+      }
+    }
+  } catch (err) {
+    return failed(err);
   }
-  // The store key first: whoever hears that the account is unlocked reads and writes sealed records at once.
-  if (!(await openWhileIn(raiser, by, result, asker))) return { ok: false, reason: "failed", message: "the account left before its keys were opened" };
-  unlocked.set(by, result);
+  return enter(signed, result, asker);
+}
+
+/**
+ * The masters of the account's earlier turns: those this device keeps, and the first form's, asked
+ * for here once if this device raised Hands from it. None at all (`masters` undefined) when that
+ * answer is not the one this device knows: such an account has changed. `repeated`: it is the one, heard now.
+ */
+async function withEarlier(signed: KeysMessage, turn: number, master: Hex, sign: KeysSigner): Promise<{ masters: Earlier["masters"] | undefined; repeated?: boolean } | Extract<UnlockOutcome, { ok: false }>> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  const key = await importStoreKey(await earlierStoreKeyOf(master));
+  const kept = await earlierKept(by, turn, key).catch(() => undefined);
+  const masters = { ...kept?.masters };
+  if (masters[0] !== undefined || !(await raisedAtFirst(signed))) return { masters };
+  const typed = await sign.typed(keysTypedData(signed.chainId, signed.core, signed.raiser));
+  if (!typed.ok) return typed;
+  const first = await firstMaster(signed, typed.signature);
+  if (!first) return { masters: undefined };
+  masters[0] = first.master;
+  await keepEarlier(by, turn, { ...kept, masters }, key).catch(() => undefined); // storage refused: asked again on the next visit
+  return { masters, repeated: first.known };
+}
+
+/** The first form's master from its answer; undefined for one that is not a key's, or not the one this device knows. */
+async function firstMaster(signed: KeysMessage, signature: Hex): Promise<{ master: Hex; known: boolean } | undefined> {
+  const was = await keptMark(signed.raiser, sessionKey(signed.chainId, signed.core, signed.raiser)).catch(() => undefined);
+  const first = await heard(masterOf(signature, signed));
+  return first && (was === undefined || was === (await keysMarkOf(first))) ? { master: first, known: was !== undefined } : undefined;
+}
+
+/** Asks an account whose keys are open here for the first form of its confirmation, and keeps what it gives beside them: a Hand raised with it on another device is to be rebuilt here. */
+export async function askFirst(signed: KeysMessage, sign: KeysSigner): Promise<Hex | undefined> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  const asker = inNow();
+  const typed = await sign.typed(keysTypedData(signed.chainId, signed.core, signed.raiser));
+  const first = typed.ok ? (await firstMaster(signed, typed.signature))?.master : undefined;
+  const now = unlocked.get(by);
+  if (!first || !now?.master || now.turn === undefined) return undefined;
+  const key = await importStoreKey(await earlierStoreKeyOf(now.master));
+  const masters = { ...now.earlier, 0: first };
+  const kept = await earlierKept(by, now.turn, key).catch(() => undefined);
+  await keepEarlier(by, now.turn, { ...kept, masters }, key).catch(() => undefined);
+  return (await enter(signed, { ...now, earlier: masters }, asker)).ok ? first : undefined;
+}
+
+/** The account's answer once more, compared with the first. */
+async function prove(signed: KeysMessage, before: Unlocked, sign: KeysSigner, asker: string | undefined): Promise<UnlockOutcome> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  const again = await sign.text(keysText(KEYS_HOST, signed, before.turn));
+  if (!again.ok) return again;
+  try {
+    if (inNow() !== asker) return LEFT;
+    if ((await heard(masterOfText(again.signature, KEYS_HOST, signed, before.turn))) === before.master) {
+      await provenKeys(by);
+      return { ok: true, unlocked: unlocked.get(by) ?? before };
+    }
+  } catch (err) {
+    return failed(err);
+  }
+  // One that repeated before may give its earlier answer again, so its verdict stays.
+  const changed = (await repeatsOnDevice(signed.raiser)) === true;
+  if (!changed) await setRepeats(signed.raiser, false).catch(() => undefined);
+  atOpening?.forgotten(signed.raiser);
+  dropStoreKeysOf(signed.raiser);
+  return enter(signed, changed ? { repeats: false, changed } : { repeats: false }, asker);
+}
+
+/** The account's answer opened what was sealed with it elsewhere, or came twice: it repeats. */
+export async function provenKeys(by: string): Promise<void> {
+  const session = unlocked.get(by);
+  if (!session?.once || !session.master || session.turn === undefined) return;
+  const { once: _once, ...sure } = session;
+  unlocked.set(by, sure);
+  const raiser = by.slice(by.lastIndexOf(":") + 1) as Address;
+  await openWhileIn(raiser, by, sure, inNow());
   emit();
-  if (result.master) atOpening?.opened({ chainId, core, raiser }, result.master, false);
-  return { ok: true, unlocked: result };
+  await setRepeats(raiser, true).catch(() => undefined);
+  await keepMark(raiser, turnName(by, session.turn), await keysMarkOf(session.master)).catch(() => undefined);
+}
+
+/** Makes what the account gave this tab's. */
+async function enter(signed: KeysMessage, session: Unlocked, asker: string | undefined): Promise<UnlockOutcome> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  // The store key first: whoever hears that the account is unlocked reads and writes sealed records at once.
+  if (!(await openWhileIn(signed.raiser, by, session, asker))) return LEFT;
+  unlocked.set(by, session);
+  refused.delete(by);
+  emit();
+  if (session.master) atOpening?.opened(signed, session);
+  return { ok: true, unlocked: session };
+}
+
+/** The master of a later turn, asked of an account whose keys are open here. */
+export async function askTurn(signed: KeysMessage, turn: number, sign: Pick<KeysSigner, "text">): Promise<{ ok: true; master: Hex } | Extract<UnlockOutcome, { ok: false }>> {
+  const answer = await sign.text(keysText(KEYS_HOST, signed, turn));
+  if (!answer.ok) return answer;
+  try {
+    const master = await heard(masterOfText(answer.signature, KEYS_HOST, signed, turn));
+    return master ? { ok: true, master } : { ok: false, reason: "failed", message: "the answer is not the account's own key's" };
+  } catch (err) {
+    return failed(err) as Extract<UnlockOutcome, { ok: false }>;
+  }
+}
+
+/**
+ * Goes over to the keys of a later turn (store/turn.ts), with what they leave behind: the masters
+ * until now are kept under the new one before this device asks for the new turn, so nothing of
+ * the account closes if the page goes at any point.
+ */
+export async function enterTurn(signed: KeysMessage, turn: number, master: Hex, moved: Hex): Promise<boolean> {
+  const by = sessionKey(signed.chainId, signed.core, signed.raiser);
+  const asker = inNow();
+  const now = unlocked.get(by);
+  if (!now?.master || now.turn === undefined || now.turn >= turn) return false;
+  const masters = { ...now.earlier, [now.turn]: now.master };
+  try {
+    await keepEarlier(by, turn, { masters, moved }, await importStoreKey(await earlierStoreKeyOf(master)));
+    await keepMark(signed.raiser, turnName(by, turn), await keysMarkOf(master));
+    await keepTurn(signed.raiser, by, turn);
+  } catch {
+    // Storage refused: the new keys hold for this tab, and the next visit asks the way this one did.
+  }
+  return (await enter(signed, { master, turn, repeats: true, earlier: masters, ...(now.once ? { once: true as const } : {}) }, asker)).ok;
 }
 
 /* ──────────────────────────────────────────────── an account's own keys ── */
@@ -327,7 +514,7 @@ async function adopt(signed: KeysMessage, secret: Hex, way: OwnKey["way"], id: H
   unlocked.set(by, result);
   refused.delete(by);
   emit();
-  atOpening?.opened(signed, master, true);
+  atOpening?.opened(signed, result);
   return { ok: true, unlocked: result };
 }
 

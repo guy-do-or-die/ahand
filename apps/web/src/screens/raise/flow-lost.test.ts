@@ -44,7 +44,8 @@ function ports(send: Ports["send"], extra: Partial<Ports> = {}): Ports {
     // A signer whose two answers differ: the seed is made fresh and locked on the device.
     signKeys: (() => {
       let n = 0;
-      return async () => ({ ok: true as const, signature: (n++ % 2 ? SIG.replace("11", "33") : SIG) as Hex, kind: "key" as const, wrapped: false });
+      const say = async () => ({ ok: true as const, signature: (n++ % 2 ? SIG.replace("11", "33") : SIG) as Hex, kind: "key" as const, wrapped: false });
+      return { text: say, typed: say };
     })(),
     send,
     onStep: () => undefined,
@@ -109,7 +110,7 @@ describe("the wallet failed before the raise", () => {
       ["rejected", "common.error.refused"],
       ["failed", "common.error.unknown"],
     ] as const) {
-      const p = ports(async () => Promise.reject(new Error("must not send")), { raiser: FRESH, account: async () => FRESH, signKeys: async () => ({ ok: false, reason, said: SAID }) });
+      const p = ports(async () => Promise.reject(new Error("must not send")), { raiser: FRESH, account: async () => FRESH, signKeys: { text: async () => ({ ok: false, reason, said: SAID }), typed: async () => ({ ok: false, reason, said: SAID }) } });
       expect(await raise(draft(), ctx, p)).toEqual({ ok: false, problem: { id, code: SAID } });
     }
   });

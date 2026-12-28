@@ -10,7 +10,7 @@ import { forget, openedLink, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { LinkOut, QuietButton, useLens, Loading } from "../../ui";
 import { unlock, unlockRefusedFor, unlockedFor } from "../../store/keys";
-import { useTypedSigner, useWallet } from "../../wallet";
+import { useKeysSigner, useWallet } from "../../wallet";
 import { CopyAsk } from "../my/CopyAsk";
 import { UnlockBar, type useComing } from "../my/parts";
 import { coreOn, SITE } from "../my/place";
@@ -30,7 +30,7 @@ export function OtherDevice({ account, some, coming }: { account: Address | unde
   // With an account's shelf open there is nothing to say: it is simply there (the person sheet's Sync says so once).
   if (account && copy === "open") return some && coming === "copies" ? <Loading>{t("common.loading")}</Loading> : some && coming === "unread" ? <p className="ah-label ah-label--dim m-0">{t("my.other.unread")}</p> : null;
   // The link is for a person with no account: it carries nothing an account wrote here.
-  if (account) return <CopyAsk offer />;
+  if (account) return <CopyAsk />;
   if (!some) return null;
   const make = () => {
     setLink("making");
@@ -75,7 +75,7 @@ export function KeepAnswer() {
   useHelpedCopies(false);
   const wallet = useWallet();
   const lens = useLens();
-  const { sign } = useTypedSigner();
+  const { sign } = useKeysSigner();
   const account = wallet.status === "connected" ? wallet.address : undefined;
   const quiet = wallet.devRole !== undefined || (wallet.email === true && !lens);
   const sync = useSyncOn() === true;

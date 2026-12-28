@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 import { chainName } from "../../i18n/common/chain";
 import { TID } from "../../testids";
 import { Proof, QuietButton, useLens, Loading } from "../../ui";
-import { useTypedSigner, useWallet } from "../../wallet";
+import { useKeysSigner, useWallet } from "../../wallet";
 import { useComingBack } from "../../wallet/who";
 import { isOwnProblem, keyFileLineFor, makePasskey, openWithPasskey, type OwnProblem } from "../../store/keys";
 import { passkeysHere } from "../../store/passkey";
@@ -93,7 +93,7 @@ export function UnlockBar({ account }: { account: Address | undefined }) {
   const wallet = useWallet();
   const lens = useLens();
   const comingBack = useComingBack();
-  const { sign, asking } = useTypedSigner();
+  const { sign, asking } = useKeysSigner();
   const [problem, setProblem] = useState<string | undefined>(undefined);
   // What the wallet answered, under the lens beside the problem (wallet/said.ts).
   const [said, setSaid] = useState<string | undefined>(undefined);

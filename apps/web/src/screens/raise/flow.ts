@@ -4,7 +4,7 @@ import { erc20Abi, getAddress, isAddressEqual, type Address, type Hex, type Publ
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
 import { all, dropSeed, get, handKey, lockSeed, openSeed, ownerKey, put, remove, reserveNumber, stampSeed, takeDeviceStoreKey, type HandRecord, type Mode } from "../../store/db";
-import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, type KeysTyped, type UnlockOutcome } from "../../store/keys";
+import { openKeptStore, ownKeyHere, repeatsOnDevice, unlock, unlockedFor, masterFor, type KeysSigner, type Unlocked, type UnlockOutcome } from "../../store/keys";
 import { approvalProbe, raisedProbe } from "../../wallet/effects";
 import type { Intent, Probe, SendResult, StepInfo, TypedOutcome } from "../../wallet";
 import { assertNewRoot, expiryFor, inboxKeyOf, MAX_DETAILS, MAX_TITLE, raisedIn, weigh, writeLinks, type Raised, type Weighed, type Written } from "./link";
@@ -66,8 +66,10 @@ export interface Ports {
   raiser: Address;
   /** The account the wallet has connected now: a change stops the raise before the next send. */
   account(): Promise<Address | undefined>;
-  /** The keys message, through the wallet's typed-data confirmation. */
-  signKeys(typedData: KeysTyped): Promise<TypedOutcome>;
+  /** The keys confirmation, through the wallet (store/keys.ts). */
+  signKeys: KeysSigner;
+  /** Whether the account's keys that are open are its latest (store/copies.ts `latestKeys`); not asked where nothing says. */
+  latestKeys?: () => Promise<boolean>;
   send(
     calls: readonly Call[],
     options: { onIntent: (intent: Intent) => Promise<void>; steps: readonly StepInfo[]; between: (step: number, of: number) => Promise<boolean> },
@@ -139,7 +141,7 @@ export type Outcome = { ok: true; up: Up } | { ok: false; problem: Problem; reco
 
 /* ───────────────────────────────────────── the keys, in memory only ── */
 
-type KeysVerdict = { ok: true; master?: Hex } | { ok: false; problem: Problem };
+type KeysVerdict = { ok: true; master?: Hex; /** What opened it, for a Hand whose keys are from an earlier turn. */ session?: Unlocked } | { ok: false; problem: Problem };
 
 /** A keys confirmation that did not come: refused, on another network, or failed. */
 function typedProblem(outcome: Extract<TypedOutcome | UnlockOutcome, { ok: false }>): Problem {
@@ -154,34 +156,41 @@ function typedProblem(outcome: Extract<TypedOutcome | UnlockOutcome, { ok: false
  * this tab: its master, without asking. An account this device knows answers differently each
  * time: no master and no question, its seeds are made fresh and its words sealed with the key the
  * device keeps for it, unless keys of its own open here (a passkey of this site or a key file,
- * store/keys.ts): then those are asked. Otherwise the account is asked,
- * twice the first time on this device. The screen asks nothing of its own before that: the press
- * that raises is the person's yes, and an account with a window of its own shows the message there.
+ * store/keys.ts): then those are asked. Otherwise the account is asked, and a second time where
+ * nothing has shown yet that it answers the same way each time. The screen asks nothing of its own
+ * before that: the press that raises is the person's yes, and an account with a window of its own
+ * shows the message there. `anew`: a new Hand's keys are to be made, so they are of the account's latest.
  */
-async function keysOf(ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys" | "onStep">): Promise<KeysVerdict> {
+async function keysOf(ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys" | "onStep" | "latestKeys">, anew: boolean): Promise<KeysVerdict> {
   const { raiser } = ports;
-  const known = unlockedFor(ctx.chainId, ctx.core, raiser);
-  if (known) return { ok: true, ...(known.master ? { master: known.master } : {}) };
-  const repeats = await repeatsOnDevice(raiser);
-  // An account whose answers differ is not asked, unless keys of its own open here (a passkey's answer).
-  if (repeats === false && !(await ownKeyHere(ctx.chainId, ctx.core, raiser))) {
-    // Nothing to derive, so nothing is asked; its words are sealed with the key this device keeps for it.
-    await openKeptStore(ctx.chainId, ctx.core, raiser);
-    return { ok: true };
+  let session = unlockedFor(ctx.chainId, ctx.core, raiser);
+  if (!session || (anew && session.once)) {
+    const repeats = await repeatsOnDevice(raiser);
+    // An account whose answers differ is not asked, unless keys of its own open here (a passkey's answer).
+    if (repeats === false && !(await ownKeyHere(ctx.chainId, ctx.core, raiser))) {
+      // Nothing to derive, so nothing is asked; its words are sealed with the key this device keeps for it.
+      await openKeptStore(ctx.chainId, ctx.core, raiser);
+      return { ok: true };
+    }
+    ports.onStep("keys", 0);
+    const outcome = await unlock(ctx.chainId, ctx.core, raiser, ports.signKeys, { sure: anew });
+    if (!outcome.ok) return { ok: false, problem: typedProblem(outcome) };
+    session = outcome.unlocked;
   }
-  ports.onStep("keys", 0);
-  const outcome = await unlock(ctx.chainId, ctx.core, raiser, ports.signKeys);
-  if (!outcome.ok) return { ok: false, problem: typedProblem(outcome) };
-  return { ok: true, ...(outcome.unlocked.master ? { master: outcome.unlocked.master } : {}) };
+  if (anew && session.master && ports.latestKeys) {
+    if (!(await ports.latestKeys())) return { ok: false, problem: { id: "raise.error.keysChanged" } };
+    session = unlockedFor(ctx.chainId, ctx.core, raiser) ?? session;
+  }
+  return { ok: true, session, ...(session.master ? { master: session.master } : {}) };
 }
 
 /* ────────────────────────────────────── root keys this device used ── */
 
 /**
  * Every root key this device's list stands for: read from `hands(id)` for raised Hands of this
- * Core, derived for this raiser's other numbers when the master is in memory.
+ * Core, derived for this raiser's other numbers when their master is in memory.
  */
-async function knownRootKeys(ctx: RaiseContext, raiser: Address, master: Hex | undefined): Promise<Address[]> {
+async function knownRootKeys(ctx: RaiseContext, raiser: Address, session: Unlocked | undefined): Promise<Address[]> {
   const records = await all("hands");
   const keys = await Promise.all(
     records.map(async (record): Promise<Address | undefined> => {
@@ -189,7 +198,8 @@ async function knownRootKeys(ctx: RaiseContext, raiser: Address, master: Hex | u
         const { coreHand } = await readHand(ctx.client, ctx.core, BigInt(record.handId));
         return coreHand.rootKey;
       }
-      if (master && record.raiser === raiser.toLowerCase()) return rootKeyOf(master, record.book, record.n);
+      const master = session && record.raiser === raiser.toLowerCase() ? masterFor(session, record) : undefined;
+      if (master) return rootKeyOf(master, record.book, record.n);
       return undefined;
     }),
   );
@@ -308,7 +318,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   // 2. The keys confirmation.
   let keys: KeysVerdict;
   try {
-    keys = await keysOf(ctx, ports);
+    keys = await keysOf(ctx, ports, true);
   } catch {
     return { ok: false, problem: { id: "raise.error.storage" } };
   }
@@ -336,7 +346,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
 
   // 5. New on this device.
   try {
-    assertNewRoot(rootKey, await knownRootKeys(ctx, raiser, keys.master));
+    assertNewRoot(rootKey, await knownRootKeys(ctx, raiser, keys.session));
   } catch (error) {
     return { ok: false, problem: { id: error instanceof Error && /link key/.test(error.message) ? "raise.error.reused" : "common.error.offline" } };
   }
@@ -365,6 +375,7 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
     ...(content ? { content } : {}),
     ...(described.salt ? { salt: described.salt } : {}),
     ...(locked ? { inboxSecret: secret, replySecret } : {}),
+    ...(!locked && keys.session?.turn !== undefined ? { turn: keys.session.turn } : {}),
     rootKey,
     dataHash: described.dataHash,
     status: "intent",
@@ -703,18 +714,19 @@ async function fromLockedCopy(kept: RaiseRecord, raised: Raised, ctx: RaiseConte
   return { ok: true, up: { record, raised, written, locked: true } };
 }
 
-/** For an account that repeats: the link of a raised Hand, rebuilt after one keys confirmation. */
+/** For an account that repeats: the link of a raised Hand, rebuilt after its keys confirmation. */
 export async function rebuild(up: Up, ctx: RaiseContext, ports: Pick<Ports, "raiser" | "signKeys" | "onStep">): Promise<Outcome> {
-  const keys = await keysOf(ctx, ports);
+  const keys = await keysOf(ctx, ports, false);
   if (!keys.ok) return keys;
-  if (!keys.master) return { ok: false, problem: { id: "raise.error.copyLost" } };
+  const master = keys.session && masterFor(keys.session, up.record);
+  if (!master) return { ok: false, problem: { id: "raise.error.copyLost" } };
   const { raised } = up;
   // The record was read before the confirmation, when its words were still sealed: read it again.
   const record = ((await get("hands", up.record.intent).catch(() => undefined)) as RaiseRecord | undefined) ?? up.record;
-  const seed = await rootSeedOf(keys.master, record.book, record.n);
-  let described = describedAgain(record, await inboxSecretOf(keys.master, record.book, record.n), await replySecretOf(keys.master, record.book, record.n));
+  const seed = await rootSeedOf(master, record.book, record.n);
+  let described = describedAgain(record, await inboxSecretOf(master, record.book, record.n), await replySecretOf(master, record.book, record.n));
   // A Hand raised before reply keys names none.
-  if (described.dataHash !== raised.hand.dataHash) described = describedAgain(record, await inboxSecretOf(keys.master, record.book, record.n));
+  if (described.dataHash !== raised.hand.dataHash) described = describedAgain(record, await inboxSecretOf(master, record.book, record.n));
   if (described.dataHash !== raised.hand.dataHash || !isAddressEqual(privateKeyToAddress(keyOfSeed(seed)), raised.hand.rootKey)) {
     return { ok: false, problem: { id: "raise.error.otherTerms" } };
   }

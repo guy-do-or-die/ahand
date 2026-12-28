@@ -159,8 +159,9 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(scan(/\bsendDetails\s*\(/, (f) => f === "count.ts").map((line) => line.split(":")[0])).toEqual(["shell/CrashDetails.tsx"]);
   });
 
-  test("in the store, only db.ts handles a seed", () => {
-    const store = filesUnder("store", /\.(ts|tsx)$/).filter((f) => f !== "store/db.ts");
+  // A Hand's copy carries its seed when its keys are of the account's earlier ones (copies.ts seals it, clean.ts reads it back).
+  test("in the store, only db.ts and the account's sealed copies handle a seed", () => {
+    const store = filesUnder("store", /\.(ts|tsx)$/).filter((f) => !["store/db.ts", "store/copies.ts", "store/clean.ts"].includes(f));
     expect(store.flatMap((file) => hits(file, code(file), /seed/i))).toEqual([]);
   });
 

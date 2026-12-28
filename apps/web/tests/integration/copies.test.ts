@@ -3,12 +3,12 @@
  * again, a silent relay holds nothing back, and "nothing there" is said only when it is known.
  */
 import { afterAll, afterEach, expect, test } from "bun:test";
-import { copySecretOfCode, copyStoreKeyOf, describeHand, storeKeyOf, inboxSecretOf, newCopyCode, replyAddressOf, replySecretOf, rootKeyOf } from "@ahand/sdk";
+import { copySecretOfCode, describeHand, earlierStoreKeyOf, storeKeyOf, inboxSecretOf, newCopyCode, replyAddressOf, replySecretOf, rootKeyOf } from "@ahand/sdk";
 import { publicKeyOf, sealCopy } from "@ahand/deliver";
 import { zeroAddress, zeroHash, type Hex } from "viem";
 
 import { CHAIN, CORE, until } from "./relay-fixture";
-import { configureDb, copiesOf, copyKeysKept, get, keepCopyKeys, handKey, put, setStoreKey, dropStoreKeysOf, importStoreKey, ownerKey, setPref, type HandRecord } from "../../src/store/db";
+import { configureDb, copiesOf, earlierKept, get, handKey, keepEarlier, put, setStoreKey, dropStoreKeysOf, importStoreKey, ownerKey, setPref, type HandRecord } from "../../src/store/db";
 
 import { cleanRaised } from "../../src/store/clean";
 
@@ -227,7 +227,7 @@ test("keys that show only as copies are read are asked for in the same round, wh
 test("a raised Hand's record is made anew from its fields, and one that is not whole is none", () => {
   const whole = { intent: "i", raiser: account, chainId: CHAIN, core: CORE, book: "0x0102030405060708", n: 0, mode: "hidden", title: "Words", handId: "7" };
   expect(cleanRaised({ ...whole, status: "asked", extra: 1 })).toEqual({ ...whole, hand: handKey(CHAIN, CORE, 7n), status: "up", came: true } as never);
-  for (const wrong of [null, undefined, "x", { ...whole, core: undefined }, { ...whole, raiser: 5 }, { ...whole, handId: "0x7" }, { ...whole, n: "0" }, { ...whole, mode: "open" }, { ...whole, title: {} }, { ...whole, content: 1 }, { ...whole, inboxSecret: "0x1" }]) expect(cleanRaised(wrong)).toBeUndefined();
+  for (const wrong of [null, undefined, "x", { ...whole, core: undefined }, { ...whole, raiser: 5 }, { ...whole, handId: "0x7" }, { ...whole, n: "0" }, { ...whole, mode: "open" }, { ...whole, title: {} }, { ...whole, content: 1 }, { ...whole, inboxSecret: "0x1" }, { ...whole, seed: "0x1" }, { ...whole, turn: 0 }]) expect(cleanRaised(wrong)).toBeUndefined();
 });
 
 test("a node that knows no such Hand is behind, and its answer is no answer", async () => {
@@ -236,7 +236,7 @@ test("a node that knows no such Hand is behind, and its answer is no answer", as
   const names = { inbox: publicKeyOf(await inboxSecretOf(master, book, 0)), reply: replyAddressOf(await replySecretOf(master, book, 0)) };
   const { dataHash } = describeHand({ mode: "hidden", title: "Who mends cameras", salt, ...names });
   const record = { intent: "i", raiser: account, chainId: CHAIN, core: CORE, book, n: 0, mode: "hidden", title: "Who mends cameras", salt, handId: "7" } as unknown as HandRecord;
-  const at = { signed: { chainId: CHAIN, core: CORE, raiser: account }, master, own: false, by: "x" };
+  const at = { signed: { chainId: CHAIN, core: CORE, raiser: account }, session: { master, repeats: true } };
   const rootKey = await rootKeyOf(master, book, 0);
   expect(await isRaised(record, at, async () => ({ coreHand: { raiser: account, rootKey, dataHash } }))).toBe(true);
   expect(await isRaised({ ...record, title: "Other words" }, at, async () => ({ coreHand: { raiser: account, rootKey, dataHash } }))).toBe(false);
@@ -258,14 +258,22 @@ test("the secrets of a Hand that came from another device open with the account 
   expect((await get("hands", "own"))!.inboxSecret).toBe(record.inboxSecret);
 });
 
-test("the copy secrets kept on a device open with a key of their own, not with the one that opens its records", async () => {
+test("the earlier masters kept on a device open with a key of their own, not with the one that opens its records", async () => {
   configureDb({ name: `copies-${process.pid}-${++made}` });
   const by = ownerKey(CHAIN, CORE, account);
-  const [records, own] = await Promise.all([storeKeyOf(master).then(importStoreKey), copyStoreKeyOf(master).then(importStoreKey)]);
-  const secrets = { raised: `0x${"8".repeat(64)}`, given: `0x${"9".repeat(64)}` } as const;
+  const [records, own] = await Promise.all([storeKeyOf(master).then(importStoreKey), earlierStoreKeyOf(master).then(importStoreKey)]);
+  const earlier = { masters: { 0: `0x${"8".repeat(64)}`, 1: `0x${"9".repeat(64)}` } } as const;
   setStoreKey(by, records);
-  await keepCopyKeys(by, secrets, own);
-  expect(await copyKeysKept(by, records)).toBeUndefined();
-  expect(await copyKeysKept(by, own)).toEqual(secrets);
+  await keepEarlier(by, 2, earlier, own);
+  expect(await earlierKept(by, 2, records)).toBeUndefined();
+  expect(await earlierKept(by, 1, own)).toBeUndefined();
+  expect(await earlierKept(by, 2, own)).toEqual(earlier);
   dropStoreKeysOf(account);
 });
+
+test("the account's keys changed on one device: the others follow, and the earlier keys give nothing new", () => {
+  const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/keys-change.case.tsx`], { cwd: `${import.meta.dir}/../..` });
+  const said = `${run.stdout}${run.stderr}`;
+  expect(said).toMatch(/^ 1 pass$/m);
+  expect(run.exitCode, said).toBe(0);
+}, 120_000);

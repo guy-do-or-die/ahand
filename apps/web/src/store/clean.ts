@@ -16,6 +16,7 @@ export interface HelpedRecord {
 }
 
 const HEX32 = /^0x[0-9a-f]{64}$/i;
+const SEED = /^0x[0-9a-f]{32}$/i;
 const ADDRESS = /^0x[0-9a-f]{40}$/i;
 const MESSAGE = /^[0-9a-f]{64}$/i;
 const KEY = /^[0-9a-z-]{1,80}$/i;
@@ -90,6 +91,7 @@ export function cleanRaised(value: unknown): HandRecord | undefined {
   if (!r || typeof r !== "object" || typeof r.intent !== "string" || r.intent === "" || r.intent.length > 200 || !Number.isSafeInteger(r.chainId) || !isAddress(r.core) || !isAddress(r.raiser)) return undefined;
   if (typeof r.handId !== "string" || !/^\d{1,78}$/.test(r.handId) || typeof r.book !== "string" || !/^0x([0-9a-f]{2}){1,64}$/i.test(r.book) || !Number.isSafeInteger(r.n) || !MODES.includes(r.mode)) return undefined;
   if (typeof r.title !== "string" || !isText(r.content) || [r.salt, r.inboxSecret, r.replySecret, r.txHash].some((one) => one !== undefined && !isHex32(one))) return undefined;
+  if ((r.seed !== undefined && (typeof r.seed !== "string" || !SEED.test(r.seed))) || (r.turn !== undefined && (!Number.isSafeInteger(r.turn) || r.turn < 1))) return undefined;
   return {
     intent: r.intent,
     raiser: r.raiser,
@@ -106,6 +108,8 @@ export function cleanRaised(value: unknown): HandRecord | undefined {
     ...(r.txHash ? { txHash: r.txHash } : {}),
     ...(r.inboxSecret ? { inboxSecret: r.inboxSecret } : {}),
     ...(r.replySecret ? { replySecret: r.replySecret } : {}),
+    ...(r.seed ? { seed: r.seed } : {}),
+    ...(r.turn !== undefined ? { turn: r.turn } : {}),
     status: "up",
     came: true,
   };

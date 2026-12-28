@@ -8,7 +8,6 @@ import { rememberText } from "../../store/memory";
 import { t } from "../../i18n";
 import { TID } from "../../testids";
 import { castingOf, Disclose, ErrorBand, GestureEmoji, LinkOut, Mark, Proof, QuietButton, Row, shortAddress, TxRail, type TxReached, Title, Loading } from "../../ui";
-import { CopyAsk } from "../my/CopyAsk";
 import { saved, type Up } from "./flow";
 import { useRaisedCopies } from "../../store/copies";
 import { shortOrLong, useShort } from "../../short-view";
@@ -127,7 +126,6 @@ export function Share({ up, reached, local, chainId, txHash, blockNumber, onShow
             <TxRail reached={reached} local={local} />
           </div>
         ) : null}
-        <CopyAsk up />
       </div>
 
       {locked && written ? (

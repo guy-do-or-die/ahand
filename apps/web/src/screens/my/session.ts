@@ -3,7 +3,7 @@ import { publicKeyOf } from "@ahand/deliver";
 import type { Address, Hex } from "viem";
 
 import { openSeed, type HandRecord } from "../../store/db";
-import type { Unlocked } from "../../store/keys";
+import { masterFor, type Unlocked } from "../../store/keys";
 import { inboxFits, replyFits } from "./rebuild";
 
 /**
@@ -61,11 +61,12 @@ export function hasBook(record: HandRecord): boolean {
  */
 export async function secretsOf(record: HandRecord, session: Unlocked): Promise<HandSecrets> {
   // One that came from another device and did not open here says nothing of its own secrets: none are made up for it.
-  if (session.master && record.inboxSecret === undefined && !(record.came && record.sealed)) {
+  const master = masterFor(session, record);
+  if (master && record.inboxSecret === undefined && !(record.came && record.sealed)) {
     if (!hasBook(record)) return { noSeed: "no-book" };
-    const secret = await inboxSecretOf(session.master, record.book, record.n);
-    const reply = await replySecretOf(session.master, record.book, record.n);
-    return { seed: await rootSeedOf(session.master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) }, post: (kind) => postSecretOf(session.master!, record.book, record.n, kind) };
+    const secret = await inboxSecretOf(master, record.book, record.n);
+    const reply = await replySecretOf(master, record.book, record.n);
+    return { seed: await rootSeedOf(master, record.book, record.n), inbox: { secret, pub: publicKeyOf(secret) }, reply: { secret: reply, address: replyAddressOf(reply) }, post: (kind) => postSecretOf(master, record.book, record.n, kind) };
   }
   const out: HandSecrets = {};
   if (record.inboxSecret) {
@@ -73,6 +74,8 @@ export async function secretsOf(record: HandRecord, session: Unlocked): Promise<
     out.inboxKept = true;
   }
   if (record.replySecret) out.reply = { secret: record.replySecret, address: replyAddressOf(record.replySecret) };
+  // One whose keys are of the account's earlier ones brought its seed with it (store/copies.ts `withItsKeys`).
+  if (record.seed) return { ...out, seed: record.seed };
   const copy = await openSeed(record.intent).catch(() => undefined);
   if (copy) {
     out.seed = copy;

@@ -7,7 +7,7 @@ import { answerWith, CHAIN, client, CORE, raiserInbox, relay, replySecret } from
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { newChatKey, sealCopy, storeBlobs } from "@ahand/deliver";
-import { copySecretOfCode, copyStoreKeyOf, handCopyKeys, keysTypedData, masterOf, newCopyCode, replyAddressOf } from "@ahand/sdk";
+import { copySecretOfCode, copySecretsOf, handCopyKeys, keysText, masterOfText, newCopyCode, replyAddressOf } from "@ahand/sdk";
 import { expect, test } from "bun:test";
 import { toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -23,7 +23,7 @@ test("the account's own answer is the one shown, whichever came first", async ()
   const { takeCode } = await import("../../src/store/by-link");
   const { arrivedAnswers, useHelpedCopies } = await import("../../src/store/helped");
   const { useHeld } = await import("../../src/screens/give/signed-reply");
-  const { forgetAccount, unlock } = await import("../../src/store/keys");
+  const { forgetAccount, KEYS_HOST, unlock } = await import("../../src/store/keys");
   const { createRoot } = await import("react-dom/client");
   const { createElement } = await import("react");
   (config as { relays: string[] }).relays = [relay.url];
@@ -43,11 +43,8 @@ test("the account's own answer is the one shown, whichever came first", async ()
   };
   const turn = toHex(0, { size: 20 });
   const signed = { chainId: CHAIN, core: CORE, raiser: me.address };
-  const master = await masterOf(await me.signTypedData(keysTypedData(CHAIN, CORE, me.address)), signed);
-  const by = db.ownerKey(CHAIN, CORE, me.address);
-  // The second confirmation was given on this device before: its secrets are kept.
-  const secrets = { raised: `0x${"8".repeat(64)}`, given: `0x${"9".repeat(64)}` } as const;
-  const keep = async () => db.keepCopyKeys(by, secrets, await db.importStoreKey(await copyStoreKeyOf(master)));
+  const text = async (message: string) => ({ ok: true as const, signature: await me.signMessage({ message }) });
+  const secrets = await copySecretsOf(await masterOfText((await text(keysText(KEYS_HOST, signed))).signature, KEYS_HOST, signed));
   const code = newCopyCode();
   const lay = async (secret: Hex, r: unknown) => expect((await storeBlobs([relay.url], [sealCopy(await handCopyKeys(secret, turn), [{ id: `given:${chat.pub.toLowerCase()}`, k: "given", r }])])).ok).toBe(true);
   await lay(secrets.given, await record("Calle 8, door 3", signer));
@@ -68,8 +65,7 @@ test("the account's own answer is the one shown, whichever came first", async ()
   expect(await takeCode(code)).toBe("here");
   await until("Pay the man at the corner");
 
-  await keep();
-  await unlock(CHAIN, CORE, me.address, async (typed) => ({ ok: true, signature: await me.signTypedData(typed as never) }) as never);
+  await unlock(CHAIN, CORE, me.address, { text, typed: () => Promise.reject(new Error("this device raised nothing")) });
   await until("Calle 8, door 3");
   expect(await db.all("held")).toEqual([]);
   expect(await db.outboxStore().keys()).toEqual([]);

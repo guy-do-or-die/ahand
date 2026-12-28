@@ -69,6 +69,13 @@ describe("the dev wallet", () => {
     expect((await signTypedWith(two, client, typed(9n))).signature).toBe((await signTypedWith(two, client, typed(9n))).signature);
   });
 
+  test("a text is answered as typed data is: the same by account 1, differently by account 5, wrapped by the one not set up yet", async () => {
+    const say = async (who: DevWho) => (await walletOf(who).connect()).signMessage({ message: "The same text, asked twice." });
+    expect(await say(1)).toBe(await say(1));
+    expect(await say(5)).not.toBe(await say(5));
+    expect(isErc6492(await say("not-set-up"))).toBe(true);
+  });
+
   test("'not set up yet' answers wrapped per ERC-6492, verifiable before the account exists, and cannot send", async () => {
     const { connect, provider } = walletOf("not-set-up");
     const wallet = await connect();

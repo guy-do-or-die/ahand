@@ -125,14 +125,10 @@ function personSaysNo(): boolean {
  * `sign` reads it synchronously when it starts, so it is set right before the call starts and set
  * back to none ("0x": no extra bytes, the same as RFC 6979 alone) right after.
  */
-function signTyped(account: HDAccount, typedData: TypedDataDefinition, entropy: boolean): Promise<Hex> {
-  if (!entropy) {
-    setSignEntropy("0x");
-    return account.signTypedData(typedData);
-  }
-  setSignEntropy(true);
+function signing(sign: () => Promise<Hex>, entropy: boolean): Promise<Hex> {
+  setSignEntropy(entropy ? true : "0x");
   try {
-    return account.signTypedData(typedData);
+    return sign();
   } finally {
     setSignEntropy("0x");
   }
@@ -232,6 +228,15 @@ export function devProvider(options: DevProviderOptions): EIP1193Provider & { ad
   const no = (what: string) => new UserRejectedRequestError(new Error(`The test account said no to ${what}.`));
   const cannot = (what: string) => new UnsupportedProviderMethodError(new Error(`The test account does not do ${what}.`));
 
+  /** An account not set up yet wraps its answers in how to set it up (ERC-6492); once it is, it answers plainly. */
+  const asSetUp = async (me: Address, signature: Hex): Promise<Hex> => {
+    if (role !== "unset") return signature;
+    const code = await client.getCode({ address: me });
+    if (code && code !== "0x") return signature;
+    const setup = devUnsetSetup(accountFactory!);
+    return serializeErc6492Signature({ address: setup.factory, data: setup.factoryData, signature });
+  };
+
   async function request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
     const list = (Array.isArray(params) ? params : []) as unknown[];
     switch (method) {
@@ -257,12 +262,7 @@ export function devProvider(options: DevProviderOptions): EIP1193Provider & { ad
         await onLocalChain();
         if (personSaysNo()) throw no("this message");
         const typedData = reviveTypedData(typeof json === "string" ? json : JSON.stringify(json));
-        const signature = await signTyped(signer, typedData, role === "entropy");
-        if (role !== "unset") return signature;
-        const code = await client.getCode({ address: me });
-        if (code && code !== "0x") return signature; // set up by now: a deployed account answers plainly
-        const setup = devUnsetSetup(accountFactory!);
-        return serializeErc6492Signature({ address: setup.factory, data: setup.factoryData, signature });
+        return asSetUp(me, await signing(() => signer.signTypedData(typedData), role === "entropy"));
       }
       case "personal_sign": {
         const [raw, from] = list as [Hex, string];
@@ -270,7 +270,7 @@ export function devProvider(options: DevProviderOptions): EIP1193Provider & { ad
         if (typeof from !== "string" || from.toLowerCase() !== me.toLowerCase()) throw new UnsupportedProviderMethodError(new Error("That is not this account."));
         await onLocalChain();
         if (personSaysNo()) throw no("this message");
-        return signer.signMessage({ message: { raw } });
+        return asSetUp(me, await signing(() => signer.signMessage({ message: { raw } }), role === "entropy"));
       }
       case "eth_sendTransaction": {
         if (role === "unset") throw cannot("sending: it is not set up yet");

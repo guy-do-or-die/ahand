@@ -1,3 +1,4 @@
 [test]
 # Every unit test runs without what Safari 15.4 does not have (tests/setup/old-browser.ts).
-preload = ["./tests/setup/old-browser.ts"]
+# One that names no build configuration of its own reads the example one (tests/setup/config.ts).
+preload = ["./tests/setup/old-browser.ts", "./tests/setup/config.ts"]

@@ -12,7 +12,7 @@ import { navigate } from "../../router";
 import { bookOf, forHand, handKey, put, type HandRecord } from "../../store/db";
 import { TID } from "../../testids";
 import { CopyRow, Mark, Proof, QuietButton, SwipeButton, day, money, useLang, useLens, Loading } from "../../ui";
-import { LogInButton, resume, useWallet } from "../../wallet";
+import { LogInButton, resume, useKeysSigner, useWallet } from "../../wallet";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { onItsWay, resumeRaise, type RaiseContext } from "../raise/flow";
 import { fromCore, listChanged, useAnswers, useInboxSight, useRaised, useSecrets } from "./hooks";
@@ -21,10 +21,9 @@ import { GET_HAND, OPTIONS, SITE, coreOn, domainOn } from "./place";
 import { useNewSaid, useSaid } from "./said";
 import { rebuildBare } from "./rebuild";
 import { hasBook, unlock, unlockedFor, useSessionVersion } from "./session";
-import { keyFileLineFor, makeKeyFile, openWithKeyFile, type OwnProblem } from "../../store/keys";
+import { askFirst, keyFileLineFor, makeKeyFile, mastersOf, openWithKeyFile, type OwnProblem } from "../../store/keys";
 import { CopyAsk } from "./CopyAsk";
 import { Section, Title, UnlockBar, keysPlace, ownProblem, saveKeyFile, useComing, useOpensItself } from "./parts";
-import { useTypedSigner } from "../../wallet";
 import { useCopyState, useRaisedCopies, useRaisedRead } from "../../store/copies";
 import { handPath } from "../../chain/paths";
 
@@ -78,7 +77,7 @@ export default function MyList() {
           )}
         </div>
       )}
-      {account ? <CopyAsk offer={mine.length > kept} /> : null}
+      {account ? <CopyAsk /> : null}
       {others > 0 ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.others}>
           {t("my.others", { n: others })}
@@ -271,14 +270,16 @@ function AddByNumber({ account }: { account: Address | undefined }) {
       let n = -1;
       const session = unlockedFor(place.chainId, core, account);
       const mine = await bookOf(account);
-      if (session?.master && mine) {
-        const found = await matchRoot(session.master, mine.book, coreHand.rootKey, Math.max(0, mine.next - 1));
-        if (found !== undefined) {
-          book = mine.book;
-          n = found;
-        }
+      let turn: number | undefined;
+      for (const one of session && mine ? mastersOf(session) : []) {
+        const found = await matchRoot(one.master, mine!.book, coreHand.rootKey, Math.max(0, mine!.next - 1));
+        if (found === undefined) continue;
+        book = mine!.book;
+        n = found;
+        turn = one.turn;
+        break;
       }
-      await put("hands", { intent: `added:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, mode: "hidden", title: "", hand: key, handId: handId.toString(), status: "up" });
+      await put("hands", { intent: `added:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, ...(turn === undefined ? {} : { turn }), mode: "hidden", title: "", hand: key, handId: handId.toString(), status: "up" });
       listChanged();
       setText("");
       setMessage({ id: "my.add.done", error: false, values: { id: handId.toString() } });
@@ -330,7 +331,7 @@ const FILE_PROBLEM: Partial<Record<OwnProblem, string>> = {
  */
 function KeyFile({ account }: { account: Address | undefined }) {
   useSessionVersion();
-  const { sign } = useTypedSigner();
+  const { sign } = useKeysSigner();
   const [state, setState] = useState<"idle" | "opened" | "made" | OwnProblem>("idle");
   const place = keysPlace();
   if (!account || !place) return null;
@@ -424,6 +425,15 @@ type RebuildState =
   | { status: "error"; id: string; values?: Record<string, string> }
   | { status: "done"; address: string; handId: bigint; n: number; kept: boolean };
 
+/** The master and the number that make a Hand's root key, among the account's own. */
+async function matchAny(masters: readonly { master: Hex; turn?: number }[], book: Hex, rootKey: Address): Promise<{ master: Hex; turn?: number; n: number } | undefined> {
+  for (const one of masters) {
+    const n = await matchRoot(one.master, book, rootKey, MATCH_ROOT_MAX_N);
+    if (n !== undefined) return { ...one, n };
+  }
+  return undefined;
+}
+
 /**
  * "Rebuild a link from another device's code": with the same keys
  * confirmation and the other device's code, `matchRoot` finds the Hand's number in that code by
@@ -431,7 +441,7 @@ type RebuildState =
  * on the chain. The link is opened here before it is shown.
  */
 function RebuildFromCode({ account }: { account: Address | undefined }) {
-  const { sign } = useTypedSigner();
+  const { sign } = useKeysSigner();
   const [code, setCode] = useState("");
   const [number, setNumber] = useState("");
   const [state, setState] = useState<RebuildState>({ status: "idle" });
@@ -459,9 +469,15 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
       const { coreHand, hand } = await readHand(client, core, handId);
       if (coreHand.openedAt === 0) return setState({ status: "error", id: "core.NotRaised" });
       if (!isAddressEqual(coreHand.raiser, account)) return setState({ status: "error", id: "my.add.notYours" });
-      const n = await matchRoot(session.master, book, coreHand.rootKey, MATCH_ROOT_MAX_N);
-      if (n === undefined) return setState({ status: "error", id: "my.lens.rebuildNotFound", values: { max: String(MATCH_ROOT_MAX_N) } });
-      const seed = await rootSeedOf(session.master, book, n);
+      let found = await matchAny(mastersOf(session), book, coreHand.rootKey);
+      // The other device may have raised it with the confirmation's first form, which this one was never asked.
+      if (!found && !session.own && session.earlier?.[0] === undefined) {
+        const first = await askFirst({ chainId: place.chainId, core, raiser: account }, sign);
+        found = first && (await matchAny([{ master: first }], book, coreHand.rootKey));
+      }
+      if (!found) return setState({ status: "error", id: "my.lens.rebuildNotFound", values: { max: String(MATCH_ROOT_MAX_N) } });
+      const { n, turn } = found;
+      const seed = await rootSeedOf(found.master, book, n);
       const address = await rebuildBare({ domain: domainOn(place.chainId, core), hand, seed, site: SITE, options: OPTIONS });
       // Opened here as any reader would open it, before it is shown.
       const opened = await openAddress(address, GET_HAND, OPTIONS);
@@ -470,8 +486,9 @@ function RebuildFromCode({ account }: { account: Address | undefined }) {
       const key = handKey(place.chainId, core, handId);
       const existing = (await forHand("hands", key))[0];
       let kept = false;
+      const at = turn === undefined ? {} : { turn };
       if (!existing || !hasBook(existing)) {
-        await put("hands", existing ? { ...existing, book, n } : { intent: `rebuilt:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, mode: "hidden", title: "", hand: key, handId: handId.toString(), status: "up" });
+        await put("hands", existing ? { ...existing, book, n, ...at } : { intent: `rebuilt:${key}`, raiser: account.toLowerCase(), chainId: place.chainId, core, book, n, ...at, mode: "hidden", title: "", hand: key, handId: handId.toString(), status: "up" });
         listChanged();
         kept = true;
       }

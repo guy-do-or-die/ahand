@@ -82,6 +82,9 @@ export const TID = {
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
     personSync: "shell-person-sync", // the switch of sync between the account's devices, on this one
+    personKeys: "shell-person-keys", // opens "Change keys" under Sync
+    personKeysChange: "shell-person-keys-change",
+    personKeysSaid: "shell-person-keys-said", // data-value: changing | changed | rejected | relays | failed
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
     personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
     personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there
@@ -207,7 +210,7 @@ export const TID = {
     otherBrought: "my-other-brought", // on an answer a link brought here
     otherDrop: "my-other-drop", // lets go of it on this device
     otherTake: "my-other-take", // takes what another device's link brings
-    copyAsk: "my-copy-ask", // asks the account for its second confirmation again
+    copyAsk: "my-copy-ask", // goes over to the keys the account changed to on another device
     raise: "my-raise", // the empty list's swipe to /raise
     deviceOnly: "my-device-only",
     noWords: "my-no-words", // data-value: how many of the account's hands Core has and this device does not

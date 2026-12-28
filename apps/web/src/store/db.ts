@@ -1,5 +1,5 @@
 import type { NostrEvent } from "@ahand/deliver";
-import type { BitsocialWallet, CopySecrets } from "@ahand/sdk";
+import type { BitsocialWallet } from "@ahand/sdk";
 import { bytesToHex, hexToBytes, isHex, type Address, type Hex } from "viem";
 
 import type { Intent } from "../wallet/send";
@@ -63,9 +63,12 @@ export interface BookRecord {
   /**
    * What the account's first confirmation on this device gave, per chain and Core (`ownerKey`): the
    * mark of its master (@ahand/sdk `keysMarkOf`), or "none" for a confirmation that gives no
-   * master. Not a secret. Every later confirmation is compared with it (store/keys.ts).
+   * master. Not a secret. Every later confirmation is compared with it (store/keys.ts). The first
+   * form of the confirmation has the bare `ownerKey`, the text of a turn that and `#turn` (`turnName`).
    */
   marks?: Record<string, string>;
+  /** Which turn of the keys confirmation this device asks, per chain and Core (`ownerKey`); the first when absent. */
+  turns?: Record<string, number>;
   /**
    * What opens the account's keys on this device instead of its confirmation, per chain and Core
    * (`ownerKey`), for an account whose confirmation gives no master: its own secret (@ahand/sdk
@@ -109,10 +112,17 @@ export interface HandRecord {
    * by its nonce or by its own `Raised`, and never sends it again.
    */
   userOp?: { opHash: Hex; opNonce: number; bundler: string; entryPoint: Address };
-  /** For a signer that does not repeat only: the Hand's inbox secret, a chat key. */
+  /** The turn of the keys confirmation the Hand's keys were made from; absent for the confirmation's first form and for an account's own secret. */
+  turn?: number;
+  /**
+   * The Hand's inbox secret, a chat key: for a signer that does not repeat, and on a Hand from
+   * another device whose keys were made from an earlier confirmation than the one it came under.
+   */
   inboxSecret?: Hex;
-  /** For a signer that does not repeat only: the Hand's reply secret, which signs replies. */
+  /** The Hand's reply secret, which signs replies: kept where `inboxSecret` is. */
   replySecret?: Hex;
+  /** The link's seed, on a Hand from another device whose keys were made from an earlier confirmation. Sealed. */
+  seed?: Hex;
   /**
    * "asked" once the wallet is asked for the raise (its nonce kept, no hash yet); "sent" while the
    * raise waits for its receipt; "up" once it is in a block; "reverted"; "dropped" when nothing
@@ -557,20 +567,25 @@ export async function dropCopies(ids: readonly string[]): Promise<void> {
   for (const id of ids) await single("copies", "readwrite", (s) => s.delete(id));
 }
 
-/** The account's copy secrets, sealed under a key of their own that the account's master alone gives (@ahand/sdk `copyStoreKeyOf`): the second confirmation is asked once on a device. */
-export async function keepCopyKeys(by: string, keys: CopySecrets, key: CryptoKey): Promise<void> {
-  const sealed = await seal("copies", `keys:${by}`, by, key, { ...keys });
-  await single("copies", "readwrite", (s) => s.put({ id: `keys:${by}`, sealed }));
+/** What an account's keys were before the turn it is at: the masters of its earlier confirmations by their turns, 0 for the confirmation's first form. */
+export interface Earlier {
+  masters: Record<number, Hex>;
+  /** The account's word that it went over to this turn (@ahand/sdk `movedText`), to be given again to relays that lost it. */
+  moved?: Hex;
 }
 
-export async function copyKeysKept(by: string, key: CryptoKey): Promise<CopySecrets | undefined> {
-  const kept = await single("copies", "readonly", (s) => s.get(`keys:${by}`) as IDBRequest<{ sealed?: Sealed } | undefined>);
-  return kept?.sealed ? ((await unseal("copies", `keys:${by}`, kept.sealed, [key])) as unknown as CopySecrets | undefined) : undefined;
+const earlierName = (by: string, turn: number) => `earlier:${turnName(by, turn)}`;
+/** Keeps them, sealed under a key of their own that the present master alone gives (@ahand/sdk `earlierStoreKeyOf`): an earlier confirmation is asked once on a device. */
+export async function keepEarlier(by: string, turn: number, earlier: Earlier, key: CryptoKey): Promise<void> {
+  const id = earlierName(by, turn);
+  const sealed = await seal("copies", id, by, key, { ...earlier });
+  await single("copies", "readwrite", (s) => s.put({ id, sealed }));
 }
 
-/** The device lets go of the account's copy secrets: from here on it can open no copy until the account confirms again. */
-export async function dropCopyKeys(): Promise<void> {
-  for (const key of (await single("copies", "readonly", (s) => s.getAllKeys())) as IDBValidKey[]) if (String(key).startsWith("keys:")) await single("copies", "readwrite", (s) => s.delete(key));
+export async function earlierKept(by: string, turn: number, key: CryptoKey): Promise<Earlier | undefined> {
+  const id = earlierName(by, turn);
+  const kept = await single("copies", "readonly", (s) => s.get(id) as IDBRequest<{ sealed?: Sealed } | undefined>);
+  return kept?.sealed ? ((await unseal("copies", id, kept.sealed, [key])) as unknown as Earlier | undefined) : undefined;
 }
 
 const ownWrites = new Set<(store: string) => void>();
@@ -645,20 +660,21 @@ const SEALED_FIELDS = {
   inbox: ["words", "sent"],
   heard: ["text"],
 } as const;
-const fieldsOf = (store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): readonly string[] => (store === "hands" && record.came === true ? [...SEALED_FIELDS.hands, "inboxSecret", "replySecret"] : SEALED_FIELDS[store]);
+const fieldsOf = (store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): readonly string[] => (store === "hands" && record.came === true ? [...SEALED_FIELDS.hands, "inboxSecret", "replySecret", "seed"] : SEALED_FIELDS[store]);
 type SealedStore = keyof typeof SEALED_FIELDS | "outbox" | "copies";
 /** Fields a record type requires: emptied, not removed, when sealed. */
 const REQUIRED: Record<string, string> = { title: "", text: "" };
 
 const storeKeys = new Map<string, CryptoKey>();
 /**
- * A second key that opens for an account and never seals: the key this device keeps for it
+ * More keys that open for an account and never seal. One is the key this device keeps for it
  * (`deviceStoreKey`), beside a store key derived from its confirmation. An account has both when
  * its confirmation once gave another answer than before (store/keys.ts "changed"): what was
  * written on those visits is sealed with the device's key, and must open when the earlier answer,
- * and the derived key with it, is back.
+ * and the derived key with it, is back. The others are the store keys of its earlier confirmations:
+ * what was sealed with them stays as it was written.
  */
-const spareKeys = new Map<string, CryptoKey>();
+const spareKeys = new Map<string, CryptoKey[]>();
 /** The device-kept keys read in this tab: one object per account, so two reads can be compared. */
 const deviceKeys = new Map<string, CryptoKey>();
 const keyListeners = new Set<() => void>();
@@ -672,6 +688,14 @@ function keysChanged(): void {
 /** The account's store key, for as long as this tab may read and write what the device keeps for it. */
 export function setStoreKey(by: string, key: CryptoKey): void {
   storeKeys.set(by, key);
+  keysChanged();
+}
+
+/** Beside the account's store key: one that only opens what was sealed with it before. */
+export function addSpareKey(by: string, key: CryptoKey): void {
+  const had = spareKeys.get(by) ?? [];
+  if (had.includes(key)) return;
+  spareKeys.set(by, [...had, key]);
   keysChanged();
 }
 
@@ -748,10 +772,7 @@ export async function takeDeviceStoreKey(by: string): Promise<boolean> {
   const held = storeKeys.get(by);
   if (!kept) return held !== undefined;
   if (!held) setStoreKey(by, kept);
-  else if (held !== kept && spareKeys.get(by) !== kept) {
-    spareKeys.set(by, kept);
-    keysChanged();
-  }
+  else if (held !== kept) addSpareKey(by, kept);
   return true;
 }
 
@@ -765,14 +786,14 @@ async function seal(store: SealedStore, id: string, by: string, key: CryptoKey, 
 }
 
 /** The sealed fields, or undefined without the account's key (or when the blob is not this record's). */
-async function unseal(store: SealedStore, id: string, sealed: Sealed, keys: readonly (CryptoKey | undefined)[] = [storeKeys.get(sealed.by), spareKeys.get(sealed.by)]): Promise<Record<string, unknown> | undefined> {
+async function unseal(store: SealedStore, id: string, sealed: Sealed, keys: readonly (CryptoKey | undefined)[] = [storeKeys.get(sealed.by), ...(spareKeys.get(sealed.by) ?? [])]): Promise<Record<string, unknown> | undefined> {
   for (const key of keys) {
     if (!key) continue;
     try {
       const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed.iv), additionalData: bound(store, id) }, key, new Uint8Array(sealed.ct));
       return JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
     } catch {
-      // Not this key's: the next one, if the account has two.
+      // Not this key's: the next one, if the account has more.
     }
   }
   return undefined;
@@ -1151,6 +1172,27 @@ export async function setRepeats(raiser: string, repeats: boolean): Promise<void
   read.onsuccess = () => {
     const record: BookRecord = (read.result as BookRecord | undefined) ?? { raiser: key, book: newBook(), next: 0 };
     store.put({ ...record, repeats });
+  };
+  await settled(tx);
+}
+
+/** An account's name (`ownerKey`) at a turn of its keys confirmation. */
+export const turnName = (by: string, turn: number): string => `${by}#${turn}`;
+
+/** The turn of the keys confirmation this device asks an account for. */
+export async function turnHere(raiser: string, by: string): Promise<number> {
+  return (await bookOf(raiser))?.turns?.[by] ?? 1;
+}
+
+/** From here on this device asks for a later turn. Never for an earlier one again. */
+export async function keepTurn(raiser: string, by: string, turn: number): Promise<void> {
+  const key = raiser.toLowerCase();
+  const tx = (await openDb()).transaction("books", "readwrite");
+  const store = tx.objectStore("books");
+  const read = store.get(key);
+  read.onsuccess = () => {
+    const record: BookRecord = (read.result as BookRecord | undefined) ?? { raiser: key, book: newBook(), next: 0 };
+    if ((record.turns?.[by] ?? 1) < turn) store.put({ ...record, turns: { ...record.turns, [by]: turn } });
   };
   await settled(tx);
 }
