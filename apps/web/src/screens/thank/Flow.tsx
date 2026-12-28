@@ -246,9 +246,10 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
     };
   }, [state, chainId, core, hand.handId]);
 
-  // A Hand already thanked for this very Give (and no send of ours in flight): its receipt, from the chain.
+  // A Hand already thanked for this very Give (and no send of ours in flight): its receipt, from the chain. Over a send that
+  // failed too: one let go of may have landed as the next one went, and Core refused the next one because of it.
   useEffect(() => {
-    if (state !== "thanked" || outcome || busy.current || !view) return;
+    if (state !== "thanked" || !view || (outcome ? outcome.kind !== "failed" : busy.current)) return;
     let live = true;
     (async () => {
       const client = clientOf(chainId);
@@ -323,8 +324,9 @@ export function ThankFlow({ checked, onAnother }: { checked: Checked; onAnother:
 
   // Why the thanks did not go, or cannot: one reason at a time, over the action (ui/Sectioned.tsx `Go`).
   const closed = stoppedBy === "closed" ? closedTo(state, thankedWith, checked.giveHash) : undefined;
+  // Thanked for another answer meanwhile, by a thank let go of or on another device: that is why, and the reward is gone from the contract.
   const why =
-    outcome?.kind === "failed" ? (
+    outcome?.kind === "failed" && closed !== "other" ? (
       <div data-testid={TID.thank.error} data-value={outcome.code ?? ""}>
         <ErrorBand what={outcome.what} {...(outcome.kept ? { kept: outcome.kept } : {})} {...(outcome.code ? { code: outcome.code } : {})} />
       </div>

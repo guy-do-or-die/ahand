@@ -1,12 +1,12 @@
 import "fake-indexeddb/auto";
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { costOf } from "@ahand/sdk";
+import { CORE_ABI, costOf } from "@ahand/sdk";
 import { plugin } from "bun";
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAddress, type Address, type Hex } from "viem";
+import { encodeAbiParameters, encodeEventTopics, encodeFunctionResult, getAddress, type Address, type Hex } from "viem";
 
 import { testChain, testWallet, type TestChain } from "../../wallet/testchain";
 import type { Checked } from "./check";
@@ -37,6 +37,8 @@ let chain: TestChain;
 /** What the wallet does with a request to send: throws, or lets it go on the chain. */
 let before: (() => void) | undefined;
 let wallet: ReturnType<typeof testWallet>;
+/** When the Hand was thanked for this very answer, by the chain's clock; none while it is open. */
+let closed: number | undefined;
 
 const cost = { status: "ok", gas: 60_000n, cost: costOf(60_000n, config.prices) };
 const hooks = await import("../../chain/hooks");
@@ -45,7 +47,7 @@ mock.module("../../chain/hooks", () => ({
   clientOf: () => chain.client,
   // One look, one block, a moment apart.
   watcherOf: () => ({ nextTip: () => Bun.sleep(3).then(() => chain.mine()), refresh: async () => undefined }),
-  useHand: () => ({ data: { coreHand, hand: {}, state: "open" }, loading: false }),
+  useHand: () => ({ data: { coreHand: closed ? { ...coreHand, closedAt: closed } : coreHand, hand: {}, state: closed ? "thanked" : "open" }, loading: false }),
   useNow: () => ({ number: 10n, timestamp: 100, stale: false }),
   useChainStatus: () => ({ stale: false, offline: false }),
   useBlockRead: () => ({ loading: true }),
@@ -78,6 +80,7 @@ beforeEach(() => {
   // Fifteen seconds a block: the ten blocks and 150 seconds of the wait are ten looks.
   chain = testChain({ blockSeconds: 15 });
   before = undefined;
+  closed = undefined;
   wallet = testWallet(chain, RAISER, { before: () => before?.() });
 });
 
@@ -238,6 +241,52 @@ test("a thank the wallet took and the network has not seen: the page is not cove
   await thank.press();
   expect(thank.text()).toContain("You said no.");
   expect((await stored())?.thank?.hash).toBe(hash);
+  await thank.close();
+});
+
+/** A thank is let go of, and lands for the answer `answered` as the second one goes, which Core then refuses. */
+async function landsBeside(answered: Hex) {
+  const thank = await screen({ thank: asked() });
+  await thank.wait(200);
+  await thank.click(STOP);
+  await thank.wait(50);
+  const terms = [{ type: "uint256" }, { type: "uint16" }, { type: "bytes32" }, { type: "bytes32" }] as const;
+  const { reward, token } = coreHand;
+  const log = (eventName: "Thanked" | "Given" | "Paid", args: Record<string, unknown>, data: Hex) => ({ address: CORE, topics: encodeEventTopics({ abi: CORE_ABI, eventName, args: { handId: 7n, ...args } } as never) as Hex[], data });
+  let went = false;
+  before = () => {
+    before = undefined;
+    chain.effect = () =>
+      went
+        ? { reverted: true }
+        : {
+            logs: [
+              log("Thanked", { token }, encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [reward, zero as Hex])),
+              log("Given", { signer: at("d1"), payee: at("d2") }, encodeAbiParameters(terms, [reward, 10_000, `0x${"1".repeat(64)}`, zero as Hex])),
+              log("Paid", { token, payee: at("d2") }, encodeAbiParameters([{ type: "uint256" }], [reward])),
+            ],
+          };
+    chain.broadcast({ from: RAISER, to: CORE, data: "0x" });
+    went = true;
+    closed = 1_800_000_000 + chain.tip() * 15;
+    chain.onCall = () => encodeFunctionResult({ abi: CORE_ABI, functionName: "thanks", result: [answered, zero as Hex, at("d1"), 10_000, 0] });
+  };
+  await thank.press();
+  await thank.wait(300);
+  expect(wallet.sends()).toBe(1);
+  expect(thank.text()).not.toContain("The reward is still in the contract");
+  return thank;
+}
+
+test("a thank let go of lands as the second goes, and Core refuses the second: the page shows the thank that went, and never says that the reward is still in the contract", async () => {
+  const thank = await landsBeside(`0x${"2".repeat(64)}`);
+  expect(thank.find("thank-done") === null).toBe(false);
+  await thank.close();
+});
+
+test("a thank for another answer lands as this one goes: the page says whose it was, and never that the reward is still in the contract", async () => {
+  const thank = await landsBeside(`0x${"3".repeat(64)}`);
+  expect(thank.text()).toContain("This hand was already thanked for another answer.");
   await thank.close();
 });
 
