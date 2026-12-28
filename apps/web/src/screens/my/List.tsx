@@ -88,14 +88,14 @@ export default function MyList() {
           {t("my.partial")}
         </p>
       ) : null}
-      {/* One line on where the words are: for the hands that have none here, or else that they are on this device alone. With sync there is nothing to say. */}
+      {/* One line on where the words are: for the hands that have none here, or else that they are on this device alone. With sync there is nothing to say, nor while it waits for the new keys: CopyAsk says it. */}
       {coming === "copies" && some ? (
         <Loading>{t("common.loading")}</Loading>
       ) : coming === "keys" ? null : mine.length > kept ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.noWords} data-value={mine.length - kept}>
           {t(coming === "unread" ? "my.other.unread" : copy === "open" ? "my.noWordsYet" : "my.noWords")}
         </p>
-      ) : some && copy !== "open" ? (
+      ) : some && (copy === "off" || copy === "closed") ? (
         <p className="ah-label ah-label--dim m-0" data-testid={TID.my.deviceOnly} data-value={copy}>
           {t("my.deviceOnly")}
         </p>
