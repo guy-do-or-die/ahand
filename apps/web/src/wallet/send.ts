@@ -319,6 +319,30 @@ function passedBy(after: Intent | undefined, from: Address, nonce: number): bool
   return after !== undefined && after.kind !== "userop" && after.from === from && after.nonce !== undefined && nonce > after.nonce;
 }
 
+/** The same of the EntryPoint's nonces (key 0), which it counts apart from the account's. */
+const nextOpNonces = new WeakMap<PublicClient, Map<string, bigint>>();
+
+/** The EntryPoint's own record of this operation stands in the transaction that carried it: its nonce is used, whatever a node says. */
+function sawRun(client: PublicClient, intent: Extract<Intent, { kind: "userop" }>, receipt: TransactionReceipt): void {
+  const op = intent.opHash.toLowerCase();
+  if (!intent.from || !receipt.logs.some((log) => log.address.toLowerCase() === intent.entryPoint.toLowerCase() && log.topics[1]?.toLowerCase() === op)) return;
+  const known = nextOpNonces.get(client) ?? new Map<string, bigint>();
+  nextOpNonces.set(client, known);
+  const account = intent.from.toLowerCase();
+  const next = BigInt(intent.opNonce) + 1n;
+  if (next > (known.get(account) ?? 0n)) known.set(account, next);
+}
+
+/** The ports, whose reading of the account's next operation nonce is never below what this page saw used: a bundler turns down one used already, and a person with no ETH would be asked for ETH. */
+function pastRun<P extends { read(): Promise<{ opNonce: bigint }> }>(client: PublicClient, from: Address, ports: P): P {
+  const read = async () => {
+    const before = await ports.read();
+    const next = nextOpNonces.get(client)?.get(from.toLowerCase()) ?? 0n;
+    return next > before.opNonce ? { ...before, opNonce: next } : before;
+  };
+  return { ...ports, read };
+}
+
 function sentOf(intent: Intent): Omit<Sent, "hash"> | undefined {
   if (!intent.from || intent.nonce === undefined) return undefined;
   return { from: intent.from, nonce: intent.nonce, ...(intent.fromBlock !== undefined ? { fromBlock: intent.fromBlock } : {}) };
@@ -452,14 +476,14 @@ export async function sendCalls(env: SendEnv, wallet: SignedInWallet, calls: rea
     // aHand's own send is an operation too: beside a transaction let go of it could run as well.
     if (after !== undefined && after !== "userop") return { ok: false, reason: "not-free", step: 0, sent, message: "a transaction let go of may still run" };
     const { ports, route } = options.free;
-    const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(open, route, calls, callsGas, onSigning, goneAt) };
+    const way: OpWay<FreePorts> = { ports, server: route.server, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareFreeOp(pastRun(env.client, from, open), route, calls, callsGas, onSigning, goneAt) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
     return { ok: false, reason: "not-free", step: 0, sent: [], message: viaOp.fallback };
   }
   if (options.usdc && (after === undefined || after === "userop")) {
     const { ports, route } = options.usdc;
-    const way: OpWay<UserOpPorts> = { ports, server: route.bundler, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareUserOp(open, route, calls, callsGas, onSigning, goneAt) };
+    const way: OpWay<UserOpPorts> = { ports, server: route.bundler, entryPoint: route.gas.entryPoint, prepare: (open, onSigning) => prepareUserOp(pastRun(env.client, from, open), route, calls, callsGas, onSigning, goneAt) };
     const viaOp = await sendUserOperation(env, from, calls, options, way);
     if (!("fallback" in viaOp)) return viaOp;
     // The ETH way, when the account has ETH to pay with (checked next).
@@ -717,6 +741,7 @@ async function settleUserOp(
     if (fate.state === "landed") {
       const hash = fate.receipt.transactionHash;
       const found = { ...intent, hash };
+      sawRun(env.client, intent, fate.receipt);
       await onIntent?.(found);
       if (!fate.success) {
         const refusal = refusalOfOp(fate.reason);

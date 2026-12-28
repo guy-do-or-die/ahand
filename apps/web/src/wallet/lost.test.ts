@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { approveCall, CORE_ABI, withdrawCall } from "@ahand/sdk";
-import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, type Address, type Hex } from "viem";
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, numberToHex, zeroAddress, type Address, type Hex } from "viem";
+import { entryPoint08Abi } from "viem/account-abstraction";
 import { foundry } from "viem/chains";
 
 import { approvalProbe, withdrawnEffect, withdrawnProbe, withdrawnProbeOfIntent } from "./effects";
+import type { FreePorts } from "./freeop";
 import { resume, sendCalls, walletOver, type Intent, type SendEnv } from "./send";
 import { testChain, testWallet, type TestChain, type TxIn } from "./testchain";
 
@@ -342,6 +344,46 @@ describe("the nonce and the effect decide when the hash cannot", () => {
 });
 
 describe("a node a block behind the send that has just landed", () => {
+  test("still says the operation's nonce is free: the next operation takes the one after it, and is not turned down for a nonce already used", async () => {
+    const chain = testChain();
+    const entryPoint: Address = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108";
+    const account: Address = "0xe6Cae83BdE06E4c305530e199D7217f42808555B";
+    const hashOf = (nonce: bigint) => numberToHex(nonce + 1n, { size: 32 });
+    const handed: bigint[] = [];
+    chain.effect = ({ data }) => ({
+      logs: [
+        {
+          address: entryPoint,
+          topics: encodeEventTopics({ abi: entryPoint08Abi, eventName: "UserOperationEvent", args: { userOpHash: data, sender: ACCOUNT, paymaster: zeroAddress } }) as Hex[],
+          data: encodeAbiParameters([{ type: "uint256" }, { type: "bool" }, { type: "uint256" }, { type: "uint256" }], [0n, true, 0n, 0n]),
+        },
+      ],
+    });
+    const ran = new Map<Hex, Hex>();
+    const ports: FreePorts = {
+      // The node that answers has not seen the block yet, whatever landed.
+      read: async () => ({ code: `0xef0100${account.slice(2)}`, txNonce: 0, opNonce: 0n, block: chain.tip() }),
+      callData: async () => "0x",
+      signAuthorization: async () => { throw new Error("delegated already"); },
+      signOp: async () => "0x99",
+      hashOf: (op) => hashOf(op.nonce),
+      send: async (op) => {
+        const opHash = hashOf(op.nonce);
+        handed.push(op.nonce);
+        ran.set(opHash, chain.broadcast({ from: PAYEE, to: entryPoint, data: opHash }));
+        return opHash;
+      },
+      receipt: async (opHash) => ({ success: true, txHash: ran.get(opHash)! }),
+      known: async () => false,
+      opNonce: async () => 0n,
+    };
+    const free = { ports: async () => ports, route: { chainId: foundry.id, server: "http://127.0.0.1:9", gas: { entryPoint, account } } };
+    const { wallet } = testWallet(chain, ACCOUNT);
+    expect((await sendCalls(envOf(chain), wallet, [approveCall(TOKEN, CORE, 1n)], { free })).ok).toBe(true);
+    expect((await sendCalls(envOf(chain), wallet, [approveCall(TOKEN, CORE, 1n)], { free })).ok).toBe(true);
+    expect(handed).toEqual([0n, 1n]);
+  });
+
   test("does not give the next send the last one's nonce: it is waited for, not called dropped, in one press and in the next", async () => {
     const chain = testChain({ blockSeconds: 20 });
     effects(chain, { pending: 0n });
