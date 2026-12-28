@@ -16,7 +16,7 @@ Also on `/raise`:
 
 - **Visibility** starts as unlisted: the title shows in previews, the rest stays inside the link ([links](links.md#three-modes-and-who-sees-what)).
 - **The token** is the chain's dollar token, USDC on Base and test dollars on a stand (`TOKEN` in `apps/web/src/screens/raise/index.tsx`). Core and the SDK take any ERC-20.
-- **The cost** of every transaction is paid by whoever sends it: from its USDC by a wallet Privy keeps, where the configuration has `gas`, and in ETH by any other ([app](app.md#logging-in-through-privy)). Where the configuration has `sponsor`, aHand pays it instead for a Hand with no reward, raised and thanked for by a wallet Privy keeps, within a day's bounds ([gas paid by aHand](sponsor.md)). No configuration has it yet, so for now nothing sponsors gas.
+- **The cost** of every transaction is paid by whoever sends it: from its USDC by a wallet Privy keeps, where the configuration has `gas`, and in ETH by any other ([app](app.md#logging-in-through-privy)). Where the configuration has `sponsor`, aHand pays it instead for a Hand with no reward, raised and thanked for by a wallet Privy keeps, within a day's bounds ([gas paid by aHand](sponsor.md)). The site on Base and the test site have it, and nothing else sponsors gas.
 
 ## Passing on and thanking
 

@@ -2,7 +2,7 @@
 
 A Hand with no reward locks no money, but raising it and thanking for it are transactions, and somebody pays their gas. A person who has just logged in by email has neither USDC nor ether, so without help their first Hand stops at a cent. For such Hands aHand pays: `apps/sponsor`, a small server of the site's own at `/api/sponsor`.
 
-**It is off.** No configuration has `"sponsor": true` yet, so no site builds the function, and every Hand pays its own gas as before. [Turning it on](#turning-it-on) says what has to be ready first.
+**It is on** where the configuration has `"sponsor": true`: `apps/web/src/config/base.json` for the site on Base and `base-sepolia.json` for the test site. [Turning it on](#turning-it-on) says what has to be ready first, and how to stop it.
 
 It pays for two things and nothing else: one `raise` a day with a reward of zero, and the `thank` of a Hand whose reward is zero, asked by its own raiser, once for that Hand, and no more thanks for an address than the raises it paid for that address. Passing a Hand on and answering it are signatures and cost nothing anyway. A Hand with a reward pays its own gas, in USDC or in ETH ([app](app.md#logging-in-through-privy)).
 
@@ -84,7 +84,7 @@ What anybody can see: the transaction, from the server's address, with the perso
 
 ## Turning it on
 
-`"sponsor": true` in the configuration builds the function into the site, and the [watcher](watch.md) then asks it every quarter of an hour whether it can pay for a thanks. So the word goes in last, when the account, the store and the rule below are ready: before that the watcher rings, in public. After it run `bun apps/web/deploy.ts write`. No configuration has the word yet. It pays nothing until its project's environment has:
+`"sponsor": true` in the configuration builds the function into the site, and the [watcher](watch.md) then asks it every quarter of an hour whether it can pay for a thanks. So the word goes in last, when the account, the store and the rule below are ready: before that the watcher rings, in public. After it run `bun apps/web/deploy.ts write`. Both configurations have the word. It pays nothing until its project's environment has:
 
 For Production alone, so that no preview pays:
 
@@ -99,7 +99,7 @@ To stop it, set `SPONSOR_RAISES=off` and deploy again: no new Hand is paid for, 
 
 ## A rehearsal on the test site
 
-The test site builds the function where `base-sepolia.json` has `"sponsor": true`, as the site does where `base.json` has it, and pays in test ether on Base Sepolia. Neither file has the word yet: the watcher looks at the test site too and would ring there. To rehearse, in the test site's own project, for Production alone: a `SPONSOR_KEY` of a new account with a little Base Sepolia ETH, and a Redis database of its own in `SPONSOR_REDIS_REST_URL`, `SPONSOR_REDIS_REST_TOKEN`. Never the site's key nor its store: the turn to send and the last nonce stand in the store under one name, so two servers on one store would send over each other's nonces and mix their days. Then the word in `base-sepolia.json`, `bun apps/web/deploy.ts write`, and a round from an account with nothing: raise a Hand with no reward, answer it, thank.
+The test site builds the function where `base-sepolia.json` has `"sponsor": true`, as the site does where `base.json` has it, and pays in test ether on Base Sepolia. Both files have the word, and the watcher looks at the test site too: it rings there while the account or the store is not ready. To rehearse, in the test site's own project, for Production alone: a `SPONSOR_KEY` of a new account with a little Base Sepolia ETH, and a Redis database of its own in `SPONSOR_REDIS_REST_URL`, `SPONSOR_REDIS_REST_TOKEN`. Never the site's key nor its store: the turn to send and the last nonce stand in the store under one name, so two servers on one store would send over each other's nonces and mix their days. Then the word in `base-sepolia.json`, `bun apps/web/deploy.ts write`, and a round from an account with nothing: raise a Hand with no reward, answer it, thank.
 
 ## Tests
 
