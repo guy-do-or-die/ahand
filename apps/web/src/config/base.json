@@ -41,6 +41,7 @@
   },
   "defaults": { "minClaimBps": 7000, "payoutGasK": 250, "expiryDays": 7 },
   "gas": { "bundler": "https://public.pimlico.io/v2/8453/rpc" },
+  "sponsor": true,
   "signals": { "address": "0xAD7481D2Cc46db9e85eD1f1a4a2377387bA3D1D0", "measure": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
   "funds": [
     { "address": "0xffaaCCFe120f3fC47f42102cF4F28e837cd49A20", "name": "Protocol Guild", "about": { "en": "Pays the people who keep Ethereum running.", "ru": "Платит тем, кто поддерживает работу Ethereum." } },
