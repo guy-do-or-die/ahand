@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   KEY_FILE_TAG,
   copySecretsOf,
-  copyText,
+  keysText,
+  masterOfText,
+  movedKeysOf,
+  movedSignerOf,
+  movedText,
+  saidMoved,
   handCopyKeys,
   KEYS_PURPOSE,
   keyFileLine,
@@ -20,7 +25,7 @@ import {
   inboxSecretOf,
   postSecretOf,
   keysMarkOf,
-  copyStoreKeyOf,
+  earlierStoreKeyOf,
   storeKeyOf,
   keysTypedData,
   masterOf,
@@ -110,9 +115,9 @@ describe("master, root seed and inbox secret", () => {
     expect(await storeKeyOf(await masterOf(await signatureOf(other), message(other)))).not.toBe(key);
     expect(await storeKeyOf(await masterOf(await signatureOf(raiser, 1), message(raiser, 1)))).not.toBe(key);
     await expect(storeKeyOf("0x1234")).rejects.toThrow(/32 bytes/);
-    // What seals the copy secrets on a device is another key again.
-    const copies = await copyStoreKeyOf(master);
-    expect(copies).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", stringToBytes("aHand.store.copies/1"), 32));
+    // What seals the earlier masters on a device is another key again.
+    const copies = await earlierStoreKeyOf(master);
+    expect(copies).toBe(await webCryptoHkdf(hexToBytes(signature), "aHand.keys/1", stringToBytes("aHand.store.earlier/1"), 32));
     expect(copies).not.toBe(key);
   });
 
@@ -265,42 +270,75 @@ describe("an account's own secret", () => {
   });
 });
 
-describe("the copies' second confirmation", () => {
-  const text = (account = raiser, host = "ahand.in") => copyText(host, message(account));
-  it("is this very text, for good: another word here loses everyone's copies", () => {
-    expect(text()).toBe(
-      [
-        "ahand.in wants you to sign in with your Ethereum account:",
-        "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-        "",
-        "Opens my aHand hands, answers and conversations on my devices. Whoever gets this signature can read them and write as me. I sign it only on ahand.in.",
-        "",
-        "URI: https://ahand.in",
-        "Version: 1",
-        "Chain ID: 8453",
-        "Nonce: aHandCopy1",
-        "Issued At: 2026-01-01T00:00:00.000Z",
-        "Resources:",
-        `- eip155:8453:${core}`,
-      ].join("\n"),
-    );
+describe("the keys confirmation as a text", () => {
+  const text = (account = raiser, host = "ahand.in", turn = 1) => keysText(host, message(account), turn);
+  const lines = (says: string, nonce: string) =>
+    [
+      "ahand.in wants you to sign in with your Ethereum account:",
+      "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "",
+      says,
+      "",
+      "URI: https://ahand.in",
+      "Version: 1",
+      "Chain ID: 8453",
+      `Nonce: ${nonce}`,
+      "Issued At: 2026-01-01T00:00:00.000Z",
+      "Resources:",
+      `- eip155:8453:${core}`,
+    ].join("\n");
+  it("is this very text, for good: another word here loses everyone's keys", () => {
+    expect(text()).toBe(lines("Opens my aHand hands, links, answers and conversations on my devices. Whoever gets this signature can read them and write as me. I sign it only on ahand.in.", "aHandKeys1"));
+    expect(movedText("ahand.in", message(), 2)).toBe(lines("Tells my other devices that my aHand keys changed. It opens nothing.", "aHandMoved2"));
   });
   it("is EIP-4361 to the letter, and a wallet that compares sees another site", () => {
-    const read = parseSiweMessage(text());
-    expect(createSiweMessage(read as Parameters<typeof createSiweMessage>[0])).toBe(text());
-    expect(validateSiweMessage({ message: read, domain: "ahand.in", address: raiser.address })).toBe(true);
-    expect(validateSiweMessage({ message: read, domain: "evil.example" })).toBe(false);
+    for (const one of [text(), movedText("ahand.in", message(), 2)]) {
+      const read = parseSiweMessage(one);
+      expect(createSiweMessage(read as Parameters<typeof createSiweMessage>[0])).toBe(one);
+      expect(validateSiweMessage({ message: read, domain: "ahand.in", address: raiser.address })).toBe(true);
+      expect(validateSiweMessage({ message: read, domain: "evil.example" })).toBe(false);
+    }
   });
-  it("gives the same secrets again, two that differ, and none from the master or the text alone", async () => {
-    const master = await masterOf(await signatureOf(), message());
-    const signature = await raiser.signMessage({ message: text() });
-    const mine = await copySecretsOf(master, { signature, host: "ahand.in" }, message());
-    expect(await copySecretsOf(master, { signature, host: "ahand.in" }, message())).toEqual(mine);
-    expect(mine.raised).not.toBe(mine.given);
-    expect(await copySecretsOf(master, undefined, message())).not.toEqual(mine);
-    expect((await copySecretsOf(`0x${"11".repeat(32)}`, { signature, host: "ahand.in" }, message())).raised).not.toBe(mine.raised);
-    await expect(copySecretsOf(master, { signature: await other.signMessage({ message: text() }), host: "ahand.in" }, message())).rejects.toThrow(NotAKeySignatureError);
-    const [one, two] = await Promise.all([handCopyKeys(mine.raised, core), handCopyKeys(mine.raised, raiser.address)]);
-    expect(new Set([one.rcpt, one.conversation, two.rcpt, two.conversation]).size).toBe(4);
+  it("gives one master for a site, an account and a turn, and another for any other", async () => {
+    const signed = async (host = "ahand.in", turn = 1) => masterOfText(await raiser.signMessage({ message: text(raiser, host, turn) }), host, message(), turn);
+    const master = await signed();
+    expect(await signed()).toBe(master);
+    // The extract is HKDF's own, under a salt of its own.
+    const raw = await raiser.signMessage({ message: text() });
+    expect(await rootSeedOf(master, book, 7)).toBe(await webCryptoHkdf(hexToBytes(raw), "aHand.keys.text/1", infoOf("aHand.root/1", 7), 16));
+    expect(new Set([master, await signed("ahand.in", 2), await signed("other.example"), await masterOf(await signatureOf(), message())]).size).toBe(4);
+  });
+  it("takes no signature but the raiser's own key's of this very text", async () => {
+    const good = await raiser.signMessage({ message: text() });
+    for (const [signature, host, turn] of [
+      [await other.signMessage({ message: text() }), "ahand.in", 1],
+      [good, "other.example", 1],
+      [good, "ahand.in", 2],
+      [await signatureOf(), "ahand.in", 1],
+      [`0x${"11".repeat(65)}`, "ahand.in", 1],
+      [await raiser.signMessage({ message: movedText("ahand.in", message(), 1) }), "ahand.in", 1],
+    ] as const)
+      await expect(masterOfText(signature, host, message(), turn)).rejects.toThrow(NotAKeySignatureError);
+    await expect(masterOfText("0x", "ahand.in", message())).rejects.toThrow(/hex bytes/);
+    expect(() => keysText("ahand.in", message(), 0)).toThrow(/turn/);
+  });
+  it("that the keys changed is said by the raiser alone, for one turn and one site", async () => {
+    const said = await raiser.signMessage({ message: movedText("ahand.in", message(), 2) });
+    expect(await saidMoved(said, "ahand.in", message(), 2)).toBe(true);
+    expect(await saidMoved(said, "ahand.in", message(), 3)).toBe(false);
+    expect(await saidMoved(said, "other.example", message(), 2)).toBe(false);
+    expect(await saidMoved(await other.signMessage({ message: movedText("ahand.in", message(), 2) }), "ahand.in", message(), 2)).toBe(false);
+    expect(await saidMoved(await raiser.signMessage({ message: text(raiser, "ahand.in", 2) }), "ahand.in", message(), 2)).toBe(false);
+    expect(await saidMoved("0x", "ahand.in", message(), 2)).toBe(false);
+  });
+  it("every secret made from a master differs from every other", async () => {
+    const master = await masterOfText(await raiser.signMessage({ message: text() }), "ahand.in", message());
+    const copies = await copySecretsOf(master);
+    expect(await copySecretsOf(master)).toEqual(copies);
+    const [one, two, moved] = await Promise.all([handCopyKeys(copies.raised, core), handCopyKeys(copies.raised, raiser.address), movedKeysOf(copies.raised)]);
+    const beside = await movedKeysOf(copies.given);
+    const all = [copies.raised, copies.given, one.rcpt, one.conversation, two.rcpt, two.conversation, moved.rcpt, moved.conversation, beside.rcpt, beside.conversation, await movedSignerOf(copies.raised), await movedSignerOf(copies.given), await storeKeyOf(master), await earlierStoreKeyOf(master)];
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).not.toContain(master);
   });
 });

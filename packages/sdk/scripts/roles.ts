@@ -27,7 +27,7 @@ export const SECTIONS: readonly Section[] = [
     names: [
       "describeHand", "expiryAfter", "readLimits", "newSeed", "keyOfSeed", "approveCall", "raiseCall", "simulate",
       "packAttachments", "encodeLive", "fundCall", "extendCall", "castLine", "findLaterHands", "keysTypedData",
-      "masterOf", "rootSeedOf", "inboxSecretOf", "replySecretOf", "postSecretOf", "storeKeyOf", "copyStoreKeyOf", "keysMarkOf", "masterOfOwnSecret",
+      "masterOf", "rootSeedOf", "inboxSecretOf", "replySecretOf", "postSecretOf", "storeKeyOf", "earlierStoreKeyOf", "keysMarkOf", "masterOfOwnSecret",
       "newOwnSecret", "passkeySaltOf", "passkeyUserOf", "passkeyIsFor", "keyFileLine", "readKeyFile", "newBook",
       "rootKeyOf", "matchRoot", "DescriptionTooLarge", "NotAKeySignatureError", "EXPIRY_MARGIN",
       "LATER_HANDS_BATCH", "LATER_HANDS_CAP", "CORE_ABI", "STATEMENT", "KEYS_DOMAIN_NAME", "KEYS_DOMAIN_VERSION",
@@ -37,7 +37,8 @@ export const SECTIONS: readonly Section[] = [
       "bitsocialWalletProofText", "BITSOCIAL_PROTOCOL_VERSION", "CborValue", "HandPost", "SignedHandPost",
       "handPostContent", "signHandComment", "readHandComment", "signRaiserMark", "isRaiserMark", "COMMENT_MAX",
       "PostTerms", "HandComment", "ReadComment", "RaiserMark", "bitsocialWalletOf", "BitsocialWallet",
-      "handCopyKeys", "copyText", "copySecretsOf", "linesKeysOf", "newCopyCode", "copySecretOfCode", "CopyKeys", "CopySecrets",
+      "keysText", "masterOfText", "movedText", "saidMoved", "movedKeysOf", "movedSignerOf",
+      "handCopyKeys", "copySecretsOf", "linesKeysOf", "newCopyCode", "copySecretOfCode", "CopyKeys", "CopySecrets",
       "COPY_CODE_BYTES",
     ],
   },

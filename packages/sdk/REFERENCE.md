@@ -496,13 +496,13 @@ storeKeyOf(master: Hex): Promise<Hex>
 
 The account's store key: 32 bytes for a symmetric cipher (the app uses AES-256-GCM), the same on every device the account's key signs on, and unrelated to any root seed or inbox secret. (`src/keys.ts`)
 
-### `copyStoreKeyOf`
+### `earlierStoreKeyOf`
 
 ```ts
-copyStoreKeyOf(master: Hex): Promise<Hex>
+earlierStoreKeyOf(master: Hex): Promise<Hex>
 ```
 
-The key a device seals the account's copy secrets with (`copySecretsOf`), apart from its store key: what opens the records of one device, and may be carried over a reload, does not open the copies of all of them. (`src/keys.ts`)
+The key a device seals the masters of the account's earlier confirmations with, apart from its store key: what opens the records of one device, and may be carried over a reload, does not open the account's keys. (`src/keys.ts`)
 
 ### `keysMarkOf`
 
@@ -968,6 +968,54 @@ type BitsocialWallet = { address: Address; timestamp: number; signature: { signa
 
 BSIP-22: one entry of `author.wallets`, a wallet's own word that an author key is its. (`src/bitsocial.ts`)
 
+### `keysText`
+
+```ts
+keysText(host: string, signed: KeysMessage, turn?: number): string
+```
+
+The keys confirmation as an app asks it: one text for everything an account has in aHand, in the shape of EIP-4361, so a wallet that knows it compares `host` with the site that asks and warns when they differ. Every part of it is fixed for an account and a turn: the same text, and so the same signature, on every device. It is good for no login: its nonce never changes. `turn` counts from 1 and goes up when the person changes the keys (`movedText`). (`src/keys.ts`)
+
+### `masterOfText`
+
+```ts
+masterOfText(signature: Hex, host: string, signed: KeysMessage, turn?: number): Promise<Hex>
+```
+
+The master from the raiser's signature of `keysText(host, signed, turn)`. Refuses what `masterOf` refuses. (`src/keys.ts`)
+
+### `movedText`
+
+```ts
+movedText(host: string, signed: KeysMessage, turn: number): string
+```
+
+What an account signs beside it when it goes over to the keys of `turn`: a word to its other devices, and no secret. They take it only with this signature, so whoever got the earlier keys can't send them anywhere. (`src/keys.ts`)
+
+### `saidMoved`
+
+```ts
+saidMoved(signature: Hex, host: string, signed: KeysMessage, turn: number): Promise<boolean>
+```
+
+Whether the raiser itself said that its keys are of `turn` now: its own signature of `movedText`. (`src/keys.ts`)
+
+### `movedKeysOf`
+
+```ts
+movedKeysOf(secret: Hex): Promise<CopyKeys>
+```
+
+Where a device with the keys of one turn looks for the word that the account has gone over to later ones: made from one of that turn's two copy secrets (`copySecretsOf`), so there is a place for each side and no key a relay sees stands for both. (`src/keys.ts`)
+
+### `movedSignerOf`
+
+```ts
+movedSignerOf(secret: Hex): Promise<Hex>
+```
+
+The key that word is given to the relays with: made from the same side's secret of the later turn, so whoever has the earlier one can't ask a relay to delete it. (`src/keys.ts`)
+
 ### `handCopyKeys`
 
 ```ts
@@ -976,21 +1024,13 @@ handCopyKeys(secret: Hex, rootKey: Address): Promise<CopyKeys>
 
 The keys of the copy of what a person has on one Hand, from their secret and the Hand's root key, which Core keeps for everyone: another device lists the Hands by number, makes the keys and asks. (`src/keys.ts`)
 
-### `copyText`
-
-```ts
-copyText(host: string, signed: KeysMessage, turn?: number): string
-```
-
-The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with the site that asks and warns when they differ. Every part of it is fixed for an account: the same text, and so the same signature, on every device. It is good for no login: its nonce never changes. `turn` counts from 1. It is there for a way to begin again after a device was stolen, which no app has yet: until one does, whoever got the keys reads what comes later too. (`src/keys.ts`)
-
 ### `copySecretsOf`
 
 ```ts
-copySecretsOf(master: Hex, confirmed: { signature: Hex; host: string; turn?: number; } | undefined, signed: KeysMessage): Promise<CopySecrets>
+copySecretsOf(master: Hex): Promise<CopySecrets>
 ```
 
-The secrets of an account's sealed copies, from its master and its signature of `copyText`: neither alone gives them. An account whose master came from its own secret (a passkey of the site, a key file) needs no second confirmation: the site's origin is in the passkey's answer already. (`src/keys.ts`)
+The secrets of an account's sealed copies, from its master. (`src/keys.ts`)
 
 ### `linesKeysOf`
 

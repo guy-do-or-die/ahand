@@ -25,6 +25,14 @@ import { toCoreSignature } from "./sign.js";
  * Hands, so that without the account what the device holds is ciphertext; it signs nothing and
  * opens nothing on any network.
  *
+ * Two forms of the confirmation. The keys message (`keysTypedData`) was the first and names no site;
+ * Hands raised with it need it still. The text (`keysText`) is the one an app asks now: it names the
+ * site, in the shape a wallet compares with the page that asks, and it has a turn, so an account
+ * can go over to other keys. Its master is made apart from the first form's, and the same keys
+ * follow from either:
+ *
+ *   master = HKDF-Extract(salt = "aHand.keys.text/1", signature of keysText(host, …, turn))
+ *
  * A key's signature is brought to Core's 65-byte form before it is used, so the same key gives the
  * same master whichever way its wallet writes `v` or `s`. Only the raiser's own key's signature of
  * the keys message is taken: it must recover to the raiser. A signature that is not a key's (a smart
@@ -60,12 +68,13 @@ export const KEYS_TYPES = {
 } as const;
 
 const EXTRACT_SALT = "aHand.keys/1";
+const TEXT_SALT = "aHand.keys.text/1";
 const ROOT_INFO = "aHand.root/1";
 const INBOX_INFO = "aHand.inbox/1";
 const REPLY_INFO = "aHand.reply/1";
 const POST_INFO = "aHand.post/1";
 const STORE_INFO = "aHand.store/1";
-const COPY_STORE_INFO = "aHand.store.copies/1";
+const EARLIER_STORE_INFO = "aHand.store.earlier/1";
 const MARK_INFO = "aHand.mark/1";
 const OWN_SALT = "aHand.keys.own/1";
 const PASSKEY_SALT = "aHand.passkey/1";
@@ -196,12 +205,12 @@ export async function storeKeyOf(master: Hex): Promise<Hex> {
 }
 
 /**
- * The key a device seals the account's copy secrets with (`copySecretsOf`), apart from its store key:
- * what opens the records of one device, and may be carried over a reload, does not open the copies
- * of all of them.
+ * The key a device seals the masters of the account's earlier confirmations with, apart from its
+ * store key: what opens the records of one device, and may be carried over a reload, does not open
+ * the account's keys.
  */
-export async function copyStoreKeyOf(master: Hex): Promise<Hex> {
-  return expand(master, stringToBytes(COPY_STORE_INFO), 32);
+export async function earlierStoreKeyOf(master: Hex): Promise<Hex> {
+  return expand(master, stringToBytes(EARLIER_STORE_INFO), 32);
 }
 
 /**
@@ -304,12 +313,13 @@ export async function matchRoot(master: Hex, book: Hex, rootKey: Address, maxN: 
 
 /* ───────────────────────────── the sealed copy an account keeps on the relays ── */
 
-const COPY_SALT = "aHand.copy/1";
 const COPY_RAISED_INFO = "aHand.copy.raised/1";
 const COPY_GIVEN_INFO = "aHand.copy.given/1";
 const COPY_HAND_SALT = "aHand.copy.hand/1";
 const COPY_INBOX_INFO = "aHand.copy.inbox/1";
 const COPY_SEAL_INFO = "aHand.copy.seal/1";
+const MOVED_INFO = "aHand.moved/1";
+const MOVED_SIGN_INFO = "aHand.moved.sign/1";
 
 /** What finds and opens a sealed copy: the secret it is sent to, and the key it is sealed with. */
 export interface CopyKeys {
@@ -338,44 +348,90 @@ export async function handCopyKeys(secret: Hex, rootKey: Address): Promise<CopyK
 }
 
 /**
- * The second confirmation, in the shape of EIP-4361, so a wallet that knows it compares `host` with
- * the site that asks and warns when they differ. Every part of it is fixed for an account: the same
- * text, and so the same signature, on every device. It is good for no login: its nonce never changes.
- * `turn` counts from 1. It is there for a way to begin again after a device was stolen, which no app
- * has yet: until one does, whoever got the keys reads what comes later too.
+ * The keys confirmation as an app asks it: one text for everything an account has in aHand, in the
+ * shape of EIP-4361, so a wallet that knows it compares `host` with the site that asks and warns when
+ * they differ. Every part of it is fixed for an account and a turn: the same text, and so the same
+ * signature, on every device. It is good for no login: its nonce never changes. `turn` counts from 1
+ * and goes up when the person changes the keys (`movedText`).
  */
-export function copyText(host: string, signed: KeysMessage, turn = 1): string {
+export function keysText(host: string, signed: KeysMessage, turn = 1): string {
+  return textOf(host, signed, `Opens my aHand hands, links, answers and conversations on my devices. Whoever gets this signature can read them and write as me. I sign it only on ${host}.`, `aHandKeys${turnOf(turn)}`);
+}
+
+/**
+ * What an account signs beside it when it goes over to the keys of `turn`: a word to its other
+ * devices, and no secret. They take it only with this signature, so whoever got the earlier keys
+ * can't send them anywhere.
+ */
+export function movedText(host: string, signed: KeysMessage, turn: number): string {
+  return textOf(host, signed, "Tells my other devices that my aHand keys changed. It opens nothing.", `aHandMoved${turnOf(turn)}`);
+}
+
+function turnOf(turn: number): number {
+  if (!Number.isSafeInteger(turn) || turn < 1 || turn > 0xffff_ffff) throw new Error("a turn is a whole number from 1");
+  return turn;
+}
+
+function textOf(host: string, signed: KeysMessage, says: string, nonce: string): string {
   return [
     `${host} wants you to sign in with your Ethereum account:`,
     getAddress(signed.raiser),
     "",
-    `Opens my aHand hands, answers and conversations on my devices. Whoever gets this signature can read them and write as me. I sign it only on ${host}.`,
+    says,
     "",
     `URI: https://${host}`,
     "Version: 1",
     `Chain ID: ${signed.chainId}`,
-    `Nonce: aHandCopy${turn}`,
+    `Nonce: ${nonce}`,
     "Issued At: 2026-01-01T00:00:00.000Z",
     "Resources:",
     `- eip155:${signed.chainId}:${getAddress(signed.core)}`,
   ].join("\n");
 }
 
-/**
- * The secrets of an account's sealed copies, from its master and its signature of `copyText`: neither
- * alone gives them. An account whose master came from its own secret (a passkey of the site, a key
- * file) needs no second confirmation: the site's origin is in the passkey's answer already.
- */
-export async function copySecretsOf(master: Hex, confirmed: { signature: Hex; host: string; turn?: number } | undefined, signed: KeysMessage): Promise<CopySecrets> {
-  let second = new Uint8Array();
-  if (confirmed) {
-    const core = toCoreSignature(confirmed.signature);
-    const by = await recoverMessageAddress({ message: copyText(confirmed.host, signed, confirmed.turn), signature: core });
-    if (!isAddressEqual(by, signed.raiser)) throw new NotAKeySignatureError();
-    second = new Uint8Array(hexToBytes(core));
+/** The signature of a text in Core's form, when it is the raiser's own key's; throws `NotAKeySignatureError` for any other. */
+async function textSignature(text: string, signature: Hex, signed: KeysMessage): Promise<Hex> {
+  if (!/^0x[0-9a-fA-F]*$/.test(signature) || size(signature) === 0) throw new Error("a signature is hex bytes");
+  let core: Hex;
+  let by: Address;
+  try {
+    core = toCoreSignature(signature);
+    by = await recoverMessageAddress({ message: text, signature: core });
+  } catch {
+    throw new NotAKeySignatureError();
   }
-  const own = bytesToHex(await hmac(stringToBytes(COPY_SALT), concatBytes([hexToBytes(master), second])));
-  return { raised: await expand(own, stringToBytes(COPY_RAISED_INFO), 32), given: await expand(own, stringToBytes(COPY_GIVEN_INFO), 32) };
+  if (!isAddressEqual(by, signed.raiser)) throw new NotAKeySignatureError();
+  return core;
+}
+
+/** The master from the raiser's signature of `keysText(host, signed, turn)`. Refuses what `masterOf` refuses. */
+export async function masterOfText(signature: Hex, host: string, signed: KeysMessage, turn = 1): Promise<Hex> {
+  return bytesToHex(await hmac(stringToBytes(TEXT_SALT), hexToBytes(await textSignature(keysText(host, signed, turn), signature, signed))));
+}
+
+/** Whether the raiser itself said that its keys are of `turn` now: its own signature of `movedText`. */
+export async function saidMoved(signature: Hex, host: string, signed: KeysMessage, turn: number): Promise<boolean> {
+  return textSignature(movedText(host, signed, turn), signature, signed).then(() => true, () => false);
+}
+
+/**
+ * Where a device with the keys of one turn looks for the word that the account has gone over to
+ * later ones: made from one of that turn's two copy secrets (`copySecretsOf`), so there is a place for
+ * each side and no key a relay sees stands for both.
+ */
+export async function movedKeysOf(secret: Hex): Promise<CopyKeys> {
+  const own = await expand(secret, stringToBytes(MOVED_INFO), 32);
+  return { rcpt: await expand(own, stringToBytes(COPY_INBOX_INFO), 32), conversation: await expand(own, stringToBytes(COPY_SEAL_INFO), 32) };
+}
+
+/** The key that word is given to the relays with: made from the same side's secret of the later turn, so whoever has the earlier one can't ask a relay to delete it. */
+export async function movedSignerOf(secret: Hex): Promise<Hex> {
+  return expand(secret, stringToBytes(MOVED_SIGN_INFO), 32);
+}
+
+/** The secrets of an account's sealed copies, from its master. */
+export async function copySecretsOf(master: Hex): Promise<CopySecrets> {
+  return { raised: await expand(master, stringToBytes(COPY_RAISED_INFO), 32), given: await expand(master, stringToBytes(COPY_GIVEN_INFO), 32) };
 }
 
 const LINES_SALT = "aHand.lines/1";

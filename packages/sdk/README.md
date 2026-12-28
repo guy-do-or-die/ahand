@@ -220,7 +220,7 @@ giver    +36 mUSD
   holds the address can pass the Hand on or answer it. A browser never sends that part to a site, so
   keep it out of logs, queries and analytics too. `givenAddress` carries no secret.
 - **`seed` is the raiser's to keep.** Lose the first link and the seed, and nobody new can be asked.
-  The reward is not lost: it goes back after the expiry. `keysTypedData`, `masterOf` and `rootSeedOf`
+  The reward is not lost: it goes back after the expiry. `keysText`, `masterOfText` and `rootSeedOf`
   derive the seed from the raiser's account instead, so that it can be made again.
 - **Open before you trust.** `openAddress` proves the whole route against the Hand that Core keeps
   and throws if Core would refuse it. Only then read the words (`readDescription`) or sign. Before a
@@ -321,7 +321,7 @@ say it in what they return instead: `readDescription` (`status` is `"lost"` when
 | `CoreRefused` | `getHandFor`, `checkRouteOnChain`, `checkGiveOnChain` | `name`, `position` | Core was asked and says no, by its own error's name. From `getHandFor` it is `NotRaised`: this chain has no such Hand, as with a link made on another local chain |
 | `Refusal` | `checkRoute`, `checkGive` | `error`, `position` | Core was not asked, and would say no |
 | `DescriptionTooLarge` | `describeHand`, when given `publicPartMaxChars` | `chars`, `max` | the public words are longer than your site allows in an address |
-| `NotAKeySignatureError` | `masterOf` | the message | the signature is not the raiser's own key's, so no keys are made from it |
+| `NotAKeySignatureError` | `masterOf`, `masterOfText` | the message | the signature is not the raiser's own key's, so no keys are made from it |
 | `TypeError`, `RangeError`, `Error` | any | the message | a mistake in the call, or a network that did not answer (viem's own errors pass through unchanged) |
 
 `simulate` returns `{ ok: false, refusal }`, with Core's error in `refusal.name`. Ask it before every transaction, and name as `from` the account that will send it: a thank from
