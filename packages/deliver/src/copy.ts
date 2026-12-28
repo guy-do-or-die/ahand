@@ -152,6 +152,8 @@ export async function readCopies(relays: readonly string[], ring: readonly Requi
 
 /** No relay is taken to give fewer events than this to one request when it has more. */
 const SURELY_GIVEN = 20;
+/** A place for a word or two that holds more events than this, a long one counted once for each thousand characters, is flooded. */
+const CROWD = 50;
 
 /** A word left under a key (`readWords`): its text, the event it came in and the relays that hold it. */
 export interface FoundWord {
@@ -160,24 +162,31 @@ export interface FoundWord {
   relays: string[];
 }
 
+export interface WordsRead {
+  found: FoundWord[];
+  answered: string[];
+  crowded: string[];
+}
+
 /**
  * Reads every word sent to `reader`, whoever sent it, from every relay to the end. Whoever knows the
  * key can send others there, so none is preferred here: the reader checks each. `answered` names the
- * relays that were read to the end; one that sends more than a page holds, more pages than are asked
- * for, or takes longer than `wholeMs`, is not among them. `onAnswer` is told after each relay, with
- * what was found so far, and ends the read by returning true.
+ * relays that were read to the end, and `crowded` those where so much lies under the key that a word
+ * may be hidden in it: they are read no further. One that takes longer than `wholeMs` is in neither.
+ * `onAnswer` is told after each relay, with what was found so far, and ends the read by returning true.
  */
-export async function readWords(relays: readonly string[], reader: Required<BlobReader>, options: Omit<CopiesOptions, "known" | "since" | "toTheEnd" | "onCopy"> & { onAnswer?: (so: { found: FoundWord[]; answered: string[] }) => boolean } = {}): Promise<{ found: FoundWord[]; answered: string[] }> {
-  const out = { found: [] as FoundWord[], answered: [] as string[] };
+export async function readWords(relays: readonly string[], reader: Required<BlobReader>, options: Omit<CopiesOptions, "known" | "since" | "toTheEnd" | "onCopy"> & { onAnswer?: (so: WordsRead) => boolean } = {}): Promise<WordsRead> {
+  const out: WordsRead = { found: [], answered: [], crowded: [] };
   const page = options.page ?? 100;
   const ends = Date.now() + (options.wholeMs ?? COPY_READ_MS);
   const signal = { stopped: false, stops: [] as (() => void)[] };
-  const read = async (url: string): Promise<boolean> => {
+  const read = async (url: string): Promise<"end" | "crowd" | undefined> => {
     let until: number | undefined;
+    let crowd = 0;
     const seen = new Set<string>();
     for (let n = 0; n < (options.pages ?? 50); n++) {
       const left = ends - Date.now();
-      if (left <= 0 || signal.stopped) return false;
+      if (left <= 0 || signal.stopped) return undefined;
       let [count, fresh, oldest] = [0, 0, Infinity];
       const how = await readFrom(options.WebSocket ?? globalThis.WebSocket, url, { ...blobFilter(reader), limit: page, ...(until === undefined ? {} : { until }) }, Math.min(options.timeoutMs ?? 6000, left), (raw) => {
         const event = raw as NostrEvent;
@@ -185,6 +194,8 @@ export async function readWords(relays: readonly string[], reader: Required<Blob
         if (typeof event?.id !== "string" || seen.has(event.id)) return false;
         seen.add(event.id);
         fresh++;
+        crowd += 1 + Math.floor(String(event.content).length / 1000);
+        if (crowd > CROWD) return true;
         if (typeof event.created_at === "number") oldest = Math.min(oldest, event.created_at);
         const had = out.found.find((one) => one.event.id === event.id && one.event.sig === event.sig && one.event.content === event.content);
         if (had) {
@@ -195,17 +206,19 @@ export async function readWords(relays: readonly string[], reader: Required<Blob
         if (text !== undefined) out.found.push({ text, event: bareEvent(event), relays: [url] });
         return false;
       }, signal, reader.rcpt);
-      if (how !== "eose") return false;
-      // The end is a page that brings nothing new. A full one of a single second may hide others of that second: then the end is not known.
-      if (fresh === 0) return count < SURELY_GIVEN;
+      if (crowd > CROWD || count > page) return "crowd";
+      if (how !== "eose") return undefined;
+      // The end is a page that brings nothing new. A full one of a single second may hide others of that second.
+      if (fresh === 0) return count < SURELY_GIVEN ? "end" : "crowd";
       until = oldest;
     }
-    return false;
+    return "crowd";
   };
   await Promise.all(
     [...new Set(relays)].map(async (url) => {
-      if (!(await read(url)) || signal.stopped) return;
-      out.answered.push(url);
+      const how = await read(url);
+      if (!how || signal.stopped) return;
+      (how === "end" ? out.answered : out.crowded).push(url);
       if (!options.onAnswer?.(out)) return;
       signal.stopped = true;
       for (const stop of signal.stops.splice(0)) stop();

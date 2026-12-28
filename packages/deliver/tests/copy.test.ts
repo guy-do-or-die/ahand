@@ -161,13 +161,23 @@ test("a word is found among others' under the same key, whoever sent them, and e
   expect(early.answered).toHaveLength(1);
 });
 
-test("a second flooded under a word's key is no end: such a relay has not answered", async () => {
+test("a place flooded under a word's key is told apart from one read to the end and from a silent relay", async () => {
   const keys = await handCopyKeys(await copySecretOfCode(newCopyCode()), root(9));
   const flood = Array.from({ length: 100 }, () => ({ ...sealCopy(keys, [{ id: "x" }]), created_at: 1_900_000_000 })).map((event, n) => ({ ...event, id: n.toString(16).padStart(64, "0") }));
   const relay = scripted(() => flood);
   try {
-    expect((await readWords([relay.url], keys, { page: 100 })).answered).toEqual([]);
+    expect(await readWords([relay.url], keys, { page: 100 })).toMatchObject({ answered: [], crowded: [relay.url] });
   } finally {
     await relay.stop();
   }
+  // A page of one second that comes again and again, and one event too long to be a word.
+  for (const events of [flood.slice(0, 25), [{ ...flood[0]!, content: "x".repeat(60_000) }]]) {
+    const other = scripted(() => events);
+    try {
+      expect(await readWords([other.url], keys, { page: 25 })).toMatchObject({ answered: [], crowded: [other.url] });
+    } finally {
+      await other.stop();
+    }
+  }
+  expect(await readWords(["ws://127.0.0.1:9"], keys)).toEqual({ found: [], answered: [], crowded: [] });
 });
