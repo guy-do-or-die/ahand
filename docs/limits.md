@@ -79,7 +79,7 @@ A raiser's link keys and inbox key come from one signature of a fixed text (`key
 
 Hands raised before the text was have keys from an earlier message that names no site (`keysTypedData`), so for them no wallet can warn.
 
-What a person's devices keep for each other on the relays opens with the same signature ([delivery](delivery.md#what-a-persons-devices-keep-on-the-relays)). Whoever gets it, or the mailbox of an account that logs in by email, reads the person's hands, answers and conversations, and can write as them. "Change keys" in the person sheet puts what comes later under new keys. It takes back nothing that was read, the Hands already raised keep the keys they have, and it does not help against someone who still has the wallet or the mailbox.
+What a person's devices keep for each other on the relays opens with the same signature ([delivery](delivery.md#what-a-persons-devices-keep-on-the-relays)). Whoever gets it, or the mailbox of an account that logs in by email, reads the person's hands, answers and conversations, and can write as them. "Change keys" in the person sheet puts what comes later under new keys. It takes back nothing that was read, the Hands already raised keep the keys they have, and it does not help against someone who still has the wallet or the mailbox. The other devices learn of the change from the relays: one that reaches too few of them in four seconds may still raise a hand under the earlier keys.
 
 ### 17. A login account depends on Privy
 
