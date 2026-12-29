@@ -5,6 +5,7 @@ import { erc20Abi, isAddressEqual, type Address } from "viem";
 import { clientOf, useBlockRead, useChainStatus, useCost, useHand, useNow } from "../../chain";
 import { config, PAYEE_CONTRACTS } from "../../config";
 import { notShown } from "../../not-shown";
+import { toldTipped } from "../../notify";
 import { t, useLang } from "../../i18n";
 import { TID } from "../../testids";
 import { Carried, Chat, CostLine, ErrorBand, HandCard, handDescriptionOf, Mark, MoneyInput, QuietButton, StepList, SwipeButton, stepOf, TxRail, useLens, WindowWhy, type MoneyReading, ActButton } from "../../ui";
@@ -101,7 +102,10 @@ export function TipFlow({ checked, onAnother }: { checked: Checked; onAnother: (
     const failure = sendFailure(result);
     if (failure) return setOutcome({ kind: "failed", ...failure, ...(!result.ok && result.reason === "unknown" ? { held: true } : {}) });
     if (!result.ok) return;
-    setOutcome(tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token, routeHash: signedGive.give.routeHash, giveHash: checked.giveHash }) ? { kind: "done" } : { kind: "unconfirmed", why: "Tipped" });
+    if (!tippedAsPredicted(result.receipt, payouts, { tip, handId: hand.handId, tipper: account!, token: view!.token, routeHash: signedGive.give.routeHash, giveHash: checked.giveHash })) return setOutcome({ kind: "unconfirmed", why: "Tipped" });
+    setOutcome({ kind: "done" });
+    // The site's notify server may tell the helper, from this transaction's own logs.
+    toldTipped(result.receipt.transactionHash, checked.record.replyTo);
   };
 
   const sendTip = async () => {

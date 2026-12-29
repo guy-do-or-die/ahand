@@ -1,4 +1,4 @@
-import { aHandCoreAbi } from "@ahand/abi";
+import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
 import { createPublicClient, http, isAddressEqual, parseEventLogs, TransactionReceiptNotFoundError, type Address, type Hex } from "viem";
 
 /**
@@ -14,8 +14,17 @@ export interface Thanks {
   dataHash: Hex;
 }
 
-/** The thanks of one transaction and its block's time (seconds). */
-export type ReadThanks = (tx: Hex) => Promise<{ thanks: Thanks[]; at: number } | undefined>;
+/** A tip that reached whoever signed an answer to a Hand (AHandTip `GiverTipped`). */
+export type Tipped = Omit<Thanks, "dataHash">;
+
+/** The site's AHandTip and the Core it reads, whose Hands it pays for. */
+export interface TipPlace {
+  address: Address;
+  core: Address;
+}
+
+/** The thanks and the tips of one transaction and its block's time (seconds). */
+export type ReadPaid = (tx: Hex) => Promise<{ thanks: Thanks[]; tips: Tipped[]; at: number } | undefined>;
 
 interface RawLog {
   address: Address;
@@ -37,16 +46,23 @@ export function thanksIn(logs: readonly RawLog[], chainId: number, cores: readon
   return out;
 }
 
-/** How often a receipt is asked for, and the pause between: the raiser's page has seen it already, and this node may be a moment behind or busy. The page asks again too. */
+/** The tips to answers in a receipt's logs, those the site's own Tip logged (pure). One that moved nothing to the giver logs none. */
+export function tipsIn(logs: readonly RawLog[], chainId: number, tip: TipPlace | undefined): Tipped[] {
+  if (!tip) return [];
+  const own = logs.filter((log) => isAddressEqual(tip.address, log.address));
+  return parseEventLogs({ abi: aHandTipAbi, logs: own as never, eventName: "GiverTipped", strict: true }).map(({ args }) => ({ chainId, core: tip.core, handId: args.handId, signer: args.signer }));
+}
+
+/** How often a receipt is asked for, and the pause between: the page that said it has seen it already, and this node may be a moment behind or busy. The page asks again too. */
 const TRIES = 2;
 const PAUSE_MS = 500;
 
 /**
- * Reads a transaction's receipt over `rpc`: its thanks (none when it holds none) and its time,
+ * Reads a transaction's receipt over `rpc`: its thanks and its tips (none when it holds none) and its time,
  * undefined when there is no such successful transaction. Throws when the node did not say (a
  * refusal, a limit, no answer).
  */
-export function chainThanks(rpc: string, chainId: number, cores: readonly Address[], pauseMs = PAUSE_MS): ReadThanks {
+export function chainPaid(rpc: string, chainId: number, cores: readonly Address[], tip?: TipPlace, pauseMs = PAUSE_MS): ReadPaid {
   const client = createPublicClient({ transport: http(rpc, { timeout: 1500, retryCount: 0 }) });
   return async (tx) => {
     for (let left = TRIES - 1; ; left--) {
@@ -54,8 +70,9 @@ export function chainThanks(rpc: string, chainId: number, cores: readonly Addres
         const receipt = await client.getTransactionReceipt({ hash: tx });
         if (receipt.status !== "success") return undefined;
         const thanks = thanksIn(receipt.logs as RawLog[], chainId, cores);
-        const at = thanks.length > 0 ? Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp) : 0;
-        return { thanks, at };
+        const tips = tipsIn(receipt.logs as RawLog[], chainId, tip);
+        const at = thanks.length + tips.length > 0 ? Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp) : 0;
+        return { thanks, tips, at };
       } catch (error) {
         if (left === 0) {
           if (error instanceof TransactionReceiptNotFoundError) return undefined;

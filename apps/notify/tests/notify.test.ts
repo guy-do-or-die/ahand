@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { aHandCoreAbi } from "@ahand/abi";
+import { aHandCoreAbi, aHandTipAbi } from "@ahand/abi";
 import { bellOf, newChatKey, openWatch, readMark, signWatch, storeBlobs, wrapEnvelope, type ChatKey, type Hex, type NostrEvent, type NotifyTo, type Watch } from "@ahand/deliver";
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, type Address } from "viem";
 
-import { chainThanks, thanksIn, type Thanks } from "../src/chain.ts";
+import { chainPaid, thanksIn, tipsIn, type Thanks, type Tipped } from "../src/chain.ts";
 import { configOf } from "../src/config.ts";
 import { checkDetails, sendNote, webhookEventOf, webhookShapeOf } from "../src/farcaster.ts";
 import { AGAIN_SLACK_MS, API, FRESH_SECONDS, LIMITED_AGAIN_MS, notifyFunction, RELAYS_MS, THANKS_SECONDS, type NotifyConfig } from "../src/notify.ts";
@@ -14,6 +14,7 @@ import { fakeClient, freePort, spawnRelay, type RelayProcess } from "./helpers.t
 const SITE = "https://ahand.test";
 const CLIENT = "https://api.farcaster.xyz/v1/frame-notifications";
 const CORE = "0x313469E9EC48AaEAE9470496841c50446E28dB49" as Address;
+const TIP = "0x3333333333333333333333333333333333333333" as Address;
 const HAND = { chainId: 84532, core: CORE, handId: "12" };
 // The server's clock is this machine's: a gift wrap's own time is (back-dated up to two days from now).
 const NOW = Math.floor(Date.now() / 1000);
@@ -91,6 +92,19 @@ describe("thanks in a receipt", () => {
   const given = { handId: 12n, signer, payee: signer, amount: 5n, claimBps: 7000, routeHash: `0x${"00".repeat(32)}`, dataHash };
   const thanked = { handId: 12n, token: signer, reward: 10n, dataHash: `0x${"00".repeat(32)}` };
 
+  const tipLog = (address: Address) => {
+    const args = { handId: 12n, signer, tipper: signer };
+    const data = encodeAbiParameters([{ type: "address" }, { type: "uint256" }, { type: "bytes32" }], [signer, 5n, dataHash]);
+    return { address, topics: encodeEventTopics({ abi: aHandTipAbi, eventName: "GiverTipped", args }) as [Hex, ...Hex[]], data };
+  };
+
+  it("names whoever signed the answer a tip went to, from the site's own Tip only", () => {
+    const tip = { address: TIP, core: CORE };
+    expect(tipsIn([log(CORE, "Thanked", thanked), tipLog(TIP)], 84532, tip)).toEqual([{ chainId: 84532, core: CORE, handId: 12n, signer }]);
+    expect(tipsIn([tipLog("0x2222222222222222222222222222222222222222")], 84532, tip)).toEqual([]);
+    expect(tipsIn([tipLog(TIP)], 84532, undefined)).toEqual([]);
+  });
+
   it("pairs each Thanked with the Given of the same Hand, from a trusted Core only", () => {
     expect(thanksIn([log(CORE, "Thanked", thanked), log(CORE, "Given", given)], 84532, [CORE])).toEqual([{ chainId: 84532, core: CORE, handId: 12n, signer, dataHash }]);
     const other = "0x2222222222222222222222222222222222222222" as Address;
@@ -112,15 +126,17 @@ describe("thanks in a receipt", () => {
         return next === 429 ? new Response("busy", { status: 429 }) : Response.json({ jsonrpc: "2.0", id, result: next });
       },
     });
-    const read = chainThanks(`http://127.0.0.1:${node.port}`, 84532, [CORE], 1);
+    const read = chainPaid(`http://127.0.0.1:${node.port}`, 84532, [CORE], { address: TIP, core: CORE }, 1);
     try {
       answers = [null, receipt];
-      expect(await read(tx)).toEqual({ thanks: [], at: 0 });
+      expect(await read(tx)).toEqual({ thanks: [], tips: [], at: 0 });
       answers = [429, receipt];
-      expect(await read(tx)).toEqual({ thanks: [], at: 0 });
+      expect(await read(tx)).toEqual({ thanks: [], tips: [], at: 0 });
       const place = { blockNumber: "0x1", logIndex: "0x0", transactionIndex: "0x0", transactionHash: tx, removed: false };
       answers = [{ ...receipt, logs: [{ ...log(CORE, "Thanked", thanked), ...place }, { ...log(CORE, "Given", given), ...place }] }];
-      expect(await read(tx)).toEqual({ thanks: [{ chainId: 84532, core: CORE, handId: 12n, signer, dataHash }], at: 100 });
+      expect(await read(tx)).toEqual({ thanks: [{ chainId: 84532, core: CORE, handId: 12n, signer, dataHash }], tips: [], at: 100 });
+      answers = [{ ...receipt, logs: [{ ...tipLog(TIP), ...place }] }];
+      expect(await read(tx)).toEqual({ thanks: [], tips: [{ chainId: 84532, core: CORE, handId: 12n, signer }], at: 100 });
       answers = [null];
       expect(await read(tx)).toBeUndefined();
       answers = [429];
@@ -164,10 +180,10 @@ describe("the server", () => {
   /** A server as each call meets it on the host: made anew, with nothing but its configuration. The client alone remembers. */
   const serverWith = (over: Partial<NotifyConfig> = {}, client = fakeClient()) => {
     const lines: string[] = [];
-    const thanks: { thanks: Thanks[]; at: number } = { thanks: [], at: NOW };
+    const thanks: { thanks: Thanks[]; tips: Tipped[]; at: number } = { thanks: [], tips: [], at: NOW };
     const host = hostOf();
     const handle = (request: Request) =>
-      notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), later: host.later, pause: host.pause, ...over })(request);
+      notifyFunction({ relays: [relay.url], key: server.secret, readPaid: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), later: host.later, pause: host.pause, ...over })(request);
     return { handle, client, lines, thanks, host };
   };
 
@@ -176,9 +192,9 @@ describe("the server", () => {
     let room = false;
     const client = fakeClient((tokens) => ({ successfulTokens: room ? tokens : [], invalidTokens: [], rateLimitedTokens: room ? [] : tokens }));
     const lines: string[] = [];
-    const thanks: { thanks: Thanks[]; at: number } = { thanks: [], at: NOW };
+    const thanks: { thanks: Thanks[]; tips: Tipped[]; at: number } = { thanks: [], tips: [], at: NOW };
     const host = hostOf();
-    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), later: host.later, pause: host.pause, ...over });
+    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readPaid: async () => thanks, fetch: client.fetch, now: () => NOW, log: (line) => lines.push(line), later: host.later, pause: host.pause, ...over });
     return {
       handle,
       client,
@@ -316,7 +332,7 @@ describe("the server", () => {
     let room = false;
     const client = fakeClient((tokens) => ({ successfulTokens: room ? tokens : [], invalidTokens: [], rateLimitedTokens: room ? [] : tokens }));
     // The function ends before any second try is due.
-    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readThanks: async () => undefined, fetch: client.fetch, now: () => clock, pause: () => new Promise<void>(() => undefined) });
+    const handle = notifyFunction({ relays: [relay.url], key: server.secret, readPaid: async () => undefined, fetch: client.fetch, now: () => clock, pause: () => new Promise<void>(() => undefined) });
     const inbox = newChatKey();
     await ask(inbox);
     const on = { handle, client };
@@ -533,7 +549,33 @@ describe("the server", () => {
     // Past a client's memory of it, the same thanks must not ring again.
     thanks.at = NOW - THANKS_SECONDS - 1;
     expect(await say(on, "thanked", { tx, to: chat.pub })).toEqual([200, 0]);
-    expect(await say(serverWith({ readThanks: async () => undefined }), "thanked", { tx, to: chat.pub })).toEqual([404, 0]);
+    expect(await say(serverWith({ readPaid: async () => undefined }), "thanked", { tx, to: chat.pub })).toEqual([404, 0]);
+  });
+
+  it("tells a giver of each tip for their answer, whatever became of the Hand, and nobody whose answer it did not pay", async () => {
+    const on = serverWith();
+    const { client, thanks } = on;
+    const [chat, other] = [newChatKey(), newChatKey()];
+    const signer = "0x1111111111111111111111111111111111111111" as Address;
+    const give = { chainId: 84532, core: CORE.toLowerCase(), handId: "12", signer, dataHash: `0x${"cd".repeat(32)}` };
+    await ask(chat, { role: "giver", to: [place("tok-g", { lang: "ru" })], thanks: give });
+    await ask(other, { role: "giver", to: [place("tok-o")], thanks: { ...give, signer: "0x2222222222222222222222222222222222222222" } });
+    const [first, second] = ["ef", "fe"].map((byte) => `0x${byte.repeat(32)}`);
+    expect(await say(on, "tipped", { tx: first, to: chat.pub })).toEqual([200, 0]);
+    // A tip on another Hand is not this answer's.
+    thanks.tips.push({ chainId: 84532, core: CORE, handId: 13n, signer });
+    expect(await say(on, "tipped", { tx: first, to: chat.pub })).toEqual([200, 0]);
+    thanks.tips.push({ chainId: 84532, core: CORE, handId: 12n, signer });
+    expect(await say(on, "tipped", { tx: first, to: other.pub })).toEqual([200, 0]);
+    // A tip is no thanks: said as one, it tells nobody.
+    expect(await say(on, "thanked", { tx: first, to: chat.pub })).toEqual([200, 0]);
+    // Each tip rings, and said twice it is the same notification.
+    for (const tx of [first, first, second]) expect(await say(on, "tipped", { tx, to: chat.pub })).toEqual([200, 1]);
+    expect(client.posted.map((p) => [p.body.title, p.body.body, p.body.targetUrl, p.body.tokens])).toEqual(Array(3).fill([WORDS.ru.tip.title, WORDS.ru.tip.body, `${SITE}/my/given`, ["tok-g"]]));
+    const ids = client.posted.map((p) => p.body.notificationId);
+    expect([ids[0] === ids[1], ids[0] === ids[2]]).toEqual([true, false]);
+    thanks.at = NOW - THANKS_SECONDS - 1;
+    expect(await say(on, "tipped", { tx: first, to: chat.pub })).toEqual([200, 0]);
   });
 
   it("says its public key, and without a key says so to all but the client's webhook", async () => {

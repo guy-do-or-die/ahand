@@ -26,7 +26,7 @@ const answer = (n: number, over: Partial<OutboxEntry> = {}): OutboxEntry => ({
 
 afterEach(() => db.closeDb());
 
-test("the giver's latest answers are watched again, with the thanks where it can still come, none where it cannot, and nothing said of it where the network does not say", async () => {
+test("the giver's latest answers are watched again, with the Give each waits to be paid for, none where its link holds none, and nothing said of it where the network does not say", async () => {
   const watched: [string, Hex, ThanksWatch | null | undefined][] = [];
   const ports = {
     watch: async (role: string, secret: Hex, options: { thanks?: ThanksWatch | null } = {}) => void watched.push([role, secret, options.thanks]),
