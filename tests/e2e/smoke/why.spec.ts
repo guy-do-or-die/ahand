@@ -390,9 +390,12 @@ test("the link of a raised hand asked for again and refused: the sentence stands
   await page.getByTestId("shell-person-unlocks-choice").click();
   await page.keyboard.press("Escape");
   await typed(page);
+  // Blocks five seconds apart: the raise is sent right after the approval's block, so the pause
+  // comes before the next one and the page is reloaded with the raise still on its way.
+  await resumeBlocks(chain, 5);
   try {
     await press(page, "raise-swipe");
-    await expect.poll(() => wallet.asked(SEND), { timeout: 30_000 }).toBe(2);
+    await expect.poll(() => wallet.asked(SEND), { timeout: 30_000, intervals: [100] }).toBe(2);
     await pauseBlocks(chain);
     // The device asks for the unlock on every visit (the person sheet's padlock switched off): the
     // account comes back by itself after the reload, but the link is asked for again.
