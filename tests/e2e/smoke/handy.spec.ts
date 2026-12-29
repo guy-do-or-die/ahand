@@ -145,7 +145,8 @@ test("on the first visit Handy greets once, over nothing that can be pressed; it
   await expect(hello).toContainText("Hi, I'm Handy.", { timeout: 20_000 });
   await expect(chat(page)).toHaveCount(0);
   const words = (await hello.boundingBox())!;
-  for (const id of ["hand-give", "hand-shake"]) {
+  // The question goes with its two answers: covered, it leaves "Me" with nothing said.
+  for (const id of ["hand-give", "hand-shake", "hand-who"]) {
     const button = (await page.getByTestId(id).boundingBox())!;
     const apart = words.y + words.height <= button.y || button.y + button.height <= words.y;
     expect(apart, `the greeting lies on ${id}`).toBe(true);

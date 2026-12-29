@@ -103,7 +103,8 @@ function greetingTop(): number {
   const lift = Math.max(0, innerHeight - footer);
   const reach = SIZE + 16; // the figure, and a little for its words and its ×
   const foot = innerHeight - lift - reach - 8;
-  const pressed = [...document.querySelectorAll("a, button, input, textarea, select, summary")]
+  // The question over a Hand's two buttons counts with them: "Me" says nothing without it.
+  const pressed = [...document.querySelectorAll(`a, button, input, textarea, select, summary, [data-testid="${TID.hand.who}"]`)]
     .filter((el) => !el.closest(".ah-handy-wrap"))
     .map((el) => el.getBoundingClientRect())
     .filter((box) => box.width > 0 && box.right > width() - HELLO_WIDTH && box.top < innerHeight - lift)
