@@ -101,7 +101,6 @@ const en = {
   "raise.share.qrNote": "The code carries the whole link inside, as digits: it shows nothing before the #.",
   "raise.share.reminder": "Add a reminder",
   "raise.share.checked": "This link opens hand {id} with your words.",
-  "raise.share.tabOnly": "Answers come to this hand's own page. Its link can be shown there again.",
   "raise.share.listing": "Adding it to the aHand list on {lists}…",
   "raise.share.listed": "It is also in the aHand list on {lists}.",
   "raise.share.listed.open": "See open hands",

@@ -93,7 +93,6 @@ const ru: Record<keyof typeof en, string> = {
   "raise.share.qrNote": "Код несёт всю ссылку внутри, цифрами: до # в нём ничего нет.",
   "raise.share.reminder": "Добавить напоминание",
   "raise.share.checked": "Эта ссылка открывает руку {id} с вашими словами.",
-  "raise.share.tabOnly": "Ответы придут на страницу этой руки. Там же можно снова показать ссылку.",
   "raise.share.listing": "Добавляем её в список aHand на {lists}…",
   "raise.share.listed": "Она есть и в списке aHand на {lists}.",
   "raise.share.listed.open": "Все открытые руки",

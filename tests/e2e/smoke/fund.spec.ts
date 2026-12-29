@@ -42,7 +42,7 @@ import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { lensOn } from "../lib/lens";
 import { abiOf, balanceOf, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
 import { readStand, runProgram, standFile, standSlot, tokenOf, type StandInfo } from "../lib/stand";
-import { HOLD_PRESS_MS } from "../lib/ways";
+import { HOLD_PRESS_MS, hold } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(150_000);
@@ -169,8 +169,16 @@ async function thanks(page: Page, link: string, injectedWallet = false): Promise
   if (injectedWallet) {
     await logInFrom(page, page.getByTestId("thank-swipe"));
   } else await pickDevAccount(page, 1);
-  await expect(page.getByTestId("thank-swipe")).toBeEnabled({ timeout: 30_000 });
-  await page.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+  const swipe = page.getByTestId("thank-swipe");
+  await expect(swipe).toBeEnabled({ timeout: 30_000 });
+  // A page still filling in (the wallet back by itself after the load, smoke/back.spec.ts) can
+  // move the pinned button into the page's flow under a press: nothing was sent, and the button
+  // stands enabled at rest. It is held again then, and only then.
+  await expect(async () => {
+    if ((await page.getByTestId("thank-done").count()) > 0 || !(await swipe.isEnabled())) return;
+    await hold(swipe);
+    await expect(page.getByTestId("thank-done").or(swipe.and(page.locator(":disabled")))).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
 }
 
@@ -188,12 +196,17 @@ async function injected(browser: Browser, options: { oneByOne?: boolean; as?: Pe
   return { context, page: await context.newPage(), wallet };
 }
 
-/** The person whose wallet is in this browser logs in with it: where the screen asks, else by its own way in, else by the header's. A reload forgets it. */
+/**
+ * The person whose wallet is in this browser logs in with it: where the screen asks, else by its own
+ * way in, else by the header's. A reload keeps them in (smoke/back.spec.ts): someone back is left as they are.
+ */
 async function comesIn(page: Page): Promise<void> {
   const option = page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME });
   const own = page.getByTestId("connect-wallet").first();
   const header = page.getByTestId("shell-log-in");
-  await option.or(own).or(header).first().waitFor({ timeout: 15_000 });
+  const back = page.getByTestId("shell-person-open");
+  await option.or(own).or(header).or(back).first().waitFor({ timeout: 15_000 });
+  if ((await back.isVisible()) && !(await option.isVisible()) && !(await own.isVisible())) return;
   const asked = (await option.isVisible()) || (await own.isVisible());
   if (!(await option.isVisible())) await (asked ? own : header).click();
   await option.click();
@@ -523,7 +536,7 @@ test("the page reloaded while a step is on its way: it is followed, the button h
   await expect(page.getByTestId("thank-fund-error")).toContainText("Some steps went through", { timeout: 30_000 });
   // "It went through." does not stand beside it, and cannot leave from over the button while it is held.
   await expect(page.getByTestId("thank-fund-rail")).toHaveCount(0);
-  // The injected wallet is asked in again after a reload: with nobody in, the press opens the way in and sends nothing.
+  // The injected wallet comes back after the reload by itself; where it has not yet, the press opens the way in and sends nothing.
   if (!(await page.getByTestId("shell-person-open").isVisible())) {
     await send(page).click();
     await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();

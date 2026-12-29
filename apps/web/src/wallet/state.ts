@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { type Address, type EIP1193Provider } from "viem";
+import { UserRejectedRequestError, type Address, type EIP1193Provider } from "viem";
 import type { Config, Connector } from "wagmi";
 import { connect, disconnect, getConnection, getConnections, getConnectors, reconnect, switchChain, watchConnection, watchConnectors } from "wagmi/actions";
 
@@ -11,12 +11,13 @@ import { chainOf } from "../chain/clients";
 import { saidWithNetworks } from "./client-networks";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
-import { chooseWay, clientMayEnter, enteredByClient, leaveWays, nothingChosen, wayStands } from "./last-way";
+import { chooseWay, clientMayEnter, enteredByClient, leaveWays, nothingChosen, pressWay, wayPresses, wayStands } from "./last-way";
 import { PRIVY_ID, PRIVY_TYPE, isPrivyEmbedded, PRIVY_METHODS, privyAddMoneyOf, privyAddPasskeyOf, privyGasOwnerOf, privyPasskeysOf, privyWaysOf, unreachableOf, type PrivyAsk, type PrivyUnreachable, type PrivyWays } from "./privy";
 import { usdcRoute } from "./route";
 import type { GasOwner } from "./userop";
 import { markPasskeyHere, type PasskeyOutcome } from "./passkeys";
-import { privyMarked, privyReturning } from "./privy-mark";
+import { markPrivy, privyMarked, privyReturning } from "./privy-mark";
+import { markWallet, walletMarked } from "./wallet-mark";
 import type { DevRole, DevWho } from "./dev";
 import { unknownNetwork } from "./errors";
 import { safeIcon } from "./icons";
@@ -196,8 +197,14 @@ export async function connectWallet(id: string, privy?: PrivyAsk): Promise<Conne
   const current = getConnection(config);
   if (current.status === "connected" && current.connector) await disconnect(config, { connector: current.connector }).catch(() => undefined);
   if (connector.type === PRIVY_TYPE) chooseWay("privy");
+  pressWay();
   try {
     const result = await connect(config, { connector, chainId: app.chain.id, ...(privy ? { privy: { ...privy, stands: wayStands("privy") } } : {}) } as { connector: typeof connector; chainId: number });
+    // The way back in on the next visit: a browser wallet by its mark, Privy by its own (privy-mark.ts).
+    const browser = connector.type !== PRIVY_TYPE && connector.type !== "dev";
+    markWallet(browser ? connector.id : undefined);
+    // A Privy session left in another tab is not the last way in any more.
+    if (browser && !inWebClient()) markPrivy(false);
     // A login through Privy is counted where its kind is known (ConnectSheet.tsx).
     if (connector.type !== PRIVY_TYPE) tally("logged-in", "wallet");
     return { ok: true, address: result.accounts[0]! };
@@ -283,6 +290,7 @@ function askAccount(config: Config, connector: Connector): Promise<unknown> {
  */
 export async function connectMiniApp(onAnswer?: () => void): Promise<ConnectOutcome> {
   chooseWay("client");
+  pressWay();
   const stands = wayStands("client");
   const config = await start();
   const connector = await farcasterOf(config);
@@ -497,10 +505,12 @@ function whenIdle(run: () => void): void {
  * has just come back to this page (Privy finishes it as it loads), and once the page is idle when
  * this browser holds the mark of a Privy session (privy-mark.ts). Without either, nothing loads.
  */
-export function restoreSession(): Promise<void> {
+export function restoreSession(since = wayPresses()): Promise<void> {
   restoring ??= (async () => {
     const left = wayStands("privy");
-    const stands = () => left() && nothingChosen();
+    const pressed = since;
+    // Any way pressed meanwhile wins, a browser wallet's too.
+    const stands = () => left() && nothingChosen() && pressed === wayPresses();
     const back = privyReturning();
     if (!back && !privyMarked()) return;
     if (!back) await new Promise<void>((resolve) => whenIdle(resolve));
@@ -510,7 +520,12 @@ export function restoreSession(): Promise<void> {
     const ask: PrivyAsk = { restore: true, stands };
     await connect(config, { connector, chainId: app.chain.id, privy: ask } as Parameters<typeof connect>[1]).then(
       // This page's own answer from here on, whatever another tab writes of its own.
-      () => stands() && chooseWay("privy"),
+      () => {
+        if (!stands()) return;
+        chooseWay("privy");
+        // The last way in is Privy's, here as in the tab that logged in: a wallet's mark would no longer be the person's.
+        markWallet(undefined);
+      },
       () => {
         // The session is gone (Privy took its mark out): in Farcaster's web client the client's account must not stand in for it unasked.
         if (inWebClient() && stands() && !privyMarked()) leaveWays();
@@ -518,6 +533,117 @@ export function restoreSession(): Promise<void> {
     );
   })();
   return restoring;
+}
+
+
+/** How long the wallet layer waits for the marked wallet to announce itself as the page opens. */
+export const WALLET_ANNOUNCE_MS = 1_500;
+/** How long the marked wallet has to say, with no window, which account it still gives this site. */
+export const WALLET_ACCOUNTS_MS = 5_000;
+
+/** Settles with the value, or with undefined after `ms` of silence (a timer's, not the device's clock). */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const silent = setTimeout(() => resolve(undefined), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(silent);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(silent);
+        resolve(undefined);
+      },
+    );
+  });
+}
+
+/** The connector with this id once the wallet has announced itself, or undefined after `WALLET_ANNOUNCE_MS`. */
+function announced(config: Config, id: string): Promise<Connector | undefined> {
+  const find = () => getConnectors(config).find((c) => c.id === id);
+  const there = find();
+  if (there) return Promise.resolve(there);
+  return new Promise((resolve) => {
+    let stop = () => undefined as void;
+    const silent = setTimeout(() => {
+      stop();
+      resolve(undefined);
+    }, WALLET_ANNOUNCE_MS);
+    stop = watchConnectors(config, {
+      onChange: () => {
+        const found = find();
+        if (!found) return;
+        clearTimeout(silent);
+        stop();
+        resolve(found);
+      },
+    });
+  });
+}
+
+/** The connectors `voidable` has wrapped. */
+const voidable = new WeakSet<Connector>();
+
+/**
+ * Makes this connector's connect refuse, before wagmi takes it as the account, when it is asked with
+ * `restoring` and that says no once the wallet has answered, or when the wallet gave no account:
+ * wagmi writes whatever the connector returns as the current connection, so a check made after
+ * `connect` resolves would let the account in for a moment (and the header, the store and the
+ * signer with it). What the connector is asked without `restoring` passes as it is.
+ */
+function makeVoidable(connector: Connector): void {
+  if (voidable.has(connector)) return;
+  voidable.add(connector);
+  const own = connector.connect.bind(connector);
+  connector.connect = (async (parameters?: Parameters<Connector["connect"]>[0] & { restoring?: () => boolean }) => {
+    const found = await own(parameters);
+    const stands = parameters?.restoring;
+    if (stands && (!stands() || found.accounts.length === 0)) throw new UserRejectedRequestError(new Error("the wallet came back after the person chose another way, or with no account"));
+    return found;
+  }) as Connector["connect"];
+}
+
+/**
+ * Lets a person back in with the browser wallet they connected last on this browser (its mark,
+ * wallet-mark.ts), with no window (main.tsx asks once per page): the wallet is only asked which
+ * accounts it still gives this site (`eth_accounts`), and the person comes in with the first of
+ * them, on the wallet's own network (an action asks for the build's, as it always does). Nobody
+ * comes in when the wallet did not announce itself within `WALLET_ANNOUNCE_MS`, gives no account
+ * (locked, or the site's permission taken back) or has not let them in within
+ * `WALLET_ACCOUNTS_MS`, nor once the person pressed a way in or out since `since` (main.tsx reads
+ * it as the page's first code runs, so a press made while the restore waited its turn counts), nor
+ * while a press is still connecting: an answer that comes after
+ * any of these is refused before it becomes the account. The mark stays for the next visit in
+ * every case but a log out: a wallet locked now may be open then.
+ */
+export async function restoreWallet(since = wayPresses()): Promise<Address | undefined> {
+  const id = walletMarked();
+  if (!id || id === FARCASTER_ID) return undefined;
+  let late = false;
+  const stands = () => since === wayPresses() && !late;
+  const config = await start();
+  // Someone is in, or on their way in by a press: nothing comes back over them.
+  const free = () => stands() && getConnection(config).status === "disconnected";
+  if (!free()) return undefined;
+  const connector = await announced(config, id);
+  if (!connector || connector.type === PRIVY_TYPE || connector.type === "dev" || !free()) return undefined;
+  makeVoidable(connector);
+  const accounts = await within(connector.getAccounts(), WALLET_ACCOUNTS_MS);
+  if (!accounts?.length || !free()) return undefined;
+  // `isReconnecting`: wagmi's injected connector then reads `eth_accounts` again and asks nothing.
+  const landed = connect(config, { connector, isReconnecting: true, restoring: stands } as Parameters<typeof connect>[1]).then(
+    (found) => found.accounts[0] as Address,
+    () => {
+      // Refused: the wallet's own later events (another account chosen in it, an unlock) must not
+      // let anyone in either, as they did not before it was asked. A press connects it anew.
+      connector.emitter.off("connect", config._internal.events.connect);
+      return undefined;
+    },
+  );
+  const address = await within(landed, WALLET_ACCOUNTS_MS);
+  // Not in by now: whatever comes later is refused, as if the person had pressed.
+  if (!address) late = true;
+  return address;
 }
 
 /**
@@ -541,6 +667,8 @@ async function endPrivySession(config: Config): Promise<void> {
 
 export async function disconnectWallet(): Promise<void> {
   leaveWays();
+  pressWay();
+  markWallet(undefined);
   const config = await start();
   const { connector } = getConnection(config);
   if (connector) await disconnect(config, { connector });

@@ -62,6 +62,13 @@ describe("inside a client", () => {
   }, 60_000);
 });
 
+describe("outside a client", () => {
+  test("a browser wallet comes back after a reload with no window, in a process of its own (wallet-back-client.tsx)", () => {
+    const run = Bun.spawnSync([process.execPath, "test", "./tests/wallet-back-client.tsx"], { cwd: join(import.meta.dir, ".."), stdout: "pipe", stderr: "pipe" });
+    expect(run.exitCode, run.stderr.toString()).toBe(0);
+  }, 60_000);
+});
+
 describe("the link a cast carried", () => {
   test("is taken in only for this very page, as if it had come in the address bar", () => {
     intake.startIntake();

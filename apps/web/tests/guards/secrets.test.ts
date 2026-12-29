@@ -12,7 +12,9 @@ import { code, filesUnder, hits } from "./files";
  * - no `console` at all;
  * - no `document.cookie`, no `indexedDB` outside store/db.ts, and `localStorage` only for the
  *   theme override (the literal key "ahand-theme"), the mark that a Privy session may be here
- *   (the literal key "ahand-privy", wallet/privy-mark.ts) and the network address typed into a
+ *   (the literal key "ahand-privy", wallet/privy-mark.ts), the name of the browser wallet that
+ *   let the person in last (the literal key "ahand-wallet", wallet/wallet-mark.ts: no account, no
+ *   address) and the network address typed into a
  *   kept copy (the literal key "ahand-rpc", config/own-rpc.ts) and a person's no to this browser
  *   keeping the site (the literal key "ahand-keep", keep.ts) and where Handy's figure stands and
  *   whether it is hidden (the literal key "ahand-handy", shell/Handy.tsx), none of them a secret;
@@ -93,10 +95,10 @@ describe("secrets: the fragment and the link's text have nowhere to go", () => {
     expect(code("store/key-carry.ts")).toMatch(/window\.name/);
   });
 
-  test("localStorage holds only the theme override, the Privy session mark, a passkey-on-this-device mark, a kept copy's network address, a no to keeping the site, where Handy stands and how often a phone app loaded the page for its Back", () => {
+  test("localStorage holds only the theme override, the Privy session mark, the browser wallet's name, a passkey-on-this-device mark, a kept copy's network address, a no to keeping the site, where Handy stands and how often a phone app loaded the page for its Back", () => {
     // The one unit test that stands a Map in for localStorage (the mark's own tests) writes nothing anywhere.
     const uses = scan(/\blocalStorage\b/, (f) => f === "wallet/privy.test.ts");
-    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-passkey"|"ahand-rpc"|"ahand-keep"|"ahand-handy"|"ahand-client-back")/.test(line.split(": ").slice(1).join(": ")));
+    const other = uses.filter((line) => !/localStorage\.(setItem|getItem|removeItem)\(\s*(THEME_KEY|"ahand-theme"|"ahand-privy"|"ahand-wallet"|"ahand-passkey"|"ahand-rpc"|"ahand-keep"|"ahand-handy"|"ahand-client-back")/.test(line.split(": ").slice(1).join(": ")));
     // A line that only names localStorage in a type or a guard is still a use: list them all.
     expect(other).toEqual([]);
   });

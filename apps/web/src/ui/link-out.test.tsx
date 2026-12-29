@@ -70,7 +70,7 @@ async function ways(node: ReactNode, lens = true): Promise<string> {
 }
 
 describe("LinkOut with the lens off", () => {
-  test("is the link's action, when to open it, and one row that opens the other ways; the link as text is the lens's", async () => {
+  test("is the link's action and one row that opens the other ways; the link as text is the lens's", async () => {
     const page = (
       <LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr">
         <Row label="Add a reminder" testId="reminder" />
@@ -79,7 +79,8 @@ describe("LinkOut with the lens off", () => {
     const made = draw(page, false);
     expect(made).toContain('data-testid="kit-copy-button"');
     expect(copied(made)).toEqual([]);
-    expect(made).toContain(esc(WORDS.en.link.short.hint));
+    // Nothing says when to open a short link: it is one line less of noise.
+    expect(made).not.toContain("next few days");
     // One row, the rest in the sheet it opens: in the calm view as under the lens.
     expect(made).toContain('data-testid="kit-link-more"');
     for (const id of ["qr", "reminder", "short-long"]) expect(made).not.toContain(`data-testid="${id}"`);
@@ -157,12 +158,11 @@ describe("LinkOut with a short link", () => {
     expect(sheet).toContain('data-testid="reminder"');
   });
 
-  test("made: the short one is copied, with when to open it; the long one is a row among the other ways, shut", async () => {
+  test("made: the short one is copied, with nothing more said of it; the long one is a row among the other ways, shut", async () => {
     const page = <LinkOut address={LONG} qr={LONG_QR} short={{ status: "made", address: SHORT, qr: SHORT_QR }} copyTestId="copy" qrTestId="qr" />;
     const html = draw(page);
     expect(html).toMatch(/data-testid="copy"><div[^>]*data-testid="short-row"[^>]*data-value="made"/);
     expect(copied(html)).toEqual([SHORT]);
-    expect(html).toContain(esc(WORDS.en.link.short.hint));
     expect(html).not.toContain(LONG);
     // How a short link works is the lens's.
     expect(html).toContain(esc(WORDS.en.link.short.lens));
@@ -190,7 +190,6 @@ describe("LinkOut with a short link", () => {
 
   test("speaks the page's language", () => {
     const html = draw(<LinkOut address={LONG} short={{ status: "made", address: SHORT, qr: SHORT_QR }} />, true, "ru");
-    expect(html).toContain(esc(WORDS.ru.link.short.hint));
     expect(html).toContain(esc(WORDS.ru.link.more));
   });
 });
@@ -238,11 +237,11 @@ describe("LinkOut with its code on the page (a Shake's)", () => {
     expect(html).not.toContain('data-testid="kit-link-more"');
   });
 
-  test("once made, the short link's code stands first, when to open it is said once, and the list has no row for the code", async () => {
+  test("once made, the short link's code stands first, nothing says when to open it, and the list has no row for the code", async () => {
     const html = draw(block(made), false);
     expect(html).toContain(`data-testid="qr-code" data-value="${SHORT_QR}"`);
     expect(html.indexOf('data-testid="qr-code"')).toBeLessThan(html.indexOf('data-testid="kit-copy-button"'));
-    expect(html.split(esc(WORDS.en.link.short.hint)).length - 1).toBe(1);
+    expect(html).not.toContain("next few days");
     const list = await ways(block(made), false);
     expect(list).toContain('data-testid="short-long"');
     expect(list).not.toContain('data-testid="qr"');

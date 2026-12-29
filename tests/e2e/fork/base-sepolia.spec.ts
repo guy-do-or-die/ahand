@@ -151,7 +151,10 @@ async function open(page: Page, address: string): Promise<void> {
 }
 
 async function connectIfAsked(page: Page): Promise<void> {
-  if ((await page.getByTestId("shell-person-open").count()) > 0) return;
+  // A wallet that logged in before in this browser comes back by itself after a load: wait for the header to say.
+  const back = page.getByTestId("shell-person-open");
+  await expect(page.getByTestId("shell-log-in").or(back).first()).toBeVisible({ timeout: 20_000 });
+  if ((await back.count()) > 0) return;
   // The header's way in, which every screen has (a screen draws its own only where nothing else
   // asks: /thank asks when its gesture is pressed). Once someone is in, the header opens their
   // sheet over the page; it is closed again, and the page stands as it was.

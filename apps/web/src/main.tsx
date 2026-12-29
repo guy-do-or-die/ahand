@@ -17,8 +17,9 @@ import { initAskUnlock } from "./store/keys";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
 import { escrowStamps, loadPrefs, outboxStore, type Prefs } from "./store/db";
-import { clientMayEnter } from "./wallet/last-way";
+import { clientMayEnter, wayPresses } from "./wallet/last-way";
 import { privyMarked, privyReturning } from "./wallet/privy-mark";
+import { walletMarked } from "./wallet/wallet-mark";
 import { setComingBack, whoNow } from "./wallet/who";
 import { keepStoreKeysOf, openCarried, takeCarriedKeys } from "./store/key-carry";
 
@@ -111,27 +112,42 @@ async function joinMiniApp(): Promise<void> {
 }
 
 /**
- * A person who logged in through Privy on this browser stays logged in: with the mark of a session
+ * A person who logged in on this browser stays logged in. With the mark of a Privy session
  * (wallet/privy-mark.ts) Privy loads once the page is idle and lets them back in without a window;
- * coming back from a social login, at once. Without either, nothing of Privy loads here.
+ * coming back from a social login, at once. With the mark of a browser wallet
+ * (wallet/wallet-mark.ts), where nobody came back by Privy, that wallet lets them back in, also
+ * without a window, if it still gives this site an account. Without either, nothing loads for it here.
  */
 async function restoreLogin(): Promise<void> {
   // What a reload of this tab carried of an account's store key is taken out, and erased, on
   // every load (store/key-carry.ts); it is used only while someone is on their way back in.
   const carried = takeCarriedKeys();
-  if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return;
-  // In a Farcaster phone app the client's own account is the way in (joinMiniApp), never Privy.
-  if (framed() && (await miniApp()) && !inWebClient()) return;
-  const returning = privyReturning();
-  if (!privyMarked() && !returning) return;
+  // A way pressed from here on wins over whatever comes back by itself (wallet/last-way.ts).
+  const since = wayPresses();
+  const marked = walletMarked() !== undefined;
   // Until this ends the frame draws no "Log in": the person is logged in, and is being let back in.
+  // Outside a frame it is set at once. In a frame it waits for the answer whether this is a client's
+  // (joinMiniApp holds "Log in" there while the client's account comes in, and is not to be cut short).
+  const early = !framed() && (marked || privyMarked() || privyReturning());
+  if (early) setComingBack(true);
+  const privy = await privyComesBack();
+  // Inside a Farcaster client the client's account is the way in, never a browser wallet
+  // (wallet/config.ts). A phone wallet's own browser is framed too, and is not a client.
+  const wallet = marked && !(framed() && (await miniApp()));
+  if (!privy && !wallet) {
+    if (early) setComingBack(false);
+    return;
+  }
+  const returning = privyReturning();
   setComingBack(true);
   // What the device keeps for them opens at once; their keys still wait for the confirmation.
   await openCarried(carried).catch(() => undefined);
   try {
-    const { restoreSession } = await import("./wallet/state");
+    const { restoreSession, restoreWallet } = await import("./wallet/state");
     // In a client's frame a slow Privy does not hold "Log in": its other way in works without Privy.
-    await (inWebClient() ? Promise.race([restoreSession(), pause(PRIVY_WAIT_MS)]) : restoreSession());
+    if (privy) await (inWebClient() ? Promise.race([restoreSession(since), pause(PRIVY_WAIT_MS)]) : restoreSession(since));
+    // The Privy session was the last way in; where it is gone, the wallet marked before it is tried.
+    if (wallet && !whoNow()) await restoreWallet(since);
     if (returning && whoNow()) tally("logged-in", "social");
   } catch {
     // The code failed to load: the person presses "Log in" again.
@@ -140,6 +156,14 @@ async function restoreLogin(): Promise<void> {
     keepStoreKeysOf(whoNow());
     setComingBack(false);
   }
+}
+
+/** Whether a Privy session may come back on this page: the build has Privy, this is not a phone app's frame, and its mark or a social login's way back is here. */
+async function privyComesBack(): Promise<boolean> {
+  if (typeof __AHAND_PRIVY__ !== "boolean" || !__AHAND_PRIVY__) return false;
+  // In a Farcaster phone app the client's own account is the way in (joinMiniApp), never Privy.
+  if (framed() && (await miniApp()) && !inWebClient()) return false;
+  return privyMarked() || privyReturning();
 }
 
 /**

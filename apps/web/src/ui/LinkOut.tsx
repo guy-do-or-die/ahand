@@ -31,8 +31,8 @@ import { Loading } from "./Loading";
  *
  * A screen that makes a new address may hand a short link for it too (`short`, from
  * short-view.tsx). Until that is settled the copy row waits, so what is copied never changes under
- * the finger. Once made, the short link is what is copied and coded, with one line on when to open
- * it, and the long address is a row in the list that opens it in a sheet: it can run to thousands
+ * the finger. Once made, the short link is what is copied and coded, with nothing more said of it
+ * (how it works is the lens's), and the long address is a row in the list that opens it in a sheet: it can run to thousands
  * of characters, and drawn in the page it would push everything apart. When none could be made,
  * the long address is copied and coded as always, with a line saying so. Printing stays with the
  * long address (the print page reads it itself): paper is kept longer than relays promise.
@@ -103,8 +103,8 @@ export function LinkOut({
   const codeOf = (value: string, testId: string | undefined, inPage: boolean) => (
     <div className={inPage ? "ah-qr-sheet ah-qr-sheet--page" : "ah-qr-sheet"} data-testid={testId} data-value={value}>
       <Qr value={value} />
-      {/* Under the page's code: where a client's code opens. In the sheet: the long address's line, or the short one's, when to open it (on the page that stands under the copy row). */}
-      {inPage ? (client ? <p className="ah-label m-0">{words.qrInClient}</p> : null) : made ? <p className="ah-label m-0">{words.short.hint}</p> : qrNote ? <p className="ah-label m-0">{qrNote}</p> : null}
+      {/* Under the page's code: where a client's code opens. In the sheet: the long address's line; a short one's says nothing. */}
+      {inPage ? (client ? <p className="ah-label m-0">{words.qrInClient}</p> : null) : !made && qrNote ? <p className="ah-label m-0">{qrNote}</p> : null}
       {onPrint ? (
         <QuietButton
           compact
@@ -134,9 +134,7 @@ export function LinkOut({
           ) : (
             <div className="flex flex-col gap-2" data-testid={TID.short.row} data-value={short.status}>
               {copyRow(shown)}
-              {made ? (
-                <p className="ah-label m-0">{words.short.hint}</p>
-              ) : (
+              {made ? null : (
                 <p className="ah-label m-0" data-testid={TID.short.failed}>
                   {words.short.failed}
                 </p>

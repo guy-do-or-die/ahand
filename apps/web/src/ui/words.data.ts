@@ -271,10 +271,9 @@ const EN = {
     qrTitle: "QR code",
     print: "Print it",
     more: "Other ways",
-    /** A short link beside a new address (ui/LinkOut.tsx, short-view.tsx): while it is made, when to open it, the long one's row and sheet, and how it works, under the lens. */
+    /** A short link beside a new address (ui/LinkOut.tsx, short-view.tsx): while it is made, the long one's row and sheet, and how it works, under the lens. */
     short: {
       making: "Making a short link…",
-      hint: "Ask them to open it in the next few days",
       failed: "Couldn't make a short link. Here is the long one",
       long: "Long link",
       longHint: "Always works",
@@ -500,7 +499,6 @@ const RU: Words = {
     more: "Другие способы",
     short: {
       making: "Делаем короткую ссылку…",
-      hint: "Пусть откроют в ближайшие дни",
       failed: "Короткую сделать не вышло. Вот длинная",
       long: "Длинная ссылка",
       longHint: "Работает всегда",

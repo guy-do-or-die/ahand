@@ -50,9 +50,19 @@ async function phone(browser: Browser, who: number, path: string, size = { width
   return { context, page, wallet };
 }
 
-/** The wallet's account comes in by the header's way in, which stands on every screen; a reload forgets it. */
+/**
+ * The wallet's account comes in by the header's way in, which stands on every screen. A reload
+ * keeps it in (smoke/back.spec.ts): someone already back only has their sheet opened, with `stay`.
+ */
 async function logIn(page: Page, { stay = false } = {}): Promise<void> {
-  await page.getByTestId("shell-log-in").click();
+  const header = page.getByTestId("shell-log-in");
+  const back = page.getByTestId("shell-person-open");
+  await expect(header.or(back).first()).toBeVisible({ timeout: 15_000 });
+  if (await back.isVisible()) {
+    if (stay) await back.click();
+    return;
+  }
+  await header.click();
   await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
   await expect(page.getByTestId("shell-person")).toBeVisible({ timeout: 15_000 });
   if (stay) return;
@@ -384,6 +394,21 @@ test("the link of a raised hand asked for again and refused: the sentence stands
     await press(page, "raise-swipe");
     await expect.poll(() => wallet.asked(SEND), { timeout: 30_000 }).toBe(2);
     await pauseBlocks(chain);
+    // The device asks for the unlock on every visit (the person sheet's padlock switched off): the
+    // account comes back by itself after the reload, but the link is asked for again.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open("ahand");
+          open.onsuccess = () => {
+            const tx = open.result.transaction("prefs", "readwrite");
+            tx.objectStore("prefs").put(true, "askUnlock");
+            tx.oncomplete = () => (open.result.close(), resolve());
+            tx.onerror = () => reject(tx.error);
+          };
+          open.onerror = () => reject(open.error);
+        }),
+    );
     await page.reload();
   } finally {
     await resumeBlocks(chain);

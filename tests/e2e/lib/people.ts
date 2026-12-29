@@ -48,9 +48,16 @@ export async function phoneOf(browser: Browser, stand: StandInfo, who: Person, o
   return { context, page: await context.newPage(), wallet };
 }
 
-/** Logs in by the header's way in, which stands on every screen; a reload forgets it. */
+/**
+ * Logs in by the header's way in, which stands on every screen. A reload keeps the person in, as
+ * with a real browser wallet (smoke/back.spec.ts): someone already back is left as they are.
+ */
 export async function logIn(page: Page): Promise<void> {
-  await page.getByTestId("shell-log-in").click();
+  const header = page.getByTestId("shell-log-in");
+  const back = page.getByTestId("shell-person-open");
+  await expect(header.or(back).first()).toBeVisible({ timeout: 15_000 });
+  if (await back.isVisible()) return;
+  await header.click();
   await page.getByTestId("kit-connect-option").filter({ hasText: BATCH_WALLET_NAME }).click();
   await expect(page.getByTestId("shell-person")).toBeVisible({ timeout: 15_000 });
   await page.locator("dialog[open] .ah-sheet__close").click();
