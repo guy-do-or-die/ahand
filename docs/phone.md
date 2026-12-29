@@ -91,7 +91,7 @@ The same rules hold inside a Farcaster client. Handy stands over the page there 
 
 Two screens in a row must not ask the same thing under the same hand, and an action that cannot be undone needs more than a tap. The code is `ui/hold.ts` and `hold` of `ui/ActButton.tsx`, the tests are `apps/web/src/ui/hold.test.tsx`. The rule:
 
-1. **A gesture's button is the decision, pressed once.** The button with the gesture's hand (✋ 🤝 🙌 🙏) stands where a person decides: "Raise a hand" on the landing, "Pass it on" and "I can help" on a Hand, "Thank" under an answer. A tap is enough: nothing has happened yet, the next screen is where it will.
+1. **A gesture's button is the decision, pressed once.** The button with the gesture's hand (✋ 🤝 🙌 🙏) stands where a person decides: "Raise a hand" on the landing, "Someone I know" and "Me" on a Hand, "Thank" under an answer. A tap is enough: nothing has happened yet, the next screen is where it will.
 2. **The next screen says what will happen, and its button is the confirmation, in other words and with no hand.** It names the consequence: "Send $20 to the helper", "Put $20 aside and raise", "Send my answer to the raiser". It never repeats the decision's word and hand. Where a screen is both, the decision and its consequence (the raise form, /thank opened from a pasted link), its one button is the confirmation.
 3. **What cannot be undone is confirmed by holding the button**, not by a tap: about 0.7 s, the button's fill growing from left to right as it is held, the action going when the fill reaches the end, nothing going when the finger lifts earlier ("Hold to send" stands in the button for a moment then).
 
@@ -132,7 +132,7 @@ Before and after these rules, as "before → after", measured while the strip an
 |---|---|---|---|---|---|
 | Raise | Raise a hand | 2.8 → 2.5 | 22 → 14 | 12 → 8 | the strip of four and the word "raise" behind it, three ways of seeing with two or three lines each, three lines under the date, the fine-tune, the preview's switch, sections in shade that look switched off |
 | Raised | Copy link | 1.4 → 1.1 | 6 → 3 | 5 → 4 | the link as text under the button, a line on when to open it, three rows, a line on where the answers come, two links (both lines gone since 29.12; how far the raise got is the lens's) |
-| A Hand opened | Pass it on, I can help | 1.3 → 1.2 | 3 → 3 | 2 → 2 | the row of what happens if nobody is thanked |
+| A Hand opened | Someone I know, Me | 1.3 → 1.2 | 3 → 3 | 2 → 2 | the row of what happens if nobody is thanked |
 | Pass it on | Make my link | 1.7 → 1.7 | 12 → 9 | 5 → 5 | the strip and the word "shake", the chips of who gets the thanks in shade, the Hand a second time at the end |
 | Answer | Send the answer | 1.7 → 1.7 | 8 → 5 | 4 → 4 | the strip and the word "give", a three-line line under the words, who gets the thanks in shade |
 | My hand with an answer | Thank | 1.8 → 1.5 | 8 → 7 | 8 → 7 | three rows of terms on the card push the answer and Thank under the first screen, a waiting line, the tip, three rows |

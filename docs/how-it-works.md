@@ -35,7 +35,7 @@ A link goes in on standard input, so it stays out of shell history. After the tw
 
 ## 4. The answer
 
-Someone who knows a room presses "I can help". The page builds a Give for the share the route left, 85%. The link's last key signs it, and so does the giver's own account. Before the page calls it an answer, it asks Core's `checkGive`, which costs nothing. The answer travels sealed to the raiser's inbox over Nostr relays ([delivery](delivery.md)), or, when none can be reached, back along the route as a link. That link holds no secret. On the stand `bun tests/e2e/lib/craft.ts give "$(cat link3.txt)" --slot 2` makes an answer without the page, and its address is the `address` it prints.
+Someone who knows a room presses "Me" under "Who could help?". The page builds a Give for the share the route left, 85%. The link's last key signs it, and so does the giver's own account. Before the page calls it an answer, it asks Core's `checkGive`, which costs nothing. The answer travels sealed to the raiser's inbox over Nostr relays ([delivery](delivery.md)), or, when none can be reached, back along the route as a link. That link holds no secret. On the stand `bun tests/e2e/lib/craft.ts give "$(cat link3.txt)" --slot 2` makes an answer without the page, and its address is the `address` it prints.
 
 ## 5. Thanks
 

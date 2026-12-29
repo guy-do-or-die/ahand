@@ -86,7 +86,7 @@ function clamp(spot: Spot): Spot {
 /**
  * Where Handy rests until someone moves it: at the right edge, a little above the middle, where a
  * screen keeps neither its heading nor its one action (docs/phone.md). Low on the screen it stood
- * on "I can help" and "Send my answer"; high, on a section's heading.
+ * on "Me" and "Send my answer"; high, on a section's heading.
  */
 function home(): Spot {
   return clamp({ x: width() - SIZE - 16, y: Math.round(innerHeight * 0.4) });

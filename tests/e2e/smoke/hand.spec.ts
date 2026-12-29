@@ -610,6 +610,11 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     const lines = await heading.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     expect(lines, `${lang}: the title's lines`).toBe(3);
 
+    // The question the two buttons answer stands over them, whole, and names their group.
+    const who = lang === "en" ? "Who could help?" : "Кто мог бы помочь?";
+    await expect(page.getByRole("group", { name: who }).getByRole("button")).toHaveText(lang === "en" ? [/^Someone I know/, /^Me/] : [/^Кто-то из знакомых/, /^Я/]);
+    await expect(page.getByTestId("hand-who")).toBeInViewport({ ratio: 1 });
+
     // Before any scroll, both buttons lie whole inside the 844 px screen, each a full target.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     for (const id of ["hand-shake", "hand-give"]) {
@@ -709,11 +714,11 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await expect(page.getByTestId("hand-shake")).toHaveCount(1);
     await expect(page.getByTestId("hand-give")).toHaveCount(1);
     // Narrow and just tall enough: the bar is back, one button over the other, under a third of the screen.
-    await page.setViewportSize({ width: 390, height: 560 });
+    await page.setViewportSize({ width: 390, height: 580 });
     await expect(page.getByTestId("hand-action-bar")).toBeVisible();
     const column = { bar: (await page.getByTestId("hand-action-bar").boundingBox())!, pass: (await page.getByTestId("hand-shake").boundingBox())!, help: (await page.getByTestId("hand-give").boundingBox())! };
     expect(column.help.y).toBeGreaterThan(column.pass.y + column.pass.height);
-    expect(column.bar.height / 560, `${lang}: the bar's share of a 560px screen`).toBeLessThan(1 / 3);
+    expect(column.bar.height / 580, `${lang}: the bar's share of a 580px screen`).toBeLessThan(1 / 3);
     await page.setViewportSize({ width: 390, height: 844 });
 
     // Wider than a phone: no bar, the two buttons stand in the page as before.
@@ -721,6 +726,7 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await expect(page.getByTestId("hand-action-bar")).toHaveCount(0);
     await expect(page.getByTestId("hand-shake")).toHaveCount(1);
     await expect(page.getByTestId("hand-give")).toBeVisible();
+    await expect(page.getByRole("group", { name: who }).getByRole("button")).toHaveCount(2);
     await page.getByTestId("shell-lang").click();
     await page.getByTestId("shell-lang-en").click();
   }

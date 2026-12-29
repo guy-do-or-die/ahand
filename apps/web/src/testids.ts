@@ -385,6 +385,7 @@ export const TID = {
     card: "hand-card",
     route: "hand-route",
     routeHand: "hand-route-hand", // data-index: position
+    who: "hand-who", // the question the two buttons answer
     shake: "hand-shake",
     give: "hand-give",
     shakesLeft: "hand-shakes-left",

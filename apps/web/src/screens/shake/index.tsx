@@ -347,7 +347,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         {waitingFor ? (
           <WaitNote id="shake-swipe-note">{waitingFor}</WaitNote>
         ) : null}
-        {/* The confirmation of "Pass it on" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
+        {/* The confirmation of "Someone I know" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
         <ActButton data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
           {t("shake.make")}
         </ActButton>

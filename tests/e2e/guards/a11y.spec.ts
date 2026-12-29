@@ -1,7 +1,7 @@
 /**
  * Accessibility (WCAG 2.2 AA): axe with the WCAG 2.0, 2.1 and 2.2 A/AA tags on every
  * route of routes.ts, each at 390 and at 1280 pixels, in light and in dark; then a keyboard-only
- * passage through "Pass it on" and "I can help"; then reduced motion.
+ * passage through "Someone I know" and "Me"; then reduced motion.
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/guards/a11y.spec.ts
  *
@@ -208,11 +208,11 @@ test.describe("keyboard only", () => {
     await quiet(context, stand.site!);
   });
 
-  test("pass it on: Tab to 'Pass it on', Enter, Tab to the swipe, Enter, the new link is made", async ({ page }) => {
+  test("pass it on: Tab to 'Someone I know', Enter, Tab to the swipe, Enter, the new link is made", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
-    await tabTo(page, byTestId("hand-shake"), "Pass it on");
-    await expectRing(page, "Pass it on");
+    await tabTo(page, byTestId("hand-shake"), "Someone I know");
+    await expectRing(page, "Someone I know");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/shake$/);
     // The swipe is disabled (so not focusable) until /shake has read the Hand from the chain.
@@ -223,11 +223,11 @@ test.describe("keyboard only", () => {
     await expect(page.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   });
 
-  test("I can help: Tab to it, write, choose 'Someone else' with the arrows, type it, send by holding Enter", async ({ page }) => {
+  test("Me: Tab to it, write, choose 'Someone else' with the arrows, type it, send by holding Enter", async ({ page }) => {
     await visit(page, fixtureOf(run, "unlisted").address);
     await page.locator("body").focus();
-    await tabTo(page, byTestId("hand-give"), "I can help");
-    await expectRing(page, "I can help");
+    await tabTo(page, byTestId("hand-give"), "Me");
+    await expectRing(page, "Me");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("give-words")).toBeVisible({ timeout: 20_000 });
     await tabTo(page, byTestId("give-words"), "the words");

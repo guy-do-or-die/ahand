@@ -280,7 +280,7 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
   );
 
   // On a phone the column of actions comes right after the card, before the route and the
-  // evidence, so "Pass it on" and "I can help" are not pushed below the first screen; from md up
+  // evidence, so "Someone I know" and "Me" are not pushed below the first screen; from md up
   // it is the sticky right column beside both.
   const body = (
     <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_380px] md:grid-rows-[auto_1fr] md:items-start md:gap-x-10 md:gap-y-6">
@@ -343,13 +343,13 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
 }
 
 // Written with max- and min-, never as a range: Safari before 16.4 does not read a range.
-const NARROW = "(max-width: 767.98px) and (min-height: 560px), (min-width: 600px) and (max-width: 767.98px)";
+const NARROW = "(max-width: 767.98px) and (min-height: 580px), (min-width: 600px) and (max-width: 767.98px)";
 
 /**
  * Whether the screen is narrower than the two-column layout (Tailwind's `md`, 768 px) and has
  * room for the bar of two actions. From 600px of width the two stand side by side in it, a row
- * 88px tall, which any height takes (a phone held sideways). Narrower than that they stand one
- * over the other, 172px, which wants 560px of height: on a screen both narrow and short the bar
+ * 108px tall with the question over it, which any height takes (a phone held sideways). Narrower
+ * than that they stand one over the other, 192px, which wants 580px of height: on a screen both narrow and short the bar
  * would cover a third of it and more, so there the actions stand in the page.
  *
  * This is about the screen's own size. A keyboard is another matter and has its own check
@@ -430,9 +430,12 @@ function ActionBar({ left, off }: { left: number; off: boolean }) {
   return (
     <div
       ref={bar}
-      className="ah-bar sticky bottom-0 z-10 -mx-6 px-4 pt-5 pb-[max(12px,env(safe-area-inset-bottom))]"
+      className="ah-bar sticky bottom-0 z-10 -mx-6 px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]"
       data-testid={TID.hand.actionBar}
+      role="group"
+      aria-labelledby="hand-who"
     >
+      <Who />
       {/* The same two buttons a wide screen has: a button is one thing at any width. One over the
           other on a phone held upright, with room between them for the lower hand, which stands
           above its own button. Side by side from 600px, where each has the width for its label
@@ -450,9 +453,21 @@ function ActionBar({ left, off }: { left: number; off: boolean }) {
 }
 
 /**
- * Pass it on, and I can help, with the honest line under the help button. With `inBar` the two
- * buttons stand in the bottom bar instead (ActionBar), and only the lines stay here. `off` while
- * the network can't be seen: both wait until it can.
+ * The question the two buttons answer. It stands over them wherever they stand and names their
+ * group: "Me" says nothing without it. Helping is in the question, so passing on is help as well.
+ */
+function Who() {
+  return (
+    <p id="hand-who" className="m-0 mb-2 text-center text-[length:var(--fs-body-lg)] font-bold leading-6" data-testid={TID.hand.who}>
+      {t("hand.who")}
+    </p>
+  );
+}
+
+/**
+ * Someone I know, and Me: the two answers to the question over them. With `inBar` the question and
+ * the buttons stand in the bottom bar instead (ActionBar), and only the lines stay here. `off`
+ * while the network can't be seen: both wait until it can.
  */
 function Actions({ left, until, funded, inBar, off }: { left: number; until: string; funded: boolean; inBar: boolean; off: boolean }) {
   // Fetch the two screens these buttons open while the network is still here, so a press just
@@ -462,11 +477,14 @@ function Actions({ left, until, funded, inBar, off }: { left: number; until: str
     void import("../shake/index.tsx").catch(() => undefined);
   }, []);
   return (
-    <div className={inBar ? "flex flex-col gap-4" : "flex flex-col gap-4 md:pt-6"}>
+    <div className="flex flex-col gap-4" {...(inBar ? {} : { role: "group", "aria-labelledby": "hand-who" })}>
       {inBar ? null : (
-        <SwipeButton gesture="shake" data-testid={TID.hand.shake} disabled={left === 0 || off} onClick={() => navigate("/shake")} className="w-full">
-          {t("common.word.shake")}
-        </SwipeButton>
+        <div>
+          <Who />
+          <SwipeButton gesture="shake" data-testid={TID.hand.shake} disabled={left === 0 || off} onClick={() => navigate("/shake")} className="w-full">
+            {t("common.word.shake")}
+          </SwipeButton>
+        </div>
       )}
       {left === 0 ? (
         <p className="ah-label m-0" data-testid={TID.hand.shakesLeft} data-value={left}>

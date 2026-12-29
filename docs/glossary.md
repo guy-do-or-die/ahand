@@ -9,13 +9,16 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Hand | hand | рука | `common.state.closed` | `Hand`, `handId` |
 | Raise | Raise a hand | Поднять руку | `common.word.raise` | `raise`, `Raised` |
 | Reward | Reward | Награда | `raise.reward.label` | `reward` |
-| Shake | Pass it on | Передать дальше | `common.word.shake` | `Shake` |
+| The question on a Hand | Who could help? | Кто мог бы помочь? | `hand.who` | none |
+| Its answer that opens a Shake | Someone I know | Кто-то из знакомых | `common.word.shake` | none |
+| Its answer that opens a Give | Me | Я | `common.word.give` | none |
+| Shake | Pass it on | Передать дальше | `shake.title` | `Shake` |
 | A pass under one's name | Pass it on under your name? | Передать от своего имени? | `shake.name.title` | `shaker` statements (SDK) |
 | A pass with no name | Anonymously | Анонимно | `shake.name.none` | none |
 | A share kept | keep a share | взять долю | `landing.shake.say` | `claimBps − nextClaimBps`, margin |
 | A position on a route | Pass {n} | Передача {n} | `check.ruler.shake` | `position` |
 | Route | route | путь | `check.offline.left` | `signedShakes`, `routeHash` |
-| Give | I can help | Могу помочь | `common.word.give` | `Give` |
+| Give | I can help | Могу помочь | `give.title` | `Give` |
 | Answer | answer | ответ | `give.done.title` | `SignedGive` |
 | Signed reply | the raiser's reply | расписка | `down.none.signedReply` | Signals' `Reply`, signed by the key under `reply.a1`; "signed reply" only under the lens |
 | Thank | Thank | Поблагодарить | `my.answer.thank` | `thank`, `Thanked` |

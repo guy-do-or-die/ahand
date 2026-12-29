@@ -74,7 +74,7 @@ interface GiveOf {
   seedPresent: boolean;
 }
 
-/** Opens a link as a person would (link intake takes the fragment), then goes to /give inside the app, as "I can help" does. */
+/** Opens a link as a person would (link intake takes the fragment), then goes to /give inside the app, as "Me" on a Hand does. */
 async function openGive(page: Page, address: string): Promise<void> {
   // A dev server may reload the page once while it prepares modules, and a reload forgets the
   // link by design; so the visit is repeated until the screen holds it (at most three times).
