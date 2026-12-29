@@ -487,7 +487,10 @@ test("a described address with no link is the public view: the title matched aga
   await page.goto(open.address.slice(0, open.address.indexOf("#")));
   await expect(page.locator('[data-screen="hand"]')).toHaveAttribute("data-arrival", "public");
   await expect(page.getByTestId("hand-card")).toContainText(open.title);
-  await expect(page.getByTestId("hand-no-link")).toHaveText("To pass it on or help, open the link you were sent.");
+  // Why there is nothing to press, and where a whole link is from: true after a reload and of a copied address alike.
+  const note = page.getByTestId("hand-no-link");
+  await expect(note).toContainText("This address has no key, so you can't help or pass the hand on from here.");
+  await expect(note).toContainText("ask the sender to press “Someone I know” and send you the new link.");
   await expect(page.getByTestId("hand-shake")).toHaveCount(0);
   await expect(page.getByTestId("hand-give")).toHaveCount(0);
   await expect(page.getByTestId("hand-tab-only")).toHaveCount(0);
