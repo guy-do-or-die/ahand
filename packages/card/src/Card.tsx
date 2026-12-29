@@ -11,7 +11,7 @@ import type { CardModel } from "./model.ts";
  * It is the receiver's card drawn small (docs/app.md, "A Hand's card is the route"): two places
  * on one route. The raiser's: "Someone raised a hand:", the title in their words and, of a Public
  * Hand, one quiet line of details (a block of them made the card a page of text). The reader's:
- * what opening the link is for, in the page's ink, and under it what the Hand pays. The request
+ * the question the page asks, in the page's ink, and under it what the Hand pays. The request
  * leads and the money does not: a sum that is seen first makes the link an offer, and a link with
  * money from a site nobody knows reads as a trap. So the amount keeps the receiver's card's size,
  * on amber, and never stands without its condition ("Whoever helps and is thanked"), since thanks

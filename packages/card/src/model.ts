@@ -39,7 +39,7 @@ export interface CardModel {
   when?: string;
   /** What a Hand that is over came to, or the generic card's "Open to see." */
   end?: string;
-  /** The reader's place on an open Hand: what opening the link is for. */
+  /** The reader's place on an open Hand: the question the page asks, with both its answers in it. */
   invite?: string;
   /** The Hand was thanked: its last place carries the thank. */
   thanked?: true;

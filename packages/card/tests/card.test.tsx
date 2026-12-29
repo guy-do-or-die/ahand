@@ -33,7 +33,7 @@ describe("the model: what the card says for each visibility", () => {
       heading: "Help me move a sofa",
       terms: { before: "", amount: "$40", after: "Whoever helps and is thanked" },
       when: `open until 20${NB}Dec`,
-      invite: "Open it to help or pass it on.",
+      invite: "Can you help? Or someone you know?",
     });
   });
 
@@ -74,7 +74,7 @@ describe("the model: what the card says for each visibility", () => {
       const model = cardModelOf(hand({ terms: t }), "en", false);
       return [model.terms, model.when, model.end, model.invite];
     };
-    const invite = "Open it to help or pass it on.";
+    const invite = "Can you help? Or someone you know?";
     expect(drawn(terms({ state: "open" }))).toEqual([{ before: "", amount: "$40", after: "Whoever helps and is thanked" }, `open until 20${NB}Dec`, undefined, invite]);
     expect(drawn(terms({ state: "expired" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, `was open until 20${NB}Dec`, "Time's up.", undefined]);
     expect(drawn(terms({ state: "thanked" }))).toEqual([{ before: "Reward", amount: "$40", after: "" }, undefined, `Thanked on 20${NB}Dec.`, undefined]);
@@ -100,8 +100,12 @@ describe("the model: what the card says for each visibility", () => {
     expect(say(terms({ state: "open", amount: undefined, unknownToken: true }))).toEqual([`A reward in a token aHand does not list · open until 20${NB}Dec`, undefined]);
   });
 
+  it("the button under a cast fits the embed's 32 characters", () => {
+    for (const lang of LANGS) for (const title of Object.values(WORDS[lang].open)) expect(title.length).toBeLessThanOrEqual(32);
+  });
+
   it("only an open Hand invites: a closed or expired one says what it came to, and the generic card says open to see", () => {
-    expect(cardModelOf(hand(), "ru", false).invite).toBe("Откройте, чтобы помочь или передать дальше.");
+    expect(cardModelOf(hand(), "ru", false).invite).toBe("Можете помочь? Или кто-то из знакомых?");
     for (const state of ["expired", "thanked", "refunded"] as const) expect(cardModelOf(hand({ terms: terms({ state }) }), "en", false).invite).toBeUndefined();
     expect(cardModelOf({ kind: "generic" }, "en", false).invite).toBeUndefined();
   });
