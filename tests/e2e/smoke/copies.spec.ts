@@ -298,6 +298,10 @@ test("a wallet is asked once on a new device, and an account that changed its ke
   await expect(b.page.getByTestId("my-copy-ask")).toBeVisible({ timeout: 30_000 });
   if (process.env.SHOTS) await b.page.screenshot({ path: `${process.env.SHOTS}/keys-elsewhere.png`, fullPage: true });
   await expect(row(b.page, `After ${at}`)).toHaveCount(0);
+  // The words come with the confirmation, so nothing says that this device has none, or that they are here alone.
+  await expect(b.page.getByTestId("my-item")).toHaveCount(2, { timeout: 30_000 });
+  await expect(b.page.getByTestId("my-no-words")).toHaveCount(0);
+  await expect(b.page.getByTestId("my-device-only")).toHaveCount(0);
   expect(b.wallet.asked("personal_sign")).toBe(1);
   await b.page.getByTestId("my-copy-ask").click();
   await expect(row(b.page, `After ${at}`)).toHaveCount(1, { timeout: 30_000 });
