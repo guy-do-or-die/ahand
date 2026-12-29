@@ -411,6 +411,42 @@ dialog.ah-sheet .ah-sheet__panel {
   align-items: center;
   gap: 14px;
 }
+/* The address and, at the line's far end, the mark of its code: quiet ink until it is under the
+   pointer or open. The whole address under the lens wraps beside the mark, never under it. */
+.ah-person__at {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ah-person__qr {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -8px -9px -8px 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-a40);
+  cursor: pointer;
+  transition: color var(--dur-tone-out) var(--ease-tone);
+}
+.ah-person__qr[aria-expanded="true"] {
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .ah-person__qr:hover {
+    color: var(--ink);
+    transition-duration: var(--dur-tone);
+  }
+}
+.ah-person__qr:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
 /* The sum and the two ways money moves, in one line, the two words on the sum's own baseline; they
    go under a sum too long for the line. */
 .ah-person__money {

@@ -170,6 +170,15 @@ test("logging in from the header brings the person sheet connected: the header c
   // It is one quiet line that copies by a press: the glyph says so, the word is a screen reader's.
   await expect(sheet.getByTestId("shell-person-address").locator(".ah-copy svg")).toHaveCount(1);
   await expect(sheet.getByTestId("shell-person-address").getByTestId("kit-copy-button")).toContainText("Copy");
+  // The address's code is behind a small mark at the head's end, drawn under the head by a press, and put away by another.
+  const qr = sheet.getByTestId("shell-person-qr");
+  await expect(qr).toHaveAttribute("aria-expanded", "false");
+  await expect(sheet.locator("[data-qr-dense]")).toHaveCount(0);
+  await qr.click();
+  await expect(qr).toHaveAttribute("aria-expanded", "true");
+  await expect(sheet.locator('[data-qr-dense="false"]')).toHaveCount(1);
+  await qr.click();
+  await expect(sheet.locator("[data-qr-dense]")).toHaveCount(0);
   const balance = sheet.getByTestId("shell-person-balance");
   await expect(balance).toHaveAttribute("data-value", /^[0-9]+$/);
   await expect(balance).toContainText("$");

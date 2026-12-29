@@ -6,7 +6,7 @@ import { config, PAYEE_CONTRACTS, TESTNET, type TokenConfig } from "../config";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
 import { TID } from "../testids";
-import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, Qr, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
+import { ActButton, AddressInput, CostLine, costMoney, ErrorBand, ethText, MoneyInput, QuietButton, TxRail, money, payeeOf, shortAddress, useLens, type AddressReading, type MoneyReading } from "../ui";
 import { addMoneyByCard, transferredProbe, useKeptSend, useUsdcPayer, useWallet } from "../wallet";
 import { Go } from "../ui/Sectioned";
 import { cardLineOf, mostToSend, outFailureOf, transferCall, type OutFailure } from "./money";
@@ -24,8 +24,8 @@ import { SendNote } from "./SendNote";
  * where a payment service Privy works with takes the card and sends the token here; neither the
  * money nor the person's details pass through this site. No such service delivers test money, so on
  * a test network the free faucets stand in its place. From another app: the person's address
- * (already at the top of the sheet) with the network named, and under the lens its QR and the
- * token's exact address.
+ * (already at the top of the sheet, with its QR behind the code mark there) with the network named,
+ * and under the lens the token's exact address.
  *
  * Take out: the address entry of "Somewhere else" (ui/AddressInput, the same field /pass, /give and
  * /waiting use), an amount, its cost, and a plain transfer of the token through `useKeptSend`. The
@@ -140,7 +140,6 @@ function AddMoney({ address, token }: { address: Address; token: TokenConfig }) 
       </p>
       {lens ? (
         <div className="flex flex-col gap-2">
-          <Qr value={address} label={t("common.person.address")} className="self-start" />
           <p className="ah-meta ah-meta--exact m-0 break-all">{t("common.person.money.lens.where", { chainId: String(config.chain.id), symbol: token.symbol, token: token.address })}</p>
         </div>
       ) : null}
