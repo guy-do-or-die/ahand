@@ -921,6 +921,25 @@
 .ah-chat__line:has(.ah-chat__day) .ah-chat__bubble {
   max-width: min(86%, 30rem);
 }
+/* What happened and nobody wrote, a tip: a line in the middle, between the two sides' messages, in
+   ink, for it is news. Its time is as quiet as a message's. */
+.ah-chat__line[data-event] {
+  align-self: stretch;
+  align-items: center;
+  max-width: none;
+}
+.ah-chat__event {
+  margin: 0;
+  padding: 8px 0;
+  font-size: var(--fs-body-md);
+  line-height: 1.4;
+  text-align: center;
+}
+.ah-chat__event .ah-chat__time {
+  margin-left: 4px;
+  font-size: 11.5px;
+  color: var(--ink-quiet);
+}
 /* The next message: one field with its button inside. The tone is the field, the focus is one
    line round it, and the button is ink once there are words to send. */
 .ah-chatbox {

@@ -17,7 +17,7 @@ import { GiverDownLine, GiverDownNote } from "../down/entry";
 import { HelperDonate } from "../thank/Donate";
 import { AnswerThread } from "./Thread";
 import { watchAnswers } from "./watch";
-import { TipsLine } from "../my/tips";
+import { TipLines, TipsLine } from "../my/tips";
 
 /**
  * "Your answers" on /my: every answer this device sent, read from the giver's outbox, which keeps
@@ -132,6 +132,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
         </Proof>
         {record.words ? <p className="ah-note m-0 whitespace-pre-wrap">{record.words}</p> : <p className="ah-label ah-label--dim m-0">{t("my.mine.noWords")}</p>}
       </div>
+      <TipLines hand={hand} giveLink={record.giveLink} />
       <SaltLine salt={record.answerSalt} />
       <div className="flex flex-col gap-3">
         <p className="ah-label m-0">{t("give.fallback")}</p>

@@ -341,8 +341,10 @@ export interface CursorRecord {
   to: string;
   /** What the logs from `from` to `to` add up to. */
   sum: string;
-  /** A giver's place: the Give's signer and payee, read once from its link. */
-  give?: { signer: Address; payee: Address };
+  /** An answer's place: its Give's hash and payee, read once from its link. An older build kept the signer in the hash's place. */
+  give?: { hash?: Hex; payee: Address };
+  /** An answer's place: its latest tips one by one, the oldest first; absent in what an older build kept. */
+  tips?: { id: string; amount: string; at: number }[];
 }
 
 /**

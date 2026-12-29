@@ -99,3 +99,13 @@ describe("a conversation read later from what a relay kept", () => {
     expect(marks(lines)).toEqual({ give: "seen" });
   });
 });
+
+describe("a tip among the messages", () => {
+  const tip = (id: string, afterMs: number) => ({ id, at: Math.floor((T + afterMs) / 1000), event: "tip" as const, words: id });
+  test("stands by its time, after what was there at its second, never before the answer, and marks nothing as seen", () => {
+    const lines = conversation([own("answer", 0), own("later", 60_000)], [heard("reply", 30_000, 0, { live: true })], T, [tip("early", -5_000), tip("first", 30_000), tip("second", 45_000), tip("last", 90_000)]);
+    expect(order(lines)).toEqual(["answer", "early", "reply", "first", "second", "later", "last"]);
+    expect(marks(lines)).toEqual({ answer: "seen", later: "sent" });
+    expect(lines.filter((line) => line.event).every((line) => !line.mine && line.text === "")).toBe(true);
+  });
+});

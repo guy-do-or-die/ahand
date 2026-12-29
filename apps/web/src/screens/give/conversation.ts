@@ -39,6 +39,14 @@ export interface HeardLine {
   signedReply?: { sig: `0x${string}`; reward: string };
 }
 
+/** What happened that nobody wrote: a tip. Its time is the chain's, seconds. */
+export interface EventLine {
+  id: string;
+  at: number;
+  event: "tip";
+  words: ReactNode;
+}
+
 /**
  * Where a message of the other person stands on this device, decided once, when it is first read
  * here: `now` (this device's clock, ms) if this device saw it arrive, else its writer's time,
@@ -61,9 +69,10 @@ export function msOf(entry: { at: number; ms?: number }): number {
  * The conversation in order, with each of the reader's own messages marked: "waiting" while it is
  * being delivered, "seen" once a message of the other person stands after it (they wrote after
  * it, so they have it), "sent" otherwise. `after` (ms) is the conversation's first message: nothing
- * of the other person stands at or before it.
+ * of the other person stands at or before it. What happened (`events`) stands after every line
+ * already there at its second, never before the first, and changes no mark.
  */
-export function conversation(own: readonly OwnLine[], heard: readonly HeardLine[], after?: number): ChatLine[] {
+export function conversation(own: readonly OwnLine[], heard: readonly HeardLine[], after?: number, events: readonly EventLine[] = []): ChatLine[] {
   const floor = after === undefined ? 0 : after + 1;
   const theirs = [...heard].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   // In their writer's order: none stands before the one written before it.
@@ -87,6 +96,11 @@ export function conversation(own: readonly OwnLine[], heard: readonly HeardLine[
       lines.push({ id: line.id, mine: true, text: line.text, at: Math.floor(line.ms / 1000), state, ...(line.note ? { note: line.note } : {}) });
       j++;
     }
+  }
+  for (const { id, at, event, words } of events) {
+    let place = lines.length;
+    while (place > 1 && lines[place - 1]!.at! > at) place--;
+    lines.splice(place, 0, { id, mine: false, text: "", at, event, note: words });
   }
   return lines;
 }

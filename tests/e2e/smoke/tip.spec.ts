@@ -123,6 +123,67 @@ test("the tips a place got stand on its row: the shaker's in Shaken, the helper'
   await page.goto("/my/given");
   // The rest of the $10, $9, to the helper.
   await expect(page.getByTestId("my-tipped")).toHaveAttribute("data-value", String(9n * USD), { timeout: 20_000 });
+  // An answer passed on by hand has no conversation: its page says the tip in a line of its own.
+  await page.getByTestId("my-given-item").getByRole("link").click();
+  await expect(page.locator('[data-testid="my-given-page"] [data-event="tip"]')).toContainText("Tip for your answer: $9", { timeout: 20_000 });
+  if (process.env.TIP_SHOTS_DIR) await page.screenshot({ path: `${process.env.TIP_SHOTS_DIR}/tip-by-hand.png` });
+});
+
+test("the helper sees each tip in the conversation, with its amount and time, and the sum named in the list; another answer from the same account shows none", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  // The helper made a link that keeps 5% for the very account that answers, as whoever opens their own link does:
+  // a tip then reaches it in two parts, its share as the one who passed it on and the rest as the helper.
+  const raised = craft<{ address: string }>("raise", "--reward", "20", "--title", "A camera to borrow for a school play");
+  const passed = craft<{ address: string }>("shake", raised.address, "--margin", "500", "--payee-account", "4");
+  const answered = async (words: string): Promise<string> => {
+    await page.goto(passed.address);
+    await page.getByTestId("hand-give").click();
+    await page.getByTestId("give-words").fill(words);
+    await page.getByRole("radio", { name: "Me", exact: true }).click();
+    await pickDevAccount(page, 4);
+    await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+    await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
+    return (await page.getByTestId("give-copy").getAttribute("data-value"))!;
+  };
+  const link = await answered("I have one, and a tripod for it.");
+  await answered("My sister has another one.");
+
+  // Two tips for the first answer, one after the other, by somebody else.
+  const context = await browser.newContext({ baseURL: stand.site! });
+  const tipper = await context.newPage();
+  const before = await balanceOf(chain, usd, account(4).address);
+  for (const amount of ["10", "30"]) {
+    await tipper.goto("/tip");
+    await tipper.getByTestId("thank-input").fill(link);
+    await tipper.getByTestId("thank-open").click();
+    await pickDevAccount(tipper, 3);
+    await tipper.getByTestId("thank-tip-amount").locator("input").fill(amount);
+    await tipAndWait(tipper);
+  }
+  await context.close();
+  expect(await balanceOf(chain, usd, account(4).address)).toBe(before + 40n * USD);
+
+  // The list: one row holds the whole sum, in words, and the other answer holds nothing.
+  await page.goto("/my/given");
+  const row = page.locator(`[data-testid="my-given-item"][data-value="${link}"]`);
+  await expect(row.getByTestId("my-tipped")).toHaveAttribute("data-value", String(40n * USD), { timeout: 20_000 });
+  await expect(row.getByTestId("my-tipped")).toContainText("Tips: $40");
+  await expect(page.getByTestId("my-given-item")).toHaveCount(2);
+  await expect(page.getByTestId("my-tipped")).toHaveCount(1);
+
+  // The conversation: a line for each, after the answer, in the order they came, and still there after a reload.
+  await row.getByRole("link").click();
+  const thread = page.getByTestId("my-given-thread");
+  for (const again of [false, true]) {
+    if (again) await page.reload();
+    const tips = thread.locator('[data-event="tip"]');
+    await expect(tips).toHaveCount(2, { timeout: 20_000 });
+    await expect(tips.first()).toContainText("Tip for your answer: $10");
+    await expect(tips.last()).toContainText("Tip for your answer: $30");
+    await expect(tips.first().getByRole("button")).toHaveText(/\d{1,2}:\d{2}/);
+    await expect(thread.locator("li").first()).toContainText("I have one, and a tripod for it.");
+  }
+  if (process.env.TIP_SHOTS_DIR) await page.screenshot({ path: `${process.env.TIP_SHOTS_DIR}/tip-thread.png`, fullPage: true });
 });
 
 test("a wallet that takes the permission and the tip as one batch: the tip is said to be done, and nothing is offered a second time", async ({ browser }) => {
