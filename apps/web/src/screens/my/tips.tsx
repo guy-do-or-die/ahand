@@ -1,4 +1,4 @@
-import { findBlockAt, giveHash, openAddress, readHand, readLogWindows, TIP_ABI } from "@ahand/sdk";
+import { findBlockAt, giveHash, LOG_WINDOW, logWindowOf, openAddress, readHand, readLogWindows, TIP_ABI } from "@ahand/sdk";
 import { encodeEventTopics, formatLog, getAbiItem, isAddressEqual, numberToHex, parseEventLogs, type AbiEvent, type Address, type Hex, type PublicClient, type RpcLog } from "viem";
 
 import { clientOf, useBlockRead, useHand } from "../../chain";
@@ -57,6 +57,29 @@ const SHAKER = getAbiItem({ abi: TIP_ABI, name: "ShakerTipped" }) as AbiEvent;
 const TIP_TOPICS = (["Tipped", "ShakerTipped", "GiverTipped"] as const).map((eventName) => encodeEventTopics({ abi: TIP_ABI, eventName })[0]!);
 
 type Found = { args: Record<string, unknown> };
+
+/**
+ * How many blocks of a place's logs are asked for at once: a day of Base is 432 000, so in the
+ * SDK's windows a Hand open for a week takes over a thousand requests before a tip shows. One
+ * contract's logs of one Hand are few, and nodes take so wide a range for them.
+ */
+export const TIPS_SPAN = 50_000n;
+
+/**
+ * Reads the blocks span by span and hands each span's logs to `take` before asking for the next.
+ * A span the node does not give whole is read in the SDK's windows, and so is all after it; a
+ * chain known to take less than the SDK's window is never asked for a span.
+ */
+async function readSpans<T>(client: PublicClient, fromBlock: bigint, toBlock: bigint, read: (from: bigint, to: bigint) => Promise<readonly T[]>, take: (logs: readonly T[], to: bigint) => Promise<void>): Promise<void> {
+  let wide = logWindowOf(client) === LOG_WINDOW;
+  for (let from = fromBlock; from <= toBlock; ) {
+    const to = from + TIPS_SPAN - 1n < toBlock ? from + TIPS_SPAN - 1n : toBlock;
+    let logs: readonly T[] | undefined;
+    if (wide) logs = await read(from, to).catch(() => void (wide = false));
+    await take(logs ?? (await readLogWindows(client, { fromBlock: from, toBlock: to }, read)), to);
+    from = to + 1n;
+  }
+}
 
 /**
  * The tips to one Give in a Hand's Tip logs, in chain order (pure). Tip logs `Tipped`, then each
@@ -201,14 +224,20 @@ async function readOnce(
   }
 
   let { sum, tips } = cursor ?? none;
+  /** Kept after each span, so a tab closed halfway goes on from there. */
+  const keep = (scannedTo: bigint) => store.set(cursorKey, { openedBlock, scannedTo, sum, tips, ...(give ? { give } : {}) });
   if (place.kind === "shaker") {
     const payee = place.payee;
-    const logs = await readLogWindows(
+    await readSpans(
       client,
-      { fromBlock, toBlock: headNumber },
+      fromBlock,
+      headNumber,
       (from, to) => client.getLogs({ address: tip, event: SHAKER, args: { handId, payee }, fromBlock: from, toBlock: to, strict: true } as never) as unknown as Promise<Found[]>,
+      async (logs, to) => {
+        sum = logs.reduce((so, log) => so + (log.args.amount as bigint), sum);
+        await keep(to);
+      },
     );
-    sum = logs.reduce((so, log) => so + (log.args.amount as bigint), sum);
   } else {
     if (!give) {
       const opened = await openAddress(place.giveLink, options.getHand ?? GET_HAND, OPTIONS);
@@ -216,17 +245,22 @@ async function readOnce(
       if (!parsed) return none;
       give = { hash: giveHash(opened.hand, parsed), payee: parsed.payee };
     }
-    const logs = await readLogWindows(client, { fromBlock, toBlock: headNumber }, (from, to) =>
-      client.request({ method: "eth_getLogs", params: [{ address: tip, topics: [TIP_TOPICS, numberToHex(handId, { size: 32 })], fromBlock: numberToHex(from), toBlock: numberToHex(to) }] }),
+    const own = give;
+    await readSpans(
+      client,
+      fromBlock,
+      headNumber,
+      (from, to) => client.request({ method: "eth_getLogs", params: [{ address: tip, topics: [TIP_TOPICS, numberToHex(handId, { size: 32 })], fromBlock: numberToHex(from), toBlock: numberToHex(to) }] }),
+      async (logs, to) => {
+        const found = tipsToGive(logs, own);
+        // A node may leave the block's time out of a log: then it is asked for.
+        const latest = await Promise.all(found.slice(-TIPS_KEPT).map(async ({ id, amount, block, at }) => ({ id, amount, at: at ?? Number((await client.getBlock({ blockNumber: block })).timestamp) })));
+        sum = found.reduce((so, one) => so + one.amount, sum);
+        tips = [...tips, ...latest].slice(-TIPS_KEPT);
+        await keep(to);
+      },
     );
-    const found = tipsToGive(logs, give);
-    sum = found.reduce((so, one) => so + one.amount, sum);
-    // A node may leave the block's time out of a log: then it is asked for.
-    const latest = await Promise.all(found.slice(-TIPS_KEPT).map(async ({ id, amount, block, at }) => ({ id, amount, at: at ?? Number((await client.getBlock({ blockNumber: block })).timestamp) })));
-    tips = [...tips, ...latest].slice(-TIPS_KEPT);
   }
-
-  await store.set(cursorKey, { openedBlock, scannedTo: headNumber, sum, tips, ...(give ? { give } : {}) });
   return { sum, tips };
 }
 

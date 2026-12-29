@@ -182,7 +182,7 @@ describe("an answer's tips, one by one", () => {
     ];
     return logs.map((log, n) => ({ ...log, address: TIP, blockNumber: numberToHex(block), blockHash: MINE, transactionHash: MINE, transactionIndex: "0x0", logIndex: numberToHex(n), removed: false, ...(at === undefined ? {} : { blockTimestamp: numberToHex(at) }) }) as unknown as RpcLog);
   }
-  function node(logs: RpcLog[]) {
+  function node(logs: RpcLog[], { most, deadFrom }: { most?: bigint; deadFrom?: bigint } = {}) {
     const asked: [bigint, bigint][] = [];
     const client = {
       chain: { id: 8453, blockTime: 2_000 },
@@ -190,6 +190,8 @@ describe("an answer's tips, one by one", () => {
       async request({ params }: { params: [{ fromBlock: Hex; toBlock: Hex }] }) {
         const [from, to] = [BigInt(params[0].fromBlock), BigInt(params[0].toBlock)];
         asked.push([from, to]);
+        if (most !== undefined && to - from + 1n > most) throw new Error("request limit reached");
+        if (deadFrom !== undefined && from >= deadFrom) throw new Error("no answer");
         return logs.filter((log) => BigInt(log.blockNumber!) >= from && BigInt(log.blockNumber!) <= to);
       },
     } as unknown as PublicClient;
@@ -222,6 +224,25 @@ describe("an answer's tips, one by one", () => {
       [950n, 1_000n],
       [1_001n, 1_003n],
     ]);
+  });
+
+  test("a long-open Hand is read in few wide requests; a node that refuses one is asked in the SDK's windows; a read cut short goes on from the last span", async () => {
+    const wide = node(tipLogs(130_000n, MINE, [], 3n, 7_000));
+    expect((await readTipsTo(wide.client, TIP, hand, place, 140_949n, { cursors: opened() })).sum).toBe(3n);
+    expect(wide.asked).toEqual([[950n, 50_949n], [50_950n, 100_949n], [100_950n, 140_949n]]);
+
+    clearTipCursors();
+    const narrow = node(tipLogs(5_000n, MINE, [], 3n, 7_000), { most: 2_000n });
+    expect((await readTipsTo(narrow.client, TIP, hand, place, 60_949n, { cursors: opened() })).sum).toBe(3n);
+    expect(narrow.asked.filter(([from, to]) => to - from >= 2_000n)).toEqual([[950n, 50_949n]]);
+
+    clearTipCursors();
+    const cursors = opened();
+    const cut = node(tipLogs(5_000n, MINE, [], 3n, 7_000), { deadFrom: 50_950n });
+    await expect(readTipsTo(cut.client, TIP, hand, place, 60_949n, { cursors })).rejects.toThrow("no answer");
+    const again = node([]);
+    expect((await readTipsTo(again.client, TIP, hand, place, 60_949n, { cursors })).sum).toBe(3n);
+    expect(again.asked).toEqual([[50_950n, 60_949n]]);
   });
 
   test("of very many the latest are kept one by one, and the sum holds them all", async () => {
