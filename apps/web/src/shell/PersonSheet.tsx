@@ -312,6 +312,7 @@ function Hands({ address }: { address: Address | undefined }) {
 function Sync({ address }: { address: Address }) {
   useSessionVersion();
   const on = useSyncOn();
+  const lens = useLens();
   const copy = useCopyState();
   const place = keysPlace();
   const session = place && unlockedFor(place.chainId, place.core, address);
@@ -327,6 +328,7 @@ function Sync({ address }: { address: Address }) {
       {copy === "jammed" && on ? null : (
         <p id="person-sync-why" className="ah-label ah-label--dim m-0">
           {t(!on ? "common.person.settings.sync.offWhy" : copy === "open" ? "common.person.settings.sync.onWhy" : session && !session.master ? "common.person.settings.sync.noKeys" : "common.person.settings.sync.waits")}
+          {lens && (!on || copy === "open") ? ` ${t(on ? "common.person.settings.sync.onLens" : "common.person.settings.sync.offLens")}` : null}
         </p>
       )}
       {(copy === "open" || copy === "jammed") && session?.turn !== undefined ? <ChangeKeys key={copy} jammed={copy === "jammed"} /> : null}
@@ -366,8 +368,9 @@ function Settings({ address }: { address: Address | undefined }) {
         <span>{t("common.person.settings.lens")}</span>
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
-      {address && config.relays.length > 0 ? <Sync address={address} /> : null}
       {address ? <Unlocks /> : null}
+      {/* Last: the only row with words and an action of its own under it. */}
+      {address && config.relays.length > 0 ? <Sync address={address} /> : null}
       {counting() ? (
         <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
           {t("common.person.counts")}
