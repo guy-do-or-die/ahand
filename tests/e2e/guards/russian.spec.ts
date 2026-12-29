@@ -123,6 +123,7 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   // 3. Pass on, at 0%.
   await shaker.getByTestId("hand-shake").click();
   await expect(shaker.getByTestId("shell-main")).toContainText("Сколько оставите себе?");
+  await expect(shaker.getByRole("heading", { level: 1 })).toHaveText("Отправьте им ссылку");
   await noEnglish(shaker, "/shake");
   await shaker.getByTestId("shake-swipe").click();
   await expect(shaker.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");

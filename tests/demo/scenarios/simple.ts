@@ -19,7 +19,7 @@ export const zeroReward = defineScenario({
   steps: [
     { who: "nina", do: "raise", title: "A good novel about how a commune might work?", reward: { custom: "0" }, as: "book", expect: [{ assert: "raise-sent-one-transaction" }, { hand: "book", reward: "0" }] },
     { who: "alex", do: "open", link: "book", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
-    { who: "alex", do: "shake", as: "book-via-alex", form: [{ see: "shake.noReward" }, { see: "shake.slider", count: 0 }] },
+    { who: "alex", do: "shake", as: "book-via-alex", form: [{ see: "shake.send" }, { see: "shake.marginChip", count: 0 }] },
     { who: "gina", do: "open", link: "book-via-alex" },
     { who: "gina", do: "give", words: "Read 'The Dispossessed'; it is about exactly this.", payee: "wallet" },
     {

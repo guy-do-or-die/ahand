@@ -197,7 +197,7 @@ export default defineScenario({
     // 9. A fourth hand with no reward: one transaction (no approve), shaken, answered, thanked; Thanked and Given, no payout.
     { who: "nina", do: "raise", title: "A thank-you for a good book tip", reward: { custom: "0" }, as: "book", expect: [{ assert: "raise-sent-one-transaction" }, { hand: "book", reward: "0" }] },
     { who: "alice", do: "open", link: "book", expect: [{ see: "hand.card", says: "kit.hand.noReward" }] },
-    { who: "alice", do: "shake", as: "book-via-alice", form: [{ see: "shake.noReward" }, { see: "shake.slider", count: 0 }] },
+    { who: "alice", do: "shake", as: "book-via-alice", form: [{ see: "shake.send" }, { see: "shake.marginChip", count: 0 }] },
     { who: "gina", do: "open", link: "book-via-alice" },
     { who: "gina", do: "give", words: BOOK, payee: { fresh: "gina-book" }, as: "book-give", expect: [{ give: "book-give", core: "accepted" }, { see: "give.delivered", says: ["give.delivered.one", { acks: "1" }], exact: true, attr: { "data-value": "1/1" } }] },
     { who: "nina", do: "read-answers", hand: "book", words: BOOK, total: 1 },

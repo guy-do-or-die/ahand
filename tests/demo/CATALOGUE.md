@@ -273,8 +273,8 @@ Runs on: stand · covers: uc:chain, uc:household, uc:zero-reward, uc:no-disputes
 27. Alice opens the link
    - screen: `hand.card` shows, says kit.hand.noReward
 28. Alice shakes it on with no margin
-   - before the swipe: screen: `shake.noReward` shows
-   - before the swipe: screen: 0 × `shake.slider`
+   - before the swipe: screen: `shake.send` shows
+   - before the swipe: screen: 0 × `shake.marginChip`
 29. Aiko opens the link
 30. Aiko can help and answers
    - Core's checkGive on book-give: accepted
@@ -574,8 +574,8 @@ Runs on: stand, fork, site · covers: uc:zero-reward, flow:raise, flow:thank · 
 2. Alex opens the link
    - screen: `hand.card` shows, says kit.hand.noReward
 3. Alex shakes it on with no margin
-   - before the swipe: screen: `shake.noReward` shows
-   - before the swipe: screen: 0 × `shake.slider`
+   - before the swipe: screen: `shake.send` shows
+   - before the swipe: screen: 0 × `shake.marginChip`
 4. Aiko opens the link
 5. Aiko can help and answers
 6. Maya thanks the answer: one transaction pays everyone

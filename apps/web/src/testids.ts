@@ -439,7 +439,7 @@ export const TID = {
     slider: "shake-slider", // under "Your call" only
     marginChip: "shake-margin-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
     marginMoney: "shake-margin-money",
-    noReward: "shake-no-reward",
+    send: "shake-send", // the first section: whom the link is for
     swipe: "shake-swipe",
     copy: "shake-copy",
     qr: "shake-qr",

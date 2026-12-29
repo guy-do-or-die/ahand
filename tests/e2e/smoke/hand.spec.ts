@@ -89,6 +89,8 @@ test("the fresh hand opens with no account, passes at 0%, and the next person se
 
   await page.getByTestId("hand-shake").click();
   await expect(page).toHaveURL(/\/shake$/);
+  // Whom to send it to comes first, then the share.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Send them your link");
   await expect(page.getByTestId("shake-margin-money")).toHaveAttribute("data-value", "0");
   // Nothing is made by coming here: the link is signed by the gesture's button, with its terms in sight.
   await expect(page.getByTestId("shake-copy")).toHaveCount(0);
@@ -502,8 +504,13 @@ test("a hand with no reward says so and never shows $0; the address bar keeps no
   expect(await page.evaluate(() => location.href)).not.toContain("#");
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
   await page.getByTestId("hand-shake").click();
-  await expect(page.getByTestId("shake-no-reward")).toBeVisible();
-  await expect(page.getByTestId("shake-slider")).toHaveCount(0);
+  // Nothing to share out: the pass screen has no section about a share, and a pass is made as any other.
+  await expect(page.getByTestId("shake-send")).toBeVisible();
+  await expect(page.locator("#shake-margin")).toHaveCount(0);
+  await expect(page.getByTestId("shake-margin-chip")).toHaveCount(0);
+  await expect(page.getByTestId("shake-nav").locator("[data-section]").first()).toHaveAttribute("data-section", "shake-send");
+  await expect(page.getByTestId("shake-nav").locator('[data-section="shake-margin"]')).toHaveCount(0);
+  await expect(page.getByTestId("shake-swipe")).toBeEnabled();
   expect(await page.locator("body").innerText()).not.toMatch(/\$0(?![.,]?\d*[1-9])/);
 });
 
