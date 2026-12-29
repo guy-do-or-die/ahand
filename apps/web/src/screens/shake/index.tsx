@@ -11,7 +11,7 @@ import { t, useLang } from "../../i18n";
 import { useHoldsLink } from "../../link-carry";
 import { useNames } from "../../names";
 import { navigate } from "../../router";
-import { remember, useOpened } from "../../store/memory";
+import { useOpened } from "../../store/memory";
 import { TID } from "../../testids";
 import { useInMiniApp } from "../../miniapp";
 import { inClient } from "./in-client";
@@ -55,8 +55,9 @@ const READY_KEEPS = [0, 100, 300, 500];
 export default function ShakeScreen() {
   const opened = useOpened();
   useLang();
-  // The link this screen passes on is the one held when it opened: after the Shake, memory holds
-  // the new link, and the screen must not start over on it.
+  // The link this screen passes on is the one held when it opened. The new link never takes its
+  // place in the tab's memory: it lives on this screen (`made`). The Hand, "Me" and a second pass
+  // after Back go on from the link the person arrived by, without their own Shake on the route.
   const [source] = useState<Held | undefined>(() => (opened ? { before: opened.before, fragment: opened.fragment } : undefined));
   const opening = useOpening(source);
   // A login from here through Google, Apple or X carries the link across its reload (link-carry.ts).
@@ -249,9 +250,6 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         return makeShake(opened, { marginBps: keep, ...(payee ? { payee } : {}) }, config.site, LINK_OPTIONS);
       });
       if (!live.current) return;
-      // The new link is what this tab now holds: Copy and Share read it from memory's copy here.
-      const mark = pass.address.indexOf("#");
-      remember({ before: pass.address.slice(0, mark), fragment: pass.address.slice(mark + 1), via: "handover" });
       // The device keeps that it passed this Hand on (My hands, /my/shaken): one record for its
       // place on the route, so a second link made here for the same Hand takes the first one's place.
       const position = opened.signedShakes.length;
