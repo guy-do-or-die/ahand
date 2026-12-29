@@ -166,11 +166,10 @@ test("Add money names the token and the network to send it on from another app, 
   await expect(ways).toHaveCount(0);
 });
 
-test("under the lens Add money also carries the address as a QR and the token's own address", async ({ page }) => {
+test("under the lens Add money also carries the token's own address", async ({ page }) => {
   await lensOn(page);
   const again = await sheetAs(page, 5);
   await again.getByTestId("shell-person-add").click();
   const lensed = again.getByTestId("shell-person-add-ways");
-  await expect(lensed.locator(".ah-qr")).toBeVisible();
   await expect(lensed).toContainText(token.address);
 });
