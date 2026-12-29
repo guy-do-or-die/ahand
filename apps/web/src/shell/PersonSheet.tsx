@@ -348,11 +348,10 @@ function SyncGlyph({ on }: { on: boolean }) {
  * This device's settings: the same three the page's edges carry, here with their names, and in a
  * build that counts (count.ts) one line on what leaves this device for it (what the settings are
  * and why stands at the page's foot). All three are the footer's own controls (one control for one
- * thing, wherever it is), so a person who knows them there knows them here. Under the lens one more,
- * which no edge carries: whether links and replies stay unlocked on this device (`Unlocks`).
+ * thing, wherever it is), so a person who knows them there knows them here. With an account in, two more
+ * which no edge carries: `Sync`, and whether links and replies stay unlocked on this device (`Unlocks`).
  */
 function Settings({ address }: { address: Address | undefined }) {
-  const lens = useLens();
   return (
     <Section heading="h3" className="gap-1.5" label={t("common.person.settings")}>
       <div className="ah-person__row">
@@ -368,7 +367,7 @@ function Settings({ address }: { address: Address | undefined }) {
         <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
       </div>
       {address && config.relays.length > 0 ? <Sync address={address} /> : null}
-      {lens ? <Unlocks /> : null}
+      {address ? <Unlocks /> : null}
       {counting() ? (
         <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
           {t("common.person.counts")}
