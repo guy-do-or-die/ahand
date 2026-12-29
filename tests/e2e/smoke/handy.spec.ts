@@ -72,7 +72,7 @@ test("a question from a Hand opened by its link: Handy hears the kind of screen 
   // A link pasted into the question goes without its secret part.
   await type(page, `What is this? ${made.address}`);
   await expect.poll(() => got.asked.length).toBe(2);
-  expect(got.asked[0]).toMatchObject({ page: "hand", lens: false, messages: [{ role: "user", content: "Pass it on or help: what is the difference?" }] });
+  expect(got.asked[0]).toMatchObject({ page: "hand", lens: false, messages: [{ role: "user", content: "Someone I know or me: what is the difference?" }] });
   const secret = made.address.split("#")[1]!;
   const everything = JSON.stringify(got.asked);
   expect(secret.length).toBeGreaterThan(20);

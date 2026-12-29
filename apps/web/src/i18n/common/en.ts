@@ -49,7 +49,7 @@ const en = {
   "common.handy.q.raise.1": "Who will see what I ask?",
   "common.handy.q.raise.2": "What if nobody helps?",
   "common.handy.q.raise.3": "How does the reward work?",
-  "common.handy.q.hand.1": "Pass it on or help: what is the difference?",
+  "common.handy.q.hand.1": "Someone I know or me: what is the difference?",
   "common.handy.q.hand.2": "What do I get if I pass it on?",
   "common.handy.q.hand.3": "Who sent this to me?",
   "common.handy.q.give.1": "What happens after I answer?",
