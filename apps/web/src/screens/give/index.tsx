@@ -617,6 +617,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               onConnect={() => setConnecting(true)}
               ctx={ctx}
               initialAddress={picker.initial}
+              {...(opened.signedShakes.length > 0 ? { passer: opened.signedShakes[opened.signedShakes.length - 1]!.shake.payee } : {})}
               onChange={(picked) => setPayeeChoice(typeof picked === "object" ? picked : undefined)}
             />
           </div>
