@@ -110,8 +110,13 @@ export const APP_PATHS = "/((?:[^/]*/)*[^/.]*)";
  * OG_PATH, generic.png and site.png too). Every other page is index.html as built, which carries
  * the site's own card (vite.shared.ts `siteCard`). Unnamed groups, so Vercel adds nothing to the
  * query: `d` arrives as written.
+ *
+ * A Hand's address may have a mark a sentence put after it, plain or escaped (`%22`): the view
+ * server reads the address without it (preview.ts `withoutMark`), and so does the page
+ * (link-intake.ts). Without this a full stop there made the last part a file's name to APP_PATHS,
+ * and the host answered with its own 404.
  */
-export const HAND_PATHS = "/(h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})";
+export const HAND_PATHS = "/((?:h/?|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})(?:[.,;:!\\)\\]']|%[0-9A-Fa-f]{2})*)";
 export const CARD_PATHS = "/og/(generic|site|(?:[0-9]+/)?(?:0x[0-9a-fA-F]{40}/)?[0-9]+|[A-Za-z0-9_-]{12}|[A-Za-z0-9_-]{16})\\.png";
 
 /** The Vercel Function (Root Directory relative), the URL it answers on, and the folder the build fills for it. */

@@ -524,6 +524,13 @@ describe("link previews: a Hand's address and its card reach the view server's V
       expect({ path, status: answer.status, fn: answer.fn }).toEqual({ path, status: 200, fn: true });
       expect(answer.headers).toEqual(app);
     }
+    // A mark a sentence put after the link, as typed or as a browser escapes it, does not stop it.
+    for (const path of HANDS.filter((hand) => hand !== "/h/").flatMap((hand) => [".", ",", "...", "!", ")", ".)", "%22", ".%C2%BB", "%E2%80%9D."].map((mark) => hand + mark))) {
+      expect({ path, status: serve(path).status, fn: serve(path).fn }).toEqual({ path, status: 200, fn: true });
+    }
+    // The build's own files, and files that are not there, are nobody's link.
+    for (const path of ["/sw.js", "/exit.html", "/ahand.html"]) expect(serve(path).file).toBe(join(dist, path.slice(1)));
+    for (const path of ["/missing.js", "/AAECAwQFBgcI.js", "/12.png", "/assets/missing.js"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
     // Not a Hand's address: the app as built, or a 404 for a file that is not there.
     for (const path of ["/", "/raise", "/84532/12/proof", "/84532/12/", "/84532/0x65ac/12", "/84532/-1", "/og", "/og/84532/12", "/h/x"]) {
       expect({ path, ...serve(path) }).toMatchObject({ path, status: 200, file: join(dist, "index.html") });
@@ -682,6 +689,11 @@ describe("the view server's Vercel Function, called with Requests as Vercel's No
     expect(metaOf(numbered.text, "og:description")).toStartWith("Reward $25 · open until ");
     expect(numbered.text).not.toContain("Not for robots");
     expect(numbered.text).toContain("<title>aHand</title>");
+
+    // A full stop after the address: the same card, under the address without it.
+    const stopped = await call(`${before.split("?")[0]!}.`);
+    expect(stopped.text).toBe(numbered.text);
+    expect((await call(`${before}.`)).text).toBe((await call(before)).text);
 
     const open = await raise({ mode: "public", title: "Who can fix a 1978 Vespa?", content: "It stalls at idle.", reward: 0n });
     const page = await call(open.before);

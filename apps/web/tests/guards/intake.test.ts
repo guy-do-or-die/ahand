@@ -1,6 +1,8 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
+import { TRAILING as PASTE_TRAILING } from "../../src/screens/landing/paste";
+
 /**
  * Link intake and the router in a happy-dom window: opening `/#<text>` leaves no fragment
  * in the address, memory holds the text, the entry is marked as the Hand view, nothing reaches
@@ -69,6 +71,43 @@ describe("link intake", () => {
     window.history.replaceState({ kept: "x" }, "", "/h/");
     expect(intake.intake()).toBe(false);
     expect(window.history.state).toEqual({ kept: "x" });
+  });
+
+  test("a mark a sentence put after a link is no part of it, as typed or as the browser escapes it", () => {
+    for (const mark of [".", ",", ";", ":", "!", "?", ")", "]", "'", "...", ".)", "%22", "\u00bb", "\u201d.", "\u2019"]) {
+      window.history.replaceState(null, "", `/31337/12?d=AAEC#second-link${mark}`);
+      expect(intake.intake()).toBe(true);
+      expect(memory.openedLink()).toEqual({ before: `${SITE}/31337/12?d=AAEC`, fragment: "second-link", via: "address" });
+      // A link with nothing after #: an open short link, a Hand's own address.
+      for (const path of ["/AAECAwQFBgcI", "/AAECAwQFBgcICQoL", "/12", "/31337/12", `/0x${"ab".repeat(20)}/12`, "/h"]) {
+        window.history.replaceState({ kept: "x" }, "", `${path}${mark === "?" ? "%3F" : mark}`);
+        expect(intake.intake()).toBe(false);
+        expect(window.location.href).toBe(`${SITE}${path}`);
+        expect(router.placeNow()).toEqual({ path, search: "", state: { kept: "x" } });
+      }
+      // The address bar's copy: the Hand's address with its `d`.
+      window.history.replaceState(null, "", `/12?d=AAEC${mark}`);
+      expect(intake.intake()).toBe(false);
+      expect(window.location.href).toBe(`${SITE}/12?d=AAEC`);
+    }
+  });
+
+  test("only marks at the end go: a mark inside a link, a dash or a line that ends it, and any other address stay as they came", () => {
+    for (const text of ["second.link", "second-link-", "second-link_", "second%2Elink", "second%zz"]) {
+      window.history.replaceState(null, "", `/h/#${text}`);
+      intake.intake();
+      expect(memory.openedLink()?.fragment).toBe(text);
+    }
+    for (const path of ["/raise.", "/AAECAwQFBgc.", "/12.5", "/12/proof.", "/AAECAwQFBgcI.js", "/12?d=AA.EC"]) {
+      window.history.replaceState(null, "", path);
+      expect(intake.intake()).toBe(false);
+      expect(window.location.pathname + window.location.search).toBe(path);
+    }
+  });
+
+  test("the marks are the ones a pasted message is read without", () => {
+    expect(intake.TRAILING.source).toBe(PASTE_TRAILING.source);
+    expect(intake.TRAILING.flags).toBe(PASTE_TRAILING.flags);
   });
 
   test("nothing of the link reached the console or storage", () => {

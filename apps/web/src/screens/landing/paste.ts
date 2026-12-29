@@ -35,7 +35,7 @@ const OPEN_SHORT_PATH = /^\/(?![0-9]+$)[A-Za-z0-9_-]{12}$/;
 /** A bracket or a quote a sentence opens right before an address. */
 const LEADING = /^[(\[«"'“‘]+/u;
 /** Punctuation a sentence puts right after an address. */
-const TRAILING = /[.,;:!?)\]»"'”’]+$/u;
+export const TRAILING = /[.,;:!?)\]»"'”’]+$/u;
 /** An address as messengers show it, without its scheme: a host with a dot, then a slash. */
 const SCHEMELESS = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]+)?\//i;
 
