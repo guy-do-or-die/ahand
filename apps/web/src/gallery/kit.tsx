@@ -71,8 +71,8 @@ import metamaskFox from "./metamask-fox.svg?raw";
 const SAY = {
   en: {
     raise: "Raise a hand",
-    pass: "Pass it on",
-    help: "I can help",
+    pass: "Someone I know",
+    help: "Me",
     thank: "Say thanks",
     compact: "Make my link",
     off: "Send my answer",
@@ -104,8 +104,8 @@ const SAY = {
   },
   ru: {
     raise: "Поднять руку",
-    pass: "Передать дальше",
-    help: "Могу помочь",
+    pass: "Кто-то из знакомых",
+    help: "Я",
     thank: "Сказать спасибо",
     compact: "Сделать мою ссылку",
     off: "Отправить ответ",

@@ -114,14 +114,16 @@ test("raise, open, pass on, help and thank in Russian: the design's sentences, a
   await visit(shaker, raised);
   await expect(shaker.getByTestId("hand-card")).toContainText("Кто одолжит палатку на выходные?");
   await expect(shaker.getByTestId("hand-card")).toContainText("поднимает руку:");
-  await expect(shaker.getByTestId("hand-shake")).toContainText("Передать дальше");
-  await expect(shaker.getByTestId("hand-give")).toContainText("Могу помочь");
+  await expect(shaker.getByTestId("hand-shake")).toContainText("Кто-то из знакомых");
+  await expect(shaker.getByTestId("hand-give")).toContainText("Я");
+  await expect(shaker.getByRole("group", { name: "Кто мог бы помочь?" })).toBeVisible();
   await expect(shaker.getByTestId("hand-tab-only")).toContainText("Ссылку мы не храним");
   await noEnglish(shaker, "the Hand view");
 
   // 3. Pass on, at 0%.
   await shaker.getByTestId("hand-shake").click();
   await expect(shaker.getByTestId("shell-main")).toContainText("Сколько оставите себе?");
+  await expect(shaker.getByRole("heading", { level: 1 })).toHaveText("Отправьте им ссылку");
   await noEnglish(shaker, "/shake");
   await shaker.getByTestId("shake-swipe").click();
   await expect(shaker.getByTestId("shake-read-back")).toHaveAttribute("data-bps", "0");

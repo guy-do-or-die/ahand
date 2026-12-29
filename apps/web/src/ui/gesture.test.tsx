@@ -101,7 +101,7 @@ describe("gesture emoji", () => {
     const named = components.match(/[^{}]*\.ah-swipe__emoji--[a-z]+[^{}]*\{[^}]*\}/g) ?? [];
     expect(named.length).toBeGreaterThan(0);
     for (const found of named) expect(found.slice(found.indexOf("{"))).not.toMatch(/animation/);
-    // "Pass it on" stands beside "I can help": the two never move together.
+    // "Someone I know" stands beside "Me": the two never move together.
     expect(rule(components, ".ah-swipe__emoji--shake")).toMatch(/--gesture-turn:\s*3\.75s/);
   });
 

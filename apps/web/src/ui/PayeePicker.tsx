@@ -11,7 +11,7 @@ import { Proof } from "./Proof";
 import { useWords, type Words } from "./words";
 
 /** What is chosen; nothing while the person has no account and has not said who else. */
-type Choice = "none" | PayeeChoice["choice"] | undefined;
+type Choice = "none" | PayeeChoice["choice"] | "passer" | undefined;
 
 export interface PayeePickerProps {
   /**
@@ -41,6 +41,12 @@ export interface PayeePickerProps {
   labelledBy?: string;
   /** An address to start the field of "Someone else" with. */
   initialAddress?: string;
+  /**
+   * give: the address the last pass on the route named, offered as a chip of its own ("Who passed it
+   * to me"), so the one who passed the Hand on can be thanked without copying their address. It is
+   * offered only where it could be pasted with no flag: never nobody, Core's own or the raiser's.
+   */
+  passer?: Address;
   /** The choice as it stands: a payeeChoice, "none", or undefined while it is not complete. */
   onChange: (picked: Picked) => void;
 }
@@ -58,14 +64,19 @@ export interface PayeePickerProps {
  * - Me: the person's own account. With one connected it names it and the choice is complete. With
  *   none the chip is the way to log in: pressing it opens that, and it is chosen once there is an
  *   account, so the screen never shows "Me" chosen with nobody behind it.
+ * - Who passed it to me (`passer`): the address the last pass named, as if it were pasted under
+ *   "Someone else", with the same one-time key for a Give. Not offered where that address is
+ *   nobody, Core's own, the raiser's or the token's, nor on a Hand that came straight from the raiser.
  * - Someone else: any pasted address (ui/AddressInput.tsx), the person's own included. Refused: the zero address and the
  *   contract's own. Flagged, and let through: the raiser's and the token's.
  *
  * More kinds of payee (a cause, an address used before) are more chips: each ends in a `Landing`.
  * No key is ever made here for the money: someone with no account gets one by logging in.
  */
-export function PayeePicker({ purpose, allowNone = false, meFirst = false, share = false, account, onConnect, ctx, labelledBy, initialAddress = "", onChange }: PayeePickerProps) {
+export function PayeePicker({ purpose, allowNone = false, meFirst = false, share = false, account, onConnect, ctx, labelledBy, initialAddress = "", passer, onChange }: PayeePickerProps) {
   const words = useWords().payee;
+  const passerReading = passer ? readAddress(passer, ctx) : undefined;
+  const before = purpose === "give" && passerReading?.status === "ok" ? passerReading.address : undefined;
   // A picker restarted with an address to offer opens on it; else nobody where that is allowed and
   // the screen does not start on "Me"; else the person's own account when there is one; else nothing
   // is chosen yet.
@@ -84,6 +95,8 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
     if (allowNone) picked = "none";
   } else if (choice === "account") {
     if (account) picked = { choice, payee: account, signing: { kind: "account", address: account }, ...(pressed ? { chosen: true as const } : {}) };
+  } else if (choice === "passer") {
+    if (before) picked = { choice: "address", payee: before, signing: { kind: "one-time", keep }, ...(pressed ? { chosen: true as const } : {}) };
   } else if (choice === "address") {
     const payee = payeeOf(reading);
     if (payee) {
@@ -124,7 +137,7 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
   report.current = onChange;
   const held = useRef(picked);
   held.current = picked;
-  const signature = picked === undefined ? "" : picked === "none" ? "none" : `${picked.choice}:${picked.payee}:${picked.signing.kind}:${picked.signing.kind === "one-time" ? picked.signing.keep : ""}:${picked.chosen ? "chosen" : ""}`;
+  const signature = picked === undefined ? "" : picked === "none" ? "none" : `${choice}:${picked.choice}:${picked.payee}:${picked.signing.kind}:${picked.signing.kind === "one-time" ? picked.signing.keep : ""}:${picked.chosen ? "chosen" : ""}`;
   useEffect(() => {
     report.current(held.current);
   }, [signature]);
@@ -139,7 +152,7 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
     if (next === "address") setReading(readAddress(initialAddress, ctx));
   };
 
-  const options: ChipOption[] = [...(allowNone ? [{ key: "none", label: words.none }] : []), { key: "account", label: words.me }, { key: "address", label: words.address }];
+  const options: ChipOption[] = [...(allowNone ? [{ key: "none", label: words.none }] : []), { key: "account", label: words.me }, ...(before ? [{ key: "passer", label: words.passer }] : []), { key: "address", label: words.address }];
   const ask = words.ask;
 
   return (
@@ -168,10 +181,19 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
         </div>
       ) : null}
 
-      {choice === "address" ? (
+      {choice === "passer" && before ? (
+        <div className="flex flex-col gap-1">
+          <Proof>
+            <Identity address={before} full />
+          </Proof>
+          <p className="ah-label m-0">{words.passerGive}</p>
+        </div>
+      ) : null}
+
+      {choice === "address" || (choice === "passer" && before) ? (
         <>
           {/* The chip names the field: its label is for a screen reader only. */}
-          <AddressInput label={words.addressLabel} labelHidden ctx={ctx} initial={initialAddress} hint={words.addressHint} onReading={setReading} />
+          {choice === "address" ? <AddressInput label={words.addressLabel} labelHidden ctx={ctx} initial={initialAddress} hint={words.addressHint} onReading={setReading} /> : null}
           {purpose === "give" ? (
             // How the answer is confirmed is the lens's: the calm view has one line under the field.
             <Proof>

@@ -91,6 +91,9 @@ test("signed passes: the last one's name in the reader's line, everyone's in the
   const sheet = page.getByTestId("shell-person");
   await expect(sheet).toContainText("mila.eth");
   await expect(sheet.getByTestId("shell-person-address")).toContainText(MILA.slice(0, 6));
+  // Anyone's sheet has the address's code too, behind the same mark.
+  await sheet.getByTestId("shell-person-qr").click();
+  await expect(sheet.locator('[data-qr-dense="false"]')).toHaveCount(1);
   await expect(sheet.getByTestId("shell-person-name-from")).toHaveText("The name is from ENS.");
   await page.keyboard.press("Escape");
 

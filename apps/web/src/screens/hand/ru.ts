@@ -3,6 +3,7 @@ import type en from "./en";
 // The hand screen's words in Russian: the same keys as en.ts, checked by the type.
 const ru: Record<keyof typeof en, string> = {
   "hand.title": "Рука",
+  "hand.who": "Кто мог бы помочь?",
   "hand.shakesLeft": "{n, plural, one {Можно передать ещё # раз} few {Можно передать ещё # раза} many {Можно передать ещё # раз} other {Можно передать ещё # раза}}.",
   "hand.shakesNone": "Дальше этот путь не пойдёт. Помочь всё ещё можно.",
   "hand.noLink": "Чтобы передать дальше или помочь, откройте ссылку, которую вам прислали.",

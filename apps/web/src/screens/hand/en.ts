@@ -3,6 +3,8 @@
 // live in i18n/common and are used from there.
 const en = {
   "hand.title": "A hand",
+  // Over the two buttons, which answer it: common.word.shake and common.word.give.
+  "hand.who": "Who could help?",
   "hand.shakesLeft": "Room for {n, plural, one {# more pass} other {# more passes}}.",
   "hand.shakesNone": "This route can't go further. You can still help.",
   "hand.noLink": "To pass it on or help, open the link you were sent.",

@@ -831,6 +831,7 @@ export async function seed(world: World, only: readonly FixtureName[] = FIXTURE_
     out.twoShakes = {
       ...handJson(raised),
       firstAddress: raised.address,
+      passedOnce: first.address,
       address: second.address,
       shakes: 2,
       passes: [

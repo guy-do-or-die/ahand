@@ -512,7 +512,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
             {waitingFor}
           </WaitNote>
         ) : null}
-        {/* The confirmation of "I can help" (docs/phone.md): no hand, held, since a signed answer cannot be called back. */}
+        {/* The confirmation of "Me" (docs/phone.md): no hand, held, since a signed answer cannot be called back. */}
         <ActButton hold variant="amber" data-testid={TID.give.swipe} disabled={!canSwipe} aria-busy={busy} {...(waitingFor ? { "aria-describedby": "give-swipe-note" } : {})} onClick={() => void send()}>
           {busy ? t("give.swipe.busy") : t("give.swipe")}
         </ActButton>
@@ -615,6 +615,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
               onConnect={() => setConnecting(true)}
               ctx={ctx}
               initialAddress={picker.initial}
+              {...(opened.signedShakes.length > 0 ? { passer: opened.signedShakes[opened.signedShakes.length - 1]!.shake.payee } : {})}
               onChange={(picked) => setPayeeChoice(typeof picked === "object" ? picked : undefined)}
             />
           </div>

@@ -42,6 +42,10 @@ interface Fixture {
   address: string;
   inbox?: Hex;
   reward: string;
+  /** twoShakes: the raiser's own link, and the link after its first pass, which named a payee. */
+  firstAddress?: string;
+  passedOnce?: string;
+  passes?: { payee: Address | null; marginBps: number }[];
 }
 type Seeded = { fixtures: Record<"unlisted" | "hidden" | "public" | "twoShakes" | "noReward" | "lost", Fixture> };
 
@@ -74,7 +78,7 @@ interface GiveOf {
   seedPresent: boolean;
 }
 
-/** Opens a link as a person would (link intake takes the fragment), then goes to /give inside the app, as "I can help" does. */
+/** Opens a link as a person would (link intake takes the fragment), then goes to /give inside the app, as "Me" on a Hand does. */
 async function openGive(page: Page, address: string): Promise<void> {
   // A dev server may reload the page once while it prepares modules, and a reload forgets the
   // link by design; so the visit is repeated until the screen holds it (at most three times).
@@ -398,6 +402,32 @@ test("back from a social login: the answer typed before it is in the field again
   await expect.poll(() => page.evaluate(() => window.location.pathname), { timeout: 20_000 }).toBe("/h/");
   await expect(page.getByTestId("give-words")).toHaveCount(0);
   expect(await left()).toEqual([null, null]);
+});
+
+test("who passed it to me: the last pass's payee is one chip away, a one-time key confirms, and Core pays that address; a pass that named nobody offers no such chip", async ({ page }) => {
+  const hand = fixtures.twoShakes;
+  const passer = getAddress(hand.passes![0]!.payee!);
+  // After the second pass, which named nobody: no chip of the passer's.
+  await openGive(page, hand.address);
+  await expect(page.getByRole("radio", { name: "Me", exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Who passed it to me" })).toHaveCount(0);
+
+  // After the first pass, which named its payee: the chip names that address, with nothing to paste.
+  await openGive(page, hand.passedOnce!);
+  await page.getByTestId("give-words").fill("A friend of mine fixes M3 shutters in Tbilisi; I can introduce you.");
+  await page.getByRole("radio", { name: "Who passed it to me" }).click();
+  await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", passer);
+  await expect(page.locator("#give-payee .ah-payee p")).toHaveText(["If they thank you, the money goes to the address named by whoever passed this hand to you."]);
+  await expect(page.getByLabel("The address", { exact: true })).toHaveCount(0);
+
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
+  const address = await produced(page);
+  const give = raiser<GiveOf>(["give-of", address]);
+  expect(give.payee).toBe(passer);
+  const calldata = runProgram("tools/ahand.ts", ["thank-calldata", address, "--rpc", stand.rpc], { allowFailure: true });
+  expect(calldata.code, calldata.stderr || calldata.stdout).toBe(0);
+  expect(craft<{ give: { core: string } }>(["open", address]).give.core).toBe("accepted");
 });
 
 test("with the relay stopped: the fallback sentence and a copyable give address; started again, the outbox delivers it", async ({ page, context }) => {

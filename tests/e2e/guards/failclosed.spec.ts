@@ -2,7 +2,7 @@
  * Fail closed: eleven ways
  * to hand the app a link, an answer or an address it must not go on with. Each case asserts the
  * plain sentence and that nothing on the screen leads on (no Hand card for a link that did not
- * open, no "Pass it on", no "I can help", no swipe that can be pressed).
+ * open, no "Someone I know", no "Me", no swipe that can be pressed).
  *
  *   STAND_SLOT=2 bunx playwright test tests/e2e/guards/failclosed.spec.ts
  *

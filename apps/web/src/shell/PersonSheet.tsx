@@ -15,7 +15,7 @@ import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useRaised, useShaken } from "../screens/my/hooks";
 import { setSync, useCopyState, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
-import { CopyRow, LogIn, Proof, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
+import { CopyRow, LogIn, Proof, Qr, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
 import { PersonDisc } from "../ui/PersonDisc";
 import { addPasskey, ConnectSheet, disconnectWallet, useWallet, useWalletWords } from "../wallet";
@@ -102,13 +102,18 @@ function RowLink({ to, label, value, testId }: { to: string; label: string; valu
  * With `onName` the name is pressed: in the viewer's own sheet it opens the same account as anyone
  * else is shown it, and the mark after the name is the one a row that opens something ends with.
  * `onNameSays` names what the press opens, when it is not that: a Farcaster profile in a client.
+ * Beside the address's copy mark a code mark opens the address's QR under the head, for a phone held
+ * up to this one to send to: the one drawing of the address's code, in the viewer's sheet and in
+ * anyone's. It stands on the address's line, not the name's, so a long name keeps the whole width.
  */
 function Head({ address, title, sub, onName, onNameSays }: { address?: Address | undefined; title: string; sub?: ReactNode; onName?: () => void; onNameSays?: { label: string; testId: string } }) {
   const lens = useLens();
+  const [code, setCode] = useState(false);
   return (
+    <>
     <div className="ah-person__head">
       <PersonDisc address={address} size={48} />
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <h2 className="ah-person__name">
           {onName ? (
             <button type="button" className="ah-person__as" title={onNameSays?.label ?? t("common.person.asOthers")} data-testid={onNameSays?.testId ?? TID.shell.personAsOthers} onClick={onName}>
@@ -125,13 +130,23 @@ function Head({ address, title, sub, onName, onNameSays }: { address?: Address |
           )}
         </h2>
         {address ? (
-          <div data-testid={TID.shell.personAddress} data-value={address}>
-            <CopyRow value={address} compact {...(lens ? {} : { display: shortAddress(address) })} />
+          <div className="ah-person__at">
+            <div className="min-w-0" data-testid={TID.shell.personAddress} data-value={address}>
+              <CopyRow value={address} compact {...(lens ? {} : { display: shortAddress(address) })} />
+            </div>
+            <button type="button" className="ah-person__qr" aria-label={t("common.word.showQr")} aria-expanded={code} data-testid={TID.shell.personQr} onClick={() => setCode((open) => !open)}>
+              <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
+                <path d="M2 2h7v7H2zM13 2h7v7h-7zM2 13h7v7H2z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                <path d="M4.5 4.5h2v2h-2zM15.5 4.5h2v2h-2zM4.5 15.5h2v2h-2zM13 13h2.5v2.5H13zM17.5 13H20v2.5h-2.5zM15.25 15.25h2.5v2.5h-2.5zM13 17.5h2.5V20H13zM17.5 17.5H20V20h-2.5z" fill="currentColor" />
+              </svg>
+            </button>
           </div>
         ) : null}
         {sub}
       </div>
     </div>
+    {address && code ? <Qr value={address} label={t("common.person.address")} className="self-start" /> : null}
+    </>
   );
 }
 

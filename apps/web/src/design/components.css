@@ -321,7 +321,7 @@
   --gesture-turn: 1.25s;
 }
 .ah-swipe__emoji--shake {
-  /* "Pass it on" stands beside "I can help": the handshake answers half a round later */
+  /* "Someone I know" stands beside "Me": the handshake answers half a round later */
   --gesture-turn: 3.75s;
 }
 

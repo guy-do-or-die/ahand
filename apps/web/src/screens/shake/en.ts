@@ -4,9 +4,12 @@ const en = {
   "shake.title": "Pass it on",
   // The sections strip (ui/SectionStrip.tsx): each names a section and what it is set to now.
   "shake.nav.label": "Sections of this screen",
-  "shake.nav.none": "none",
   "shake.nav.hand": "The hand",
   "shake.hand.label": "The hand you are passing on",
+  // The first section, which goes on from "Someone I know" on the Hand: "them" is whoever came to mind.
+  "shake.send.nav": "Send",
+  "shake.send.title": "Send them your link",
+  "shake.send.who": "Anyone who could help or might know who can. A group chat works too.",
   "shake.margin.title": "How much do you keep?",
   "shake.margin.custom": "Other",
   "shake.slider": "Your share",
@@ -17,7 +20,6 @@ const en = {
   "shake.margin": "{pct} — about {amount} if this route is thanked",
   "shake.marginNone": "0% — you keep nothing, it all travels on",
   "shake.marginMax": "At most {pct}: the rest is what the raiser promised the helper.",
-  "shake.noReward": "This hand carries no reward, so there is no share to keep.",
   "shake.name.nav": "Your name",
   "shake.name.title": "Pass it on under your name?",
   "shake.name.none": "Anonymously",

@@ -200,8 +200,9 @@ const en = {
 
   // ── Vocabulary: one concept, one word ────────────────────
   "common.word.raise": "Raise a hand",
-  "common.word.shake": "Pass it on",
-  "common.word.give": "I can help",
+  // The two answers to "Who could help?" on a Hand (hand.who): they never stand without the question.
+  "common.word.shake": "Someone I know",
+  "common.word.give": "Me",
   "common.word.waitingForYou": "Waiting for you",
   "common.word.public": "Public",
   "common.word.unlisted": "Unlisted",

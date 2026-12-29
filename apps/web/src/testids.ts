@@ -68,6 +68,7 @@ export const TID = {
     myHands: "shell-my-hands", // the header's link to this device's hands, with no account connected and a hand passed on from here
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",
+    personQr: "shell-person-qr",
     personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames | address
     personLogIn: "shell-person-log-in",
     personLogOut: "shell-person-log-out",
@@ -403,6 +404,7 @@ export const TID = {
     card: "hand-card",
     route: "hand-route",
     routeHand: "hand-route-hand", // data-index: position
+    who: "hand-who", // the question the two buttons answer
     shake: "hand-shake",
     give: "hand-give",
     shakesLeft: "hand-shakes-left",
@@ -456,7 +458,7 @@ export const TID = {
     slider: "shake-slider", // under "Your call" only
     marginChip: "shake-margin-chip", // data-value: 0 | 100 | 300 | 500 (basis points) | custom
     marginMoney: "shake-margin-money",
-    noReward: "shake-no-reward",
+    send: "shake-send", // the first section: whom the link is for
     swipe: "shake-swipe",
     copy: "shake-copy",
     qr: "shake-qr",

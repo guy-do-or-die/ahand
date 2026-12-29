@@ -411,6 +411,59 @@ dialog.ah-sheet .ah-sheet__panel {
   align-items: center;
   gap: 14px;
 }
+/* The address, a little larger than a receipt's, with its two marks side by side in its own tone:
+   copy, then the code. The whole address under the lens wraps before the marks, never under them. */
+.ah-person__at {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ah-person__at .ah-copy {
+  font-size: 14px;
+  line-height: 22px;
+  gap: 8px;
+}
+.ah-person__at .ah-copy__glyph {
+  width: 15px;
+  height: 22px;
+}
+.ah-person__at .ah-copy__glyph svg {
+  width: 15px;
+  height: 15px;
+}
+.ah-person__qr {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  /* The mark stands on the address's line; the rest of its 32px is room to press. */
+  margin: -1px -8px -1px -8px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-a65);
+  cursor: pointer;
+  transition: color var(--dur-tone-out) var(--ease-tone);
+}
+.ah-person__qr svg {
+  width: 15px;
+  height: 15px;
+}
+.ah-person__qr[aria-expanded="true"] {
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .ah-person__qr:hover {
+    color: var(--ink);
+    transition-duration: var(--dur-tone);
+  }
+}
+.ah-person__qr:focus-visible {
+  outline: var(--bw-focus) solid var(--ink);
+  outline-offset: -4px;
+  border-radius: 6px;
+}
 /* The sum and the two ways money moves, in one line, the two words on the sum's own baseline; they
    go under a sum too long for the line. */
 .ah-person__money {

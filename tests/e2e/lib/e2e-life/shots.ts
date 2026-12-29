@@ -58,7 +58,8 @@ try {
         await resumeBlocks(chain);
       }
       await page.getByTestId("raise-up").waitFor({ timeout: 30_000 });
-      await page.locator('[data-testid="raise-tx-rail"][data-value="final"]').waitFor({ timeout: 30_000 });
+      // On the raised page the rail is the lens's: with the lens off it is there, hidden.
+      await page.locator('[data-testid="raise-tx-rail"][data-value="final"]').waitFor({ state: "attached", timeout: 30_000 });
       await page.screenshot({ path: join(out, `raise-final-${lang}-phone-${scheme}.png`), fullPage: true });
       await context.close();
     }

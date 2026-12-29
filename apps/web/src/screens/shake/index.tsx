@@ -32,7 +32,8 @@ import { handKey, put, type Mode } from "../../store/db";
 /**
  * Pass it on. The link this tab holds is opened again and passed on in this page:
  * the link key signs the next step, so no account is asked for. The screen stands in the
- * sections frame (ui/Sectioned.tsx): the share, a slider from 0% (chosen) to what the raiser's
+ * sections frame (ui/Sectioned.tsx): whom to send the link to; the share, on a Hand with a reward,
+ * a slider from 0% (chosen) to what the raiser's
  * minimum for the giver leaves; "Who is thanked for this pass?" (the kit's PayeePicker): who this Shake
  * names on the route, which is where a share kept lands. A pass that keeps nothing may name
  * nobody. With no account in, that is how it starts; with one it starts on "Me", since only a pass
@@ -346,7 +347,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         {waitingFor ? (
           <WaitNote id="shake-swipe-note">{waitingFor}</WaitNote>
         ) : null}
-        {/* The confirmation of "Pass it on" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
+        {/* The confirmation of "Someone I know" (docs/phone.md): no hand, and a tap, since the link goes nowhere until shared. */}
         <ActButton data-testid={TID.shake.swipe} disabled={making || !ready} aria-busy={making} aria-describedby="shake-swipe-note" onClick={() => void make()}>
           {t("shake.make")}
         </ActButton>
@@ -390,7 +391,8 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         label={t("shake.nav.label")}
         testId={TID.shake.nav}
         sections={[
-          { id: "shake-margin", label: t("shake.margin.nav"), value: funded ? percent(keep, lang) : t("shake.nav.none") },
+          { id: "shake-send", label: t("shake.send.nav") },
+          ...(funded ? [{ id: "shake-margin", label: t("shake.margin.nav"), value: percent(keep, lang) }] : []),
           { id: "shake-payee", label: payeeWords.nav, value: payeeSummary(picked, payeeWords) },
           ...(name ? [{ id: "shake-name", label: t("shake.name.nav"), value: anonymous ? t("shake.name.none") : name, named: true }] : []),
           { id: "shake-hand", label: t("shake.nav.hand"), beside: true },
@@ -398,56 +400,57 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
         side={side}
         locked={making}
       >
-        {/* 1. The share. Its heading is the screen's: a screen in sections has no title above them. */}
-        <Section id="shake-margin" heading="h1" label={t("shake.margin.title")}>
-          {funded ? (
-            <>
-              {/* Ready shares first, as every choice on these screens is offered. Any other share is
-                  "Your call", which opens the slider. */}
-              <ChipRow
-                label={t("shake.margin.title")}
-                testId={TID.shake.marginChip}
-                options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("shake.margin.custom"), dashed: true }] : [])]}
-                selectedKey={own ? "custom" : String(keep)}
-                onSelect={(key) => {
-                  setOwn(key === "custom");
-                  if (key !== "custom") setKeep(Number(key));
-                }}
-              />
-              {own ? (
-                <input
-                  id="shake-keep"
-                  type="range"
-                  className="ah-slider"
-                  min={0}
-                  max={max}
-                  step={KEEP_STEP}
-                  value={keep}
-                  style={{ "--slider-fill": fill } as CSSProperties}
-                  aria-label={t("shake.slider")}
-                  aria-valuetext={percent(keep, lang)}
-                  aria-describedby="shake-margin-max"
-                  data-testid={TID.shake.slider}
-                  data-max={max}
-                  onChange={(event) => setKeep(Number(event.target.value))}
-                />
-              ) : null}
-              {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
-              <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.shake.marginMoney} data-value={keep} aria-live="polite">
-                {keep === 0 ? t("shake.marginNone") : t("shake.margin", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
-              </p>
-              <p id="shake-margin-max" className="ah-label m-0">
-                {t("shake.marginMax", { pct: percent(max, lang) })}
-              </p>
-            </>
-          ) : (
-            <p className="ah-note m-0" data-testid={TID.shake.noReward}>
-              {t("shake.noReward")}
-            </p>
-          )}
+        {/* 1. What the link is for, before any of its terms: it answers "Someone I know". Its heading is
+            the screen's: a screen in sections has no title above them. */}
+        <Section id="shake-send" heading="h1" label={t("shake.send.title")} testId={TID.shake.send}>
+          <p className="m-0 text-[length:var(--fs-body-lg)]">{t("shake.send.who")}</p>
         </Section>
 
-        {/* 2. Who is thanked for this pass: who this Shake names on the route, and where a share kept lands.
+        {/* 2. The share, over the action and not after it: a link sent before the share was seen
+            would carry none. With no reward there is no share, and no section about one. */}
+        {funded ? (
+          <Section id="shake-margin" label={t("shake.margin.title")}>
+            {/* Ready shares first, as every choice on these screens is offered. Any other share is
+                "Your call", which opens the slider. */}
+            <ChipRow
+              label={t("shake.margin.title")}
+              testId={TID.shake.marginChip}
+              options={[...READY_KEEPS.filter((bps) => bps <= max).map((bps) => ({ key: String(bps), label: percent(bps, lang) })), ...(max > 0 ? [{ key: "custom", label: t("shake.margin.custom"), dashed: true }] : [])]}
+              selectedKey={own ? "custom" : String(keep)}
+              onSelect={(key) => {
+                setOwn(key === "custom");
+                if (key !== "custom") setKeep(Number(key));
+              }}
+            />
+            {own ? (
+              <input
+                id="shake-keep"
+                type="range"
+                className="ah-slider"
+                min={0}
+                max={max}
+                step={KEEP_STEP}
+                value={keep}
+                style={{ "--slider-fill": fill } as CSSProperties}
+                aria-label={t("shake.slider")}
+                aria-valuetext={percent(keep, lang)}
+                aria-describedby="shake-margin-max"
+                data-testid={TID.shake.slider}
+                data-max={max}
+                onChange={(event) => setKeep(Number(event.target.value))}
+              />
+            ) : null}
+            {/* A running sentence, not a table: tabular figures would make "." and "," digit-wide in this face ("$2 . 50"). */}
+            <p className="m-0 text-[length:var(--fs-body-lg)] font-bold" data-testid={TID.shake.marginMoney} data-value={keep} aria-live="polite">
+              {keep === 0 ? t("shake.marginNone") : t("shake.margin", { pct: percent(keep, lang), amount: money(shareOf(view.reward, keep), decimals, lang) })}
+            </p>
+            <p id="shake-margin-max" className="ah-label m-0">
+              {t("shake.marginMax", { pct: percent(max, lang) })}
+            </p>
+          </Section>
+        ) : null}
+
+        {/* 3. Who is thanked for this pass: who this Shake names on the route, and where a share kept lands.
             Asked at 0% too, where nobody may be named. The picker's question is the section's heading. */}
         <Section id="shake-payee" label={<span id="shake-payee-title">{t("shake.payee.ask")}</span>}>
           <div data-testid={TID.shake.payee} data-value={named ?? ""} data-none={picked === "none" ? "true" : undefined}>
@@ -465,7 +468,7 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
           </div>
         </Section>
 
-        {/* 3. Only with an account in: whether those further down the link read its name. */}
+        {/* 4. Only with an account in: whether those further down the link read its name. */}
         {name ? (
           <Section id="shake-name" label={t("shake.name.title")}>
             <ChipRow
