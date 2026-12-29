@@ -454,12 +454,13 @@ async function enter(signed: KeysMessage, session: Unlocked, asker: string | und
   const by = sessionKey(signed.chainId, signed.core, signed.raiser);
   // The store key first: whoever hears that the account is unlocked reads and writes sealed records at once.
   if (!(await openWhileIn(signed.raiser, by, session, asker))) return LEFT;
+  // Kept before anything says so: a page left as soon as it shows "unlocked" does not ask again on the next visit.
+  await keepFor(by, session, undefined, true);
+  if (inNow() !== asker) return LEFT;
   unlocked.set(by, session);
   refused.delete(by);
   emit();
   if (session.master) atOpening?.opened(signed, session);
-  await keepFor(by, session);
-  emit();
   return { ok: true, unlocked: session };
 }
 
@@ -690,9 +691,10 @@ function afterKeeps(drop: () => Promise<void>): Promise<void> {
 /**
  * Keeps an unlock on this device, unless it is not to be kept: asked on every visit (by this tab's
  * choice, or by the one storage holds, which another tab may have made), a changed answer, or an
- * account that is no longer the one in. Whether it was kept is remembered for the screens.
+ * account that is no longer the one in. Whether it was kept is remembered for the screens. `ahead`:
+ * it is not this tab's yet, and becomes so once kept.
  */
-function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
+function keepFor(by: string, result: Unlocked, secret?: Hex, ahead = false): Promise<void> {
   const run = async () => {
     if (askUnlock || result.changed) return;
     if ((await loadPrefs().catch(() => ({ askUnlock: true }))).askUnlock === true) {
@@ -700,7 +702,7 @@ function keepFor(by: string, result: Unlocked, secret?: Hex): Promise<void> {
       return;
     }
     const who = inNow();
-    if (!who || leaving.has(who) || !by.endsWith(`:${who}`) || unlocked.get(by) !== result) return;
+    if (!who || leaving.has(who) || !by.endsWith(`:${who}`) || (!ahead && unlocked.get(by) !== result)) return;
     // Another tab changed the keys: what it kept is the later.
     if (result.turn !== undefined && result.turn < (await turnHere(who, by).catch(() => 1))) return;
     const own = secret ?? ownSecrets.get(by);
