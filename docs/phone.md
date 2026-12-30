@@ -140,7 +140,7 @@ Before and after these rules, as "before → after", measured while the strip an
 
 ## Open
 
-1. **The shade of a form's sections** read as switched off to someone who does not know the screen. It is half as thick now and the one in front has a line at its left; the thick shade is left for a form that is locked.
+1. **The shade of a form's sections** read as switched off to someone who does not know the screen. It is half as thick now, the one in front has a thin line at its left, every section's question stays in ink over the shade and the section after the one in front is shaded less; the thick shade is left for a form that is locked.
 2. **The device's font.** The tokens load Schibsted Grotesk and Onest. Whether the device's own font should stand instead is not decided.
 
 The browser specs of these screens (all of `tests/e2e/smoke`, the guards hygiene and russian, `tests/e2e/drill.spec.ts`, and the Base Sepolia fork through `tests/e2e/fork/run.ts` with `FORK_BLOCK` before Core came) open the other ways through `tests/e2e/lib/ways.ts`, read what is now the lens's with the lens on.

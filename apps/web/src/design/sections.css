@@ -153,8 +153,12 @@
 /* The section in front has a line at its left, in the page's own margin, and the rest stand in a
    light shade, so the eye stays on one. The shade is a layer of the page's own colour, which takes
    no taps: what is under it works at the first touch. A thick one read as switched off, so it is
-   left for a form that is locked while something is being made, where nothing can be used. Both come
-   and go without moving anything. */
+   left for a form that is locked while something is being made, where nothing can be used. Every
+   section's question stands over the shade in ink, so the form reads as a column of questions any
+   of which can be answered, and only the controls under it are shaded. The section after the one in
+   front is shaded less: a form is read in order and that is the one reached for next. The line is
+   as wide as a focus ring, since in front is where the hand is as focus is where the keys are. All
+   of it comes and goes without moving anything. */
 .ah-section[data-front],
 .ah-section__body {
   position: relative;
@@ -170,9 +174,8 @@
 .ah-section[data-front] > .ah-section__body::before {
   top: 2px;
   bottom: 2px;
-  left: calc(var(--pad-screen) * -0.75);
-  width: 4px;
-  border-radius: 2px;
+  left: calc(var(--pad-screen) * -0.5);
+  width: var(--bw-focus);
   background: var(--ink);
 }
 .ah-section[data-front]::after {
@@ -183,6 +186,14 @@
 .ah-section[data-front="true"] > .ah-section__body::before,
 .ah-section[data-front="false"]::after {
   opacity: 1;
+}
+.ah-section[data-front="true"] + .ah-section[data-front="false"]::after {
+  background: var(--paper-a16);
+}
+/* over the shade (::after, z-index 1); in a locked form the questions stay under it with the rest */
+:is(.ah-lock:not(:disabled), .ah-sided__side) .ah-section[data-front] > .ah-section__body > :is(h1, h2, h3) {
+  position: relative;
+  z-index: 2;
 }
 .ah-lock:disabled .ah-section[data-front]::after {
   background: rgb(var(--paper-rgb) / 0.7);
