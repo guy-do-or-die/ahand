@@ -983,8 +983,15 @@ test("an answer pressed under a long open one opens where its row stood, with th
   await cardOf(page, first).getByTestId("my-answer-row").click();
   await expect(cardOf(page, first).getByTestId("my-thread")).toContainText("Part 5.");
   const row = cardOf(page, second).getByTestId("my-answer-row");
-  await row.evaluate((node) => window.scrollTo(0, window.scrollY + node.getBoundingClientRect().top - 400));
   const topOf = () => cardOf(page, second).evaluate((node) => node.getBoundingClientRect().top);
+  // Until the page has all that stands under the rows it is too short to bring the row there, and
+  // pressed lower the row could not keep its place: the page ends at its top.
+  await expect
+    .poll(async () => {
+      await row.evaluate((node) => window.scrollTo(0, window.scrollY + node.getBoundingClientRect().top - 400));
+      return Math.abs((await row.evaluate((node) => node.getBoundingClientRect().top)) - 400);
+    })
+    .toBeLessThan(2);
   expect((await cardOf(page, first).boundingBox())!.height).toBeGreaterThan(800);
   // Where the row stands at the press itself: Playwright may scroll the page to it first.
   const pressed = row.evaluate((node) => new Promise<number>((resolve) => node.addEventListener("pointerdown", () => resolve(node.closest("article")!.getBoundingClientRect().top), { once: true })));
