@@ -697,7 +697,7 @@ test("the ✋ that wait in the person sheet: recording them can be let go of too
   const box = document.createElement("div");
   document.body.appendChild(box);
   const root = createRoot(box);
-  const mine = { signals, account: ME, waiting: { raise: [7n], shake: [] }, onTaken: () => undefined };
+  const mine = { signals, account: ME, waiting: { raise: [7n], shake: [], thank: [] }, onTaken: () => undefined };
   await act(async () => root.render(<SignalsRow read={{ counts: [1n, 0n, 0n, 0n, 0n, 0n], counted: 0n, downed: 0n }} lens={false} mine={mine} />));
   const disc = [...box.querySelectorAll("button")].find((button) => button.textContent?.includes("✋"))!;
   await act(async () => disc.click());

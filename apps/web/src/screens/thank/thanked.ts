@@ -87,6 +87,29 @@ export function useThankedGive(chainId: number, core: Address | undefined, handI
   return found;
 }
 
+/** How many kept answers of one Hand are opened to find its list: the thanked one first. */
+const LIST_TRIES = 3;
+
+/**
+ * A thanked Hand's whole root list, as this device keeps it: from the give links of the answers
+ * kept here for the Hand, the thanked one (`thanked`, its Give's hash) first, each checked against
+ * the Hand's dataHash (`rootListOf`). Undefined when none of them holds it, as on a device that
+ * keeps no answer of the Hand.
+ */
+export async function keptListOf(chainId: number, core: Address, handId: bigint, dataHash: Hex, thanked: Hex): Promise<SignalsList | undefined> {
+  const records = await forHand("inbox", handKey(chainId, core, handId));
+  const first = (id: string) => (id.toLowerCase() === thanked.toLowerCase() ? 0 : 1);
+  for (const record of [...records].sort((a, b) => first(a.id) - first(b.id)).slice(0, LIST_TRIES)) {
+    try {
+      const list = rootListOf(dataHash, (await openAddress(record.giveLink, GET_HAND, OPTIONS)).ofHand);
+      if (list) return list;
+    } catch {
+      // A link that does not open holds no list: the next one may.
+    }
+  }
+  return undefined;
+}
+
 /**
  * This device's own answer, when the Hand was thanked for it: its Give, null when it was not (or
  * nobody was thanked), undefined while unknown. A node a block behind the one that said the Hand was

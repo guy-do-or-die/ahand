@@ -2,7 +2,7 @@ import { plugin } from "bun";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Address, PublicClient } from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 
 const example = readFileSync(join(import.meta.dir, "../config/config.example.json"), "utf8");
 plugin({
@@ -12,7 +12,8 @@ plugin({
   },
 });
 
-const { comesAtSum, isDowned, landedOf, readFacts, readSignals, readWaiting, rowsOf } = await import("./signals");
+const { comesAtSum, holdsList, isDowned, landedOf, readFacts, readSignals, readWaiting, rowsOf, thankCallOf } = await import("./signals");
+const { dataHashOf, nameOf, signalsListOf, textValue } = await import("@ahand/sdk");
 
 const SIGNALS = "0x1111111111111111111111111111111111111111" as Address;
 const CORE = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251" as Address;
@@ -21,8 +22,9 @@ const OTHER = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as Address;
 const PLACE = { signals: SIGNALS, core: CORE, forwarder: null };
 const ZERO = `0x${"00".repeat(32)}`;
 
-/** `hands(id)` as Core returns it: a thanked Hand of `raiser`. */
-const handOf = (raiser: Address) => [raiser, 1_800_010_000, 1_800_000_000, 1_800_005_000, raiser, 250, 7000, 10n, raiser, ZERO];
+/** `hands(id)` as Core returns it: a thanked Hand of `raiser`, with data where `dataHash` is given. */
+const handOf = (raiser: Address, dataHash: string = ZERO) => [raiser, 1_800_010_000, 1_800_000_000, 1_800_005_000, raiser, 250, 7000, 10n, raiser, dataHash];
+const THANKED = `0x${"11".repeat(32)}` as Hex;
 
 /**
  * A node that answers views and refuses every search of logs: the sheet's reads find Hands by
@@ -37,6 +39,7 @@ function node(views: (name: string, args: unknown[], address: Address) => unknow
         return views(functionName, args ?? [], address);
       },
       async getBlock() {
+        seen.reads.push({ name: "getBlock", address: "0x0000000000000000000000000000000000000000" });
         return { number: 5_000_000n, timestamp: 1_800_006_000n };
       },
       async getLogs() {
@@ -95,10 +98,12 @@ describe("readWaiting", () => {
       throw new Error(`unexpected call: ${name}`);
     });
     const waiting = await readWaiting(client, PLACE, ACCOUNT, [3n, 3n, 4n, 2n]);
-    expect(waiting).toEqual({ raise: [2n], shake: [] });
-    // One a Hand, none asked about the account's own, and the account is named only with a Hand already thanked.
-    expect(seen.reads.filter(({ name }) => name === "thanks")).toHaveLength(2);
+    expect(waiting).toEqual({ raise: [2n], shake: [], thank: [] });
+    // One a Hand for the 🤝, none asked about the account's own there, and the account is named only with a Hand already thanked.
+    expect(seen.reads.filter(({ name, address }) => name === "thanks" && address === CORE)).toHaveLength(4);
     expect(seen.reads.filter(({ name }) => name === "shakeMinted")).toHaveLength(1);
+    // The account's own were not thanked: Signals is not asked who asked through them.
+    expect(seen.reads.filter(({ name }) => name === "minted")).toHaveLength(0);
   });
 });
 
@@ -118,15 +123,94 @@ describe("the 🤝 one look finds", () => {
       if (handId === 11n && down) throw new Error("no answer");
       return handId <= 10n ? undefined : { to: SIGNALS, data: "0x" };
     }) as never;
-    const elsewhere = new Set<bigint>();
-    const first = await readWaiting(client, PLACE, ACCOUNT, many, elsewhere, callOf);
+    const never = new Set<bigint>();
+    const first = await readWaiting(client, PLACE, ACCOUNT, many, { never, shakeOf: callOf });
     expect(first.shake.map(({ handId }) => handId)).toEqual(many.slice(11, 19));
-    expect([...elsewhere]).toEqual(many.slice(0, 10));
+    expect([...never]).toEqual(many.slice(0, 10));
     down = false;
     asked.length = 0;
-    const second = await readWaiting(client, PLACE, ACCOUNT, many, elsewhere, callOf);
+    const second = await readWaiting(client, PLACE, ACCOUNT, many, { never, shakeOf: callOf });
     expect(second.shake.map(({ handId }) => handId)).toEqual(many.slice(10, 18));
     expect(asked).toEqual(many.slice(10, 18));
+  });
+});
+
+describe("the 🙏 one look finds", () => {
+  test("of the thanked Hands the account raised, those that record nobody as having asked; a list that names an author is read once, a read that failed is asked again", async () => {
+    const { client, seen } = node((name, args) => {
+      if (name === "handsCount") return 6n;
+      // Hands 1 to 5 are the account's own; 6 somebody else's.
+      if (name === "hands") return handOf((args[0] as bigint) <= 5n ? ACCOUNT : OTHER);
+      if (name === "raiseMinted") return true;
+      // Hand 5 was never thanked.
+      if (name === "thanks") return [args[0] === 5n ? ZERO : THANKED, ZERO];
+      // Hand 1 records somebody already.
+      if (name === "minted") return [args[0] === 1n ? ACCOUNT : "0x0000000000000000000000000000000000000000", false];
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const asked: bigint[] = [];
+    let down = true;
+    const thankOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint, thanked: Hex) => {
+      asked.push(handId);
+      expect(thanked).toBe(THANKED);
+      if (handId === 2n) return null;
+      if (handId === 3n && down) throw new Error("no answer");
+      return { to: SIGNALS, data: "0x" };
+    }) as never;
+    const never = new Set<bigint>();
+    const first = await readWaiting(client, PLACE, ACCOUNT, [], { never, thankOf });
+    expect(first.thank.map(({ handId }) => handId)).toEqual([4n]);
+    expect(asked).toEqual([2n, 3n, 4n]);
+    expect([...never]).toEqual([2n]);
+    // Signals is asked only of the thanked ones.
+    expect(seen.reads.filter(({ name }) => name === "minted")).toHaveLength(4);
+    down = false;
+    asked.length = 0;
+    const second = await readWaiting(client, PLACE, ACCOUNT, [], { never, thankOf });
+    expect(second.thank.map(({ handId }) => handId)).toEqual([3n, 4n]);
+    expect(asked).toEqual([3n, 4n]);
+  });
+
+  test("a Hand with data waits for its whole list from this device, checked against its dataHash, before any log is read; a list that names an author is never offered", async () => {
+    const statements = [
+      { name: "title", value: textValue("Who repairs old accordions?") },
+      { name: "inbox", value: `0x${"22".repeat(32)}` as Hex },
+    ];
+    const dataHash = dataHashOf(statements);
+    const list = signalsListOf(statements);
+    const { client, seen } = node((name) => {
+      if (name === "hands") return handOf(ACCOUNT, dataHash);
+      throw new Error(`unexpected call: ${name}`);
+    });
+    // No list here, or one of another Hand: not now, and the blocks of the thank were not looked for.
+    expect(await thankCallOf(client, SIGNALS, CORE, 7n, THANKED)).toBeUndefined();
+    expect(await thankCallOf(client, SIGNALS, CORE, 7n, THANKED, async () => undefined)).toBeUndefined();
+    expect(await thankCallOf(client, SIGNALS, CORE, 7n, THANKED, async () => signalsListOf(statements.slice(0, 1)))).toBeUndefined();
+    expect(seen.reads.map(({ name }) => name)).toEqual(["hands", "hands", "hands"]);
+    // The right list goes on to the thank's blocks; this node has none, so nothing is offered.
+    await expect(thankCallOf(client, SIGNALS, CORE, 7n, THANKED, async () => list)).rejects.toThrow("was not read");
+    expect(seen.reads.some(({ name }) => name === "getBlock")).toBe(true);
+    // An author named: only the author's own mint records anybody, never from here.
+    const authored = [...statements, { name: "author", value: `0x${"00".repeat(12)}${OTHER.slice(2).toLowerCase()}` as Hex }];
+    const { client: other } = node((name) => {
+      if (name === "hands") return handOf(ACCOUNT, dataHashOf(authored));
+      throw new Error(`unexpected call: ${name}`);
+    });
+    expect(await thankCallOf(other, SIGNALS, CORE, 7n, THANKED, async () => signalsListOf(authored))).toBeNull();
+  });
+
+  test("a list holds only as Signals hashes it: sorted, each name once, a value for each", () => {
+    const statements = [
+      { name: "title", value: textValue("Who can water my plants?") },
+      { name: "content", value: textValue("Two weeks in May.") },
+    ];
+    const dataHash = dataHashOf(statements);
+    const list = signalsListOf(statements);
+    expect(holdsList(dataHash, list)).toBe(true);
+    expect(holdsList(dataHash, { names: [...list.names].reverse(), values: [...list.values].reverse() })).toBe(false);
+    expect(holdsList(dataHash, { names: list.names, values: list.values.slice(1) })).toBe(false);
+    expect(holdsList(dataHash, { names: [list.names[0]!, list.names[0]!], values: [list.values[0]!, list.values[0]!] })).toBe(false);
+    expect(holdsList(dataHashOf([{ name: "title", value: nameOf("other") }]), list)).toBe(false);
   });
 });
 

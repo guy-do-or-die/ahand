@@ -623,7 +623,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       const actor = who!;
       const { page } = actor;
       const account = walletOf(actor.persona.wallet).address(actor.persona.wallet as never)!;
-      const ids = action.signal === "✋" ? { waiting: TID.shell.personRaiseWaiting, taken: TID.shell.personRaiseTaken } : { waiting: TID.shell.personShakeWaiting, taken: TID.shell.personShakeTaken };
+      const ids = { "✋": { waiting: TID.shell.personRaiseWaiting, taken: TID.shell.personRaiseTaken }, "🤝": { waiting: TID.shell.personShakeWaiting, taken: TID.shell.personShakeTaken }, "🙏": { waiting: TID.shell.personThankWaiting, taken: TID.shell.personThankTaken } }[action.signal];
       await connected(actor);
       const before = (await world.held(account))[action.signal];
       await press(ctx, page.getByTestId(TID.shell.personOpen).first());

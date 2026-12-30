@@ -52,7 +52,7 @@ export const USE_CASES: UseCase[] = [
   { id: "flow:tip", name: "Tip: an answer and its route, the hand open or closed", reach: "browser" },
   { id: "flow:fund", name: "Send money to a fund: under the receipt, or from one's own answer", reach: "browser" },
   { id: "flow:down", name: "Put a 👎: the days left, the price, where the money goes", reach: "browser" },
-  { id: "flow:person", name: "A person's sheet: their Signals, and recording a 🤝", reach: "browser" },
+  { id: "flow:person", name: "A person's sheet: their Signals, and recording a 🤝 or a 🙏", reach: "browser" },
   { id: "flow:about-pages", name: "Print, the page about the contract, without us", reach: "browser" },
 ];
 

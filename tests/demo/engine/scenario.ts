@@ -262,7 +262,7 @@ export type Action =
    */
   | { do: "down"; hand?: string; words: string; wordsRu?: string }
   /** In their own sheet: records the 🤝 of the thanked Hands this device passed on, or the ✋ of the Hands the account raised. */
-  | { do: "record"; signal: "✋" | "🤝" }
+  | { do: "record"; signal: "✋" | "🤝" | "🙏" }
   /** A tip from the persona's own money, beside the reward: to the answer open on /my, else to a give address pasted on /tip. */
   | { do: "tip"; amount: string; link?: string }
   /** The raiser pastes a give address on /thank and reads the prediction, without thanking. */

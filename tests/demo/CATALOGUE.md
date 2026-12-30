@@ -26,7 +26,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | uc:blocking-token Hostile or pausing tokens: a blocked payee waits | ✅ | [life](#life), [blocked-payee-waits](#blocked-payee-waits), [withdraw](#withdraw) |  |
 | uc:permissionless Permissionless finalization: strangers refund and withdraw to the payee | ✅ | [life](#life), [expired-refund](#expired-refund), [blocked-payee-waits](#blocked-payee-waits) |  |
 | uc:exit Exit / recovery with the site, relay or indexer down | ✅ | [relay-down](#relay-down), [site-down-exit](#site-down-exit) |  |
-| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ✅ | [fund-after-thank](#fund-after-thank), [shaker-records-shake](#shaker-records-shake), [signed-reply](#signed-reply), [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
+| uc:signals Signals: ✋ 🤝 🙌 🙏 for taking part, 👍 for money to a fund, 👎 | ✅ | [fund-after-thank](#fund-after-thank), [shaker-records-shake](#shaker-records-shake), [raiser-records-thank](#raiser-records-thank), [signed-reply](#signed-reply), [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
 | uc:negative A 👎 on the other side of an ended hand, with its price | ✅ | [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
 | uc:eas EAS-timestamped Give | — not built |  |  |
 | uc:relayed-thank Relayed thank / auto-refund: only the raiser thanks, and a refund waits for somebody's press | — not built |  |  |
@@ -48,7 +48,7 @@ Play one: `DEMO=1 DEMO_ONLY=<id> STAND_SLOT=<n> bunx playwright test -c playwrig
 | flow:tip Tip: an answer and its route, the hand open or closed | ✅ | [tip-without-closing](#tip-without-closing) |  |
 | flow:fund Send money to a fund: under the receipt, or from one's own answer | ✅ | [fund-after-thank](#fund-after-thank) |  |
 | flow:down Put a 👎: the days left, the price, where the money goes | ✅ | [helper-puts-down](#helper-puts-down), [raiser-puts-down](#raiser-puts-down) |  |
-| flow:person A person's sheet: their Signals, and recording a 🤝 | ✅ | [shaker-records-shake](#shaker-records-shake) |  |
+| flow:person A person's sheet: their Signals, and recording a 🤝 or a 🙏 | ✅ | [shaker-records-shake](#shaker-records-shake), [raiser-records-thank](#raiser-records-thank) |  |
 | flow:about-pages Print, the page about the contract, without us | ✅ | [lost-and-found-tag](#lost-and-found-tag), [public-pages](#public-pages) |  |
 
 ✅ a scenario shows it · 📝 planned · ⬜ no scenario yet · ⚙️ tested below the browser only · — not built
@@ -77,7 +77,7 @@ Ends of a Hand (state, Shakes, answers, top-ups, extensions): **5 of 36** reache
 | End | | Reached by | Shortest path (generated scenario) |
 |---|---|---|---|
 | refunded p0 g0 f0 e0 | ✅ | [life (tent)](#life), [expired-refund](#expired-refund) | raise → expire → refund (`model-expire-refund`) |
-| thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email), [fund-after-thank](#fund-after-thank), [signed-reply](#signed-reply), [raiser-puts-down](#raiser-puts-down) | raise → answer → thank (`model-give-thank`) |
+| thanked p0 g1 f0 e0 | ✅ | [lost-and-found-tag](#lost-and-found-tag), [privy-email](#privy-email), [fund-after-thank](#fund-after-thank), [raiser-records-thank](#raiser-records-thank), [signed-reply](#signed-reply), [raiser-puts-down](#raiser-puts-down) | raise → answer → thank (`model-give-thank`) |
 | refunded p0 g0 f0 e1 | ⬜ |  | raise → extend → expire → refund (`model-extend-expire-refund`) |
 | refunded p0 g0 f1 e0 | ⬜ |  | raise → top up → expire → refund (`model-fund-expire-refund`) |
 | refunded p0 g1 f0 e0 | ✅ | [helper-puts-down](#helper-puts-down) | raise → answer → expire → refund (`model-give-expire-refund`) |
@@ -1213,6 +1213,36 @@ Checked on the chain at the end:
 - Hand "sail" is thanked
 - Alex received 2 test dollars
 - Aiko received 18 test dollars
+
+### raiser-records-thank
+
+**The raiser records her 🙏 after the thank**
+
+Maya thanks Aiko and sends nothing to a fund. Nothing is recorded by itself: her 🙏 waits in her own sheet, the disc says one can be recorded, and one quiet press records it. Aiko's 🙌 comes with it. It costs the network fee alone.
+
+Runs on: stand · covers: uc:signals, flow:person · tags: signals
+
+| Persona | Role | Wallet |
+|---|---|---|
+| Maya | raiser | dev account 1 |
+| Aiko | giver | dev account 4 |
+
+1. Maya raises a hand: “Who can tune an old piano?”, 20 test dollars, unlisted
+2. Maya sends Aiko the link
+3. Aiko can help and answers
+4. Maya thanks the answer: one transaction pays everyone
+   - balance of @gina: changes by 20
+   - Signals recorded for @nina: nothing
+   - Signals recorded for @gina: nothing
+5. Maya records their 🙏
+   - before the swipe: screen: `shell.personSignals` shows
+   - Signals recorded for @nina: 1 🙏
+   - Signals recorded for @gina: 1 🙌
+
+Checked on the chain at the end:
+
+- Hand "piano" is thanked
+- Aiko received 20 test dollars
 
 ### tip-without-closing
 

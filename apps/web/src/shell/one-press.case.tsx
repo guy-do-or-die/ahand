@@ -94,7 +94,7 @@ async function sheet() {
     act(async () =>
       root.render(
         <Ambient lang="en" lens={false}>
-          <SignalsRow lens={false} read={{ counts: [3n, 0n, 0n, 0n, 0n, 0n], counted: 0n, downed: 0n }} mine={{ signals: A, account: A, waiting: raise && { raise, shake: [] }, onTaken: () => undefined }} />
+          <SignalsRow lens={false} read={{ counts: [3n, 0n, 0n, 0n, 0n, 0n], counted: 0n, downed: 0n }} mine={{ signals: A, account: A, waiting: raise && { raise, shake: [], thank: [] }, onTaken: () => undefined }} />
         </Ambient>,
       ),
     );

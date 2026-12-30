@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { erc20Abi, isAddressEqual, type Address } from "viem";
+import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
 import { config, TESTNET } from "../config";
@@ -29,7 +29,8 @@ import { LangSwitch } from "./LangSwitch";
 import { Notifications } from "./TellMe";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, showMe, showPerson, type PersonRole, type PersonShown } from "./person";
-import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting } from "./signals";
+import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting, type WaitingKind } from "./signals";
+import { keptListOf } from "../screens/thank/thanked";
 import { Section } from "../ui/Sectioned";
 import { keysPlace, useComing } from "../screens/my/parts";
 import { useGivenRead } from "../store/helped";
@@ -574,13 +575,14 @@ function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | 
 }
 
 /**
- * For each account in on this page, the Hands it passed on that were thanked along another route:
- * finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
+ * For each account in on this page, the Hands of which nothing can ever wait for it here: those it
+ * passed on that were thanked along another route, and those it raised whose list names an author.
+ * Finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
-const ELSEWHERE = new Map<Address, Set<bigint>>();
-function elsewhereOf(account: Address): Set<bigint> {
-  const known = ELSEWHERE.get(account) ?? new Set<bigint>();
-  ELSEWHERE.set(account, known);
+const NEVER = new Map<Address, Set<bigint>>();
+function neverOf(account: Address): Set<bigint> {
+  const known = NEVER.get(account) ?? new Set<bigint>();
+  NEVER.set(account, known);
   return known;
 }
 
@@ -622,12 +624,20 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   const [waiting, setWaiting] = useState<Waiting>();
   const [look, setLook] = useState(0);
   // Kept while the sheet stands: what went from here, which a node a block behind would offer again.
-  const went = useRef({ raise: new Set<bigint>(), shake: new Set<bigint>() });
+  const went = useRef({ raise: new Set<bigint>(), shake: new Set<bigint>(), thank: new Set<bigint>() });
   useEffect(() => {
     if (!own || !place || passes === undefined) return;
     let live = true;
-    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), elsewhereOf(address)).then(
-      (found) => live && setWaiting({ raise: found.raise.filter((handId) => !went.current.raise.has(handId)), shake: found.shake.filter(({ handId }) => !went.current.shake.has(handId)) }),
+    // A 🙏 of a Hand with data takes its whole list, which only the answers kept here hold.
+    const listOf = (handId: bigint, dataHash: Hex, thanked: Hex) => keptListOf(config.chain.id, place.core, handId, dataHash, thanked);
+    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), { never: neverOf(address), listOf }).then(
+      (found) =>
+        live &&
+        setWaiting({
+          raise: found.raise.filter((handId) => !went.current.raise.has(handId)),
+          shake: found.shake.filter(({ handId }) => !went.current.shake.has(handId)),
+          thank: found.thank.filter(({ handId }) => !went.current.thank.has(handId)),
+        }),
       // Not read: the counts stand, and nothing is offered.
       () => live && setWaiting(undefined),
     );
@@ -635,10 +645,17 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
       live = false;
     };
   }, [own, place, address, passes, look]);
-  const onTaken = useCallback((kind: "raise" | "shake", hands: bigint[]) => {
+  const onTaken = useCallback((kind: WaitingKind, hands: bigint[]) => {
     // What went is no longer offered, at once and in the next look, which says what else the chain has.
     for (const handId of hands) went.current[kind].add(handId);
-    setWaiting((now) => now && (kind === "raise" ? { ...now, raise: now.raise.filter((handId) => !hands.includes(handId)) } : { ...now, shake: now.shake.filter(({ handId }) => !hands.includes(handId)) }));
+    setWaiting(
+      (now) =>
+        now && {
+          raise: kind === "raise" ? now.raise.filter((handId) => !hands.includes(handId)) : now.raise,
+          shake: kind === "shake" ? now.shake.filter(({ handId }) => !hands.includes(handId)) : now.shake,
+          thank: kind === "thank" ? now.thank.filter(({ handId }) => !hands.includes(handId)) : now.thank,
+        },
+    );
     setLook((n) => n + 1);
   }, []);
 

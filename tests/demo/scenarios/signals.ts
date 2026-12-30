@@ -91,6 +91,34 @@ export const shakerRecords = defineScenario({
   checks: [{ hand: "sail", state: "thanked" }, { received: "alex", amount: "2" }, { received: "gina", amount: "18" }],
 });
 
+export const raiserRecordsThank = defineScenario({
+  id: "raiser-records-thank",
+  title: "The raiser records her 🙏 after the thank",
+  story:
+    "Maya thanks Aiko and sends nothing to a fund. Nothing is recorded by itself: her 🙏 waits in her own sheet, the disc says one can be recorded, and one quiet press records it. Aiko's 🙌 comes with it. It costs the network fee alone.",
+  titleRu: "Поднявшая руку записывает свою 🙏 после благодарности",
+  storyRu:
+    "Майя благодарит Айко и ничего не отправляет в фонд. Само ничего не записывается: её 🙏 ждёт в её собственном листе, кружок показывает, что одну можно записать, и одно тихое нажатие записывает её. Вместе с ней приходит 🙌 Айко. Стоит это только комиссию сети.",
+  covers: ["uc:signals", "flow:person"],
+  targets: ["stand"],
+  tags: ["signals"],
+  personas: { nina, gina },
+  steps: [
+    { who: "nina", do: "raise", title: "Who can tune an old piano?", titleRu: "Кто настроит старое пианино?", reward: "20", as: "piano" },
+    { who: "gina", do: "open", link: "piano", from: "nina", caption: "Maya sends Aiko the link", captionRu: "Майя отправляет Айко ссылку" },
+    { who: "gina", do: "give", words: "My neighbour tunes pianos. He is free on Saturdays.", wordsRu: "Мой сосед настраивает пианино. По субботам он свободен.", payee: "wallet" },
+    { who: "nina", do: "thank", hand: "piano", expect: [{ balance: "@gina", change: "20" }, { signals: "@nina", change: {} }, { signals: "@gina", change: {} }] },
+    {
+      who: "nina",
+      do: "record",
+      signal: "🙏",
+      form: [{ see: "shell.personSignals" }],
+      expect: [{ signals: "@nina", change: { "🙏": 1 } }, { signals: "@gina", change: { "🙌": 1 } }],
+    },
+  ],
+  checks: [{ hand: "piano", state: "thanked" }, { received: "gina", amount: "20" }],
+});
+
 export const tipBeforeThank = defineScenario({
   id: "tip-without-closing",
   title: "A tip for an answer that helped in part; the hand stays open",

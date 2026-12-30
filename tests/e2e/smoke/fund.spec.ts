@@ -1262,6 +1262,43 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
   await bare.close();
 });
 
+test("a 🙏 waits in the raiser's own sheet after a thank with nothing sent to a fund: a press on the disc mints it with the helper's 🙌, and a browser that keeps none of the hand's answers is offered nothing", async ({ browser }) => {
+  const [asking, helping] = [await newcomer(10n * USD), await newcomer(0n)];
+  const { handId, link } = answered(asking, helping, "5");
+  const { context, page } = await injected(browser, { as: asking });
+  // The thank keeps the answer on this device, and records nothing in Signals by itself.
+  await thanks(page, link, true);
+  expect((await read<readonly [Address, boolean]>("minted", [handId]))[0]).toBe("0x0000000000000000000000000000000000000000");
+
+  // The hand has data, so its 🙏 takes the hand's whole list, which only a kept answer holds.
+  const bare = await injected(browser, { as: asking });
+  await bare.page.goto("/");
+  await comesIn(bare.page);
+  await bare.page.getByTestId("shell-person-open").click();
+  await expect(bare.page.getByTestId("shell-person-signals")).toHaveAttribute("data-value", /\d/, { timeout: 30_000 });
+  await expect(bare.page.getByTestId("shell-person-signals").locator('[data-signal="✋"] .ah-signal__more')).toHaveText("+1", { timeout: 30_000 });
+  await expect(bare.page.getByTestId("shell-person-signals").locator('[data-signal="🙏"] .ah-signal__more')).toHaveCount(0);
+  await bare.context.close();
+
+  await page.goto("/");
+  await comesIn(page);
+  await page.getByTestId("shell-person-open").click();
+  const disc = page.getByTestId("shell-person-signals").locator('[data-signal="🙏"]');
+  await expect(disc.locator(".ah-signal__more")).toHaveText("+1", { timeout: 30_000 });
+  await expect(page.getByTestId("shell-person-signal-said")).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/26-thank-waits.png` });
+  await disc.click();
+  await expect(page.getByTestId("shell-person-thank-taken")).toHaveText("Recorded: 1.", { timeout: 45_000 });
+  await expect.poll(async () => (await marks(asking.address))[0], { timeout: 20_000 }).toBe(1n);
+  expect((await marks(helping.address))[1]).toBe(1n);
+  expect((await read<readonly [Address, boolean]>("minted", [handId]))[0]).toBe(asking.address);
+  await expect(disc.locator(".ah-signal__count")).toHaveText("1", { timeout: 20_000 });
+  await expect(disc.locator(".ah-signal__more")).toHaveCount(0);
+  await expect(page.getByTestId("shell-person-thank-waiting")).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/27-thank-recorded.png` });
+  await context.close();
+});
+
 /** Somebody new who raised `n` hands with no reward, and whose ✋ nobody recorded. */
 async function raisedMany(n: number): Promise<Person> {
   const who = await newcomer(0n);
