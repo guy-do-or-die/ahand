@@ -1,4 +1,4 @@
-import { giveHash, openAddress, readThank, type Give, type SignalsList, type SignedShake } from "@ahand/sdk";
+import { giveHash, openAddress, readThank, type Give, type MatchedData, type SignalsList, type SignedShake } from "@ahand/sdk";
 import { useEffect, useState } from "react";
 import { zeroHash, type Address, type Hex } from "viem";
 
@@ -68,9 +68,9 @@ export function useThankedHash(state: string | undefined, core: Address | undefi
   return found;
 }
 
-/** The thanked answer kept on the raiser's device, and the Hand's whole root list from its link. `give` null: no answer kept here is the one thanked. */
-export function useThankedGive(chainId: number, core: Address | undefined, handId: bigint, state: string | undefined, dataHash: Hex | undefined): { give: Give | null | undefined; list: SignalsList | undefined } {
-  const [found, setFound] = useState<{ give: Give | null | undefined; list: SignalsList | undefined }>({ give: undefined, list: undefined });
+/** The thanked answer kept on the raiser's device, the Hand's whole root list from its link, and what else its link carries of the Hand. `give` null: no answer kept here is the one thanked. */
+export function useThankedGive(chainId: number, core: Address | undefined, handId: bigint, state: string | undefined, dataHash: Hex | undefined): { give: Give | null | undefined; list: SignalsList | undefined; ofHand?: MatchedData } {
+  const [found, setFound] = useState<{ give: Give | null | undefined; list: SignalsList | undefined; ofHand?: MatchedData }>({ give: undefined, list: undefined });
   useEffect(() => {
     if (!core || state !== "thanked" || !dataHash) return;
     let live = true;
@@ -80,7 +80,7 @@ export function useThankedGive(chainId: number, core: Address | undefined, handI
       const record = records.find((one) => one.id.toLowerCase() === stored.giveHash.toLowerCase());
       if (!record) return live && setFound({ give: null, list: undefined });
       const opened = await openAddress(record.giveLink, GET_HAND, OPTIONS);
-      if (live) setFound({ give: opened.signedGive?.give ?? null, list: rootListOf(dataHash, opened.ofHand) });
+      if (live) setFound({ give: opened.signedGive?.give ?? null, list: rootListOf(dataHash, opened.ofHand), ofHand: opened.ofHand });
     })().catch(() => live && setFound({ give: null, list: undefined }));
     return () => {
       live = false;
