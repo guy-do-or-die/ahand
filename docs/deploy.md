@@ -32,7 +32,7 @@ A file whose `core` is the zero address is a placeholder: a chain prepared for, 
 
 ## Replaced Cores
 
-A Core that a later deployment replaced stays on the chain. `contracts/deployments/<chainId>-history.json` lists them, oldest first, each with the transaction that created it, its deployer and the commit it was built from, up to the Core of the record; its fields are in [`contracts/deployments/history.md`](../contracts/deployments/history.md). Base Sepolia has seven. `script/deploy.sh` adds the record it writes over to the history, and the docs test holds that a current page names a replaced Core only as earlier. Against the chain:
+A Core that a later deployment replaced stays on the chain. `contracts/deployments/<chainId>-history.json` lists them, oldest first, each with the transaction that created it, its deployer and the commit it was built from, up to the Core of the record; its fields are in [`contracts/deployments/history.md`](../contracts/deployments/history.md). Base Sepolia has eight. `script/deploy.sh` adds the record it writes over to the history, and the docs test holds that a current page names a replaced Core only as earlier. Against the chain:
 
 ```sh
 bash contracts/script/check-history.sh contracts/deployments/84532-history.json https://sepolia.base.org
@@ -42,13 +42,13 @@ The check workflow's `chain` job runs both checks on every push, through Base Se
 
 ## Published source
 
-Core's source is published for its address on Base Sepolia, built with the settings of `contracts/deployments/84532.json` ([public test deployment](public-test-deployment.md#putting-core-on-the-network), step 4):
+Core's source is published for its address on Base and on Base Sepolia, built with the settings of `contracts/deployments/8453.json` and `84532.json` ([public test deployment](public-test-deployment.md#putting-core-on-the-network), step 4):
 
-| Explorer | Core's page |
-|---|---|
-| Sourcify | <https://repo.sourcify.dev/84532/0x313469E9EC48AaEAE9470496841c50446E28dB49> |
-| Blockscout | <https://base-sepolia.blockscout.com/address/0x313469E9EC48AaEAE9470496841c50446E28dB49?tab=contract> (reads Sourcify) |
-| BaseScan | <https://sepolia.basescan.org/address/0x313469E9EC48AaEAE9470496841c50446E28dB49#code> |
+| Explorer | On Base | On Base Sepolia |
+|---|---|---|
+| Sourcify | <https://repo.sourcify.dev/8453/0x313469E9EC48AaEAE9470496841c50446E28dB49> | <https://repo.sourcify.dev/84532/0x313469E9EC48AaEAE9470496841c50446E28dB49> |
+| Blockscout (reads Sourcify) | <https://base.blockscout.com/address/0x313469E9EC48AaEAE9470496841c50446E28dB49?tab=contract> | <https://base-sepolia.blockscout.com/address/0x313469E9EC48AaEAE9470496841c50446E28dB49?tab=contract> |
+| BaseScan | <https://basescan.org/address/0x313469E9EC48AaEAE9470496841c50446E28dB49#code> | <https://sepolia.basescan.org/address/0x313469E9EC48AaEAE9470496841c50446E28dB49#code> |
 
 Sourcify answers without a browser; `exact_match` means the creation code and the code on chain match, the metadata hash too, so the published files are the very ones compiled:
 
@@ -57,7 +57,7 @@ curl -s https://sourcify.dev/server/v2/contract/84532/0x313469E9EC48AaEAE9470496
 # exact_match
 ```
 
-The earlier Core it replaced, `0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251`, has its source on Sourcify too, as an `exact_match`.
+The earlier Core it replaced on Base Sepolia, `0xA04fBac5B6e3DB6f4a2e077A79452C8C460eb9A7`, has its source on Sourcify too, as an `exact_match`.
 
 A Write Contract tab on an explorer is one of the three ways out without this site ([`contracts/exit/README.md`](../contracts/exit/README.md)); `/without-us` links to it.
 
@@ -67,7 +67,7 @@ A Write Contract tab on an explorer is one of the three ways out without this si
 cd contracts && "${FOUNDRY_BIN:-$HOME/.foundry/bin}/forge" build && "${FOUNDRY_BIN:-$HOME/.foundry/bin}/cast" keccak "$(jq -r .bytecode.object out/AHandCore.sol/AHandCore.json)"
 ```
 
-This is the line `/core` prints. The hash does not depend on the folder the clone sits in: `contracts/foundry.toml` turns Foundry's auto-detected remappings off and names two relative ones, because an absolute path would end up in Core's metadata and so in the initcode. The settings the hash depends on are in `foundry.toml` (solc 0.8.39, 200 optimizer runs, `evm_version` prague) and OpenZeppelin 5.6.1 under `contracts/lib`.
+This is the line `/core` prints. The hash does not depend on the folder the clone sits in: `contracts/foundry.toml` turns Foundry's auto-detected remappings off and names three relative ones, because an absolute path would end up in Core's metadata and so in the initcode. The settings the hash depends on are in `foundry.toml` (solc 0.8.39, 200 optimizer runs, `evm_version` prague) and OpenZeppelin 5.6.1 under `contracts/lib`.
 
 ## Checking a chain in one command
 

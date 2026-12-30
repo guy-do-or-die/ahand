@@ -321,6 +321,18 @@ describe("deploy", () => {
     expect(part).toMatch(/[Nn]ever run the vitest UI/);
   });
 
+  test("the replaced Cores are counted as the history holds them, the one just replaced is its last, and the remappings are foundry.toml's", () => {
+    const page = read("docs/deploy.md");
+    const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    const { replaced } = JSON.parse(read("contracts/deployments/84532-history.json")) as { replaced: { address: string }[] };
+    expect(page).toContain(`Base Sepolia has ${words[replaced.length]}.`);
+    expect(page).toContain(`The earlier Core it replaced on Base Sepolia, \`${replaced.at(-1)!.address}\``);
+    const remappings = /^remappings = \[\n([\s\S]*?)^\]/m.exec(read("contracts/foundry.toml"))![1]!.match(/^ {4}"/gm)!;
+    expect(page).toContain(`names ${words[remappings.length]} relative ones`);
+    expect(page).toContain("Core's source is published for its address on Base and on Base Sepolia, built with the settings of `contracts/deployments/8453.json` and `84532.json`");
+    for (const chain of [8453, 84532]) expect(page).toContain(`https://repo.sourcify.dev/${chain}/${JSON.parse(read(`contracts/deployments/${chain}.json`)).core}`);
+  });
+
   test("the line that rebuilds the initcode hash is the one /core prints", async () => {
     const { reproduceLine } = await import("../../apps/web/src/screens/core/facts.ts");
     expect(codeLines(read("docs/deploy.md"))).toContain(reproduceLine());
