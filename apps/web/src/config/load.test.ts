@@ -171,8 +171,9 @@ describe("Base mainnet's configuration", () => {
 
   test("it names the Signals recorded for Base once there is a record, and none before", () => {
     const file = new URL("../../../../contracts/deployments/8453-signals.json", import.meta.url);
-    const record = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { signals: string; measure: string }) : undefined;
-    expect((base.signals ?? null) as unknown).toEqual(record ? { address: record.signals, measure: record.measure } : null);
+    const record = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { signals: string; measure: string; deployBlock: number }) : undefined;
+    // With the block it was deployed in, where a search of its past state starts.
+    expect((base.signals ?? null) as unknown).toEqual(record ? { address: record.signals, measure: record.measure, fromBlock: record.deployBlock } : null);
   });
 });
 
