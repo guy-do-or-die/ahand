@@ -1349,7 +1349,17 @@ test("a second browser of the account, with no answer kept and no pass of its ow
   await page.getByTestId("shell-person-open").click();
   const row = page.getByTestId("shell-person-signals");
   await expect(row.locator('[data-signal="🙏"] .ah-signal__more')).toHaveText("+1", { timeout: 45_000 });
-  await expect(row.locator('[data-signal="🤝"] .ah-signal__more')).toHaveText("+1", { timeout: 45_000 });
+  // A look reads eight routes: where parallel workers thanked more Hands since, the sheet opened again looks further.
+  const shakeMore = row.locator('[data-signal="🤝"] .ah-signal__more');
+  await expect(async () => {
+    try {
+      await expect(shakeMore).toHaveText("+1", { timeout: 20_000 });
+    } catch (error) {
+      await page.keyboard.press("Escape");
+      await page.getByTestId("shell-person-open").click();
+      throw error;
+    }
+  }).toPass({ timeout: 120_000 });
   await expect(page.getByTestId("shell-person-signal-said")).toHaveCount(0);
   // What it had: the raise's record, which came from the first browser; no answer and no pass.
   expect((await deviceAll<{ handId?: string }>(page, "hands")).map((record) => record.handId)).toContain(raised.toString());
