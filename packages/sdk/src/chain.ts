@@ -166,12 +166,16 @@ function stateOf(coreHand: CoreHand, thanked: boolean, now: number): HandState {
   return now >= coreHand.expiry ? "expired" : "open";
 }
 
-/** Reads `hands(id)`. `stateAt(now)` takes a block's timestamp, never the device's clock. */
+/**
+ * Reads `hands(id)`, and `thanks(id)` for a closed Hand. `stateAt(now)` takes a block's timestamp,
+ * never the device's clock. `shakesCount` is there for a thanked Hand only: the number of Shakes
+ * on the route Core paid, as `thanks(id)` keeps it.
+ */
 export async function readHand(
   client: PublicClient,
   core: Address,
   handId: bigint,
-): Promise<{ coreHand: CoreHand; hand: Hand; stateAt(now: number): HandState }> {
+): Promise<{ coreHand: CoreHand; hand: Hand; stateAt(now: number): HandState; shakesCount?: number }> {
   const [raiser, expiry, openedAt, closedAt, token, payoutGasK, minClaimBps, reward, rootKey, dataHash] =
     await client.readContract({ address: core, abi: CORE_ABI, functionName: "hands", args: [handId] });
   const coreHand: CoreHand = {
@@ -188,20 +192,25 @@ export async function readHand(
     dataHash,
   };
   // A closed Hand was thanked if `thanks` keeps a Give, refunded if not.
-  const thanked = closedAt !== 0 && (await readThank(client, core, handId)).giveHash !== zeroHash;
+  const thank = closedAt !== 0 ? await readThank(client, core, handId) : undefined;
+  const thanked = thank !== undefined && thank.giveHash !== zeroHash;
   const hand: Hand = { handId, raiser, token, rootKey, payoutGasK, minClaimBps, dataHash };
-  return { coreHand, hand, stateAt: (now: number) => stateOf(coreHand, thanked, now) };
+  return { coreHand, hand, stateAt: (now: number) => stateOf(coreHand, thanked, now), ...(thanked ? { shakesCount: thank.shakesCount } : {}) };
 }
 
-/** Reads `thanks(id)`: the hash of the thanked Give and what the raiser stated with the thank; zero hashes while nothing was thanked. */
-export async function readThank(client: PublicClient, core: Address, handId: bigint): Promise<{ giveHash: Hex; dataHash: Hex }> {
-  const [giveHash, dataHash] = await client.readContract({
+/**
+ * Reads `thanks(id)`: the hash of the thanked Give, what the raiser stated with the thank and the
+ * number of Shakes on the route Core paid (Shake entries, not people); zero hashes and 0 while
+ * nothing was thanked.
+ */
+export async function readThank(client: PublicClient, core: Address, handId: bigint): Promise<{ giveHash: Hex; dataHash: Hex; shakesCount: number }> {
+  const [giveHash, dataHash, , , shakesCount] = await client.readContract({
     address: core,
     abi: CORE_ABI,
     functionName: "thanks",
     args: [handId],
   });
-  return { giveHash, dataHash };
+  return { giveHash, dataHash, shakesCount };
 }
 
 /** Reads `pending(token, payee)`: the money that waits in Core for `payee` until someone withdraws it. */

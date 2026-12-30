@@ -316,10 +316,11 @@ describe("a Hand's whole way, proven from its logs", () => {
     // Against hands() and thanks().
     expect(coreHand.closedAt).toBe(Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp));
     expect(coreHand.reward).toBe(thanked!.amount);
-    expect(await readThank(client, chain.core, handId)).toEqual({ giveHash: expectedHash, dataHash: zeroHash });
+    expect(await readThank(client, chain.core, handId)).toEqual({ giveHash: expectedHash, dataHash: zeroHash, shakesCount: 2 });
     expect(giveHash(hand, signedGive.give)).toBe(expectedHash);
-    const { stateAt } = await readHand(client, chain.core, handId);
+    const { stateAt, shakesCount } = await readHand(client, chain.core, handId);
     expect(stateAt((await chainNow(client)).timestamp)).toBe("thanked");
+    expect(shakesCount).toBe(2);
     // Core's checkGive looks neither at closedAt nor at the expiry: it still passes after the thank.
     await expect(checkGiveOnChain(client, chain.core, handId, path.signedShakes, signedGive)).resolves.toBeUndefined();
     expect(await simulate(client, call, raiser)).toEqual({ ok: false, refusal: { name: "NotOpen", args: [] } });
@@ -391,6 +392,7 @@ describe("state by block time", () => {
     await send(giverKey, refundCall(chain.core, handId));
     const after = await readHand(client, chain.core, handId);
     expect(after.stateAt((await chainNow(client)).timestamp)).toBe("refunded");
+    expect(after.shakesCount).toBeUndefined();
     const receipt = receiptOf(await handLogsAt(client, chain.core, handId, after.coreHand.closedAt));
     expect(receipt.closedBy).toBe("refund");
     expect(receipt.rows.map((row) => [row.eventName, row.payee, row.amount])).toEqual([
