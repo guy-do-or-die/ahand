@@ -364,7 +364,7 @@ test("a hand that came through passes reads in three beats, each amount with who
   expect(await serious(page)).toEqual([]);
 });
 
-test("a link to a person opens their own page: the sheet's block for anyone else with the same link on it, nothing of this device's; one's own is how others see you, and a name in the path is no page", async ({ page }) => {
+test("a link to a person opens their own page: the sheet's block for anyone else with the same link on it, no money, hands or settings; one's own is how others see you, and a path that is not a whole address is no page", async ({ page }) => {
   const address = account(2).address;
   await page.goto(`/p/${address.toLowerCase()}`);
   const block = page.getByTestId("person-block");
@@ -394,7 +394,8 @@ test("a link to a person opens their own page: the sheet's block for anyone else
   await expect(sheet.getByTestId("shell-person-link")).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${raiser}`);
   await page.keyboard.press("Escape");
 
-  await page.goto("/p/mila.eth");
+  await page.goto("/p/0x12");
+  await expect(page.getByTestId("shell-not-found")).toBeVisible();
   await expect(page.getByTestId("person-block")).toHaveCount(0);
 });
 

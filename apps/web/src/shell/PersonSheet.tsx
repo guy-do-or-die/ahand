@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { erc20Abi, isAddressEqual, type Address } from "viem";
 
 import { CANONICAL_CORE, clientOf, useBlockRead, usePending } from "../chain";
@@ -464,7 +464,8 @@ export function Other({ address, name: given, nameFrom: givenFrom, role, mine = 
           {...(fid ? { onName: () => void openProfile(fid), onNameSays: { label: t("common.person.farcasterProfile"), testId: TID.shell.personProfile } } : {})}
         />
         <Signals key={address} address={address} facts />
-        <PageLink address={address} />
+        {/* Not over a hidden Hand's screen: the page would ask the index for this account, which the screen never does. */}
+        {indexQuietHere() ? null : <PageLink address={address} />}
       </div>
       {lens ? (
         <div className="flex flex-col gap-1.5" data-testid={TID.shell.personEvidence}>
@@ -529,6 +530,8 @@ function elsewhereOf(account: Address): Set<bigint> {
  */
 function Signals({ address, facts, own = false }: { address: Address; facts: boolean; /** The viewer's own sheet, with their account in: what waits for them is read and can be recorded. */ own?: boolean }) {
   const lens = useLens();
+  // Its own id: the viewer's sheet may stand over a person's page, each with Signals of its own.
+  const heading = useId();
   const signals = config.signals?.address;
   const core = CANONICAL_CORE;
   const read = useBlockRead(signals && core ? `signals:${config.chain.id}:${signals}:${address}` : undefined, () => readSignals(clientOf(config.chain.id), signals!, address));
@@ -577,8 +580,8 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
 
   if (!signals) return null;
   return (
-    <section aria-labelledby="person-signals">
-      <h3 id="person-signals" className="sr-only">
+    <section aria-labelledby={heading}>
+      <h3 id={heading} className="sr-only">
         {t("common.person.signals")}
       </h3>
       <SignalsRow read={read.data} lens={lens} facts={judged ? known : undefined} {...(own ? { mine: { signals, account: address, waiting, onTaken } } : {})} />
