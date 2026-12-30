@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { dataHashOf, describeHand, signalsListOf } from "@ahand/sdk";
-import { encodeAbiParameters, encodeEventTopics, getAbiItem, getAddress, pad, zeroHash, type AbiEvent, type Address, type Hex, type Log } from "viem";
+import { dataHashOf, describeHand, signalsListOf, whyKeysOf } from "@ahand/sdk";
+import { encodeAbiParameters, encodeEventTopics, getAbiItem, getAddress, keccak256, pad, stringToBytes, zeroHash, type AbiEvent, type Address, type Hex, type Log } from "viem";
 
-import { baresTitle, countAfter, countedAfterOf, downIn, onGiverTakes, onRaiserTakes, priceLineOf, SIGNALS_ABI, takesDown } from "./model";
+import { baresTitle, countAfter, countedAfterOf, downIn, onGiverTakes, onRaiserTakes, priceLineOf, SIGNALS_ABI, takesDown, textHashOf } from "./model";
 
 describe("whether recording the thank puts the bare hash of the title on the chain", () => {
   test("only an unlisted hand's list does: a public one hides nothing, and a hidden one's names no title", () => {
@@ -128,10 +128,22 @@ describe("what a 👎 put, read from its receipt", () => {
       down(SIGNALS, STRANGER, 2_000_000n, 1),
       down(OTHER, ME, 3_000_000n, 2),
     ];
-    expect(downIn(logs, SIGNALS, 7n, ME)).toMatchObject({ from: ME, weight: 50_000n });
+    expect(downIn(logs, SIGNALS, 7n, ME)).toMatchObject({ from: ME, weight: 50_000n, logIndex: 0, transactionHash: `0x${"02".repeat(32)}` });
   });
 
   test("none when Signals sent none for this sender on this Hand", () => {
     expect(downIn([down(OTHER, ME, 50_000n, 0), down(SIGNALS, STRANGER, 50_000n, 1), down(SIGNALS, ME, 50_000n, 2, 8n)], SIGNALS, 7n, ME)).toBeUndefined();
+  });
+});
+
+describe("what a 👎's words commit to", () => {
+  const keys = whyKeysOf("link", `0x${"5a".repeat(32)}`, { chainId: 8453, core: getAddress(pad("0x51", { size: 20 })), handId: 7n });
+
+  test("nothing for no words, the bare hash on a public hand, and a keyed one where the hand hides its words", () => {
+    expect(textHashOf("   ")).toBe(zeroHash);
+    expect(textHashOf("   ", keys.commit)).toBe(zeroHash);
+    expect(textHashOf(" no answer ")).toBe(keccak256(stringToBytes("no answer")));
+    expect(textHashOf("no answer", keys.commit)).not.toBe(keccak256(stringToBytes("no answer")));
+    expect(textHashOf("no answer", keys.commit)).toMatch(/^0x[0-9a-f]{64}$/);
   });
 });
