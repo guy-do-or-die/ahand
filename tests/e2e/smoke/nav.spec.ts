@@ -322,7 +322,9 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(pageLink.getByTestId("kit-copy-button")).toHaveAttribute("data-state", "copied");
   // Where the clipboard is closed (a frame that gives none), the words that say so and the link go
   // under the name's line: the glyph stays where it stood, and the sheet does not grow sideways.
-  const before = await glyph.boundingBox();
+  await expect(pageLink.getByTestId("kit-copy-button")).toHaveAttribute("data-state", "idle");
+  const before = await glyph.locator("svg").boundingBox();
+  const wide = await sheet.evaluate((element) => element.scrollWidth);
   await page.evaluate(() => {
     const kept = window as unknown as { keptCopy?: [typeof navigator.clipboard.writeText, typeof document.execCommand] };
     kept.keptCopy = [navigator.clipboard.writeText, document.execCommand];
@@ -333,12 +335,12 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(pageLink.getByTestId("kit-copy-button")).toHaveAttribute("data-state", "failed");
   const said = pageLink.getByRole("status");
   await expect(said).toHaveText("Couldn't copy. Select the text and copy it by hand.");
-  const after = await glyph.boundingBox();
+  const after = await glyph.locator("svg").boundingBox();
   expect(Math.abs(after!.x - before!.x)).toBeLessThan(1);
   expect(Math.abs(after!.y - before!.y)).toBeLessThan(1);
   expect(after!.width).toBe(before!.width);
-  expect((await said.boundingBox())!.y).toBeGreaterThanOrEqual(after!.y + after!.height - 8);
-  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect((await said.boundingBox())!.y).toBeGreaterThanOrEqual(after!.y + after!.height);
+  expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(wide);
   await page.evaluate(() => {
     const kept = window as unknown as { keptCopy: [typeof navigator.clipboard.writeText, typeof document.execCommand] };
     [navigator.clipboard.writeText, document.execCommand] = kept.keptCopy;
