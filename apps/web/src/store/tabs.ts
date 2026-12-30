@@ -3,7 +3,8 @@
  * a tab is not told when another tab writes into it: without this, a message written in one tab
  * is missing from the same conversation open in another until that one is reloaded. Only the name
  * of what changed travels (an outbox entry's key, a conversation's id), never its content: each
- * tab reads the store itself.
+ * tab reads the store itself. An account that logs out is named the same way: what the other tabs
+ * hold of it is in their own memory, and nothing else would tell them (wallet/state.ts).
  */
 
 export interface TabWord {
@@ -13,6 +14,8 @@ export interface TabWord {
   heard?: string;
   /** The id of a helper's held record (screens/give/signed-reply.ts) that was written. */
   held?: string;
+  /** The account that logged out, in lower case. */
+  out?: string;
 }
 
 const CHANNEL = "ahand.store/1";

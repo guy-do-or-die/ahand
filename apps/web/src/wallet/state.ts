@@ -8,6 +8,7 @@ import { pollMsOf } from "../config/schema";
 import { tally } from "../count";
 import { inMiniApp, inWebClient, miniApp } from "../miniapp";
 import { chainOf } from "../chain/clients";
+import { onTabs, tellTabs } from "../store/tabs";
 import { saidWithNetworks } from "./client-networks";
 import { FARCASTER_ID, farcasterOf, walletConfig } from "./config";
 import { FALLBACK_ID } from "./fallback";
@@ -148,6 +149,7 @@ function start(): Promise<Config> {
     watchConnection(config, { onChange: refresh });
     watchConnectors(config, { onChange: refresh });
     refresh();
+    onTabs(({ out }) => out && void leftInAnotherTab(config, out).catch(() => undefined));
     return config;
   });
   return started;
@@ -670,10 +672,34 @@ export async function disconnectWallet(): Promise<void> {
   pressWay();
   markWallet(undefined);
   const config = await start();
-  const { connector } = getConnection(config);
-  if (connector) await disconnect(config, { connector });
+  const { connector, address } = getConnection(config);
+  const leaving = connector && disconnect(config, { connector });
+  // Told before the way out is answered: this tab may be closed the next moment.
+  if (address) tellTabs({ out: address.toLowerCase() });
+  await leaving;
   // With two ways in, wagmi would go over to the account left behind the one that went.
   for (const other of getConnections(config)) await disconnect(config, { connector: other.connector });
+  await endPrivySession(config);
+}
+
+/**
+ * "Log out" was pressed in another tab: the account leaves this one too, or whoever sits down here
+ * next would find it logged in and its conversations open. The wallet is not asked again, that tab
+ * did it; this page's own copy of the Privy session goes, and whoever is still coming back by
+ * themselves here does not come in. A tab that slept may hear of it once someone is in again (the mark
+ * is back): the session is theirs and is not to be ended, so the page starts anew.
+ */
+async function leftInAnotherTab(config: Config, out: string): Promise<void> {
+  pressWay();
+  const gone = getConnections(config).filter(({ accounts }) => accounts.some((account) => account.toLowerCase() === out));
+  if (gone.length === 0) return;
+  if (gone.some(({ connector }) => connector.type === PRIVY_TYPE) && privyMarked()) {
+    setWho(undefined);
+    location.reload();
+    return;
+  }
+  leaveWays();
+  for (const { connector } of gone) connector.onDisconnect();
   await endPrivySession(config);
 }
 
