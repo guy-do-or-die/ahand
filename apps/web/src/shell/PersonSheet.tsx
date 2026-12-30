@@ -10,7 +10,7 @@ import { NAME_SOURCE, farcasterNameFits, forgetOwnName, keepOwnName, setNamesAsk
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { originHere } from "../here";
-import { navigate, usePlace } from "../router";
+import { navigate, pressHere, usePlace } from "../router";
 import { resolve } from "../routes";
 import { useMyAnswers } from "../screens/give/deliver";
 import { ChangeKeys } from "../screens/my/ChangeKeys";
@@ -92,6 +92,8 @@ function RowLink({ to, label, value, testId }: { to: string; label: string; valu
       {...(value !== undefined ? { value } : {})}
       {...(testId ? { testId } : {})}
       onPress={(event) => {
+        // A press for a new tab is the browser's: this sheet stays.
+        if (!pressHere(event)) return;
         event.preventDefault();
         go(to);
       }}
@@ -138,6 +140,7 @@ function Head({ address, title, sub, page, link, onName, onNameSays }: { address
                 className="ah-person-link"
                 data-testid={TID.shell.personName}
                 onClick={(event) => {
+                  if (!pressHere(event)) return;
                   event.preventDefault();
                   go(page);
                 }}

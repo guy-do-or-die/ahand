@@ -131,10 +131,15 @@ export function usePlace(): Place {
   return useSyncExternalStore(subscribe, current, current);
 }
 
+/** Whether a press on a link is the plain one that moves this tab: the main button and no modifier, which asks for a new tab or window. */
+export function pressHere(event: Pick<MouseEvent, "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
 /** Lets plain same-site `<a href="/…">` links move without a page load (no modifier, no target, no `#`). */
 export function interceptLinks(root: HTMLElement): () => void {
   const onClick = (event: MouseEvent) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented || !pressHere(event)) return;
     const anchor = (event.target as Element | null)?.closest?.("a");
     const href = anchor?.getAttribute("href");
     if (!anchor || !href || !href.startsWith("/") || href.startsWith("//") || href.includes("#")) return;
