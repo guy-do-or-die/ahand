@@ -352,6 +352,8 @@ export interface Prefs {
   syncOff?: true;
   /** The address of the push subscription this browser put into its watches last, to take it back once it is gone (notify.ts). */
   pushed?: string;
+  /** Addresses of this browser's push subscriptions taken back that watches this device kept may still name, the newest first: each page takes them out of the watches it opens (notify.ts). */
+  pushGone?: string[];
   /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
   said?: Record<string, number>;
   /** The previews of the links this device hands over stand on ink (shell/card-ink.ts). */

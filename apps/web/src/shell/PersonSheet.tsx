@@ -26,6 +26,7 @@ import { OnExplorer } from "./OnExplorer";
 import { clearCardLine, MoneyWays } from "./PersonMoney";
 import { useLens } from "./lens";
 import { LangSwitch } from "./LangSwitch";
+import { Notifications } from "./TellMe";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, showMe, showPerson, type PersonRole, type PersonShown } from "./person";
 import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting } from "./signals";
@@ -366,8 +367,10 @@ function SyncGlyph({ on }: { on: boolean }) {
  * This device's settings: the same three the page's edges carry, here with their names, and in a
  * build that counts (count.ts) one line on what leaves this device for it (what the settings are
  * and why stands at the page's foot). All three are the footer's own controls (one control for one
- * thing, wherever it is), so a person who knows them there knows them here. With an account in, two more
- * which no edge carries: `Sync`, and whether links and replies stay unlocked on this device (`Unlocks`).
+ * thing, wherever it is), so a person who knows them there knows them here. Then whether this
+ * browser tells the person by Web Push (shell/TellMe.tsx `Notifications`), where it can, with an
+ * account in or not. With an account in, two more which no edge carries: `Sync`, and whether links
+ * and replies stay unlocked on this device (`Unlocks`).
  *
  * They stand shut under one row, "Settings", the row that opens something under itself (ui/Rows.tsx
  * `expanded`, as the fund's row after a thank): a press opens them in place and a second shuts them.
@@ -403,6 +406,7 @@ function Settings({ address }: { address: Address | undefined }) {
             </span>
             <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
           </div>
+          <Notifications />
           {address ? <Unlocks /> : null}
           {/* Last: the only row with words and an action of its own under it. */}
           {address && config.relays.length > 0 ? <Sync address={address} /> : null}

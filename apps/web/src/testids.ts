@@ -89,6 +89,8 @@ export const TID = {
     personKeys: "shell-person-keys", // opens "Change keys" under Sync
     personKeysChange: "shell-person-keys-change",
     personKeysSaid: "shell-person-keys-said", // data-value: changing | changed | rejected | relays | failed
+    personPush: "shell-person-push", // data-state as shell-push's: whether this browser tells, under Settings
+    personPushChoice: "shell-person-push-choice", // the bell switch: aria-checked while this browser tells
     personUnlocks: "shell-person-unlocks", // data-value: "keep" or "ask"
     personUnlocksChoice: "shell-person-unlocks-choice", // the switch: aria-checked while kept
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru

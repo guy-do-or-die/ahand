@@ -46,7 +46,7 @@ async function onRelays(secret: Hex, urls = URLS): Promise<Watch | undefined> {
 }
 
 /** What a browser keeps of its push subscription: the subscription now, and the one its watches named last. */
-type PushPlace = { now?: PushSub; before?: string };
+type PushPlace = { now?: PushSub; before?: string; gone?: string[] };
 const SUB: PushSub = { endpoint: "https://fcm.googleapis.com/fcm/send/laptop-1", p256dh: `B${"a".repeat(86)}`, auth: "c".repeat(22) };
 const pushPlaceOf = (sub = SUB, lang = "ru") => ({ via: "webpush" as const, ...sub, lang, site: SITE });
 
@@ -102,6 +102,10 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean; ser
     pushedBefore: async () => options.push?.before,
     markPushed: async (endpoint) => {
       if (options.push) options.push.before = endpoint;
+    },
+    pushGone: async () => options.push?.gone,
+    markPushGone: async (endpoints) => {
+      if (options.push) options.push.gone = endpoints;
     },
   });
   const emit = (name: string, payload: Parameters<Handler>[0] = {}) => {
@@ -387,6 +391,42 @@ describe("asking to be told, in an ordinary browser", () => {
     await later.notify.watchKey("raiser", inbox);
     await later.notify.pushOn(anew);
     expect((await onRelays(inbox))?.to).toEqual([pushPlaceOf(anew), placeOf()]);
+  });
+
+  test("turned off, the subscription is taken out of the watches this page wants at once, and of each other this device kept once its page opens; the phone's stays", async () => {
+    const [inbox, chat] = [secret(), secret()];
+    await stand({ details: DETAILS }).notify.watchKey("raiser", inbox);
+    const browser: PushPlace = { now: SUB };
+    const laptop = stand({ inside: false, push: browser });
+    await laptop.notify.watchKey("raiser", inbox);
+    await laptop.notify.watchKey("giver", chat);
+    await laptop.notify.pushOn(SUB);
+    await until(async () => (await onRelays(inbox))?.to.length === 2 && (await onRelays(chat))?.to.length === 1);
+    // A page that knows only the inbox key: the person turns notifications off there.
+    const page = stand({ inside: false, push: browser, store: laptop.store });
+    await page.notify.watchKey("raiser", inbox);
+    browser.now = undefined;
+    await page.notify.pushOff();
+    expect((await onRelays(inbox))?.to).toEqual([placeOf()]);
+    expect((await onRelays(chat))?.to).toEqual([pushPlaceOf()]);
+    expect([browser.before, browser.gone]).toEqual([undefined, [SUB.endpoint]]);
+    // The giver's page opens later in this browser and takes it out of the chat key's watch: no place is left.
+    const later = stand({ inside: false, push: browser, store: laptop.store });
+    await later.notify.watchKey("giver", chat);
+    await until(async () => (await onRelays(chat)) === undefined);
+    expect(await onRelays(chat)).toBeUndefined();
+    // A watch that no longer names it is not written again.
+    const event = await standing(inbox);
+    await stand({ inside: false, push: browser, store: laptop.store }).notify.watchKey("raiser", inbox);
+    expect((await standing(inbox))?.id).toBe(event!.id);
+    // Turned on again, a new subscription takes its place, and the old one stays remembered for the watches not opened yet.
+    const anew = { ...SUB, endpoint: "https://fcm.googleapis.com/fcm/send/laptop-2" };
+    browser.now = anew;
+    const again = stand({ inside: false, push: browser, store: laptop.store });
+    await again.notify.watchKey("raiser", inbox);
+    await again.notify.pushOn(anew);
+    expect((await onRelays(inbox))?.to).toEqual([pushPlaceOf(anew), placeOf()]);
+    expect(browser.gone).toEqual([SUB.endpoint]);
   });
 
   test("a site with no notify server subscribes nothing and writes nothing", async () => {

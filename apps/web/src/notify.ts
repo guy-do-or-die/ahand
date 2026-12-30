@@ -28,7 +28,10 @@ import { changeWatch, deviceClock, get, loadPrefs, setPref, type WatchRecord } f
  *     subscribes in the site's own push worker (/push/site/sw.js, its own scope, so keeping the site
  *     or not leaves it alone). The subscription is one more place in every watch this page keeps,
  *     beside a Farcaster client's, and each page that opens in this browser after gives it again.
- *     A subscription gone or changed since is taken out of them as a token taken back is.
+ *     A subscription gone or changed since is taken out of them as a token taken back is, and
+ *     remembered (`Prefs.pushGone`) so each later page takes it out of the watches it opens.
+ *   - `stopPush`: on the person's press, ends this browser's subscription and takes it out of the
+ *     watches the same way.
  *   - `toldSent`: any page, in a client or not, says a wrap it sent was taken by a relay. The
  *     server reads that wrap from a relay before it tells anyone.
  *   - `toldThanked`: the raiser's page says which transaction thanked a Hand, and the chat key of the answer.
@@ -77,6 +80,9 @@ export interface NotifyPorts {
   /** The subscription this device last put into its watches, by its address, and changing it. */
   pushedBefore?: () => Promise<string | undefined>;
   markPushed?: (endpoint: string | undefined) => Promise<void>;
+  /** Addresses of this browser's subscriptions taken back, which watches this device kept may still name, the newest first, and changing them. */
+  pushGone?: () => Promise<readonly string[] | undefined>;
+  markPushGone?: (endpoints: string[]) => Promise<void>;
 }
 
 /** A browser's push subscription as the watch names it (@ahand/deliver `WebPushTo`): its address and keys, base64url. */
@@ -121,6 +127,8 @@ export function notifier(ports: NotifyPorts) {
   /** This browser's push subscription, read once on the page and changed by `pushOn`. */
   let push: PushSub | undefined;
   let pushing: Promise<void> | undefined;
+  /** This browser's subscriptions taken back (`pushGone`), read once on the page with `push`. */
+  let gonePush: string[] = [];
   /** By key: kept for the page's life, so a watch asked for before the client gave details is written once it does. */
   const wanted = new Map<string, Want>();
   /** The watches waiting to be written. One at a time: a list may know many keys, and each asks every relay. */
@@ -247,6 +255,12 @@ export function notifier(ports: NotifyPorts) {
   function pushTaken(next: PushSub | undefined, before: string | undefined): void {
     push = next;
     void ports.markPushed?.(next?.endpoint).catch(() => undefined);
+    // Remembered past this page: a watch it does not open still names it, and its own page takes it out.
+    const gone = [...(before && before !== next?.endpoint ? [before] : []), ...gonePush.filter((endpoint) => endpoint !== before && endpoint !== next?.endpoint)].slice(0, MAX_PLACES);
+    if (gone.join() !== gonePush.join()) {
+      gonePush = gone;
+      void ports.markPushGone?.(gone).catch(() => undefined);
+    }
     for (const want of wanted.values()) {
       want.done = false;
       want.tries = 0;
@@ -259,8 +273,9 @@ export function notifier(ports: NotifyPorts) {
   /** Reads this browser's push subscription once on the page; one changed or gone since the last page is taken back. */
   async function followPush(): Promise<void> {
     pushing ??= (async () => {
-      const [now, before] = await Promise.all([ports.pushed?.().catch(() => undefined), ports.pushedBefore?.().catch(() => undefined)]);
+      const [now, before, gone] = await Promise.all([ports.pushed?.().catch(() => undefined), ports.pushedBefore?.().catch(() => undefined), ports.pushGone?.().catch(() => undefined)]);
       push = now;
+      gonePush = [...(gone ?? [])];
       if (before !== now?.endpoint) pushTaken(now, before);
     })();
     await pushing;
@@ -331,6 +346,14 @@ export function notifier(ports: NotifyPorts) {
       }
       wanted.set(key, want);
       await followPush();
+      // A subscription of this browser taken back on another page, still in the watch this device kept for the key.
+      const kept = gonePush.length > 0 ? (await ports.kept(key).catch(() => undefined))?.event : undefined;
+      const server = kept && (await ports.server());
+      for (const place of (server && openWatch(kept, secret, server)?.to) || [])
+        if (place.via === "webpush" && push?.endpoint !== place.endpoint && gonePush.includes(place.endpoint)) {
+          want.gone.add(place.endpoint);
+          want.done = false;
+        }
       const client = await ports.client();
       if (client) await follow(client);
       if (client && !details && options.ask && !(await ports.asked()) && (await ports.server())) {
@@ -343,7 +366,7 @@ export function notifier(ports: NotifyPorts) {
         }
       }
       // A page with no place of its own comes only with what was read, now or on an earlier page.
-      const tells = details !== undefined || push !== undefined || want.read.size > 0 || options.said !== undefined || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
+      const tells = details !== undefined || push !== undefined || want.read.size > 0 || want.gone.size > 0 || options.said !== undefined || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
       if (tells && !want.done) await queue(want, options.read !== undefined);
     },
 
@@ -376,6 +399,18 @@ export function notifier(ports: NotifyPorts) {
       if (!ports.on) return;
       await followPush();
       pushTaken(next, push?.endpoint ?? (await ports.pushedBefore?.().catch(() => undefined)));
+      await working;
+    },
+
+    /**
+     * The person turned this browser's notifications off (`stopPush`): its subscription is taken out of
+     * every watch this page wants as one gone is, and out of each other this device kept once its page opens.
+     */
+    async pushOff(): Promise<void> {
+      if (!ports.on) return;
+      await followPush();
+      const before = push?.endpoint ?? (await ports.pushedBefore?.().catch(() => undefined));
+      if (push || before) pushTaken(undefined, before);
       await working;
     },
 
@@ -462,7 +497,7 @@ async function currentPush(): Promise<PushSub | undefined> {
 }
 
 /**
- * Where this browser stands with Web Push from this site, for the one control that asks (ui/TellMe.tsx):
+ * Where this browser stands with Web Push from this site, for the controls that ask (shell/TellMe.tsx):
  *   none     nothing to say here: the site tells nobody, the browser has no Web Push, or the page is in a Farcaster client, which has its own;
  *   iphone   an iPhone's tab: only the site added to the Home Screen can be told;
  *   denied   the person, or the browser, said no to this site;
@@ -484,6 +519,21 @@ export async function pushNow(): Promise<PushState> {
  * default); `none` when the server or the browser cannot.
  */
 export type PushAsk = "on" | "denied" | "dismissed" | "blocked" | "none";
+
+/**
+ * On the person's press: this browser stops being told. Its subscription ends at the push service, so
+ * nothing reaches it even where a watch still names it, and is taken out of the watches (`pushOff`).
+ * The browser's permission stays: the next press subscribes anew without asking it.
+ */
+export async function stopPush(): Promise<void> {
+  if (!pushAble()) return;
+  try {
+    await (await (await pushRegistration())?.pushManager.getSubscription())?.unsubscribe();
+  } catch {
+    // a push service that did not answer: the subscription is taken out of the watches all the same
+  }
+  await here.pushOff();
+}
 
 /** On the person's press: asks the browser, subscribes with the server's VAPID key, and writes every watch this page wants with it. */
 export async function askPush(): Promise<PushAsk> {
@@ -529,6 +579,8 @@ const here = notifier({
   pushed: currentPush,
   pushedBefore: () => loadPrefs().then((prefs) => prefs.pushed),
   markPushed: (endpoint) => setPref("pushed", endpoint),
+  pushGone: () => loadPrefs().then((prefs) => prefs.pushGone),
+  markPushGone: (endpoints) => setPref("pushGone", endpoints),
 });
 
 export const watchKey = here.watchKey;
