@@ -1,5 +1,5 @@
 import { publicKeyOf } from "@ahand/deliver";
-import { approveCall, askingSideOf, mintThankCall, namesAuthor, openAddress, readAsker, readDescription, rootOf, type Call } from "@ahand/sdk";
+import { approveCall, askingSideOf, mintThankCall, namesAuthor, openAddress, readAsker, readDescription, rootOf, whyKeysOfHand, type Call, type WhyHand, type WhyKeys } from "@ahand/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, isAddressEqual, type Address, type Hex } from "viem";
 
@@ -9,7 +9,7 @@ import { notShown } from "../../not-shown";
 import { t, useLang } from "../../i18n";
 import type { ScreenProps } from "../../routes";
 import { TID } from "../../testids";
-import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, StepList, stepOf, TxRail, WindowWhy, day, Title, ActButton, Loading } from "../../ui";
+import { Addr, addrsIn, Carried, ChipRow, CostLine, ErrorBand, GestureWord, HandCard, handDescriptionOf, Proof, QuietButton, StepList, stepOf, TxRail, WindowWhy, day, Title, ActButton, Loading } from "../../ui";
 import { Compose, ComposeText } from "../../ui/Compose";
 import { sendFailure } from "../../shell/send-failure";
 import { SendNote } from "../../shell/SendNote";
@@ -24,6 +24,7 @@ import { exactMoney } from "../raise/exact";
 import { baresTitle, downIn, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
+import { keptWhys, putWhy } from "./why";
 
 /**
  * /down: one screen for a Down on either role of an ended Hand (AHandSignals). A giver
@@ -36,6 +37,12 @@ import { downWindow } from "./window";
  * device cannot show leaves it to nobody. The screen says against whom and what it means,
  * takes one line of why, the way to pay (fresh money to a listed fund, or out of what the account
  * has counted, with its 👍 after), the price and the days left, and one action with 👎.
+ *
+ * The why is read by whoever can read the Hand (why.ts): everyone on a public Hand, whoever holds a
+ * link of it on an unlisted or hidden one, and the line under the field says which. It goes out
+ * after the 👎, sealed to the relays under the Hand's own tag, and the done state says where it
+ * stands. A device that holds no link of a Hand that hides its words offers no field: the words
+ * would have no key to go under, and the bare hash of short words can be guessed.
  */
 export default function DownScreen({ params }: ScreenProps) {
   return params.given ? <GiverDown entryKey={params.given} /> : <AskerDown chainId={Number(params.chain)} handId={BigInt(params.hand ?? "0")} />;
@@ -66,6 +73,10 @@ interface Prepared {
   onKey?: boolean;
   /** Why there is none, when there is none. */
   none?: string;
+  /** Where the Hand stands, for its words. */
+  hand: WhyHand;
+  /** The keys its words go under; none where the Hand hides its words and this device holds no link of it. */
+  why?: WhyKeys;
 }
 
 function GiverDown({ entryKey }: { entryKey: string }) {
@@ -82,12 +93,14 @@ function GiverDown({ entryKey }: { entryKey: string }) {
   const { state: checked, good } = useSignedReplyState(replies, { signals: signals?.address, chainId: hand?.chainId ?? 0, handId: handId ?? 0n, giver: held?.giver, reply: held?.reply, reward: coreHand?.reward, decimals, dataHash: coreHand?.dataHash }, "down");
   const [list, setList] = useState<{ names: Hex[]; values: Hex[] }>();
   const [described, setDescribed] = useState<ReturnType<typeof readDescription>>();
+  const [why, setWhy] = useState<WhyKeys>();
   useEffect(() => {
-    if (!entry?.envelope.giveLink || !coreHand) return;
+    if (!entry?.envelope.giveLink || !coreHand || !hand) return;
     let live = true;
     void openAddress(entry.envelope.giveLink, GET_HAND, OPTIONS).then((opened) => {
       if (!live) return;
       setList(rootListOf(coreHand.dataHash, opened.ofHand));
+      setWhy(whyKeysOfHand(coreHand.dataHash, opened.ofHand, { chainId: hand.chainId, core: hand.core as Address, handId: BigInt(hand.handId) }));
       // A Hand the site does not show takes its 👎 as any other, and its card has no words.
       if (!notShown(opened.head)) setDescribed(readDescription(opened));
     });
@@ -107,12 +120,14 @@ function GiverDown({ entryKey }: { entryKey: string }) {
       against: coreHand.raiser,
       speaker: held.giver,
       base: reward,
+      hand: { chainId: hand.chainId, core: hand.core as Address, handId },
+      ...(why ? { why } : {}),
       // Priced by the reward the reply names, the price this screen shows: Signals lets the giver choose the Hand's whole reward instead (`byWhole`), which this screen does not offer.
       callFor: (byCounted, doneeId, textHash) => downRaiserCall(signals.address, handId, { reward, sig: (signedReply?.sig ?? "0x") as Hex, names: list?.names ?? [], values: list?.values ?? [] }, false, byCounted, doneeId, textHash),
       // Where the whole reward leaves no Down, no reply does: that is the reason, not a reply that is missing.
       ...(signedReply && list ? {} : { none: t(decimals !== undefined && !leavesDown(coreHand.reward, decimals) ? "down.none.nothing" : "down.none.signedReply") }),
     };
-  }, [hand, handId, coreHand, held, signals, checked, good, decimals, list]);
+  }, [hand, handId, coreHand, held, signals, checked, good, decimals, list, why]);
 
   if (!entry) return <Frame><Loading>{t("common.loading")}</Loading></Frame>;
   return <DownFlow prepared={prepared} state={read.data?.state} coreHand={coreHand} description={described} />;
@@ -123,7 +138,7 @@ function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
   const read = useHand(core as Address | undefined, handId, chainId);
   const coreHand = read.data?.coreHand;
   const signals = config.signals;
-  const { give, list } = useThankedGive(chainId, core as Address | undefined, handId, read.data?.state, coreHand?.dataHash);
+  const { give, list, ofHand } = useThankedGive(chainId, core as Address | undefined, handId, read.data?.state, coreHand?.dataHash);
   // Who Signals records as having asked; read again with each block, as a mint by anyone changes it.
   const asker = useBlockRead(signals ? `asker:${handId}` : undefined, () => readAsker(clientOf(chainId), signals!.address, handId), chainId);
 
@@ -133,6 +148,8 @@ function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
     // Nobody recorded on a Hand with data: the raiser is recorded by the mint, with the list, unless the list names an author.
     const before = !speaker && give && list && !namesAuthor(list) ? mintThankCall(signals.address, handId, give, list) : undefined;
     const none = !give ? t("down.none.give") : speaker || before ? undefined : list ? t("down.none.author") : t("down.none.list");
+    const at: WhyHand = { chainId, core: core as Address, handId };
+    const why = ofHand && whyKeysOfHand(coreHand.dataHash, ofHand, at);
     return {
       role: "giver",
       chainId,
@@ -140,12 +157,14 @@ function AskerDown({ chainId, handId }: { chainId: number; handId: bigint }) {
       against: give?.signer ?? coreHand.raiser,
       speaker: speaker ?? coreHand.raiser,
       base: coreHand.reward,
+      hand: at,
+      ...(why ? { why } : {}),
       callFor: (byCounted, doneeId, textHash) => downGiverCall(signals.address, handId, give!, byCounted, doneeId, textHash),
       ...(before ? { before, title: baresTitle(list!) } : {}),
       ...(give && !isAddressEqual(give.signer, give.payee) ? { onKey: true } : {}),
       ...(none ? { none } : {}),
     };
-  }, [coreHand, signals, give, list, asker.data, asker.loading, chainId, handId]);
+  }, [coreHand, signals, give, list, ofHand, asker.data, asker.loading, chainId, handId]);
 
   // Only a thanked Hand has an answer to put a 👎 on: any other state says so instead of waiting for one.
   if (coreHand && read.data?.state !== undefined && read.data.state !== "thanked") return <Frame><p className="ah-note m-0" data-testid={TID.down.none}>{t("down.closedWindow")}</p></Frame>;
@@ -163,6 +182,23 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The words of this device's own 👎, as they were sent, and where they stand. */
+function Words({ text, mode, state, again }: { text: string; mode: WhyKeys["mode"]; state: "going" | "out" | "pending"; again: () => void }) {
+  return (
+    <div className="flex flex-col gap-1" data-testid={TID.down.words} data-state={state}>
+      <p className="m-0 whitespace-pre-line break-words">{text}</p>
+      <p className="ah-label m-0" role="status">
+        {state === "pending" ? t("down.why.pending") : state === "going" ? t("down.why.going") : t(mode === "public" ? "down.why.done.public" : "down.why.done.link")}
+      </p>
+      {state === "pending" ? (
+        <QuietButton compact variant="text" className="self-start" data-testid={TID.down.wordsAgain} onClick={again}>
+          {t("down.why.again")}
+        </QuietButton>
+      ) : null}
+    </div>
+  );
+}
+
 function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepared | undefined; state: string | undefined; coreHand: ReturnType<typeof useHand>["data"] extends infer R ? (R extends { coreHand: infer C } ? C | undefined : undefined) : undefined; description: ReturnType<typeof readDescription> | undefined }) {
   const lang = useLang();
   const wallet = useWallet();
@@ -177,6 +213,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const [pay, setPay] = useState<"money" | "counted">("money");
   const [asking, setAsking] = useState(false);
   const [outcome, setOutcome] = useState<{ kind: "done"; down: bigint; downed: bigint; grew: boolean } | { kind: "failed"; what: string; code?: string; /** It is not known whether it went out: not offered again. */ held?: boolean }>();
+  // The words of this device's own 👎 on the Hand, and whether the relays keep them.
+  const [words, setWords] = useState<{ text: string; mode: WhyKeys["mode"]; state: "going" | "out" | "pending" }>();
 
   const reads = useBlockRead(prepared && signals ? `${prepared.handId}:${account ?? ""}:${prepared.against}` : undefined, () => readDownState(clientOf(prepared!.chainId), signals!.address, prepared!.handId, account, prepared!.against), prepared?.chainId);
   const known = useDecimals(coreHand?.token, prepared?.chainId);
@@ -210,9 +248,29 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
   const calls = useMemo<Call[] | undefined>(() => {
     if (!prepared || !signals || !coreHand || takes === 0n || none) return undefined;
     if (payNow === "money" && doneeId === 0n) return undefined;
-    const call = prepared.callFor(payNow === "counted", doneeId, textHashOf(text));
+    // No key, no words: the field is not offered then, and nothing but zero is committed.
+    const call = prepared.callFor(payNow === "counted", doneeId, prepared.why ? textHashOf(text, prepared.why.commit) : textHashOf(""));
     return [...(prepared.before ? [prepared.before] : []), ...(needsApprove ? [approveCall(coreHand.token, signals.address, takes)] : []), call];
   }, [prepared, none, signals, coreHand?.token, takes, payNow, doneeId, text, needsApprove]);
+
+  // Words put before, from this device: shown with the 👎 already put, and sent again where no relay kept them.
+  useEffect(() => {
+    if (!prepared || !said || words) return;
+    let live = true;
+    void keptWhys(prepared.hand, true).then((kept) => {
+      const one = kept.at(-1);
+      if (live && one) setWords({ text: one.text, mode: one.mode, state: one.stored ? "out" : "pending" });
+    });
+    return () => {
+      live = false;
+    };
+  }, [prepared?.hand.handId, said]);
+  const sendWords = async () => {
+    if (!prepared) return;
+    setWords((now) => now && { ...now, state: "going" });
+    const kept = await keptWhys(prepared.hand, true);
+    setWords((now) => now && { ...now, state: kept.some((one) => !one.stored) ? "pending" : "out" });
+  };
   const ready = calls !== undefined && window !== undefined && !said && isSpeaker && !(outcome?.kind === "failed" ? outcome.held : outcome);
   const cost = useCost(ready ? calls : undefined, ready ? account : undefined, prepared?.chainId);
   const sending = send.state.phase !== "idle" && send.state.phase !== "done" && send.state.phase !== "failed";
@@ -253,6 +311,14 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
       clientOf(prepared!.chainId).readContract({ ...at, functionName: "downed", args: [prepared!.against] }),
     ]);
     setOutcome(put ? { kind: "done", down, downed, grew: rootOf(downed) > rootOf(downed - put.weight) } : { kind: "failed", what: t("down.failed.unconfirmed"), held: true });
+    // The words go once the receipt names the 👎's place: the record proves itself by it.
+    const said = text.trim();
+    if (put && said && prepared!.why) {
+      const keys = prepared!.why;
+      setWords({ text: said, mode: keys.mode, state: "going" });
+      const out = await putWhy(prepared!.hand, keys, said, put.transactionHash, put.logIndex).catch(() => false);
+      setWords({ text: said, mode: keys.mode, state: out ? "out" : "pending" });
+    }
   };
 
   // Why it did not go, or cannot: one reason at a time, over the button (ui/Sectioned.tsx `Go`).
@@ -301,12 +367,21 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
         </p>
       ) : none || (said && !sending) || !window ? null : (
         <>
-          <label className="flex flex-col gap-2">
-            <span className="ah-field__label">{t("down.why")}</span>
-            <Compose>
-              <ComposeText id="down-text" data-testid={TID.down.text} value={text} maxLength={MAX_TEXT} placeholder={t("down.why.placeholder")} onChange={(event) => setText(event.target.value)} />
-            </Compose>
-          </label>
+          {prepared.why ? (
+            <label className="flex flex-col gap-2">
+              <span className="ah-field__label">{t("down.why")}</span>
+              <Compose>
+                <ComposeText id="down-text" data-testid={TID.down.text} value={text} maxLength={MAX_TEXT} placeholder={t("down.why.placeholder")} onChange={(event) => setText(event.target.value)} />
+              </Compose>
+              <span className="ah-label ah-label--dim" data-testid={TID.down.reach} data-value={prepared.why.mode}>
+                {t(prepared.why.mode === "public" ? "down.why.reach.public" : "down.why.reach.link")}
+              </span>
+            </label>
+          ) : (
+            <p className="ah-label m-0" data-testid={TID.down.reach} data-value="none">
+              {t("down.why.noLink")}
+            </p>
+          )}
 
           {shape && shape.room.amount === 0n ? <p className="ah-note m-0">{t("down.noRoom")}</p> : null}
           {shape && shape.room.amount > 0n && shape.takes.amount < shape.price.amount ? <p className="ah-label m-0">{t("down.roomLeft", { amount: sum(takes) })}</p> : null}
@@ -381,6 +456,7 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
           {asking && wallet.status !== "connected" ? <ConnectSheet onClose={() => setAsking(false)} /> : null}
         </>
       )}
+      {words && (outcome?.kind === "done" || (said && !sending)) ? <Words {...words} again={() => void sendWords()} /> : null}
     </Frame>
   );
 }

@@ -352,6 +352,9 @@ export const TID = {
     swipe: "down-swipe",
     unknown: "down-unknown", // the wallet's answer was lost: the Down is being looked for
     done: "down-done", // data-value: the 👎 the other side holds after it
+    reach: "down-reach", // under the field: who will read the words; data-value: "public", "link", or "none" where no link of the Hand is here
+    words: "down-words", // the words of this device's own 👎; data-state: "going", "out" or "pending"
+    wordsAgain: "down-words-again",
   },
   thank: {
     nav: "thank-nav", // the strip of the screen's sections
