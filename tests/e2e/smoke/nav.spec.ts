@@ -119,6 +119,9 @@ test("a device that keeps a hand without an account gets one quiet link to its h
   await expect(mine).toHaveText("My hands");
   // It leads to what this device has: the Hands it passed on.
   await expect(mine).toHaveAttribute("href", "/my/shaken");
+  // The start page is drawn first: while it loads, the footer moves from under the press.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Four gestures" })).toBeVisible();
   await page.getByTestId("shell-lang").click();
   await page.getByTestId("shell-lang-ru").click();
   await expect(mine).toHaveText("Мои руки");
