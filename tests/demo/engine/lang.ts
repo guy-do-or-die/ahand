@@ -5,7 +5,8 @@
  * step's own caption is English; `captionRu` gives its Russian, else the verb's Russian caption
  * stands in for it.
  */
-import type { Action, Scenario, Step } from "./scenario";
+import { WORDS as TOLD } from "../../../apps/notify/src/words";
+import { rewardOf, type Action, type Scenario, type Step } from "./scenario";
 
 export type Lang = "en" | "ru";
 
@@ -53,7 +54,7 @@ const ru = (dollars: string) => `${dollars} тест. долл.`;
 export function captionRu(action: Action, name: string | undefined): string {
   switch (action.do) {
     case "raise":
-      return `${name} поднимает руку: «${action.titleRu ?? action.title}», ${ru(typeof action.reward === "string" ? action.reward : action.reward.custom)}`;
+      return `${name} поднимает руку: «${action.titleRu ?? action.title}», ${Number(rewardOf(action)) > 0 ? ru(rewardOf(action)) : "без награды"}`;
     case "raise-sdk":
       return `${name} поднимает руку через SDK: «${action.title}», ${ru(action.reward)}`;
     case "open":
@@ -74,6 +75,18 @@ export function captionRu(action: Action, name: string | undefined): string {
       return `${name} возвращает награду поднявшему руку`;
     case "withdraw-to-payee":
       return `${name}, посторонний человек, доставляет деньги, которые ждут ${action.for.replace(/^@/, "")}`;
+    case "add-app":
+      return `Клиент спрашивает, добавить ли aHand, чтобы присылать уведомления (${name})`;
+    case "leave":
+      return `${name} закрывает aHand`;
+    case "notified":
+      return `На телефон приходит уведомление: «${TOLD.ru[action.of].title}» (${name})`;
+    case "find":
+      return `${name} находит руку среди открытых`;
+    case "read-comments":
+      return `${name} читает, что написали под рукой`;
+    case "comment":
+      return `${name} пишет комментарий: «${action.wordsRu ?? action.words}»`;
     case "look":
       return `${name} смотрит`;
     case "donate":

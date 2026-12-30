@@ -91,7 +91,7 @@ async function check(ctx: Ctx, actor: Actor | undefined, e: Expectation, base: M
     let locator = page.getByTestId(tid(e.see));
     const words = e.says === undefined ? undefined : typeof e.says === "string" ? phrase(e.says) : sentence(e.says[0], e.says[1]);
     if (words) locator = locator.filter({ hasText: words });
-    if (e.text) locator = locator.filter({ hasText: world.resolve(e.text) });
+    if (e.text) locator = locator.filter({ hasText: ctx.notes.said[e.text] ?? world.resolve(e.text) });
     if (e.count !== undefined) {
       await expect(locator, `${e.see} count`).toHaveCount(e.count, { timeout: 20_000 });
       return;
@@ -103,7 +103,7 @@ async function check(ctx: Ctx, actor: Actor | undefined, e: Expectation, base: M
     if ((await part.count()) > 0 && (await part.first().getAttribute("aria-expanded")) !== "true") await part.first().click();
     await expect(one, e.see).toBeVisible({ timeout: 30_000 });
     if (words) await expect(one, `${e.see} says`).toContainText(words, { timeout: 20_000 });
-    if (e.exact && (words || e.text)) await expect(one, `${e.see} says exactly`).toHaveText(words ?? world.resolve(e.text!), { timeout: 20_000 });
+    if (e.exact && (words || e.text)) await expect(one, `${e.see} says exactly`).toHaveText(words ?? ctx.notes.said[e.text!] ?? world.resolve(e.text!), { timeout: 20_000 });
     if (e.notSays) await expect(one, `${e.see} does not say`).not.toContainText(phrase(e.notSays));
     for (const [name, value] of Object.entries(e.attr ?? {})) await expect(one, `${e.see} ${name}`).toHaveAttribute(name, world.resolve(value), { timeout: 30_000 });
     if (e.enabled === true) await expect(one, `${e.see} enabled`).toBeEnabled({ timeout: 20_000 });
@@ -235,6 +235,17 @@ async function named(ctx: Ctx, actor: Actor, name: NamedCheck, arg: string | und
     case "raise-sent-one-transaction": {
       const at = notes.raiseAt!;
       expect(await world.chain.client.getTransactionCount({ address: world.addr(actor.key) }), "one transaction: no approve").toBe(at.nonce + 1);
+      return;
+    }
+    case "free-to-send":
+      await expect(page.locator('.ah-cost[data-paid="ahand"]').first()).toBeVisible({ timeout: 20_000 });
+      return;
+    case "ether-from-ahand": {
+      const address = world.addr(actor.key);
+      const puts = world.servers?.paid.filter(({ to }) => isAddressEqual(to, address)) ?? [];
+      expect(puts.length, "how many times aHand put ether on the address").toBe(Number(arg ?? "1"));
+      const left = await world.chain.client.getBalance({ address });
+      expect(left, "the ether there is what is left of aHand's").toBeLessThan(puts.reduce((sum, { value }) => sum + value, 0n));
       return;
     }
     case "no-wallet-asked":

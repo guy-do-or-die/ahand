@@ -36,8 +36,16 @@ export type WalletSpec =
   /**
    * A Farcaster client's own account (engine/farcaster.ts): the persona's phone is a stand-in client
    * with aHand inside as a mini app, its account anvil's test account n. The stand only.
+   * `app: "phone"`: Farcaster's phone app, which shows a mini app in a webview; without it, its web
+   * client, which shows one in a frame. `ether: "none"`: the account holds no ether when the story begins.
    */
-  | { kind: "farcaster"; account: 1 | 2 | 3 | 4 | 5 };
+  | { kind: "farcaster"; account: 1 | 2 | 3 | 4 | 5; app?: "phone"; ether?: "none" };
+
+/** The site's own servers a scenario needs, which a stand does not run (engine/services.ts). */
+export type SiteServer = "sponsor" | "notify" | "list";
+
+/** What a notification tells of, by the notify server's own words (apps/notify/src/words.ts). */
+export type Told = "answer" | "message" | "comment" | "reply" | "thanks" | "tip";
 
 export interface Persona {
   /** Shown on the persona's window and in captions. */
@@ -159,6 +167,10 @@ export type NamedCheck =
   | "saved-reply-checks"
   /** The raise sent one transaction only: no approve (a Hand with no reward). */
   | "raise-sent-one-transaction"
+  /** The screen says that sending is free for the person: aHand pays for it. */
+  | "free-to-send"
+  /** aHand's sponsor put ether on the persona's address `arg` times so far, and the address held none but that. */
+  | "ether-from-ahand"
   /** The passport's every line is done and none failed. */
   | "passport-all-ok"
   /** The Hand's end moved by `arg` days with the step (Care's extend). */
@@ -294,6 +306,18 @@ export type Action =
   | { do: "refund" }
   /** A stranger opens /waiting for an address and delivers what waits there. */
   | { do: "withdraw-to-payee"; for: string; token: Token }
+  /** The person agrees to the client's own question whether to add aHand, which turns its notifications on. */
+  | { do: "add-app" }
+  /** The person closes aHand in their Farcaster client and is on its home screen. */
+  | { do: "leave" }
+  /** A notification comes up on the person's phone, and they press it: aHand opens where it leads. */
+  | { do: "notified"; of: Told }
+  /** The person finds a Hand by themselves on the page of open Hands, and opens it. */
+  | { do: "find"; hand: string }
+  /** The raiser opens the comments under their public Hand, on their own page of it. */
+  | { do: "read-comments"; hand: string }
+  /** A comment under a public Hand, for everyone to read: a visitor's on the Hand's page, the raiser's on their own page of it. */
+  | { do: "comment"; hand: string; words: string; wordsRu?: string }
   /** Nothing is pressed: the persona looks (the step's `expect` says at what). */
   | { do: "look" }
   /** Moves the chain's clock (anvil) forward; the browsers keep their own clock. */
@@ -343,6 +367,8 @@ export interface Scenario {
   personas: Record<string, Persona>;
   steps: Step[];
   checks: Check[];
+  /** The site's own servers it needs, which run beside the stand while it is played. */
+  site?: SiteServer[];
   /** It opens Hand 1, whoever raised it: on a stand where nobody has raised one yet, the seed raises it first. */
   opensHand1?: boolean;
   /** Invariants for every persona's browser (stand and fork only: they rely on 127.0.0.1). */
@@ -363,6 +389,7 @@ export function defineScenario(s: Scenario): Scenario {
   // account factory; a fork of Base Sepolia has none of them.
   const standOnly = s.steps.some((step) => STAND_ONLY.has(step.do) || ("token" in step && step.token === "blacklist"));
   if (standOnly && s.targets.some((t) => t !== "stand")) throw new Error(`${s.id}: it uses what only the stand has (the token that can block, its services, its account factory); targets: ["stand"]`);
+  if (s.site?.length && s.targets.some((t) => t !== "stand")) throw new Error(`${s.id}: the site's servers run beside the stand only; targets: ["stand"]`);
   if (s.watch?.length && s.targets.includes("site")) throw new Error(`${s.id}: the watch relies on 127.0.0.1; a branch site is elsewhere`);
   return s;
 }
@@ -371,3 +398,6 @@ export function defineScenario(s: Scenario): Scenario {
 export function variantOf(base: Scenario, patch: Partial<Scenario> & Pick<Scenario, "id" | "title">): Scenario {
   return defineScenario({ ...base, ...patch, personas: { ...base.personas, ...patch.personas } });
 }
+
+/** The reward a raise puts in, as it is typed: a ready one or the person's own; "0" for none. */
+export const rewardOf = (raise: Extract<Action, { do: "raise" }>): string => (typeof raise.reward === "string" ? raise.reward : raise.reward.custom);

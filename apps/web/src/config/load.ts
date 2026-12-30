@@ -300,8 +300,9 @@ export function parseExitConfig(input: unknown): AppConfig {
   if (localProblem) throw new ConfigError(localProblem);
   if (config.privy && config.chain.local) throw new ConfigError("privy belongs to a public network: Privy's wallets cannot reach a local chain");
   if (config.faucets?.length && !isTestnet(config.chain)) throw new ConfigError("faucets belong to a test network");
-  if (config.sponsor && !config.privy) throw new ConfigError("sponsor is for the wallets Privy keeps: it needs privy");
-  if (config.sponsor && !usdcGasOf(config.chain.id)) throw new ConfigError(`sponsor: @ahand/abi has no EntryPoint for chain ${config.chain.id}`);
+  // A stand has no Privy and no EntryPoint: there aHand pays for a Farcaster client's own wallet alone (wallet/topup.ts), which needs neither.
+  if (config.sponsor && !config.privy && !config.chain.local) throw new ConfigError("sponsor is for the wallets Privy keeps: it needs privy");
+  if (config.sponsor && !config.chain.local && !usdcGasOf(config.chain.id)) throw new ConfigError(`sponsor: @ahand/abi has no EntryPoint for chain ${config.chain.id}`);
   if (config.gas && !config.privy) throw new ConfigError("gas is for the wallets Privy keeps: it needs privy");
   if (config.gas && !usdcGasOf(config.chain.id)) throw new ConfigError(`gas: @ahand/abi has no EntryPoint and paymaster for chain ${config.chain.id}`);
   const named = new Set(config.funds?.map((fund) => fund.address.toLowerCase()));

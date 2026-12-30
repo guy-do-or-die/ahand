@@ -18,12 +18,14 @@ import { pathToFileURL } from "node:url";
 
 import { chainNow, coreAbi, hands } from "../../e2e/lib/rpc";
 import type { Director } from "./director";
-import type { Action, Payee, Persona } from "./scenario";
+import { rewardOf, type Action, type Payee, type Persona } from "./scenario";
 import { walletOf } from "./wallets";
 import type { Watched } from "./watch";
 import { LANG, LENS, nameIn } from "./lang";
 import { showChat } from "./messenger";
-import { appFrame, castsOf, hostOf, showCast } from "./farcaster";
+import { WATCH_KIND } from "@ahand/deliver";
+import { WORDS as TOLD } from "../../../apps/notify/src/words";
+import { appFrame, castsOf, clientDrawn, closeApp, hostOf, showCast, type Holder } from "./farcaster";
 import { phrase } from "./words";
 import type { World } from "./world";
 import { HOLD_PRESS_MS } from "../../e2e/lib/ways";
@@ -57,6 +59,12 @@ export interface Ctx {
   notes: Notes;
   /** Runs the step's `form` checks; a verb calls it right before its last press. */
   form: () => Promise<void>;
+}
+
+/** Whose Farcaster client a persona's is. Its notifications' token is the persona's key, by which play.ts finds the phone. */
+export function holderOf(world: World, key: string, persona: Persona): Holder {
+  if (persona.wallet.kind !== "farcaster") throw new Error(`${persona.name} has no Farcaster client`);
+  return { rpc: world.rpcUrl, account: walletOf(persona.wallet).address(persona.wallet as never)!, fid: 4240 + persona.wallet.account, phone: persona.wallet.app === "phone", ...(world.scenario.site?.includes("notify") ? { token: key } : {}) };
 }
 
 /** The raise a link comes from: the link itself, or the link a Shake was made on, back to the raise. */
@@ -217,6 +225,22 @@ async function openGiven(ctx: Ctx, actor: Actor): Promise<void> {
   await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/\/my\/given\/[0-9a-f-]+$/);
 }
 
+/** Opens the raiser's own page of a Hand, with their account in and the lock open. */
+async function openRaised(ctx: Ctx, actor: Actor, hand: string): Promise<void> {
+  const { page } = actor;
+  await page.goto(`/my/raised/${ctx.world.handId(hand)}`);
+  const unlock = page.getByTestId(TID.my.unlock);
+  const way = page.getByTestId(TID.wallet.connect).first();
+  // The page asks for the account first, unless this tab is still connected. The lock then
+  // opens by itself for an account that confirms on the page; one with a window of its own
+  // presses the button.
+  await expect(unlock.or(way).first()).toBeAttached({ timeout: 30_000 });
+  if (await way.isVisible()) await choose(actor);
+  await expect(unlock).toHaveAttribute("data-value", /^(locked|unlocked)$/, { timeout: 30_000 });
+  if ((await unlock.getAttribute("data-value")) === "locked") await press(ctx, unlock);
+  await expect(unlock).toHaveAttribute("data-value", "unlocked", { timeout: 30_000 });
+}
+
 /** Records every value the raise's tx rail takes, in order (window.__demoRail). */
 async function recordRail(page: Page): Promise<void> {
   await page.evaluate((testId) => {
@@ -265,6 +289,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       await page.goto("/raise");
       await expect(page.getByTestId(TID.raise.what)).toBeVisible({ timeout: 30_000 });
       await type(ctx, page.getByTestId(TID.raise.what), LANG === "ru" ? (action.titleRu ?? action.title) : action.title);
+      if (LANG === "ru") ctx.notes.said[action.title] = action.titleRu ?? action.title;
       if (action.details) {
         await type(ctx, page.getByTestId(TID.raise.details), LANG === "ru" ? (action.detailsRu ?? action.details) : action.details);
       }
@@ -323,7 +348,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         const sender = ctx.actors.get(action.from);
         if (!sender) throw new Error(`open: no persona "${action.from}" sent ${action.link}`);
         const root = raiseOf(world, action.link);
-        const reward = typeof root.reward === "string" ? root.reward : root.reward.custom;
+        const reward = rewardOf(root);
         const title = LANG === "ru" ? (root.titleRu ?? root.title) : root.title;
         if (who!.persona.wallet.kind === "farcaster") {
           // In a Farcaster client the sender shares by casting: "Post" opens the client's composer
@@ -343,7 +368,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
           const own = sender.persona.role === "raiser"
             ? (LANG === "ru" ? "Поможете или передадите тому, кто сможет?" : "Can you help, or pass this on to someone who can?")
             : (LANG === "ru" ? "Передаю дальше. Вдруг вы знаете кого-то?" : "Passing this on. Maybe you know someone?");
-          await showCast(host, site, { from: nameIn(sender.persona.name), color: sender.persona.color ?? "#868e96", text: cast.text.trim() || own, embed, title, reward }, { rpc: world.rpcUrl, account: walletOf(who!.persona.wallet).address(who!.persona.wallet as never)! });
+          await showCast(host, site, { from: nameIn(sender.persona.name), color: sender.persona.color ?? "#868e96", text: cast.text.trim() || own, embed, title, reward }, holderOf(world, who!.key, who!.persona));
           await ctx.director.beat(1_500);
           await press(ctx, host.locator('[data-demo="cast-card"]'));
           await host.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 45_000 });
@@ -461,17 +486,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
     case "read-answers": {
       const actor = who!;
       const { page } = actor;
-      await page.goto(`/my/raised/${world.handId(action.hand)}`);
-      const unlock = page.getByTestId(TID.my.unlock);
-      const way = page.getByTestId(TID.wallet.connect).first();
-      // The page asks for the account first, unless this tab is still connected. The lock then
-      // opens by itself for an account that confirms on the page; one with a window of its own
-      // presses the button.
-      await expect(unlock.or(way).first()).toBeAttached({ timeout: 30_000 });
-      if (await way.isVisible()) await choose(actor);
-      await expect(unlock).toHaveAttribute("data-value", /^(locked|unlocked)$/, { timeout: 30_000 });
-      if ((await unlock.getAttribute("data-value")) === "locked") await press(ctx, unlock);
-      await expect(unlock).toHaveAttribute("data-value", "unlocked", { timeout: 30_000 });
+      await openRaised(ctx, actor, action.hand);
       const answer = action.words ? page.getByTestId(TID.my.answer).filter({ hasText: ctx.notes.said[action.words] ?? action.words }) : page.getByTestId(TID.my.answer);
       await expect(answer).toHaveCount(1, { timeout: 30_000 });
       // `total`: how many answers the page shows in all (an extra or doubled card is caught).
@@ -542,7 +557,8 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
         }
         await press(ctx, page.getByTestId(TID.thank.anyway));
       }
-      await expect(page.getByTestId(TID.thank.cost)).toContainText(phrase("kit.cost.line"), { timeout: 30_000 });
+      const cost = page.getByTestId(TID.thank.cost);
+      await expect(cost.locator('[data-paid="ahand"]').or(cost.getByText(phrase("kit.cost.line"))).first()).toBeVisible({ timeout: 30_000 });
       await ctx.director.point(page.getByTestId(TID.thank.predicted));
       await ctx.form();
       await expect(page.getByTestId(TID.thank.swipe)).toBeEnabled();
@@ -552,6 +568,76 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
       world.lastTx = { hash: (await done.getAttribute("data-hash")) as Hex, what: "thank" };
       await done.scrollIntoViewIfNeeded();
       return ctx.director.beat(1_500);
+    }
+
+    case "add-app": {
+      const host = hostOf(who!.page);
+      const add = host.locator('[data-demo="add-app"]');
+      await expect(add).toBeVisible({ timeout: 20_000 });
+      await ctx.director.beat(1_200);
+      await press(ctx, add);
+      await expect(add).toHaveCount(0);
+      // The page asks the notify server for its key, then writes on the relays where to tell this person.
+      await expect.poll(() => who!.watched.published, { message: "the watch went to the relays", timeout: 20_000 }).toContain(WATCH_KIND);
+      return ctx.director.beat(1_000);
+    }
+
+    case "leave":
+      await closeApp(hostOf(who!.page));
+      return ctx.director.beat(1_000);
+
+    case "notified": {
+      const { page } = who!;
+      const host = hostOf(page);
+      const notice = host.locator('[data-demo="notice"]');
+      await expect(notice).toContainText(TOLD[LANG][action.of].title, { timeout: 45_000 });
+      await ctx.director.beat(2_000);
+      await press(ctx, notice);
+      await host.waitForURL(/view=app/);
+      await clientDrawn(host);
+      await appFrame(host, world.stand.site!);
+      return ctx.director.beat(1_000);
+    }
+
+    case "find": {
+      const { page } = who!;
+      await page.goto("/hands");
+      // A list takes a Hand once the chain has settled it: the page is asked again until it stands there.
+      const item = page.locator(`[data-testid="${TID.hands.item}"][data-value$="/${world.handId(action.hand)}"]`);
+      await expect(async () => {
+        if ((await item.count()) === 0) await page.reload();
+        await expect(item).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 60_000 });
+      await ctx.director.beat(1_500);
+      await press(ctx, item.locator("a"));
+      await expect(page.getByTestId(TID.hand.card)).toBeVisible({ timeout: 30_000 });
+      return ctx.director.beat(1_200);
+    }
+
+    case "read-comments": {
+      const { page } = who!;
+      await openRaised(ctx, who!, action.hand);
+      const row = page.getByTestId(TID.hand.commentsRow);
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await press(ctx, row);
+      await expect(page.getByTestId(TID.hand.comments)).toBeVisible();
+      return ctx.director.beat(1_200);
+    }
+
+    case "comment": {
+      const actor = who!;
+      const { page } = actor;
+      const words = LANG === "ru" ? (action.wordsRu ?? action.words) : action.words;
+      ctx.notes.said[action.words] = words;
+      const talk = page.getByTestId(TID.hand.comments);
+      await expect(talk).toBeVisible({ timeout: 30_000 });
+      await type(ctx, talk.getByTestId(TID.hand.commentInput), words);
+      await press(ctx, talk.getByTestId(TID.hand.commentSend));
+      // Taken by the list, and read back from it with its author's signature.
+      await expect(talk.getByText(words)).toBeVisible({ timeout: 30_000 });
+      await expect(talk.getByTestId(TID.hand.commentInput)).toHaveValue("");
+      await expect(talk.locator('[data-state="waiting"]')).toHaveCount(0, { timeout: 30_000 });
+      return ctx.director.beat(1_200);
     }
 
     case "refund": {
@@ -885,7 +971,7 @@ export async function run(ctx: Ctx, who: Actor | undefined, action: Action): Pro
 export function captionOf(action: Action, name: string | undefined): string {
   switch (action.do) {
     case "raise":
-      return `${name} raises a hand: “${action.title}”, ${typeof action.reward === "string" ? action.reward : action.reward.custom} test dollars, ${action.visibility ?? "unlisted"}`;
+      return `${name} raises a hand: “${action.title}”, ${Number(rewardOf(action)) > 0 ? `${rewardOf(action)} test dollars` : "no reward"}, ${action.visibility ?? "unlisted"}`;
     case "raise-sdk":
       return `${name} raises a hand in the ${action.token === "blacklist" ? "token that can block" : "dollar token"} through the SDK: “${action.title}”, ${action.reward} test dollars`;
     case "open":
@@ -906,6 +992,18 @@ export function captionOf(action: Action, name: string | undefined): string {
       return `${name} refunds the reward to the raiser`;
     case "withdraw-to-payee":
       return `${name}, a stranger, delivers the money waiting for ${action.for.replace(/^@/, "")}`;
+    case "add-app":
+      return `The client asks ${name} whether to add aHand, so that it can send notifications`;
+    case "leave":
+      return `${name} closes aHand`;
+    case "notified":
+      return `A notification on ${name}'s phone: “${TOLD.en[action.of].title}”`;
+    case "find":
+      return `${name} finds the hand among the open ones`;
+    case "read-comments":
+      return `${name} reads what is said under the hand`;
+    case "comment":
+      return `${name} comments: “${action.words}”`;
     case "look":
       return `${name} looks`;
     case "donate":

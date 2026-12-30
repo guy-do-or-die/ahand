@@ -70,7 +70,7 @@ ${css.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <div class="feed">
   <div class="day">${WORDS.today}</div>
   <div class="bubble">${esc(WORDS.hello)}<br><a href="${esc(m.link)}" data-demo="chat-link">${esc(m.link.length > 64 ? `${m.link.slice(0, 64)}…` : m.link)}</a>
-    <a class="card" href="${esc(m.link)}"><div class="site">aHand</div><div class="title">${esc(m.title)}</div><div class="meta">${WORDS.reward} $${esc(m.reward)}</div></a>
+    <a class="card" href="${esc(m.link)}"><div class="site">aHand</div><div class="title">${esc(m.title)}</div>${Number(m.reward) > 0 ? `<div class="meta">${WORDS.reward} $${esc(m.reward)}</div>` : ""}</a>
     <div class="time">${time}</div>
   </div>
 </div>

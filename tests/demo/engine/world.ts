@@ -12,13 +12,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { parseUnits, zeroHash, type Address, type Hex } from "viem";
+import { numberToHex, parseUnits, zeroHash, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 import { setBlocked } from "../../e2e/lib/feat-thank/fixtures";
 import { abiOf, balanceOf, chainNow, hands, jump, pending, rpc, thanks, type Rpc } from "../../e2e/lib/rpc";
 import { REPO_ROOT, runProgram, standSlot, type StandInfo } from "../../e2e/lib/stand";
 import type { Persona, Scenario, SignalHand, Token } from "./scenario";
+import type { SiteServers } from "./services";
 import { standFileOf, targetOf, targetStand, type Target, type TargetStand } from "./target";
 import { walletOf } from "./wallets";
 
@@ -73,6 +74,11 @@ export class World {
   readonly stopped = new Set<"relay" | "site">();
   /** Addresses a step blocked in the BlacklistToken, unblocked when the scenario ends. */
   readonly blocked = new Set<Address>();
+
+  /** The site's own servers this scenario runs with (services.ts). */
+  servers?: SiteServers;
+  /** Ether taken off addresses for the scenario, given back when it ends. */
+  private readonly emptied = new Map<Address, bigint>();
 
   constructor(
     readonly scenario: Scenario,
@@ -188,6 +194,16 @@ export class World {
     return { ...(Object.fromEntries(hands.map((hand, i) => [hand, counts[i]!])) as Record<SignalHand, bigint>), counted, downed };
   }
 
+  /** Takes all ether off a test account until the scenario ends: a person who never had any. */
+  async empty(address: Address): Promise<void> {
+    if (!this.emptied.has(address)) this.emptied.set(address, await this.chain.client.getBalance({ address }));
+    await this.setEther(address, 0n);
+  }
+
+  private async setEther(address: Address, value: bigint): Promise<void> {
+    await this.chain.client.request({ method: "anvil_setBalance", params: [address, numberToHex(value)] } as never);
+  }
+
   balance(token: Token, address: Address): Promise<bigint> {
     return balanceOf(this.chain, this.token(token), address);
   }
@@ -289,6 +305,8 @@ export class World {
         errors.push(new Error(`starting the ${service} again: ${(error as Error).message}`));
       }
     }
+    for (const [address, value] of this.emptied) await this.setEther(address, value).catch((error: Error) => errors.push(new Error(`giving ${address} its ether back: ${error.message}`)));
+    await this.servers?.stop().catch((error: Error) => errors.push(new Error(`stopping the site's servers: ${error.message}`)));
     for (const address of [...this.blocked]) await this.block(address, false).catch((error: Error) => errors.push(new Error(`unblocking ${address}: ${error.message}`)));
     return errors;
   }

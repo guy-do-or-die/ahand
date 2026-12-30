@@ -148,9 +148,10 @@ const privyTest: WalletKind<{ kind: "privy-test"; account: number }> = {
 };
 
 /** A Farcaster client's own account: the app is already in with it, so nothing is ever chosen. */
-const farcaster: WalletKind<{ kind: "farcaster"; account: 1 | 2 | 3 | 4 | 5 }> = {
-  async prepare(_context, _spec, world) {
+const farcaster: WalletKind<Extract<WalletSpec, { kind: "farcaster" }>> = {
+  async prepare(_context, spec, world) {
     if (world.target !== "stand") throw new Error("the stand-in Farcaster client signs with the stand's unlocked anvil accounts: the stand only");
+    if (spec.ether === "none") await world.empty(account(spec.account).address as Address);
   },
   async choose() {},
   entry: (page) => page.locator('[data-demo="a-farcaster-client-asks-nothing"]'),

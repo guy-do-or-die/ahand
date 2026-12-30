@@ -25,7 +25,9 @@ export const USE_CASES: UseCase[] = [
   { id: "uc:one-give", name: "Exactly one Give: several winners means several Hands", reach: "browser" },
   { id: "uc:no-disputes", name: "No disputes: the raiser decides; anyone refunds after expiry", reach: "browser" },
   { id: "uc:hidden", name: "Private / hidden asks, anonymous shakers", reach: "browser" },
-  { id: "uc:boards", name: "Public boards and catalogues: no list of public hands", reach: "not-built" },
+  { id: "uc:boards", name: "Public boards: the page of open hands, from an open list anybody can run", reach: "browser" },
+  { id: "uc:free", name: "aHand pays the network's fee of a hand with no reward", reach: "browser" },
+  { id: "uc:notifications", name: "Notifications in a Farcaster client: an answer, a reply, a thank", reach: "browser" },
   { id: "uc:smart-wallets", name: "Smart-contract wallets (Safe, Privy, 7702)", reach: "browser" },
   { id: "uc:blocking-token", name: "Hostile or pausing tokens: a blocked payee waits", reach: "browser" },
   { id: "uc:permissionless", name: "Permissionless finalization: strangers refund and withdraw to the payee", reach: "browser" },
@@ -53,6 +55,8 @@ export const USE_CASES: UseCase[] = [
   { id: "flow:fund", name: "Send money to a fund: under the receipt, or from one's own answer", reach: "browser" },
   { id: "flow:down", name: "Put a 👎: the days left, the price, where the money goes", reach: "browser" },
   { id: "flow:person", name: "A person's sheet: their Signals, and recording a 🤝 or a 🙏", reach: "browser" },
+  { id: "flow:open-hands", name: "Open hands: the page anyone finds a public hand on", reach: "browser" },
+  { id: "flow:comments", name: "Comments under a public hand, a visitor's and the raiser's", reach: "browser" },
   { id: "flow:about-pages", name: "Print, the page about the contract, without us", reach: "browser" },
 ];
 

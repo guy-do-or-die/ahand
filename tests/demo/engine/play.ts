@@ -16,14 +16,15 @@ import { chainNow, handsCount } from "../../e2e/lib/rpc";
 import { Director, directorOptionsFromEnv, type Cast } from "./director";
 import { baselineOf, checkAll } from "./expect";
 import type { Check, Expectation, Scenario } from "./scenario";
-import { captionOf, run, type Actor, type Ctx } from "./verbs";
+import { captionOf, holderOf, run, type Actor, type Ctx } from "./verbs";
 import { domOn, recordDom, saveDom, type StepMark } from "./dom";
 import { captionIn, DIRECTOR_WORDS, LENS, LOCALE, nameIn, PHONE_LIKE, roleIn, THEME, VIEWPORT } from "./lang";
 import { preflight } from "./preflight";
 import { targetOf } from "./target";
 import { walletOf, walletOnTarget } from "./wallets";
 import { watch } from "./watch";
-import { clientPage, hostOf, openClient, settleClient } from "./farcaster";
+import { clientPage, hostOf, notifyClient, openClient, serve, settleClient } from "./farcaster";
+import { SiteServers } from "./services";
 import { dollars, World } from "./world";
 
 /**
@@ -63,6 +64,14 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
   try {
     await warmDevServer(browser, world);
     if (scenario.opensHand1 && world.target === "stand" && (await handsCount(world.chain, world.core)) === 0n) world.seed("public");
+    if (scenario.site?.length) {
+      world.servers = new SiteServers(world, scenario.site, async (note) => {
+        const actor = actors.get(note.token);
+        if (actor) await notifyClient(hostOf(actor.page), note);
+        return actor !== undefined;
+      });
+      await world.servers.start();
+    }
     let index = 0;
     for (const [key, base] of Object.entries(scenario.personas)) {
       const persona = { ...base, color: director.colorOf(index++, base) };
@@ -89,9 +98,14 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
       let screen = page;
       if (persona.wallet.kind === "farcaster") {
         const site = world.stand.site!;
-        await openClient(page, site, { url: `${site}/`, rpc: world.rpcUrl, account: walletOf(persona.wallet).address(persona.wallet as never)! });
+        await serve(page, site);
+        await world.servers?.serve(context);
+        await openClient(page, site, { url: `${site}/`, ...holderOf(world, key, persona) });
         screen = clientPage(page, site);
-      } else await page.goto("/");
+      } else {
+        await world.servers?.serve(context);
+        await page.goto("/");
+      }
       // Screens open in the calm view; the checks read the proof, which stands under the lens.
       // A persona with `lens: false` keeps the calm view, as an ordinary person sees it.
       if (persona.lens !== false && LENS === "on") await lensOn(screen);

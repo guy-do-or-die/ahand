@@ -22,6 +22,8 @@ export interface Sent {
 
 export interface Watched {
   sent: Sent[];
+  /** The kinds of the events the page handed to relays, in order. */
+  published: number[];
   offHost: string[];
   errors: string[];
   loads: number;
@@ -76,7 +78,7 @@ function watchScript(prompts: string): void {
 }
 
 export async function watch(context: BrowserContext, options: { localOnly: boolean }): Promise<Watched> {
-  const w: Watched = { sent: [], offHost: [], errors: [], loads: 0, fragmentsAfterLoad: 0, prompt: false };
+  const w: Watched = { sent: [], published: [], offHost: [], errors: [], loads: 0, fragmentsAfterLoad: 0, prompt: false };
   if (options.localOnly) {
     await context.route(
       (url) => url.hostname !== LOCAL_HOST,
@@ -99,6 +101,10 @@ export async function watch(context: BrowserContext, options: { localOnly: boole
   });
   const listen = (page: Page) => {
     page.on("websocket", (socket) => {
+      socket.on("framesent", ({ payload }) => {
+        const kind = /^\["EVENT",.*"kind":(\d+)/.exec(String(payload))?.[1];
+        if (kind) w.published.push(Number(kind));
+      });
       const at = hostOf(socket.url().replace(/^ws/, "http"));
       if (at) w.sent.push({ url: socket.url(), ...at, methods: [] });
     });

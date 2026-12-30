@@ -106,6 +106,8 @@ describe("the public test network's fields", () => {
     expect(parseConfig({ ...sepolia, sponsor: true }).sponsor).toBe(true);
     expect(() => parseConfig({ ...sepolia, sponsor: "yes" })).toThrow("sponsor");
     expect(() => parseConfig({ ...sepolia, sponsor: true, gas: undefined, privy: undefined })).toThrow("sponsor");
+    // A stand has no Privy; there it pays for a Farcaster client's own wallet.
+    expect(parseConfig({ ...example, sponsor: true }).sponsor).toBe(true);
   });
 
   test("its RPC is the chain's own with two other providers behind it, each of which takes the log window in one read", () => {
