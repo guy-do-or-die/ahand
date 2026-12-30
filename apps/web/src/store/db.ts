@@ -46,8 +46,8 @@ import type { Intent } from "../wallet/send";
 
 export const DB_NAME = "ahand";
 /** A new store is a new version. An upgrade makes whichever stores are missing, so it starts from any earlier version. */
-export const DB_VERSION = 11;
-export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors", "voices", "copies"] as const;
+export const DB_VERSION = 12;
+export const STORES = ["books", "hands", "inbox", "outbox", "shaken", "prefs", "vault", "escrow", "sends", "heard", "given", "held", "links", "watches", "cursors", "voices", "copies", "whys"] as const;
 export type StoreName = (typeof STORES)[number];
 
 export type Mode = "public" | "unlisted" | "hidden";
@@ -410,6 +410,26 @@ export interface VoiceRecord {
   wallet?: BitsocialWallet;
 }
 
+/**
+ * The words of a 👎 this device put (screens/down/why.ts), from the press until the relays keep
+ * them, and after: the sealed event itself, which only its writer and the Hand's readers can
+ * open, so the device can give it back to a relay that lost it. `id` is the 👎's own place,
+ * `<transaction>:<log>`. The words are the author's own and go to every reader of the Hand: they
+ * are kept as they were sent.
+ */
+export interface WhyKept {
+  id: string;
+  /** `handKey` of the Hand. */
+  hand: string;
+  text: string;
+  /** Who reads them: everyone, or the holders of the Hand's link. */
+  mode: "public" | "link";
+  /** The sealed record, signed once by a key nobody keeps. */
+  event: NostrEvent;
+  /** When the relays last served it back (ms, `deviceClock`); absent while it has not gone out. */
+  stored?: number;
+}
+
 interface EscrowRecord {
   intent: string;
   iv: Uint8Array;
@@ -500,6 +520,7 @@ function upgrade(db: IDBDatabase): void {
   if (!has("cursors")) db.createObjectStore("cursors", { keyPath: "id" });
   if (!has("voices")) db.createObjectStore("voices", { keyPath: "hand" });
   if (!has("copies")) db.createObjectStore("copies", { keyPath: "id" }).createIndex("by", "by");
+  if (!has("whys")) db.createObjectStore("whys", { keyPath: "id" }).createIndex("hand", "hand");
 }
 
 /** The open database. Rejects where storage is refused (some private windows): callers carry on without it. */
@@ -638,6 +659,7 @@ interface Records {
   watches: WatchRecord;
   cursors: CursorRecord;
   voices: VoiceRecord;
+  whys: WhyKept;
 }
 type Keyed = keyof Records;
 
@@ -980,7 +1002,7 @@ export async function all<S extends Keyed>(store: S): Promise<Records[S][]> {
 }
 
 /** The records of hands, inbox or shaken that belong to one Hand (`handKey`). */
-export async function forHand<S extends "hands" | "inbox" | "shaken">(store: S, hand: string): Promise<Records[S][]> {
+export async function forHand<S extends "hands" | "inbox" | "shaken" | "whys">(store: S, hand: string): Promise<Records[S][]> {
   return fromStoredAll(store, await single(store, "readonly", (s) => s.index("hand").getAll(hand) as IDBRequest<Records[S][]>));
 }
 
