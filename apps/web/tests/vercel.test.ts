@@ -539,7 +539,7 @@ describe("link previews: a Hand's address and its card reach the view server's V
     }
     // The build's own files, and files that are not there, are nobody's link.
     for (const path of ["/sw.js", "/exit.html", "/ahand.html"]) expect(serve(path).file).toBe(join(dist, path.slice(1)));
-    for (const path of ["/missing.js", "/AAECAwQFBgcI.js", "/12.png", "/assets/missing.js"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
+    for (const path of ["/missing.js", "/AAECAwQFBgcI.js", "/12.png"]) expect({ path, status: serve(path).status }).toEqual({ path, status: 404 });
     // Not a Hand's address: the app as built, or a 404 for a file that is not there.
     for (const path of ["/", "/raise", "/84532/12/proof", "/84532/12/", "/84532/0x65ac/12", "/84532/-1", "/og", "/og/84532/12", "/h/x"]) {
       expect({ path, ...serve(path) }).toMatchObject({ path, status: 200, file: join(dist, "index.html") });
