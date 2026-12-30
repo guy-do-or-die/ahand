@@ -31,7 +31,7 @@ import { LangSwitch } from "./LangSwitch";
 import { Notifications } from "./TellMe";
 import { LensToggle } from "./LensToggle";
 import { hidePerson, type PersonRole, type PersonShown } from "./person";
-import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting, type WaitingKind } from "./signals";
+import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting, type WaitingKind, type WaitingWays } from "./signals";
 import { keptListOf } from "../screens/thank/thanked";
 import { Section } from "../ui/Sectioned";
 import { keysPlace, useComing } from "../screens/my/parts";
@@ -589,12 +589,13 @@ function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | 
 }
 
 /**
- * For each account in on this page, the Hands of which nothing can ever wait for it here: those
- * thanked along a route that does not name it, those whose 🤝 it took, and those it raised whose
- * list names an author.
+ * For each account in on this page, what the looks for what waits keep between them (signals.tsx
+ * `WaitingWays`): the Hands of which nothing can ever wait for it here (those thanked along a route
+ * that does not name it, those whose 🤝 it took, those that went back, and those it raised whose
+ * list names an author), how often a Hand's route could not be read, and the 🤝 calls made.
  * Finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
-const NEVER = new Map<Address, Set<bigint>>();
+const KNOWN = new Map<Address, Required<Pick<WaitingWays, "never" | "failed" | "calls">>>();
 /**
  * The screens over which the own sheet reads the account's shelf of raises: the raiser's own (/raise,
  * /thank, the raised list and a raised Hand's page) and those of neither side. A list, not the
@@ -609,11 +610,12 @@ function raisersSide({ name, params }: Resolved): boolean {
   if (name === "my") return params.list === "raised" || (params.list === undefined && params.given === undefined);
   return RAISERS.has(name);
 }
-function neverOf(account: Address): Set<bigint> {
-  const known = NEVER.get(account) ?? new Set<bigint>();
-  NEVER.set(account, known);
+function knownOf(account: Address): Required<Pick<WaitingWays, "never" | "failed" | "calls">> {
+  const known = KNOWN.get(account) ?? { never: new Set<bigint>(), failed: new Map<bigint, number>(), calls: new Map() };
+  KNOWN.set(account, known);
   return known;
 }
+
 
 /**
  * What Signals holds of a person (signals.tsx): in the viewer's own sheet and in anyone's. The
@@ -668,7 +670,7 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
     let live = true;
     // A 🙏 of a Hand with data takes its whole list: the account's record of the raise holds it, and so does an answer kept here.
     const listOf = (handId: bigint, dataHash: Hex, thanked: Hex) => keptListOf(config.chain.id, place.core, handId, dataHash, thanked);
-    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), { never: neverOf(address), listOf }).then(
+    readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), { ...knownOf(address), listOf }).then(
       (found) =>
         live &&
         setWaiting({

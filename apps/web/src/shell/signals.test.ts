@@ -111,27 +111,29 @@ describe("the 🤝 one look finds", () => {
   test("Hands thanked along another route do not stand in the way of those that can be taken, and are read once; a read that failed is asked again", async () => {
     const many = Array.from({ length: 24 }, (_, at) => BigInt(at + 1));
     const { client } = node((name) => {
-      if (name === "handsCount") return 0n;
+      if (name === "handsCount") return 24n;
+      if (name === "hands") return handOf(OTHER);
       if (name === "shakeMinted") return false;
-      if (name === "thanks") return [`0x${"11".repeat(32)}`, ZERO];
+      if (name === "thanks") return [THANKED, ZERO];
       throw new Error(`unexpected call: ${name}`);
     });
     const asked: bigint[] = [];
     let down = true;
+    // The ten newest went along another route; Hand 14's could not be read at first.
     const callOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint) => {
       asked.push(handId);
-      if (handId === 11n && down) throw new Error("no answer");
-      return handId <= 10n ? undefined : { to: SIGNALS, data: "0x" };
+      if (handId === 14n && down) throw new Error("no answer");
+      return handId >= 15n ? undefined : { to: SIGNALS, data: "0x" };
     }) as never;
     const never = new Set<bigint>();
     const first = await readWaiting(client, PLACE, ACCOUNT, many, { never, shakeOf: callOf });
-    expect(first.shake.map(({ handId }) => handId)).toEqual(many.slice(11, 19));
-    expect([...never]).toEqual(many.slice(0, 10));
+    expect(first.shake.map(({ handId }) => handId)).toEqual([13n, 12n, 11n, 10n, 9n, 8n, 7n, 6n]);
+    expect([...never].sort((a, b) => Number(a - b))).toEqual(many.slice(14));
     down = false;
     asked.length = 0;
     const second = await readWaiting(client, PLACE, ACCOUNT, many, { never, shakeOf: callOf });
-    expect(second.shake.map(({ handId }) => handId)).toEqual(many.slice(10, 18));
-    expect(asked).toEqual(many.slice(10, 18));
+    expect(second.shake.map(({ handId }) => handId)).toEqual([14n, 13n, 12n, 11n, 10n, 9n, 8n, 7n]);
+    expect(asked).toEqual([14n, 13n, 12n, 11n, 10n, 9n, 8n, 7n]);
   });
 });
 
@@ -179,15 +181,16 @@ describe("the 🤝 the chain names", () => {
     expect(asked.filter((handId) => handId === 16n)).toHaveLength(0);
   });
 
-  test("a Hand this device passed on is read the device's way, and is not read twice; a node that fails the chain's look leaves those offered", async () => {
-    const { client } = node((name, args) => {
-      if (name === "handsCount") return 3n;
-      if (name === "hands") return handOf(OTHER);
+  test("a Hand this device passed on is read before newer Hands of others, Signals is asked of all of them alike, and a call made is not read again; a node that fails Signals offers no 🤝", async () => {
+    let signalsDown = false;
+    const { client, seen } = node((name, args) => {
+      if (name === "handsCount") return 4n;
+      // Hand 4 is still open: it is never named with the account, though this device passed it on.
+      if (name === "hands") return args[0] === 4n ? [OTHER, 1_800_010_000, 1_800_000_000, 0, OTHER, 250, 7000, 10n, OTHER, ZERO] : handOf(OTHER);
       if (name === "raiseMinted") return true;
-      if (name === "thanks") return [THANKED, ZERO];
-      // The chain's look fails at Signals; the device's own pass was asked first.
+      if (name === "thanks") return [args[0] === 4n ? ZERO : THANKED, ZERO];
       if (name === "shakeMinted") {
-        if (args[0] !== 2n) throw new Error("no answer");
+        if (signalsDown) throw new Error("no answer");
         return false;
       }
       throw new Error(`unexpected call: ${name}`);
@@ -197,9 +200,71 @@ describe("the 🤝 the chain names", () => {
       asked.push(handId);
       return { to: SIGNALS, data: "0x" };
     }) as never;
-    const waiting = await readWaiting(client, PLACE, ACCOUNT, [2n], { shakeOf });
-    expect(waiting.shake.map(({ handId }) => handId)).toEqual([2n]);
-    expect(asked).toEqual([2n]);
+    const calls = new Map();
+    const first = await readWaiting(client, PLACE, ACCOUNT, [2n, 4n], { shakeOf, calls });
+    expect(first.shake.map(({ handId }) => handId)).toEqual([2n, 3n, 1n]);
+    expect(asked).toEqual([2n, 3n, 1n]);
+    const held = seen.reads.filter(({ name }) => name === "shakeMinted");
+    expect(held).toHaveLength(3);
+    asked.length = 0;
+    const second = await readWaiting(client, PLACE, ACCOUNT, [2n, 4n], { shakeOf, calls });
+    expect(second.shake.map(({ handId }) => handId)).toEqual([2n, 3n, 1n]);
+    expect(asked).toEqual([]);
+    signalsDown = true;
+    const third = await readWaiting(client, PLACE, ACCOUNT, [2n, 4n], { shakeOf, calls });
+    expect(third.shake).toEqual([]);
+  });
+
+  test("Hands whose route failed twice stand behind the rest, so a few a node cannot serve never hold the look", async () => {
+    const { client } = node((name) => {
+      if (name === "handsCount") return 12n;
+      if (name === "hands") return handOf(OTHER);
+      if (name === "thanks") return [THANKED, ZERO];
+      if (name === "shakeMinted") return false;
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const asked: bigint[] = [];
+    // The eight newest can never be read here; Hand 1 names the account.
+    const shakeOf = (async (_client: unknown, _signals: unknown, _core: unknown, handId: bigint) => {
+      asked.push(handId);
+      if (handId >= 5n) throw new Error("no answer");
+      return handId === 1n ? { to: SIGNALS, data: "0x" } : undefined;
+    }) as never;
+    const ways = { never: new Set<bigint>(), failed: new Map<bigint, number>(), shakeOf };
+    for (let look = 0; look < 2; look++) expect((await readWaiting(client, PLACE, ACCOUNT, [], ways)).shake).toEqual([]);
+    expect(asked).toEqual([12n, 11n, 10n, 9n, 8n, 7n, 6n, 5n, 12n, 11n, 10n, 9n, 8n, 7n, 6n, 5n]);
+    asked.length = 0;
+    const third = await readWaiting(client, PLACE, ACCOUNT, [], ways);
+    expect(asked.slice(0, 4)).toEqual([4n, 3n, 2n, 1n]);
+    expect(third.shake.map(({ handId }) => handId)).toEqual([1n]);
+  });
+
+  test("with no forwarder configured the chain's own Multicall3 takes the reads, 200 a request with a Hand's two reads in one, and a closed Hand with no thank read so is never asked of again", async () => {
+    const requests: number[] = [];
+    const { client, seen } = node((name, args) => {
+      if (name === "handsCount") return 150n;
+      if (name === "hands") return handOf(OTHER);
+      // Hand 150 went back to its raiser.
+      if (name === "thanks") return [args[0] === 150n ? ZERO : THANKED, ZERO];
+      if (name === "shakeMinted") return true;
+      throw new Error(`unexpected call: ${name}`);
+    });
+    const views = (client as unknown as { readContract: (one: unknown) => Promise<unknown> }).readContract;
+    Object.assign(client, {
+      chain: { id: 1, contracts: { multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11" } } },
+      async multicall({ contracts, multicallAddress }: { contracts: unknown[]; multicallAddress: Address }) {
+        expect(multicallAddress).toBe("0xcA11bde05977b3631167028862bE2a173976CA11");
+        requests.push(contracts.length);
+        return Promise.all(contracts.map((one) => views(one)));
+      },
+    });
+    const never = new Set<bigint>();
+    await readWaiting(client, PLACE, ACCOUNT, [], { never });
+    // 300 reads of Core in two requests, then Signals for the 149 thanked Hands in one.
+    expect(requests).toEqual([200, 100, 149]);
+    expect(never.has(150n)).toBe(true);
+    expect(never.size).toBe(150);
+    expect(seen.reads.filter(({ name }) => name === "thanks")).toHaveLength(150);
   });
 });
 
