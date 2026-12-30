@@ -717,6 +717,23 @@ dialog.ah-sheet .ah-sheet__panel {
   margin-left: 10px;
   vertical-align: middle;
 }
+/* Where the clipboard is closed (a frame that gives none), the words that say so and the link to
+   select by hand go under the name's line, never beside the glyph: the glyph's wrappers give way,
+   so the glyph stays where it stood after the name, and what follows it starts a block of its own. */
+.ah-person__link:has(.ah-copy[data-state="failed"]),
+.ah-person__link:has(.ah-copy[data-state="failed"]) > .ah-stack {
+  display: contents;
+}
+.ah-person__link:has(.ah-copy[data-state="failed"]) .ah-copy {
+  /* The 10px the wrapper stood off by, less the press area's own 8px reach. */
+  margin-left: 2px;
+  vertical-align: middle;
+}
+.ah-person__link:has(.ah-copy[data-state="failed"]) .ah-label,
+.ah-person__link:has(.ah-copy[data-state="failed"]) .ah-meta {
+  display: block;
+  margin-top: 8px;
+}
 /* A name that opens the account's page (or, in a client, its profile there) is the app's name that
    opens: the dotted line, in ink under the pointer. */
 @media (hover: hover) {
