@@ -19,7 +19,7 @@ import { setBlocked } from "../../e2e/lib/feat-thank/fixtures";
 import { abiOf, balanceOf, chainNow, hands, jump, pending, rpc, thanks, type Rpc } from "../../e2e/lib/rpc";
 import { REPO_ROOT, runProgram, standSlot, type StandInfo } from "../../e2e/lib/stand";
 import type { Persona, Scenario, SignalHand, Token } from "./scenario";
-import type { SiteServers } from "./services";
+import type { Place, SiteServers } from "./services";
 import { standFileOf, targetOf, targetStand, type Target, type TargetStand } from "./target";
 import { walletOf } from "./wallets";
 
@@ -166,6 +166,12 @@ export class World {
   private config(): { signals?: { address: Address }; funds?: { address: Address; name: string }[] } {
     const file = join(dirname(standFileOf(this.target)), "config.json");
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  }
+
+  /** This world, for the site's own servers (services.ts). */
+  place(): Place {
+    const { site, relay } = this.stand;
+    return { site: site!, relay: relay!, rpcUrl: this.rpcUrl, chainId: this.chainId, core: this.core, config: this.config() };
   }
 
   /** Signals, as the app of this target names it; a target whose configuration names none has no page for it. */

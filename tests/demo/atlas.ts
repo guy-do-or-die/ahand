@@ -22,7 +22,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { chromium, expect, webkit, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, webkit, type Browser, type BrowserContext, type Page } from "@playwright/test";
+
+import type { Address } from "viem";
 
 import { slotInUse } from "../../infra/stand/stand.ts";
 import { quiet, visit } from "../e2e/guards/lib/guard";
@@ -32,18 +34,19 @@ import { devicePut, handKey } from "../e2e/lib/feat-my/store";
 import { lensOn } from "../e2e/lib/lens";
 import { runProgram } from "../e2e/lib/stand";
 import { HOLD_PRESS_MS } from "../e2e/lib/ways";
+import { SiteServers } from "./engine/services";
 
 const argv = process.argv.slice(2);
 const ENGINE = resolve(import.meta.dirname, "../..");
 /** The checkout whose app the atlas shows: this one, or --repo. */
 const REPO = argv.includes("--repo") ? resolve(argv[argv.indexOf("--repo") + 1]!) : ENGINE;
 const OUT = argv.includes("--out") ? resolve(argv[argv.indexOf("--out") + 1]!) : join(ENGINE, "tests/demo/.atlas");
-const list = (flag: string, all: string[]) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1]!.split(",") : all);
-const LANGS = list("--langs", ["ru", "en"]) as ("ru" | "en")[];
-const THEMES = list("--themes", ["light", "dark"]) as ("light" | "dark")[];
-const LENSES = list("--lens", ["off", "on"]) as ("off" | "on")[];
+const listOf = (flag: string, all: string[]) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1]!.split(",") : all);
+const LANGS = listOf("--langs", ["ru", "en"]) as ("ru" | "en")[];
+const THEMES = listOf("--themes", ["light", "dark"]) as ("light" | "dark")[];
+const LENSES = listOf("--lens", ["off", "on"]) as ("off" | "on")[];
 /** A phone (390) and a desktop (1280), as tests/e2e/shots.spec.ts takes them. */
-const WIDTHS = list("--widths", ["390", "1280"]).map(Number);
+const WIDTHS = listOf("--widths", ["390", "1280"]).map(Number);
 /** The engine that draws the pages: Chromium, or WebKit (Safari's) with --engine webkit. */
 const ENGINE_NAME = argv.includes("--engine") ? argv[argv.indexOf("--engine") + 1]! : "chromium";
 const ONLY = argv.includes("--only") ? argv[argv.indexOf("--only") + 1]!.split(",") : undefined;
@@ -52,6 +55,10 @@ const bun = process.execPath;
 
 type Fixture = Record<string, string> & { handId: string; address: string };
 export interface Seeded {
+  /** What some cards share, made on first use: the open list with its Hands and their comments, Handy, and a Hand thanked just now. */
+  list?: Promise<SiteServers>;
+  handy?: Promise<SiteServers>;
+  thanked?: Promise<{ handId: string; giveLink: string; giveHash: string }>;
   /** The stand's slot, for the tools a card runs on it. */
   slot: number;
   chainId: number;
@@ -66,6 +73,8 @@ export interface Card {
   screen: string;
   state: { en: string; ru: string };
   go(page: Page): Promise<void>;
+  /** The site's own servers it needs beside the stand (engine/services.ts), told to the page's browser before it opens. */
+  site?: (context: BrowserContext) => Promise<void>;
   live?: string;
   /** What shows the screen is ready (the shell's main region by default). */
   ready?: (page: Page) => Promise<void>;
@@ -226,6 +235,69 @@ export function cards(s: Seeded): Card[] {
       await expect(page.getByTestId("my-answer").first()).toBeVisible({ timeout: 30_000 });
     },
   };
+  const folder = join(REPO, "infra/stand/.run", String(s.slot));
+  /**
+   * A Hand thanked just now, by its number: a 👎 may be put for 30 days, and the seed's own thanked
+   * Hand is older, since the seed moves the chain's clock past another Hand's end.
+   */
+  const justThanked = (page: Page) =>
+    (s.thanked ??= (async () => {
+      const craft = (...args: string[]) => JSON.parse(runProgram("tests/e2e/lib/craft.ts", [...args, "--stand", join(folder, "stand.json")]).stdout) as { address: string; handId: string; giveHash: string };
+      const raised = craft("raise", "--title", "Who can water my plants while I am away?", "--content", "Two weeks, every other day.", "--reward", "20");
+      const give = craft("give", raised.address, "--giver", "4");
+      const context = await page.context().browser()!.newContext({ baseURL: s.site });
+      try {
+        const own = await context.newPage();
+        await own.goto("/thank");
+        await own.getByTestId("thank-input").fill(give.address);
+        await own.getByTestId("thank-open").click();
+        await expect(own.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+        await pickDevAccount(own, 1);
+        await expect(own.getByTestId("thank-swipe")).toBeEnabled({ timeout: 20_000 });
+        await own.getByTestId("thank-swipe").click({ delay: HOLD_PRESS_MS });
+        await expect(own.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+      } finally {
+        await context.close();
+      }
+      return { handId: raised.handId, giveLink: give.address, giveHash: give.giveHash };
+    })());
+  /** The open list and Handy, which a stand does not run: a card that needs one shows no live link. */
+  const handy = () =>
+    (s.handy ??= (async () => {
+      const up = new SiteServers(place(), ["handy"]);
+      await up.start();
+      return up;
+    })());
+  const place = () => {
+    const read = (file: string) => JSON.parse(readFileSync(join(folder, file), "utf8"));
+    const stand = read("stand.json") as { site: string; relay: string; rpc: string; chainId: number; core: Address };
+    return { ...stand, rpcUrl: stand.rpc, config: read("config.json") };
+  };
+  const list = () =>
+    (s.list ??= (async () => {
+      const up = new SiteServers(place(), ["list"]);
+      await up.start();
+      const raise = (title: string, reward: string, content: string) => {
+        const flags = ["raise", "--title", title, "--reward", reward, "--mode", "public", "--content", content, "--stand", join(folder, "stand.json")];
+        return up.offer({ link: (JSON.parse(runProgram("tests/e2e/lib/craft.ts", flags).stdout) as { address: string }).address, title, content });
+      };
+      await raise("Who can lend a projector for one evening?", "0", "For a film night in the yard. Back the next morning.");
+      await raise("Who knows how to read this old handwriting?", "20", "Two letters from 1911, in German.");
+      const piano = await raise("Who can take in an old piano for free?", "50", "It plays, but wants tuning. The reward is for the one who takes it away.");
+      await up.comment(piano, "Which floor is it on, and is there a lift?");
+      await up.comment(piano, "Is it an upright or a grand?");
+      return up;
+    })());
+  const listed = (card: Omit<Card, "site">): Card => ({ ...card, site: async (context) => (await list()).serve(context) });
+  const withHandy = (card: Omit<Card, "site">): Card => ({ ...card, site: async (context) => (await handy()).serve(context) });
+  const openHands = async (page: Page) => {
+    await page.goto("/hands", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("hands-item")).toHaveCount(3, { timeout: 30_000 });
+  };
+  const ask = async (page: Page) => {
+    await page.goto("/handy", { waitUntil: "networkidle" });
+    await page.getByTestId("shell-handy-starter").first().click();
+  };
   return [
     plain("landing", "/", "the start", "начало"),
     plain("raise", "/raise", "empty form", "пустая форма"),
@@ -279,6 +351,37 @@ export function cards(s: Seeded): Card[] {
     person("money: add money", "деньги: добавить", "add", { account: 2 }),
     person("money: take out, filled in", "деньги: вывести, форма заполнена", "out", { account: 2, fill: true }),
     person("money: take out, no ETH for the cost", "деньги: вывести, нет ETH на стоимость", "out", { account: 3, broke: true }),
+    plain("person", `/p/${s.accounts.shakerA}`, "another person's page", "страница другого человека", async (page) => void (await expect(page.getByTestId("person-block")).toBeVisible({ timeout: 20_000 }))),
+    listed({ screen: "hands", state: { en: "open hands", ru: "открытые руки" }, go: openHands }),
+    listed({
+      screen: "hand",
+      state: { en: "open, public, asked about under it", ru: "открыта, публичная, под ней вопросы" },
+      go: async (page) => {
+        await openHands(page);
+        await page.getByTestId("hands-item").filter({ hasText: "piano" }).locator("a").click();
+      },
+      ready: async (page) => {
+        await expect(page.getByTestId("hand-comments")).toContainText("upright", { timeout: 30_000 });
+        // The two buttons hold to the window's foot until the page reaches their own place: at its end they cover no comment.
+        await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      },
+    }),
+    withHandy({ screen: "handy", state: { en: "before the first question", ru: "до первого вопроса" }, go: at("/handy"), ready: async (page) => void (await expect(page.getByTestId("shell-handy-starter").first()).toBeVisible({ timeout: 20_000 })) }),
+    withHandy({ screen: "handy", state: { en: "a question answered (the answer is the atlas's own)", ru: "ответ на вопрос (сам ответ написан для атласа)" }, go: ask, ready: async (page) => void (await expect(page.getByTestId("shell-handy-chat")).toHaveAttribute("data-busy", "false", { timeout: 20_000 })) }),
+    {
+      screen: "down",
+      state: { en: "the raiser, after the thank", ru: "поднявший руку, после «спасибо»" },
+      go: async (page) => {
+        const { handId, giveLink, giveHash } = await justThanked(page);
+        await page.goto("/", { waitUntil: "networkidle" });
+        // The device that thanked keeps the answer: the 👎 names its helper from there.
+        const { chainId, core } = place();
+        await devicePut(page, [{ store: "inbox", value: { id: giveHash, hand: handKey(chainId, core, handId), giveLink, firstSeen: Math.floor(Date.now() / 1000) } }]);
+        await page.goto(`/down/raised/${handId}`, { waitUntil: "networkidle" });
+        await pickDevAccount(page, 1);
+      },
+      ready: async (page) => void (await expect(page.getByTestId("down-price")).toBeVisible({ timeout: 30_000 })),
+    },
     plain("print", "/print", "empty", "пусто"),
     plain("check", "/check", "empty", "пусто"),
     plain("core", "/core", "the contract", "контракт"),
@@ -303,15 +406,11 @@ export function cards(s: Seeded): Card[] {
 const NOT_IN_ATLAS: Record<string, string> = {
   gallery: "the local workbench of components (gallery.html), not a screen people see",
   "dev-wallet": "the local builds' test wallet, not a screen people see",
-  down: "a Down needs a Hand that has ended, a signed reply kept on the giver's device and Signals on the stand, which the atlas's seed does not make",
-  handy: "Handy's conversation in a tab of its own: it needs Handy's server, which a stand does not run, so a card would show only that Handy is not on the site",
-  hands: "the open Hands of a list: it needs a list's node, which a stand does not run, so a card would show only that there is no such page",
 };
 
 /** Atlas screens that are not routes of the app, with the reason. */
 const NOT_A_ROUTE: Record<string, string> = {
   exit: "exit.html, a file of the build that works without the site",
-  person: "the person sheet, a layer over any page, opened from the header",
 };
 
 /** One JSON-RPC call to the stand's chain. */
@@ -363,6 +462,7 @@ async function shoot(browser: Browser, s: Seeded, card: Card, slug: string): Pro
           reducedMotion: "reduce",
         });
         await quiet(context, s.site);
+        await card.site?.(context);
         const page = await context.newPage();
         page.on("dialog", (d) => void d.accept());
         try {
@@ -401,7 +501,7 @@ const SCREEN_NAMES: Record<string, [string, string]> = {
   care: ["Care", "Забота о руке"], my: ["My hands", "Мои руки"], print: ["Print", "Печать"], check: ["Check", "Проверка"], core: ["The contract", "Контракт"],
   "without-us": ["Without us", "Без нас"],
   paper: ["The whitepaper", "Белая книга"],
-  "not-found": ["No such page", "Нет такой страницы"], exit: ["The exit page", "Страница выхода"], person: ["The person sheet", "Лист человека"],
+  "not-found": ["No such page", "Нет такой страницы"], exit: ["The exit page", "Страница выхода"], person: ["A person", "Человек"], hands: ["Open hands", "Открытые руки"], handy: ["Handy", "Handy"], down: ["👎", "👎"], tip: ["A tip", "Чаевые"],
 };
 /** The switches' own words. */
 const VALUE_NAMES: Record<string, [string, string]> = { light: ["light", "светлая"], dark: ["dark", "тёмная"], off: ["lens off", "лупа выкл."], on: ["lens on", "лупа вкл."], "390": ["phone", "телефон"], "1280": ["desktop", "десктоп"] };
@@ -505,6 +605,7 @@ async function main(): Promise<void> {
       }
     } finally {
       await browser.close();
+      await (await s.list?.catch(() => undefined))?.stop();
     }
     writeFileSync(join(OUT, "index.html"), page(s, rows, slot));
     const expected = WIDTHS.length * LANGS.length * THEMES.length * LENSES.length;

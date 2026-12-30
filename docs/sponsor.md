@@ -105,6 +105,7 @@ The test site builds the function where `base-sepolia.json` has `"sponsor": true
 
 - `apps/sponsor/tests/sponsor.test.ts`: what passes and what is refused, the login, the bounds, the three ways a sending ends. One raise a day for a login and for an address, the own free Hand's thanks after the day's raise, another's Hand and a Hand with a reward, a lost thanks pressed again, and `SPONSOR_RAISES=off`. `apps/sponsor/tests/redis.test.ts` runs the store's scripts on a real Redis.
 - `apps/web/src/wallet/freeop.test.ts`: the app's side; `apps/web/src/wallet/free.test.ts`: what a screen is told is free, by kind.
+- `tests/demo`, the scenario `free-hand`: two people in a stand-in of Farcaster's phone app, with no ether, raise and thank through the built app, its own policy and this server, on a stand.
 - `bun apps/web/tests/sponsor-fork.ts`: the app's own send and this server over the real EntryPoint, account and Core on a local fork: a person with nothing raises and thanks, then everything it must refuse, and nodes that fail. Run by hand; it reads a public RPC.
 
 Licence: `@ahand/sponsor` is AGPL-3.0-only (`apps/sponsor/LICENSE`).

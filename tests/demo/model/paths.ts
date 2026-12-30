@@ -103,6 +103,9 @@ export function traceOf(s: Scenario): Trace[] {
       case "open":
         opened.set(who, handOfLink.get(step.link) ?? "");
         break;
+      case "find":
+        opened.set(who, step.hand);
+        break;
       case "rebuild":
         handOfLink.set(step.as, step.hand);
         break;

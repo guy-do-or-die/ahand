@@ -65,7 +65,7 @@ export async function play(written: Scenario, browser: Browser, info: TestInfo):
     await warmDevServer(browser, world);
     if (scenario.opensHand1 && world.target === "stand" && (await handsCount(world.chain, world.core)) === 0n) world.seed("public");
     if (scenario.site?.length) {
-      world.servers = new SiteServers(world, scenario.site, async (note) => {
+      world.servers = new SiteServers(world.place(), scenario.site, async (note) => {
         const actor = actors.get(note.token);
         if (actor) await notifyClient(hostOf(actor.page), note);
         return actor !== undefined;

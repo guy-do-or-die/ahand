@@ -53,11 +53,11 @@ const html = () => `<!doctype html><html lang="${LANG}"><head><meta charset="utf
   .card { display: block; padding: 12px; border: 1px solid #0002; border-radius: 12px; text-decoration: none; color: inherit; }
   .card .site { font-size: 13px; font-weight: 700; } .card .title { font-size: 16px; font-weight: 700; margin-top: 2px; } .card .meta { font-size: 13px; color: #0009; margin-top: 2px; }
   .blank .avatar { background: #0001; } .blank i { display: block; height: 12px; margin: 4px 0 10px; border-radius: 6px; background: #0001; } .blank .short { width: 55%; }
-  .notice { position: fixed; z-index: 30; top: 10px; left: 10px; right: 10px; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 0; border-radius: 18px; background: #fffffff5; box-shadow: 0 8px 30px #0003; font: inherit; color: inherit; text-align: left; animation: come .35s ease-out; }
+  .notice { position: fixed; z-index: 30; top: 38px; left: 10px; right: 10px; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 0; border-radius: 18px; background: #fffffff5; box-shadow: 0 8px 30px #0003; font: inherit; color: inherit; text-align: left; animation: come .35s ease-out; }
   .notice .mark { font-size: 26px; } .notice .text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.35; } .notice .top { display: flex; justify-content: space-between; gap: 8px; } .notice .top span { color: #0008; font-size: 13px; }
-  @keyframes come { from { transform: translateY(-120%); } }
+  @keyframes come { from { transform: translateY(-180%); } }
   .sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: #0006; }
-  .ask { flex: 1; display: grid; justify-items: center; gap: 8px; padding: 26px 22px 24px; border-radius: 22px 22px 0 0; background: #fff; font-size: 17px; text-align: center; } .ask .mark { font-size: 40px; } .ask p { margin: 0 0 10px; font-size: 15px; color: #000a; }
+  .ask { flex: 1; display: grid; justify-items: center; gap: 8px; padding: 26px 22px 92px; border-radius: 22px 22px 0 0; background: #fff; font-size: 17px; text-align: center; } .ask .mark { font-size: 40px; } .ask p { margin: 0 0 10px; font-size: 15px; color: #000a; }
   .ask button { width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #101014; color: #fff; font: inherit; font-weight: 700; }
 </style></head><body><div id="main"></div><script type="module">${hostScript()}</script></body></html>`;
 

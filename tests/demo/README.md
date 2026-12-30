@@ -61,15 +61,17 @@ and written captions in Russian (else the verb's Russian caption stands in); a r
 `bun tests/demo/atlas.ts` brings a fresh stand up, seeds every fixture of `infra/stand/seed.ts`
 (open by link, public, hidden, a lost-and-found tag, two Shakes, an answer, a re-signed route, a
 giver not set up yet, no reward, thanked, time's up, refunded, a margin waiting for a blocked
-payee), makes three states of its own on the stand (a Hand raised on the screen, with its link to
-share, an answer sent on the screen, with its conversation, and the raiser's page of a Hand with
-an answer waiting) and takes a picture of each screen
+payee), makes states of its own on the stand (a Hand raised on the screen, with its link to
+share, an answer sent on the screen, with its conversation, the raiser's page of a Hand with
+an answer waiting, a 👎 about to be put after a thank, and the page of open Hands with comments under
+one, from [the site's own servers](#the-sites-own-servers)) and takes a picture of each screen
 in each of those states, in Russian and English, light
-and dark, the lens off and on, phone (390) and desktop (1280): 44 states, 704 pictures, about
-35 minutes. The page
+and dark, the lens off and on, phone (390) and desktop (1280): 54 states, 864 pictures, about
+45 minutes. The page
 `tests/demo/.atlas/index.html` shows them with the three switches, each with a link that opens the
-same screen live on the stand, which stays up for that (`--down` takes it down). Nothing in it is
-mocked: Core made every state. `--only thank,hand` shoots those screens again and keeps the rest;
+same screen live on the stand, which stays up for that (`--down` takes it down). Core made
+every state, and one thing alone is written for the picture: what Handy answers, since its server is not
+in this repository. `--only thank,hand` shoots those screens again and keeps the rest;
 `--langs`, `--themes`, `--lens`, `--widths` narrow the matrix. It stays whole as the app grows:
 `bun run check` and the check workflow run `atlas.ts --check-routes` (no stand), which fails when
 a route of the app has no card and no reason (NOT_IN_ATLAS), or a card shows a screen that is no
@@ -212,6 +214,25 @@ rule (Farcaster's web client only) is lifted for it in that browser, and the app
 reach the stand's chain on 127.0.0.1 (Chromium's Local Network Access). The look is no real
 client's: a plain bar over the app and a plain feed.
 
+With `app: "phone"` the client is Farcaster's phone app: it shows a mini app in a webview, and the
+app speaks to it through `ReactNativeWebView`, as it does there. `ether: "none"` takes the
+account's ether away for the scenario. The client asks whether to add aHand (`add-app`), can be
+closed (`leave`), and shows a notification over whatever is on its screen (`notified` waits for one
+and presses it).
+
+## The site's own servers
+
+A stand serves the app and nothing else, and a public build has servers of its own. A scenario that
+names them in `site` gets them beside the stand for as long as it plays (`engine/services.ts`):
+`sponsor` (apps/sponsor pays for a Hand with no reward), `notify` (apps/notify tells of what came)
+and `list` (infra/bitsocial-node's door and checks). They are the servers' own functions, run in the
+test process against the stand's chain and relay; each persona's browser gets the built app with
+the settings that name them, under the policy the app writes for those settings (`apps/web/csp.ts`),
+so an address missing from the policy fails the scenario as it fails a person. What stands in for
+somebody else's part: Farcaster's token server and notification address, the network's fee (Base's,
+since anvil's is far dearer), and a community kept in memory instead of the peer-to-peer network.
+`free-hand`, `notifications` and `open-hands` use one each.
+
 ## The Hand model
 
 `model/hand.ts` is one Hand's life as an xstate machine whose guards are Core's rules: thank,
@@ -258,7 +279,9 @@ and its reading in `traceOf` (`paths.ts`).
     `donate` (1 % of a thanked Hand's reward to a fund, from the side the persona is on), `down` (a
     👎 on the other side), `record` (the 🤝 or ✋ that wait in one's own sheet), `tip`,
     `device-code`, `rebuild`, `check-link`, `print`, `goto`, `connect`, `reload`, `look`,
-    `exit-thank` (exit.html from disk). `give` takes `details`: they stay on the giver's device
+    `exit-thank` (exit.html from disk), `find` (a Hand on the page of open ones), `comment` and
+    `read-comments` (under a public Hand), `add-app`, `leave` and `notified` (in a Farcaster client).
+    `give` takes `details`: they stay on the giver's device
     until the raiser replies;
   - the world around them: `raise-sdk`, `shake-sdk`, `give-sdk` (a smart account not set up yet),
     `seed` (a stand fixture), `clock`, and the faults `block`, `service` (relay or site),
@@ -300,9 +323,10 @@ in plain words.
 | `engine/expect.ts` | the expectations and the named checks |
 | `engine/words.ts` | the app's English dictionaries, by key |
 | `engine/watch.ts` | a persona's requests, errors, address bar and wallet prompts |
-| `engine/wallets.ts` | wallet kinds: `none`, `dev` (local builds), `injected` (EIP-6963, key in the test process), `burner`, `privy-test` |
+| `engine/wallets.ts` | wallet kinds: `none`, `dev` (local builds), `injected` (EIP-6963, key in the test process), `burner`, `privy-test`, `farcaster` |
 | `engine/privy.ts` | Privy test accounts: the file, the sign-in on the app's login sheet (or Privy's window) |
 | `engine/farcaster.ts`, `engine/farcaster-host.ts` | the stand-in Farcaster client: its page, the app's frame as the verbs' page, casts |
+| `engine/services.ts` | the site's own servers beside the stand: the sponsor, notifications, the open list |
 | `engine/messenger.ts` | a link handed over in a plain chat |
 | `engine/world.ts` | the target, its chain and tokens, the links and addresses the personas carry, faults |
 | `engine/director.ts` | overlay, director window, tiling, pace, pause and step |
@@ -313,6 +337,7 @@ in plain words.
 | `launcher.ts` | the launcher page (`bun run show` with no scenario) |
 | `videos.ts` | a recorded video's name and the stamp of the code it shows |
 | `scenarios/signals.ts` | a fund after the thank, the 🤝 recorded, a tip, the signed reply, a 👎 from either side |
+| `scenarios/services.ts` | the free hand, notifications, open hands with comments |
 | `scenarios/ru.ts` | the scenarios' titles, stories and captions in Russian |
 | `atlas.ts` | every screen in every seeded state, as pictures with live links |
 | `gallery.ts` | the catalogue as a page with a video of every scenario |

@@ -12,15 +12,15 @@
  *     in for, and the notification comes up on the persona's phone (farcaster-host.ts).
  *   - "list": infra/bitsocial-node's door and checks over a community kept in memory, with no
  *     peer-to-peer network behind it.
+ *   - "handy": for a picture of the conversation (atlas.ts): Handy's server is another repository's and
+ *     asks a model, so the answer is one written here.
  */
 import { createHash, createSign, generateKeyPairSync } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, join } from "node:path";
 
 import type { BrowserContext, Request as PageRequest, Route } from "@playwright/test";
-import { readHandComment } from "@ahand/sdk";
+import { readHandComment, signHandComment } from "@ahand/sdk";
 import { numberToHex, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
@@ -33,12 +33,10 @@ import { sponsorFunction } from "../../../apps/sponsor/src/sponsor";
 import { memoryStore } from "../../../apps/sponsor/tests/store";
 import { appCsp, cspMetaTag, cspSourcesOf } from "../../../apps/web/csp";
 import { handsOf } from "../../../infra/bitsocial-node/check";
-import { publicDoor } from "../../../infra/bitsocial-node/http";
+import { publicDoor, type Relayed } from "../../../infra/bitsocial-node/http";
 import { boardOf, keepSaid, saidOf, threadOf, whyNotSaid, type Talk } from "../../../infra/bitsocial-node/talk";
 import { watcher } from "../../../infra/bitsocial-node/watch";
-import { standFileOf } from "./target";
 import type { SiteServer } from "./scenario";
-import type { World } from "./world";
 
 /** What a Farcaster client is told to show. */
 export interface Rung {
@@ -47,6 +45,23 @@ export interface Rung {
   body: string;
   target: string;
 }
+
+/** The stand the servers run beside. */
+export interface Place {
+  site: string;
+  relay: string;
+  rpcUrl: string;
+  chainId: number;
+  core: Address;
+  /** The configuration the stand's app was built with. */
+  config: Record<string, unknown>;
+}
+
+/** What Handy says in a picture, in the page's language. */
+const HANDY_SAYS = {
+  en: "A hand is a request with a link. You write what you need and send the link to someone who may know. They answer, or pass it on. When an answer helps, you thank it, and the reward goes to whoever helped and to those who passed the link on.",
+  ru: "Рука — это просьба со ссылкой. Вы пишете, что нужно, и отправляете ссылку тому, кто может знать. Человек отвечает или передаёт её дальше. Когда ответ помог, вы благодарите за него, и награда уходит помощнику и тем, кто передал ссылку.",
+};
 
 type Handler = (request: Request) => Promise<Response>;
 
@@ -77,31 +92,31 @@ const base64url = (value: string | Buffer) => Buffer.from(value).toString("base6
 
 export class SiteServers {
   private readonly site: string;
-  private readonly config: Record<string, unknown>;
   private readonly settings: Record<string, unknown> = {};
   private readonly handlers = new Map<string, Handler>();
   private readonly tokens = generateKeyPairSync("rsa", { modulusLength: 2048 });
   private list: { server: Server; timer: ReturnType<typeof setInterval> } | undefined;
+  private publish: ((publication: Record<string, unknown>) => Promise<Relayed>) | undefined;
+  private say: ((publication: Record<string, unknown>, raiser?: string) => Promise<Relayed>) | undefined;
   /** What the sponsor put on addresses, in the order it did. */
   readonly paid: { to: Address; value: bigint }[] = [];
   /** What the notify server told clients. */
   readonly rung: Rung[] = [];
 
   constructor(
-    private readonly world: World,
-    private readonly wanted: readonly SiteServer[],
+    private readonly place: Place,
+    private readonly wanted: readonly (SiteServer | "handy")[],
     /** Shows a notification on the phone whose client gave that token; false when no phone here did. */
-    private readonly ring: (note: Rung) => Promise<boolean>,
+    private readonly ring: (note: Rung) => Promise<boolean> = async () => false,
   ) {
-    this.site = new URL(world.stand.site!).origin;
-    const file = join(dirname(standFileOf(world.target)), "config.json");
-    this.config = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    this.site = new URL(place.site).origin;
   }
 
   async start(): Promise<void> {
     if (this.wanted.includes("sponsor")) await this.sponsor();
     if (this.wanted.includes("notify")) this.notify();
     if (this.wanted.includes("list")) await this.openList();
+    if (this.wanted.includes("handy")) this.handy();
   }
 
   async stop(): Promise<void> {
@@ -112,12 +127,35 @@ export class SiteServers {
     this.list = undefined;
   }
 
-  private rpc(method: string, params: unknown[]): Promise<unknown> {
-    return this.world.chain.client.request({ method, params } as never);
+  private async rpc(method: string, params: unknown[]): Promise<void> {
+    const answer = await fetch(this.place.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    const { error } = (await answer.json()) as { error?: { message: string } };
+    if (error) throw new Error(`${method}: ${error.message}`);
+  }
+
+  /** Puts a public Hand into the list by its whole link, as its raiser's page does. */
+  async offer(post: { link: string; title: string; content?: string }): Promise<string> {
+    const answer = await this.publish!({ ...post });
+    if (!answer.ok) throw new Error(`the list did not take ${post.title}: ${answer.reason}`);
+    return answer.cid;
+  }
+
+  /** Says something under a Hand of the list, as an author who has no account. */
+  async comment(postCid: string, content: string): Promise<void> {
+    const answer = await this.say!({ ...signHandComment(generatePrivateKey(), { communityPublicKey: COMMUNITY, postCid, content }) });
+    if (!answer.ok) throw new Error(`the list did not take a comment: ${answer.reason}`);
+  }
+
+  private handy(): void {
+    this.settings.handy = { origin: this.site };
+    this.handlers.set("/api/handy/", async (request) => {
+      const russian = /[а-я]/i.test(await request.text());
+      return new Response(`CALM\n${HANDY_SAYS[russian ? "ru" : "en"]}`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+    });
   }
 
   private async sponsor(): Promise<void> {
-    const { chainId, core, rpcUrl } = this.world;
+    const { chainId, core, rpcUrl } = this.place;
     const account = privateKeyToAccount(generatePrivateKey());
     await this.rpc("anvil_setBalance", [account.address, "0xde0b6b3a7640000"]);
     // The stand's blocks are empty, so its base fee stays where it is put, below what everyone here pays.
@@ -161,10 +199,10 @@ export class SiteServers {
   }
 
   private notify(): void {
-    const { chainId, core, rpcUrl, stand } = this.world;
+    const { chainId, core, rpcUrl, relay } = this.place;
     this.settings.notify = true;
     const tell = notifyFunction({
-      relays: [stand.relay!],
+      relays: [relay],
       key: generatePrivateKey(),
       readPaid: chainPaid(rpcUrl, chainId, [core]),
       // The address a client gives for its notifications, as Farcaster's own answers it.
@@ -184,34 +222,36 @@ export class SiteServers {
   }
 
   private async openList(): Promise<void> {
-    const { chainId, core, rpcUrl, stand } = this.world;
-    const tokens = (this.config.tokens as { address: Address; decimals: number }[] | undefined) ?? [];
-    const hands = handsOf({ site: this.site, rpcs: [rpcUrl], chainId, core, relays: [stand.relay!], tokens });
+    const { chainId, core, rpcUrl, relay } = this.place;
+    const tokens = (this.place.config.tokens as { address: Address; decimals: number }[] | undefined) ?? [];
+    const hands = handsOf({ site: this.site, rpcs: [rpcUrl], chainId, core, relays: [relay], tokens });
     const talk: Talk = { posts: {} };
     const idOf = (publication: Record<string, unknown>) => `Qm${createHash("sha256").update(JSON.stringify(publication)).digest("hex").slice(0, 44)}`;
+    this.publish = async (publication) => {
+      const post = { link: String(publication.link), title: String(publication.title), content: String(publication.content ?? "") };
+      const checked = await hands.check(post);
+      if (!checked.ok) return { ok: false, reason: checked.reason };
+      const cid = idOf(publication);
+      talk.posts[checked.key] ??= { handId: checked.handId, cid, link: post.link, address: checked.address, state: "open", expiry: checked.expiry };
+      return { ok: true, cid: talk.posts[checked.key]!.cid };
+    };
+    this.say = async (publication, raiser) => {
+      const why = whyNotSaid(talk, publication);
+      if (why) return { ok: false, reason: why };
+      // The peer-to-peer network checks the author's signature; here the SDK's own reading does.
+      if (!readHandComment(publication, { communityPublicKey: COMMUNITY, postCid: String(publication.postCid) })) return { ok: false, reason: "bad-signature" };
+      const cid = idOf(publication);
+      keepSaid(talk, cid, publication);
+      if (raiser) saidOf(talk, cid)!.raiser = raiser;
+      return { ok: true, cid };
+    };
     const server = publicDoor({
       from: (origin) => origin === this.site,
       community: COMMUNITY,
       paused: () => false,
       check: hands.check,
-      publish: async (publication) => {
-        const post = { link: String(publication.link), title: String(publication.title), content: String(publication.content ?? "") };
-        const checked = await hands.check(post);
-        if (!checked.ok) return { ok: false, reason: checked.reason };
-        const cid = idOf(publication);
-        talk.posts[checked.key] ??= { handId: checked.handId, cid, link: post.link, address: checked.address, state: "open", expiry: checked.expiry };
-        return { ok: true, cid: talk.posts[checked.key]!.cid };
-      },
-      say: async (publication, raiser) => {
-        const why = whyNotSaid(talk, publication);
-        if (why) return { ok: false, reason: why };
-        // The peer-to-peer network checks the author's signature; here the SDK's own reading does.
-        if (!readHandComment(publication, { communityPublicKey: COMMUNITY, postCid: String(publication.postCid) })) return { ok: false, reason: "bad-signature" };
-        const cid = idOf(publication);
-        keepSaid(talk, cid, publication);
-        if (raiser) saidOf(talk, cid)!.raiser = raiser;
-        return { ok: true, cid };
-      },
+      publish: this.publish,
+      say: this.say,
       board: (state) => boardOf(talk, state),
       thread: (hand) => threadOf(talk, hand),
       health: () => ({ ok: true }),
@@ -227,7 +267,7 @@ export class SiteServers {
   async serve(context: BrowserContext): Promise<void> {
     // A page answered from here reads the stand's chain on 127.0.0.1: Chromium asks for that (Local Network Access).
     await context.grantPermissions(["local-network-access"]).catch(() => undefined);
-    const sources = cspSourcesOf({ ...this.config, ...this.settings });
+    const sources = cspSourcesOf({ ...this.place.config, ...this.settings });
     const settings = Object.entries(this.settings)
       .map(([name, value]) => `${JSON.stringify(name)}:${JSON.stringify(value)},`)
       .join("");
@@ -251,7 +291,7 @@ export class SiteServers {
     await context.route(`${QUICK_AUTH}/**`, (route) => this.quickAuth(route));
     // The app counts with the price the network names: anvil's has a tip of a whole gwei, a thousand of Base's.
     const prices: Record<string, bigint> = { eth_gasPrice: FEE.maxFeePerGas, eth_maxPriorityFeePerGas: FEE.maxPriorityFeePerGas };
-    await context.route(`${new URL(this.world.rpcUrl).origin}/**`, async (route) => {
+    await context.route(`${new URL(this.place.rpcUrl).origin}/**`, async (route) => {
       const asked = route.request().postData() ?? "";
       if (!Object.keys(prices).some((method) => asked.includes(method))) return route.fallback();
       const response = await route.fetch();
