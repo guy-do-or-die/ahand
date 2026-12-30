@@ -1,6 +1,6 @@
 import { aHandSignalsAbi } from "@ahand/abi";
-import { COUNT_UNIT, dataHashOf, giverDownPrice, measuredPrice, nameOf, raiserDownTakes, readDonees, replyDownPrice, roomOf, rootOf, type Donee, type DownPrice, type MatchedData, type Statement } from "@ahand/sdk";
-import { encodeFunctionData, getAbiItem, isAddressEqual, keccak256, parseEventLogs, stringToBytes, type Address, type Hex, type AbiEvent, type Log, type PublicClient } from "viem";
+import { COUNT_UNIT, dataHashOf, textCommitOf, giverDownPrice, measuredPrice, nameOf, raiserDownTakes, readDonees, replyDownPrice, roomOf, rootOf, type Donee, type DownPrice, type MatchedData, type Statement } from "@ahand/sdk";
+import { encodeFunctionData, getAbiItem, isAddressEqual, parseEventLogs, type Address, type Hex, type AbiEvent, type Log, type PublicClient } from "viem";
 
 import type { Probe } from "../../chain/finality";
 import { probeOf } from "../../wallet/effects";
@@ -98,10 +98,13 @@ export function baresTitle(list: { names: readonly Hex[] }): boolean {
   return has("title") && has("private");
 }
 
-/** What a Down's words commit to: their text, trimmed, hashed; zero when there are none. */
-export function textHashOf(text: string): Hex {
-  const trimmed = text.normalize("NFC").replace(/\r\n?/g, "\n").trim();
-  return trimmed ? keccak256(stringToBytes(trimmed)) : `0x${"00".repeat(32)}`;
+/**
+ * What a Down's words commit to: their text, trimmed, hashed; zero when there are none. On a Hand
+ * that hides its words, keyed by `commit`, the key its link's salt gives (`@ahand/sdk` why.ts), so
+ * no guess of short words can be checked against the chain; never the bare hash there.
+ */
+export function textHashOf(text: string, commit?: Hex): Hex {
+  return textCommitOf(text, commit);
 }
 
 /** A giver's Down on the raiser, priced by the reward the signed reply names or, with `byWhole`, by the Hand's whole reward in Core. */
@@ -122,13 +125,15 @@ export function downProbe(signals: Address, handId: bigint): Probe {
  * The 👎 this account put on this Hand, read from the receipt of its own send: Signals' `Down`,
  * and only Signals'. The receipt of a bundle carries other people's operations too, a 👎 among
  * them, and any contract can emit an event of the same shape, so the emitter, the Hand and the
- * sender are checked before the page says whether their 👎 grew. The last such one, if any.
+ * sender are checked before the page says whether their 👎 grew. The last such one, if any, with
+ * its transaction and place, which its words name (why.ts).
  */
 export function downIn(logs: readonly Log[], signals: Address, handId: bigint, from: Address) {
   const own = logs.filter((log) => isAddressEqual(log.address, signals));
-  return parseEventLogs({ abi: SIGNALS_ABI, logs: own, eventName: "Down" })
-    .filter((log) => log.args.handId === handId && isAddressEqual(log.args.from, from))
-    .at(-1)?.args;
+  const log = parseEventLogs({ abi: SIGNALS_ABI, logs: own, eventName: "Down" })
+    .filter((one) => one.args.handId === handId && isAddressEqual(one.args.from, from))
+    .at(-1);
+  return log && { ...log.args, transactionHash: log.transactionHash, logIndex: log.logIndex };
 }
 
 export interface DownReads {
