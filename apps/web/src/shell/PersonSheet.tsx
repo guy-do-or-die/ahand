@@ -10,11 +10,12 @@ import { NAME_SOURCE, farcasterNameFits, forgetOwnName, indexQuietHere, keepOwnN
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { originHere } from "../here";
-import { navigate } from "../router";
+import { navigate, usePlace } from "../router";
+import { resolve } from "../routes";
 import { useMyAnswers } from "../screens/give/deliver";
 import { ChangeKeys } from "../screens/my/ChangeKeys";
-import { useRaised, useShaken } from "../screens/my/hooks";
-import { setSync, useCopyState, useSyncOn } from "../store/copies";
+import { useListVersion, useRaised, useShaken } from "../screens/my/hooks";
+import { setSync, useCopyState, useRaisedCopies, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
@@ -590,6 +591,8 @@ function useFarcasterNumber(address: Address, fromFarcaster: boolean): number | 
  * Finding that out takes a dozen requests a Hand and never changes, so it is asked once a visit.
  */
 const NEVER = new Map<Address, Set<bigint>>();
+/** The screens of the helper's side: a Hand opened from its link, the answer, the pass. Over them the own sheet reads no shelf of the raiser's. */
+const HELPERS = new Set(["hand", "give", "shake"]);
 function neverOf(account: Address): Set<bigint> {
   const known = NEVER.get(account) ?? new Set<bigint>();
   NEVER.set(account, known);
@@ -630,6 +633,14 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   // The Hands this device passed on with this account as the Shake's payee: where a 🤝 can come from.
   // Only in the viewer's own sheet: anyone else's reads nothing this device keeps.
   const shaken = useShaken(own);
+  // The account's records of its raises, which its other devices give this one: a 🙏 takes the
+  // Hand's list from them. Read only over a screen that is not of the helper's side, as each
+  // screen of the raiser's starts it (store/copies.ts `useRaisedCopies`): over the screen of an
+  // answer just sent, or a pass, a read of the raiser's shelf would tell a relay whose it was.
+  const route = resolve(usePlace()).name;
+  useRaisedCopies(own && signals !== undefined && !HELPERS.has(route));
+  // A record that came later is a reason to look again.
+  const hands = useListVersion();
   const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
   const [waiting, setWaiting] = useState<Waiting>();
   const [look, setLook] = useState(0);
@@ -654,7 +665,7 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
     return () => {
       live = false;
     };
-  }, [own, place, address, passes, look]);
+  }, [own, place, address, passes, look, hands]);
   const onTaken = useCallback((kind: WaitingKind, hands: bigint[]) => {
     // What went is no longer offered, at once and in the next look, which says what else the chain has.
     for (const handId of hands) went.current[kind].add(handId);

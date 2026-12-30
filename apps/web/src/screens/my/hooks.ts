@@ -34,6 +34,18 @@ onStoreKeys(listChanged);
 // Another device's records were written here.
 onCopies(listChanged);
 
+/** Re-renders the caller when the store's `hands` changed (`listChanged`); returns a number that changes then. */
+export function useListVersion(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      listListeners.add(listener);
+      return () => listListeners.delete(listener);
+    },
+    () => listVersion,
+    () => listVersion,
+  );
+}
+
 /** Re-renders the caller when a store key arrives or leaves; returns a number that changes then. */
 export function useStoreKeys(): number {
   return useSyncExternalStore(onStoreKeys, storeKeysVersion, storeKeysVersion);

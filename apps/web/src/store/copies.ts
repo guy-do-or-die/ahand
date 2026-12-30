@@ -830,16 +830,17 @@ export async function latestKeys(): Promise<"latest" | "changed" | "jammed"> {
 /**
  * The shelf is read and written only once a screen of the raiser's side was shown in this tab. An
  * account's keys may open elsewhere, on the screen of an answer just sent: a read of the raiser's
- * shelf in that second would tell a relay whose answer it was.
+ * shelf in that second would tell a relay whose answer it was. `on` false: not shown yet (the
+ * viewer's own sheet over a screen of the helper's side, shell/PersonSheet.tsx).
  */
 let wanted = false;
-export function useRaisedCopies(): void {
+export function useRaisedCopies(on = true): void {
   useEffect(() => {
-    if (wanted) return;
+    if (wanted || !on) return;
     wanted = true;
     for (const listener of [...stateListeners]) listener();
     void syncAccount();
-  }, []);
+  }, [on]);
 }
 
 /** How far the read of a shelf has come here: nobody asked for it yet, it is going, it was read to the end once, or too few relays answered to say what is there. */
