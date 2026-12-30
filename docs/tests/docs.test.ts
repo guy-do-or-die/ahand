@@ -409,7 +409,7 @@ describe("what is on", () => {
 
   test("logging out leaves a browser's notifications on, as the limits say, while the person sheet's log out does not turn them off", () => {
     const sheet = read("apps/web/src/shell/PersonSheet.tsx");
-    const logOut = /testId=\{TID\.shell\.personLogOut\}[\s\S]*?\/>/.exec(sheet)![0];
+    const logOut = /logOut=\{\n[\s\S]*?\n {6}\/>/.exec(sheet)![0];
     expect(logOut).toContain("disconnectWallet()");
     expect(limit(21).includes("logging out does not turn them off")).toBe(!logOut.includes("stopPush"));
   });
@@ -430,6 +430,19 @@ describe("what is on", () => {
     expect(read("docs/public-test-deployment.md")).toContain("with four Vercel Functions beside it");
     const security = read("SECURITY.md");
     expect(security.slice(security.indexOf("\n## Scope\n"), security.indexOf("\nOut of scope:\n"))).toContain("`apps/sponsor`");
+  });
+
+  test("the app's duties are numbered from 1, and name fresh keys from the system's generator and a raise sent once", () => {
+    const rows = read("docs/app-duties.md").split("\n").filter((line) => /^\| \d+ \|/.test(line));
+    expect(rows.map((line) => Number(/\d+/.exec(line)![0]))).toEqual(rows.map((_, index) => index + 1));
+    expect(rows.filter((line) => line.includes("`packages/sdk/tests/random.test.ts`"))).toHaveLength(1);
+    expect(rows.filter((line) => line.includes("`resumeRaise`"))).toHaveLength(1);
+    // The note on what that test leaves out names the row the test stands in.
+    const generator = rows.findIndex((line) => line.includes("`packages/sdk/tests/random.test.ts`")) + 1;
+    expect(/^- \*\*Duty (\d+)\*\*: the test watches the root key's seed/m.exec(read("docs/app-duties.md"))?.[1]).toBe(String(generator));
+    const watched = read("packages/sdk/tests/random.test.ts");
+    for (const made of ["newSeed()", "newBook()", "describeHand("]) expect(watched).toContain(made);
+    expect(read("docs/app-duties.md").includes("The key of each Shake (`newKey`) and an answer's salt come from the same generator, and no test watches them.")).toBe(!/newKey|answerSalt|answerData/.test(watched));
   });
 
   test("what stops without Privy is said, and that the key cannot be taken out, while the app has no way to do it", () => {
