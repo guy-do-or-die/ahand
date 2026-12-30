@@ -913,27 +913,17 @@ button.ah-hand-row {
 .ah-person__glyph {
   margin-right: -14px;
 }
-/* The one key a setting has (the lens's `?`), as a small cap after its name: a tone and the quiet
-   label's colour, no frame. Only where there is a keyboard and a fine pointer: on a touch screen
-   there is no key to press. */
+/* The one key a setting has (the lens's `?`), named in quiet words at the row's right, before its
+   switch, as the language's word stands before its mark: the quiet label in its lighter weight
+   (`.ah-label .ah-label--dim`), no cap, no tone, so it is not read as the row's value. Only where
+   there is a keyboard and a fine pointer: on a touch screen there is no key to press. */
 .ah-key {
   display: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .ah-key {
-    display: inline-block;
-    min-width: 1.5em;
-    margin-left: 8px;
-    border-radius: var(--r-chip-sm);
-    padding: 1px 5px;
-    background: var(--sunken);
-    font-family: var(--font-meta);
-    font-size: var(--fs-mono-md);
-    font-weight: var(--fw-regular);
-    line-height: 1.4;
-    text-align: center;
-    vertical-align: 1px;
-    color: var(--ink-quiet);
+    display: inline;
+    white-space: nowrap;
   }
 }
 /* The language is the footer's own bubble: its word and mark end where the rows' arrows end. */

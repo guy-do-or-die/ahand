@@ -87,6 +87,7 @@ export const TID = {
     personGiven: "shell-person-given",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personLensKey: "shell-person-lens-key", // the quiet words naming the lens's `?` key, only with a keyboard and a fine pointer
     personSettings: "shell-person-settings", // the shut row "Settings": aria-expanded while its rows stand open under it
     personSync: "shell-person-sync", // the switch of sync between the account's devices, on this one
     personKeys: "shell-person-keys", // opens "Change keys" under Sync

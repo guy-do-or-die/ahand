@@ -208,20 +208,42 @@ test("logging in from the header brings the person sheet connected: the header c
   expect(Math.abs(leans.reduce((sum, lean) => sum + lean, 0))).toBeLessThanOrEqual(2);
   expect(await serious(page)).toEqual([]);
 
-  // The settings stand shut under one row and open only on its press: in place, the rows in their order.
+  // The settings stand under their own quiet label, the group's heading as the hands' is, and shut
+  // under one row that opens only on its press: in place, the rows in their order.
+  const device = sheet.getByRole("heading", { level: 3, name: "This device" });
+  await expect(device).toHaveClass(/ah-label/);
+  expect(await device.evaluate((h) => h.className)).toBe(await sheet.getByRole("heading", { level: 3, name: "Hands" }).evaluate((h) => h.className));
   const settings = sheet.getByTestId("shell-person-settings");
   await expect(settings).toHaveAttribute("aria-expanded", "false");
+  expect(await settings.evaluate((row) => row.closest("h1, h2, h3, h4"))).toBeNull();
+  expect(await settings.evaluate((row) => row.closest("section")?.querySelector("h3")?.textContent)).toBe("This device");
   await expect(sheet.getByTestId("shell-person-lens")).toHaveCount(0);
   await settings.click();
   await expect(settings).toHaveAttribute("aria-expanded", "true");
   const rows = sheet.locator(`[id="${await settings.getAttribute("aria-controls")}"] .ah-person__row > span:first-child`);
-  expect((await rows.allTextContents()).slice(0, 5)).toEqual(["Language", "Theme", "Details?", "Names from other services", "Keep links and replies unlocked"]);
-  // Beside "Details" a key cap names the lens's key, only with a keyboard and a fine pointer (none on a phone); the switch itself names it for a screen reader.
-  const cap = sheet.locator(".ah-key");
-  await expect(cap).toHaveText("?");
-  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) await expect(cap).toBeVisible();
-  else await expect(cap).toBeHidden();
-  await expect(sheet.getByTestId("shell-person-lens")).toHaveAttribute("aria-keyshortcuts", "?");
+  expect((await rows.allTextContents()).slice(0, 5)).toEqual(["Language", "Theme", "Details", "Names from other services", "Keep links and replies unlocked"]);
+  // At the right of "Details", before its switch, quiet words name the lens's key, only with a keyboard and a fine pointer (none on a phone);
+  // the switch itself names it for a screen reader. They are lighter than the language's word, so they do not read as the row's value.
+  const key = sheet.getByTestId("shell-person-lens-key");
+  const lens = sheet.getByTestId("shell-person-lens");
+  await expect(key).toHaveText("key ?");
+  await expect(key).toHaveAttribute("aria-hidden", "true");
+  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+    await expect(key).toBeVisible();
+    const [at, of] = [(await key.boundingBox())!, (await lens.boundingBox())!];
+    expect(at.x + at.width).toBeLessThanOrEqual(of.x + 1);
+    expect(Math.abs(at.y + at.height / 2 - (of.y + of.height / 2))).toBeLessThanOrEqual(2);
+    // The quiet label's colour, set in a lighter weight than the language's word, which is in ink.
+    const look = (el: Element) => {
+      const style = getComputedStyle(el);
+      const parts = style.color.match(/[\d.]+/g) ?? [];
+      return { weight: Number(style.fontWeight), alpha: parts.length > 3 ? Number(parts[3]) : 1 };
+    };
+    const [hint, word] = [await key.evaluate(look), await sheet.getByTestId("shell-person-lang").evaluate(look)];
+    expect(hint.weight).toBeLessThan(word.weight);
+    expect(hint.alpha).toBeLessThan(word.alpha);
+  } else await expect(key).toBeHidden();
+  await expect(lens).toHaveAttribute("aria-keyshortcuts", "?");
 
   // The proof switch in the sheet is the footer's lens.
   await sheet.getByTestId("shell-person-lens").click();
