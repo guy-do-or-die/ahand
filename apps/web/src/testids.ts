@@ -18,6 +18,7 @@ export const TID = {
     personShakeWaiting: "shell-person-shake-waiting", // data-value: how many 🤝 wait to be taken
     personShakeTaken: "shell-person-shake-taken",
     personShakeFailed: "shell-person-shake-failed",
+    push: "shell-push", // data-state: none, iphone, denied, off, asking, on, blocked (notify.ts pushNow, askPush)
     personSignalsExact: "shell-person-signals-exact", // under the lens: the two sums as Signals holds them
     ribbon: "shell-ribbon",
     openThere: "shell-open-there", // on a Hand of another network: on to the site that reads it

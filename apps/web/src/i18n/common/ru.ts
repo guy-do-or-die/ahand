@@ -285,6 +285,12 @@ const ru: Record<keyof typeof en, string> = {
   "core.SafeERC20FailedOperation": "Токен отказался переводить деньги. С вашего аккаунта ничего не ушло.",
   "core.InvalidShortString": "Контракт не смог прочитать переданное ему имя.",
   "core.StringTooLong": "Переданное контракту имя слишком длинное.",
+  "common.push.ask": "Сообщить, когда придёт ответ",
+  "common.push.on": "Этот браузер сообщит, когда придёт ответ.",
+  "common.push.denied": "Уведомления от этого сайта запрещены в настройках браузера.",
+  "common.push.brave": "В Brave включите в настройках конфиденциальности push-уведомления через сервисы Google.",
+  "common.push.blocked": "Браузер не смог включить уведомления. Попробуйте позже.",
+  "common.push.iphone": "На iPhone уведомления приходят только в aHand, добавленный на экран «Домой».",
 };
 
 export default ru;

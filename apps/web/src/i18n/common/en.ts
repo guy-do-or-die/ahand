@@ -308,6 +308,12 @@ const en = {
   "core.SafeERC20FailedOperation": "The token refused to move the money. Nothing left your account.",
   "core.InvalidShortString": "The contract couldn't read a name it was given.",
   "core.StringTooLong": "A name given to the contract is too long.",
+  "common.push.ask": "Tell me when an answer comes",
+  "common.push.on": "This browser will tell you when an answer comes.",
+  "common.push.denied": "Notifications from this site are blocked in this browser's settings.",
+  "common.push.brave": "In Brave, turn on Use Google services for push messaging in its privacy settings.",
+  "common.push.blocked": "This browser could not turn notifications on. Try again later.",
+  "common.push.iphone": "On iPhone, notifications come only to aHand added to the Home Screen.",
 };
 
 export default en;

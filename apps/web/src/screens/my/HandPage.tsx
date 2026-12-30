@@ -14,6 +14,7 @@ import { TID } from "../../testids";
 import { isListed, useDecimals } from "../hand/useHeld";
 import { useCardInk } from "../../shell/card-ink";
 import { showPerson } from "../../shell/person";
+import { TellMe } from "../../shell/TellMe";
 import { Comments } from "../hand/Comments";
 import { Refund } from "../hand/Refund";
 import { Addr, castingOf, HandCard, handDescriptionOf, ErrorBand, LinkOut, Mark, Proof, Row, Rows, shortAddress, useLens, type HandDescription, Loading } from "../../ui";
@@ -246,6 +247,8 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
             // Once an answer stands under it, that the page still listens is not news: it is said while there is none (docs/phone.md).
             return line.id === "my.answers.listening" && answers.length > 0 ? null : said;
           })}
+          {/* While the page is closed, this browser may tell the raiser instead (notify.ts). */}
+          {sight === "read" && state === "open" ? <TellMe /> : null}
           {answers.map((answer) => (
             <AnswerCard
               key={answer.record.id}

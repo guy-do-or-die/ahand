@@ -464,7 +464,7 @@ async function currentPush(): Promise<PushSub | undefined> {
  */
 export type PushState = "none" | "iphone" | "denied" | "off" | "on";
 
-export async function pushState(): Promise<PushState> {
+export async function pushNow(): Promise<PushState> {
   if (config.notify !== true || typeof window === "undefined" || (await miniApp().catch(() => undefined))) return "none";
   if (!pushAble()) return iPhoneTab() ? "iphone" : "none";
   if (Notification.permission === "denied") return "denied";
