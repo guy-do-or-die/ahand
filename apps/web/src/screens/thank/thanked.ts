@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { zeroHash, type Address, type Hex } from "viem";
 
 import { clientOf } from "../../chain";
+import { describedOf } from "../../store/copies";
 import { forHand, handKey } from "../../store/db";
+import { unlockedFor, type Unlocked } from "../../store/keys";
 import { rootListOf } from "../down/model";
 import { GET_HAND, OPTIONS } from "../my/place";
 
@@ -91,12 +93,37 @@ export function useThankedGive(chainId: number, core: Address | undefined, handI
 const LIST_TRIES = 3;
 
 /**
- * A thanked Hand's whole root list, as this device keeps it: from the give links of the answers
- * kept here for the Hand, the thanked one (`thanked`, its Give's hash) first, each checked against
- * the Hand's dataHash (`rootListOf`). Undefined when none of them holds it, as on a device that
- * keeps no answer of the Hand.
+ * A Hand's whole root list from the account's own record of its raise (store "hands"), which the
+ * account's devices give each other (store/copies.ts): the description made again from the
+ * raiser's words and the Hand's keys (`describedOf`), the keys from the record where it carries
+ * them, else from the master of the record's turn among those this account's confirmation opened
+ * here. Undefined for a record that is sealed or empty here, and where nothing made again is the
+ * Hand's dataHash.
+ */
+export async function raisedListOf(chainId: number, core: Address, handId: bigint, dataHash: Hex, sessionOf: (raiser: string) => Unlocked | undefined = (raiser) => unlockedFor(chainId, core, raiser)): Promise<SignalsList | undefined> {
+  for (const record of await forHand("hands", handKey(chainId, core, handId))) {
+    if (record.sealed || !record.title || record.n < 0) continue;
+    try {
+      const described = await describedOf(record, sessionOf(record.raiser), dataHash);
+      const list = described && rootListOf(dataHash, { statements: [...(described.publicPart?.statements ?? []), ...(described.linkPart?.statements ?? [])], texts: [] });
+      if (list) return list;
+    } catch {
+      // Words or keys that make no Hand: the answers may still hold its list.
+    }
+  }
+  return undefined;
+}
+
+/**
+ * A thanked Hand's whole root list, as this device keeps it: from the account's own record of the
+ * raise first (`raisedListOf`), which comes to each of the account's devices, then from the give
+ * links of the answers kept here for the Hand, the thanked one (`thanked`, its Give's hash) first,
+ * each checked against the Hand's dataHash (`rootListOf`). Undefined when none of them holds it, as
+ * on a device that has neither the raise's record nor an answer of the Hand.
  */
 export async function keptListOf(chainId: number, core: Address, handId: bigint, dataHash: Hex, thanked: Hex): Promise<SignalsList | undefined> {
+  const raised = await raisedListOf(chainId, core, handId, dataHash).catch(() => undefined);
+  if (raised) return raised;
   const key = handKey(chainId, core, handId);
   const records = await forHand("inbox", key);
   const first = (id: string) => (id.toLowerCase() === thanked.toLowerCase() ? 0 : 1);

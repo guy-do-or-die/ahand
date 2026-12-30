@@ -638,7 +638,7 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   useEffect(() => {
     if (!own || !place || passes === undefined) return;
     let live = true;
-    // A 🙏 of a Hand with data takes its whole list, which only the answers kept here hold.
+    // A 🙏 of a Hand with data takes its whole list: the account's record of the raise holds it, and so does an answer kept here.
     const listOf = (handId: bigint, dataHash: Hex, thanked: Hex) => keptListOf(config.chain.id, place.core, handId, dataHash, thanked);
     readWaiting(clientOf(config.chain.id), place, address, passes === "" ? [] : passes.split(",").map(BigInt), { never: neverOf(address), listOf }).then(
       (found) =>

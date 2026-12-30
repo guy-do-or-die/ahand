@@ -1,5 +1,5 @@
 import type { FoundCopy, NostrEvent, OutboxEntry } from "@ahand/deliver";
-import { copySecretsOf, describeHand, earlierStoreKeyOf, findLaterHands, handCopyKeys, inboxSecretOf, keyOfSeed, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, rootSeedOf, type CopyKeys, type CopySecrets, type CoreHand, type LaterHand, type KeysMessage } from "@ahand/sdk";
+import { copySecretsOf, describeHand, earlierStoreKeyOf, findLaterHands, handCopyKeys, inboxSecretOf, keyOfSeed, linesKeysOf, readHand, replyAddressOf, replySecretOf, rootKeyOf, rootSeedOf, type CopyKeys, type CopySecrets, type CoreHand, type Described, type LaterHand, type KeysMessage } from "@ahand/sdk";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Hex } from "viem";
 import { privateKeyToAddress } from "viem/accounts";
@@ -618,21 +618,38 @@ export async function isRaised(r: HandRecord, at: Pick<Opening, "signed" | "sess
   // The account wrote this Hand down once it was up: a node that knows none under the number is behind, and its answer is no answer.
   if (BigInt(coreHand.raiser) === 0n) throw new Error("the node has no such Hand yet");
   if (coreHand.raiser.toLowerCase() !== at.signed.raiser.toLowerCase()) return false;
-  const { publicKeyOf } = await import("@ahand/deliver");
   try {
     const root = coreHand.rootKey.toLowerCase();
     const master = masterFor(at.session, r);
     // A record that carries the Hand's own secrets needs no master; for any other the root key is the master's.
     if (r.inboxSecret === undefined && (!master || root !== (await rootKeyOf(master, r.book, r.n)).toLowerCase())) return false;
     if (r.seed !== undefined && root !== privateKeyToAddress(keyOfSeed(r.seed)).toLowerCase()) return false;
-    const inbox = publicKeyOf(r.inboxSecret ?? (await inboxSecretOf(master!, r.book, r.n)));
-    const secret = r.replySecret ?? (master && (await replySecretOf(master, r.book, r.n)));
-    const reply = secret && replyAddressOf(secret);
-    // A Hand raised where no relay was set up names no inbox, and an older one no reply key.
-    return [...(reply ? [{ inbox: inbox as Hex, reply }] : []), { inbox: inbox as Hex }, {}].some((names) => describeHand({ mode: r.mode, title: r.title, ...(r.content !== undefined ? { content: r.content } : {}), ...(r.salt && r.mode !== "public" ? { salt: r.salt } : {}), ...names }).dataHash.toLowerCase() === coreHand.dataHash.toLowerCase());
+    return (await describedOf(r, at.session, coreHand.dataHash)) !== undefined;
   } catch {
     return false; // words or keys that make no Hand
   }
+}
+
+/**
+ * The description a Hand's record stands for, made again from the raiser's own words and the
+ * Hand's keys (its own secrets where the record carries them, else the master of its turn), the
+ * one of its three shapes whose dataHash is `dataHash`: undefined when none is, or when the record
+ * has neither the secrets nor a master here. A Hand raised where no relay was set up names no
+ * inbox, and an older one no reply key. Throws for words or keys that make no Hand.
+ */
+export async function describedOf(r: HandRecord, session: Pick<Unlocked, "master" | "turn" | "earlier"> | undefined, dataHash: Hex): Promise<Described | undefined> {
+  const master = session && masterFor(session, r);
+  const inboxSecret = r.inboxSecret ?? (master && (await inboxSecretOf(master, r.book, r.n)));
+  if (!inboxSecret) return undefined;
+  const { publicKeyOf } = await import("@ahand/deliver");
+  const inbox = publicKeyOf(inboxSecret) as Hex;
+  const secret = r.replySecret ?? (master && (await replySecretOf(master, r.book, r.n)));
+  const reply = secret && replyAddressOf(secret);
+  for (const names of [...(reply ? [{ inbox, reply }] : []), { inbox }, {}]) {
+    const described = describeHand({ mode: r.mode, title: r.title, ...(r.content !== undefined ? { content: r.content } : {}), ...(r.salt && r.mode !== "public" ? { salt: r.salt } : {}), ...names });
+    if (described.dataHash.toLowerCase() === dataHash.toLowerCase()) return described;
+  }
+  return undefined;
 }
 
 /** Others that open with the account's shelf and close with it (the helper's side, helped.ts). */
