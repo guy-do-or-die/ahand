@@ -13,7 +13,8 @@ const brave = () => typeof navigator !== "undefined" && "brave" in navigator;
 
 /**
  * The one control that asks to be told outside the app by Web Push (notify.ts `askPush`): a quiet row
- * while the browser can be asked, then one line of how it stands. Nothing where the site tells
+ * while the browser can be asked, then one line of how it stands. Where the browser could not, the
+ * row stays above that line, to be pressed again. Nothing where the site tells
  * nobody, the browser has no Web Push or the page is in a Farcaster client, which tells by its own.
  */
 export function TellMe() {
@@ -29,23 +30,19 @@ export function TellMe() {
     };
   }, []);
   if (shown === undefined || shown === "none") return null;
-  if (shown === "off" || shown === "asking") {
-    const ask = async () => {
-      setShown("asking");
-      const came = await askPush().catch(() => "none" as const);
-      // Dismissed, it may be asked again; a browser or a server that could not, says so.
-      setShown(came === "dismissed" ? "off" : came === "none" ? "blocked" : came);
-    };
-    return (
-      <div data-testid={TID.shell.push} data-state={shown}>
-        <Row label={t("common.push.ask")} disabled={shown === "asking"} onPress={() => void ask()} />
-      </div>
-    );
-  }
-  const line = shown === "on" ? "common.push.on" : shown === "denied" ? "common.push.denied" : shown === "iphone" ? "common.push.iphone" : brave() ? "common.push.brave" : "common.push.blocked";
+  const ask = async () => {
+    setShown("asking");
+    const came = await askPush().catch(() => "none" as const);
+    // Dismissed, it may be asked again; a browser or a server that could not, says so.
+    setShown(came === "dismissed" ? "off" : came === "none" ? "blocked" : came);
+  };
+  const line = shown === "on" ? "common.push.on" : shown === "denied" ? "common.push.denied" : shown === "iphone" ? "common.push.iphone" : shown === "blocked" ? (brave() ? "common.push.brave" : "common.push.blocked") : undefined;
+  // A browser that could not may be asked again: its push service may answer in a moment, or a setting was turned on.
+  const row = shown === "off" || shown === "asking" || shown === "blocked";
   return (
-    <p className="ah-label ah-label--dim m-0" data-testid={TID.shell.push} data-state={shown}>
-      {t(line)}
-    </p>
+    <div className="flex flex-col gap-1" data-testid={TID.shell.push} data-state={shown}>
+      {row ? <Row label={t("common.push.ask")} disabled={shown === "asking"} onPress={() => void ask()} /> : null}
+      {line ? <p className="ah-label ah-label--dim m-0">{t(line)}</p> : null}
+    </div>
   );
 }
