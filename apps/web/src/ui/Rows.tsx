@@ -16,6 +16,7 @@ export function Row({
   onPress,
   disabled = false,
   expanded,
+  controls,
   testId,
 }: {
   label: ReactNode;
@@ -25,6 +26,8 @@ export function Row({
   disabled?: boolean;
   /** For a row that opens something under itself: whether it is open now. */
   expanded?: boolean;
+  /** The id of what it opens, while that stands open. */
+  controls?: string;
   testId?: string;
 }) {
   const inside = (
@@ -43,7 +46,7 @@ export function Row({
       {inside}
     </a>
   ) : (
-    <button type="button" className="ah-row" data-testid={testId} disabled={disabled} aria-expanded={expanded} onClick={onPress}>
+    <button type="button" className="ah-row" data-testid={testId} disabled={disabled} aria-expanded={expanded} aria-controls={controls} onClick={onPress}>
       {inside}
     </button>
   );

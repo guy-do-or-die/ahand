@@ -137,7 +137,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.hands.raised": "Поднято",
   "common.person.hands.shaken": "Передано дальше",
   "common.person.hands.given": "Отвечено",
-  "common.person.settings": "Это устройство",
+  "common.person.settings": "Настройки",
   "common.person.settings.theme": "Тема",
   "common.person.settings.lens": "Подробности",
   "common.person.settings.sync": "Синхронизация",

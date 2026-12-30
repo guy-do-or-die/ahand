@@ -84,6 +84,7 @@ export const TID = {
     personGiven: "shell-person-given",
     personRaise: "shell-person-raise",
     personLens: "shell-person-lens",
+    personSettings: "shell-person-settings", // the shut row "Settings": aria-expanded while its rows stand open under it
     personSync: "shell-person-sync", // the switch of sync between the account's devices, on this one
     personKeys: "shell-person-keys", // opens "Change keys" under Sync
     personKeysChange: "shell-person-keys-change",

@@ -387,6 +387,7 @@ test("the link of a raised hand asked for again and refused: the sentence stands
   await logIn(page);
   // The device keeps an unlock, and then asks for no link: this person chose to be asked on every visit.
   await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-settings").click();
   await page.getByTestId("shell-person-unlocks-choice").click();
   await page.keyboard.press("Escape");
   await typed(page);

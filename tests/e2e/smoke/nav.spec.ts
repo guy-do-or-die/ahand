@@ -208,6 +208,21 @@ test("logging in from the header brings the person sheet connected: the header c
   expect(Math.abs(leans.reduce((sum, lean) => sum + lean, 0))).toBeLessThanOrEqual(2);
   expect(await serious(page)).toEqual([]);
 
+  // The settings stand shut under one row and open only on its press: in place, the rows in their order.
+  const settings = sheet.getByTestId("shell-person-settings");
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  await expect(sheet.getByTestId("shell-person-lens")).toHaveCount(0);
+  await settings.click();
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
+  const rows = sheet.locator(`[id="${await settings.getAttribute("aria-controls")}"] .ah-person__row > span:first-child`);
+  expect((await rows.allTextContents()).slice(0, 4)).toEqual(["Language", "Theme", "Details?", "Keep links and replies unlocked"]);
+  // Beside "Details" a key cap names the lens's key, only with a keyboard and a fine pointer (none on a phone); the switch itself names it for a screen reader.
+  const cap = sheet.locator(".ah-key");
+  await expect(cap).toHaveText("?");
+  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) await expect(cap).toBeVisible();
+  else await expect(cap).toBeHidden();
+  await expect(sheet.getByTestId("shell-person-lens")).toHaveAttribute("aria-keyshortcuts", "?");
+
   // The proof switch in the sheet is the footer's lens.
   await sheet.getByTestId("shell-person-lens").click();
   await expect(page.locator("html")).toHaveAttribute("data-lens", "on");
@@ -251,6 +266,11 @@ test("logging in from the header brings the person sheet connected: the header c
   await sheet.getByTestId("shell-person-lang-en").click();
   await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
 
+  // A second press shuts them again.
+  await settings.click();
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  await expect(sheet.getByTestId("shell-person-lang")).toHaveCount(0);
+
   // The viewer's name opens the same account as anyone else is shown it: no money, no settings,
   // no way out, the sentence that only the address is known; one quiet word leads back.
   const name = sheet.getByTestId("shell-person-as-others");
@@ -263,7 +283,7 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(sheet.getByTestId("shell-person-address")).toHaveAttribute("data-value", account(1).address);
   await expect(sheet.getByTestId("shell-person-balance")).toHaveCount(0);
   await expect(sheet.getByTestId("shell-person-log-out")).toHaveCount(0);
-  await expect(sheet.getByTestId("shell-person-lang")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-settings")).toHaveCount(0);
   // That the name was worked out from the address is evidence, the lens's: the calm sheet does not say it.
   await expect(sheet.getByTestId("shell-person-name-from")).toHaveCount(0);
   await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
@@ -378,7 +398,7 @@ test("a link to a person opens their own page: the sheet's block for anyone else
   await expect(link).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${address}`);
   await expect(link).toContainText("Link");
   // Nothing of a device's own: no money, no lists of hands, no settings, no way back to one's own sheet.
-  for (const id of ["shell-person-balance", "shell-person-hands", "shell-person-lang", "shell-person-log-out", "shell-person-back"]) await expect(block.getByTestId(id)).toHaveCount(0);
+  for (const id of ["shell-person-balance", "shell-person-hands", "shell-person-settings", "shell-person-log-out", "shell-person-back"]) await expect(block.getByTestId(id)).toHaveCount(0);
   // The page is not a layer: no sheet stands over it.
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await serious(page)).toEqual([]);

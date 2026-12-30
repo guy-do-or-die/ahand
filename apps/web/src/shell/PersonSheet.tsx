@@ -368,31 +368,52 @@ function SyncGlyph({ on }: { on: boolean }) {
  * and why stands at the page's foot). All three are the footer's own controls (one control for one
  * thing, wherever it is), so a person who knows them there knows them here. With an account in, two more
  * which no edge carries: `Sync`, and whether links and replies stay unlocked on this device (`Unlocks`).
+ *
+ * They stand shut under one row, "Settings", the row that opens something under itself (ui/Rows.tsx
+ * `expanded`, as the fund's row after a thank): a press opens them in place and a second shuts them.
+ * They open only on that press, never by themselves, and each opening of the sheet finds them shut.
+ * Beside "Details" a key cap names the `?` key that flips the lens, only where there is a keyboard
+ * and a fine pointer (design/talk.css `.ah-key`): a screen reader has it from the switch itself
+ * (`aria-keyshortcuts`, shell/LensToggle.tsx).
  */
 function Settings({ address }: { address: Address | undefined }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
-    <Section heading="h3" className="gap-1.5" label={t("common.person.settings")}>
-      <div className="ah-person__row">
-        <span>{t("common.language")}</span>
-        <LangSwitch testId={TID.shell.personLang} className="ah-person__lang" />
-      </div>
-      <div className="ah-person__row">
-        <span>{t("common.person.settings.theme")}</span>
-        <ThemeToggle className="ah-person__glyph" />
-      </div>
-      <div className="ah-person__row">
-        <span>{t("common.person.settings.lens")}</span>
-        <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
-      </div>
-      {address ? <Unlocks /> : null}
-      {/* Last: the only row with words and an action of its own under it. */}
-      {address && config.relays.length > 0 ? <Sync address={address} /> : null}
-      {counting() ? (
-        <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
-          {t("common.person.counts")}
-        </p>
+    <section className="flex flex-col gap-1.5">
+      <h3 className="m-0">
+        <Row label={t("common.person.settings")} expanded={open} {...(open ? { controls: id } : {})} onPress={() => setOpen((was) => !was)} testId={TID.shell.personSettings} />
+      </h3>
+      {open ? (
+        <div id={id} className="flex flex-col gap-1.5">
+          <div className="ah-person__row">
+            <span>{t("common.language")}</span>
+            <LangSwitch testId={TID.shell.personLang} className="ah-person__lang" />
+          </div>
+          <div className="ah-person__row">
+            <span>{t("common.person.settings.theme")}</span>
+            <ThemeToggle className="ah-person__glyph" />
+          </div>
+          <div className="ah-person__row">
+            <span>
+              {t("common.person.settings.lens")}
+              <kbd className="ah-key" aria-hidden="true">
+                ?
+              </kbd>
+            </span>
+            <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
+          </div>
+          {address ? <Unlocks /> : null}
+          {/* Last: the only row with words and an action of its own under it. */}
+          {address && config.relays.length > 0 ? <Sync address={address} /> : null}
+          {counting() ? (
+            <p className="ah-label m-0" data-testid={TID.shell.personCounts}>
+              {t("common.person.counts")}
+            </p>
+          ) : null}
+        </div>
       ) : null}
-    </Section>
+    </section>
   );
 }
 

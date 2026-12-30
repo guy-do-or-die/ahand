@@ -59,6 +59,8 @@ for (const [name, ask] of [
     await pickDevAccount(page, 1);
     await page.getByTestId("shell-person-open").click();
     await expect(page.getByTestId("shell-person")).toBeVisible();
+    await page.getByTestId("shell-person-settings").click();
+    await expect(page.getByTestId("shell-person-lang")).toBeVisible();
     await expect(page.getByTestId("shell-person-counts")).toHaveCount(0);
     await broken(page);
     await expect(page.getByTestId("shell-crash-retry")).toBeVisible();
@@ -94,6 +96,7 @@ test("the person's own sheet says what leaves, in one line", async ({ page, cont
   await page.goto("/");
   await pickDevAccount(page, 1);
   await page.getByTestId("shell-person-open").click();
+  await page.getByTestId("shell-person-settings").click();
   await expect(page.getByTestId("shell-person-counts")).toHaveText("Only numbers leave: which screen, which step, which error. There is no name and no hand in them.");
 });
 

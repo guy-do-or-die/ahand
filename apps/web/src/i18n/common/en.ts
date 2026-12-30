@@ -152,7 +152,7 @@ const en = {
   "common.person.hands.raised": "Raised",
   "common.person.hands.shaken": "Passed on",
   "common.person.hands.given": "Answered",
-  "common.person.settings": "This device",
+  "common.person.settings": "Settings",
   "common.person.settings.theme": "Theme",
   "common.person.settings.lens": "Details",
   "common.person.settings.sync": "Sync",

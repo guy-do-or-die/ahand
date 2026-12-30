@@ -151,6 +151,7 @@ test("sync turned off on a device: a hand raised there stays there, and turned o
   const a = await device(browser);
   await into(a, "/my/raised", 3);
   await a.getByTestId("shell-person-open").click();
+  await a.getByTestId("shell-person-settings").click();
   const sync = a.getByTestId("shell-person-sync");
   await expect(sync).toHaveAttribute("aria-checked", "true");
   await sync.click();
@@ -169,6 +170,7 @@ test("sync turned off on a device: a hand raised there stays there, and turned o
   await expect(b.getByTestId("my-item").filter({ hasText: title })).toHaveCount(0);
 
   await a.getByTestId("shell-person-open").click();
+  await a.getByTestId("shell-person-settings").click();
   await expect(sync).toHaveAttribute("aria-checked", "false");
   await sync.click();
   await expect(sync).toHaveAttribute("aria-checked", "true");
@@ -324,6 +326,7 @@ test("a wallet is asked once on a new device, and an account that changed its ke
   await expect(row(a.page, `Before ${at}`)).toHaveCount(1, { timeout: 30_000 });
   expect(a.wallet.asked("personal_sign")).toBe(2);
   await a.page.getByTestId("shell-person-open").click();
+  await a.page.getByTestId("shell-person-settings").click();
   await a.page.getByTestId("shell-person-keys").click();
   if (process.env.SHOTS) await a.page.getByTestId("shell-person-keys-change").scrollIntoViewIfNeeded().then(() => a.page.screenshot({ path: `${process.env.SHOTS}/keys-change.png` }));
   // Nothing was asked by opening it.
