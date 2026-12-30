@@ -195,6 +195,10 @@ test("a shaker who is logged in passes an unlisted Hand on at 0% under 'Me', wit
   await expect(page.getByTestId("shake-payee-choice")).toHaveAttribute("data-none", "true");
   await me.click();
   await expect(me).toBeChecked();
+  // With a share kept the same is said, after where the share lands.
+  await page.locator('[data-testid="shake-margin-chip"][data-value="100"]').click();
+  await expect(payeeSection).toContainText("Your share lands in your account. If this route is thanked, you can record a 🤝. Your address is then public for good.");
+  await page.locator('[data-testid="shake-margin-chip"][data-value="0"]').click();
   await page.getByTestId("shake-swipe").click();
   const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });

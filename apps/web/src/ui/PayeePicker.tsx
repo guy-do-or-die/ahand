@@ -26,7 +26,7 @@ export interface PayeePickerProps {
    * for themselves. Once false, a choice nobody made goes back to "No one".
    */
   meFirst?: boolean;
-  /** pass: a share is kept, so the line under the account says where it lands. */
+  /** pass: a share is kept, so the line under the account says where it lands too. What naming the account brings, and that the address is then public, is said with a share as without one. */
   share?: boolean;
   /** The connected account, if there is one. "Me" then names it, and the choice is complete. With none, pressing "Me" logs in. */
   account?: Address;
@@ -177,7 +177,7 @@ export function PayeePicker({ purpose, allowNone = false, meFirst = false, share
           <Proof>
             <Identity address={account} full />
           </Proof>
-          <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? words.accountMargin : words.accountName}</p>
+          <p className="ah-label m-0">{purpose === "give" ? words.accountGive : share ? `${words.accountMargin} ${words.accountName}` : words.accountName}</p>
         </div>
       ) : null}
 
