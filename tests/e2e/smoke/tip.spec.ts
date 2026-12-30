@@ -21,7 +21,7 @@ import { injectBatchWallet, logInFrom } from "../lib/feat-raise/batch-wallet";
 import { craft, shakenAndGiven } from "../lib/feat-thank/fixtures";
 import { balanceOf, hands, rpc, type Rpc } from "../lib/rpc";
 import { readStand, tokenOf, type StandInfo } from "../lib/stand";
-import { HOLD_PRESS_MS } from "../lib/ways";
+import { HOLD_PRESS_MS, hold } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -316,4 +316,56 @@ test("a route whose pass names the token's own address is not tipped: one plain 
   await expect(line).toContainText("One share on this route lands at the token's own address, so this answer can't be tipped.");
   expect((await line.getAttribute("data-value"))!.toLowerCase()).toBe(usd.toLowerCase());
   await expect(page.getByTestId("thank-tip-swipe")).toBeDisabled();
+});
+
+/** The raiser, account 1, thanks the answer on /thank. */
+async function thankAsRaiser(page: Page, link: string): Promise<void> {
+  await page.goto("/thank");
+  await page.getByTestId("thank-input").fill(link);
+  await page.getByTestId("thank-open").click();
+  await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 30_000 });
+  await pickDevAccount(page, 1);
+  const swipe = page.getByTestId("thank-swipe");
+  await expect(swipe).toBeEnabled({ timeout: 30_000 });
+  // As in fund.spec: a page still filling in can move the button from under the press, and then nothing was sent.
+  await expect(async () => {
+    if ((await page.getByTestId("thank-done").count()) > 0 || !(await swipe.isEnabled())) return;
+    await hold(swipe);
+    await expect(page.getByTestId("thank-done").or(swipe.and(page.locator(":disabled")))).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+}
+
+/** The helper's own answer as their device keeps one passed on by hand, opened on its page. */
+async function helperPage(page: Page, handId: bigint, link: string): Promise<void> {
+  await page.goto("/my/given");
+  const id = crypto.randomUUID();
+  await devicePut(page, [{ store: "given", value: { id, hand: { chainId: stand.chainId, core: stand.core, handId: handId.toString() }, giveLink: link, answerSalt: `0x${"11".repeat(32)}`, at: Math.floor(Date.now() / 1000) } }]);
+  await page.goto(`/my/given/${id}`);
+  await expect(page.getByTestId("my-given-thanked")).toBeVisible({ timeout: 30_000 });
+}
+
+test("after the thanks the helper tips those who passed it on: a row only where a pass kept a share, and the helper's own share stays", async ({ page }) => {
+  const kept = shakenAndGiven({ reward: "5", marginBps: 1_000, payeeAccount: 2, title: "A sign language teacher for a parents' evening" });
+  await thankAsRaiser(page, kept.given.address);
+  await helperPage(page, kept.handId, kept.given.address);
+  const row = page.getByTestId("my-given-tip");
+  await expect(row).toHaveText("Tip those who passed it on", { timeout: 20_000 });
+  await row.click();
+  await expect(page).toHaveURL(/\/tip$/);
+  // The helper, account 4, is the Give's payee: of a $10 tip the pass's 10% leaves, the rest stays.
+  await pickDevAccount(page, 4);
+  await page.getByTestId("thank-tip-amount").locator("input").fill("10");
+  await expect(page.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => predicted(page)).toEqual([
+    { kind: "passed", amount: 1n * USD },
+    { kind: "helped", amount: 0n },
+  ]);
+  await expect(page.locator('[data-testid="thank-predicted-row"][data-kind="helped"]')).toHaveAttribute("data-stays", "true");
+
+  // A pass that kept nothing: the tip would move nothing, and there is no row.
+  const none = shakenAndGiven({ reward: "5", marginBps: 0, title: "A chess coach for a village school" });
+  await thankAsRaiser(page, none.given.address);
+  await helperPage(page, none.handId, none.given.address);
+  await expect(page.getByTestId("my-given-tip")).toHaveCount(0);
 });

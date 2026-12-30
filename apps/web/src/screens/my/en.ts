@@ -34,6 +34,7 @@ const en = {
   "my.mine.title": "Your answers",
   "my.mine.empty": "No answers sent yet.",
   "my.mine.one": "Your answer",
+  "my.mine.tipPassers": "Tip those who passed it on",
   "my.mine.notHere": "This answer is not on this device.",
   "my.mine.replies": "{n, plural, one {# message back} other {# messages back}}",
   "my.mine.notYet": "Not delivered yet",

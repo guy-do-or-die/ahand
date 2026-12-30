@@ -73,6 +73,15 @@ export function predictTip(amount: bigint, signedShakes: readonly SignedShake[],
 }
 
 /**
+ * How many passes on a route kept a share and name who gets it: those a tip along the route pays
+ * beside the Give's payee (AHandTip splits a tip only by the signed margins). With none, a tip from
+ * the giver who is the Give's own payee moves nothing.
+ */
+export function passersKept(signedShakes: readonly SignedShake[]): number {
+  return signedShakes.filter(({ shake }) => shake.claimBps > shake.nextClaimBps && !isAddressEqual(shake.payee, zeroAddress)).length;
+}
+
+/**
  * The most the amount of a tip may name, for the rows Tip would move of that very amount: the
  * balance, or no bound where part of it stays with the tipper, for then less leaves than is named
  * and it is what leaves that is held to the balance. A share can stay by rounding alone, so an

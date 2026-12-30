@@ -35,6 +35,7 @@ const ru: Record<keyof typeof en, string> = {
   "my.mine.title": "Ваши ответы",
   "my.mine.empty": "Пока не отправлено ни одного ответа.",
   "my.mine.one": "Ваш ответ",
+  "my.mine.tipPassers": "Чаевые тем, кто передал",
   "my.mine.notHere": "Этого ответа нет на этом устройстве.",
   "my.mine.replies": "{n, plural, one {# сообщение в ответ} few {# сообщения в ответ} many {# сообщений в ответ} other {# сообщения в ответ}}",
   "my.mine.notYet": "Ещё не доставлено",

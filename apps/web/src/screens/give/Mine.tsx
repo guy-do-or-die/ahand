@@ -1,8 +1,11 @@
 import type { OutboxEntry } from "@ahand/deliver";
 import { useEffect } from "react";
-import type { Hex } from "viem";
+import { isAddressEqual, type Address, type Hex } from "viem";
 
+import { useHand } from "../../chain";
 import { config } from "../../config";
+import { navigate } from "../../router";
+import { rememberText } from "../../store/memory";
 import { deviceClock, type GivenRecord } from "../../store/db";
 import { t } from "../../i18n";
 import { useInMiniApp } from "../../miniapp";
@@ -20,6 +23,8 @@ import { useGiven } from "./given";
 import { GiverDownLine, GiverDownNote } from "../down/entry";
 import { HelperDonate } from "../thank/Donate";
 import { CameByLink, OpenShelf, OtherDevice } from "./OtherDevice";
+import { passersKept } from "../thank/model";
+import { useOwnThankedRoute, type PlaceOfHand } from "../thank/thanked";
 import { AnswerThread } from "./Thread";
 import { watchAnswers } from "./watch";
 import { TipLines, TipsLine } from "../my/tips";
@@ -169,6 +174,7 @@ function GivenPage({ record }: { record: GivenRecord }) {
       <Rows label={t("my.mine.one")}>
         <Row href={handPath(hand)} label={t("my.openHand")} />
         <HelperDonate hand={hand} giveLink={record.giveLink} />
+        <HelperTip hand={hand} giveLink={record.giveLink} />
       </Rows>
     </div>
   );
@@ -253,7 +259,27 @@ export function MyGivenPage({ entryKey }: { entryKey: string }) {
       <Rows label={t("my.mine.one")}>
         <Row href={handPath(hand)} label={t("my.openHand")} />
         <HelperDonate hand={hand} giveLink={envelope.giveLink} />
+        <HelperTip hand={hand} giveLink={envelope.giveLink} />
       </Rows>
     </div>
   );
+}
+
+/**
+ * Once the Hand was thanked for this answer, a tip from the helper's own money to those who passed
+ * it on: one quiet row that hands this answer's own link to /tip, as the raiser's card does
+ * (my/Answer.tsx). It stands only where Tip stands over the build's Core and a pass on the answer's
+ * route kept a share, since a tip pays each pass its kept share and nothing more, and a share for
+ * the helper stays with the helper. Before the thanks it would put the route on the chain early.
+ */
+function HelperTip({ hand, giveLink }: { hand: PlaceOfHand; giveLink: string | undefined }) {
+  const tippable = config.tip !== null && config.cores.canonical !== null && hand.chainId === config.chain.id && isAddressEqual(hand.core as Address, config.cores.canonical);
+  const read = useHand(tippable ? (hand.core as Address) : undefined, BigInt(hand.handId), hand.chainId);
+  const route = useOwnThankedRoute(tippable ? read.data?.state : undefined, hand, giveLink);
+  if (!route || !giveLink || passersKept(route.signedShakes) === 0) return null;
+  const tip = () => {
+    rememberText(giveLink, "handover");
+    navigate("/tip");
+  };
+  return <Row label={t("my.mine.tipPassers")} onPress={tip} testId={TID.my.givenTip} />;
 }

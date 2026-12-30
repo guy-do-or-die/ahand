@@ -1,4 +1,4 @@
-import { giveHash, openAddress, readThank, type Give, type SignalsList } from "@ahand/sdk";
+import { giveHash, openAddress, readThank, type Give, type SignalsList, type SignedShake } from "@ahand/sdk";
 import { useEffect, useState } from "react";
 import type { Address, Hex } from "viem";
 
@@ -43,7 +43,13 @@ export function useThankedGive(chainId: number, core: Address | undefined, handI
 
 /** This device's own answer, when the Hand was thanked for it: its Give, null when it was not (or nobody was thanked), undefined while unknown. */
 export function useOwnThanked(state: string | undefined, hand: PlaceOfHand, giveLink: string | undefined): Give | null | undefined {
-  const [own, setOwn] = useState<Give | null>();
+  const route = useOwnThankedRoute(state, hand, giveLink);
+  return route ? route.give : route;
+}
+
+/** The same, with the route the answer came by: its signed Shakes, as its own link holds them. */
+export function useOwnThankedRoute(state: string | undefined, hand: PlaceOfHand, giveLink: string | undefined): { give: Give; signedShakes: readonly SignedShake[] } | null | undefined {
+  const [own, setOwn] = useState<{ give: Give; signedShakes: readonly SignedShake[] } | null>();
   useEffect(() => {
     if (state === "expired" || state === "refunded") return setOwn(null);
     if (state !== "thanked" || !giveLink) return setOwn(undefined);
@@ -52,7 +58,7 @@ export function useOwnThanked(state: string | undefined, hand: PlaceOfHand, give
       const opened = await openAddress(giveLink, GET_HAND, OPTIONS);
       const give = opened.signedGive?.give;
       const stored = await readThank(clientOf(hand.chainId), hand.core as Address, BigInt(hand.handId));
-      if (live) setOwn(give && stored.giveHash.toLowerCase() === giveHash(opened.hand, give).toLowerCase() ? give : null);
+      if (live) setOwn(give && stored.giveHash.toLowerCase() === giveHash(opened.hand, give).toLowerCase() ? { give, signedShakes: opened.signedShakes } : null);
     })().catch(() => undefined);
     return () => {
       live = false;

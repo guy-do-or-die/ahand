@@ -3,7 +3,7 @@ import { CORE_ABI, TIP_ABI, type Give, type HandLog, type SignedShake } from "@a
 import { encodeAbiParameters, encodeEventTopics, zeroAddress, zeroHash, type Address, type Hex } from "viem";
 
 import { readMoney } from "../../ui/judge";
-import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, tipStops, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
+import { closedTo, droppedMargins, handLogsOf, landedFlags, mostToName, passersKept, payeeFindings, payeeRefusedIn, predictPayouts, predictTip, spentOf, tippedAsPredicted, tipStops, totalSpent, usdOfWei, verifyThanked, type RawLog } from "./model";
 
 const CORE: Address = "0x62B211dF8Cee1B1b30E2bC0E265dd22238C78251";
 const TOKEN: Address = "0x6B867aFa284Ce84eE76424373420E1170da2eE7b";
@@ -245,6 +245,42 @@ describe("predictTip: AHandTip's arithmetic", () => {
   test("a share for Tip or Core is not moved, the giver's own included", () => {
     expect(predictTip(3n * USD, [shake(TIP, 10_000, 9_000)], give(9_000), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
     expect(predictTip(3n * USD, [], give(10_000, CORE), ctx)[0]).toMatchObject({ amount: 0n, stays: true });
+  });
+});
+
+describe("a helper who tips the passes after the thanks", () => {
+  const ctx = { tipper: GIVER, tip: "0x00000000000000000000000000000000000071b0" as Address, core: CORE };
+
+  test("with the helper as the Give's payee and the tipper, only the passes' kept shares leave", () => {
+    const route = [shake(A, 10_000, 9_500), shake(B, 9_500, 9_200, KEY2)];
+    const rows = predictTip(10_000_000n, route, give(9_200), ctx);
+    expect(rows.map((row) => [row.payee, row.amount, row.stays ?? false])).toEqual([
+      [A, 500_000n, false],
+      [B, 300_000n, false],
+      [GIVER, 0n, true],
+    ]);
+    expect(rows.reduce((sum, row) => sum + row.amount, 0n)).toBe(800_000n);
+  });
+
+  test("with no pass keeping a share, nothing would leave", () => {
+    const rows = predictTip(10_000_000n, [shake(A, 10_000, 10_000)], give(10_000), ctx);
+    expect(rows.every((row) => row.amount === 0n)).toBe(true);
+  });
+});
+
+describe("passersKept: the passes a tip along the route pays", () => {
+  test("no share, no pass to tip", () => {
+    expect(passersKept([])).toBe(0);
+    expect(passersKept([shake(A, 10_000, 10_000), shake(B, 10_000, 10_000, KEY2)])).toBe(0);
+  });
+
+  test("each pass that kept a share and names its payee counts", () => {
+    expect(passersKept([shake(A, 10_000, 9_500), shake(B, 9_500, 9_500, KEY2)])).toBe(1);
+    expect(passersKept([shake(A, 10_000, 9_500), shake(B, 9_500, 9_200, KEY2)])).toBe(2);
+  });
+
+  test("a share with no payee is not counted (Core refuses it as AnonymousMargin)", () => {
+    expect(passersKept([shake(zeroAddress, 10_000, 9_500)])).toBe(0);
   });
 });
 
