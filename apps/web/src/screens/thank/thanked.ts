@@ -97,18 +97,29 @@ const LIST_TRIES = 3;
  * keeps no answer of the Hand.
  */
 export async function keptListOf(chainId: number, core: Address, handId: bigint, dataHash: Hex, thanked: Hex): Promise<SignalsList | undefined> {
-  const records = await forHand("inbox", handKey(chainId, core, handId));
+  const key = handKey(chainId, core, handId);
+  const records = await forHand("inbox", key);
   const first = (id: string) => (id.toLowerCase() === thanked.toLowerCase() ? 0 : 1);
-  for (const record of [...records].sort((a, b) => first(a.id) - first(b.id)).slice(0, LIST_TRIES)) {
+  const tried = [...records].sort((a, b) => first(a.id) - first(b.id)).slice(0, LIST_TRIES);
+  // Answers that opened and held no list are not opened again on the next look while they are still all this device keeps of the Hand.
+  const these = `${dataHash}:${tried.map((record) => record.id).join(",")}`;
+  if (tried.length > 0 && LISTLESS.get(key) === these) return undefined;
+  let opened = true;
+  for (const record of tried) {
     try {
       const list = rootListOf(dataHash, (await openAddress(record.giveLink, GET_HAND, OPTIONS)).ofHand);
       if (list) return list;
     } catch {
-      // A link that does not open holds no list: the next one may.
+      // A link that does not open holds no list: the next one may, and this one is tried again next look.
+      opened = false;
     }
   }
+  if (opened && tried.length > 0) LISTLESS.set(key, these);
   return undefined;
 }
+
+/** By Hand, for the page's life: the answers kept here that all opened and held none of its list. */
+const LISTLESS = new Map<string, string>();
 
 /**
  * This device's own answer, when the Hand was thanked for it: its Give, null when it was not (or

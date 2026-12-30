@@ -211,7 +211,8 @@ export function holdsList(dataHash: Hex, list: SignalsList): boolean {
 export async function thankCallOf(client: PublicClient, signals: Address, core: Address, handId: bigint, thanked: Hex, listOf?: ListKept): Promise<Call | null | undefined> {
   const coreHand = await closedHandOf(client, core, handId);
   const list = coreHand.dataHash === zeroHash ? { names: [], values: [] } : await listOf?.(handId, coreHand.dataHash, thanked);
-  if (!list || !holdsList(coreHand.dataHash, list)) return undefined;
+  // A Hand without data has no list to check: Signals reads none for it.
+  if (!list || (coreHand.dataHash !== zeroHash && !holdsList(coreHand.dataHash, list))) return undefined;
   if (namesAuthor(list)) return null;
   const route = await thankedRouteOf(client, core, coreHand);
   if (giveHash(route.hand, route.give).toLowerCase() !== thanked.toLowerCase()) throw new Error(`the Give read for Hand ${handId} is not the one thanked`);

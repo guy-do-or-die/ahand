@@ -199,6 +199,15 @@ describe("the 🙏 one look finds", () => {
     expect(await thankCallOf(other, SIGNALS, CORE, 7n, THANKED, async () => signalsListOf(authored))).toBeNull();
   });
 
+  test("a Hand without data needs no list: it goes on to the blocks of the thank with none from this device", async () => {
+    const { client, seen } = node((name) => {
+      if (name === "hands") return handOf(ACCOUNT, ZERO);
+      throw new Error(`unexpected call: ${name}`);
+    });
+    await expect(thankCallOf(client, SIGNALS, CORE, 7n, THANKED)).rejects.toThrow("was not read");
+    expect(seen.reads.some(({ name }) => name === "getBlock")).toBe(true);
+  });
+
   test("a list holds only as Signals hashes it: sorted, each name once, a value for each", () => {
     const statements = [
       { name: "title", value: textValue("Who can water my plants?") },
