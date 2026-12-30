@@ -350,7 +350,8 @@ export async function raise(draft: Draft, ctx: RaiseContext, ports: Ports): Prom
   };
   for (const before of await sameOnItsWay(draft, ctx, raiser)) {
     // Not one this tab stopped waiting for: another tab has raised it since this form was opened, and it may still be asking there.
-    if (!notWaited.has(before.intent)) return foundAgain(before);
+    // Nor one that came while this tab no longer looked, as "My hands" found it: its Hand is up.
+    if (!notWaited.has(before.intent) || before.status === "up") return foundAgain(before);
     const intent = intentOf(before);
     if (!intent) continue;
     const seen = await lookAgain(client, intent, probeOf(before));
@@ -651,13 +652,13 @@ export function stoppedWaiting(record: HandRecord): boolean {
   return notWaited.has(record.intent);
 }
 
-/** This account's raises of the same words that may still come: let go of here, or sent from another tab. */
+/** This account's raises of the same words that may still come, let go of here or sent from another tab; and those let go of here that are up since. */
 async function sameOnItsWay(draft: Draft, ctx: RaiseContext, raiser: Address): Promise<HandRecord[]> {
   const content = draft.content.trim() ? normalizeText(draft.content) : undefined;
   const records = await all("hands").catch((): HandRecord[] => []);
   return records.filter(
     (record) =>
-      onItsWay(record) &&
+      (onItsWay(record) || (record.status === "up" && notWaited.has(record.intent))) &&
       record.chainId === ctx.chainId &&
       record.core === ctx.core.toLowerCase() &&
       record.raiser === raiser.toLowerCase() &&
@@ -738,7 +739,10 @@ export type Follow = (intent: Intent, options: { onIntent: (intent: Intent) => P
 export async function resumeRaise(record: RaiseRecord, ctx: RaiseContext, follow: Follow, connected?: Address): Promise<Outcome> {
   if (record.status === "up" && record.handId) {
     const { coreHand, hand } = await readHand(ctx.client, ctx.core, BigInt(record.handId));
-    return fromLockedCopy(record, { hand, reward: coreHand.reward, expiry: coreHand.expiry }, ctx);
+    const raised = { hand, reward: coreHand.reward, expiry: coreHand.expiry };
+    // An account that repeats keeps no locked copy: its link is rebuilt (`rebuild`).
+    if (record.inboxSecret === undefined) return { ok: true, up: { record, raised, locked: false } };
+    return fromLockedCopy(record, raised, ctx);
   }
   let intent: Intent | undefined;
   if (!record.txHash && record.batchId) {

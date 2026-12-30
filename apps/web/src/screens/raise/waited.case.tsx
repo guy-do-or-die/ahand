@@ -240,6 +240,37 @@ test("the same words pressed while another tab's raise still waits in its wallet
   await screen.done();
 });
 
+test("after Stop waiting the same words are pressed, and the raise let go of turns out dropped: the form stands, and the tab keeps it again", async () => {
+  const by = db.ownerKey(config.chain.id, CORE, RAISER);
+  db.setStoreKey(by, await db.deviceStoreKey(by));
+  await db.put("books", { raiser: RAISER.toLowerCase(), book: "0x0102030405060708", next: 1, repeats: false } as never);
+  who = { status: "connected", address: RAISER, chainId: config.chain.id };
+  holding(1_000_000_000n);
+  const { takeKeptRaise } = await import("./kept");
+  const screen = await open();
+  const press = async () => {
+    await screen.until("form", () => !(screen.find("raise-swipe") as HTMLButtonElement).disabled);
+    await screen.press("raise-swipe");
+    await screen.press("raise-swipe");
+  };
+  await screen.until("form");
+  await screen.write("raise-what", "a spare bicycle pump");
+  await asked("dropped-after-all", 0);
+  await press();
+  await screen.until("waiting");
+  await screen.press("raise-stop-waiting");
+  await screen.until("form");
+  // That raise may still land, so its words are not kept yet. Then its nonce goes to another transaction.
+  expect(takeKeptRaise()).toBeUndefined();
+  chain.broadcast({ from: RAISER, to: RAISER, data: "0x" });
+  await press();
+  await screen.until("form", () => screen.find("raise-error") !== null);
+  expect(screen.find("raise-error")?.dataset.value).toBe("raise.error.dropped");
+  expect(takeKeptRaise()?.poster).toBe("a spare bicycle pump");
+  await screen.done();
+});
+
+/** Last, for it leaves its Hand on the tab's history entry. */
 test("after Stop waiting the same words are raised again, and the first raise has come meanwhile: its Hand is shown, and no second one goes up", async () => {
   const by = db.ownerKey(config.chain.id, CORE, RAISER);
   db.setStoreKey(by, await db.deviceStoreKey(by)); // the tab that sent it reads its words

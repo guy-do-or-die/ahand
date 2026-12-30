@@ -271,6 +271,8 @@ export default function RaiseScreen() {
       stopWaiting(record);
       return followUnfinished();
     }
+    // That raise can land no more, so the form it was let go of with is kept again.
+    if (!outcome.ok && (outcome.problem.id === "raise.error.dropped" || outcome.problem.id === "raise.error.reverted")) unkept.current = undefined;
     finish(outcome);
   };
 

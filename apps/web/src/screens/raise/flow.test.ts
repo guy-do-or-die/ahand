@@ -304,6 +304,27 @@ describe("a raise the raiser stopped waiting for, and the same words raised agai
     expect(await handsCount()).toBe(count + 2n);
   });
 
+  test.each([true, false])("it was let go of, and the list of hands found it up: the same words raise no second Hand, and the first is handed back (an account that repeats: %p)", async (repeats) => {
+    const { double, count } = await stoppedBatch(ANVIL_KEYS[repeats ? 4 : 3]!, repeats, "Up while nobody looked");
+    const [left] = (await all("hands")) as RaiseRecord[];
+    stopWaiting(left!);
+    double.report("landed");
+    // As "My hands" settles what the device holds (screens/my/List.tsx).
+    const look = (record: RaiseRecord) => resumeRaise(record, ctx, (intent, options) => resume(env(), intent, { ...options, wallet: double.wallet }), double.address);
+    await look(left!);
+    expect((await all("hands")).map(({ status }) => status)).toEqual(["up"]);
+
+    const again = await raise(draft("Up while nobody looked"), ctx, portsOf(double, { repeats }));
+    expect(again).toMatchObject({ ok: false, found: true, record: { intent: left!.intent, status: "up" } });
+    expect(await handsCount()).toBe(count + 1n);
+    const shown = await look((again as { record: RaiseRecord }).record);
+    expect(shown).toMatchObject({ ok: true, up: { locked: !repeats, record: { intent: left!.intent } } });
+
+    // Shown once: raised once more on purpose, it goes up beside the first.
+    expect((await raise(draft("Up while nobody looked"), ctx, portsOf(double, { repeats }))).ok).toBe(true);
+    expect(await handsCount()).toBe(count + 2n);
+  });
+
   test("two tabs with the form open and the same words: the second press sends nothing and follows the raise of the first tab, which is still on its way", async () => {
     const { double, count } = await stoppedBatch(ANVIL_KEYS[3]!, false, "Raised in another tab");
     const [other] = (await all("hands")) as RaiseRecord[];
