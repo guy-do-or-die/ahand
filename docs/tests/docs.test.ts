@@ -135,6 +135,14 @@ describe("a fresh clone builds from the README alone", () => {
   });
 });
 
+describe("the README's state", () => {
+  test("it names every record of a public network: Core's and Tip's, and Signals'", () => {
+    const records = readdirSync(join(ROOT, "contracts/deployments")).filter((file) => /^\d+(-signals)?\.json$/.test(file) && !file.startsWith("31337"));
+    const state = README.slice(README.indexOf("\n## State\n"), README.indexOf("\n## What you need\n"));
+    expect(records.filter((file) => !state.includes(`](contracts/deployments/${file})`))).toEqual([]);
+  });
+});
+
 describe("commands that need a deployment file", () => {
   test("manifest and core-check against a stand name the slot's file", () => {
     const stand = /ahand\.ts (manifest 31337|core-check --rpc http:\/\/(127\.0\.0\.1|localhost))/;

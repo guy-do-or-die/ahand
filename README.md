@@ -14,7 +14,8 @@ them is needed to get money out.
   [`contracts/deployments/8453.json`](contracts/deployments/8453.json) and
   [`8453-signals.json`](contracts/deployments/8453-signals.json), and anyone can check that the code
   there is the code this tree builds ([deploy](docs/deploy.md)). Core and Tip are on Base Sepolia, a test
-  network, at the same addresses ([`84532.json`](contracts/deployments/84532.json)).
+  network, at the same addresses ([`84532.json`](contracts/deployments/84532.json)), and Signals at one of
+  its own, with no fund listed ([`84532-signals.json`](contracts/deployments/84532-signals.json)).
 - Core is unaudited. What was checked: [reviews](docs/reviews.md). What it can't promise, by design:
   [limits](docs/limits.md).
 - This tree builds the app of `https://ahand.in` against Base, with rewards in real USDC
