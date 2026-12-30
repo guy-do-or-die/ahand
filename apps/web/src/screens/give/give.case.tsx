@@ -1,6 +1,7 @@
-import { closePage, draw, openPage, raiseHand, type Drawn, type Stood } from "../../../tests/screen-stand";
+import { broken, chain, closePage, draw, openPage, raiseHand, type Drawn, type Stood } from "../../../tests/screen-stand";
 
 import type { OutboxEntry } from "@ahand/deliver";
+import { giveHash, openAddress } from "@ahand/sdk";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Address } from "viem";
 
@@ -52,6 +53,14 @@ async function outboxOf(stood: Stood): Promise<OutboxEntry[]> {
   const store = outboxStore<OutboxEntry>();
   const all = await Promise.all((await store.keys()).map((key) => store.get(key)));
   return all.filter((entry): entry is OutboxEntry => entry?.envelope.hand.handId === stood.hand.handId.toString()).sort((a, b) => a.at - b.at);
+}
+
+/** Core thanks this answer. */
+async function thank(stood: Stood, address: string): Promise<void> {
+  const { LINK_OPTIONS } = await import("../../chain/paths");
+  const opened = await openAddress(address, async () => stood.hand, LINK_OPTIONS);
+  stood.thanked = giveHash(opened.hand, opened.signedGive!.give);
+  stood.closedAt = chain.now;
 }
 
 const delivered = (page: Drawn) => page.until(() => page.text().includes("Delivered"), "the relay's word");
@@ -108,4 +117,34 @@ test("an answer delivered late leaves another Hand's form and its words alone, a
   await delivered(back);
   await back.until(() => back.text().includes("Who bakes rye bread?"), "its own Hand");
   await back.leave();
+}, 30_000);
+
+/** Answers a Hand and has it thanked; for the first two seconds that `when` holds, the node spoils each read of the thank as `how` says. */
+async function thankedWhile(hand: Stood, how: "drops" | "behind", when: (page: Drawn) => boolean): Promise<void> {
+  await open(hand);
+  const page = await answerHere();
+  await send(page, "I do.");
+  await delivered(page);
+  let [spoiled, over] = [0, false];
+  const spoil = () => {
+    if (!hand.closedAt || over || !when(page)) return false;
+    if (++spoiled === 1) setTimeout(() => (over = true), 2_000);
+    return true;
+  };
+  if (how === "behind") broken.behind = spoil;
+  else broken.drops = (name) => name === "thanks" && spoil();
+  await thank(hand, page.find("give-copy")!.getAttribute("data-value")!);
+  await page.until(() => page.find("give-thanked"), "the news of the thanks", 15_000);
+  expect(spoiled).toBeGreaterThan(0);
+  broken.drops = broken.behind = () => false;
+  await page.leave();
+}
+
+test("told of the thanks though the first read of whose answer it was failed", async () => {
+  // Once the card says that the Hand was thanked, what is asked next is whose answer it was.
+  await thankedWhile(await raiseHand(5n, { mode: "unlisted", title: "Who speaks Georgian?", content: "One letter." }), "drops", (page) => page.text().includes("Thanked on"));
+}, 30_000);
+
+test("told of the thanks though the node asked first was a block behind and had none yet", async () => {
+  await thankedWhile(await raiseHand(6n, { mode: "unlisted", title: "Who mends shoes?", content: "One pair." }), "behind", () => true);
 }, 30_000);

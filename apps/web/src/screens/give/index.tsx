@@ -1,4 +1,4 @@
-import { marginOf, newKey, raiserShakes, readDescription, readThank, walletKind, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, newKey, raiserShakes, readDescription, walletKind, type OpenedAddress } from "@ahand/sdk";
 import type { Hex } from "@ahand/deliver";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isAddressEqual, type Address, type TypedDataDefinition } from "viem";
@@ -54,6 +54,7 @@ import { claimAmount, claimText, deliveryState, draftOf, fromDraft, keyFileOf, M
 import { LINK_OPTIONS, isOffline, useOpening } from "./open";
 import { Refused } from "../hand/Refused";
 import { isListed, useDecimals, raiserOf, useRouteHands } from "../hand/useHeld";
+import { useThankedHash } from "../thank/thanked";
 import { WORDS } from "../../ui/words";
 import { tendHeld } from "./release";
 import { sendAnswer } from "./send";
@@ -935,28 +936,16 @@ function Done({ phase, opened, inbox, card }: { phase: Answered; opened: OpenedA
 }
 
 /**
- * Whether the raiser thanked this very answer: the Hand is closed and the Give Core keeps for its
- * thanks is this one. Read again on every block while the tab is open, so a giver hears the news
- * in plain words without the lens. Undefined while a closed Hand's thanks is not read yet: a
- * closed Hand alone does not say whose answer it thanked, or whether it was thanked at all.
+ * Whether the raiser thanked this very answer: the Hand is thanked and the Give Core keeps for it
+ * is this one. The Hand is read again on every block while the tab is open, and which Give it was
+ * until a node says it (thank/thanked.ts), so a giver hears the news in plain words without the
+ * lens. Undefined meanwhile: a thanked Hand alone does not say whose answer it thanked.
  */
 function useThankedMe(opened: OpenedAddress, giveHash: Hex): boolean | undefined {
-  const core = opened.domain.verifyingContract;
-  const chainId = opened.domain.chainId;
+  const { chainId, verifyingContract: core } = opened.domain;
   const handId = opened.hand.handId;
-  const read = useHand(core, handId, chainId);
-  const closed = (read.data?.coreHand.closedAt ?? 0) !== 0;
-  const [mine, setMine] = useState<boolean | undefined>(undefined);
-  useEffect(() => {
-    if (!closed) return;
-    let live = true;
-    readThank(clientOf(chainId), core, handId).then(
-      (stored) => live && setMine(stored.giveHash.toLowerCase() === giveHash.toLowerCase()),
-      () => undefined, // read again with the next block's close
-    );
-    return () => {
-      live = false;
-    };
-  }, [closed, chainId, core, handId, giveHash]);
-  return closed ? mine : false;
+  const state = useHand(core, handId, chainId).data?.state;
+  const thanked = useThankedHash(state, core, handId, chainId);
+  if (state !== "thanked") return false;
+  return thanked === undefined ? undefined : thanked === giveHash.toLowerCase();
 }

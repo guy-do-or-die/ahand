@@ -38,7 +38,7 @@ export interface Stood {
 }
 const hands = new Map<bigint, Stood>();
 /** Whether the node drops this read of Core: a test puts its own here. */
-export const broken = { drops: (_functionName: string): boolean => false };
+export const broken = { drops: (_functionName: string): boolean => false, /** Whether the node asked for a thank stands a block behind and has none yet. */ behind: (): boolean => false };
 
 function answer(method: string, params: unknown[]): unknown {
   if (method === "eth_chainId") return "0x7a69";
@@ -54,7 +54,7 @@ function answer(method: string, params: unknown[]): unknown {
   const stood = hands.get((args as readonly bigint[])[0]!)!;
   const { hand } = stood;
   if (functionName === "hands") return encodeFunctionResult({ abi: CORE_ABI, functionName, result: [hand.raiser, stood.expiry, NOW - 1_000, stood.closedAt, hand.token, hand.payoutGasK, hand.minClaimBps, stood.reward, hand.rootKey, hand.dataHash] });
-  if (functionName === "thanks") return encodeFunctionResult({ abi: CORE_ABI, functionName, result: [stood.thanked ?? zeroHash, zeroHash, zeroAddress, 0, 0] });
+  if (functionName === "thanks") return encodeFunctionResult({ abi: CORE_ABI, functionName, result: [broken.behind() ? zeroHash : (stood.thanked ?? zeroHash), zeroHash, zeroAddress, 0, 0] });
   throw new Error(`the played node has no ${functionName}`);
 }
 
