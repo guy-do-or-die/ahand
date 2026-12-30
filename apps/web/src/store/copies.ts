@@ -763,7 +763,22 @@ export async function askMoved(): Promise<boolean> {
  * relays answered to say that all of it is. Whoever has the keys can bring that about, so the person may go on
  * without it (`anyway`), and whether the keys changed elsewhere need not be known: the next turn is the same for all.
  */
-export async function changeAccountKeys(sign: KeysSigner, anyway = false): Promise<ChangeOutcome> {
+export function changeAccountKeys(sign: KeysSigner, anyway = false): Promise<ChangeOutcome> {
+  // One at a time: a second press, or the control drawn anew while one is under way, waits for that one.
+  changing ??= changeOnce(sign, anyway).finally(() => {
+    changing = undefined;
+  });
+  return changing;
+}
+
+/** The change under way, if one is: a control drawn while it goes (the person sheet's settings shut and opened again) shows it. */
+export function keysChanging(): Promise<ChangeOutcome> | undefined {
+  return changing;
+}
+
+let changing: Promise<ChangeOutcome> | undefined;
+
+async function changeOnce(sign: KeysSigner, anyway: boolean): Promise<ChangeOutcome> {
   await ready;
   const [at, shelf] = [here, account];
   // They changed elsewhere already: this device goes over to those.

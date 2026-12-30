@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { t } from "../../i18n";
-import { changeAccountKeys } from "../../store/copies";
+import { changeAccountKeys, keysChanging } from "../../store/copies";
+import type { ChangeOutcome } from "../../store/turn";
 import { TID } from "../../testids";
 import { QuietButton } from "../../ui";
 import { useKeysSigner } from "../../wallet";
@@ -23,14 +24,26 @@ const KEYS_SAID = {
  */
 export function ChangeKeys({ jammed = false }: { jammed?: boolean }) {
   const { sign } = useKeysSigner();
-  const [open, setOpen] = useState(jammed);
-  const [said, setSaid] = useState<keyof typeof KEYS_SAID>();
+  // A change still under way when this is drawn again (the settings shut and opened) is shown as going, not offered anew.
+  const [open, setOpen] = useState(() => jammed || keysChanging() !== undefined);
+  const [said, setSaid] = useState<keyof typeof KEYS_SAID | undefined>(() => (keysChanging() ? "changing" : undefined));
+  const [live] = useState(() => ({ on: true }));
+  const heard = (outcome: ChangeOutcome) => {
+    if (!live.on) return;
+    setSaid(outcome.ok ? "changed" : outcome.reason === "no-keys" ? "failed" : outcome.reason);
+    if (outcome.ok) setOpen(false);
+  };
+  useEffect(() => {
+    live.on = true;
+    void keysChanging()?.then(heard);
+    return () => {
+      live.on = false;
+    };
+  }, []);
   const change = async () => {
     const anyway = said === "unread";
     setSaid("changing");
-    const outcome = await changeAccountKeys(sign, anyway);
-    setSaid(outcome.ok ? "changed" : outcome.reason === "no-keys" ? "failed" : outcome.reason);
-    if (outcome.ok) setOpen(false);
+    heard(await changeAccountKeys(sign, anyway));
   };
   return (
     <div className="flex flex-col items-start gap-1.5 pt-2">

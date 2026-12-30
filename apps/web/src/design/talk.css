@@ -730,8 +730,10 @@ dialog.ah-sheet .ah-sheet__panel {
   outline-offset: 3px;
   border-radius: 4px;
 }
-/* The groups are parted by room, not by rules: three lines down one sheet read as a form. Each is
-   the app's one section (ui/Sectioned.tsx), its heading an h3 under the sheet's own. */
+/* The groups are parted by room, not by rules: three lines down one sheet read as a form. The hands
+   are the app's one section (ui/Sectioned.tsx), its heading an h3 under the sheet's own. The
+   settings are named by their own shut row (ui/Rows.tsx `expanded`) inside a bare h3: the name is
+   what is pressed to open them. */
 /* The money is one of the things the sheet says, not its headline: the person's name is. */
 .ah-person__sum {
   margin: 0;
