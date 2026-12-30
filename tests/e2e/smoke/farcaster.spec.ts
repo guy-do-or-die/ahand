@@ -281,7 +281,7 @@ test("inside a client, logged in with its own account, one's own sheet is under 
   });
   await page.goto("/");
   await page.getByTestId("shell-person-open").click();
-  await expect(page.getByTestId("shell-person-as-others")).toContainText("@stand-person", { timeout: 20_000 });
+  await expect(page.getByTestId("shell-person-name")).toContainText("@stand-person", { timeout: 20_000 });
   await page.keyboard.press("Escape");
   await lensOn(page);
   await page.getByTestId("shell-person-open").click();
@@ -289,11 +289,12 @@ test("inside a client, logged in with its own account, one's own sheet is under 
   await expect(page.getByTestId("shell-person-name-from")).not.toContainText("read through");
   // One's own sheet asked no index for the account.
   expect(asked.filter((url) => url.toLowerCase().includes(account(2).address.slice(2).toLowerCase()))).toEqual([]);
-  // What others are shown of the account is the name their screens read, not the client's word for it:
-  // this account has no name in the stand's index, so others see the worked-out one.
-  await page.getByTestId("shell-person-as-others").click();
-  await expect(page.getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address", { timeout: 20_000 });
-  await expect(page.getByTestId("shell-person")).not.toContainText("@stand-person");
+  // What others are shown of the account, its own page, is the name their screens read, not the
+  // client's word for it: this account has no name in the stand's index, so others see the worked-out one.
+  await page.getByTestId("shell-person-name").click();
+  await expect(page).toHaveURL(new RegExp(`/p/${account(2).address}$`));
+  await expect(page.getByTestId("person-block").getByTestId("shell-person-name-from")).toHaveAttribute("data-value", "address", { timeout: 20_000 });
+  await expect(page.getByTestId("person-block")).not.toContainText("@stand-person");
   // A name the client gives that a name may not be stays the worked-out one.
   await context.close();
   const odd = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -301,12 +302,12 @@ test("inside a client, logged in with its own account, one's own sheet is under 
   const other = await odd.newPage();
   await other.goto("/");
   await other.getByTestId("shell-person-open").click();
-  await expect(other.getByTestId("shell-person-as-others")).toBeVisible({ timeout: 20_000 });
-  await expect(other.getByTestId("shell-person-as-others")).not.toContainText("@");
+  await expect(other.getByTestId("shell-person-name")).toBeVisible({ timeout: 20_000 });
+  await expect(other.getByTestId("shell-person-name")).not.toContainText("@");
   await odd.close();
 });
 
-test("inside a client a name from Farcaster opens that account's profile there; in a browser the name opens nothing more", async ({ browser }) => {
+test("inside a client a name from Farcaster opens that account's profile there; in a browser the name opens the account's own page", async ({ browser }) => {
   test.setTimeout(120_000);
   // Account 5 is "mila" on Farcaster on the stand (infra/stand/stand.ts STAND_NAMES), number 7.
   const raising = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -335,6 +336,7 @@ test("inside a client a name from Farcaster opens that account's profile there; 
   await plain.getByTestId("kit-hand-raiser").click();
   await expect(plain.getByTestId("shell-person")).toContainText("mila", { timeout: 20_000 });
   await expect(plain.getByTestId("shell-person-profile")).toHaveCount(0);
+  await expect(plain.getByTestId("shell-person-name")).toHaveAttribute("href", /^\/p\/0x[0-9a-fA-F]{40}$/);
   await plain.close();
 });
 

@@ -362,7 +362,7 @@ export interface Prefs {
   askUnlock?: boolean;
   /** The person turned "Names from other services" off: the index of names is asked nothing from this device (names.ts). */
   namesOff?: true;
-  /** The viewer's own name, as "How others see you" read it from the index last: one record, replaced, never a list (names.ts `keepOwnName`). */
+  /** The viewer's own name, as the account's own page read it from the index last: one record, replaced, never a list (names.ts `keepOwnName`). */
   ownName?: OwnName;
 }
 

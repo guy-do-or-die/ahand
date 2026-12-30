@@ -10,11 +10,13 @@ import { i18n } from "@lingui/core";
 
 import { compileCatalogue } from "../i18n/catalogue";
 import common from "../i18n/common/en";
+import person from "../screens/person/en";
 
 /**
  * Names in the person sheet (shell/PersonSheet.tsx, names.ts): the viewer's own sheet asks no
- * index, "How others see you" asks it once on the press and the name it gives is kept on this
- * device, so the own sheet then stands under it with no new request; "Names from other services"
+ * index, a press on the own name goes to the account's own page (screens/person), which asks it
+ * once, and the name it gives is kept on this device, so the own sheet then stands under it with
+ * no new request; "Names from other services"
  * turned off asks nothing anywhere and forgets the name kept. The wallet is played here (an account
  * in), and so is the index: run by person-names.test.ts in a process of its own, since the played
  * wallet would stand for other files too.
@@ -40,7 +42,7 @@ mock.module("../wallet", () => ({
 beforeAll(() => {
   GlobalRegistrator.register({ url: "http://127.0.0.1:18304/" });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  i18n.load("en", compileCatalogue(common));
+  i18n.load("en", compileCatalogue({ ...common, ...person }));
   i18n.activate("en");
   // The index knows mila.eth for this very address; nothing else on the network answers.
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -61,8 +63,9 @@ test("the own sheet stands under the name the index gave when the person pressed
   const { initNames, namesSaved } = await import("../names");
   const { nameLabel, nameOnScreen } = await import("../default-name");
   const { TID } = await import("../testids");
-  const { showMe, usePersonShown } = await import("./person");
+  const { personShown, showMe, usePersonShown } = await import("./person");
   const PersonSheet = (await import("./PersonSheet")).default;
+  const PersonScreen = (await import("../screens/person")).default;
   const { createRoot } = await import("react-dom/client");
   const { act } = await import("react");
   configureDb({ name: `ahand-person-names-${process.pid}` });
@@ -81,7 +84,7 @@ test("the own sheet stands under the name the index gave when the person pressed
     showMe();
   });
   const sheet = () => document.querySelector(`[data-testid="${TID.shell.person}"]`)!;
-  const title = () => sheet().querySelector("h2")!.textContent!.split(",")[0]!.replace("\u2060", "").trim();
+  const title = () => sheet().querySelector("h2")!.textContent!.trim();
   const press = async (testId: string) => {
     await act(async () => (sheet().querySelector(`[data-testid="${testId}"]`) as HTMLElement).click());
   };
@@ -89,6 +92,26 @@ test("the own sheet stands under the name the index gave when the person pressed
     for (let n = 0; n < 5; n++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
   };
   const worked = nameOnScreen(nameLabel(MILA as `0x${string}`));
+  // The own page, drawn where a press on the own name went: what it names the account, then gone again.
+  const page = document.createElement("div");
+  document.body.append(page);
+  const onPage = async (): Promise<string> => {
+    await press(TID.shell.personName);
+    expect(personShown()).toBeUndefined();
+    expect(window.location.pathname).toBe(`/p/${MILA}`);
+    const pageRoot = createRoot(page);
+    await act(async () => pageRoot.render(<PersonScreen params={{ account: MILA }} />));
+    await settle();
+    const block = page.querySelector(`[data-testid="${TID.person.block}"]`)!;
+    expect(block.getAttribute("data-mine")).toBe("true");
+    expect(page.querySelector("h1")!.textContent).toBe("How others see you");
+    // The page is that place already: its name opens nothing.
+    expect(block.querySelector(`[data-testid="${TID.shell.personName}"]`)).toBeNull();
+    const named = block.querySelector("h2")!.textContent!.trim();
+    await act(async () => pageRoot.unmount());
+    await act(async () => showMe());
+    return named;
+  };
 
   // The own sheet asks no index: the name worked out from the address.
   await settle();
@@ -96,18 +119,14 @@ test("the own sheet stands under the name the index gave when the person pressed
   expect(title()).toBe(worked);
   expect(asked).toHaveLength(0);
 
-  // "How others see you" asks it once, on the press.
-  await press(TID.shell.personAsOthers);
-  await settle();
-  expect(sheet().getAttribute("data-who")).toBe("other");
-  expect(title()).toBe("mila.eth");
+  // The own page asks it once, opened by the press.
+  expect(await onPage()).toBe("mila.eth");
   expect(asked).toHaveLength(1);
   await namesSaved();
   // One record: the account, the name and where it is from.
   expect((await loadPrefs()).ownName).toEqual({ address: MILA.toLowerCase(), name: "mila.eth", source: "ens" });
 
   // Back in the own sheet that name stands, and nothing more is asked.
-  await press(TID.shell.personBack);
   await settle();
   expect(sheet().getAttribute("data-who")).toBe("me");
   expect(title()).toBe("mila.eth");
@@ -139,22 +158,18 @@ test("the own sheet stands under the name the index gave when the person pressed
   expect(prefs.namesOff).toBe(true);
   expect(prefs.ownName).toBeUndefined();
 
-  // With names off "How others see you" asks nothing either: the worked-out name, as when the index fails.
-  await press(TID.shell.personAsOthers);
-  await settle();
-  expect(sheet().getAttribute("data-who")).toBe("other");
-  expect(title()).toBe(worked);
+  // With names off the own page asks nothing either: the worked-out name, as when the index fails.
+  expect(await onPage()).toBe(worked);
   expect(asked).toHaveLength(1);
   await namesSaved();
   expect((await loadPrefs()).ownName).toBeUndefined();
 
-  // On again: the press keeps once more what the index gave.
-  await press(TID.shell.personBack);
+  // On again: the page keeps once more what the index gave.
   await press(TID.shell.personSettings);
   await press(TID.shell.personNamesChoice);
   await namesSaved();
   expect((await loadPrefs()).namesOff).toBeUndefined();
-  await press(TID.shell.personAsOthers);
+  expect(await onPage()).toBe("mila.eth");
   await settle();
   expect(title()).toBe("mila.eth");
   await namesSaved();

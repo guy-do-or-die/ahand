@@ -94,7 +94,13 @@ test("signed passes: the last one's name in the reader's line, everyone's in the
   // Anyone's sheet has the address's code too, behind the same mark.
   await sheet.getByTestId("shell-person-qr").click();
   await expect(sheet.locator('[data-qr-dense="false"]')).toHaveCount(1);
-  await expect(sheet.getByTestId("shell-person-name-from")).toHaveText("The name is from ENS.");
+  // Where the name is from is evidence: the lens's, as in one's own sheet.
+  await expect(sheet.getByTestId("shell-person-name-from")).toHaveCount(0);
+  await page.keyboard.press("?");
+  // Under the lens the index it was read through stands after it.
+  await expect(sheet.getByTestId("shell-person-name-from")).toHaveText(/^The name is from ENS\. As read through /);
+  await page.keyboard.press("?");
+  await expect(sheet.getByTestId("shell-person-name-from")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
@@ -171,7 +177,7 @@ test("on a hidden Hand nobody is asked for names: the one passing starts anonymo
   await page.context().close();
 });
 
-test("one's own sheet asks no index, and stands under the name \"How others see you\" read, kept on this device; with names off nothing is asked and that name is forgotten", async ({ browser }) => {
+test("one's own sheet asks no index, and stands under the name its own page read, kept on this device; with names off nothing is asked and that name is forgotten", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await quietDevServer(context, stand.site!);
   const page = await context.newPage();
@@ -179,44 +185,48 @@ test("one's own sheet asks no index, and stands under the name \"How others see 
   page.on("request", (request) => {
     if (request.url().includes("/ns/batch/")) asked.push(decodeURIComponent(request.url()));
   });
-  await page.goto("/raise");
-  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
-  await pickDevAccount(page, 5);
   const sheet = page.getByTestId("shell-person");
-  const name = sheet.getByTestId("shell-person-as-others");
+  const name = sheet.getByTestId("shell-person-name");
+  const ownPage = page.getByTestId("person-block");
   const worked = nameOnScreen(nameLabel(MILA));
-  if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  // A visit on /raise, logged in, with the own sheet open.
+  const visitSheet = async (first: boolean) => {
+    await page.goto("/raise");
+    await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+    if (first || !(await page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(page, 5);
+    if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  };
+  // A press on the own name goes to the account's own page, what others are shown of it.
+  const toPage = async (called: string) => {
+    await name.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/p/${MILA}$`));
+    await expect(ownPage).toHaveAttribute("data-mine", "true");
+    await expect(ownPage.getByRole("heading", { level: 2 })).toHaveText(called);
+  };
+  await visitSheet(true);
   await expect(name).toContainText(worked);
   expect(asked).toEqual([]);
-  // The press asks the index for this one account, and the name it gives stands back in the own sheet with nothing more asked.
-  await name.click();
-  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText("mila.eth");
+  // The page asks the index for this one account, and the name it gives stands back in the own sheet with nothing more asked.
+  await toPage("mila.eth");
   expect(asked).toHaveLength(1);
-  await sheet.getByTestId("shell-person-back").click();
+  await page.getByTestId("shell-person-open").click();
   await expect(name).toContainText("mila.eth");
   // A later visit on this device: the same name, and still nothing asked for it.
-  await page.reload();
-  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
-  if (!(await page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(page, 5);
-  if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  await visitSheet(false);
   await expect(name).toContainText("mila.eth");
   expect(asked).toHaveLength(1);
-  // Off: the worked-out name at once, and "How others see you" asks nothing either.
+  // Off: the worked-out name at once, and the own page asks nothing either.
   await sheet.getByTestId("shell-person-settings").click();
   const names = sheet.getByTestId("shell-person-names");
   await expect(names).toHaveAttribute("data-value", "on");
   await names.getByRole("switch", { name: "Names from other services" }).click();
   await expect(names).toHaveAttribute("data-value", "off");
   await expect(name).toContainText(worked);
-  await name.click();
-  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(worked);
-  await page.reload();
-  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
-  if (!(await page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(page, 5);
-  if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  await toPage(worked);
+  await visitSheet(false);
   await expect(name).toContainText(worked);
-  await name.click();
-  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(worked);
+  await toPage(worked);
   expect(asked).toHaveLength(1);
   await context.close();
 });

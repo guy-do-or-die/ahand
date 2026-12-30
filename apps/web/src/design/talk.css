@@ -700,32 +700,31 @@ dialog.ah-sheet .ah-sheet__panel {
   /* A name is one word ("@a-long-farcaster-name"): it breaks where it must rather than run past the sheet. */
   overflow-wrap: anywhere;
 }
-/* The viewer's own name is pressed: the name as it is set, and after its last word the mark a row
-   that opens something ends with, quiet until it is under the pointer. */
-.ah-person__as {
-  border: 0;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
+/* The name and, beside it, the link to the account's page as its glyph alone (ui/CopyRow
+   `glyph="link"`), in the address's tone. One run of words: the glyph follows the name's last word,
+   held to it by a word joiner, so it never stands on a line of its own nor at the far end of a
+   name that wraps. */
+.ah-person__line {
+  font-size: var(--fs-card-title-lg);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
-.ah-person__as svg {
+.ah-person__line > .ah-person__name {
   display: inline;
-  margin-left: 10px;
-  vertical-align: 0.02em;
-  color: var(--ink-a40);
-  transition: color var(--dur-tone-out) var(--ease-tone);
 }
+.ah-person__link {
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+/* A name that opens the account's page (or, in a client, its profile there) is the app's name that
+   opens: the dotted line, in ink under the pointer. */
 @media (hover: hover) {
-  .ah-person__as:hover svg {
-    color: var(--ink);
-    transition-duration: var(--dur-tone);
+  .ah-person__name .ah-person-link:hover {
+    text-decoration-color: currentColor;
   }
 }
-.ah-person__as:focus-visible {
+.ah-person__name .ah-person-link:focus-visible {
   outline: var(--bw-focus) solid var(--ink);
   outline-offset: 3px;
   border-radius: 4px;

@@ -73,7 +73,8 @@ export const TID = {
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",
     personQr: "shell-person-qr",
-    personLink: "shell-person-link", // a link to the account's own page, /p/<address>; data-value: the link
+    personName: "shell-person-name", // the name, where it opens the account's own page, /p/<address>
+    personLink: "shell-person-link", // the glyph beside the name that copies the link to the account's own page; data-value: the link
     personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames | address
     personLogIn: "shell-person-log-in",
     personLogOut: "shell-person-log-out",
@@ -100,9 +101,7 @@ export const TID = {
     personUnlocks: "shell-person-unlocks", // data-value: "keep" or "ask"
     personUnlocksChoice: "shell-person-unlocks-choice", // the switch: aria-checked while kept
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru
-    personAsOthers: "shell-person-as-others", // the viewer's own name: opens their account as anyone else is shown it
     personProfile: "shell-person-profile", // inside a Farcaster client, a name from Farcaster: opens that account's profile there
-    personBack: "shell-person-back", // from that view back to the viewer's own sheet
     personAdd: "shell-person-add", // "Add money" under the balance; aria-pressed while its ways are open
     personOut: "shell-person-out", // "Take out" under the balance; aria-pressed while its form is open
     personAddWays: "shell-person-add-ways",

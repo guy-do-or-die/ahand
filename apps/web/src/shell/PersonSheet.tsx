@@ -16,7 +16,7 @@ import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useRaised, useShaken } from "../screens/my/hooks";
 import { setSync, useCopyState, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
-import { CopyRow, LogIn, Proof, Qr, QuietButton, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
+import { CopyRow, LogIn, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
 import { forgetKeptUnlocks, setAskUnlock, useAskUnlock } from "../store/keys";
 import { GlyphSwitch } from "./GlyphSwitch";
 import { PersonDisc } from "../ui/PersonDisc";
@@ -29,7 +29,7 @@ import { useLens } from "./lens";
 import { LangSwitch } from "./LangSwitch";
 import { Notifications } from "./TellMe";
 import { LensToggle } from "./LensToggle";
-import { hidePerson, showMe, showPerson, type PersonRole, type PersonShown } from "./person";
+import { hidePerson, type PersonRole, type PersonShown } from "./person";
 import { isDowned, readFacts, readSignals, readWaiting, SignalsRow, type HandFacts, type Waiting, type WaitingKind } from "./signals";
 import { keptListOf } from "../screens/thank/thanked";
 import { Section } from "../ui/Sectioned";
@@ -58,13 +58,11 @@ export default function PersonSheet({ shown }: { shown: PersonShown }) {
   const wallet = useWallet();
   useLang();
   const own = wallet.status === "connected" ? wallet.address : undefined;
-  // The viewer's own account drawn as anyone else's, asked for by a press on their own name.
-  const asOthers = shown.who === "other" && shown.mine === true;
-  const me = shown.who === "me" || (!asOthers && own !== undefined && isAddressEqual(own, shown.address));
+  const me = shown.who === "me" || (own !== undefined && isAddressEqual(own, shown.address));
   return (
-    <Sheet label={t(me ? "common.person.sheet.me" : asOthers ? "common.person.sheet.asOthers" : "common.person.sheet.other")} onClose={close}>
+    <Sheet label={t(me ? "common.person.sheet.me" : "common.person.sheet.other")} onClose={close}>
       <div className="ah-person" data-testid={TID.shell.person} data-who={me ? "me" : "other"}>
-        {me ? <Me address={own} /> : shown.who === "other" ? <Other address={shown.address} name={shown.name} nameFrom={shown.nameFrom} role={shown.role} mine={asOthers} /> : null}
+        {me ? <Me address={own} /> : shown.who === "other" ? <Other address={shown.address} name={shown.name} nameFrom={shown.nameFrom} role={shown.role} /> : null}
       </div>
     </Sheet>
   );
@@ -100,17 +98,25 @@ function RowLink({ to, label, value, testId }: { to: string; label: string; valu
   );
 }
 
+/** The account's own page, /p/<address>: the address alone in the path, never a name. */
+function pageOf(address: Address): string {
+  return `/p/${address}`;
+}
+
 /**
  * Who the sheet is about: the mark, the name, and under the name the address it stands for, short
  * in the calm view and whole under the lens, copied by a press. `sub` is one more quiet line.
- * With `onName` the name is pressed: in the viewer's own sheet it opens the same account as anyone
- * else is shown it, and the mark after the name is the one a row that opens something ends with.
- * `onNameSays` names what the press opens, when it is not that: a Farcaster profile in a client.
- * Beside the address's copy mark a code mark opens the address's QR under the head, for a phone held
- * up to this one to send to: the one drawing of the address's code, in the viewer's sheet and in
- * anyone's. It stands on the address's line, not the name's, so a long name keeps the whole width.
+ * With `page` the name is a link to the account's own page (the sheet closes first, as a row that
+ * leads to a screen does), marked as any name that opens is, with no arrow after it; on that page
+ * itself it is plain words. `onName` instead presses it for something else, which `onNameSays`
+ * names: a Farcaster profile in a client. With `link` a glyph beside the name copies the link to
+ * the account's page (ui/CopyRow `glyph="link"`). Beside the address's copy mark a code mark opens
+ * the address's QR under the head, for a phone held up to this one to send to: the one drawing of
+ * the address's code, in the viewer's sheet and in anyone's. It stands on the address's line, not
+ * the name's, so a long name keeps the whole width. The head is drawn the same in a sheet and on
+ * the page: the name's line, then the address's.
  */
-function Head({ address, title, sub, onName, onNameSays }: { address?: Address | undefined; title: string; sub?: ReactNode; onName?: () => void; onNameSays?: { label: string; testId: string } }) {
+function Head({ address, title, sub, page, link, onName, onNameSays }: { address?: Address | undefined; title: string; sub?: ReactNode; page?: string | undefined; link?: string | undefined; onName?: () => void; onNameSays?: { label: string; testId: string } }) {
   const lens = useLens();
   const [code, setCode] = useState(false);
   return (
@@ -118,21 +124,39 @@ function Head({ address, title, sub, onName, onNameSays }: { address?: Address |
     <div className="ah-person__head">
       <PersonDisc address={address} size={48} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <h2 className="ah-person__name">
-          {onName ? (
-            <button type="button" className="ah-person__as" title={onNameSays?.label ?? t("common.person.asOthers")} data-testid={onNameSays?.testId ?? TID.shell.personAsOthers} onClick={onName}>
-              {title}
-              <span className="sr-only">, {onNameSays?.label ?? t("common.person.asOthers")}</span>
-              {/* A word joiner: the mark never goes to a line of its own, away from the name's last word. */}
-              <span aria-hidden="true">{"\u2060"}</span>
-              <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" focusable="false">
-                <path d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          ) : (
-            title
-          )}
-        </h2>
+        <div className="ah-person__line">
+          <h2 className="ah-person__name">
+            {onName && onNameSays ? (
+              <button type="button" className="ah-person-link" title={onNameSays.label} data-testid={onNameSays.testId} onClick={onName}>
+                {title}
+                <span className="sr-only">, {onNameSays.label}</span>
+              </button>
+            ) : page ? (
+              <a
+                href={page}
+                className="ah-person-link"
+                data-testid={TID.shell.personName}
+                onClick={(event) => {
+                  event.preventDefault();
+                  go(page);
+                }}
+              >
+                {title}
+              </a>
+            ) : (
+              title
+            )}
+          </h2>
+          {link ? (
+            <>
+              {/* A word joiner: the glyph never goes to a line of its own, away from the name's last word. */}
+              {"\u2060"}
+              <div className="ah-person__link" data-testid={TID.shell.personLink} data-value={link}>
+                <CopyRow value={link} compact glyph="link" label={t("common.person.copyLink")} />
+              </div>
+            </>
+          ) : null}
+        </div>
         {address ? (
           <div className="ah-person__at">
             <div className="min-w-0" data-testid={TID.shell.personAddress} data-value={address}>
@@ -157,8 +181,8 @@ function Head({ address, title, sub, onName, onNameSays }: { address?: Address |
 /**
  * The viewer's own name. Inside a Farcaster client, logged in with the client's own account, it is
  * the name the client calls that account by (`context.user.username`, as "@name"): the client knows
- * it without asking anyone. Elsewhere it is the name "How others see you" read from the index the
- * last time the person pressed for it, kept on this device (names.ts `keepOwnName`), and until then
+ * it without asking anyone. Elsewhere it is the name the account's own page read from the index the
+ * last time the person opened it, kept on this device (names.ts `keepOwnName`), and until then
  * the one worked out from the address (names.ts, default-name.ts), the name a Hand's card gives an
  * account no index knows. The sheet asks no index for it: opening one's own sheet would tell the
  * index this reader's network address and account together, on any screen, a hidden Hand's too.
@@ -203,10 +227,10 @@ function Me({ address }: { address: Address | undefined }) {
           title={address ? (named?.name ?? "…") : t("common.person.me")}
           // Being in needs no words: the money and the way out below say it.
           {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
-          // The name leads to what anyone else is shown of this account.
-          // That view reads the name the way anyone else's screen does, so it is the one they see,
-          // except on a device that turned names off: there it is the worked-out one.
-          {...(address && named ? { onName: () => showPerson(address, { mine: true }) } : {})}
+          // The name leads to the account's own page, what anyone else is shown of it. That page reads
+          // the name the way anyone else's screen does, so it is the one they see, except on a device
+          // that turned names off: there it is the worked-out one.
+          {...(address ? { page: pageOf(address), link: `${originHere()}${pageOf(address)}` } : {})}
         />
         {address ? null : (
           // The way in opens over the page, not over this sheet (shell/person.ts `askToEnter`).
@@ -215,7 +239,7 @@ function Me({ address }: { address: Address | undefined }) {
         {address ? <Money address={address} /> : null}
         {address ? <Signals key={address} address={address} facts={false} own /> : null}
         {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
-        {/* The own sheet asks no index: a name here is the client's own word, or the one "How others see you" read. */}
+        {/* The own sheet asks no index: a name here is the client's own word, or the one the own page read. */}
         {lens && named ? <NameFrom from={named.source} asked={named.asked === true} /> : null}
       </div>
 
@@ -494,80 +518,56 @@ function LockGlyph({ open }: { open: boolean }) {
 // ── Someone else ─────────────────────────────────────────────────────────
 
 /**
- * Anyone but the viewer: the same first block as the viewer's, without the money, and the link to
- * the account's own page (/p/<address>, screens/person), the same block as a place. A name the
- * account has elsewhere is said to be from there in one line, for the reader weighs the person by
- * it. The rest is evidence and stands under the lens: that the site knows an account by its address
- * and by nothing else, that a name was worked out from the address, and the chain's own page for it.
+ * Anyone but the viewer: the same first block as the viewer's, without the money. The name opens
+ * the account's own page (/p/<address>, screens/person), the same block as a place, and the glyph
+ * beside it copies that page's link. The rest is evidence and stands under the lens: that the site
+ * knows an account by its address and by nothing else, where its name is from (an index, or the
+ * address it was worked out from), and the chain's own page for it.
  */
-export function Other({ address, name: given, nameFrom: givenFrom, role, mine = false, ask = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean; /** No screen gave a name (the account's own page): the index is asked for this one account. */ ask?: boolean }) {
-  // The viewer's own account as others are shown it: its name as their screens read it, from the
-  // index (names.ts), asked once the person pressed for it. One's own sheet asks none by itself, and
-  // the client's own word for the account is not what anyone else is shown. On the account's own
-  // page the index is asked the same way: whoever sent the link showed the account by it.
-  const asks = mine || (ask && given === undefined);
+export function Other({ address, name: given, nameFrom: givenFrom, role, page = false, keep = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** Drawn as the account's own page: no screen gave a name, so the index is asked for this one account, and the name opens nothing, for this is its page. */ page?: boolean; /** The viewer's own account on its page: what the index says of it is kept (names.ts `keepOwnName`), so their own sheet stands under it. */ keep?: boolean }) {
+  // On the account's own page the index is asked for it: whoever sent the link showed the account by
+  // it. For the viewer's own account that is what others are shown of it, read from the index (names.ts)
+  // once the person opened their page. One's own sheet asks none by itself, and the client's own
+  // word for the account is not what anyone else is shown.
+  const asks = page && given === undefined;
   const asked = useMemo(() => (asks ? [address] : []), [asks, address]);
   // Over a hidden Hand's screen nothing is asked: the name is then the worked-out one, as readers there see it.
   const quiet = indexQuietHere();
   const indexed = useNames(asked, asks && !quiet).get(address.toLowerCase());
   const inClient = useInMiniApp();
   // What the index said of the viewer's own account is kept, so their own sheet stands under it without asking.
-  const said = mine && !quiet && indexed ? `${indexed.source}:${indexed.name}` : undefined;
+  const said = keep && asks && !quiet && indexed ? `${indexed.source}:${indexed.name}` : undefined;
   useEffect(() => {
     if (said) keepOwnName(address, inClient);
   }, [said, address, inClient]);
   const name = asks ? indexed?.name : given;
   const nameFrom = asks ? indexed?.source : givenFrom;
-  const sub = mine ? (
-    <QuietButton compact variant="text" className="self-start" data-testid={TID.shell.personBack} onClick={showMe}>
-      {t("common.word.back")}
-    </QuietButton>
-  ) : role ? (
-    <span className="ah-label">{t(`common.person.role.${role}`)}</span>
-  ) : undefined;
   const lens = useLens();
-  const from = name && nameFrom && (lens || nameFrom !== "address") ? <NameFrom from={nameFrom} /> : null;
   const fid = useFarcasterNumber(address, name !== undefined && nameFrom === "farcaster");
+  // Not over a hidden Hand's screen: the page would ask the index for this account, which the screen never does.
+  const toPage = !quiet;
   return (
     <>
       <div className="ah-person__who">
         <Head
           address={address}
           title={name ?? (asks ? "…" : t("common.person.other"))}
-          sub={sub}
-          // Inside a client a Farcaster name opens that account's profile there.
-          {...(fid ? { onName: () => void openProfile(fid), onNameSays: { label: t("common.person.farcasterProfile"), testId: TID.shell.personProfile } } : {})}
+          {...(role ? { sub: <span className="ah-label">{t(`common.person.role.${role}`)}</span> } : {})}
+          {...(toPage ? { link: `${originHere()}${pageOf(address)}` } : {})}
+          // Inside a client a Farcaster name opens that account's profile there; elsewhere the name opens the account's page.
+          {...(fid ? { onName: () => void openProfile(fid), onNameSays: { label: t("common.person.farcasterProfile"), testId: TID.shell.personProfile } } : toPage && !page ? { page: pageOf(address) } : {})}
         />
         <Signals key={address} address={address} facts />
-        {/* Not over a hidden Hand's screen: the page would ask the index for this account, which the screen never does. */}
-        {indexQuietHere() ? null : <PageLink address={address} />}
       </div>
+      {/* Where a name is from is evidence, the lens's, as in the viewer's own sheet. */}
       {lens ? (
         <div className="flex flex-col gap-1.5" data-testid={TID.shell.personEvidence}>
           <p className="ah-label m-0">{t("common.person.onlyAddress")}</p>
-          {from}
+          {name && nameFrom ? <NameFrom from={nameFrom} /> : null}
           <OnExplorer address={address} />
         </div>
-      ) : (
-        from
-      )}
+      ) : null}
     </>
-  );
-}
-
-/**
- * The account's own page as a link to copy, in one quiet line: the address alone in the path, never
- * a name. Short in the calm view, whole under the lens, as the address above it.
- */
-function PageLink({ address }: { address: Address }) {
-  const lens = useLens();
-  const link = `${originHere()}/p/${address}`;
-  const shown = lens ? link : `${new URL(link).host}/p/${shortAddress(address)}`;
-  return (
-    <div className="ah-person__row ah-person__link" data-testid={TID.shell.personLink} data-value={link}>
-      <span>{t("common.person.link")}</span>
-      <CopyRow value={link} display={shown} compact link={false} />
-    </div>
   );
 }
 

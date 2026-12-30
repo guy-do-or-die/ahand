@@ -156,7 +156,7 @@ export async function askNames(resolver: string, accounts: readonly string[], fe
  * anywhere and every account goes by its default name, as when the index fails.
  *
  * One name is written down: the viewer's own, the one record `ownName`. It is kept when the person
- * pressed their own name and "How others see you" asked the index for it (`keepOwnName`), so their
+ * opened their account's own page (/p/<address>) and it asked the index for it (`keepOwnName`), so their
  * own sheet can stand under it later without asking anything. A later answer replaces it, an answer
  * with no name takes it out, and turning the names off forgets it. It is the person's own account,
  * which this device knows anyway: the accounts a reader looked at are still written nowhere.
@@ -171,7 +171,7 @@ const tellChoice = () => {
 /**
  * A kept own name, if it is one this build would show: anything else in storage is dropped. The
  * check is `nameFits`'s at once: an ENS name outside plain lower-case letters, which only the
- * normal form could pass, is dropped too, and stands again once "How others see you" reads it.
+ * normal form could pass, is dropped too, and stands again once the account's own page reads it.
  */
 function ownNameFits(kept: unknown): kept is OwnName {
   if (typeof kept !== "object" || kept === null) return false;
@@ -251,11 +251,11 @@ function watchChoice(listener: () => void): () => void {
 }
 
 /**
- * What the index said of the viewer's own account, once "How others see you" asked it: a name from
+ * What the index said of the viewer's own account, once its own page asked it: a name from
  * it is kept in place of any earlier one, and an answer with no name takes the kept one out. Nothing
  * is kept while names are off, nor when the index did not answer. One name is kept, in the order that
  * view used: one read inside a Farcaster client ("@mila") stands in a plain browser too, where that
- * view would put an ENS name first, until the next press there reads it anew.
+ * view would put an ENS name first, until the page opened there reads it anew.
  */
 export function keepOwnName(address: Address, inFarcaster: boolean): void {
   if (namesOff) return;

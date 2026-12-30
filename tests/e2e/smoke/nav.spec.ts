@@ -296,23 +296,48 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(settings).toHaveAttribute("aria-expanded", "false");
   await expect(sheet.getByTestId("shell-person-lang")).toHaveCount(0);
 
-  // The viewer's name opens the same account as anyone else is shown it: no money, no settings,
-  // no way out, the sentence that only the address is known; one quiet word leads back.
-  const name = sheet.getByTestId("shell-person-as-others");
-  const called = (await name.innerText()).split(",")[0]!.trim();
-  await expect(name).toHaveAccessibleName(`${called} , how others see you`);
+  // The viewer's name goes to their own page, what anyone else is shown of the account: a link with
+  // no arrow after it. The glyph beside it copies that page's link, as the address's copy mark does.
+  const name = sheet.getByTestId("shell-person-name");
+  const called = (await name.innerText()).trim();
+  await expect(name).toHaveAttribute("href", `/p/${account(1).address}`);
+  await expect(name).toHaveAccessibleName(called);
+  await expect(name.locator("svg")).toHaveCount(0);
+  const pageLink = sheet.getByTestId("shell-person-link");
+  await expect(pageLink).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${account(1).address}`);
+  const glyph = pageLink.getByRole("button", { name: "Copy the link to this account's page" });
+  await expect(glyph.locator("svg")).toHaveCount(1);
+  // The glyph follows the name's last word on its line, the address's line under both.
+  const last = await name.evaluate((element) => {
+    const rects = element.getClientRects();
+    const rect = rects[rects.length - 1]!;
+    return { right: rect.right, top: rect.top, bottom: rect.bottom };
+  });
+  const [glyphBox, addressBox] = [await glyph.locator("svg").boundingBox(), await sheet.getByTestId("shell-person-address").boundingBox()];
+  expect(glyphBox!.x).toBeGreaterThan(last.right);
+  expect(glyphBox!.y + glyphBox!.height / 2).toBeGreaterThan(last.top);
+  expect(glyphBox!.y + glyphBox!.height / 2).toBeLessThan(last.bottom);
+  expect(addressBox!.y).toBeGreaterThanOrEqual(last.bottom - 1);
+  await glyph.click();
+  await expect(pageLink.getByTestId("kit-copy-button")).toHaveAttribute("data-state", "copied");
+  // No row for the link any more: the glyph is its one place.
+  await expect(sheet.getByText("Link", { exact: true })).toHaveCount(0);
   await name.click();
-  await expect(sheet).toHaveAttribute("data-who", "other");
-  await expect(page.getByRole("dialog", { name: "How others see you" })).toBeVisible();
-  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(called);
-  await expect(sheet.getByTestId("shell-person-address")).toHaveAttribute("data-value", account(1).address);
-  await expect(sheet.getByTestId("shell-person-balance")).toHaveCount(0);
-  await expect(sheet.getByTestId("shell-person-log-out")).toHaveCount(0);
-  await expect(sheet.getByTestId("shell-person-settings")).toHaveCount(0);
-  // That the name was worked out from the address is evidence, the lens's: the calm sheet does not say it.
-  await expect(sheet.getByTestId("shell-person-name-from")).toHaveCount(0);
-  await expect(sheet.getByTestId("shell-person-evidence")).toHaveCount(0);
-  await sheet.getByTestId("shell-person-back").click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/p/${account(1).address}$`));
+  const own = page.getByTestId("person-block");
+  await expect(own).toHaveAttribute("data-mine", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How others see you");
+  await expect(own.getByRole("heading", { level: 2 })).toHaveText(called);
+  // On its own page the name is plain words: it is that page. Its glyph stays.
+  await expect(own.getByTestId("shell-person-name")).toHaveCount(0);
+  await expect(own.getByTestId("shell-person-link")).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${account(1).address}`);
+  await expect(own.getByTestId("shell-person-address")).toHaveAttribute("data-value", account(1).address);
+  for (const id of ["shell-person-balance", "shell-person-log-out", "shell-person-settings"]) await expect(own.getByTestId(id)).toHaveCount(0);
+  // That the name was worked out from the address is evidence, the lens's: the calm page does not say it.
+  await expect(own.getByTestId("shell-person-name-from")).toHaveCount(0);
+  await expect(own.getByTestId("shell-person-evidence")).toHaveCount(0);
+  await open.click();
   await expect(sheet).toHaveAttribute("data-who", "me");
   await expect(sheet.getByTestId("shell-person-balance")).toBeVisible();
 
@@ -412,7 +437,7 @@ test("a hand that came through passes reads in three beats, each amount with who
   expect(await serious(page)).toEqual([]);
 });
 
-test("a link to a person opens their own page: the sheet's block for anyone else with the same link on it, no money, hands or settings; one's own is how others see you, and a path that is not a whole address is no page", async ({ page }) => {
+test("a link to a person opens their own page: the sheet's block for anyone else, its name plain words with the glyph that copies the link beside it, no money, hands or settings; one's own is how others see you; anyone's sheet leads there by the name, and a path that is not a whole address is no page", async ({ page }) => {
   const address = account(2).address;
   await page.goto(`/p/${address.toLowerCase()}`);
   const block = page.getByTestId("person-block");
@@ -421,9 +446,12 @@ test("a link to a person opens their own page: the sheet's block for anyone else
   await expect(block.getByTestId("shell-person-address")).toHaveAttribute("data-value", address);
   const link = block.getByTestId("shell-person-link");
   await expect(link).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${address}`);
-  await expect(link).toContainText("Link");
-  // Nothing of a device's own: no money, no lists of hands, no settings, no way back to one's own sheet.
-  for (const id of ["shell-person-balance", "shell-person-hands", "shell-person-settings", "shell-person-log-out", "shell-person-back"]) await expect(block.getByTestId(id)).toHaveCount(0);
+  await expect(link.getByRole("button")).toHaveAccessibleName("Copy the link to this account's page");
+  await expect(block.getByTestId("shell-person-name")).toHaveCount(0);
+  // Nothing of a device's own: no money, no lists of hands, no settings.
+  for (const id of ["shell-person-balance", "shell-person-hands", "shell-person-settings", "shell-person-log-out"]) await expect(block.getByTestId(id)).toHaveCount(0);
+  // Where the name is from is the lens's.
+  await expect(block.getByTestId("shell-person-name-from")).toHaveCount(0);
   // The page is not a layer: no sheet stands over it.
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
@@ -434,13 +462,21 @@ test("a link to a person opens their own page: the sheet's block for anyone else
   await expect(page.getByTestId("person-block")).toHaveAttribute("data-mine", "true");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How others see you");
 
-  // The same link stands in anyone's sheet: the raiser's, opened from a Hand.
+  // The same link stands in anyone's sheet: the raiser's, opened from a Hand, and their name leads to their page.
   await visit(page, fixtureOf(run, "unlisted").address);
   await page.getByTestId("kit-hand-raiser").click();
   const sheet = page.getByTestId("shell-person");
   const raiser = await sheet.getByTestId("shell-person-address").getAttribute("data-value");
   await expect(sheet.getByTestId("shell-person-link")).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${raiser}`);
-  await page.keyboard.press("Escape");
+  const theirs = sheet.getByTestId("shell-person-name");
+  await expect(theirs).toHaveAttribute("href", `/p/${raiser}`);
+  const called = (await theirs.innerText()).trim();
+  await theirs.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/p/${raiser}$`));
+  await expect(page.getByTestId("person-block").getByRole("heading", { level: 2 })).toHaveText(called);
+  await page.goBack();
+  await expect(page.getByTestId("person-block")).toHaveCount(0);
 
   await page.goto("/p/0x12");
   await expect(page.getByTestId("shell-not-found")).toBeVisible();
