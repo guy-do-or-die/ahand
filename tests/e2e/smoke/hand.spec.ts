@@ -17,7 +17,7 @@ import { hands, handsCount, rpc, type Rpc } from "../lib/rpc";
 import { deviceAll } from "../lib/feat-my/store";
 import { lensOn } from "../lib/lens";
 import { readStand, seed, tokenOf } from "../lib/stand";
-import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
+import { backTo, HOLD_PRESS_MS, linkIn, openInTab, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
@@ -199,6 +199,25 @@ test("a shaker who is logged in passes an unlisted Hand on at 0% under 'Me', wit
   const readBack = page.getByTestId("shake-read-back");
   await expect(readBack).toHaveAttribute("data-bps", "0", { timeout: 20_000 });
   await expect(readBack).toHaveAttribute("data-payee", account(3).address);
+});
+
+test("two hands opened in one tab: Back to the link made for the first one shows it under its own hand", async ({ page }) => {
+  const first = fixture("unlisted");
+  const other = fixture("public");
+  await page.goto(first.address);
+  await page.getByTestId("hand-shake").click();
+  await page.getByTestId("shake-swipe").click();
+  await expect(page.getByTestId("shake-read-back")).toBeVisible({ timeout: 20_000 });
+  const made = await newLongAddress(page);
+  await expect(page.locator('[data-screen="shake"]')).toContainText(first.title);
+
+  await openInTab(page, other.address);
+  await expect(page.getByTestId("hand-card")).toContainText(other.title);
+  await backTo(page, "/shake");
+  await expect(page.getByTestId("shake-read-back")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-screen="shake"]')).toContainText(first.title);
+  await expect(page.locator('[data-screen="shake"]')).not.toContainText(other.title);
+  expect(await newLongAddress(page)).toBe(made);
 });
 
 test("a 10% share lands at a pasted address, read back from the new link; Core's own address is refused", async ({ page, browser }) => {

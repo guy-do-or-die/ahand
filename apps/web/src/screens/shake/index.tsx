@@ -54,6 +54,9 @@ import { madeHere, ownPasses } from "./own";
 /** The shares offered ready, in basis points: nothing and three small ones, few and short enough to stand in one row on a phone with the chip for any other share. Those above what can be kept here are left out. */
 const READY_KEEPS = [0, 100, 300, 500];
 
+/** What stands on the history entry: the link that was made, and the one it was made from. */
+type Kept = Made & { opened: OpenedAddress };
+
 export default function ShakeScreen() {
   const opened = useOpened();
   useLang();
@@ -62,11 +65,15 @@ export default function ShakeScreen() {
   // after Back go on from the link the person arrived by, without their own Shake on the route.
   const [source] = useState<Held | undefined>(() => (opened ? { before: opened.before, fragment: opened.fragment } : undefined));
   const [cameBy] = useState(opened?.short);
-  const opening = useOpening(source);
+  // The link that was made stands on its history entry: Back to this screen finds it, not the form
+  // again, and under its own Hand, whatever link this tab opened since.
+  const [made, setMade] = useKept<Kept>("/shake");
+  const opening = useOpening(made ? undefined : source);
   // A login from here through Google, Apple or X carries the link across its reload (link-carry.ts).
   useHoldsLink(!!source);
   const [again, reread] = useReread();
 
+  if (made) return <Shake key={again} opened={made.opened} made={made} setMade={setMade} onRetry={reread} />;
   if (!source) {
     return (
       <Frame>
@@ -96,7 +103,7 @@ export default function ShakeScreen() {
       </Frame>
     );
   }
-  return <Shake key={again} opened={opening.opened} cameBy={cameBy} onRetry={reread} />;
+  return <Shake key={again} opened={opening.opened} cameBy={cameBy} made={undefined} setMade={setMade} onRetry={reread} />;
 }
 
 /** The box of every state of this screen that asks for nothing: no link, reading, a refusal, the new link. */
@@ -136,7 +143,17 @@ function Failed({ failure }: { failure: Failure }) {
   );
 }
 
-function Shake({ opened, cameBy, onRetry }: { opened: OpenedAddress; /** The open short link it was read from. */ cameBy?: string | undefined; onRetry: () => void }) {
+interface ShakeProps {
+  opened: OpenedAddress;
+  /** The open short link it was read from. */
+  cameBy?: string | undefined;
+  /** The link made on this history entry, and what puts one there (tab-kept.ts). */
+  made: Kept | undefined;
+  setMade: (made: Kept) => void;
+  onRetry: () => void;
+}
+
+function Shake({ opened, cameBy, made, setMade, onRetry }: ShakeProps) {
   const inMiniApp = useInMiniApp();
   const read = useHand(opened.head.core, opened.hand.handId);
   const now = useNow();
@@ -161,8 +178,6 @@ function Shake({ opened, cameBy, onRetry }: { opened: OpenedAddress; /** The ope
   const typed = useTypedSigner();
   const [connecting, setConnecting] = useState(false);
   const [making, setMaking] = useState(false);
-  // The link that was made stands on its history entry: Back to this screen finds it, not the form again.
-  const [made, setMade] = useKept<Made>("/shake");
   const [failure, setFailure] = useState<Failure>();
   // What the account's wallet answered when it gave no confirmation, under the lens beside the problem (wallet/said.ts).
   const [said, setSaid] = useState<string>();
@@ -261,7 +276,7 @@ function Shake({ opened, cameBy, onRetry }: { opened: OpenedAddress; /** The ope
       const id = `${hand}:${position}`;
       const made = [...((await get("shaken", id).catch(() => undefined))?.made ?? []), { key: pass.key, ...(from ? { from } : {}) }].slice(-MADE_KEPT);
       await put("shaken", { id, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(payee ? { payee } : {}), ...(wallet.status === "connected" && wallet.address ? { by: wallet.address.toLowerCase() } : {}), made }).catch(() => undefined);
-      setMade(pass);
+      setMade({ ...pass, opened });
       tally("passed");
     } catch (error) {
       if (live.current) setFailure(failureOf(error, { site: config.chain }));
