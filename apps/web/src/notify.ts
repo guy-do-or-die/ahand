@@ -1,15 +1,16 @@
-import { blobUntil, joinedMarks, MAX_PLACES, MAX_READ, newestOf, openWatch, publicKeyOf, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Hex, type NostrEvent, type NotifyRole, type NotifyTo, type OutboxEntry, type ThanksWatch, type Watch } from "@ahand/deliver";
+import { blobUntil, joinedMarks, MAX_PLACES, MAX_READ, newestOf, openWatch, placeOf, publicKeyOf, readMark, readWatch, signDeletion, signWatch, storeBlobs, wouldBeSeen, type Hex, type NostrEvent, type NotifyRole, type NotifyTo, type OutboxEntry, type ThanksWatch, type Watch } from "@ahand/deliver";
 import type { sdk as Sdk } from "@farcaster/miniapp-sdk";
 
 import { config } from "./config";
 import { currentLang } from "./i18n";
 import { miniApp } from "./miniapp";
+import { PUSH_SCOPE, PUSH_WORKER } from "./push-worker";
 import { changeWatch, deviceClock, get, loadPrefs, setPref, type WatchRecord } from "./store/db";
 
 /**
  * Being told without opening the app (docs/notify.md). The site's notify server (apps/notify, at
- * /api/notify when the configuration says `notify`) sends a Farcaster notification when a gift
- * wrap reaches a watched key or a watched Give is thanked or tipped. It keeps nothing: the wish to be told is a
+ * /api/notify when the configuration says `notify`) sends a Farcaster notification, or a Web Push one
+ * to a browser that took it, when a gift wrap reaches a watched key or a watched Give is thanked or tipped. It keeps nothing: the wish to be told is a
  * watch on the relays (@ahand/deliver notify.ts), and this page writes it. This module is all the
  * app does for it:
  *
@@ -23,6 +24,11 @@ import { changeWatch, deviceClock, get, loadPrefs, setPref, type WatchRecord } f
  *     read here for the first time: the watch says so, and what comes next rings again. That is for
  *     any page that knows the key, in a client or not: an answer read on a laptop was read for the
  *     phone too. Such a page writes into a watch that stands and never makes one.
+ *   - `askPush`: in an ordinary browser, on the person's press, asks it for notifications and
+ *     subscribes in the site's own push worker (/push/site/sw.js, its own scope, so keeping the site
+ *     or not leaves it alone). The subscription is one more place in every watch this page keeps,
+ *     beside a Farcaster client's, and each page that opens in this browser after gives it again.
+ *     A subscription gone or changed since is taken out of them as a token taken back is.
  *   - `toldSent`: any page, in a client or not, says a wrap it sent was taken by a relay. The
  *     server reads that wrap from a relay before it tells anyone.
  *   - `toldThanked`: the raiser's page says which transaction thanked a Hand, and the chat key of the answer.
@@ -66,6 +72,18 @@ export interface NotifyPorts {
   pause: (ms: number) => Promise<void>;
   asked: () => Promise<boolean>;
   markAsked: () => Promise<void>;
+  /** This browser's Web Push subscription in the site's push worker, while notifications are allowed. */
+  pushed?: () => Promise<PushSub | undefined>;
+  /** The subscription this device last put into its watches, by its address, and changing it. */
+  pushedBefore?: () => Promise<string | undefined>;
+  markPushed?: (endpoint: string | undefined) => Promise<void>;
+}
+
+/** A browser's push subscription as the watch names it (@ahand/deliver `WebPushTo`): its address and keys, base64url. */
+export interface PushSub {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
 }
 
 export interface WatchOptions {
@@ -87,7 +105,7 @@ interface Want {
   said?: string;
   /** Marks no relay is known to hold, the newest last; the device keeps them too. */
   read: Set<string>;
-  /** Tokens taken back. */
+  /** Places taken back: Farcaster tokens, push addresses (`placeOf`). */
   gone: Set<string>;
   /** The key was made here just now: no other device can have a watch for it. */
   own: boolean;
@@ -100,6 +118,9 @@ interface Want {
 export function notifier(ports: NotifyPorts) {
   let details: Details | undefined;
   let listening: Promise<void> | undefined;
+  /** This browser's push subscription, read once on the page and changed by `pushOn`. */
+  let push: PushSub | undefined;
+  let pushing: Promise<void> | undefined;
   /** By key: kept for the page's life, so a watch asked for before the client gave details is written once it does. */
   const wanted = new Map<string, Want>();
   /** The watches waiting to be written. One at a time: a list may know many keys, and each asks every relay. */
@@ -118,12 +139,14 @@ export function notifier(ports: NotifyPorts) {
    */
   async function renewed(want: Want, base: NostrEvent | undefined, copies: readonly NostrEvent[], server: string, anew: boolean): Promise<NostrEvent | undefined> {
     const was = base && openWatch(base, want.secret, server);
-    let to = (was?.to ?? []).filter((place) => !want.gone.has(place.token));
-    if (details) {
-      const here: NotifyTo = { via: "farcaster", url: details.url, token: details.token, lang: ports.lang() || "en", site: ports.origin() };
-      // Another token is another client of the person's: it stays.
-      if (!to.some((place) => JSON.stringify(place) === JSON.stringify(here))) to = [here, ...to.filter((place) => place.token !== here.token)].slice(0, MAX_PLACES);
-    }
+    let to = (was?.to ?? []).filter((place) => !want.gone.has(placeOf(place)));
+    const lang = ports.lang() || "en";
+    const heres: NotifyTo[] = [
+      ...(push ? [{ via: "webpush" as const, ...push, lang, site: ports.origin() }] : []),
+      ...(details ? [{ via: "farcaster" as const, url: details.url, token: details.token, lang, site: ports.origin() }] : []),
+    ];
+    // Another token or subscription is another client or browser of the person's: it stays.
+    for (const here of heres) if (!to.some((place) => JSON.stringify(place) === JSON.stringify(here))) to = [here, ...to.filter((place) => placeOf(place) !== placeOf(here))].slice(0, MAX_PLACES);
     let before = was?.read ?? [];
     for (const copy of copies) if (copy.id !== base!.id) before = joinedMarks(before, openWatch(copy, want.secret, server)?.read ?? []);
     const read = [...[...want.read].reverse().filter((mark) => !before.includes(mark)), ...before].slice(0, MAX_READ);
@@ -217,6 +240,32 @@ export function notifier(ports: NotifyPorts) {
     }
   }
 
+  /**
+   * This browser's push subscription now, or none: every watch of this page goes with it, and the one
+   * this device put into them before is taken back where it is another.
+   */
+  function pushTaken(next: PushSub | undefined, before: string | undefined): void {
+    push = next;
+    void ports.markPushed?.(next?.endpoint).catch(() => undefined);
+    for (const want of wanted.values()) {
+      want.done = false;
+      want.tries = 0;
+      if (next) want.gone.delete(next.endpoint);
+      if (before && before !== next?.endpoint) want.gone.add(before);
+      if (next || want.gone.size > 0) void queue(want);
+    }
+  }
+
+  /** Reads this browser's push subscription once on the page; one changed or gone since the last page is taken back. */
+  async function followPush(): Promise<void> {
+    pushing ??= (async () => {
+      const [now, before] = await Promise.all([ports.pushed?.().catch(() => undefined), ports.pushedBefore?.().catch(() => undefined)]);
+      push = now;
+      if (before !== now?.endpoint) pushTaken(now, before);
+    })();
+    await pushing;
+  }
+
   /** The client's details now, kept up to date from its events: added, notifications on and off, removed. */
   async function follow(client: Client): Promise<void> {
     listening ??= (async () => {
@@ -281,6 +330,7 @@ export function notifier(ports: NotifyPorts) {
         want.done = false;
       }
       wanted.set(key, want);
+      await followPush();
       const client = await ports.client();
       if (client) await follow(client);
       if (client && !details && options.ask && !(await ports.asked()) && (await ports.server())) {
@@ -293,7 +343,7 @@ export function notifier(ports: NotifyPorts) {
         }
       }
       // A page with no place of its own comes only with what was read, now or on an earlier page.
-      const tells = details !== undefined || want.read.size > 0 || options.said !== undefined || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
+      const tells = details !== undefined || push !== undefined || want.read.size > 0 || options.said !== undefined || ((await ports.kept(key).catch(() => undefined))?.read.length ?? 0) > 0;
       if (tells && !want.done) await queue(want, options.read !== undefined);
     },
 
@@ -316,6 +366,17 @@ export function notifier(ports: NotifyPorts) {
       const id = tx.toLowerCase();
       if (!ports.on || !to || told.has(id)) return;
       void say(id, "/api/notify/thanked", { tx: id, to });
+    },
+
+    /**
+     * The person allowed this browser to tell them, and it subscribed (`askPush`): every watch this
+     * page wants is written with the subscription. Resolves once the line of them is through.
+     */
+    async pushOn(next: PushSub): Promise<void> {
+      if (!ports.on) return;
+      await followPush();
+      pushTaken(next, push?.endpoint ?? (await ports.pushedBefore?.().catch(() => undefined)));
+      await working;
     },
 
     /** Says that transaction `tx` tipped that answer, as `toldThanked` says a thanks. */
@@ -343,17 +404,103 @@ async function postNotify(path: NotifyPath, body: unknown): Promise<boolean> {
 }
 
 let serverKey: string | undefined;
+/** The server's VAPID key, base64url, for a browser to subscribe with. */
+let serverPush: string | undefined;
 /** The server's public key, asked once on a page and again until it gives one. */
 async function askServerKey(): Promise<string | undefined> {
   if (serverKey) return serverKey;
   try {
     const answer = await fetch("/api/notify/ready");
-    const key = answer.ok ? ((await answer.json()) as { key?: unknown }).key : undefined;
-    if (typeof key === "string" && /^0x[0-9a-f]{64}$/.test(key)) serverKey = key;
+    const said = answer.ok ? ((await answer.json()) as { key?: unknown; push?: unknown }) : {};
+    if (typeof said.key === "string" && /^0x[0-9a-f]{64}$/.test(said.key)) serverKey = said.key;
+    if (typeof said.push === "string" && /^[A-Za-z0-9_-]{87}$/.test(said.push)) serverPush = said.push;
   } catch {
     // no answer: asked again with the next watch
   }
   return serverKey;
+}
+
+
+const base64url = (bytes: ArrayBuffer | null | undefined) => (bytes ? btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "");
+const bytesOf = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/** Whether this browser can take Web Push from this site: a worker, a push manager and notifications. */
+function pushAble(): boolean {
+  return config.notify === true && typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+/** An iPhone or iPad, where a page in a tab gets no Web Push: only the site added to the Home Screen does (iOS 16.4). */
+function iPhoneTab(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const home = (navigator as { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches;
+  return apple && !home;
+}
+
+async function pushRegistration(): Promise<ServiceWorkerRegistration | undefined> {
+  const found = await navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+  // Another worker whose reach holds the scope (the keeper's, at the root) is not this one.
+  return found && new URL(found.scope).pathname === PUSH_SCOPE ? found : undefined;
+}
+
+function subOf(subscription: PushSubscription): PushSub {
+  return { endpoint: subscription.endpoint, p256dh: base64url(subscription.getKey("p256dh")), auth: base64url(subscription.getKey("auth")) };
+}
+
+/** This browser's subscription for the site, while it may still show notifications. */
+async function currentPush(): Promise<PushSub | undefined> {
+  if (!pushAble() || Notification.permission !== "granted") return undefined;
+  const subscription = await (await pushRegistration())?.pushManager.getSubscription();
+  return subscription ? subOf(subscription) : undefined;
+}
+
+/**
+ * Where this browser stands with Web Push from this site, for the one control that asks (ui/TellMe.tsx):
+ *   none     nothing to say here: the site tells nobody, the browser has no Web Push, or the page is in a Farcaster client, which has its own;
+ *   iphone   an iPhone's tab: only the site added to the Home Screen can be told;
+ *   denied   the person, or the browser, said no to this site;
+ *   off      it may be asked;
+ *   on       it tells this person, in this browser.
+ */
+export type PushState = "none" | "iphone" | "denied" | "off" | "on";
+
+export async function pushState(): Promise<PushState> {
+  if (config.notify !== true || typeof window === "undefined" || (await miniApp().catch(() => undefined))) return "none";
+  if (!pushAble()) return iPhoneTab() ? "iphone" : "none";
+  if (Notification.permission === "denied") return "denied";
+  return (await currentPush().catch(() => undefined)) ? "on" : "off";
+}
+
+/**
+ * What came of asking: `on`; `denied` or `dismissed` by the person; `blocked` when the browser
+ * allowed it and its push service would not subscribe (Brave, with Google's push off, as it is by
+ * default); `none` when the server or the browser cannot.
+ */
+export type PushAsk = "on" | "denied" | "dismissed" | "blocked" | "none";
+
+/** On the person's press: asks the browser, subscribes with the server's VAPID key, and writes every watch this page wants with it. */
+export async function askPush(): Promise<PushAsk> {
+  if (!pushAble()) return "none";
+  const permission = await Notification.requestPermission().catch(() => "denied" as const);
+  if (permission === "denied") return "denied";
+  if (permission !== "granted") return "dismissed";
+  await askServerKey();
+  const key = serverPush;
+  if (!key) return "none";
+  try {
+    const registration = await navigator.serviceWorker.register(PUSH_WORKER, { scope: PUSH_SCOPE, updateViaCache: "none" });
+    let subscription = await registration.pushManager.getSubscription();
+    // One made with another key, the server's before it changed, cannot be pushed to: made anew.
+    if (subscription && base64url(subscription.options.applicationServerKey) !== key) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+    subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key) });
+    await here.pushOn(subOf(subscription));
+    return "on";
+  } catch (error) {
+    return error instanceof DOMException && error.name === "AbortError" ? "blocked" : "none";
+  }
 }
 
 const here = notifier({
@@ -370,6 +517,9 @@ const here = notifier({
   pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   asked: () => loadPrefs().then((prefs) => prefs.notifyAsked === true, () => true),
   markAsked: () => setPref("notifyAsked", true).catch(() => undefined),
+  pushed: currentPush,
+  pushedBefore: () => loadPrefs().then((prefs) => prefs.pushed),
+  markPushed: (endpoint) => setPref("pushed", endpoint),
 });
 
 export const watchKey = here.watchKey;

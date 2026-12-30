@@ -21,6 +21,7 @@ plugin({
 });
 
 const { notifier, AGAIN_MS, RENEW_LEFT_SECONDS } = await import("../src/notify");
+type PushSub = import("../src/notify").PushSub;
 type Kept = import("../src/store/db").WatchRecord;
 const { startRelay } = (await import(`${import.meta.dir}/../../../infra/relay/relay.ts`)) as { startRelay(options: { port: number; log?: (line: string) => void }): { url: string; stop(): Promise<void> } };
 
@@ -44,7 +45,12 @@ async function onRelays(secret: Hex, urls = URLS): Promise<Watch | undefined> {
   return event && openWatch(event, server.secret, publicKeyOf(secret));
 }
 
-function stand(options: { inside?: boolean; details?: Details; on?: boolean; server?: string; relays?: string[]; store?: Map<string, Kept>; nowMs?: number } = {}) {
+/** What a browser keeps of its push subscription: the subscription now, and the one its watches named last. */
+type PushPlace = { now?: PushSub; before?: string };
+const SUB: PushSub = { endpoint: "https://fcm.googleapis.com/fcm/send/laptop-1", p256dh: `B${"a".repeat(86)}`, auth: "c".repeat(22) };
+const pushPlaceOf = (sub = SUB, lang = "ru") => ({ via: "webpush" as const, ...sub, lang, site: SITE });
+
+function stand(options: { inside?: boolean; details?: Details; on?: boolean; server?: string; relays?: string[]; store?: Map<string, Kept>; nowMs?: number; push?: PushPlace } = {}) {
   const handlers = new Map<string, Handler[]>();
   const posted: { path: string; body: Record<string, unknown> }[] = [];
   const store = options.store ?? new Map<string, Kept>();
@@ -91,6 +97,11 @@ function stand(options: { inside?: boolean; details?: Details; on?: boolean; ser
     asked: async () => state.asked,
     markAsked: async () => {
       state.asked = true;
+    },
+    pushed: async () => options.push?.now,
+    pushedBefore: async () => options.push?.before,
+    markPushed: async (endpoint) => {
+      if (options.push) options.push.before = endpoint;
     },
   });
   const emit = (name: string, payload: Parameters<Handler>[0] = {}) => {
@@ -317,6 +328,74 @@ describe("asking to be told, inside a Farcaster client", () => {
     await notify.watchKey("raiser", secret(), { ask: true });
     await notify.watchKey("giver", secret(), { ask: true });
     expect([state.adds, state.kept]).toEqual([1, 0]);
+  });
+});
+
+describe("asking to be told, in an ordinary browser", () => {
+  const wrap = (n: number) => (n + 0x100).toString(16).padStart(4, "0").repeat(16);
+  test("nothing is written until the person turns it on, then every key the page wants, with this browser's subscription", async () => {
+    const browser: PushPlace = {};
+    const { notify } = stand({ inside: false, push: browser });
+    const [inbox, chat] = [secret(), secret()];
+    await notify.watchKey("raiser", inbox, { ask: true });
+    await notify.watchKey("giver", chat, { ask: true });
+    expect([await onRelays(inbox), await onRelays(chat)]).toEqual([undefined, undefined]);
+    browser.now = SUB;
+    await notify.pushOn(SUB);
+    expect(await onRelays(inbox)).toEqual({ v: 1, role: "raiser", to: [pushPlaceOf()], read: [] });
+    expect((await onRelays(chat))?.to).toEqual([pushPlaceOf()]);
+    expect(browser.before).toBe(SUB.endpoint);
+    // The next page in this browser gives the same: nothing is written anew.
+    const event = await standing(inbox);
+    await stand({ inside: false, push: browser }).notify.watchKey("raiser", inbox);
+    expect((await standing(inbox))?.id).toBe(event!.id);
+  });
+
+  test("a browser beside a phone in a Farcaster client: both are told, each at its own place", async () => {
+    const inbox = secret();
+    const phone = stand({ details: DETAILS });
+    await phone.notify.watchKey("raiser", inbox, { read: wrap(1) });
+    const browser: PushPlace = {};
+    const laptop = stand({ inside: false, push: browser });
+    await laptop.notify.watchKey("raiser", inbox);
+    browser.now = SUB;
+    await laptop.notify.pushOn(SUB);
+    expect(await onRelays(inbox)).toMatchObject({ to: [pushPlaceOf(), placeOf()], read: [readMark(wrap(1))] });
+    // The phone opens again and keeps the browser's place.
+    await stand({ details: DETAILS, store: phone.store }).notify.watchKey("raiser", inbox, { read: wrap(2) });
+    expect((await onRelays(inbox))?.to).toEqual([pushPlaceOf(), placeOf()]);
+  });
+
+  test("a subscription gone since the last page is taken out, and one made anew takes its place; the phone's stays", async () => {
+    const inbox = secret();
+    await stand({ details: DETAILS }).notify.watchKey("raiser", inbox);
+    const browser: PushPlace = { now: SUB };
+    const laptop = stand({ inside: false, push: browser });
+    await laptop.notify.pushOn(SUB);
+    await laptop.notify.watchKey("raiser", inbox);
+    await until(async () => (await onRelays(inbox))?.to.length === 2);
+    // The person blocked notifications in the browser's settings: the next page has no subscription.
+    browser.now = undefined;
+    await stand({ inside: false, push: browser, store: laptop.store }).notify.watchKey("raiser", inbox);
+    await until(async () => (await onRelays(inbox))?.to.length === 1);
+    expect((await onRelays(inbox))?.to).toEqual([placeOf()]);
+    expect(browser.before).toBeUndefined();
+    // Allowed again, a new subscription.
+    const anew = { ...SUB, endpoint: "https://fcm.googleapis.com/fcm/send/laptop-2" };
+    browser.now = anew;
+    const later = stand({ inside: false, push: browser, store: laptop.store });
+    await later.notify.watchKey("raiser", inbox);
+    await later.notify.pushOn(anew);
+    expect((await onRelays(inbox))?.to).toEqual([pushPlaceOf(anew), placeOf()]);
+  });
+
+  test("a site with no notify server subscribes nothing and writes nothing", async () => {
+    const browser: PushPlace = { now: SUB };
+    const { notify } = stand({ inside: false, on: false, push: browser });
+    const inbox = secret();
+    await notify.watchKey("raiser", inbox, { ask: true });
+    await notify.pushOn(SUB);
+    expect(await onRelays(inbox)).toBeUndefined();
   });
 });
 

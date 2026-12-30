@@ -325,6 +325,8 @@ export interface Prefs {
   notifyAsked?: boolean;
   /** The person turned sync off on this device: it gives the account's other devices nothing and asks them for nothing (store/copies.ts). */
   syncOff?: true;
+  /** The address of the push subscription this browser put into its watches last, to take it back once it is gone (notify.ts). */
+  pushed?: string;
   /** How many comments the raiser has seen under each public Hand of this device, by its key (screens/my/said.ts). */
   said?: Record<string, number>;
   /** The previews of the links this device hands over stand on ink (shell/card-ink.ts). */

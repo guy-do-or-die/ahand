@@ -13,6 +13,7 @@ import { forgetAll, forgetTries, newestKept } from "../keep/keeper";
 import { KEEP_NOW, KEEP_STOP, type KeptMark } from "../keep/logic";
 
 import { config } from "./config";
+import { PUSH_SCOPE } from "./push-worker";
 
 /** Set by the build from the configuration's `keep` (vite.config.ts). */
 declare const __AHAND_KEEP__: boolean | undefined;
@@ -38,7 +39,8 @@ async function forget(): Promise<void> {
   navigator.serviceWorker.oncontrollerchange = null;
   navigator.serviceWorker.controller?.postMessage(KEEP_STOP);
   const registrations = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(registrations.map((registration) => registration.unregister()));
+  // The push worker is not the keeper: notifications stay on when the site is not kept (notify.ts).
+  await Promise.all(registrations.filter((registration) => new URL(registration.scope).pathname !== PUSH_SCOPE).map((registration) => registration.unregister()));
   await forgetAll(caches);
 }
 
