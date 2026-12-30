@@ -1257,7 +1257,7 @@ test("a 🤝 waits in the sheet of the one who passed a thanked hand on: the dis
   await context.close();
 });
 
-test("a 🙏 waits in the raiser's own sheet after a thank with nothing sent to a fund: a press on the disc mints it with the helper's 🙌, and a browser that keeps none of the hand's answers is offered nothing", async ({ browser }) => {
+test("a 🙏 waits in the raiser's own sheet after a thank with nothing sent to a fund: a press on the disc mints it with the helper's 🙌, and a browser that has neither the raise's record nor one of the hand's answers is offered nothing", async ({ browser }) => {
   const [asking, helping] = [await newcomer(10n * USD), await newcomer(0n)];
   const { handId, link } = answered(asking, helping, "5");
   const { context, page } = await injected(browser, { as: asking });
@@ -1265,7 +1265,9 @@ test("a 🙏 waits in the raiser's own sheet after a thank with nothing sent to 
   await thanks(page, link, true);
   expect((await read<readonly [Address, boolean]>("minted", [handId]))[0]).toBe("0x0000000000000000000000000000000000000000");
 
-  // The hand has data, so its 🙏 takes the hand's whole list, which only a kept answer holds.
+  // The hand has data, so its 🙏 takes the hand's whole list, which the raise's record or a kept answer
+  // holds. This hand was raised outside the app, so the account has no record of it, and this browser
+  // keeps no answer.
   const bare = await injected(browser, { as: asking });
   await bare.page.goto("/");
   await comesIn(bare.page);
