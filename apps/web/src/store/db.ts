@@ -548,6 +548,12 @@ export function openDb(): Promise<IDBDatabase> {
         db.close();
         opening = undefined;
       };
+      // The browser dropped the connection itself (its storage process ended, or the site's data was
+      // cleared): the next call opens another, or everything in this tab would fail until a reload.
+      const mine = opening;
+      db.onclose = () => {
+        if (opening === mine) opening = undefined;
+      };
       resolve(db);
     };
     request.onerror = () => reject(request.error);

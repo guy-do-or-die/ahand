@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { all, closeDb, configureDb, get, markAccepted, markTipped, put, putIfAbsent, remove, type InboxRecord, type SendRecord } from "./db";
+import { all, closeDb, configureDb, get, markAccepted, markTipped, openDb, put, putIfAbsent, remove, type InboxRecord, type SendRecord } from "./db";
 
 let run = 0;
 afterEach(() => closeDb());
@@ -13,6 +13,20 @@ function fresh(): string {
 }
 
 const record = (firstSeen: number): InboxRecord => ({ id: "0xgive", hand: "31337:0xcore:1", giveLink: "https://x/#g", firstSeen });
+
+test("a connection the browser dropped is opened again by the next call, and what was written is there", async () => {
+  fresh();
+  await put("inbox", record(1));
+  const db = await openDb();
+  // What a browser does when its storage process ends: the connection closes and says so.
+  db.close();
+  db.onclose?.call(db, new Event("close"));
+  expect((await get("inbox", "0xgive"))?.firstSeen).toBe(1);
+  // The old connection's word comes late: the new one stays.
+  const now = await openDb();
+  db.onclose?.call(db, new Event("close"));
+  expect(await openDb()).toBe(now);
+});
 
 describe("putIfAbsent: write once", () => {
   test("the first write wins; a second with the same key is refused and changes nothing", async () => {
