@@ -554,7 +554,8 @@ test("the form is kept as it is typed: a reload brings the words and the choices
   const { context, page } = await fresh(browser);
   const title = `A ladder for a day ${Date.now() % 100000}`;
   const details = "Three metres, near the station.";
-  await compose(page, { title, details, reward: "50", days: 7 });
+  // Neither the days nor the mode is the one a new form starts with, so both are seen coming back.
+  await compose(page, { title, details, reward: "50", days: 90, mode: "public" });
   const chosen = (kind: string) => page.locator(`[data-testid="${kind}"][aria-checked="true"]`);
 
   // A reload, as a social login's way back or a phone that dropped the tab makes one.
@@ -562,7 +563,8 @@ test("the form is kept as it is typed: a reload brings the words and the choices
   await expect(page.getByTestId("raise-what")).toHaveValue(title, { timeout: 20_000 });
   await expect(page.getByTestId("raise-details")).toHaveValue(details);
   await expect(chosen("raise-reward-chip")).toHaveAttribute("data-value", "50");
-  await expect(chosen("raise-expiry-chip")).toHaveAttribute("data-value", "7");
+  await expect(chosen("raise-expiry-chip")).toHaveAttribute("data-value", "90");
+  await expect(page.locator('[data-testid="raise-visibility"][data-value="public"] input')).toBeChecked();
 
   // Emptied, it is not kept.
   await page.getByTestId("raise-what").fill("");
@@ -575,6 +577,8 @@ test("the form is kept as it is typed: a reload brings the words and the choices
   await compose(page, { title, details, reward: "5" });
   await swipe(page, 1);
   const { handId } = await upOf(page);
+  // Gone from the tab before any reload could take it.
+  expect(await page.evaluate(() => sessionStorage.getItem("ahand-raise-draft"))).toBeNull();
   await page.reload();
   await expect(page).toHaveURL(new RegExp(`/my/raised/${handId}$`));
   await page.goto("/raise");

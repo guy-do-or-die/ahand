@@ -20,7 +20,7 @@ import { ConnectSheet, connectedWallet, freeAccount, freeAtPress, ownWindow, use
 import { useNameOf } from "../hand/useHeld";
 import { exactMoney } from "./exact";
 import { minClaimLine } from "./min-claim";
-import { dropKeptRaise, keepRaise, takeKeptRaise } from "./kept";
+import { dropKeptRaise, keepRaise, takeKeptRaise, type RaiseForm } from "./kept";
 import {
   droppedSeen,
   lastDropped,
@@ -168,6 +168,8 @@ export default function RaiseScreen() {
     setPayoutGasK(config.defaults.payoutGasK || 250);
     setLook("chat");
     setProblem(undefined);
+    // …unless this tab kept a form typed for a new hand while another stood on the screen.
+    restore();
   };
   const [connectAsk, setConnectAsk] = useState<{ answer: (address: Address | undefined) => void } | undefined>();
   const [showing, setShowing] = useState(false);
@@ -177,10 +179,13 @@ export default function RaiseScreen() {
 
   // The form as it was typed in this tab (kept.ts): back after a reload, a social login (Privy's
   // Google, Apple or X load /raise afresh) or another screen. Taken out as the screen opens, at
-  // once, so the second mount React may make finds nothing to take twice.
+  // once, so the second mount React may make finds nothing to take twice. An entry that holds a
+  // hand that is up shows that hand: the form is left kept for the next new one (`startAnew`).
   /** This hand's first word was counted (count.ts): typing it again after a reload is no second beginning. */
   const begun = useRef(false);
-  useEffect(() => {
+  /** The form as it stood when the screen stopped waiting for its raise: that raise may still land, so it is not kept again until it is changed. */
+  const unkept = useRef<string | undefined>(undefined);
+  function restore() {
     const form = takeKeptRaise();
     if (!form) return;
     begun.current = true;
@@ -193,12 +198,21 @@ export default function RaiseScreen() {
     setMode(form.mode);
     setMinClaimBps(form.minClaimBps);
     setPayoutGasK(form.payoutGasK);
+  }
+  useEffect(() => {
+    if (keptInTab<Up>(placeNow().state?.kept)) return;
+    restore();
+    // Taken once, as the screen opens.
   }, []);
   // Written while the screen shows the form; emptied, removed. The swipe removes it as it leaves the form.
   const keptCustom = rewardKey === "custom" && custom.status === "ok" ? custom.amount.toString() : undefined;
+  const formNow: RaiseForm = { poster, details, rewardKey, ...(keptCustom !== undefined ? { custom: keptCustom } : {}), days, mode, minClaimBps, payoutGasK };
   useEffect(() => {
     if (phase.kind !== "compose") return;
-    keepRaise({ poster, details, rewardKey, ...(keptCustom !== undefined ? { custom: keptCustom } : {}), days, mode, minClaimBps, payoutGasK });
+    const form = JSON.stringify(formNow);
+    if (unkept.current === form) return;
+    unkept.current = undefined;
+    keepRaise(formNow);
   }, [phase.kind, poster, details, rewardKey, keptCustom, days, mode, minClaimBps, payoutGasK]);
 
   const ctx = useMemo<RaiseContext>(
@@ -347,6 +361,7 @@ export default function RaiseScreen() {
 
   /** "Stop waiting": the screen stops following; nothing is sent or cancelled, and the form comes back. */
   const giveUpWaiting = (record: RaiseRecord) => {
+    unkept.current = JSON.stringify(formNow);
     stopWaiting(record);
     tx.reset();
     setProblem(undefined);

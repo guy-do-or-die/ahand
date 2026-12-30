@@ -75,5 +75,11 @@ describe("the raise form kept in this tab", () => {
     expect(kept.takeKeptRaise(1_000)).toBeUndefined();
     kept.keepRaise({ ...FORM, custom: "12.5" }, 1_000);
     expect(kept.takeKeptRaise(1_000)).toBeUndefined();
+    for (const rewardKey of ["five", "", "1e3", "-5", "1234567"]) {
+      kept.keepRaise({ ...FORM, rewardKey }, 1_000);
+      expect(kept.takeKeptRaise(1_000)).toBeUndefined();
+    }
+    kept.keepRaise({ ...FORM, rewardKey: "custom", custom: "5000000" }, 1_000);
+    expect(kept.takeKeptRaise(1_000)?.rewardKey).toBe("custom");
   });
 });
