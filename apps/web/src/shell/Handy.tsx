@@ -23,8 +23,8 @@ import { HandyChat } from "./HandyChat";
  * own (config.handy.origin) that the site passes /api/handy/ask and /api/handy/rate on to, and it hears nothing until a
  * question is sent. Without it the figure's chat says Handy is not answering, and the app is the
  * same as without it. The chat never opens by itself: Handy waits to be asked. Once per browser, on
- * the first visit, it steps out from the edge, says who it is and goes back, so a person learns that
- * it is there and where it stays.
+ * the first visit, two words stand beside its eyes for a few seconds, so a person learns what looks
+ * at them from the edge. They stand where the eyes always are, and it does not step out for them.
  *
  * With reduced motion every move stops and the tone stays: no walking, hopping or eyes travelling;
  * the poses still change (one emoji for another) and the blink is a fade.
@@ -34,15 +34,19 @@ const SIZE = 52;
 /** Nobody has moved the pointer or pressed a key for this long: Handy curls up. */
 const SLEEP_MS = 45_000;
 const NAP_MS = 5_000;
-/** The first visit's greeting: how long the screen is read before it, and how long it stays. */
-const GREET_AFTER_MS = 1_500;
-const GREET_MS = 10_000;
+/** Its name on the first visit: how long the screen is read before it, and how long it stays. */
+const NAME_AFTER_MS = 1_500;
+const NAME_MS = 5_000;
 /** A run between the figure's places takes about half a second. */
 const RUN_MS = 600;
+/** The eyes at the edge (handy.css): how big, and how far under the figure's top they stand. */
+const PEEK = 30;
+const PEEK_DOWN = 8;
 /** How much of the figure is on the screen where its run to the edge ends: where the eyes peek. */
 const EDGE = 32;
-/** The figure with its words beside it, at their widest (handy.css). */
-const HELLO_WIDTH = 370;
+/** Its name beside the eyes, at its widest, and its height (handy.css). */
+const NAME_WIDTH = 200;
+const NAME_HEIGHT = 36;
 
 type Spot = { x: number; y: number }; // the figure's top-left corner, in pixels
 type Saved = { fx: number; fy: number; hidden: boolean }; // the corner as fractions of the screen
@@ -68,7 +72,7 @@ function writeSaved(spot: Spot, hidden: boolean): boolean {
   }
 }
 
-/** The person is writing, or a sheet is over the page: no moment for a greeting. */
+/** The person is writing, or a sheet is over the page: no moment for its name. */
 function occupied(): boolean {
   return document.activeElement?.matches("input, textarea, select, [contenteditable]") === true || document.querySelector("dialog[open]") !== null;
 }
@@ -92,49 +96,26 @@ function home(): Spot {
   return clamp({ x: width() - SIZE - 16, y: Math.round(innerHeight * 0.4) });
 }
 
-/** The height its greeting takes: the figure, and a little for its words. */
-const REACH = SIZE + 16;
-
 /**
- * Whether the greeting, standing at `top`, would lie on any of `these`. Its words reach across a
- * phone's screen, so all of their width counts, and so does a finger's place round its ×, which
- * goes a little way up (handy.css).
+ * What its name never covers: the screen's main actions (ui/SwipeButton.tsx and ui/ActButton.tsx
+ * draw every one), the question over a Hand's two buttons, since "Me" says nothing without it, and
+ * what a Hand gives and for what (ui/HandCard.tsx), since a person new here learns there that help
+ * is paid.
  */
-function liesOn(these: Element[], top: number): boolean {
-  return these.some((el) => {
+const KEPT_CLEAR = `.ah-swipe, .ah-act, [data-testid="${TID.hand.who}"], .ah-hand__money`;
+
+type NamePlace = "beside" | "above" | "below";
+
+/** Whether its name, in that place by the eyes at `top`, would lie on something it never covers. */
+function covers(place: NamePlace, top: number): boolean {
+  const middle = top + PEEK / 2;
+  const from = place === "beside" ? middle - NAME_HEIGHT / 2 : place === "above" ? top - NAME_HEIGHT : top + PEEK;
+  return [...document.querySelectorAll(KEPT_CLEAR)].some((el) => {
     const box = el.getBoundingClientRect();
-    return box.width > 0 && box.right > width() - HELLO_WIDTH && box.bottom > top - 20 && box.top < top + REACH;
+    // A gesture's hand stands a little out of the top of its button.
+    const above = el.matches(".ah-swipe") ? 24 : 4;
+    return box.width > 0 && box.right > width() - NAME_WIDTH && box.bottom > from && box.top - above < from + NAME_HEIGHT;
   });
-}
-
-/** The question over a Hand's two buttons: it goes with them, since "Me" says nothing without it. */
-const QUESTION = `[data-testid="${TID.hand.who}"]`;
-
-/** The screen's main actions: ui/SwipeButton.tsx and ui/ActButton.tsx draw every one. */
-function actions(): Element[] {
-  return [...document.querySelectorAll(`.ah-swipe, .ah-act, ${QUESTION}`)];
-}
-
-/**
- * How high it stands to greet: at the screen's foot, where the page has the least to say at first,
- * in the lowest place where neither it nor its words lie on anything that can be pressed. A screen
- * with no such place below where it rests has it above the lowest thing to press, and still off
- * every main action; null when those leave it no place.
- */
-function greetingTop(): number | null {
-  const footer = document.querySelector(`[data-testid="${TID.shell.footer}"]`)?.getBoundingClientRect().top ?? innerHeight;
-  const foot = Math.min(footer, innerHeight) - REACH - 8;
-  const pressed = [...document.querySelectorAll(`a, button, input, textarea, select, summary, ${QUESTION}`)]
-    .filter((el) => !el.closest(".ah-handy-wrap"))
-    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
-  const tops = pressed.reduce(
-    (found, el) => (liesOn([el], found.at(-1)!) ? [...found, Math.floor(el.getBoundingClientRect().top) - REACH] : found),
-    [foot],
-  );
-  const free = tops.at(-1)!;
-  if (tops.length === 1 || free > home().y) return free;
-  const top = tops.slice(1).find((at) => !liesOn(actions(), at));
-  return top !== undefined && top >= 4 ? top : null;
 }
 
 /**
@@ -289,9 +270,10 @@ function HandyFigure({ path }: { path: string }) {
   const [travel, setTravel] = useState(false);
   // At the edge: the first and the last place of its run in and out of the screen.
   const [atEdge, setAtEdge] = useState(false);
-  // Greeting, and how high it stands for it.
-  const [greeting, setGreeting] = useState(false);
-  const [stand, setStand] = useState(0);
+  // Its name beside the eyes on the first visit, and on which side of them.
+  const [name, setName] = useState<NamePlace | null>(null);
+  // A page that fits the screen leaves the place kept for a scrollbar empty, and nothing is drawn in it.
+  const [strip, setStrip] = useState(false);
   // Opening and closing the chat move the figure to its seat and back: it runs, in the same draw.
   const openChat = (next: boolean | ((was: boolean) => boolean)) => {
     setTravel(true);
@@ -315,6 +297,7 @@ function HandyFigure({ path }: { path: string }) {
       const next = Math.max(0, Math.round(innerHeight - top));
       setLift(next);
       root.style.setProperty("--ah-corner-lift", `${next}px`);
+      setStrip(root.offsetWidth < innerWidth && root.clientWidth === innerWidth);
       const chair = seatRef.current?.getBoundingClientRect();
       setSeat(chair ? { x: Math.round(chair.left + chair.width / 2 - SIZE / 2), y: Math.round(chair.top + chair.height / 2 - SIZE / 2) } : null);
     };
@@ -343,36 +326,31 @@ function HandyFigure({ path }: { path: string }) {
   }, [travel]);
   // Where it is drawn: where it was put, but never over the footer.
   const seated = open && seat !== null;
-  const running = atEdge || (greeting && travel);
-  const shown = seated ? seat : { x: atEdge ? width() - EDGE : spot.x, y: Math.min(greeting ? stand : spot.y, lift ? innerHeight - lift - SIZE - 8 : Infinity) };
-  const standing = useRef(0);
-  standing.current = shown.y;
+  const shown = seated ? seat : { x: atEdge ? width() - EDGE : spot.x, y: Math.min(spot.y, lift ? innerHeight - lift - SIZE - 8 : Infinity) };
+  const eyesTop = useRef(0);
+  eyesTop.current = shown.y + PEEK_DOWN;
 
-  // The first visit's greeting, once: kept before it is said, and not said where it cannot be kept.
-  const greeted = useRef(saved !== null);
+  // Its name on the first visit, once: kept before it is shown, and not shown where it cannot be kept.
+  const named = useRef(saved !== null);
   useEffect(() => {
-    if (greeted.current) return;
+    if (named.current) return;
     let wait: ReturnType<typeof setTimeout> | undefined;
-    const greet = () => {
-      if (greeted.current || document.visibilityState !== "visible") return;
-      const top = greetingTop();
-      if (occupied() || top === null) {
-        wait = setTimeout(greet, GREET_AFTER_MS);
+    const tell = () => {
+      if (named.current || document.visibilityState !== "visible") return;
+      const at = (["beside", "above", "below"] as const).find((side) => !covers(side, eyesTop.current));
+      if (occupied() || at === undefined) {
+        wait = setTimeout(tell, NAME_AFTER_MS);
         return;
       }
-      greeted.current = true;
+      named.current = true;
       // Brought out by the person while this waited, or met in another tab: it needs no introduction.
       if (readSaved() !== null || !writeSaved({ x: 0, y: 0 }, true)) return;
-      setSpot(home());
-      setAtEdge(true);
-      setHidden(false);
-      setStand(top);
-      setGreeting(true);
+      setName(at);
     };
-    // A tab opened in the background greets when it is looked at.
+    // A tab opened in the background shows it when it is looked at.
     const seen = () => {
       clearTimeout(wait);
-      if (document.visibilityState === "visible") wait = setTimeout(greet, GREET_AFTER_MS);
+      if (document.visibilityState === "visible") wait = setTimeout(tell, NAME_AFTER_MS);
     };
     seen();
     document.addEventListener("visibilitychange", seen);
@@ -382,50 +360,32 @@ function HandyFigure({ path }: { path: string }) {
     };
   }, [from]);
   useEffect(() => {
-    if (!greeting) return;
-    // Drawn at the edge first, so there is a place to run from.
-    const step = requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        setTravel(true);
-        setAtEdge(false);
-      }),
-    );
-    let stay = setTimeout(leave, GREET_MS);
+    if (name === null) return;
+    let stay = setTimeout(leave, NAME_MS);
     // While the pointer or the keyboard is on it, it waits; once the person writes, it goes at once.
     function leave() {
-      if (document.querySelector(".ah-handy-wrap:hover, .ah-handy-wrap:focus-within")) stay = setTimeout(leave, NAP_MS);
-      else tuck();
+      if (document.querySelector(".ah-handy-peek:hover, .ah-handy-peek:focus-visible")) stay = setTimeout(leave, NAP_MS);
+      else setName(null);
     }
-    // The page may still be arriving: what can be pressed came to its place, so it steps up. Once
-    // the page is scrolled it stays where it is, and moves only off a main action: to its next
-    // place, or to the edge when there is none, once the keyboard is not on it.
-    const read = scrollY;
+    // The page scrolled, or still arriving, brings under it what it never covers: it goes, and the
+    // eyes stay. Under the keyboard only the words go.
     const aside = () => {
-      const top = greetingTop();
-      if (liesOn(actions(), standing.current)) {
-        if (top !== null) setStand(top);
-        else if (!document.querySelector(".ah-handy-wrap:focus-within")) tuck();
-      } else if (scrollY === read && top !== null) setStand((was) => Math.min(was, top));
+      if (occupied() || covers(name, eyesTop.current)) setName(null);
     };
     const arriving = setInterval(aside, 500);
     addEventListener("scroll", aside, { passive: true });
-    const onFocus = () => {
-      if (occupied()) tuck();
-    };
-    addEventListener("focusin", onFocus);
+    addEventListener("focusin", aside);
     return () => {
-      cancelAnimationFrame(step);
       clearTimeout(stay);
       clearInterval(arriving);
       removeEventListener("scroll", aside);
-      removeEventListener("focusin", onFocus);
+      removeEventListener("focusin", aside);
     };
-  }, [greeting]);
+  }, [name]);
   // Goes to the edge and stays there as its eyes: a run, or at once with reduced motion.
   const tucking = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(tucking.current), []);
   function tuck() {
-    setGreeting(false);
     clearTimeout(tucking.current);
     const end = () => {
       setHidden(true);
@@ -453,7 +413,6 @@ function HandyFigure({ path }: { path: string }) {
     if (!g.moved && Math.hypot(next.x - shown.x, next.y - shown.y) < 5) return;
     g.moved = true;
     moved.current = true;
-    setGreeting(false);
     setCarried(true);
     // It follows over the right edge, so it is seen to go; anywhere else it stays whole.
     setSpot({ ...clamp(next), x: Math.min(Math.max(next.x, 4), width() - EDGE) });
@@ -481,23 +440,16 @@ function HandyFigure({ path }: { path: string }) {
       return;
     }
     if (atEdge) return;
-    ask();
-  };
-  // Asked from its greeting, it stays out, as when its eyes are asked.
-  function ask() {
-    if (greeting) {
-      setGreeting(false);
-      writeSaved(spot, false);
-    }
     openChat((o) => !o);
-  }
+  };
   // Its ×: it runs to the edge, which shows where it went.
   function hide() {
-    writeSaved(moved.current || !greeting ? spot : { x: 0, y: 0 }, true);
+    writeSaved(spot, true);
     tuck();
   }
   // The eyes are asked: Handy steps out and its chat opens at once, so help is one press away.
   function show() {
+    setName(null);
     if (!moved.current) setSpot(place());
     setHidden(false);
     writeSaved(spot, false);
@@ -505,15 +457,17 @@ function HandyFigure({ path }: { path: string }) {
   }
 
   if (hidden) {
-    // Hidden: only the eyes peek from the screen's right edge, at the height it stood.
+    // Hidden: only the eyes peek from the screen's right edge, at the height it stood, with its name
+    // beside them on the first visit: one button, whichever of the two is pressed.
     return (
       <button
         type="button"
         className="ah-handy-peek"
-        style={{ top: shown.y + 8 }}
-        aria-label={t("common.handy.show")}
+        style={{ top: shown.y + PEEK_DOWN }}
+        aria-label={t(name ? "common.handy.name" : "common.handy.show")}
         title={t("common.handy.show")}
         data-testid={TID.shell.handyShow}
+        data-strip={strip}
         data-still={still}
         onClick={show}
       >
@@ -521,6 +475,11 @@ function HandyFigure({ path }: { path: string }) {
         <span aria-hidden="true" style={eyesLook() === 1 ? undefined : { transform: "scaleX(-1)" }}>
           👀
         </span>
+        {name ? (
+          <span className="ah-handy-name" data-at={name} data-testid={TID.shell.handyHello}>
+            {t("common.handy.name")}
+          </span>
+        ) : null}
       </button>
     );
   }
@@ -533,8 +492,8 @@ function HandyFigure({ path }: { path: string }) {
         <button
           type="button"
           className="ah-handy"
-          // On its run to greet and back it crosses the page: a press there is the page's.
-          style={{ left: shown.x, top: shown.y, pointerEvents: running ? "none" : undefined }}
+          // On its run to the edge it crosses the page: a press there is the page's.
+          style={{ left: shown.x, top: shown.y, pointerEvents: atEdge ? "none" : undefined }}
           aria-label={t("common.handy.ask")}
           aria-expanded={open}
           title={t("common.handy.ask")}
@@ -560,16 +519,10 @@ function HandyFigure({ path }: { path: string }) {
             <span className="ah-handy__lids">👀</span>
           </span>
         </button>
-        {greeting && !atEdge && !travel ? (
-          <button type="button" className="ah-handy-hello" style={{ right: width() - shown.x + 6, top: shown.y + SIZE / 2 }} onClick={ask} data-testid={TID.shell.handyHello}>
-            {t("common.handy.hello")}
-          </button>
-        ) : null}
         {open || atEdge || travel ? null : (
         <button
           type="button"
           className="ah-handy__hide"
-          data-greeting={greeting}
           style={{ left: shown.x + SIZE - 10, top: shown.y - 6 }}
           aria-label={t("common.handy.hide")}
           title={t("common.handy.hide")}

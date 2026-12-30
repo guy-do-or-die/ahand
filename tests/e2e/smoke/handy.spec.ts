@@ -20,7 +20,7 @@ interface Asked {
 
 /**
  * The build with a Handy, whose server answers with `answer`. Returns the bodies the page sent.
- * Handy has greeted here before, unless `first`: then this is a new browser.
+ * Handy has shown its name here before, unless `first`: then this is a new browser.
  */
 async function withHandy(page: Page, answer: (route: Route, asked: Asked) => Promise<void>, first = false): Promise<{ asked: Asked[]; rated: Record<string, unknown>[] }> {
   const got: { asked: Asked[]; rated: Record<string, unknown>[] } = { asked: [], rated: [] };
@@ -133,11 +133,11 @@ test("put away and opened again the conversation is there; closed with × it is 
   await expect(page.getByTestId("shell-handy")).toHaveCount(0);
 });
 
-test("asked before its greeting came, Handy does not greet afterwards and stays where it was", async ({ page }) => {
+test("asked before its name came, Handy does not show it afterwards and stays where it was", async ({ page }) => {
   await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
   await page.evaluate(() => localStorage.removeItem("ahand-handy"));
   await page.goto("about:blank");
-  // The eyes are pressed the moment they are drawn, so the greeting is never first.
+  // The eyes are pressed the moment they are drawn, so the name is never first.
   await page.addInitScript(() => {
     const eyes = new MutationObserver(() => {
       const button = document.querySelector<HTMLElement>('[data-testid="shell-handy-show"]');
@@ -153,14 +153,14 @@ test("asked before its greeting came, Handy does not greet afterwards and stays 
   await page.getByTestId("shell-handy-dialog").locator(".ah-sheet__close").click();
   const kept = () => page.evaluate(() => localStorage.getItem("ahand-handy"));
   const was = await kept();
-  await page.waitForTimeout(3_500); // longer than the greeting waits after a sheet is closed
-  // Counted at once: a check that waits would wait until the greeting is over.
+  await page.waitForTimeout(3_500); // longer than the name waits after a sheet is closed
+  // Counted at once: a check that waits would wait until the name is gone.
   expect(await page.getByTestId("shell-handy-hello").count()).toBe(0);
   expect(await page.getByTestId("shell-handy").count()).toBe(1);
   expect(await kept()).toBe(was);
 });
 
-test("Handy greets in one tab: another, opened behind it before that, does not greet when it is looked at", async ({ page, context }) => {
+test("Handy shows its name in one tab: another, opened behind it before that, does not when it is looked at", async ({ page, context }) => {
   const behind = await context.newPage();
   await behind.addInitScript(() => Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }));
   await withHandy(behind, says("CALM\nA hand is a request with a reward."), true);
@@ -176,84 +176,93 @@ test("Handy greets in one tab: another, opened behind it before that, does not g
   expect(await behind.getByTestId("shell-handy-show").count()).toBe(1);
 });
 
-test("on the first visit Handy greets once, over nothing that can be pressed; its × puts it away for good", async ({ page }) => {
-  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
-  await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
-  // A new browser that comes by the link of a Hand, as most people do.
+/** A new browser that comes by this address, as most people come by the link of a Hand. */
+async function comesFirst(page: Page, address: string): Promise<void> {
   await page.evaluate(() => localStorage.removeItem("ahand-handy"));
   await page.goto("about:blank");
-  await page.goto(made.address);
-  await expect(page.getByTestId("hand-give")).toBeVisible({ timeout: 20_000 });
-  const hello = page.getByTestId("shell-handy-hello");
-  await expect(hello).toContainText("Hi, I'm Handy.", { timeout: 20_000 });
-  await expect(chat(page)).toHaveCount(0);
-  const words = (await hello.boundingBox())!;
-  // The question goes with its two answers: covered, it leaves "Me" with nothing said.
-  for (const id of ["hand-give", "hand-shake", "hand-who"]) {
-    const button = (await page.getByTestId(id).boundingBox())!;
-    const apart = words.y + words.height <= button.y || button.y + button.height <= words.y;
-    expect(apart, `the greeting lies on ${id}`).toBe(true);
+  await page.goto(address);
+}
+
+test("on the first visit two words stand by Handy's eyes for about five seconds, off the reward and the main actions; a press opens its chat", async ({ page }) => {
+  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Best tea shops in Europe that deliver to Germany", "--content", "I need really the best ones, top price and quality.");
+  const name = page.getByTestId("shell-handy-hello");
+  await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
+  for (const [address, width, height] of [[made.address, 375, 667], [made.address, 390, 664], ["/", 390, 844], ["/", 360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await comesFirst(page, address);
+    await expect(name).toHaveText("Ask Handy", { timeout: 20_000 });
+    const said = Date.now();
+    const words = (await name.boundingBox())!;
+    const eyes = (await page.getByTestId("shell-handy-show").boundingBox())!;
+    expect(Math.abs(words.y + words.height / 2 - (eyes.y + eyes.height / 2)), "the words stand by the eyes").toBeLessThan(40);
+    for (const kept of await page.locator('.ah-swipe, [data-testid="hand-who"], .ah-hand__money').all()) {
+      const box = await kept.boundingBox();
+      if (!box) continue;
+      const apart = words.y + words.height <= box.y || box.y + box.height <= words.y || box.x + box.width <= words.x;
+      expect(apart, `the words are off what they never cover at ${width}×${height}`).toBe(true);
+    }
+    await expect(name).toHaveCount(0, { timeout: 9_000 });
+    expect(Date.now() - said, "long enough to be read").toBeGreaterThan(3_500);
+    await expect(page.getByTestId("shell-handy-show")).toBeVisible();
   }
-  await page.getByTestId("shell-handy-hide").click();
-  await expect(page.getByTestId("shell-handy-show")).toBeVisible();
-  await page.goto("about:blank");
-  await page.goto(made.address);
-  await expect(page.getByTestId("hand-give")).toBeVisible({ timeout: 20_000 });
+  await page.reload();
   await page.waitForTimeout(3_000);
-  await expect(page.getByTestId("shell-handy-show")).toBeVisible();
-  await expect(hello).toHaveCount(0);
+  expect(await name.count(), "said once").toBe(0);
+  await comesFirst(page, made.address);
+  await expect(name).toBeVisible({ timeout: 20_000 });
+  await expect(chat(page)).toHaveCount(0);
+  await name.click();
+  await expect(chat(page)).toBeVisible();
+  await expect(name).toHaveCount(0);
 });
 
-test("the page scrolled while Handy greets, and Handy going back to its edge: no part of a main action is ever under it", async ({ page }) => {
+test("the page scrolled while Handy's name stands: it is never on a main action, and goes when one comes under it", async ({ page }) => {
   const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
   await page.setViewportSize({ width: 390, height: 664 });
   await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
-  await page.evaluate(() => localStorage.removeItem("ahand-handy"));
-  await page.goto("about:blank");
-  await page.goto(made.address);
-  const hello = page.getByTestId("shell-handy-hello");
-  await expect(hello).toBeVisible({ timeout: 20_000 });
-  // How many points of the screen's main actions, and of the question over them, a press would find Handy at.
+  const name = page.getByTestId("shell-handy-hello");
+  // How many points of the screen's main actions, and of the question over them, a press would find the words at.
   const taken = () =>
     page.evaluate(() => {
       let found = 0;
       document.querySelectorAll('.ah-swipe, [data-testid="hand-who"]').forEach((button) => {
         const box = button.getBoundingClientRect();
         for (let x = box.left + 4; x < box.right; x += 8)
-          for (let y = box.top + 4; y < box.bottom; y += 8) if (document.elementFromPoint(x, y)?.closest(".ah-handy-wrap")) found += 1;
+          for (let y = box.top + 4; y < box.bottom; y += 8) if (document.elementFromPoint(x, y)?.closest('[data-testid="shell-handy-hello"]')) found += 1;
       });
       return found;
     });
-  const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  expect(end, "the page is longer than the screen").toBeGreaterThan(100);
-  for (let step = 1; step <= 8; step += 1) {
-    await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), (end * step) / 8);
-    await expect.poll(taken, { message: `points of the main actions under Handy, scrolled ${step}/8 of the way`, timeout: 1_000 }).toBe(0);
+  for (const address of [made.address, "/"]) {
+    await comesFirst(page, address);
+    await expect(name).toBeVisible({ timeout: 20_000 });
+    const end = Math.min(500, await page.evaluate(() => document.documentElement.scrollHeight - innerHeight));
+    expect(end, "the page is longer than the screen").toBeGreaterThan(100);
+    for (let step = 1; step <= 10; step += 1) {
+      await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), (end * step) / 10);
+      await expect.poll(taken, { message: `points of the main actions under the words, scrolled ${step}/10 of the way`, timeout: 1_000 }).toBe(0);
+    }
   }
-  await expect(hello).toBeVisible();
-  await page.getByTestId("shell-handy-hide").click();
-  while (!(await page.getByTestId("shell-handy-show").isVisible())) expect(await taken(), "points of the main actions under Handy on its way back").toBe(0);
-  await page.getByTestId("hand-give").click();
-  await expect(page).toHaveURL(/\/give/);
-  await expect(chat(page)).toHaveCount(0);
 });
 
-test("in a window with no free place Handy's greeting does not leave while the keyboard is on it", async ({ page }) => {
-  const made = craft<{ handId: string; address: string }>("raise", "--reward", "5", "--title", "Who can lend a ladder for a day?");
-  await page.setViewportSize({ width: 1280, height: 300 });
+test("Handy's name does not leave while the keyboard is on it", async ({ page }) => {
   await withHandy(page, says("CALM\nA hand is a request with a reward."), true);
-  await page.evaluate(() => localStorage.removeItem("ahand-handy"));
-  await page.goto("about:blank");
-  await page.goto(made.address);
-  const hello = page.getByTestId("shell-handy-hello");
-  await expect(hello).toBeVisible({ timeout: 20_000 });
-  await hello.focus();
-  const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  for (let step = 1; step <= 16; step += 1) {
-    await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), (end * step) / 16);
-    await page.waitForTimeout(60);
-    await expect(hello, `scrolled ${step}/16 of the way`).toBeFocused();
-  }
+  await comesFirst(page, "/core");
+  const name = page.getByTestId("shell-handy-hello");
+  await expect(name).toBeVisible({ timeout: 20_000 });
+  const eyes = page.getByRole("button", { name: "Ask Handy" });
+  await page.keyboard.press("Shift+Tab");
+  await eyes.focus();
+  await page.waitForTimeout(7_000);
+  await expect(name).toBeVisible();
+  await expect(eyes).toBeFocused();
+});
+
+test("where the place kept for a scrollbar stands empty, Handy's eyes are whole and not cut before it", async ({ page }) => {
+  await withHandy(page, says("CALM\nA hand is a request with a reward."));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const eyes = page.getByTestId("shell-handy-show");
+  const edge = await page.evaluate(() => ({ page: document.documentElement.offsetWidth, empty: document.documentElement.clientWidth === innerWidth && document.documentElement.offsetWidth < innerWidth }));
+  await expect.poll(async () => { const box = (await eyes.boundingBox())!; return box.x + box.width <= edge.page; }).toBe(edge.empty);
 });
 
 test("under the lens Handy is asked for the exact facts, and they stand under its words", async ({ page }) => {

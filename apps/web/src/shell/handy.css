@@ -138,29 +138,31 @@
   98% { opacity: 1; }
 }
 
-/* Its words on the first visit, beside it: a message as its chat's own, on the card's tone, since
-   it lies over the page. */
-.ah-handy-hello {
-  position: fixed;
-  z-index: 40;
+/* The place kept for a scrollbar, left empty by a short page, is not the screen's edge: cut there,
+   the eyes would hang in the air, so they stand whole. */
+.ah-handy-peek[data-strip="true"] { right: 0; }
+
+/* Its name on the first visit, by the eyes: a message as its chat's own, on the card's tone, since
+   it lies over the page. Above or below them where a main action stands beside them. */
+.ah-handy-peek .ah-handy-name {
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
   width: max-content;
-  max-width: min(284px, calc(100vw - 100px));
-  text-wrap: balance;
   transform: translateY(-50%);
   border: var(--bw-hair, 1px) solid var(--ink-a15);
-  border-radius: 18px 18px 6px 18px;
-  padding: 9px 14px 10px;
+  border-radius: 16px 16px 5px 16px;
+  padding: 6px 12px 7px;
   background: var(--card);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: var(--fs-body-lg);
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
+  font-size: var(--fs-body-md);
+  line-height: 1.35;
 }
-.ah-handy-hello:focus-visible { outline: var(--bw-focus, 2px) solid var(--ink); outline-offset: 2px; }
+.ah-handy-peek .ah-handy-name[data-at="above"] { top: auto; bottom: 100%; transform: none; }
+.ah-handy-peek .ah-handy-name[data-at="below"] { top: 100%; transform: none; border-radius: 16px 5px 16px 16px; }
 
-/* The quiet × beside the figure, shown on hover or keyboard focus, with its greeting, and always
+/* The quiet × beside the figure, shown on hover or keyboard focus, and always
    where nothing hovers: a phone has no other sign that Handy can be put away. */
 .ah-handy__hide {
   position: fixed;
@@ -178,8 +180,7 @@
   transition: opacity var(--dur-hover);
 }
 .ah-handy-wrap:hover .ah-handy__hide,
-.ah-handy-wrap:focus-within .ah-handy__hide,
-.ah-handy__hide[data-greeting="true"] { opacity: 1; }
+.ah-handy-wrap:focus-within .ah-handy__hide { opacity: 1; }
 .ah-handy__hide:hover { color: var(--ink); }
 @media (hover: none) { .ah-handy__hide { opacity: 1; } }
 /* A finger's place round the small sign, up and aside, so the figure under it keeps its own. */

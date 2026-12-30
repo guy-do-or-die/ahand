@@ -27,6 +27,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.handy.ask": "Спросить Handy про aHand",
   "common.handy.hide": "Спрятать Handy",
   "common.handy.show": "Показать Handy",
+  "common.handy.name": "Спросите Handy",
   "common.handy.minimize": "Свернуть",
   "common.handy.larger": "Крупнее",
   "common.handy.smaller": "Мельче",
