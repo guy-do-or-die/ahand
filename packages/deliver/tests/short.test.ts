@@ -7,6 +7,7 @@ import {
   blobFilter,
   fetchBlob,
   fetchBlobEvent,
+  fetchBlobs,
   fetchWrap,
   newBlobSigner,
   openBlob,
@@ -172,6 +173,27 @@ describe("on relays", () => {
     expect(await fetchBlob([one.url], pair.read, { accept, page: 20, timeoutMs: 10_000 })).toBe(TEXT);
     // Read a page only, it is not found: the pages are what finds it.
     expect(await fetchBlob([one.url], pair.read, { accept, page: 20, pages: 1, timeoutMs: 10_000 })).toBeUndefined();
+  });
+
+  it("gives every blob under one tag, each once, past others' events and from every relay", async () => {
+    const pair = pairOf();
+    const now = Math.floor(Date.now() / 1000);
+    const words = ["w1.one", "w1.two", "w1.three"];
+    await storeBlobs([one.url, two.url], words.map((text) => sealBlob(pair.write, text, { now: now - 3 * 24 * 3600 })), { need: 2 });
+    const junk = Array.from({ length: 30 }, () => sealBlob({ sign: newBlobSigner(), rcpt: pair.read }, "/#junk", { now }));
+    await storeBlobs([one.url], junk, { need: 1, timeoutMs: 10_000 });
+    const found = await fetchBlobs([one.url, two.url], pair.read, { accept: (text) => text.startsWith("w1."), page: 20, timeoutMs: 10_000 });
+    expect(found.map((one) => one.text).sort()).toEqual([...words].sort());
+    expect(new Set(found.map((one) => one.event.id)).size).toBe(3);
+    expect(await fetchBlobs([one.url], pairOf().read, { timeoutMs: 5000 })).toEqual([]);
+  });
+
+  it("pads a blob to the bucket floor it is given, so short and long ones look alike", () => {
+    const pair = pairOf();
+    const short = sealBlob(pair.write, "w1.a", { bucket: 4096 });
+    const long = sealBlob(pair.write, `w1.${"a".repeat(3000)}`, { bucket: 4096 });
+    expect(short.content.length).toBe(long.content.length);
+    expect(openBlob(pair.read, short)).toBe("w1.a");
   });
 
   it("reads past a page full of others' events that all name one second", async () => {

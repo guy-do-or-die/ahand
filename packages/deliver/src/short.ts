@@ -70,8 +70,8 @@ const BUCKETS = [512, 1024, 2048, 4096, 8192, 16384] as const;
 export const MAX_BLOB_TEXT = BUCKETS[BUCKETS.length - 1];
 const PRINTABLE = /^[\x21-\x7e]+$/;
 
-function bucketOf(length: number): number {
-  const bucket = BUCKETS.find((size) => size >= length);
+function bucketOf(length: number, floor = 0): number {
+  const bucket = BUCKETS.find((size) => size >= length && size >= floor);
   if (bucket === undefined) throw new Error(`a blob holds at most ${MAX_BLOB_TEXT} characters`);
   return bucket;
 }
@@ -82,9 +82,9 @@ export function blobFilter(reader: Hex | BlobReader): { kinds: number[]; "#p": s
 }
 
 /** Seals `text` (printable ASCII: an address, without white space) into a blob that expires `lifetime` seconds from `now`. */
-export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: number; lifetime?: number; /** Counts the lifetime from the back-dated `created_at`: the end then does not say the second it was made. */ fromCreated?: boolean } = {}): NostrEvent {
+export function sealBlob(keys: BlobWriteKeys, text: string, options: { now?: number; lifetime?: number; /** Counts the lifetime from the back-dated `created_at`: the end then does not say the second it was made. */ fromCreated?: boolean; /** The smallest bucket: blobs of one kind that should look alike whatever their length all take at least this one. */ bucket?: number } = {}): NostrEvent {
   if (!PRINTABLE.test(text)) throw new Error("a blob holds printable text without spaces");
-  const padded = text + " ".repeat(bucketOf(text.length) - text.length);
+  const padded = text + " ".repeat(bucketOf(text.length, options.bucket) - text.length);
   const sign = secretBytes(keys.sign);
   const to = getPublicKey(secretBytes(keys.rcpt));
   const now = options.now ?? Math.floor(Date.now() / 1000);
@@ -270,6 +270,21 @@ export function fetchBlob(relays: readonly string[], reader: Hex | BlobReader, o
 
 /** `fetchBlob` with the signed event the text came in, for a reader that tends it afterwards (`tendBlobs`). */
 export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobReader, options: BlobReadOptions = {}): Promise<{ text: string; event: NostrEvent } | undefined> {
+  return readBlobs(relays, reader, options, true).then((found) => found[0]);
+}
+
+/**
+ * Every blob under the tag that opens and is accepted, each once, with its signed event: for a tag
+ * many blobs share (the words of a Hand's 👎, `@ahand/sdk` why.ts). Settles once every relay has
+ * answered to the end, or at `timeoutMs` with what came by then. A relay is read page after page
+ * as `fetchBlob` reads it, to the end of what it holds or `pages` of them.
+ */
+export function fetchBlobs(relays: readonly string[], reader: Hex | BlobReader, options: BlobReadOptions = {}): Promise<{ text: string; event: NostrEvent }[]> {
+  return readBlobs(relays, reader, options, false);
+}
+
+/** The one pager of `fetchBlobEvent` and `fetchBlobs`: with `first`, it stops at the first blob taken. */
+function readBlobs(relays: readonly string[], reader: Hex | BlobReader, options: BlobReadOptions, first: boolean): Promise<{ text: string; event: NostrEvent }[]> {
   const WS = options.WebSocket ?? globalThis.WebSocket;
   const timeoutMs = options.timeoutMs ?? 8000;
   const page = options.page ?? 500;
@@ -278,19 +293,20 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
   const base = blobFilter(reader);
   const signal = { stopped: false, stops: [] as (() => void)[] };
   const urls = [...new Set(relays)];
+  const found = new Map<string, { text: string; event: NostrEvent }>();
   return new Promise((resolve) => {
     let left = urls.length;
     let settled = false;
-    const settle = (found: { text: string; event: NostrEvent } | undefined) => {
+    const settle = () => {
       if (settled) return;
       settled = true;
       clearTimeout(deadline);
       signal.stopped = true;
       for (const stop of signal.stops.splice(0)) stop();
-      resolve(found);
+      resolve([...found.values()]);
     };
-    const deadline = setTimeout(() => settle(undefined), timeoutMs);
-    if (left === 0) return settle(undefined);
+    const deadline = setTimeout(settle, timeoutMs);
+    if (left === 0) return settle();
     for (const url of urls) {
       void (async () => {
         const seen = new Set<string>();
@@ -314,9 +330,12 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
               }
               fresh += 1;
               if (typeof event?.created_at === "number") oldest = Math.min(oldest, event.created_at);
+              if (typeof event?.id === "string" && found.has(event.id)) return false;
               const text = openBlob(reader, raw, accept);
               if (text === undefined) return false;
-              settle({ text, event: bareEvent(raw as NostrEvent) });
+              found.set((raw as NostrEvent).id, { text, event: bareEvent(raw as NostrEvent) });
+              if (!first) return false;
+              settle();
               return true;
             },
             signal,
@@ -337,7 +356,7 @@ export function fetchBlobEvent(relays: readonly string[], reader: Hex | BlobRead
         }
       })().then(() => {
         left -= 1;
-        if (left === 0) settle(undefined);
+        if (left === 0) settle();
       });
     }
   });
