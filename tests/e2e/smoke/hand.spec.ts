@@ -660,10 +660,11 @@ test("on a phone both actions of an open hand are on the first screen, in Englis
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("about:blank");
     await page.goto(made.address);
-    await page.getByTestId("shell-lang").click();
-    await page.getByTestId(`shell-lang-${lang}`).click();
+    // The hand is on the page first: while it loads, the footer moves from under the press.
     const heading = page.getByTestId("hand-card").getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(title);
+    await page.getByTestId("shell-lang").click();
+    await page.getByTestId(`shell-lang-${lang}`).click();
     // The language is the footer's: choosing it may have scrolled the page to its foot. A reader
     // who opens a Hand starts at its top, and that is where the first screen is measured.
     await page.evaluate(() => window.scrollTo(0, 0));
