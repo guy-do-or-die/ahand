@@ -22,7 +22,7 @@
 ## Web app services
 
 - **Pinning** — `/api/pin` holds the provider key (`PINATA_JWT`, or `WEB3_STORAGE_TOKEN`) server-side; browsers never see it. Deliberately narrow: it accepts at most 2048 bytes of valid JSON (a discovery-doc pipe, not a file host). The CID is computed locally and the response reports `pinned: false` honestly when no provider confirmed it.
-- **Gas in USDC** — for a wallet Privy keeps: any ERC-4337 bundler for EntryPoint v0.8 (the configuration's `gas.bundler`; the public test deployment names Pimlico's public endpoint, no key), EIP-7702 `Simple7702Account`, and Circle Paymaster v0.8, a contract with no key or account behind it; the addresses are `@ahand/abi`'s `usdcGasOf`. The site may pay the gas of a Hand with no reward through a server of its own ([gas paid by aHand](../sponsor.md)); it is off until a configuration turns it on, and nobody else sponsors gas.
+- **Gas in USDC** — for a wallet Privy keeps: any ERC-4337 bundler for EntryPoint v0.8 (the configuration's `gas.bundler`; the public test deployment names Pimlico's public endpoint, no key), EIP-7702 `Simple7702Account`, and Circle Paymaster v0.8, a contract with no key or account behind it; the addresses are `@ahand/abi`'s `usdcGasOf`. The site pays the gas of a Hand with no reward through a server of its own ([gas paid by aHand](../sponsor.md)); nobody else sponsors gas.
 - **Auth** — Privy (`VITE_PRIVY_APP_ID`) for social login and embedded wallets, next to ordinary external wallets.
 - **Give delivery** — XMTP, `dev` network.
 - **ENS display reads** — Ethereum mainnet RPC, overridable via `VITE_ENS_RPC` (see [ENS](ens.md)).

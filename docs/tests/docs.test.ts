@@ -4,7 +4,7 @@
  * test-port variables and browser suites the README names, the stand's deployment file, the links
  * between pages, the paths and test titles they name, no test counts, Core's names on docs/core.md,
  * the glossary's words, the figures of the limits, defaults, deploy and how-it-works pages, the contract
- * tests the pages name, and the reviews page's hashes.
+ * tests the pages name, what the site's configuration has on, and the reviews page's hashes.
  * Run from the root: `bun run test:docs`.
  */
 import { describe, expect, test } from "bun:test";
@@ -17,8 +17,13 @@ import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, shakesLeft, type Hand, typ
 import { keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
 import { baseSepolia } from "viem/chains";
 
+import { PUSH_HOSTS } from "../../apps/notify/src/push.ts";
+import { TRANSFER_GAS } from "../../apps/sponsor/src/chain.ts";
+import { DAY_ETH } from "../../apps/sponsor/src/config.ts";
+import { TOP_UP_LEAST_GWEI, TOP_UP_MOST_GWEI, needOf } from "../../apps/sponsor/src/sponsor.ts";
 import { PUBLIC_NETWORKS, SITES } from "../../apps/web/deploy.ts";
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
+import { MARKS } from "../../infra/watch/marks.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -313,6 +318,131 @@ describe("defaults", () => {
     const rows = read("docs/defaults.md").split("\n").filter((line) => /^\| `(minClaimBps|expiryDays|payoutGasK)` \|/.test(line));
     const decided = Object.fromEntries(rows.map((row) => [/`(\w+)`/.exec(row)![1], row.split("|").at(-2)!.trim()]));
     expect(decided).toEqual({ minClaimBps: "yes, by the project", expiryDays: "yes, by the project", payoutGasK: "yes, by the project" });
+  });
+});
+
+describe("what is on", () => {
+  const site = JSON.parse(read(SITE_CONFIG));
+  /** One limit of docs/limits.md, by its number. */
+  const limit = (n: number) => new RegExp(`\\n### ${n}\\. [\\s\\S]*?(?=\\n##|$)`).exec(read("docs/limits.md"))![0];
+  const row = (page: string) => read("docs/README.md").split("\n").find((line) => line.startsWith("|") && line.includes(`](${page})`))!;
+
+  test("the pages say that aHand pays the gas of a Hand with no reward just when the site's configuration has it, and none calls it off", () => {
+    const on = site.sponsor === true;
+    expect(limit(22).includes("aHand pays the gas of a Hand with no reward on this site")).toBe(on);
+    expect(row("sponsor.md").includes("for whom the site pays the gas of a Hand with no reward")).toBe(on);
+    const folders = ["docs/40-applications/web-app.md", "docs/30-architecture/deployment-and-trust.md"];
+    for (const page of folders) expect(read(page).includes("The site pays the gas of a Hand with no reward"), page).toBe(on);
+    expect(read("docs/app.md").split("\n## Not built\n")[1]!.includes("aHand paying the gas of a Hand with a reward")).toBe(on);
+    const off = /\boff until\b|anyone paying the gas for a person/;
+    if (on) expect([...PAGES, ...folders].filter((page) => off.test(read(page)))).toEqual([]);
+  });
+
+  test("the limits name what each way to free gas shows the site's host: Privy's login, and Farcaster's account where the app asks for a top-up", () => {
+    expect(limit(22)).toContain("its Privy login in one request");
+    expect(read("apps/web/src/wallet/topup.ts")).toContain('method: "ahand_topUp", params: [address, what]');
+    expect(limit(22)).toContain("that address and the number of your Farcaster account (its fid) in one request");
+  });
+
+  test("the sponsor page gives a top-up its own bounds, and says that no Hand is asked for while the server asks for none", () => {
+    const page = read("docs/sponsor.md");
+    const server = read("apps/sponsor/src/sponsor.ts");
+    const topUp = server.slice(server.indexOf("const topUp = async"), server.indexOf("return async (request) =>"));
+    expect(topUp).toContain("chain.balanceOf(to)");
+    expect(page.includes("it never asks the chain about a Hand")).toBe(!/chain\.hand\(/.test(topUp));
+    expect(page.includes("A thanks there is tied to no Hand and needs no raise before it.")).toBe(!/thanks:/.test(topUp));
+    expect(page).toContain(`each at most ${spaced(TOP_UP_MOST_GWEI)} gwei (\`TOP_UP_MOST_GWEI\`)`);
+    expect(page).toContain(`counts as at least ${spaced(TOP_UP_LEAST_GWEI)} gwei, so some two hundred accounts`);
+    // A day over the most a thanks costs at Base's fee of 0.006 to 0.007 gwei, the transfer with it.
+    for (const fee of [6_000_000n, 7_000_000n]) expect(Math.round((DAY_ETH * 1e18) / Number(needOf(fee, 0n) + TRANSFER_GAS * fee) / 100)).toBe(2);
+    expect(page).toContain("The word builds the server in and pays nothing by itself");
+    expect(page.includes("there it does not check what the ether is then used for")).toBe(!/chain\.hand\(/.test(topUp));
+    expect(read("apps/web/src/wallet/topup.ts")).toContain("config.sponsor === true && inMiniApp() && !inWebClient()");
+    expect(page).toContain("Only inside a Farcaster phone app does aHand send that ETH first.");
+  });
+
+  test("the sponsor page says which bounds hold for a top-up: the fourth in place of the first three, no reserve of the thanks', and what a raise leaves in the account", () => {
+    const page = read("docs/sponsor.md");
+    const bounds = page.slice(page.indexOf("\n## Its bounds\n"), page.indexOf("\n## Its answers\n"));
+    const server = read("apps/sponsor/src/sponsor.ts");
+    const topUp = server.slice(server.indexOf("const topUp = async"), server.indexOf("return async (request) =>"));
+    expect(bounds).toContain("What it sends to an address inside a Farcaster phone app has the fourth instead. The rest hold for both.");
+    const each = bounds.split("\n").filter((line) => line.startsWith("- "));
+    expect(each.map((line) => line.startsWith("- Inside a Farcaster phone app:")).indexOf(true)).toBe(3);
+    // The whole day is open to a thanks, a top-up's too, and a top-up of either kind leaves in the account what a raise does.
+    expect(server).toContain("thank: dayGwei }");
+    expect(topUp).toContain("take(store, room, upTo[what])");
+    expect(bounds).toContain("Thanks may use the whole day, the ones inside a Farcaster phone app too, so those can use up the reserve.");
+    expect(topUp).toContain('held < cost + leftFor("raise", dayGwei)');
+    expect(bounds).toContain("nothing is sent to an address inside a Farcaster phone app, not even for a thanks");
+  });
+
+  test("the sponsor page lists what is kept of a top-up, the one lasting number of them all too, and what the host sees of one", () => {
+    const page = read("docs/sponsor.md");
+    const keeps = page.slice(page.indexOf("\n## What it keeps\n"), page.indexOf("\n## Turning it on\n"));
+    const server = read("apps/sponsor/src/sponsor.ts");
+    const topUp = server.slice(server.indexOf("const topUp = async"), server.indexOf("return async (request) =>"));
+    for (const mark of ['markOf(secret, day, "person", `top-up:${what}:${fid}`)', 'markOf(secret, day, "address", `top-up:${what}:${to}`)']) expect(topUp).toContain(mark);
+    expect(keeps).toContain("for what is sent inside a Farcaster phone app the same marks, of the Farcaster account and of the address");
+    expect(keeps.includes("one number is kept the same way, for all of them together, under a mark that is nobody's")).toBe(topUp.includes('free: lastingMarkOf(secret, "address", "top-ups")'));
+    expect(keeps).toContain("inside a Farcaster phone app the IP address, the address and the Farcaster account's number (fid)");
+  });
+
+  test("the limits say who sees a browser's notification, by the push services the server posts to, and the map says a browser is told too", () => {
+    const whose: Record<(typeof PUSH_HOSTS)[number], string> = {
+      "fcm.googleapis.com": "Google's",
+      "updates.push.services.mozilla.com": "Mozilla's",
+      "web.push.apple.com": "Apple's",
+      "*.notify.windows.com": "Microsoft's",
+    };
+    expect(site.notify).toBe(true);
+    const service = limit(21).split("\n").find((line) => line.includes("push service"));
+    for (const host of PUSH_HOSTS) expect(service, host).toContain(whose[host]);
+    // Once a day is Farcaster's own dropping of repeats; a browser's worker shows each push that comes.
+    expect(limit(21).split("\n")[1]).toBe("### 21. A notification can be false, and tells the site's server who waits for what");
+    expect(limit(21)).toContain("inside a Farcaster client and in a browser where you turned notifications on");
+    expect(limit(21)).toContain("In a Farcaster client noise rings once a day, not more");
+    expect(read("apps/web/public/push/site/sw.js")).toContain("event.waitUntil(self.registration.showNotification(title, options));");
+    expect(limit(21)).toContain("A browser drops no repeats");
+    expect(row("notify.md")).toContain("in a Farcaster client or in a browser");
+  });
+
+  test("logging out leaves a browser's notifications on, as the limits say, while the person sheet's log out does not turn them off", () => {
+    const sheet = read("apps/web/src/shell/PersonSheet.tsx");
+    const logOut = /testId=\{TID\.shell\.personLogOut\}[\s\S]*?\/>/.exec(sheet)![0];
+    expect(logOut).toContain("disconnectWallet()");
+    expect(limit(21).includes("logging out does not turn them off")).toBe(!logOut.includes("stopPush"));
+  });
+
+  test("the servers the site runs are counted on its page, and the one that pays is in the scope of SECURITY.md", () => {
+    const functions = Object.keys(JSON.parse(read("apps/web/vercel.json")).functions);
+    expect(functions.sort()).toEqual(["api/count.mjs", "api/notify.mjs", "api/sponsor.mjs", "api/view.mjs"]);
+    expect(read("docs/public-test-deployment.md")).toContain("with four Vercel Functions beside it");
+    const security = read("SECURITY.md");
+    expect(security.slice(security.indexOf("\n## Scope\n"), security.indexOf("\nOut of scope:\n"))).toContain("`apps/sponsor`");
+  });
+
+  test("what stops without Privy is said, and that the key cannot be taken out, while the app has no way to do it", () => {
+    const exported = walk("apps/web/src", (path) => /\.tsx?$/.test(path)).filter((path) => /\bexportWallet\b|\buseExportWallet\b/.test(read(path)));
+    expect(limit(17)).toContain("While it does not answer, that person cannot log in, raise a Hand, thank, open the answers that came or send money out.");
+    expect(limit(17).includes("this app has no way to take the key out")).toBe(exported.length === 0);
+  });
+
+  test("the pages name the Signals' owner the watcher expects on Base, not the account that deployed it, and say that what it changes acts at once, but for handing Signals over", () => {
+    const owner = MARKS[8453]!.signals!.owner!;
+    expect(owner.toLowerCase()).not.toBe((JSON.parse(read("contracts/deployments/8453-signals.json")).owner as string).toLowerCase());
+    for (const text of [limit(24), read("docs/signals.md")]) expect(text).toContain("On Base the owner is aHand's Safe, two keys of three.");
+    expect(limit(24)).toContain("What the owner changes acts in the same block");
+    const contract = read("contracts/src/AHandSignals.sol");
+    expect(contract).not.toMatch(/timelock/i);
+    expect(contract).toMatch(/^contract AHandSignals is .*\bOwnable2Step\b/m);
+    expect(read("docs/signals.md")).toContain("Each acts at once, except handing over: Signals passes to the new owner only when they accept it.");
+  });
+
+  test("the choices the app makes name who has free gas, and the rehearsal without the site the configuration it builds", () => {
+    expect(read("docs/defaults.md")).toContain("by a wallet Privy keeps or inside a Farcaster phone app");
+    expect(PUBLIC_NETWORKS[SITES.test.network].config).toBe("base-sepolia.json");
+    expect(read("docs/runbook.md")).toContain("from `apps/web/src/config/base-sepolia.json` as the test site does");
   });
 });
 

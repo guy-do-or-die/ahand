@@ -393,4 +393,4 @@ A build may name the site that reads another network (`elsewhere`: its chain and
 
 ## Not built
 
-Links to a personal wallet (`addressed`), Coinbase's `baseAccount`, WalletConnect outside Privy's window, anyone paying the gas for a person, ENS names read from Ethereum itself (an index is asked instead), local nicknames.
+Links to a personal wallet (`addressed`), Coinbase's `baseAccount`, WalletConnect outside Privy's window, aHand paying the gas of a Hand with a reward ([of one with none it does](sponsor.md)), ENS names read from Ethereum itself (an index is asked instead), local nicknames.

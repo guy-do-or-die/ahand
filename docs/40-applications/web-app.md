@@ -25,7 +25,7 @@ Discovery reads use `https://gateway.pinata.cloud` by default. Set the public bu
 
 ## Auth and wallets
 
-Privy handles social login (email, Google, passkey, Farcaster, Twitter) and provisions an embedded wallet; external wallets connect through wagmi/viem. A wallet Privy keeps pays gas in USDC where the configuration has `gas`: each action is one user operation from the person's own address, delegated by EIP-7702 to `Simple7702Account` (EntryPoint 0.8), sent through the configured bundler, with Circle Paymaster v0.8 taking the gas in USDC under a permit. The site may pay the gas of a Hand with no reward through a server of its own, off until a configuration turns it on ([gas paid by aHand](../sponsor.md)); nobody else sponsors gas, and external wallets pay it in ETH ([the app](../app.md), "Logging in through Privy").
+Privy handles social login (email, Google, passkey, Farcaster, Twitter) and provisions an embedded wallet; external wallets connect through wagmi/viem. A wallet Privy keeps pays gas in USDC where the configuration has `gas`: each action is one user operation from the person's own address, delegated by EIP-7702 to `Simple7702Account` (EntryPoint 0.8), sent through the configured bundler, with Circle Paymaster v0.8 taking the gas in USDC under a permit. The site pays the gas of a Hand with no reward through a server of its own ([gas paid by aHand](../sponsor.md)); nobody else sponsors gas, and external wallets pay it in ETH ([the app](../app.md), "Logging in through Privy").
 
 ## Give delivery
 

@@ -36,7 +36,9 @@ Most important first.
    other than what the screen says, sends money to an address the person did not choose, or leaks
    a link's key.
 
-The view server, the delivery package and the exit kit are welcome too.
+The view server, the delivery package and the exit kit are welcome too. So is the server that pays
+the gas of Hands with no reward, `apps/sponsor`: any way past [its bounds](docs/sponsor.md#its-bounds),
+or to its key.
 
 Out of scope:
 
