@@ -91,6 +91,8 @@ export interface ViewConfig {
   privy?: boolean;
   /** The app keeps itself in the browser (VIEW_KEEP): the CSP lets its pages register the site's own worker. */
   keep?: boolean;
+  /** The app is told by Web Push (VIEW_PUSH): the CSP lets its pages register the site's own push worker. */
+  push?: boolean;
   /** The app pays gas in USDC through this bundler (VIEW_BUNDLER): the CSP names it. */
   bundler?: string;
   /** The index the app asks for the names of accounts on a route (VIEW_NAMES): the CSP names it. */
@@ -176,6 +178,8 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
   if (privy !== "" && privy !== "0" && privy !== "1") throw new Error(`VIEW_PRIVY: ${env.VIEW_PRIVY} is not 0 or 1`);
   const keep = env.VIEW_KEEP?.trim() ?? "";
   if (keep !== "" && keep !== "0" && keep !== "1") throw new Error(`VIEW_KEEP: ${env.VIEW_KEEP} is not 0 or 1`);
+  const push = env.VIEW_PUSH?.trim() ?? "";
+  if (push !== "" && push !== "0" && push !== "1") throw new Error(`VIEW_PUSH: ${env.VIEW_PUSH} is not 0 or 1`);
   const bundler = env.VIEW_BUNDLER?.trim() || undefined;
   if (bundler !== undefined) {
     let url: URL | undefined;
@@ -214,6 +218,7 @@ export function configFromEnv(env: Record<string, string | undefined> = process.
     tokens: tokensOf(env.VIEW_TOKENS),
     ...(privy === "1" ? { privy: true } : {}),
     ...(keep === "1" ? { keep: true } : {}),
+    ...(push === "1" ? { push: true } : {}),
     ...(bundler ? { bundler } : {}),
     ...(names ? { names } : {}),
     ...(lists.length > 0 ? { lists } : {}),

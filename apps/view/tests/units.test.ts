@@ -396,6 +396,15 @@ describe("configuration", () => {
     expect(cspFor(configFromEnv(env))).toContain("worker-src 'none';");
     expect(() => configFromEnv({ ...env, VIEW_KEEP: "yes" })).toThrow("VIEW_KEEP");
   });
+
+  it("VIEW_PUSH=1 (the site tells by Web Push) lets the app's pages register the site's push worker, as VIEW_KEEP does its keeper", () => {
+    expect(configFromEnv(env).push).toBeUndefined();
+    const push = configFromEnv({ ...env, VIEW_PUSH: "1" });
+    expect(push.push).toBe(true);
+    expect(cspFor(push)).toContain("worker-src 'self';");
+    expect(cspFor(push, { anyRpc: true })).toContain("worker-src 'none';");
+    expect(() => configFromEnv({ ...env, VIEW_PUSH: "yes" })).toThrow("VIEW_PUSH");
+  });
 });
 
 describe("compression and caches", () => {

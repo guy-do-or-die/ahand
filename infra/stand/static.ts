@@ -51,6 +51,8 @@ export interface PageSources {
   privy?: boolean;
   /** The app keeps itself in the browser: its pages may register the site's own worker; exit.html never. */
   keep?: boolean;
+  /** The app is told by Web Push: its pages may register the site's own push worker; exit.html never. */
+  push?: boolean;
 }
 
 /**
@@ -72,7 +74,7 @@ export function contentSecurityPolicy(connect: readonly string[], page: PageSour
     page.anyRpc ? "font-src 'self' data:" : "font-src 'self'",
     ["connect-src 'self'", ...new Set(connectSources)].join(" "),
     ...(privy ? [`frame-src ${PRIVY_CSP.frame.join(" ")}`, `child-src ${PRIVY_CSP.frame.join(" ")}`] : []),
-    `worker-src ${page.keep === true && !page.anyRpc ? "'self'" : "'none'"}`,
+    `worker-src ${(page.keep === true || page.push === true) && !page.anyRpc ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -144,12 +146,14 @@ export interface StaticOptions {
   privy?: boolean;
   /** The app keeps itself in the browser (its configuration has `keep`). */
   keep?: boolean;
+  /** The app is told by Web Push (its configuration has `notify`). */
+  push?: boolean;
   log?: (line: string) => void;
 }
 
 /** Starts the server; `stop()` on the result frees the port. */
 export function startStatic(options: StaticOptions) {
-  const headers = securityHeaders(options.connect ?? [], { privy: options.privy, keep: options.keep });
+  const headers = securityHeaders(options.connect ?? [], { privy: options.privy, keep: options.keep, push: options.push });
   const log = options.log ?? ((line: string) => console.log(line));
   const answer = (method: string, path: string, status: number, body: BodyInit | null, extra: Record<string, string> = {}) => {
     log(`${method} ${path} ${status}`);
@@ -178,7 +182,7 @@ export function startStatic(options: StaticOptions) {
         const inline = inlineScriptHashes(readFileSync(found.file, "utf8"));
         // exit.html and the copy people keep (ahand.html): each whole in one file, each takes any RPC its reader types.
         const anyRpc = !found.fallback && (found.file === resolve(options.dir, "exit.html") || found.file === resolve(options.dir, "ahand.html"));
-        if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy, keep: options.keep });
+        if (inline.length > 0 || anyRpc) page["Content-Security-Policy"] = contentSecurityPolicy(options.connect ?? [], { inline, anyRpc, privy: options.privy, keep: options.keep, push: options.push });
       }
       const cache = url.pathname.startsWith("/assets/") && !found.fallback ? "public, max-age=31536000, immutable" : "no-cache";
       const type = file.type || "application/octet-stream";
@@ -211,7 +215,7 @@ if (import.meta.main) {
     const configPath = flag(argv, "--config");
     const config = configPath ? JSON.parse(readFileSync(configPath, "utf8")) : undefined;
     const connect = config ? connectSourcesOf(config) : [];
-    const server = startStatic({ dir: resolve(dir), port, hostname: flag(argv, "--host"), connect, privy: Boolean(config?.privy), keep: config?.keep === true });
+    const server = startStatic({ dir: resolve(dir), port, hostname: flag(argv, "--host"), connect, privy: Boolean(config?.privy), keep: config?.keep === true, push: config?.notify === true });
     console.log(`static: serving ${resolve(dir)} on http://${server.hostname}:${server.port} (all paths to index.html)`);
     const stop = () => {
       server.stop(true);

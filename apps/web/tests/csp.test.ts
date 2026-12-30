@@ -23,6 +23,16 @@ describe("the app's CSP", () => {
     expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, keep: "yes" })).toEqual(sources);
   });
 
+  test("a site that tells by Web Push may register its own push worker: the same one directive, in the app and the view server, never in the copy people keep", () => {
+    const push = { ...sources, push: true };
+    expect(appCsp(push)).toBe(appCsp(sources).replace("worker-src 'none'", "worker-src 'self'"));
+    expect(appCsp({ ...push, copy: true })).toContain("worker-src 'none'");
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [...sources.relays], push: true })).toBe(appCsp(push, "header"));
+    expect(cspFor({ rpc: sources.rpcUrls[0]!, relays: [], push: true }, { anyRpc: true })).toContain("worker-src 'none'");
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, notify: true })).toEqual(push);
+    expect(cspSourcesOf({ chain: { rpcUrls: sources.rpcUrls }, relays: sources.relays, notify: false })).toEqual(sources);
+  });
+
   test("an index of names is one more address to connect to, the same in the app and the view server", () => {
     const names = "https://names.example";
     expect(appCsp({ ...sources, names })).toBe(appCsp(sources).replace("ws://127.0.0.1:18557;", `ws://127.0.0.1:18557 ${names};`));

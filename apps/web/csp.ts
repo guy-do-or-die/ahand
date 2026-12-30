@@ -17,7 +17,8 @@
  * fonts it carries inside itself.
  *
  * A configuration with `keep` (the site keeps itself in the browser, keep/worker.ts) says
- * `worker-src 'self'`: the page may register this site's own /sw.js and no other worker.
+ * `worker-src 'self'`: the page may register this site's own /sw.js and no other worker. One with
+ * `notify` says the same: the page may register the site's own push worker, /push/site/sw.js.
  *
  * In a `<meta>` tag `frame-ancestors` is left out: browsers ignore it there and Chromium reports
  * the ignored directive as a console error. It only works as a header, which the view server sends.
@@ -55,6 +56,8 @@ export interface CspSources {
   privy?: boolean;
   /** The configuration has `keep`: the page registers the site's own worker, /sw.js. */
   keep?: boolean;
+  /** The configuration has `notify`: the page may register the site's own push worker (src/push-worker.ts). */
+  push?: boolean;
   /**
    * The page is the copy people keep and run without the site (pack.ts): it reads the network at
    * an address its reader types, so it may connect to any https address and to this machine.
@@ -77,13 +80,13 @@ export const COPY_CONNECT = ["https:", "http://127.0.0.1:*", "http://localhost:*
 
 /** The sources a parsed configuration names: its RPC and relay addresses, Privy when it has `privy`, its own worker when it has `keep`, its bundler when it has `gas`, its index of names when it has `names`, the nodes of its open lists when it has `lists`. */
 export function cspSourcesOf(parsed: unknown): CspSources {
-  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; keep?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null; lists?: unknown };
+  const config = (parsed ?? {}) as { chain?: { rpcUrls?: unknown }; relays?: unknown; firstRelays?: unknown; privy?: unknown; keep?: unknown; notify?: unknown; gas?: { bundler?: unknown } | null; names?: { resolver?: unknown } | null; lists?: unknown };
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
   const privy = typeof config.privy === "object" && config.privy !== null;
   const bundler = typeof config.gas?.bundler === "string" ? config.gas.bundler : undefined;
   const names = typeof config.names?.resolver === "string" ? config.names.resolver : undefined;
   const lists = list((Array.isArray(config.lists) ? config.lists : []).map((entry: { node?: unknown } | null) => entry?.node));
-  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}), ...(lists.length > 0 ? { lists } : {}) };
+  return { rpcUrls: list(config.chain?.rpcUrls), relays: [...new Set([...list(config.relays), ...list(config.firstRelays)])], ...(privy ? { privy: true } : {}), ...(config.keep === true ? { keep: true } : {}), ...(config.notify === true ? { push: true } : {}), ...(bundler ? { bundler } : {}), ...(names ? { names } : {}), ...(lists.length > 0 ? { lists } : {}) };
 }
 
 /** A CSP source for a URL: its origin (scheme, host, port). */
@@ -103,7 +106,7 @@ export function appCsp(sources: CspSources, delivery: "header" | "meta" = "heade
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     ...(sources.privy ? [`frame-src ${PRIVY_CSP.frame.join(" ")}`, `child-src ${PRIVY_CSP.frame.join(" ")}`] : []),
-    `worker-src ${sources.keep ? "'self'" : "'none'"}`,
+    `worker-src ${sources.keep || (sources.push && !sources.copy) ? "'self'" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

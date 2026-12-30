@@ -24,7 +24,8 @@ import type { ViewConfig } from "./config.ts";
  * API and WalletConnect's (`PRIVY_SOURCES`, the same as the app's own policy); exit.html never does.
  *
  * With `keep` (the site keeps itself in the browser) the app's pages say `worker-src 'self'`, as
- * their own meta tag does: the page may register the site's /sw.js. exit.html never does.
+ * their own meta tag does: the page may register the site's /sw.js. With `push` (the site tells by
+ * Web Push) they say the same for its push worker, /push/site/sw.js. exit.html never does.
  */
 
 /** What logging in through Privy needs beyond the app's own policy (the app's CSP holds the same sources). */
@@ -52,9 +53,9 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function cspFor(config: Pick<ViewConfig, "rpc" | "rpcs" | "relays" | "privy" | "keep" | "bundler" | "names" | "lists">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
+export function cspFor(config: Pick<ViewConfig, "rpc" | "rpcs" | "relays" | "privy" | "keep" | "push" | "bundler" | "names" | "lists">, page: { inline?: string[]; anyRpc?: boolean } = {}): string {
   const privy = config.privy === true && !page.anyRpc;
-  const keep = config.keep === true && !page.anyRpc;
+  const keep = (config.keep === true || config.push === true) && !page.anyRpc;
   const connect = ["'self'", ...new Set((config.rpcs ?? [config.rpc]).map(sourceOf)), ...config.relays.map(sourceOf), ...(config.bundler ? [sourceOf(config.bundler)] : []), ...(config.names ? [sourceOf(config.names)] : []), ...(config.lists ?? []).map(sourceOf), ...(privy ? PRIVY_SOURCES.connect : [])];
   if (page.anyRpc) connect.push("https:", "http://127.0.0.1:*", "http://localhost:*");
   const script = ["'self'", ...(page.inline ?? [])];

@@ -51,6 +51,7 @@ import { appHeaders, exitCsp, type CspSources } from "./csp.ts";
 import { COPY_FILE, copyRecordOf } from "./pack.ts";
 import { parseConfig } from "./src/config/load.ts";
 import { HANDY_CALLS, handyPath } from "./src/config/schema.ts";
+import { PUSH_WORKER } from "./src/push-worker.ts";
 
 export const WEB_DIR = import.meta.dirname;
 export const REPO_ROOT = resolve(WEB_DIR, "../..");
@@ -248,7 +249,7 @@ export function allRelaysOf(config: Pick<PublicConfig, "relays" | "firstRelays">
 }
 
 function sourcesOf(config: PublicConfig): CspSources {
-  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}), ...(config.lists?.length ? { lists: config.lists.map((list) => list.node) } : {}) };
+  return { rpcUrls: config.chain.rpcUrls, relays: allRelaysOf(config), ...(privyOn(config) ? { privy: true } : {}), ...(keepOn(config) ? { keep: true } : {}), ...(notifyOn(config) ? { push: true } : {}), ...(config.gas?.bundler ? { bundler: config.gas.bundler } : {}), ...(config.names?.resolver ? { names: config.names.resolver } : {}), ...(config.lists?.length ? { lists: config.lists.map((list) => list.node) } : {}) };
 }
 
 type Header = { key: string; value: string };
@@ -316,6 +317,8 @@ export function vercelJson(config: PublicConfig, exitHtml: string, name: SiteNam
       { source: "/build.json", headers: asList({ "Cache-Control": "no-cache" }) },
       // The worker is the one file a browser checks on its own to learn that keeping changed or stopped.
       { source: "/sw.js", headers: asList({ "Cache-Control": "no-cache" }) },
+      // The push worker, the same: a browser checks it on its own, and a change to it reaches every subscribed browser.
+      { source: PUSH_WORKER, headers: asList({ "Cache-Control": "no-cache" }) },
     ],
   };
 }
@@ -468,6 +471,7 @@ export function viewEnvOf(config: PublicConfig): Record<string, string> {
     VIEW_TOKENS: viewTokensOf(config.tokens),
     ...(privyOn(config) ? { VIEW_PRIVY: "1" } : {}),
     ...(keepOn(config) ? { VIEW_KEEP: "1" } : {}),
+    ...(notifyOn(config) ? { VIEW_PUSH: "1" } : {}),
     ...(config.gas?.bundler ? { VIEW_BUNDLER: config.gas.bundler } : {}),
     ...(config.names?.resolver ? { VIEW_NAMES: config.names.resolver } : {}),
     ...(config.lists?.length ? { VIEW_LISTS: config.lists.map((list) => list.node).join(",") } : {}),
