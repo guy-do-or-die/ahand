@@ -458,18 +458,25 @@ function Names() {
     <div className="ah-person__row" data-testid={TID.shell.personNames} data-value={on ? "on" : "off"}>
       <span id="person-names">{t("common.person.settings.names")}</span>
       <GlyphSwitch on={on} labelledBy="person-names" testId={TID.shell.personNamesChoice} onToggle={() => setNamesAsked(!on)}>
-        <TagGlyph on={on} />
+        <BadgeGlyph on={on} />
       </GlyphSwitch>
     </div>
   );
 }
 
-/** A name tag, in the hand of the other switches' glyphs: filled while names are asked. */
-function TagGlyph({ on }: { on: boolean }) {
+/** A name badge, the head and the name beside it as the sheet's own head stands: filled while names are asked. */
+function BadgeGlyph({ on }: { on: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {/* The hole stays open when the tag is filled (evenodd), so on and off differ by fill alone. */}
-      <path d="M2.5 5.2A1.7 1.7 0 0 1 4.2 3.5H11l6.5 6.5L11 16.5H4.2a1.7 1.7 0 0 1-1.7-1.7ZM7.7 10a1.2 1.2 0 1 1-2.4 0a1.2 1.2 0 1 1 2.4 0Z" fillRule="evenodd" fill={on ? "currentColor" : "none"} />
+      {on ? (
+        <path d="M3.8 4.5H16.2A1.8 1.8 0 0 1 18 6.3V13.7A1.8 1.8 0 0 1 16.2 15.5H3.8A1.8 1.8 0 0 1 2 13.7V6.3A1.8 1.8 0 0 1 3.8 4.5ZM9.65 10a2.75 2.75 0 1 1-5.5 0a2.75 2.75 0 1 1 5.5 0ZM11.95 6.9H14.05A1.5 1.5 0 0 1 14.05 9.9H11.95A1.5 1.5 0 0 1 11.95 6.9ZM11.95 10.1H12.65A1.5 1.5 0 0 1 12.65 13.1H11.95A1.5 1.5 0 0 1 11.95 10.1Z" fillRule="evenodd" fill="currentColor" />
+      ) : (
+        <>
+          <path d="M3.8 4.5H16.2A1.8 1.8 0 0 1 18 6.3V13.7A1.8 1.8 0 0 1 16.2 15.5H3.8A1.8 1.8 0 0 1 2 13.7V6.3A1.8 1.8 0 0 1 3.8 4.5Z" />
+          <circle cx="6.9" cy="10" r="2" />
+          <path d="M11.2 8.4h3.6M11.2 11.6h2.2" />
+        </>
+      )}
     </svg>
   );
 }
