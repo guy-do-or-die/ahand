@@ -24,7 +24,7 @@ A project with a Root Directory of its own needs two settings besides it: **Incl
 
 Which site a project serves is decided by that Root Directory and nothing else, so it is checked twice. A build stops when the project's production domain (Vercel's `VERCEL_PROJECT_PRODUCTION_URL`) is the other site's address: the two folders were mixed up. It cannot see a domain added to the wrong project, nor a project that had no domain yet when it was built. So after the project is made, after its domain is added and after a commit that moves the site, run `git fetch` and `bun run watch services --site test`: the script of `exit.html` served there must be the one `apps/test-site/vercel.json` records, which the watcher can tell only in a clone that has the served commit. By hand, `curl -sI https://test.ahand.in/` shows `x-robots-tag: noindex`, and `/.well-known/farcaster.json` is a 404.
 
-While both stand on Base Sepolia the two are the same app at two addresses. Once the site is on Base each names the other (`elsewhere`, written by `siteConfig`):
+The site is on Base and the test site on Base Sepolia, and each names the other (`elsewhere`, written by `siteConfig`):
 
 - A link names its network in its own bytes, so one to a Hand on the other network is refused, and the refusal leads on: the same path, `d` and link at the other address ([app](app.md#the-other-site)).
 - A number alone (`/12`, `/12/proof`, `/care/12`) names none. At `https://ahand.in` it named a Hand on Base Sepolia until the site left it and names Base's since. Those Hands are in an earlier Core that no site reads any more.
@@ -54,7 +54,7 @@ Three optional fields describe a public site (a stand's configuration has none o
 | `previews` | `true` | the view server's Vercel Function writes a Hand's address's link-preview tags and its card (below): /raise's "In a chat it looks like this" shows the title, details and reward as a chat will, and `/core` says a Hand's address and its card carry what this server adds. `false` is for a static-only host: no rewrite reaches the function, the preview is the site's name only and /raise says so |
 | `keep` | `true` | the site keeps itself in the browser: the build carries its files again in two packs, `/assets/kept~….txt`, and `/sw.js` stores them, each checked against `build.json`. It answers from them when the server does not, and a kept file under `/assets/` at any time, without a request; `/core` says what the device keeps. A build without it ships the remover and takes the store away (see [app.md](app.md#the-site-keeps-itself-in-the-browser)) |
 
-The field `funds` names the funds Signals' owner lists, by address, with `via` for who holds the account when it is not the fund itself. This file has none: it has no `signals` yet, and the two addresses `base.json` names, Protocol Guild's one-year contract and GiveDirectly's account at Endaoment, hold nothing on this network. A name lists nothing and shows nothing by itself: the screens read the list from Signals.
+The field `funds` names the funds Signals' owner lists, by address, with `via` for who holds the account when it is not the fund itself. This file has none, as it names no `signals`, and the two addresses `base.json` names, Protocol Guild's one-year contract and GiveDirectly's account at Endaoment, hold nothing on this network. A name lists nothing and shows nothing by itself: the screens read the list from Signals.
 
 The app tags what it sends with aHand's Builder Code (ERC-8021, `AHAND_BUILDER_CODE` of the SDK, see [sdk.md](sdk.md)) unless the file says `"attribution": false`; this file says nothing, so the site tags. The tag is the same in every visibility mode, so it never tells them apart; the exit page sends untagged.
 
@@ -65,7 +65,7 @@ Two chain fields set how the site meets the network (a stand sets neither):
 | `chain.pollMs` | `2000` | how often the app asks for news: the block watcher, viem's and wagmi's polling, `exit.html`'s refresh (four times this). Absent, it is the block time but at least a second; here it keeps the public RPC from being asked five times a second |
 | `chain.logWindow` | `200` | the widest `eth_getLogs` range the public RPC takes (wider: HTTP 413, `{"code":-32614,"message":"eth_getLogs is limited to a 200 range"}`). Every log read starts at it. Absent, reads start at 2 000 blocks and a refused window shrinks by itself |
 
-Until Core is put on Base Sepolia, every screen that reads Core says "This contract is not on Base Sepolia (test network) yet" (in Russian too) with a Check again button; `/core` shows the derivation and the empty `eth_getCode`. A network that does not answer still says "Can't reach the network right now."
+A build whose Core is not on its network says so on every screen that reads Core ("This contract is not on Base Sepolia (test network) yet", in Russian too) with a Check again button; `/core` shows the derivation and the empty `eth_getCode`. A network that does not answer still says "Can't reach the network right now."
 
 ## What Vercel runs
 

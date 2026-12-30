@@ -17,6 +17,7 @@ import { LONGEST_ROUTE, TX_BYTES_LIMIT, TX_GAS_LIMIT, shakesLeft, type Hand, typ
 import { keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
 import { baseSepolia } from "viem/chains";
 
+import { PUBLIC_NETWORKS, SITES } from "../../apps/web/deploy.ts";
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -285,6 +286,25 @@ describe("defaults", () => {
     const rows = read("docs/defaults.md").split("\n").filter((line) => /^\| `(minClaimBps|expiryDays|payoutGasK)` \|/.test(line));
     const decided = Object.fromEntries(rows.map((row) => [/`(\w+)`/.exec(row)![1], row.split("|").at(-2)!.trim()]));
     expect(decided).toEqual({ minClaimBps: "yes, by the project", expiryDays: "yes, by the project", payoutGasK: "yes, by the project" });
+  });
+});
+
+describe("the two sites", () => {
+  test("the test site's page says which network each stands on, as the build has it, and which of the two names Signals", () => {
+    const page = read("docs/public-test-deployment.md");
+    const nameOf = { base: "Base", "base-sepolia": "Base Sepolia" } as const;
+    expect(page).toContain(`The site is on ${nameOf[SITES.main.network]} and the test site on ${nameOf[SITES.test.network]}, and each names the other`);
+    const signalsOf = (site: keyof typeof SITES) => JSON.parse(read(`apps/web/src/config/${PUBLIC_NETWORKS[SITES[site].network].config}`)).signals;
+    expect(page.includes("This file has none, as it names no `signals`")).toBe(signalsOf("test") === undefined);
+  });
+
+  test("it speaks of a Core that is not on its network as of any build's, in the screen's own words, since Core is recorded on Base Sepolia", () => {
+    const page = read("docs/public-test-deployment.md");
+    expect(BigInt(JSON.parse(read("contracts/deployments/84532.json")).core)).not.toBe(0n);
+    expect(page).not.toMatch(/until Core is put on/i);
+    const words = read("apps/web/src/i18n/common/en.ts");
+    const said = (key: string) => new RegExp(`"${key.replaceAll(".", "\\.")}": "([^"]+)"`).exec(words)![1]!;
+    expect(page).toContain(`A build whose Core is not on its network says so on every screen that reads Core ("${said("common.noCore.title").replace("{chain}", said("common.chain.84532"))}"`);
   });
 });
 
