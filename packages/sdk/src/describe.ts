@@ -142,7 +142,9 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
   const detailed: Statement[] = told === undefined ? [] : [{ name: STATEMENT.content, value: textHash(told) }];
   const inboxed: Statement[] = inbox === undefined ? [] : [{ name: STATEMENT.inbox, value: inbox }];
   const replied: Statement[] = d.reply === undefined ? [] : [{ name: STATEMENT.reply, value: replyWord(d.reply) }];
-  const texts = (...list: (string | undefined)[]) => list.filter((text): text is string => text !== undefined);
+  // One text may stand behind two statements (details that repeat the title) and is attached once,
+  // in the public part or the link: an address in which it stood twice would not open.
+  const texts = (...list: (string | undefined)[]) => [...new Set(list.filter((text): text is string => text !== undefined))];
 
   if (d.mode === "public") {
     // Everything is public, so there is nothing for a salt to hide.
@@ -163,7 +165,7 @@ export function describeHand(d: Description, limits: DescribeLimits = {}): Descr
       dataHash: dataHashOf(shown),
       shape: "described",
       publicPart: { statements: [shown], texts: [title] },
-      linkPart: { statements: [hidden], texts: texts(told) },
+      linkPart: { statements: [hidden], texts: texts(told === title ? undefined : told) },
       salt,
     };
   }

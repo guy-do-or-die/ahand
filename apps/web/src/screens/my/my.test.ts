@@ -134,6 +134,25 @@ describe("my: a link written again from the device's book", () => {
     });
   }
 
+  // The hashes stand here as written, not computed: Core keeps them for Hands raised while such a
+  // link did not open, and the kept words must still give them.
+  test.each([
+    ["public", "0xab767dd2a14a9ade6075ba0cc3897b928a67be58408ab9d2849d40bb40c61daa"],
+    ["unlisted", "0x9aa23a2509c0fbcbe39c1f7331e517fc80dd316e5a0db26ca1aaac56c85e99ca"],
+    ["hidden", "0x66dd7c60bd518d4211899f1b6d6346d880f890106a396051ee1e018dea0db1e9"],
+  ] as const)("%s: a hand already raised with details that repeat its title gets its link", async (mode, dataHash) => {
+    const m = await master();
+    const seed = await rootSeedOf(m, BOOK, 0);
+    const inbox = publicKeyOf(await inboxSecretOf(m, BOOK, 0));
+    const same = { title: "Who can lend a ladder?", content: "Who can lend a ladder?" };
+    const words = { mode, ...same, ...(mode === "public" ? {} : { salt: `0x${"ab".repeat(32)}` as Hex }) };
+    const hand = handOf(privateKeyToAddress(keyOfSeed(seed)), dataHash);
+
+    const rebuilt = await rebuildWithWords({ domain: DOMAIN, hand, seed, inbox, words, site: SITE, options: OPTIONS });
+    expect(rebuilt.words).toBe("attached");
+    expect(readDescription(await openAddress(rebuilt.address, async () => hand, OPTIONS))).toEqual({ status: "attached", ...same, inbox });
+  });
+
   test("a bare link from another device's code opens, its words not arrived", async () => {
     const m = await master();
     const seed = await rootSeedOf(m, BOOK, 2);

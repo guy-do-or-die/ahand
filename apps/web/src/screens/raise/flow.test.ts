@@ -523,6 +523,18 @@ describe("a public Hand's keys for the open lists", () => {
   });
 });
 
+describe("details that repeat the title", () => {
+  test.each(["public", "unlisted", "hidden"] as const)("%s: the Hand goes up with a link that opens to both", async (mode) => {
+    const double = batchingWallet(ANVIL_KEYS[6]!);
+    double.report("landed");
+    const same = { title: `Who can lend a ladder, ${mode}?`, content: `Who can lend a ladder, ${mode}?` };
+    const outcome = await raise({ ...draft(same.title, 0n), ...same, mode }, ctx, portsOf(double, { repeats: true }));
+    if (!outcome.ok) throw new Error(`not raised: ${outcome.problem.id}`);
+    const opened = await openAddress(outcome.up.written!.address, async () => outcome.up.raised.hand, ctx.options);
+    expect(readDescription(opened)).toMatchObject({ status: "attached", ...same });
+  });
+});
+
 describe("words that do not fit", () => {
   test("are refused before the account is asked anything, and no hand number is spent", async () => {
     const double = batchingWallet(ANVIL_KEYS[1]!);

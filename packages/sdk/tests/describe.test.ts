@@ -2,7 +2,7 @@ import { encodeFunctionData, keccak256, size, stringToBytes, zeroHash, type Hex 
 import { describe, expect, it } from "vitest";
 
 import { openAddress, toAddress, type AddressShape, type OpenedAddress } from "../src/address.js";
-import { dataHashOf, isDataOf, normalizeText } from "../src/data.js";
+import { dataHashOf, isDataOf, normalizeText, textValue } from "../src/data.js";
 import * as Sdk from "../src/index.js";
 import * as App from "../src/app.js";
 import { PUBLIC_PART_MAX_CHARS } from "../src/app.js";
@@ -82,6 +82,30 @@ describe("the reply key of a long list", () => {
 });
 
 describe("describeHand", () => {
+  // The same words twice are one text behind two statements. The lists, and so the dataHash Core
+  // keeps, name it twice; the link carries it once, or no reader would open it.
+  it.each(["public", "unlisted", "hidden"] as const)("%s: details that repeat the title are read back from the link, and the dataHash names both", async (mode) => {
+    const same = "Who can lend a ladder?";
+    const { described, address, getHand } = await raise(mode, { title: same, content: same });
+
+    const titled = { name: STATEMENT.title, value: textValue(same) };
+    const behind = [{ name: STATEMENT.content, value: textValue(same) }, { name: STATEMENT.salt, value: salt }, { name: STATEMENT.inbox, value: inbox }];
+    const root = {
+      public: [titled, { name: STATEMENT.content, value: textValue(same) }, { name: STATEMENT.inbox, value: inbox }],
+      unlisted: [titled, { name: STATEMENT.private, value: dataHashOf(behind) }],
+      hidden: [{ name: STATEMENT.private, value: dataHashOf([titled, ...behind]) }],
+    }[mode];
+    expect(described.dataHash).toBe(dataHashOf(root));
+
+    const words = { status: "attached", title: same, content: same, inbox };
+    const opened = await openAddress(address, getHand, ownOptions);
+    expect(readDescription(opened)).toEqual(words);
+    // And so do the links passed on from it, in the shape it came in and bare.
+    for (const shape of new Set<AddressShape>([opened.seen.shape, "bare"])) {
+      expect(readDescription(await openAddress(await shakeAt(opened, shape, 0), getHand, ownOptions))).toEqual(words);
+    }
+  });
+
   it("public: the whole list and both texts in the public part, a described address, no salt", () => {
     const d = describeHand({ mode: "public", title, content, inbox });
     expect(d.shape).toBe("described");
