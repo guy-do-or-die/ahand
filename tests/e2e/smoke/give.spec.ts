@@ -326,6 +326,55 @@ test("whoever makes a link and then goes Back passes on and answers from the lin
   await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", String(came.length + 2));
 });
 
+test("on one's own link of a public hand, opened anew, \"Me\" answers from the link the person had come by, and the page never says it reached them through themselves", async ({ page, context, browser }) => {
+  test.setTimeout(150_000);
+  await allowClipboard(context);
+  type Opened = { ok: boolean; route: { payee: Address | null; marginBps: number }[] };
+  const me = account(4).address;
+  const keeps = async (on: Page, who: number): Promise<string> => {
+    await on.getByTestId("hand-shake").click();
+    await expect(on.getByTestId("shake-swipe")).toBeVisible({ timeout: 20_000 });
+    await pickDevAccount(on, who);
+    await on.getByTestId("shake-margin-chip").filter({ hasText: "5" }).first().click();
+    await on.getByRole("radio", { name: "Me", exact: true }).click();
+    await on.getByTestId("shake-swipe").click();
+    await expect(on.getByTestId("shake-read-back")).toBeVisible({ timeout: 30_000 });
+    return (await linkIn(on.getByTestId("shake-copy"))).trim();
+  };
+  // Somebody passes a public hand on: an open short link, nothing after "#".
+  const first = await browser.newContext({ baseURL: stand.site! });
+  await allowClipboard(first);
+  const sender = await first.newPage();
+  await sender.goto(fixtures.public.address);
+  const came = await keeps(sender, 5);
+  expect(came).not.toContain("#");
+  await first.close();
+
+  // The person comes by it, passes the hand on keeping 5% for themselves, and closes the page.
+  await page.goto(came);
+  await expect(page.getByTestId("hand-route")).toBeVisible({ timeout: 20_000 });
+  const places = Number(await page.getByTestId("hand-route").getAttribute("data-value"));
+  const own = await keeps(page, 4);
+  await page.close();
+
+  // Later they open the link from their own post.
+  const later = await context.newPage();
+  await later.goto(own);
+  await expect(later.getByTestId("hand-route")).toHaveAttribute("data-value", String(places + 1), { timeout: 20_000 });
+  await expect(later.getByTestId("kit-route-you")).toBeVisible();
+  await expect(later.getByTestId("kit-route-through")).toHaveCount(0);
+  await later.getByTestId("hand-give").click();
+  await later.getByTestId("give-words").fill("I can do it myself after all.");
+  await later.getByRole("radio", { name: "Me", exact: true }).click();
+  if (!(await later.getByTestId("shell-person-open").first().isVisible())) await pickDevAccount(later, 4);
+  await later.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(later.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 30_000 });
+  const { route } = craft<Opened>(["open", await produced(later)]);
+  expect(route).toHaveLength(places - 1);
+  expect(route.at(-1)).toMatchObject({ payee: account(5).address, marginBps: 500 });
+  expect(route.some(({ payee }) => payee?.toLowerCase() === me.toLowerCase())).toBe(false);
+});
+
 test("an account not set up yet: the set-up sentence, a wrapped answer Core accepts with the setup and refuses bare", async ({ page }) => {
   const hand = fixtures.public;
   await openGive(page, hand.address);

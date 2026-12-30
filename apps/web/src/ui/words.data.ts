@@ -47,6 +47,8 @@ const EN = {
   routeProofs: {
     count: (n: number) => (n === 1 ? "1 hand so far." : `${n} hands so far.`),
     someone: "someone",
+    /** A pass made on this device, by an account with no name or by none. */
+    you: "you",
     /** A second account on the route whose default name (default-name.ts) is the same as an earlier one's. */
     another: (name: string) => `another ${name}`,
     raiser: "the raiser",
@@ -88,7 +90,10 @@ const EN = {
     shaken: (n: number) => (n === 1 ? "Someone passed it on" : `Passed on ${n} times`),
     /** The same where the raiser's own first pass went through an open list: its name, and how many passes came after. */
     shakenFrom: (list: string, n: number) => (n === 0 ? `${list} passed it on` : n === 1 ? `${list} and someone else passed it on` : `${list} and ${n} more passed it on`),
-    margin: (amount: string, _n: number) => `kept ${amount}`,
+    /** The same where the one pass was made on this device: the reader opened a link of their own. */
+    shakenYou: "You passed it on",
+    shakenFromYou: (list: string) => `${list} and you passed it on`,
+    margin: (amount: string, _n: number, _yours?: boolean) => `kept ${amount}`,
     /** What one Shake kept, beside who made it: no verb that would give a name a gender. */
     share: (amount: string) => `kept ${amount}`,
     flagged: "A pass here named",
@@ -316,6 +321,7 @@ const RU: Words = {
       return `Уже ${n} ${form === "one" ? "рука" : form === "few" ? "руки" : "рук"}.`;
     },
     someone: "кто-то",
+    you: "вы",
     another: (name: string) => `другой ${name}`,
     raiser: "поднявший руку",
     shaker: "передали дальше",
@@ -354,7 +360,9 @@ const RU: Words = {
       return `Передано дальше ${n} ${form === "few" ? "раза" : "раз"}`;
     },
     shakenFrom: (list: string, n: number) => (n === 0 ? `Передано через ${list}` : n === 1 ? `${list} и ещё кто-то передали дальше` : `${list} и ещё ${n} передали дальше`),
-    margin: (amount: string, n: number) => (ruHands.select(n) === "one" ? `оставил себе ${amount}` : `оставили себе ${amount}`),
+    shakenYou: "Вы передали дальше",
+    shakenFromYou: (list: string) => `${list} и вы передали дальше`,
+    margin: (amount: string, n: number, yours?: boolean) => (ruHands.select(n) === "one" && !yours ? `оставил себе ${amount}` : `оставили себе ${amount}`),
     share: (amount: string) => `себе ${amount}`,
     flagged: "Одна из передач назвала",
     you: "Дошло до вас",

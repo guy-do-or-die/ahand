@@ -21,6 +21,8 @@ export interface OpenedLink {
   fragment: string;
   /** How it came: in the address this tab was opened with, pasted into a box, or handed over by a screen. */
   via: "address" | "paste" | "handover";
+  /** The path of the open short link it was read from (`/<open key>`), which carries no secret: a pass keeps it on the device (screens/shake/own.ts). */
+  short?: string;
 }
 
 let opened: OpenedLink | undefined;

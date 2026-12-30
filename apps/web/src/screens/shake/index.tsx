@@ -27,7 +27,8 @@ import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, raiserOf, useRouteHands } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
 import { seenAs } from "./seen";
-import { handKey, put, type Mode } from "../../store/db";
+import { get, handKey, put, type Mode } from "../../store/db";
+import { madeHere, ownPasses } from "./own";
 
 /**
  * Pass it on. The link this tab holds is opened again and passed on in this page:
@@ -52,6 +53,8 @@ import { handKey, put, type Mode } from "../../store/db";
  */
 /** The shares offered ready, in basis points: nothing and three small ones, few and short enough to stand in one row on a phone with the chip for any other share. Those above what can be kept here are left out. */
 const READY_KEEPS = [0, 100, 300, 500];
+/** How many links made at one place on a route the device knows as its own. */
+const MADE_KEPT = 20;
 
 export default function ShakeScreen() {
   const opened = useOpened();
@@ -60,6 +63,7 @@ export default function ShakeScreen() {
   // place in the tab's memory: it lives on this screen (`made`). The Hand, "Me" and a second pass
   // after Back go on from the link the person arrived by, without their own Shake on the route.
   const [source] = useState<Held | undefined>(() => (opened ? { before: opened.before, fragment: opened.fragment } : undefined));
+  const [cameBy] = useState(opened?.short);
   const opening = useOpening(source);
   // A login from here through Google, Apple or X carries the link across its reload (link-carry.ts).
   useHoldsLink(!!source);
@@ -94,7 +98,7 @@ export default function ShakeScreen() {
       </Frame>
     );
   }
-  return <Shake key={again} opened={opening.opened} onRetry={reread} />;
+  return <Shake key={again} opened={opening.opened} cameBy={cameBy} onRetry={reread} />;
 }
 
 /** The box of every state of this screen that asks for nothing: no link, reading, a refusal, the new link. */
@@ -134,7 +138,7 @@ function Failed({ failure }: { failure: Failure }) {
   );
 }
 
-function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void }) {
+function Shake({ opened, cameBy, onRetry }: { opened: OpenedAddress; /** The open short link it was read from. */ cameBy?: string | undefined; onRetry: () => void }) {
   const inMiniApp = useInMiniApp();
   const read = useHand(opened.head.core, opened.hand.handId);
   const now = useNow();
@@ -253,7 +257,12 @@ function Shake({ opened, onRetry }: { opened: OpenedAddress; onRetry: () => void
       // place on the route, so a second link made here for the same Hand takes the first one's place.
       const position = opened.signedShakes.length;
       const hand = handKey(opened.head.chainId, opened.head.core, opened.hand.handId);
-      await put("shaken", { id: `${hand}:${position}`, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(payee ? { payee } : {}), ...(wallet.status === "connected" && wallet.address ? { by: wallet.address.toLowerCase() } : {}) }).catch(() => undefined);
+      // With it the link's key, so the device knows its own link, and for a public Hand the open link
+      // the person came by, or had come by when this one is their own already.
+      const from = madeHere(opened, await ownPasses({ chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId }))?.from ?? (seenAs(opened) === "public" ? cameBy : undefined);
+      const id = `${hand}:${position}`;
+      const made = [...((await get("shaken", id).catch(() => undefined))?.made ?? []), { key: pass.key, ...(from ? { from } : {}) }].slice(-MADE_KEPT);
+      await put("shaken", { id, hand, chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId.toString(), position, ...(payee ? { payee } : {}), ...(wallet.status === "connected" && wallet.address ? { by: wallet.address.toLowerCase() } : {}), made }).catch(() => undefined);
       setMade(pass);
       tally("passed");
     } catch (error) {

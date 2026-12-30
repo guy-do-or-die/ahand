@@ -57,6 +57,7 @@ import { isListed, useDecimals, raiserOf, useRouteHands } from "../hand/useHeld"
 import { WORDS } from "../../ui/words";
 import { answerWords, keepHeld, downChanceOf, raiserHistory, type DownChance } from "./signed-reply";
 import { AnswerThread } from "./Thread";
+import { answersFrom, useCameBy, type CameBy } from "../shake/own";
 import { watchKey } from "../../notify";
 import { chainName } from "../../i18n/common/chain";
 
@@ -105,6 +106,9 @@ export default function GiveScreen() {
   useLang();
   const link = useOpened();
   const opening = useOpening(link);
+  const live = opening.status === "open" && opening.opened.linkKey ? opening.opened : undefined;
+  // The person's own link: "Me" answers from the one they had come by.
+  const before = useCameBy(live);
   // "Log in to get paid" may go through Google, Apple or X: the link is carried across that reload (link-carry.ts).
   useHoldsLink(!!link);
 
@@ -127,7 +131,7 @@ export default function GiveScreen() {
       </Frame>
     );
   }
-  if (opening.status === "opening") {
+  if (opening.status === "opening" || before === "reading") {
     return (
       <Frame>
         <Title />
@@ -176,7 +180,7 @@ export default function GiveScreen() {
       </Frame>
     );
   }
-  return <Answer opened={opening.opened} />;
+  return <Answer arrived={opening.opened} before={before} />;
 }
 
 function download(name: string, text: string): void {
@@ -191,8 +195,12 @@ function download(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function Answer({ opened }: { opened: OpenedAddress }) {
+function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | undefined }) {
   const lang = useLang();
+  const wallet = useWallet();
+  /** The link the answer was written from, once it is: a log out afterwards changes nothing about it. */
+  const [wrote, setWrote] = useState<OpenedAddress>();
+  const opened = wrote ?? (answersFrom(before, wallet.address) ? before.opened : arrived);
   const lens = useLens();
   const payeeWords = useWords().payee;
   const now = useNow();
@@ -215,7 +223,6 @@ function Answer({ opened }: { opened: OpenedAddress }) {
 
   const people = useRouteHands(opened);
   const raiserName = raiserOf(people);
-  const wallet = useWallet();
   const typed = useTypedSigner();
   const [text, setText] = useState("");
   /** This answer's first word was counted (count.ts). */
@@ -321,6 +328,7 @@ function Answer({ opened }: { opened: OpenedAddress }) {
       return;
     }
     tally("answer-sent");
+    setWrote(opened);
     const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);

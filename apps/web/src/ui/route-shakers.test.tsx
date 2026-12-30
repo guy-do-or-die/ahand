@@ -116,6 +116,19 @@ describe("the receiver's card as the route", () => {
     expect(text(draw(true, card(signed({ account: fx.HOLDER_B, name: "mila.eth", nameFrom: "ens" }))))).toMatch(/It reached you through mila\.eth 0x/);
   });
 
+  test("the one pass made on this device is said as the reader's own, and the Hand never reached them through themselves", () => {
+    const own: RouteHand = { role: "shaker", account: fx.HOLDER_B, name: "mila.eth", nameFrom: "ens", ours: true };
+    const mine = draw(false, card([{ role: "raiser", address: fx.ASKER }, own]));
+    expect(text(mine)).toContain("You passed it on");
+    expect(text(mine)).toContain("It reached you $36");
+    expect(mine).not.toContain("data-through");
+    const listed = text(draw(false, card([{ role: "raiser", address: fx.ASKER }, { role: "shaker", name: "aHand on Bitsocial", nameFrom: "list" }, own])));
+    expect(listed).toContain("aHand on Bitsocial and you passed it on");
+    // Among several passes the line only counts, as ever.
+    expect(text(draw(false, card([...route(2), own])))).toContain("Passed on 3 times");
+    expect(wordsOf("ru").route.margin("$2", 1, true)).toBe("оставили себе $2");
+  });
+
   test("a default name stands with its account's mark, and a second one alike is another", () => {
     const mark = /class="ah-person-disc ah-route__mark"/g;
     const worked = { role: "shaker", account: fx.HOLDER_B, name: "Mended Oar", nameFrom: "address" } as const;

@@ -392,6 +392,8 @@ export interface Made {
   qr: string;
   shape: AddressShape;
   readBack: ReadBack;
+  /** The key the Hand was passed on to, as an address, lower case: what the device knows its own link by (screens/shake/own.ts). */
+  key: string;
 }
 
 /** The account asked to stand behind a Shake did not confirm it: no link was made. */
@@ -436,5 +438,5 @@ export async function makeShake(
   const written = await openAddress(address, async () => opened.hand, options);
   const bare = shape === "bare" ? link : await encodeLive({ domain: written.domain, hand: written.hand, signedShakes: written.signedShakes, seed: written.seed!, attachments: carryFor(written, "bare").linkPart }, options);
   const qr = toAddress({ site, link: bare, shape: "bare", form: "digits" }, options);
-  return { address, qr, shape, readBack: readBackOf(written) };
+  return { address, qr, shape, readBack: readBackOf(written), key: written.signedShakes.at(-1)!.shake.nextKey.toLowerCase() };
 }

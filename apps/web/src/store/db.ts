@@ -313,6 +313,16 @@ export interface ShakenRecord {
   payee?: string;
   /** The account that was in as it was passed on, named in the link or not: whose list it is in on other devices (helped.ts). It is said to nobody else. */
   by?: string;
+  /** The links made here at this place, the latest last: how the device knows its own when one is opened again (screens/shake/own.ts). Absent in what an older build kept. */
+  made?: OwnPass[];
+}
+
+/** A pass this device made. */
+export interface OwnPass {
+  /** The key the pass handed the Hand to, as an address, lower case. Not a secret. */
+  key: string;
+  /** The path of the open short link the person had come by (`/<open key>`): only a public Hand has one, and it hides nothing. */
+  from?: string;
 }
 
 export interface Prefs {

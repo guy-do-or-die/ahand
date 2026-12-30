@@ -36,6 +36,8 @@ export interface RouteHand {
    * and on its back.
    */
   flag?: "raiser";
+  /** This device made the pass (screens/shake/own.ts): the row says "you", and nobody is told that it reached them through themselves. */
+  ours?: true;
   /**
    * A shaker a later, re-signed route left out: drawn crossed out with the
    * share it had kept, and said to screen readers as left out. It is not part of the signed route,
@@ -81,10 +83,12 @@ export function withPeople(hands: readonly RouteHand[], accounts: readonly (Addr
  * `lists`: who stands first on Hands from the build's open lists. Anyone can write their address
  * into a pass, so it names them on the first pass alone: that one is signed by the Hand's root key,
  * which is the raiser's, so there it is the raiser's own word that the list has the Hand.
+ *
+ * `ours`: the keys this device's own passes handed the Hand to, lower case.
  */
 export function routeHandsOf(
   route: { hand: Pick<Hand, "raiser">; signedShakes: readonly SignedShake[]; signedGive?: SignedGive },
-  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[]; lists?: readonly ListShaker[] } = {},
+  options: { giver?: "payee" | "signer"; leftOut?: readonly LeftOut[]; lists?: readonly ListShaker[]; ours?: ReadonlySet<string> } = {},
 ): RouteHand[] {
   const flagged = new Set(raiserShakes(route.hand.raiser, route.signedShakes).map((shake) => shake.position));
   const first = route.signedShakes[0]?.shake.payee;
@@ -94,6 +98,7 @@ export function routeHandsOf(
     ...(isAddressEqual(shake.payee, zeroAddress) ? {} : { address: shake.payee }),
     ...(list && position === 0 ? { name: list.name, nameFrom: "list" as const } : {}),
     ...(flagged.has(position) ? { flag: "raiser" as const } : {}),
+    ...(options.ours?.has(shake.nextKey.toLowerCase()) ? { ours: true as const } : {}),
   }));
   // Walk the earlier route's places: a left-out shaker stands at its own place, the later route's
   // passes fill the others in order.

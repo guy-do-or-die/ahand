@@ -433,6 +433,7 @@ describe("the share and the pass", () => {
     const next = await openHeld(split(pass.address), hand.getHand, OPTIONS);
     expect(readDescription(next).status).toBe("attached");
     expect(readBackOf(next).payee).toBe(PAYEE);
+    expect(next.signedShakes.at(-1)!.shake.nextKey.toLowerCase()).toBe(pass.key);
   });
 
   test("a pass that keeps nothing can name its shaker: the address stands on the route with no share", async () => {

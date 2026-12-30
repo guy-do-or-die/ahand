@@ -61,7 +61,10 @@ export function RouteShakers({
   const from = Math.max(0, hands.length - NEAREST);
   // An open list that stands first is no person, so it is named and not counted among them.
   const list = hands[0]?.nameFrom === "list" ? hands[0].name : undefined;
-  const fold = list ? words.route.shakenFrom(list, hands.length - 1) : words.route.shaken(hands.length);
+  const after = list ? hands.length - 1 : hands.length;
+  // The one pass there is to tell of was made on this device: said to the person as theirs.
+  const yours = after === 1 && hands[hands.length - 1]!.ours === true;
+  const fold = list ? (yours ? words.route.shakenFromYou(list) : words.route.shakenFrom(list, after)) : yours ? words.route.shakenYou : words.route.shaken(after);
   return (
     <li className="ah-route__row" data-role="shakers">
       <span className="ah-route__node">
@@ -79,7 +82,7 @@ export function RouteShakers({
         )}
         {kept ? (
           <p className="ah-route__quiet" data-testid={TID.kit.routeMargin}>
-            {words.route.margin(kept, hands.length)}
+            {words.route.margin(kept, hands.length, yours)}
           </p>
         ) : null}
         {flagged ? (
@@ -100,6 +103,8 @@ export function RouteShakers({
                   {hand.nameFrom === "address" ? <PersonDisc address={hand.account} size={18} className="ah-route__mark" /> : null}
                   {hand.another ? words.routeProofs.another(hand.name) : hand.name}
                 </>
+              ) : hand.ours ? (
+                words.routeProofs.you
               ) : (
                 words.routeProofs.someone
               );

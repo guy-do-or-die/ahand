@@ -92,7 +92,7 @@ function OpenShortView({ openKey, path }: { openKey: Uint8Array; path: string })
     openOpenShort(openKey, originHere(), config.relays, config.firstRelays ? { first: config.firstRelays } : {}).then(
       (long) => {
         if (!live) return;
-        remember({ ...long, via: "address" });
+        remember({ ...long, via: "address", short: path });
         const url = new URL(long.before);
         // The `d` of a Hand the site does not show is kept out of the address bar, as for any short link (useHeld.ts).
         const head = peekHeld(long.fragment);

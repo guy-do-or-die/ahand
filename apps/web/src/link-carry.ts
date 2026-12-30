@@ -187,7 +187,7 @@ export function writeCarry(now: number = deviceClock()): boolean {
   const link = openedLink();
   const where = here();
   if (shakers === 0 || !link?.fragment || !where) return false;
-  const carried: Carried = { before: link.before, fragment: link.fragment, via: link.via, path: where.path, at: now };
+  const carried: Carried = { before: link.before, fragment: link.fragment, via: link.via, ...(link.short ? { short: link.short } : {}), path: where.path, at: now };
   try {
     sessionStorage.setItem("ahand-link-carry", JSON.stringify(carried));
   } catch {
@@ -226,6 +226,7 @@ function isCarried(value: unknown): value is Carried {
     typeof v.fragment === "string" &&
     v.fragment !== "" &&
     (v.via === "address" || v.via === "paste" || v.via === "handover") &&
+    (v.short === undefined || typeof v.short === "string") &&
     typeof v.path === "string" &&
     v.path.startsWith("/") &&
     !v.path.includes("#") &&
@@ -330,7 +331,7 @@ export function restoreCarriedLink(returning: boolean = privyReturning(), now: n
   if (!carried || openedLink()) return false;
   const where = here();
   if (!where || where.path !== carried.path) return false;
-  remember({ before: carried.before, fragment: carried.fragment, via: carried.via });
+  remember({ before: carried.before, fragment: carried.fragment, via: carried.via, ...(carried.short ? { short: carried.short } : {}) });
   const link = openedLink();
   if (carried.draft && link) keepRestored(link, carried.draft);
   return true;
