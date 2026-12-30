@@ -96,6 +96,7 @@ const ru: Record<keyof typeof en, string> = {
   "hand.notShown.lens": "Рука {n} остаётся в сети.",
 
   "hand.comments.title": "Комментарии",
+  "hand.whys.title": "Почему 👎",
   "hand.comments.none": "Комментариев пока нет.",
   "hand.comments.write": "Ответить при всех",
   "hand.comments.ask": "Задать вопрос при всех",

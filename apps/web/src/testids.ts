@@ -418,6 +418,7 @@ export const TID = {
   hand: {
     comments: "hand-comments", // what everyone says of a public Hand; data-state: open | closed, whether it takes more
     commentsRow: "hand-comments-row", // on the raiser's own page: the row that says how many comments there are and opens them
+    whys: "hand-whys", // the words of the 👎 put on a Hand that no list carries; data-value: how many
     commentInput: "hand-comment-input",
     commentSend: "hand-comment-send",
     commentAs: "hand-comment-as", // under whose name a comment goes; data-value: own | none

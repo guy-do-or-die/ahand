@@ -101,6 +101,7 @@ const en = {
   "hand.notShown.lens": "Hand {n} stays on the network.",
 
   "hand.comments.title": "Comments",
+  "hand.whys.title": "Why the 👎",
   "hand.comments.none": "No comments yet.",
   "hand.comments.write": "Reply to everyone",
   "hand.comments.ask": "Ask a question in public",
