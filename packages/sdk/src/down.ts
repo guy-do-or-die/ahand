@@ -1,5 +1,7 @@
 import { aHandSignalsAbi } from "@ahand/abi";
 import {
+  BaseError,
+  ContractFunctionZeroDataError,
   encodeFunctionData,
   isHex,
   keccak256,
@@ -412,7 +414,17 @@ export async function readDowns(
   const logs = await readLogWindows(client, { fromBlock: range.fromBlock, toBlock, ...(range.chunk === undefined ? {} : { window: range.chunk }) }, (from, to) =>
     client.getContractEvents({ address: signals, abi: SIGNALS_ABI, eventName: "Down", args: { handId }, fromBlock: from, toBlock: to, strict: true }),
   );
-  return logs.map((log) => ({
+  return logs.map(downLogOf);
+}
+
+/** A `Down` event as `DownLog` says it. */
+export function downLogOf(log: {
+  args: { handId: bigint; from: Address; to: Address; role: number; amount: bigint; weight: bigint; base: bigint; byCounted: boolean; doneeId: bigint; textHash: Hex };
+  blockNumber: bigint | null;
+  transactionHash: Hex | null;
+  logIndex: number | null;
+}): DownLog {
+  return {
     handId: log.args.handId,
     from: log.args.from,
     to: log.args.to,
@@ -423,10 +435,52 @@ export async function readDowns(
     byCounted: log.args.byCounted,
     doneeId: log.args.doneeId,
     textHash: log.args.textHash,
-    blockNumber: log.blockNumber,
-    transactionHash: log.transactionHash,
-    logIndex: log.logIndex,
-  }));
+    blockNumber: log.blockNumber ?? 0n,
+    transactionHash: log.transactionHash ?? zeroHash,
+    logIndex: log.logIndex ?? 0,
+  };
+}
+
+/**
+ * The Downs put on `account`, the newest first, found without a search of logs over the range:
+ * Signals' `downed` of the account only grows, and every Down makes it grow (`ZeroDown` refuses
+ * a weight of nothing), so the blocks where it grew are found by halving the range wherever its two
+ * ends differ, reading `downed` at past blocks, about k·log2(N/k) reads for k Downs over N blocks.
+ * Each such block's logs are then read alone. Past state needs a node that keeps it: one that
+ * refuses a block makes this throw. `fromBlock` is Signals' deployment, or 0 where none is known
+ * (a read before the contract stands counts as nothing).
+ */
+export async function findDownsOn(client: PublicClient, signals: Address, account: Address, range: { fromBlock?: bigint; toBlock?: bigint } = {}): Promise<DownLog[]> {
+  const toBlock = range.toBlock ?? (await client.getBlockNumber({ cacheTime: 0 }));
+  const fromBlock = range.fromBlock ?? 0n;
+  // Before Signals stands there is no code to read, and nothing was downed.
+  const at = (blockNumber: bigint) =>
+    client.readContract({ address: signals, abi: SIGNALS_ABI, functionName: "downed", args: [account], blockNumber }).catch((error: unknown) => {
+      if (error instanceof BaseError && error.walk((cause) => cause instanceof ContractFunctionZeroDataError)) return 0n;
+      throw error;
+    });
+  const low = fromBlock === 0n ? 0n : await at(fromBlock - 1n);
+  const high = await at(toBlock);
+  const blocks: bigint[] = [];
+  /** The blocks in (lo, hi] where `downed` grew, given its values after lo and after hi. */
+  const grew = async (lo: bigint, hi: bigint, before: bigint, after: bigint): Promise<void> => {
+    if (before === after) return;
+    if (hi - lo === 1n) {
+      blocks.push(hi);
+      return;
+    }
+    const mid = lo + (hi - lo) / 2n;
+    const middle = await at(mid);
+    await Promise.all([grew(lo, mid, before, middle), grew(mid, hi, middle, after)]);
+  };
+  await grew(fromBlock - 1n, toBlock, low, high);
+  const found = await Promise.all(
+    blocks.map((block) => client.getContractEvents({ address: signals, abi: SIGNALS_ABI, eventName: "Down", args: { to: account }, fromBlock: block, toBlock: block, strict: true })),
+  );
+  return found
+    .flat()
+    .map(downLogOf)
+    .sort((a, b) => (a.blockNumber === b.blockNumber ? b.logIndex - a.logIndex : a.blockNumber < b.blockNumber ? 1 : -1));
 }
 
 /* ---------------------------------------------------------------- writes */
