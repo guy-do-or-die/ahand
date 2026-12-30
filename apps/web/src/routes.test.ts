@@ -48,3 +48,14 @@ describe("a Hand's paths leave out what is the site's own, as its address does",
     expect(at("/raise").name).toBe("raise");
   });
 });
+
+describe("an account's own page", () => {
+  test("is /p/ and the whole address, in any case; a short or a named one is no route", () => {
+    const account = "0x5B38Da6a701c568545dCfcB03FcB875f56beddC4";
+    expect(at(`/p/${account}`)).toMatchObject({ name: "person", params: { account } });
+    expect(at(`/p/${account.toLowerCase()}`).name).toBe("person");
+    expect(at("/p/0x12").name).toBe("not-found");
+    expect(at("/p/mila.eth").name).toBe("not-found");
+    expect(at(`/p/${account}/1`).name).toBe("not-found");
+  });
+});

@@ -90,6 +90,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.farcasterProfile": "профиль в Farcaster",
   "common.person.me": "Вы",
   "common.person.other": "Кто-то",
+  "common.person.link": "Ссылка",
   "common.person.loggedOut": "На этом устройстве вход не выполнен.",
   "common.person.passkey.add": "Добавить passkey",
   "common.person.passkey.another": "Добавить ещё passkey",

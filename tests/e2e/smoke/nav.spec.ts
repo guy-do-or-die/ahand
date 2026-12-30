@@ -364,6 +364,40 @@ test("a hand that came through passes reads in three beats, each amount with who
   expect(await serious(page)).toEqual([]);
 });
 
+test("a link to a person opens their own page: the sheet's block for anyone else with the same link on it, nothing of this device's; one's own is how others see you, and a name in the path is no page", async ({ page }) => {
+  const address = account(2).address;
+  await page.goto(`/p/${address.toLowerCase()}`);
+  const block = page.getByTestId("person-block");
+  await expect(block).toHaveAttribute("data-mine", "false");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Account");
+  await expect(block.getByTestId("shell-person-address")).toHaveAttribute("data-value", address);
+  const link = block.getByTestId("shell-person-link");
+  await expect(link).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${address}`);
+  await expect(link).toContainText("Link");
+  // Nothing of a device's own: no money, no lists of hands, no settings, no way back to one's own sheet.
+  for (const id of ["shell-person-balance", "shell-person-hands", "shell-person-lang", "shell-person-log-out", "shell-person-back"]) await expect(block.getByTestId(id)).toHaveCount(0);
+  // The page is not a layer: no sheet stands over it.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await serious(page)).toEqual([]);
+
+  // One's own address is how others see you: logged in on the page itself, for the stand's accounts do not outlive a reload.
+  await page.goto(`/p/${account(1).address}`);
+  await pickDevAccount(page, 1);
+  await expect(page.getByTestId("person-block")).toHaveAttribute("data-mine", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How others see you");
+
+  // The same link stands in anyone's sheet: the raiser's, opened from a Hand.
+  await visit(page, fixtureOf(run, "unlisted").address);
+  await page.getByTestId("kit-hand-raiser").click();
+  const sheet = page.getByTestId("shell-person");
+  const raiser = await sheet.getByTestId("shell-person-address").getAttribute("data-value");
+  await expect(sheet.getByTestId("shell-person-link")).toHaveAttribute("data-value", `${new URL(page.url()).origin}/p/${raiser}`);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/p/mila.eth");
+  await expect(page.getByTestId("person-block")).toHaveCount(0);
+});
+
 test("/raise in sections: the strip says what each is set to, moves to a section without touching the address, and the one action stays on the first screen", async ({ page }) => {
   await page.goto("/raise");
   const strip = page.getByTestId("raise-nav");

@@ -315,7 +315,7 @@ describe("apps/web/vercel.json (the public test deployment)", () => {
     // The stand's server has no Privy: without it, the policy is the stand's word for word.
     expect(appHeaders({ rpcUrls: config.chain.rpcUrls, relays: config.relays, ...bundlerOf(), names: config.names.resolver, ...listsOf() })["Content-Security-Policy"]).toBe(contentSecurityPolicy(connect));
     const app = appOf();
-    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/nowhere/at/all"]) {
+    for (const path of ["/", "/raise", "/84532/12/proof", "/84532/0x62b211df8cee1b1b30e2bc0e265dd22238c78251/12/proof", "/84532/abc", "/84532/12/", "/my/raised", "/my/84532/3", "/shake", "/give", "/thank", "/waiting", "/check", "/core", "/care/84532/1", "/print", "/limits", "/defaults", "/without-us", "/p/0x5B38Da6a701c568545dCfcB03FcB875f56beddC4", "/nowhere/at/all"]) {
       const answer = serve(path);
       expect({ path, status: answer.status, file: answer.file }).toEqual({ path, status: 200, file: join(dist, "index.html") });
       expect(answer.headers).toEqual(app);

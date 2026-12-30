@@ -9,6 +9,7 @@ import { chainName } from "../i18n/common/chain";
 import { NAME_SOURCE, farcasterNameFits, indexQuietHere, useNames, type AccountName, type NameSource } from "../names";
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
+import { originHere } from "../here";
 import { navigate } from "../router";
 import { useMyAnswers } from "../screens/give/deliver";
 import { ChangeKeys } from "../screens/my/ChangeKeys";
@@ -425,20 +426,23 @@ function LockGlyph({ open }: { open: boolean }) {
 // ── Someone else ─────────────────────────────────────────────────────────
 
 /**
- * Anyone but the viewer: the same first block as the viewer's, without the money. A name the
+ * Anyone but the viewer: the same first block as the viewer's, without the money, and the link to
+ * the account's own page (/p/<address>, screens/person), the same block as a place. A name the
  * account has elsewhere is said to be from there in one line, for the reader weighs the person by
  * it. The rest is evidence and stands under the lens: that the site knows an account by its address
  * and by nothing else, that a name was worked out from the address, and the chain's own page for it.
  */
-function Other({ address, name: given, nameFrom: givenFrom, role, mine = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean }) {
+export function Other({ address, name: given, nameFrom: givenFrom, role, mine = false, ask = false }: { address: Address; name?: string | undefined; nameFrom?: NameSource | undefined; role?: PersonRole | undefined; /** The viewer's own account, as anyone else is shown it: one quiet word leads back to their own sheet. */ mine?: boolean; /** No screen gave a name (the account's own page): the index is asked for this one account. */ ask?: boolean }) {
   // The viewer's own account as others are shown it: its name as their screens read it, from the
   // index (names.ts), asked once the person pressed for it. One's own sheet asks none by itself, and
-  // the client's own word for the account is not what anyone else is shown.
-  const ownAccounts = useMemo(() => (mine ? [address] : []), [mine, address]);
+  // the client's own word for the account is not what anyone else is shown. On the account's own
+  // page the index is asked the same way: whoever sent the link showed the account by it.
+  const asks = mine || (ask && given === undefined);
+  const asked = useMemo(() => (asks ? [address] : []), [asks, address]);
   // Over a hidden Hand's screen nothing is asked: the name is then the worked-out one, as readers there see it.
-  const own = useNames(ownAccounts, mine && !indexQuietHere()).get(address.toLowerCase());
-  const name = mine ? own?.name : given;
-  const nameFrom = mine ? own?.source : givenFrom;
+  const indexed = useNames(asked, asks && !indexQuietHere()).get(address.toLowerCase());
+  const name = asks ? indexed?.name : given;
+  const nameFrom = asks ? indexed?.source : givenFrom;
   const sub = mine ? (
     <QuietButton compact variant="text" className="self-start" data-testid={TID.shell.personBack} onClick={showMe}>
       {t("common.word.back")}
@@ -454,12 +458,13 @@ function Other({ address, name: given, nameFrom: givenFrom, role, mine = false }
       <div className="ah-person__who">
         <Head
           address={address}
-          title={name ?? (mine ? "…" : t("common.person.other"))}
+          title={name ?? (asks ? "…" : t("common.person.other"))}
           sub={sub}
           // Inside a client a Farcaster name opens that account's profile there.
           {...(fid ? { onName: () => void openProfile(fid), onNameSays: { label: t("common.person.farcasterProfile"), testId: TID.shell.personProfile } } : {})}
         />
         <Signals key={address} address={address} facts />
+        <PageLink address={address} />
       </div>
       {lens ? (
         <div className="flex flex-col gap-1.5" data-testid={TID.shell.personEvidence}>
@@ -471,6 +476,22 @@ function Other({ address, name: given, nameFrom: givenFrom, role, mine = false }
         from
       )}
     </>
+  );
+}
+
+/**
+ * The account's own page as a link to copy, in one quiet line: the address alone in the path, never
+ * a name. Short in the calm view, whole under the lens, as the address above it.
+ */
+function PageLink({ address }: { address: Address }) {
+  const lens = useLens();
+  const link = `${originHere()}/p/${address}`;
+  const shown = lens ? link : `${new URL(link).host}/p/${shortAddress(address)}`;
+  return (
+    <div className="ah-person__row ah-person__link" data-testid={TID.shell.personLink} data-value={link}>
+      <span>{t("common.person.link")}</span>
+      <CopyRow value={link} display={shown} compact link={false} />
+    </div>
   );
 }
 
@@ -528,7 +549,8 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   }, [judged, place, address]);
 
   // The Hands this device passed on with this account as the Shake's payee: where a 🤝 can come from.
-  const shaken = useShaken();
+  // Only in the viewer's own sheet: anyone else's reads nothing this device keeps.
+  const shaken = useShaken(own);
   const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
   const [waiting, setWaiting] = useState<Waiting>();
   const [look, setLook] = useState(0);

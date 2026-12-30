@@ -199,12 +199,14 @@ export function useMyHand(key: string): Loaded<HandRecord | undefined> {
   return useStore(async () => (await forHand("hands", key))[0], [key]);
 }
 
-export function useShaken(): Loaded<ShakenRecord[]> {
+/** `read` false reads nothing and gives an empty list: for a place that may not look at this device's records. */
+export function useShaken(read = true): Loaded<ShakenRecord[]> {
   return useStore(async () => {
+    if (!read) return [];
     const here = await all("shaken");
     const known = new Set(here.map((record) => record.id));
     return [...here, ...arrivedShaken().filter((record) => !known.has(record.id))].filter((record) => trusts(record.chainId, record.core));
-  }, []);
+  }, [read]);
 }
 
 /** What /my reads of a thank's intent (A's `Intent`): only its kind, hash and chain. */

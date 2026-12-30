@@ -34,6 +34,8 @@ export interface Route {
 const CHAIN = /^[0-9]+$/;
 const HAND = /^[0-9]+$/;
 const CORE = /^0x[0-9a-fA-F]{40}$/;
+/** An account, written as the chain writes an address. */
+const ACCOUNT = CORE;
 const HAND_RULES = { chain: CHAIN, hand: HAND };
 const CORE_RULES = { chain: CHAIN, core: CORE, hand: HAND };
 const OWN_RULES = { hand: HAND };
@@ -99,6 +101,8 @@ export const ROUTES: readonly Route[] = [
   { name: "without-us", pattern: "/without-us", screen: screen(() => import("./screens/without-us/index.tsx")) },
   // The open Hands of the configuration's lists (src/lists.ts); a build with no list says there is no such page.
   { name: "hands", pattern: "/hands", screen: screen(() => import("./screens/hands/index.tsx")) },
+  // Anyone's account by its address, as the person sheet draws it, to send as a link: no name in the path, for nothing finds an address by a name.
+  { name: "person", pattern: "/p/:account", rules: { account: ACCOUNT }, screen: screen(() => import("./screens/person/index.tsx")) },
   // Handy, the reference agent, at full size: where its corner's "Open in a window" leads.
   { name: "handy", pattern: "/handy", screen: screen(() => import("./screens/handy/index.tsx")) },
   ...(LOCAL

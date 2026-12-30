@@ -105,6 +105,7 @@ const en = {
   "common.person.farcasterProfile": "profile on Farcaster",
   "common.person.me": "You",
   "common.person.other": "Someone",
+  "common.person.link": "Link",
   "common.person.loggedOut": "Not logged in on this device.",
   "common.person.passkey.add": "Add a passkey",
   "common.person.passkey.another": "Add another passkey",

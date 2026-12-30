@@ -69,6 +69,7 @@ export const TID = {
     person: "shell-person", // the open sheet; data-who: me | other
     personAddress: "shell-person-address",
     personQr: "shell-person-qr",
+    personLink: "shell-person-link", // a link to the account's own page, /p/<address>; data-value: the link
     personNameFrom: "shell-person-name-from", // where the name on the sheet is from; data-value: farcaster | ens | basenames | address
     personLogIn: "shell-person-log-in",
     personLogOut: "shell-person-log-out",
@@ -139,6 +140,10 @@ export const TID = {
     reward: "hands-reward", // what a listed Hand pays, on the marker at the row's right
     thanked: "hands-thanked", // the listed Hands that ended with a thank, under the open ones
     yours: "hands-yours", // held at the window's foot: the way to raise one's own
+  },
+  /** A person's own page `/p/<address>`. */
+  person: {
+    block: "person-block", // the person sheet's block for anyone else, as a page; data-mine: true for one's own address
   },
   raise: {
     nav: "raise-nav", // the strip of sections; each item carries data-section
