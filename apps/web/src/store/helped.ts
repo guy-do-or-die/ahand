@@ -11,8 +11,10 @@ import { all, copiesOf, get, heardIn, onOwnWrite, MADE_KEPT, onThreadOwner, outb
 
 /**
  * The helper's side of what a person's devices keep (copies.ts): the answers they sent and the
- * Hands they passed on. A Hand passed on with nobody in is not known to be the account's, and stays
- * on its device.
+ * Hands they passed on. A Hand passed on with nobody in is not known to be the account's, and its
+ * record stays on its device. The 🤝 of a pass does not wait on these records: once the Hand is
+ * thanked, the route Core keeps names the Shake's payee, and the payee's own sheet finds it there
+ * on any device (shell/signals.tsx `readWaiting`).
  *
  * Where. Under keys taken in turn: the first, the second and so on, made from a secret the raiser's
  * side does not use. Another device asks for those in use and `GAP` more. Neither a key nor its
