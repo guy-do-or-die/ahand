@@ -264,11 +264,16 @@ async function readOnce(
   return { sum, tips };
 }
 
+/** Whether the site's Tip pays for this Hand: it reads the main Core on the site's own chain. */
+function tipStandsFor(hand: { chainId: number; core: string }): boolean {
+  const canonical = config.cores.canonical;
+  return Boolean(config.tip && canonical && hand.chainId === config.chain.id && isAddressEqual(hand.core as Address, canonical));
+}
+
 /** The tips to this place, read incrementally on new blocks; undefined until read, or where no Tip stands. */
 export function useTipsTo(hand: { chainId: number; core: string; handId: string }, place: TipPlace | undefined, openedAt?: number): Tips | undefined {
   const tip = config.tip;
-  const canonical = config.cores.canonical;
-  const here = tip && canonical && hand.chainId === config.chain.id && isAddressEqual(hand.core as Address, canonical);
+  const here = tipStandsFor(hand);
   const key = here && place ? `${hand.handId}:${place.kind === "shaker" ? place.payee : place.giveLink}` : undefined;
   return useBlockRead(
     key,
@@ -290,6 +295,14 @@ export function useTips(hand: { chainId: number; core: string; handId: string },
   const decimals = useDecimals(token, hand.chainId);
   if (!got?.sum || !token || decimals === undefined) return undefined;
   return { ...got, say: (amount) => money(amount, decimals, lang, { listed: isListed(token) }) };
+}
+
+/** Whether an answer was tipped: undefined until its tips are read, false where no Tip stands or the answer has no link. */
+export function useTipped(hand: { chainId: number; core: string; handId: string }, giveLink: string | undefined): boolean | undefined {
+  const read = useHand(hand.core as Address, BigInt(hand.handId), hand.chainId);
+  const got = useTipsTo(hand, giveLink ? { kind: "giver", giveLink } : undefined, read.data?.coreHand.openedAt);
+  if (!giveLink || !tipStandsFor(hand)) return false;
+  return got && got.sum > 0n;
 }
 
 /** The tips a row's place got, in the row's state: the tip's hand and the sum, named in words. Nothing while there are none. */

@@ -3,6 +3,7 @@ const en = {
   "down.note": "{n, plural, one {You can put a 👎 for # more day} other {You can put a 👎 for # more days}}",
   "down.note.short": "{n, plural, one {# day left} other {# days left}}",
   "down.line": "The hand was closed without thanking you. You can put a 👎 until {date}.",
+  "down.line.tipped": "The hand is closed. The reward didn't go to you, but you were tipped for your answer.",
   "down.go": "Put a 👎",
   "down.asker.row": "Put a 👎 on the helper",
   "down.title": "Put a 👎",

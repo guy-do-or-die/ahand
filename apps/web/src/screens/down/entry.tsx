@@ -12,6 +12,7 @@ import { handPath } from "../../chain/paths";
 import { useReplies } from "../give/deliver";
 import { useHeld, useSignedReplyState } from "../give/signed-reply";
 import { useDecimals } from "../hand/useHeld";
+import { useTipped } from "../my/tips";
 import { useOwnThanked } from "../thank/thanked";
 import { takesDown } from "./model";
 import { downWindow } from "./window";
@@ -46,10 +47,11 @@ export function useGiverDown(chatKey: Hex | undefined, inbox: Hex | undefined, h
   return downWindow({ state, expiry: coreHand.expiry, closedAt: coreHand.closedAt }, now.timestamp);
 }
 
-/** In a row of Given: how long the giver may still put a 👎. */
-export function GiverDownNote({ chatKey, inbox, hand }: { chatKey: Hex | undefined; inbox: Hex | undefined; hand: HandRef }) {
+/** In a row of Given: how long the giver may still put a 👎. Not beside a tip: the way in is then on the answer's page alone. */
+export function GiverDownNote({ chatKey, inbox, hand, giveLink }: { chatKey: Hex | undefined; inbox: Hex | undefined; hand: HandRef; giveLink: string | undefined }) {
   const window = useGiverDown(chatKey, inbox, hand);
-  if (!window) return null;
+  const tipped = useTipped(hand, giveLink);
+  if (!window || tipped !== false) return null;
   return (
     <span data-testid={TID.down.note} data-value={window.daysLeft}>
       {t("down.note", { n: window.daysLeft })}
@@ -57,14 +59,20 @@ export function GiverDownNote({ chatKey, inbox, hand }: { chatKey: Hex | undefin
   );
 }
 
-/** On the answer's page, under the conversation: what happened, until when, and the way in. */
-export function GiverDownLine({ chatKey, inbox, hand, entryKey }: { chatKey: Hex | undefined; inbox: Hex | undefined; hand: HandRef; entryKey: string }) {
+/**
+ * On the answer's page, under the conversation: what happened, until when, and the way in. Whoever
+ * was tipped is told of the tip, and the date stands on the 👎's own screen. The button stays for
+ * them too: anyone can tip any amount, and a tip takes no right away. The sentence waits for the
+ * tips to be read, the button does not.
+ */
+export function GiverDownLine({ chatKey, inbox, hand, entryKey, giveLink }: { chatKey: Hex | undefined; inbox: Hex | undefined; hand: HandRef; entryKey: string; giveLink: string | undefined }) {
   const lang = useLang();
   const window = useGiverDown(chatKey, inbox, hand);
+  const tipped = useTipped(hand, giveLink);
   if (!window) return null;
   return (
     <div className="flex flex-col gap-2" data-testid={TID.down.line} data-value={window.daysLeft}>
-      <p className="ah-label m-0">{t("down.line", { date: day(window.until, lang) })}</p>
+      {tipped === undefined ? null : <p className="ah-label m-0">{tipped ? t("down.line.tipped") : t("down.line", { date: day(window.until, lang) })}</p>}
       <QuietButton compact variant="text" className="self-start" data-testid={TID.down.go} onClick={() => navigate(`/down/given/${entryKey}`)}>
         {t("down.go")}
       </QuietButton>

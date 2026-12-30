@@ -777,7 +777,27 @@ test("a 👎, end to end: a helper the raiser replied to puts it once the hand r
   await giver.goto("/my/given");
   await expect(giver.getByTestId("down-note")).toBeVisible({ timeout: 30_000 });
   await giver.getByTestId("my-given-item").first().locator("a").click();
-  await expect(giver.getByTestId("down-line")).toBeVisible({ timeout: 30_000 });
+  await expect(giver.getByTestId("down-line")).toContainText("The hand was closed without thanking you.", { timeout: 30_000 });
+
+  // Somebody tips the answer: the helper is told of the tip, not of thanks that never came, and the 👎 is still theirs to put.
+  const link = (await giver.getByTestId("my-given-page").getAttribute("data-value"))!;
+  const kind = await browser.newContext({ baseURL: baseURL! });
+  const tipper = await kind.newPage();
+  await tipper.goto("/tip");
+  await tipper.getByTestId("thank-input").fill(link);
+  await tipper.getByTestId("thank-open").click();
+  await pickDevAccount(tipper, 3);
+  await tipper.getByTestId("thank-tip-amount").locator("input").fill("10");
+  await expect(tipper.getByTestId("thank-predicted")).toBeVisible({ timeout: 20_000 });
+  await expect(tipper.getByTestId("thank-cost")).toContainText(/costs about/, { timeout: 20_000 });
+  await tipper.getByTestId("thank-tip-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(tipper.getByTestId("thank-tip-done")).toBeVisible({ timeout: 45_000 });
+  await kind.close();
+  await giver.goto("/my/given");
+  await expect(giver.getByTestId("my-tipped")).toContainText("Tips: $10", { timeout: 30_000 });
+  await expect(giver.getByTestId("down-note")).toHaveCount(0);
+  await giver.getByTestId("my-given-item").first().locator("a").click();
+  await expect(giver.getByTestId("down-line")).toContainText("The hand is closed. The reward didn't go to you, but you were tipped for your answer.", { timeout: 30_000 });
   await giver.getByTestId("down-go").click();
   await expect(giver).toHaveURL(/\/down\/given\//);
   await expect(giver.getByTestId("down-against")).toHaveAttribute("data-value", new RegExp(raised.raiser, "i"), { timeout: 30_000 });
