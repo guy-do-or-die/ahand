@@ -74,6 +74,7 @@ import { chainName } from "../../i18n/common/chain";
  * is gone once the answer is written.
  */
 
+type Answered = Extract<Phase, { kind: "done" }>;
 type Phase =
   | { kind: "idle" }
   | { kind: "busy"; step: AnswerStep }
@@ -82,6 +83,8 @@ type Phase =
   | { kind: "wrong-network" }
   | {
       kind: "done";
+      /** The link the answer was written from: it is drawn with its own Hand and writes to its own raiser, whatever link this tab holds since. */
+      opened: OpenedAddress;
       result: Extract<AnswerOutcome, { ok: true }>;
       words: string;
       payee: Address;
@@ -107,7 +110,14 @@ function Title() {
 export default function GiveScreen() {
   useLang();
   const link = useOpened();
-  const opening = useOpening(link);
+  // An answer that was sent stands on its history entry: Back to this screen finds the answer and
+  // its conversation, not the form again. Once the tab's memory is gone the entry leads to the
+  // answer's own page (/my/given/<key>).
+  const [sent, keep] = useKept<Answered>("/give", (done) => {
+    const key = done.entryKey ?? done.givenKey;
+    return key ? `/my/given/${key}` : undefined;
+  });
+  const opening = useOpening(sent ? undefined : link);
   const live = opening.status === "open" && opening.opened.linkKey ? opening.opened : undefined;
   // The person's own link: "Me" answers from the one they had come by.
   const before = useCameBy(live);
@@ -117,13 +127,14 @@ export default function GiveScreen() {
   // With no link in this tab there is nothing to answer: back to the Hand view, which says so.
   // Unless this entry held an answer already sent (the tab was reloaded): then to that answer's page.
   useEffect(() => {
-    if (link) return;
+    if (sent || link) return;
     // Read from the entry as the page was loaded on it: the start of the app re-marks a "/" entry.
     const found = cameBack() && arrivedAt().path === "/give" ? arrivedAt().state?.to : undefined;
     if (found) navigate(found, { replace: true });
     else navigate("/h/", { replace: true });
-  }, [link]);
+  }, [sent, link]);
 
+  if (sent) return <Answer arrived={sent.opened} before={undefined} sent={sent} keep={keep} />;
   if (!link || opening.status === "none") {
     return (
       <Frame>
@@ -182,7 +193,7 @@ export default function GiveScreen() {
       </Frame>
     );
   }
-  return <Answer arrived={opening.opened} before={before} />;
+  return <Answer arrived={opening.opened} before={before} sent={undefined} keep={keep} />;
 }
 
 function download(name: string, text: string): void {
@@ -197,12 +208,19 @@ function download(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | undefined }) {
+interface AnswerProps {
+  arrived: OpenedAddress;
+  before: CameBy | undefined;
+  /** The answer sent from this history entry, and what puts one there (tab-kept.ts). */
+  sent: Answered | undefined;
+  keep: (done: Answered | undefined, at?: string) => string | undefined;
+}
+
+function Answer({ arrived, before, sent, keep }: AnswerProps) {
   const lang = useLang();
   const wallet = useWallet();
-  /** The link the answer was written from, once it is: a log out afterwards changes nothing about it. */
-  const [wrote, setWrote] = useState<OpenedAddress>();
-  const opened = wrote ?? (answersFrom(before, wallet.address) ? before.opened : arrived);
+  // Once the answer is written its link is the one it was written from: a log out afterwards changes nothing about it.
+  const opened = sent?.opened ?? (answersFrom(before, wallet.address) ? before.opened : arrived);
   const lens = useLens();
   const payeeWords = useWords().payee;
   const now = useNow();
@@ -236,13 +254,6 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
   const [picker, setPicker] = useState({ key: 0, initial: "", hideAccount: false });
   const [connecting, setConnecting] = useState(false);
   const [own, setPhase] = useState<Phase>({ kind: "idle" });
-  // An answer that was sent stands on its history entry: Back to this screen finds the answer and
-  // its conversation, not the form again. Once the tab's memory is gone the entry leads to the
-  // answer's own page (/my/given/<key>).
-  const [sent, keepSent] = useKept<Extract<Phase, { kind: "done" }>>("/give", (done) => {
-    const key = done.entryKey ?? done.givenKey;
-    return key ? `/my/given/${key}` : undefined;
-  });
   const phase: Phase = sent ?? own;
 
   // "Log in to get paid" through Google, Apple or X reloads the page: what is typed goes with the
@@ -281,6 +292,9 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
 
   async function send() {
     if (!payeeChoice || !canSwipe) return;
+    // The answer is this entry's, whenever it comes: by then the tab may have another Hand's form open.
+    const at = keep(undefined);
+    const keepSent = (done: Omit<Answered, "kind" | "opened">) => keep({ kind: "done", opened, ...done }, at);
     // The hook goes now, with the Give; the gist stays here until the asker replies. The Give
     // commits to both, so the salt kept here proves the gist was written first.
     const hook = Array.from(wordsOf(text)).slice(0, MAX_HOOK).join("");
@@ -332,18 +346,17 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
       return;
     }
     tally("answer-sent");
-    setWrote(opened);
     const payee = payeeChoice.payee;
     // The answer is written: the choice is let go.
     setPayeeChoice(undefined);
     const said = inTwo ? hook : words;
-    keepSent({ kind: "done", result: outcome, words: said, payee, keyFile });
+    keepSent({ result: outcome, words: said, payee, keyFile });
     const ref = { chainId: opened.domain.chainId, core, handId: handId.toString() };
     // The salt stays with the giver whatever happens to delivery: where no outbox entry holds the
     // answer, the giver's own record does (given.ts), or, with storage refused, this tab only.
     const keepByHand = async () => {
       const givenKey = await keepGiven({ hand: ref, giveLink: outcome.address, words, salt: outcome.answer.salt });
-      if (givenKey) keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, givenKey });
+      if (givenKey) keepSent({ result: outcome, words: said, payee, keyFile, givenKey });
     };
     if (!inbox || relayCount() === 0) {
       await keepByHand();
@@ -353,7 +366,7 @@ function Answer({ arrived, before }: { arrived: OpenedAddress; before: CameBy | 
       // Who signed the Give, which a signed reply must name, and the gist: the device's, beside the outbox entry.
       const nobodyIn = wallet.status === "connected" ? {} : { nobodyIn: true as const };
       const entry = await sendAnswer(inbox, { v: 1, kind: "give", hand: ref, giveLink: outcome.address, ...(hook ? { text: hook } : {}) }, outcome.answer.salt, { giver: signer, ...nobodyIn, ...(reply ? { reply } : {}), ...(hook ? { hook } : {}), ...(held ? { gist: held } : {}) });
-      keepSent({ kind: "done", result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
+      keepSent({ result: outcome, words: said, payee, keyFile, entryKey: entry.key, chatKey: entry.chatKey });
       // The details go on the raiser's reply wherever in the site the giver stands by then.
       if (held) void tendHeld().catch(() => undefined);
       // Inside a Farcaster client the giver may be told of the raiser's reply and of the thanks for this Give.
@@ -766,7 +779,7 @@ function Failure({ outcome }: { outcome: Exclude<AnswerOutcome, { ok: true }> })
   );
 }
 
-function Done({ phase, opened, inbox, card }: { phase: Extract<Phase, { kind: "done" }>; opened: OpenedAddress; inbox: Hex | undefined; card: (note: ReactNode, thankedYou: boolean | undefined) => ReactNode }) {
+function Done({ phase, opened, inbox, card }: { phase: Answered; opened: OpenedAddress; inbox: Hex | undefined; card: (note: ReactNode, thankedYou: boolean | undefined) => ReactNode }) {
   const { result } = phase;
   const entry = useEntry(phase.entryKey);
   const delivery = deliveryState(inbox, relayCount(), entry);

@@ -32,13 +32,14 @@ import { lensOn } from "../lib/lens";
 import { storageText } from "../lib/feat-give/storage";
 import { readStand, runProgram, seed, standSlot, startService, stopService } from "../lib/stand";
 import { allowClipboard, WEBKIT } from "../lib/clipboard";
-import { HOLD_PRESS_MS, linkIn, way } from "../lib/ways";
+import { backTo, HOLD_PRESS_MS, linkIn, openInTab, way } from "../lib/ways";
 
 test.describe.configure({ mode: "serial" });
 
 interface Fixture {
   handId: string;
   n: number;
+  title: string;
   address: string;
   inbox?: Hex;
   reward: string;
@@ -324,6 +325,38 @@ test("whoever makes a link and then goes Back passes on and answers from the lin
   // Their own new link, opened as a link, is shown as it is.
   await page.goto(first);
   await expect(page.getByTestId("hand-route")).toHaveAttribute("data-value", String(came.length + 2));
+});
+
+test("two hands opened in one tab: Back to the first one's answer shows it under its own hand, and what is written there goes to its own raiser", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { unlisted: first, public: other } = fixtures;
+  await page.goto(first.address);
+  await page.getByTestId("hand-give").click();
+  await page.getByTestId("give-words").fill("My neighbour lets one, two streets from you.");
+  await page.getByRole("radio", { name: "Someone else" }).click();
+  await page.getByLabel("The address", { exact: true }).fill(PASTED);
+  await page.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
+  await expect(page.getByTestId("give-delivered")).toHaveAttribute("data-value", "1/1", { timeout: 20_000 });
+  const answer = await produced(page);
+
+  await openInTab(page, other.address);
+  await page.getByTestId("hand-give").click();
+  await page.getByTestId("give-words").fill("I have one, row B.");
+  await page.goBack();
+  await expect(page.getByTestId("hand-card")).toBeVisible();
+  await backTo(page, "/give");
+
+  await expect(page.getByTestId("give-thread")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".ah-hand")).toContainText(first.title);
+  await expect(page.locator(".ah-hand")).not.toContainText(other.title);
+  expect(await produced(page)).toBe(answer);
+  const contact = "Call Nino, +995 555 010 203.";
+  await page.getByTestId("give-reply-input").fill(contact);
+  await page.getByTestId("give-reply-send").click();
+  await expect(page.getByTestId("give-thread").locator('[data-from="you"]').filter({ hasText: contact })).toBeVisible();
+  const inbox = (hand: Fixture) => craft<{ envelopes: { text?: string }[] }>(["deliver-listen", "--n", String(hand.n), "--count", "50", "--wait", "5000"]).envelopes.map((envelope) => envelope.text);
+  await expect.poll(() => inbox(first), { timeout: 30_000 }).toContain(contact);
+  expect(inbox(other)).not.toContain(contact);
 });
 
 test("on one's own link of a public hand, opened anew, \"Me\" answers from the link the person had come by, and the page never says it reached them through themselves", async ({ page, context, browser }) => {

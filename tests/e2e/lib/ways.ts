@@ -10,6 +10,25 @@ export async function way(page: Page, testId: string, within?: Locator): Promise
   await target.click();
 }
 
+/** Opens another Hand's link in the tab a person is on, with no new load of the page: the start page, then its box for a link. */
+export async function openInTab(page: Page, address: string): Promise<void> {
+  await page.getByTestId("shell-header").getByRole("link").first().click();
+  await page.getByTestId("landing-open-ask").click();
+  await page.getByTestId("landing-open-input").fill(address);
+  await page.getByTestId("landing-open-submit").click();
+  await page.getByTestId("hand-card").waitFor();
+}
+
+/** Goes Back until the tab is on `path`, as far as a person would have to. */
+export async function backTo(page: Page, path: string, most = 4): Promise<void> {
+  for (let step = 0; step < most; step++) {
+    await page.goBack();
+    await page.waitForTimeout(300);
+    if (new URL(page.url()).pathname === path) return;
+  }
+  throw new Error(`${most} steps Back did not come to ${path}: ${page.url()}`);
+}
+
 /** The link a copy row holds (ui/CopyRow.tsx `data-value`), whether or not the lens shows it as text. */
 export async function linkIn(scope: Locator): Promise<string> {
   return ((await scope.getByTestId("kit-copy-row").first().getAttribute("data-value")) ?? "").trim();

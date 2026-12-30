@@ -45,21 +45,27 @@ export function cameBack(): boolean {
  *
  * `keep` writes only while the tab is still on the screen's own address. A result that comes in
  * after the person went elsewhere (a send's first try settling seconds later) never takes the
- * entry they are on now, nor brings them back.
+ * entry they are on now, nor brings them back. It returns the id the result stands under. A
+ * screen that waits takes the id when it starts (`keep(undefined)`) and gives it back with what
+ * comes (`at`): that stands on its own entry, never on another one of the same screen.
  */
-export function useKept<T>(path: string, to?: (value: T) => string | undefined): [T | undefined, (value: T) => void] {
+export function useKept<T>(path: string, to?: (value: T) => string | undefined): [T | undefined, (value: T | undefined, at?: string) => string | undefined] {
   const place = usePlace();
   const value = keptInTab<T>(place.state?.kept);
-  const keep = useCallback((next: T) => keepOn(path, next, to?.(next)), [path]);
+  const keep = useCallback((next: T | undefined, at?: string) => keepOn(path, next, next && to?.(next), at), [path]);
   return [value, keep];
 }
 
 /**
  * Puts `value` on the entry the tab is on, while that entry is still `path`'s; else does nothing.
- * Returns whether it did (useKept's `keep`).
+ * With `at`, the id an earlier value got, `value` takes that one's place, and only the entry that
+ * carries the id is written. Returns the id the value stands under, if any (useKept's `keep`).
  */
-export function keepOn(path: string, value: unknown, to?: string): boolean {
-  if (placeNow().path !== path) return false;
-  navigate(path, { replace: true, state: { ...(placeNow().state ?? {}), kept: keepInTab(value), ...(to ? { to } : {}) } });
-  return true;
+export function keepOn(path: string, value: unknown, to?: string, at?: string): string | undefined {
+  if (at !== undefined) kept.set(at, value);
+  const { path: here, state } = placeNow();
+  if (here !== path || (at !== undefined && state?.kept !== at)) return at;
+  const id = at ?? keepInTab(value);
+  navigate(path, { replace: true, state: { ...(state ?? {}), kept: id, ...(to ? { to } : {}) } });
+  return id;
 }

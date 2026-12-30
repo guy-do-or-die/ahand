@@ -20,8 +20,9 @@ afterAll(() => GlobalRegistrator.unregister());
 describe("keepOn", () => {
   test("on its own address it puts the result on the entry the tab is on", () => {
     router.navigate("/give");
-    expect(tabKept.keepOn("/give", "sent", "/my/given/x")).toBe(true);
+    const id = tabKept.keepOn("/give", "sent", "/my/given/x");
     const here = router.placeNow();
+    expect(id).toBe(here.state!.kept!);
     expect(here.path).toBe("/give");
     expect(tabKept.keptInTab<string>(here.state?.kept)).toBe("sent");
     expect(here.state?.to).toBe("/my/given/x");
@@ -33,10 +34,25 @@ describe("keepOn", () => {
     router.navigate("/waiting");
     const before = router.placeNow();
     const length = window.history.length;
-    expect(tabKept.keepOn("/give", "late", "/my/given/y")).toBe(false);
+    expect(tabKept.keepOn("/give", "late", "/my/given/y")).toBeUndefined();
     const after = router.placeNow();
     expect(after.path).toBe("/waiting");
     expect(after.state?.kept).toBe(before.state?.kept);
     expect(window.history.length).toBe(length);
+  });
+
+  test("what comes later of a result stands under it, and takes no other entry of the same screen", () => {
+    router.navigate("/h/");
+    router.navigate("/give");
+    const id = tabKept.keepOn("/give", "first")!;
+    expect(tabKept.keepOn("/give", "second", "/my/given/z", id)).toBe(id);
+    expect(tabKept.keptInTab<string>(router.placeNow().state?.kept)).toBe("second");
+    expect(router.placeNow().state?.to).toBe("/my/given/z");
+
+    router.navigate("/h/");
+    router.navigate("/give");
+    expect(tabKept.keepOn("/give", "third", "/my/given/z", id)).toBe(id);
+    expect(router.placeNow().state).toBeNull();
+    expect(tabKept.keptInTab<string>(id)).toBe("third");
   });
 });
