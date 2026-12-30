@@ -168,18 +168,47 @@ const tellChoice = () => {
   for (const listener of [...choiceListeners]) listener();
 };
 
-/** A kept own name, if it is one this build would show: anything else in storage is dropped. */
+/**
+ * A kept own name, if it is one this build would show: anything else in storage is dropped. The
+ * check is `nameFits`'s at once: an ENS name outside plain lower-case letters, which only the
+ * normal form could pass, is dropped too, and stands again once "How others see you" reads it.
+ */
 function ownNameFits(kept: unknown): kept is OwnName {
   if (typeof kept !== "object" || kept === null) return false;
   const { address, name, source } = kept as Record<string, unknown>;
   if (typeof address !== "string" || !/^0x[0-9a-f]{40}$/.test(address) || typeof name !== "string" || !SOURCES.some((each) => each === source)) return false;
-  return source === "farcaster" ? name.startsWith("@") && farcasterNameFits(name.slice(1)) : name.length > 0 && name.length <= LONGEST;
+  if (source === "farcaster") return name.startsWith("@") && farcasterNameFits(name.slice(1));
+  if (name.length === 0 || name.length > LONGEST || (source === "basenames" && !name.endsWith(".base.eth"))) return false;
+  return /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(name);
 }
 
-/** Starts with what this device kept: whether names are asked, and the viewer's own. Called at boot, and again when storage answers late. */
-export function initNames(saved: Pick<Prefs, "namesOff" | "ownName">): void {
+/** Set once the person turned names on or off in this visit: what storage says late does not undo it. */
+let chosen = false;
+/** Resolves once this device's stored choice is known: until then no index is asked. */
+let choiceKnown: Promise<void> = Promise.resolve();
+
+/**
+ * Starts with what this device kept: whether names are asked, and the viewer's own. Called at boot
+ * with what storage gave in time, and with `later`, storage's own answer, where it may come late (a
+ * blocked upgrade, a slow profile). Until that answer no index is asked, so a choice to ask none holds
+ * from the first screen. It only ever turns names off: it never brings back what the person turned on,
+ * nor a kept name that would change a title already drawn.
+ */
+export function initNames(saved: Pick<Prefs, "namesOff" | "ownName">, later?: Promise<Pick<Prefs, "namesOff">>): void {
+  chosen = false;
   namesOff = saved.namesOff === true;
-  ownName = !namesOff && ownNameFits(saved.ownName) ? saved.ownName : undefined;
+  ownName = !namesOff && config.names && ownNameFits(saved.ownName) ? saved.ownName : undefined;
+  choiceKnown = later
+    ? later.then(
+        (late) => {
+          if (chosen || namesOff || late.namesOff !== true) return;
+          namesOff = true;
+          ownName = undefined;
+          tellChoice();
+        },
+        () => undefined,
+      )
+    : Promise.resolve();
   tellChoice();
 }
 
@@ -201,6 +230,7 @@ export function namesSaved(): Promise<void> {
 
 /** The person's choice. Off: nothing is asked from now on, and the own name kept is forgotten. */
 export function setNamesAsked(on: boolean): void {
+  chosen = true;
   namesOff = !on;
   save("namesOff", on ? undefined : true);
   if (!on && ownName) {
@@ -223,7 +253,9 @@ function watchChoice(listener: () => void): () => void {
 /**
  * What the index said of the viewer's own account, once "How others see you" asked it: a name from
  * it is kept in place of any earlier one, and an answer with no name takes the kept one out. Nothing
- * is kept while names are off, nor when the index did not answer.
+ * is kept while names are off, nor when the index did not answer. One name is kept, in the order that
+ * view used: one read inside a Farcaster client ("@mila") stands in a plain browser too, where that
+ * view would put an ENS name first, until the next press there reads it anew.
  */
 export function keepOwnName(address: Address, inFarcaster: boolean): void {
   if (namesOff) return;
@@ -236,6 +268,14 @@ export function keepOwnName(address: Address, inFarcaster: boolean): void {
   if (same) return;
   ownName = next;
   save("ownName", next);
+  tellChoice();
+}
+
+/** Log out: the kept own name goes with the account, as its kept unlocks do (store/keys.ts). */
+export function forgetOwnName(): void {
+  if (!ownName) return;
+  ownName = undefined;
+  save("ownName", undefined);
   tellChoice();
 }
 
@@ -254,6 +294,9 @@ export function useOwnNameKept(address: Address | undefined): AccountName | unde
 const read = new Map<string, FoundNames>();
 
 async function readNames(resolver: string, accounts: readonly string[]): Promise<void> {
+  // Not before this device's own choice is known, and never once it says no.
+  if (!chosen) await choiceKnown;
+  if (namesOff) return;
   const missing = [...new Set(accounts.map((account) => account.toLowerCase()))].filter((account) => !read.has(account));
   const parts = Array.from({ length: Math.ceil(missing.length / ACCOUNTS_PER_REQUEST) }, (_, index) => missing.slice(index * ACCOUNTS_PER_REQUEST, (index + 1) * ACCOUNTS_PER_REQUEST));
   await Promise.all(

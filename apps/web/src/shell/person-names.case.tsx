@@ -163,3 +163,49 @@ test("the own sheet stands under the name the index gave when the person pressed
   await settle();
   await act(async () => root.unmount());
 });
+
+test("a choice to ask no names, kept on a device whose storage answers late, holds from the first screen; one made in the visit is not undone by it", async () => {
+  const { initNames, namesAsked, namesSaved, setNamesAsked, useNames } = await import("../names");
+  const { createRoot } = await import("react-dom/client");
+  const { act } = await import("react");
+  const settle = async () => {
+    for (let n = 0; n < 5; n++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  };
+  const ravi = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f" as const;
+  const another = "0x00000000000000000000000000000000000000aa" as const;
+  function Named({ who }: { who: `0x${string}` }) {
+    const names = useNames([who], true);
+    return <p data-from={names.get(who.toLowerCase())?.source ?? ""} />;
+  }
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const before = asked.length;
+
+  // Boot went on with nothing from storage; it answers later that names are off. Nothing is asked before or after.
+  let answer!: (prefs: { namesOff?: true }) => void;
+  await act(async () => initNames({}, new Promise((resolve) => (answer = resolve))));
+  await act(async () => root.render(<Named who={ravi} />));
+  await settle();
+  expect(asked).toHaveLength(before);
+  await act(async () => answer({ namesOff: true }));
+  await settle();
+  expect(namesAsked()).toBe(false);
+  expect(asked).toHaveLength(before);
+  expect(host.querySelector("p")!.getAttribute("data-from")).toBe("address");
+
+  // Turned on in the visit while storage is still slow: its late answer, from before the press, does not turn names off again.
+  await act(async () => {
+    initNames({}, new Promise((resolve) => (answer = resolve)));
+    setNamesAsked(true);
+  });
+  await act(async () => root.render(<Named who={another} />));
+  await settle();
+  await act(async () => answer({ namesOff: true }));
+  await settle();
+  expect(namesAsked()).toBe(true);
+  // Asked for what is on screen once the person turned it on, the account drawn after too.
+  expect(asked.slice(before).some((url) => url.includes(another))).toBe(true);
+  await namesSaved();
+  await act(async () => root.unmount());
+});

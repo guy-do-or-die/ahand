@@ -1,5 +1,5 @@
 import { plugin } from "bun";
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -115,6 +115,15 @@ test("the index is asked once for every source of each account, with nothing abo
 
 describe("names off, and the viewer's own name kept", () => {
   const kept = { address: MILA.toLowerCase(), name: "mila.eth", source: "ens" as const };
+  // A build with an index of names: in one without, a kept name is never taken (below).
+  beforeAll(async () => {
+    const { config } = await import("./config");
+    (config as { names?: { resolver: string } }).names = { resolver: "https://names.example" };
+  });
+  afterAll(async () => {
+    const { config } = await import("./config");
+    delete (config as { names?: unknown }).names;
+  });
 
   test("names are asked unless this device turned them off; the own name kept stands for its account only", () => {
     initNames({});
@@ -139,6 +148,9 @@ describe("names off, and the viewer's own name kept", () => {
       { ...kept, name: "x".repeat(65) },
       { ...kept, source: "farcaster", name: "mila" },
       { ...kept, source: "farcaster", name: "@Mila\u202e" },
+      { ...kept, source: "basenames", name: "mila.eth" },
+      { ...kept, name: "mi\u0430la.eth" },
+      { ...kept, name: "Mila.eth" },
       "mila.eth",
       null,
     ];
@@ -148,6 +160,39 @@ describe("names off, and the viewer's own name kept", () => {
     }
     initNames({ ownName: { address: MILA.toLowerCase(), name: "@mila", source: "farcaster" } });
     expect(ownNameKept(MILA)).toEqual({ name: "@mila", source: "farcaster" });
+  });
+
+  test("a build without an index of names takes no kept name, and a log out forgets it", async () => {
+    const { config } = await import("./config");
+    const { forgetOwnName } = await import("./names");
+    const index = config.names;
+    delete (config as { names?: unknown }).names;
+    initNames({ ownName: kept });
+    expect(ownNameKept(MILA)).toBeUndefined();
+    (config as { names?: unknown }).names = index;
+    initNames({ ownName: kept });
+    expect(ownNameKept(MILA)).toEqual({ name: "mila.eth", source: "ens" });
+    forgetOwnName();
+    expect(ownNameKept(MILA)).toBeUndefined();
+    await namesSaved();
+  });
+
+  test("a late answer of storage only ever turns names off, and not after the person chose", async () => {
+    let answer!: (prefs: { namesOff?: true }) => void;
+    initNames({}, new Promise((resolve) => (answer = resolve)));
+    expect(namesAsked()).toBe(true);
+    answer({ namesOff: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(namesAsked()).toBe(false);
+    initNames({ namesOff: true }, Promise.resolve({}));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(namesAsked()).toBe(false);
+    initNames({}, new Promise((resolve) => (answer = resolve)));
+    setNamesAsked(true);
+    answer({ namesOff: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(namesAsked()).toBe(true);
+    await namesSaved();
   });
 
   test("turning names off forgets the own name kept; nothing is kept from an index not asked", async () => {

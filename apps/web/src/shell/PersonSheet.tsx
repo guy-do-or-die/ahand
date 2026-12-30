@@ -6,7 +6,7 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, farcasterNameFits, indexQuietHere, keepOwnName, setNamesAsked, useNames, useNamesAsked, useOwnNameKept, type AccountName, type NameSource } from "../names";
+import { NAME_SOURCE, farcasterNameFits, forgetOwnName, indexQuietHere, keepOwnName, setNamesAsked, useNames, useNamesAsked, useOwnNameKept, type AccountName, type NameSource } from "../names";
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { originHere } from "../here";
@@ -204,7 +204,8 @@ function Me({ address }: { address: Address | undefined }) {
           // Being in needs no words: the money and the way out below say it.
           {...(address ? {} : { sub: <span className="ah-label">{t("common.person.loggedOut")}</span> })}
           // The name leads to what anyone else is shown of this account.
-          // That view reads the name the way anyone else's screen does, so it is the one they see.
+          // That view reads the name the way anyone else's screen does, so it is the one they see,
+          // except on a device that turned names off: there it is the worked-out one.
           {...(address && named ? { onName: () => showPerson(address, { mine: true }) } : {})}
         />
         {address ? null : (
@@ -231,6 +232,7 @@ function Me({ address }: { address: Address | undefined }) {
           onPress={() => {
             // Nothing of the account's unlocks stays on the device after a log out (store/keys.ts "kept unlocks").
             void forgetKeptUnlocks(address);
+            forgetOwnName();
             void disconnectWallet();
             close();
           }}

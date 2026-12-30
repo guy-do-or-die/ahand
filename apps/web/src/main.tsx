@@ -51,9 +51,8 @@ async function boot(): Promise<void> {
   initAskUnlock(prefs.askUnlock);
   // A choice to be asked on every visit holds once storage answers, however late (store/keys.ts also reads it before it keeps anything).
   void loaded.then((late) => late.askUnlock === true && initAskUnlock(true));
-  initNames(prefs);
-  // Names turned off, and the viewer's own name kept, hold once storage answers too.
-  void loaded.then((late) => late !== prefs && initNames(late));
+  // Names turned off hold once storage answers, however late: no index is asked before it does (names.ts).
+  initNames(prefs, loaded);
   applyTheme(prefs.theme);
   watchTheme();
   listenForLensKey();
