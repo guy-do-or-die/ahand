@@ -253,6 +253,8 @@ test("an answer a link brought is let go of while its details wait for a reply: 
   await row.locator("a").first().click();
   await expect(b.getByTestId("my-given-page")).toContainText(details, { timeout: 20_000 });
   await b.getByTestId("my-other-drop").click();
+  // The list is drawn once the answer was let go of: on the answer's own page no row stands to be gone.
+  await expect(b.getByTestId("my-given-page")).toHaveCount(0);
   await expect(row).toHaveCount(0);
   expect(await dumpDb(b)).not.toContain(details);
 
