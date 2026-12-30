@@ -83,7 +83,7 @@ What a person's devices keep for each other on the relays opens with the same si
 
 ### 17. A login account depends on Privy
 
-Someone who logs in with email, a social account or a passkey gets a wallet that Privy keeps ([app](app.md#logging-in-through-privy)). Using it needs Privy's service. Money already in Core waits for that account as for any other.
+Someone who logs in with email, a social account or a passkey gets a wallet that Privy keeps ([app](app.md#logging-in-through-privy)). Using it needs Privy's service. While it does not answer, that person cannot log in, raise a Hand, thank, open the answers that came or send money out. Money already in Core waits for that account as for any other, and a reward whose time is up can still be sent back by anyone, but it goes to the same address. If Privy closed for good, nobody could use that address or what lies on it, except someone who holds its key outside Privy, and this app has no way to take the key out.
 
 ### 18. Answers travel through relays, five public ones and aHand's own
 
@@ -120,6 +120,8 @@ Signals records one account as the one who asked through a thanked Hand, and onl
 ### 24. The donees are the owner's word
 
 Signals' owner keeps the list of donees, and a 👍 is worth what reaches them. Signals refuses only addresses a payment can never reach or that keep it for good: 0, 1, 2, Signals itself and Core. A donee that can hand a donation back, such as a Uniswap pool or the PoolManager, a router or any contract a donor can draw from, makes 👍 cheap or free (`test_oda1280_L6_aPoolManagerDoneeGivesFreeUps_pinned` in `contracts/test/Oda1280Swap.t.sol`). The owner lists only plain accounts of known recipients, or a recipient's own wallet that many people have confirmed, never a pool or a router, nor the measure: a payment to it reaches nobody. Signals keeps a donee's address alone. The name the app shows for it is this site's word: its configuration names the address (`funds`), and an address it does not name is shown as it is. A donee may also be an account somebody else holds for the fund. Then that one gets the money, takes its fee and passes the rest on, and neither Signals nor this site can see that it did. The app names both wherever it names the fund.
+
+What the owner changes acts in the same block, with nothing said before it. On Base the owner is aHand's Safe, two keys of three. A donee listed or a measure named by mistake, or by someone who took two of those keys, counts from that block on, and putting it right takes nothing back: what was counted stays counted. The [watcher](watch.md) tells of a change once it is made, not before.
 
 ### 25. A reader names one Signals, and a new one starts from nothing
 

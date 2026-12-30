@@ -33,7 +33,7 @@ The words are trimmed, NFC, with line ends as LF, and zero stands for none. A re
 
 ## What the owner can do
 
-Name the measure, name the contract that answers how the Signals look (`contracts/src/AHandSignalsMeta.sol`), list donees and take them off, and hand Signals over or give it up. The owner cannot mint, take away or move a Signal, and has no say in any Hand. What a donee's word is worth: [limits](limits.md#24-the-donees-are-the-owners-word).
+Name the measure, name the contract that answers how the Signals look (`contracts/src/AHandSignalsMeta.sol`), list donees and take them off, and hand Signals over or give it up. Each acts at once, except handing over: Signals passes to the new owner only when they accept it. On Base the owner is aHand's Safe, two keys of three. The owner cannot mint, take away or move a Signal, and has no say in any Hand. What a donee's word is worth: [limits](limits.md#24-the-donees-are-the-owners-word).
 
 ## Where it is, and who reads it
 
