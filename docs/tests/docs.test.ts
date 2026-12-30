@@ -266,6 +266,12 @@ describe("limits", () => {
     expect(route).toContain(`at this site's default of ${own} thousand at most ${shakesLeft(hand(own), [])}`);
   });
 
+  test("no limit speaks of the time before a launch that has been: Core and Signals are recorded on Base", () => {
+    expect(BigInt(JSON.parse(read("contracts/deployments/8453.json")).core)).not.toBe(0n);
+    expect(existsSync(join(ROOT, "contracts/deployments/8453-signals.json"))).toBe(true);
+    expect(limits).not.toMatch(/before (the )?launch/i);
+  });
+
   test("the expiry cap is Core's", () => {
     const core = read("contracts/src/AHandCore.sol");
     const days = Number(/MAX_EXPIRY_PERIOD = (\d+) days;/.exec(core)?.[1]);
