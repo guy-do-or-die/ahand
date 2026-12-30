@@ -196,7 +196,7 @@ test("logging in from the header brings the person sheet connected: the header c
   await expect(sheet.getByTestId("shell-person-given")).toHaveAttribute("href", "/my/given");
   await expect(sheet.getByTestId("shell-person-raise")).toHaveText("Raise a hand");
   // The gestures' row leans to neither side: the hands of its left half stand out to the left of their discs, those of the right half to the right, by the same step.
-  const leans = await sheet.getByTestId("shell-person-signals").locator("button[data-signal]").evaluateAll((discs) =>
+  const leans = await sheet.getByTestId("shell-person-signals").locator(".ah-signals__row button[data-signal]").evaluateAll((discs) =>
     discs.map((disc) => {
       const round = disc.getBoundingClientRect();
       const hand = disc.querySelector(".ah-ring__out")!.getBoundingClientRect();
