@@ -129,15 +129,32 @@ export function isDowned(read: SignalsRead | undefined): boolean {
   return read !== undefined && (read.downed > 0n || (read.counts[SIGNAL_ROWS.findIndex((row) => row.id === SIGNAL_DOWN)] ?? 0n) > 0n);
 }
 
-/** Many reads in one request through the forwarder (Multicall3's `aggregate3`), as many as `findLaterHands` puts in one, one request after another; each alone where there is none. */
+/** How many reads go in one request through the forwarder: as many as `findLaterHands` puts in one, and always an even number, so two reads of one Hand side by side share a request. */
+const READS_A_REQUEST = LATER_HANDS_BATCH - (LATER_HANDS_BATCH % 2);
+/** Where there is no forwarder at all, how many reads, each a request of its own, stand open at once. */
+const READS_AT_ONCE = 8;
+
+/**
+ * Many reads, `READS_A_REQUEST` in one request through the forwarder (Multicall3's `aggregate3`),
+ * one request after another. With none given the chain's own Multicall3 is used where viem knows
+ * one, as `findLaterHands` does; without either each read is a request of its own, a few at once.
+ * Reads in one request through a forwarder are answered by one node in one state.
+ */
 async function readEach<T>(client: PublicClient, forwarder: Address | null | undefined, contracts: { address: Address; abi: unknown; functionName: string; args: unknown[] }[]): Promise<T[]> {
   if (contracts.length === 0) return [];
-  if (!forwarder) return (await Promise.all(contracts.map((one) => client.readContract(one as never)))) as T[];
+  const through = forwarderOf(client, forwarder);
   const read: T[] = [];
-  for (let from = 0; from < contracts.length; from += LATER_HANDS_BATCH) {
-    read.push(...((await client.multicall({ contracts: contracts.slice(from, from + LATER_HANDS_BATCH) as never, multicallAddress: forwarder, allowFailure: false, batchSize: 0 })) as T[]));
+  const step = through ? READS_A_REQUEST : READS_AT_ONCE;
+  for (let from = 0; from < contracts.length; from += step) {
+    const part = contracts.slice(from, from + step);
+    read.push(...((through ? await client.multicall({ contracts: part as never, multicallAddress: through, allowFailure: false, batchSize: 0 }) : await Promise.all(part.map((one) => client.readContract(one as never)))) as T[]));
   }
   return read;
+}
+
+/** The forwarder reads go through: the one configured, else the chain's own Multicall3 where viem knows one. */
+function forwarderOf(client: PublicClient, forwarder: Address | null | undefined): Address | undefined {
+  return forwarder ?? client.chain?.contracts?.multicall3?.address ?? undefined;
 }
 
 /** A Hand as the look for what waits needs it: whose it is, and whether it closed. */
