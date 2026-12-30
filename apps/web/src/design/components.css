@@ -1182,6 +1182,15 @@
   width: 13px;
   height: 20px;
 }
+/* The glyph alone (`glyph="link"`): its 16px mark, with room around it to press that moves nothing. */
+.ah-copy--alone {
+  padding: 8px;
+  margin: -8px;
+}
+.ah-copy--alone .ah-copy__glyph {
+  width: 16px;
+  height: 16px;
+}
 .ah-copy:focus-visible {
   outline: var(--bw-state) solid var(--ink);
   outline-offset: 3px;

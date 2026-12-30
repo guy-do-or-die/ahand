@@ -22,6 +22,15 @@ export interface CopyRowProps {
    * under its name), where a whole row would outweigh what it stands under.
    */
   compact?: boolean;
+  /**
+   * With `compact`, the glyph that says what is copied: the copy mark by default, or `link`, a chain
+   * link standing alone for a link the line does not show (a person's page beside their name). Alone
+   * it is named by `label` for a screen reader, and it turns into a tick once it has copied, as the
+   * copy mark does.
+   */
+  glyph?: "copy" | "link";
+  /** What a glyph standing alone is named for a screen reader and a pointer. */
+  label?: string;
   onCopied?: () => void;
   className?: string;
   /**
@@ -115,7 +124,8 @@ export async function writeClipboard(text: string): Promise<boolean> {
  * A link is what a done screen is for: it gets one full-width ink button and the other ways it has
  * (`linkWays`) under it, and under the lens (or once copying failed) the dashed row under them
  * shows the link itself, to read or to select by hand. Any other value (a command, a code) is the
- * row alone, or, `compact`, one quiet line with a glyph.
+ * row alone, or, `compact`, one quiet line with a glyph; a link copied by its glyph alone
+ * (`glyph="link"`) is that line with no value shown.
  *
  * Inside a Farcaster client (src/miniapp.ts) the other ways are one row of quiet buttons. "Message"
  * copies the link and opens the client's own messages, where the person picks a chat and pastes, as
@@ -123,7 +133,7 @@ export async function writeClipboard(text: string): Promise<boolean> {
  * opens the composer of a public cast with the link as its card and no words of ours. A way that
  * did not open says so.
  */
-export function CopyRow({ value, display, dashed = true, compact = false, onCopied, className, link, shareText, casting = "never" }: CopyRowProps) {
+export function CopyRow({ value, display, dashed = true, compact = false, glyph = "copy", label, onCopied, className, link, shareText, casting = "never" }: CopyRowProps) {
   const words = useWords();
   const [state, setState] = useState<"idle" | "copied" | "failed" | "paste" | "pasteUnopened" | "unopened">("idle");
   // The system's share sheet refused to open from this page: it is not offered again.
@@ -153,14 +163,30 @@ export function CopyRow({ value, display, dashed = true, compact = false, onCopi
       </p>
     );
 
-  if (!isLink && compact) {
+  // A link glyph stands alone for a link: never the full-width button a done screen's link gets.
+  const alone = compact && glyph === "link";
+  if (compact && (!isLink || alone)) {
     return (
       <div className="ah-stack" data-testid={TID.kit.copyRow}>
-        <button type="button" onClick={() => void copy()} className={clsx("ah-copy", className)} data-testid={TID.kit.copyButton} data-state={state}>
-          <span className="ah-copy__value ah-exact">{display ?? value}</span>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className={clsx("ah-copy", alone && "ah-copy--alone", className)}
+          data-testid={TID.kit.copyButton}
+          data-state={state}
+          {...(alone && label ? { "aria-label": label, title: label } : {})}
+        >
+          {alone ? null : <span className="ah-copy__value ah-exact">{display ?? value}</span>}
           <span className="ah-copy__glyph" aria-hidden="true">
             {state === "copied" ? (
               <Tick alone width={13} height={10} />
+            ) : alone ? (
+              // A chain link, drawn as the copy mark is: the same stroke at the size it stands at.
+              <svg width="16" height="16" viewBox="0 0 16 16" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <g transform="rotate(-45 8 8)">
+                  <path d="M6.6 5H5.2a3 3 0 0 0 0 6h1.4M9.4 5h1.4a3 3 0 0 1 0 6H9.4M5.6 8h4.8" />
+                </g>
+              </svg>
             ) : (
               <svg width="13" height="13" viewBox="0 0 14 14" focusable="false">
                 <rect x="4.6" y="4.6" width="8.4" height="8.4" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
@@ -169,10 +195,12 @@ export function CopyRow({ value, display, dashed = true, compact = false, onCopi
             )}
           </span>
           <span className="sr-only" aria-live="polite">
-            {state === "copied" ? words.copy.copied : words.copy.copy}
+            {state === "copied" ? words.copy.copied : alone ? null : words.copy.copy}
           </span>
         </button>
         {said}
+        {/* The value the glyph stood for, to select by hand once copying failed. */}
+        {alone && state === "failed" ? <span className="ah-meta ah-meta--exact break-all">{display ?? value}</span> : null}
       </div>
     );
   }
