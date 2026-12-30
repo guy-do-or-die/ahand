@@ -63,6 +63,7 @@ Every setting is public; nothing here is a secret.
 | `VIEW_RELAYS` | optional: the relay URLs the app talks to (`ws:` or `wss:`), comma-separated, for the CSP's `connect-src` |
 | `VIEW_PRIVY` | optional: `1` when the app logs in through Privy; the CSP then names Privy's and WalletConnect's sources |
 | `VIEW_KEEP` | optional: `1` when the site keeps itself in the browser (the app configuration's `keep`); the CSP then lets the app's pages register the site's own worker, `/sw.js` |
+| `VIEW_PUSH` | optional: `1` when the site tells by Web Push (the app configuration's `notify`); the CSP then lets the app's pages register the site's push worker, `/push/site/sw.js` |
 | `VIEW_BUNDLER` | optional: the bundler the app sends user operations to when it pays gas in USDC (the configuration's `gas.bundler`, an https address); the CSP then names its origin |
 | `VIEW_NAMES` | optional: the index the app asks for the names of accounts on a route (the configuration's `names.resolver`); the CSP then names its origin |
 | `VIEW_LISTS` | optional: the nodes of the open lists the app offers a public Hand to (the configuration's `lists`), comma-separated; the CSP then names their origins |
