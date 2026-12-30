@@ -24,7 +24,7 @@ import { exactMoney } from "../raise/exact";
 import { baresTitle, downIn, downProbe, onGiverTakes, downRaiserCall, downGiverCall, onRaiserTakes, readDownState, rootListOf, SIGNAL_DOWN, SIGNALS_ABI, textHashOf, countAfter, countedAfterOf, NOTHING, priceLineOf, type Role } from "./model";
 import { useThankedGive } from "../thank/thanked";
 import { downWindow } from "./window";
-import { keptWhys, putWhy } from "./why";
+import { keptWhys, putWhy, sayWhy } from "./why";
 
 /**
  * /down: one screen for a Down on either role of an ended Hand (AHandSignals). A giver
@@ -316,6 +316,8 @@ function DownFlow({ prepared, state, coreHand, description }: { prepared: Prepar
     if (put && said && prepared!.why) {
       const keys = prepared!.why;
       setWords({ text: said, mode: keys.mode, state: "going" });
+      // A public Hand's why is said under its post in the lists too, for their other clients.
+      if (keys.mode === "public") void sayWhy(prepared!.hand, said, put.transactionHash, put.logIndex);
       const out = await putWhy(prepared!.hand, keys, said, put.transactionHash, put.logIndex).catch(() => false);
       setWords({ text: said, mode: keys.mode, state: out ? "out" : "pending" });
     }

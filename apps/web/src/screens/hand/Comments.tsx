@@ -17,7 +17,7 @@ import { PersonDisc } from "../../ui/PersonDisc";
 import { Section } from "../../ui/Sectioned";
 import { WindowWhy } from "../../ui/WindowWhy";
 import { ownWindow, signText, useWallet } from "../../wallet";
-import { readWhys, type Why } from "../down/why";
+import { readWhys, recordOfComment, type Why } from "../down/why";
 
 /**
  * What everyone says of a public Hand (src/lists.ts): on the Hand's own page and on its raiser's.
@@ -77,7 +77,7 @@ export interface AsRaiser {
 export function Comments({ hand, inbox, raiser, asker, silent = false, row = false, onSeen, whys, listed: asked = true }: { hand: HandRef; /** The Hand's words keys, once it ended: the whys of its 👎 are read with them. */ whys?: WhyKeys | undefined; /** Whether the lists are asked about the Hand: only a public Hand's, never one that hides something. */ listed?: boolean; /** On the raiser's own page, whose work is the answers: one row of the page's list that says how many there are and opens them under itself. */ row?: boolean; /** What stands on screen now: how many the list counts, and the newest one's id. */ onSeen?: ((count: number, newest: string | undefined) => void) | undefined; inbox?: Hex | undefined; raiser?: AsRaiser | undefined; asker?: Asker | undefined; /** Read only: this page is the raiser's and the raiser is not let in yet. */ silent?: boolean }) {
   const [found, setFound] = useState<{ listing: Listing; thread: Thread }>();
   const key = refKey(hand);
-  const said = useWhys(hand, whys);
+  const said = useWhys(hand, whys, found?.thread);
   const read = useCallback(async () => {
     if (!asked) return undefined;
     for (const listing of LISTINGS) {
@@ -119,22 +119,24 @@ export function Comments({ hand, inbox, raiser, asker, silent = false, row = fal
   );
 }
 
-/** The whys of a Hand's 👎 that hold, read once its words keys are known; none before. */
-function useWhys(hand: HandRef, keys: WhyKeys | undefined): Why[] {
+/** The whys of a Hand's 👎 that hold, read once its words keys are known, from the relays and from the list's comments that name a 👎; none before. */
+function useWhys(hand: HandRef, keys: WhyKeys | undefined, thread: Thread | undefined): Why[] {
   const [said, setSaid] = useState<Why[]>([]);
   const place = refKey(hand);
+  const at = { chainId: hand.chainId, core: hand.core, handId: BigInt(hand.handId) };
+  const listed = (thread?.comments ?? []).flatMap((one) => recordOfComment(at, one) ?? []);
+  const named = listed.map((one) => `${one.tx}:${one.log}`).join(",");
   useEffect(() => {
-    setSaid([]);
-    if (!keys) return;
+    if (!keys) return setSaid([]);
     let live = true;
-    void readWhys({ chainId: hand.chainId, core: hand.core, handId: BigInt(hand.handId) }, keys).then(
+    void readWhys(at, keys, listed).then(
       (found) => live && setSaid(found),
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [place, keys?.key]);
+  }, [place, keys?.key, named]);
   return said;
 }
 
@@ -220,7 +222,11 @@ function Talk({ listing, thread, hand, raiser, asker, silent, again, bare, said 
     };
   }, [place, ownPlace, raiser === undefined]);
 
-  const { comments } = thread;
+  // A list's comment that says a proven why stands once, as the why.
+  const comments = useMemo(() => {
+    const whyOf = new Set(said.map((why) => `${why.record.tx}:${why.record.log}`));
+    return thread.comments.filter((one) => !one.down || !whyOf.has(`${one.down.tx.toLowerCase()}:${one.down.log}`));
+  }, [thread.comments, said]);
   const isRaiser = (one: Comment) => one.raiser || (one.account !== undefined && asker !== undefined && isAddressEqual(one.account, asker.account));
   const speaking = raiser ? asker?.account : account;
   const shown = useMemo(() => [...comments.flatMap((one) => (one.account ? [one.account] : [])), ...said.map((why) => why.down.from), ...(speaking ? [speaking] : [])], [comments, said, speaking]);

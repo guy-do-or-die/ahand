@@ -1,9 +1,11 @@
 import { fetchBlobs, newBlobSigner, sealBlob, storeBlobs, tendBlobs, type NostrEvent } from "@ahand/deliver";
 import { decodeWhy, encodeWhy, findDownsOn, openAddress, publicWhyKeys, readHand, verifyWhy, whyFits, whyHandOf, whyKeysOf, whyKeysOfHand, WHY_BUCKET, type DownLog, type WhyHand, type WhyKeys, type WhyRecord } from "@ahand/sdk";
 import { getAddress, type Address, type Hex } from "viem";
+import { generatePrivateKey } from "viem/accounts";
 
 import { clientOf } from "../../chain";
 import { config } from "../../config";
+import { listingOf, type Comment } from "../../lists";
 import { all, deviceClock, forHand, handKey, put, type WhyKept } from "../../store/db";
 import { GET_HAND, OPTIONS } from "../my/place";
 
@@ -91,6 +93,33 @@ async function sendWhy(kept: WhyKept): Promise<boolean> {
   return true;
 }
 
+/** How a 👎's why reads in a list: 👎, a space, the words, so the list's other clients read it as one. */
+export const WHY_MARK = "👎 ";
+
+/**
+ * Also says a public Hand's why under its post in each list that has it, signed by a key used once
+ * and with the 👎's place, which the list proves before it takes it. A why is never anonymous: its
+ * words commit to the 👎's own account on the chain. Never throws, and nobody waits for it: the
+ * relays hold the words in any case.
+ */
+export async function sayWhy(hand: WhyHand, text: string, tx: Hex, log: number): Promise<boolean> {
+  const ref = { chainId: hand.chainId, core: hand.core, handId: hand.handId.toString() };
+  const said = await Promise.all(
+    (config.lists ?? []).map(listingOf).map(async (listing) => {
+      const thread = await listing.thread(ref, undefined).catch(() => undefined);
+      if (!thread) return false;
+      return (await listing.say(ref, thread.entry, WHY_MARK + text, { secret: generatePrivateKey() }, { tx, log }).catch(() => ({ ok: false }))).ok;
+    }),
+  );
+  return said.some(Boolean);
+}
+
+/** A list's comment that names a 👎 as the record its words would be, for the reader to prove (`readWhys`). */
+export function recordOfComment(hand: WhyHand, comment: Pick<Comment, "text" | "down">): WhyRecord | undefined {
+  if (!comment.down || !comment.text.startsWith(WHY_MARK)) return undefined;
+  return { v: 1, hand: whyHandOf(hand), kind: "down", text: comment.text.slice(WHY_MARK.length), tx: comment.down.tx.toLowerCase() as Hex, log: comment.down.log };
+}
+
 /** The words this device put on a Hand, each with whether the relays keep them; those that did not go out are sent again. */
 export async function keptWhys(hand: WhyHand, again = false): Promise<WhyKept[]> {
   const kept = await forHand("whys", placeOf(hand)).catch(() => []);
@@ -120,13 +149,14 @@ async function recordsOf(hand: WhyHand, keys: WhyKeys): Promise<{ record: WhyRec
  * The whys of one Hand that hold, the oldest first: each proven by its 👎's receipt (Signals' own
  * `Down` of this Hand whose `textHash` its words make). One a 👎: Signals takes one `textHash`.
  */
-export async function readWhys(hand: WhyHand, keys: WhyKeys): Promise<Why[]> {
+export async function readWhys(hand: WhyHand, keys: WhyKeys, listed: readonly WhyRecord[] = []): Promise<Why[]> {
   const signals = config.signals?.address;
   if (!signals) return [];
   const client = clientOf(hand.chainId);
-  const records = await recordsOf(hand, keys);
+  // What a list carries of a public Hand stands beside what the relays carry, and is proven the same way.
+  const records = [...(await recordsOf(hand, keys)).map((one) => one.record), ...(keys.mode === "public" ? listed : [])];
   const proven = new Map<string, Why>();
-  for (const { record } of records) {
+  for (const record of records) {
     const id = `${record.tx}:${record.log}`;
     if (proven.has(id)) continue;
     const down = await verifyWhy(client, record, { signals, hand, ...(keys.commit ? { commit: keys.commit } : {}) });
