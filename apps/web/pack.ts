@@ -42,7 +42,10 @@ export interface CopyRecord {
 }
 
 const REFERRER = /<meta name="referrer"[^>]*>/;
-const TYPES: Record<string, string> = { svg: "image/svg+xml", png: "image/png", ico: "image/x-icon", webp: "image/webp" };
+const TYPES: Record<string, string> = { svg: "image/svg+xml", png: "image/png", ico: "image/x-icon", webp: "image/webp", webmanifest: "application/manifest+json" };
+
+/** What makes the site an app of the Home Screen (index.html): a file is none, and it would carry the icon twice. */
+const HOME_SCREEN = /\n?[ \t]*<!--[^>]*Home Screen[^>]*-->|\n?[ \t]*<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g;
 
 /** The sha256 sources of a page's inline scripts, as a policy writes them. */
 function inlineScriptSources(html: string): string[] {
@@ -74,7 +77,7 @@ export function copyPage(html: string, sources: Pick<CspSources, "rpcUrls" | "re
   if (/http-equiv="Content-Security-Policy"/i.test(html)) throw new Error("pack: the page already carries a policy");
   if (!REFERRER.test(html)) throw new Error("pack: the page has no referrer meta tag to place the policy after");
 
-  let page = html;
+  let page = html.replace(HOME_SCREEN, "");
   for (const [name, bytes] of Object.entries(rootFiles)) {
     const type = TYPES[name.slice(name.lastIndexOf(".") + 1)];
     if (!type) throw new Error(`pack: ${name} is a kind of file the copy cannot carry inside itself`);

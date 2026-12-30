@@ -75,6 +75,13 @@ describe("the copy's page", () => {
     expect(code).not.toBe(CODE);
   });
 
+  test("what makes the site an app of the Home Screen is left out: a file is not one, and its icon is not carried twice", () => {
+    const home = built().replace("    <title>", '    <!-- Added to a phone\'s Home Screen, aHand opens as an app of its own. -->\n    <link rel="manifest" href="/manifest.webmanifest" />\n    <link rel="apple-touch-icon" href="/icon.png" />\n    <title>');
+    const page = copyPage(home, SOURCES, { ...ROOT_FILES, "manifest.webmanifest": Buffer.from("{}"), "icon.png": Buffer.from("png") });
+    expect(page).not.toMatch(/manifest|apple-touch-icon|Home Screen|image\/png/);
+    expect(page).toBe(copyPage(built(), SOURCES, ROOT_FILES));
+  });
+
   test("a longer name that only starts the same is left alone", () => {
     const page = copyPage(built('const other = "/ahand-icon.svg.map";'), SOURCES, ROOT_FILES);
     expect(page).toContain('"/ahand-icon.svg.map"');

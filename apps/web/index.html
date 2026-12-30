@@ -6,6 +6,9 @@
     <meta name="referrer" content="no-referrer" />
     <!-- The tab shows the hands as this person's own system draws them, as every gesture in the app is drawn: an emoji written as text, not a picture of one. -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🙌</text></svg>" />
+    <!-- Added to a phone's Home Screen, aHand opens as an app of its own: on an iPhone only that one can be told by Web Push (docs/notify.md). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-1024.png" />
     <title>aHand</title>
     <!-- Until the app's code and styles arrive (a phone on a slow network, a Farcaster client's frame), the page is the app's paper with the hands on it, not an empty white one. -->
     <style>
