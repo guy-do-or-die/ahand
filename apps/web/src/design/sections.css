@@ -154,9 +154,11 @@
    light shade, so the eye stays on one. The shade is a layer of the page's own colour, which takes
    no taps: what is under it works at the first touch. A thick one read as switched off, so it is
    left for a form that is locked while something is being made, where nothing can be used. Every
-   section's question stands over the shade in ink, so the form reads as a column of questions any
-   of which can be answered, and only the controls under it are shaded. The section after the one in
-   front is shaded less: a form is read in order and that is the one reached for next. The line is
+   section's heading stands over the shade in ink, so the form reads as a column of questions any
+   of which can be answered, and what stands under the heading is shaded. The section after the one
+   in front is shaded less: a form is read in order and that is the one reached for next (on a phone
+   the side's first section too, after the form's last). The shade fades from one strength to the
+   other as the front moves, so the section reached for never darkens on its way. The line is
    as wide as a focus ring, since in front is where the hand is as focus is where the keys are. All
    of it comes and goes without moving anything. */
 .ah-section[data-front],
@@ -169,7 +171,7 @@
   position: absolute;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms ease, background-color 180ms ease;
 }
 .ah-section[data-front] > .ah-section__body::before {
   top: 2px;
@@ -187,7 +189,8 @@
 .ah-section[data-front="false"]::after {
   opacity: 1;
 }
-.ah-section[data-front="true"] + .ah-section[data-front="false"]::after {
+.ah-section[data-front="true"] + .ah-section[data-front="false"]::after,
+.ah-lock:has(> .ah-sections > .ah-section[data-front="true"]:last-child) + .ah-sided__side > .ah-section[data-front="false"]:first-child::after {
   background: var(--paper-a16);
 }
 /* over the shade (::after, z-index 1); in a locked form the questions stay under it with the rest */
