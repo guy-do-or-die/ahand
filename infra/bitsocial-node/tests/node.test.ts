@@ -6,7 +6,8 @@ import type { Checked, CoreEvent, HandNow } from "../check.ts";
 import { MAX_BODY, domainOf, pagesOf, publicDoor, type Doors } from "../http.ts";
 import { Bucket, remembered } from "../limits.ts";
 import { TELL_MS, teller } from "../tell.ts";
-import { boardOf, keepSaid, MOST, saidOf, threadOf, whyNotSaid, type Talk } from "../talk.ts";
+import { boardOf, handAt, keepSaid, MOST, saidOf, threadOf, whyHolds, whyNotSaid, WHY_MARK, type Talk } from "../talk.ts";
+import { keccak256, stringToBytes } from "viem";
 import { watcher, type Kept, type Post } from "../watch.ts";
 
 describe("limits", () => {
@@ -168,6 +169,29 @@ describe("the board and its comments", () => {
     expect(why({}, talk({ comments: { QmOne: Array.from({ length: MOST }, (_, n) => ({ id: String(n), publication: {} })) } }))).toBe("thread-full");
   });
 
+  test("under an ended Hand's post only a 👎's why is taken, proven by its Down; 👎 without a proof is taken nowhere", () => {
+    const why = (more: Record<string, unknown>, proven = false, kept = talk()) => whyNotSaid(kept, { postCid: "QmOver", content: `${WHY_MARK}ghosted`, ...more }, proven);
+    expect(why({}, true)).toBeUndefined();
+    expect(why({})).toBe("down-unproven");
+    expect(why({ content: "thanks all" }, false)).toBe("comments-closed");
+    expect(why({ postCid: "QmOut" }, true)).toBe("comments-closed");
+    expect(why({}, true, talk({ quiet: true }))).toBe("comments-closed");
+    expect(whyNotSaid(talk(), { postCid: "QmOne", content: "👎 not proven" })).toBe("down-unproven");
+    expect(whyNotSaid(talk(), { postCid: "QmOne", content: "👍 fine" })).toBeUndefined();
+    expect(handAt(talk(), "QmOver")).toBe("84532/0xc0/3");
+    expect(handAt(talk(), "QmNone")).toBeUndefined();
+  });
+
+  test("a why holds for the Down of its own Hand whose textHash is the bare hash of the words after the mark", () => {
+    const textHash = keccak256(stringToBytes("ghosted"));
+    expect(whyHolds({ handId: 3n, textHash }, "84532/0xc0/3", `${WHY_MARK}ghosted`)).toBe(true);
+    expect(whyHolds({ handId: 3n, textHash }, "84532/0xc0/3", `${WHY_MARK}ghosted!`)).toBe(false);
+    expect(whyHolds({ handId: 4n, textHash }, "84532/0xc0/3", `${WHY_MARK}ghosted`)).toBe(false);
+    expect(whyHolds({ handId: 3n, textHash }, "84532/0xc0/3", "ghosted")).toBe(false);
+    expect(whyHolds({ handId: 3n, textHash: `0x${"0".repeat(64)}` }, "84532/0xc0/3", WHY_MARK)).toBe(false);
+    expect(whyHolds(undefined, "84532/0xc0/3", `${WHY_MARK}ghosted`)).toBe(false);
+  });
+
   test("a comment that comes twice is kept once", () => {
     const kept = talk({ comments: undefined });
     for (const _ of [1, 2]) keepSaid(kept, "d", { postCid: "QmTwo", content: "once" });
@@ -217,7 +241,7 @@ describe("the public door", () => {
         paused: () => false,
         check: async (post): Promise<Checked> => (asked.push(post), { ok: true, key: "k", handId: "1", expiry: 1, block: "1", raiser: "0x0000000000000000000000000000000000000001", address: "/1?d=x" }),
         publish: async () => ({ ok: true, cid: "Qm" }),
-        say: async (publication, raiser) => (asked.push({ publication, raiser }), { ok: true, cid: "QmSaid" }),
+        say: async (publication, raiser, down) => (asked.push({ publication, raiser, ...(down ? { down } : {}) }), { ok: true, cid: "QmSaid" }),
         board: (state) => boardOf(talk(), state),
         thread: (hand) => threadOf(talk(), hand),
         health: () => ({ ok: true }),
@@ -284,6 +308,17 @@ describe("the public door", () => {
     expect(await say({ publication: { ...comment, communityPublicKey: "other" } })).toEqual([422, "other-community"]);
     expect(await say({ publication: comment })).toEqual([429, "too-many"]);
     expect(asked).toEqual([{ publication: comment, raiser }]);
+  });
+
+  test("a comment's 👎 goes to the node with its place, and a place that is not one is dropped", async () => {
+    const { base, asked } = await open();
+    const say = (body: unknown) => fetch(`${base}/comment`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const comment = { communityPublicKey: "12D3Koo", postCid: "QmOver", content: `${WHY_MARK}ghosted` };
+    const tx = `0x${"ab".repeat(32)}`;
+    expect((await say({ publication: comment, down: { tx, log: 2 } })).status).toBe(201);
+    expect((await say({ publication: comment, down: { tx: "0x12", log: 2 } })).status).toBe(201);
+    expect((await say({ publication: comment, down: { tx, log: -1 } })).status).toBe(201);
+    expect(asked).toEqual([{ publication: comment, down: { tx, log: 2 } }, { publication: comment }, { publication: comment }]);
   });
 
   test("the check's reason is told, its detail is not; a chain that does not answer is the node's fault", async () => {

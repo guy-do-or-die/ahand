@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { Checked } from "./check.ts";
 import { Bucket } from "./limits.ts";
-import type { Listed, Thread } from "./talk.ts";
+import type { DownPlace, Listed, Thread } from "./talk.ts";
 
 /** What became of a signed post handed to the community. */
 export type Relayed = { ok: true; cid: string } | { ok: false; reason: string };
@@ -15,8 +15,8 @@ export interface Doors {
   paused(): boolean;
   check(post: { link: string; title: string; content: string }): Promise<Checked>;
   publish(publication: Record<string, unknown>): Promise<Relayed>;
-  /** Passes on a comment, with the raiser's mark when it came with one. */
-  say(publication: Record<string, unknown>, raiser?: string): Promise<Relayed>;
+  /** Passes on a comment, with the raiser's mark when it came with one, and the 👎 its words are the why of. */
+  say(publication: Record<string, unknown>, raiser?: string, down?: DownPlace): Promise<Relayed>;
   board(state: "open" | "thanked"): Listed[];
   thread(hand: string): Thread;
   health(): { ok: boolean } & Record<string, unknown>;
@@ -124,7 +124,9 @@ export function publicDoor(doors: Doors, limit = new Bucket(20, 10_000), reads =
         if (path === "/comment") {
           if (typeof publication?.content !== "string" || typeof publication.postCid !== "string") throw new Answer(400, "not-a-comment");
           if (publication.communityPublicKey !== doors.community) throw new Answer(422, "other-community");
-          const said = await doors.say(publication, typeof body.raiser === "string" && /^0x[0-9a-f]{128}$/.test(body.raiser) ? body.raiser : undefined);
+          const down = body.down as { tx?: unknown; log?: unknown } | undefined;
+          const place = typeof down?.tx === "string" && /^0x[0-9a-f]{64}$/.test(down.tx) && Number.isSafeInteger(down.log) && (down.log as number) >= 0 ? { tx: down.tx, log: down.log as number } : undefined;
+          const said = await doors.say(publication, typeof body.raiser === "string" && /^0x[0-9a-f]{128}$/.test(body.raiser) ? body.raiser : undefined, place);
           doors.log("commented", { ok: said.ok, ...(said.ok ? {} : { reason: said.reason }) });
           return send(res, said.ok ? 201 : 422, said);
         }

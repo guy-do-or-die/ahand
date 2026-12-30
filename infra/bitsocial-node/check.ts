@@ -6,7 +6,9 @@
 import { createPublicClient, decodeEventLog, fallback, http, isAddressEqual, namehash, type Address, type PublicClient } from "viem";
 
 import { fetchBlob } from "@ahand/deliver";
-import { CORE_ABI, LinkError, addressFromRest, chainNow, openAddress, openKeyIn, openPartOf, openReader, readDescriptionOf, readHand, restInOpenRecord, viewOf, handPostContent, type Hand, type HandState } from "@ahand/sdk";
+
+import type { DownRead } from "./talk.ts";
+import { CORE_ABI, LinkError, downInLogs, addressFromRest, chainNow, openAddress, openKeyIn, openPartOf, openReader, readDescriptionOf, readHand, restInOpenRecord, viewOf, handPostContent, type Hand, type HandState } from "@ahand/sdk";
 
 export interface CheckConfig {
   /** The aHand site whose addresses are accepted, without a slash at the end. */
@@ -22,6 +24,8 @@ export interface CheckConfig {
   relays: readonly string[];
   /** The tokens whose amounts are dollars: a post may name such a reward. */
   tokens?: readonly { address: Address; decimals: number }[];
+  /** AHandSignals, whose `Down` a 👎's why is proven by; none: no why is taken. */
+  signals?: Address;
 }
 
 export type Checked =
@@ -48,6 +52,8 @@ export interface Hands {
   latest(): Promise<{ number: bigint; timestamp: number }>;
   now(handId: string): Promise<HandNow>;
   events(from: bigint, to: bigint): Promise<CoreEvent[]>;
+  /** The `Down` Signals emitted at `log` of transaction `tx`, from its receipt; undefined for anything else. */
+  down(tx: string, log: number): Promise<DownRead | undefined>;
 }
 
 const withoutSite = (address: string) => new URL(address).pathname + new URL(address).search;
@@ -137,6 +143,12 @@ export function handsOf(config: CheckConfig): Hands {
         }
       }
       return found;
+    },
+    async down(tx, log) {
+      if (!config.signals || !/^0x[0-9a-f]{64}$/.test(tx)) return undefined;
+      const receipt = await client.getTransactionReceipt({ hash: tx as `0x${string}` }).catch(() => undefined);
+      if (!receipt || receipt.status !== "success") return undefined;
+      return downInLogs(receipt.logs, config.signals, log);
     },
   };
 }

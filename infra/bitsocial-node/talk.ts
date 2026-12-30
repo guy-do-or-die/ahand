@@ -1,4 +1,4 @@
-import { COMMENT_MAX } from "@ahand/sdk";
+import { COMMENT_MAX, textCommitOf } from "@ahand/sdk";
 
 import type { Kept, Post } from "./watch.ts";
 
@@ -8,6 +8,8 @@ export interface Said {
   publication: Record<string, unknown>;
   /** The raiser's mark that came with it (`signRaiserMark` of the SDK): whoever reads it checks it. */
   raiser?: string;
+  /** The 👎 its words are the why of: its transaction and the place of its `Down` there. Whoever reads it checks it again. */
+  down?: DownPlace;
   /** Taken out by the keeper or by its author. */
   gone?: true;
 }
@@ -45,22 +47,60 @@ export function boardOf(talk: Talk, state: "open" | "thanked" = "open"): Listed[
     .reverse();
 }
 
-export type Thread = { listed: false } | { listed: true; post: string; open: boolean; comments: Pick<Said, "id" | "publication" | "raiser">[] };
+export type Thread = { listed: false } | { listed: true; post: string; open: boolean; comments: Pick<Said, "id" | "publication" | "raiser" | "down">[] };
+
+/** Where a 👎 stands on the chain: its transaction and the place of its `Down` among the block's logs. */
+export interface DownPlace {
+  tx: string;
+  log: number;
+}
+
+/** A 👎's why, as a comment says it: 👎, a space, the words (the site's screens/down/why.ts). */
+export const WHY_MARK = "👎 ";
+const isWhy = (content: unknown) => typeof content === "string" && content.trimStart().startsWith("👎");
+
+/** A 👎 as its `Down` names it, where it was found. */
+export interface DownRead {
+  handId: bigint;
+  textHash: string;
+}
+
+/**
+ * Whether a comment's words are the why of this 👎: a `Down` of the post's Hand (`<chain>/<core>/<number>`)
+ * whose `textHash` is the bare hash of the words after the mark, as a public Hand's are committed to.
+ */
+export function whyHolds(down: DownRead | undefined, hand: string, content: unknown): boolean {
+  if (!down || typeof content !== "string" || !content.startsWith(WHY_MARK)) return false;
+  const words = content.slice(WHY_MARK.length);
+  return hand.split("/")[2] === down.handId.toString() && down.textHash !== `0x${"0".repeat(64)}` && textCommitOf(words).toLowerCase() === down.textHash.toLowerCase();
+}
+
+/** The Hand a post stands for, by its CID. */
+export function handAt(talk: Talk, cid: unknown): string | undefined {
+  return Object.entries(talk.posts).find(([, post]) => post.cid === cid)?.[0];
+}
 
 /** What is said under a Hand's post; not listed when the community has no such post or its keeper took it out. */
 export function threadOf(talk: Talk, hand: string): Thread {
   const post = Object.hasOwn(talk.posts, hand) ? talk.posts[hand] : undefined;
   if (!post || post.state === "removed") return { listed: false };
-  return { listed: true, post: post.cid, open: post.state === "open" && !talk.quiet, comments: shown(talk, post.cid).map(({ id, publication, raiser }) => ({ id, publication, ...(raiser ? { raiser } : {}) })) };
+  return { listed: true, post: post.cid, open: post.state === "open" && !talk.quiet, comments: shown(talk, post.cid).map(({ id, publication, raiser, down }) => ({ id, publication, ...(raiser ? { raiser } : {}), ...(down ? { down } : {}) })) };
 }
 
 const postAt = (talk: Talk, cid: unknown): Post | undefined => Object.values(talk.posts).find((post) => post.cid === cid);
 
-/** Why a comment is not taken, or undefined when it is: words alone, short, under an open Hand's post. */
-export function whyNotSaid(talk: Talk, comment: Record<string, unknown> | undefined): string | undefined {
+/**
+ * Why a comment is not taken, or undefined when it is: words alone, short, under an open Hand's post.
+ * The why of a 👎 comes only after the Hand's end, so under a thanked, refunded or ended Hand's post a
+ * comment is still taken when it is `proven` (`whyHolds`), and under no post that was taken out. A
+ * comment that begins with 👎 and is not proven is taken nowhere: on this list 👎 is a 👎's words.
+ */
+export function whyNotSaid(talk: Talk, comment: Record<string, unknown> | undefined, proven = false): string | undefined {
   const post = postAt(talk, comment?.postCid);
   if (!comment || !post) return "no-such-post";
-  if (talk.quiet || post.state !== "open") return "comments-closed";
+  if (talk.quiet || post.state === "removed") return "comments-closed";
+  if (isWhy(comment.content) && !proven) return "down-unproven";
+  if (post.state !== "open" && !proven) return "comments-closed";
   if (typeof comment.content !== "string" || comment.content.trim() === "") return "no-words";
   if (comment.content.length > COMMENT_MAX) return "too-long";
   if (["title", "link", "gallery", "crosspost"].some((field) => comment[field] !== undefined)) return "words-only";

@@ -13,7 +13,7 @@ import { bsoResolver, handsOf, type Checked } from "./check.ts";
 import { domainOf, keeperDoor, pagesOf, publicDoor, type Relayed } from "./http.ts";
 import { Bucket, remembered } from "./limits.ts";
 import { teller } from "./tell.ts";
-import { boardOf, keepSaid, saidOf, threadOf, whyNotSaid, type Talk } from "./talk.ts";
+import { boardOf, handAt, keepSaid, saidOf, threadOf, whyHolds, whyNotSaid, type DownPlace, type Talk } from "./talk.ts";
 import { watcher, type Post } from "./watch.ts";
 
 const DATA = process.env.DATA ?? "/data";
@@ -42,7 +42,7 @@ const save = () => {
 };
 
 /* ── the check, asked at most twice a second over time and once for the same post ── */
-const hands = handsOf({ site: app.site, ...(test ? { also: domainOf(app.site) } : {}), rpcs: app.chain.rpcUrls, chainId: app.chain.id, core: app.cores.canonical, relays: app.relays, tokens: app.tokens });
+const hands = handsOf({ site: app.site, ...(test ? { also: domainOf(app.site) } : {}), rpcs: app.chain.rpcUrls, chainId: app.chain.id, core: app.cores.canonical, relays: app.relays, tokens: app.tokens, ...(app.signals?.address ? { signals: app.signals.address } : {}) });
 const budget = new Bucket(60, 500);
 const check = remembered((post: { link: string; title: string; content: string }): Promise<Checked> => (budget.take() ? hands.check(post) : Promise.resolve({ ok: false, reason: "busy" })), 20_000, (checked) => checked.ok || !["busy", "chain-unreachable"].includes(checked.reason));
 const taking = new Set<string>();
@@ -70,13 +70,16 @@ const publicHand = () => ({
 /** Comments from other clients come with nobody's address to count by, so all of them share one limit. The door counts its own. */
 const strangers = new Bucket(30, 20_000);
 const fromDoor = new Set<string>();
+/** The door's comments whose words were proven the why of a 👎: pkc-js asks the challenge again of each. */
+const provenAtDoor = new Set<string>();
 const words = () => ({
   type: "ahand/comment",
   description: "A comment is words alone, under an open Hand. An answer for the reward goes privately through the Hand's link.",
   optionInputs: [],
   async getChallenge({ challengeRequestMessage: { comment } }: Request) {
     const said = comment as (Record<string, unknown> & { signature?: { signature?: string } }) | undefined;
-    const reason = whyNotSaid(state, said) ?? (fromDoor.has(said?.signature?.signature ?? "") || strangers.take() ? undefined : "too-many");
+    const signature = said?.signature?.signature ?? "";
+    const reason = whyNotSaid(state, said, provenAtDoor.has(signature)) ?? (fromDoor.has(signature) || strangers.take() ? undefined : "too-many");
     return reason ? { success: false, error: `aHand: ${reason}` } : { success: true };
   },
 });
@@ -203,21 +206,27 @@ const whyNot = (answer: Verified) => String(Object.values(answer.challengeErrors
 /** What the app's signed post is made of (packages/sdk/src/bitsocial.ts); anything else in the request is dropped. */
 const FIELDS = ["communityPublicKey", "communityName", "protocolVersion", "timestamp", "title", "content", "link", "postCid", "parentCid", "author", "signature"];
 
-async function say(publication: Record<string, unknown>, raiser?: string): Promise<Relayed> {
+async function say(publication: Record<string, unknown>, raiser?: string, down?: DownPlace): Promise<Relayed> {
   const signature = String((publication.signature as { signature?: string } | undefined)?.signature ?? "");
-  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication) : "not-a-comment";
+  // A 👎's why is proven by its own receipt before anything else is asked of it.
+  const hand = handAt(state, publication.postCid);
+  const proven = down !== undefined && hand !== undefined && whyHolds(await hands.down(down.tx, down.log).catch(() => undefined), hand, publication.content);
+  const why = publication.parentCid === publication.postCid ? whyNotSaid(state, publication, proven) : "not-a-comment";
   if (why) return { ok: false, reason: why };
   fromDoor.add(signature);
+  if (proven) provenAtDoor.add(signature);
   try {
     const relayed = await publish(publication);
     const said = relayed.ok ? saidOf(state, relayed.cid) : undefined;
-    if (said && raiser) {
-      said.raiser = raiser;
+    if (said && (raiser || proven)) {
+      if (raiser) said.raiser = raiser;
+      if (proven) said.down = down;
       save();
     }
     return relayed;
   } finally {
     fromDoor.delete(signature);
+    provenAtDoor.delete(signature);
   }
 }
 
