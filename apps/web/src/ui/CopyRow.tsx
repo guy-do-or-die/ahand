@@ -9,7 +9,7 @@ import { QuietButton } from "./QuietButton";
 import { Tick } from "./Tick";
 import { useWords } from "./words";
 
-export interface CopyRowProps {
+interface CopyRowBase {
   /** What goes to the clipboard, exactly. A link is handed in from memory by the caller. */
   value: string;
   /** What the row shows; by default the value, cut at the row's edge. */
@@ -22,15 +22,6 @@ export interface CopyRowProps {
    * under its name), where a whole row would outweigh what it stands under.
    */
   compact?: boolean;
-  /**
-   * With `compact`, the glyph that says what is copied: the copy mark by default, or `link`, a chain
-   * link standing alone for a link the line does not show (a person's page beside their name). Alone
-   * it is named by `label` for a screen reader, and it turns into a tick once it has copied, as the
-   * copy mark does.
-   */
-  glyph?: "copy" | "link";
-  /** What a glyph standing alone is named for a screen reader and a pointer. */
-  label?: string;
   onCopied?: () => void;
   className?: string;
   /**
@@ -47,6 +38,14 @@ export interface CopyRowProps {
    */
   casting?: Casting;
 }
+
+/**
+ * With `compact`, the glyph that says what is copied: the copy mark by default, or `link`, a chain
+ * link standing alone for a link the line does not show (a person's page beside their name). Alone
+ * it is named by `label` for a screen reader and a pointer, so it never stands without one, and it
+ * turns into a tick once it has copied, as the copy mark does.
+ */
+export type CopyRowProps = CopyRowBase & ({ glyph: "link"; label: string } | { glyph?: "copy"; label?: never });
 
 export type Casting = "first" | "beside" | "never";
 
@@ -174,7 +173,7 @@ export function CopyRow({ value, display, dashed = true, compact = false, glyph 
           className={clsx("ah-copy", alone && "ah-copy--alone", className)}
           data-testid={TID.kit.copyButton}
           data-state={state}
-          {...(alone && label ? { "aria-label": label, title: label } : {})}
+          {...(alone ? { "aria-label": label, title: label } : {})}
         >
           {alone ? null : <span className="ah-copy__value ah-exact">{display ?? value}</span>}
           <span className="ah-copy__glyph" aria-hidden="true">
