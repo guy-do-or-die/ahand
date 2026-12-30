@@ -821,7 +821,8 @@ export async function latestKeys(): Promise<"latest" | "changed" | "jammed"> {
   await ready;
   const at = here;
   if (at && config.relays.length > 0 && (await syncOn())) await Promise.race([areLatest(at, "raised", undefined, FRESH_MS), new Promise((resolve) => setTimeout(resolve, LATEST_WAIT_MS))]);
-  if (moved) return (await askMoved()) ? "latest" : "changed";
+  // Gone over to what was heard of: they may have changed once more since, so it is asked of those too.
+  if (moved) return (await askMoved()) ? latestKeys() : "changed";
   if (at && (await wentOver(at))) return "changed";
   return jams.size > 0 ? "jammed" : "latest";
 }

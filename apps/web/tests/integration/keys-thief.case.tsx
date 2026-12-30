@@ -375,3 +375,17 @@ test("relays that turn a word away for asking too often are asked again, and the
     expect(found[0]!.relays.length).toBeGreaterThanOrEqual(4);
   }
 }, 60_000);
+
+// The last one: a device that went over leaves its word again on whatever relays the next test has.
+test("a raise goes over to the latest keys, not to those a device had heard of before they changed once more", async () => {
+  setRelays(relaysUp(4));
+  await leaveWord(await masterAt(1), 2);
+  device("twice");
+  await comeIn(true);
+  await until("the first word", async () => (await db.toldHere(me.address, by))?.turn === 2);
+  for (const turn of [1, 2]) await leaveWord(await masterAt(turn), 3);
+  asked.length = 0;
+  expect(await latestKeys()).toBe("latest");
+  expect(nowOpen().turn).toBe(3);
+  expect(asked).toEqual(["aHandKeys2", "aHandKeys3"]);
+}, 60_000);
