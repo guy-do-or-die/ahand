@@ -159,9 +159,17 @@ test("an account with no name elsewhere passes on under its default name, the sa
   await page.context().close();
 });
 
-test("on a hidden Hand nobody is asked for names: the one passing starts anonymous, and a name given is the default one", async ({ browser }) => {
+test("on a hidden Hand nobody is asked for names: anyone's name over it leads to no page and has no glyph, the one passing starts anonymous, and a name given is the default one", async ({ browser }) => {
   const name = nameOnScreen(nameLabel(MILA));
   const { page, asked } = await reader(browser, address("hidden"));
+  // The raiser's page would ask the index for them, which this screen never does.
+  await page.getByTestId("kit-hand-raiser").click();
+  const sheet = page.getByTestId("shell-person");
+  await expect(sheet).toHaveAttribute("data-who", "other");
+  await expect(sheet.getByTestId("shell-person-name")).toHaveCount(0);
+  await expect(sheet.getByTestId("shell-person-link")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
   await page.getByTestId("hand-shake").click();
   await pickDevAccount(page, 5);
   // mila.eth is not looked up here, for her or for the next reader.
