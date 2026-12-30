@@ -23,7 +23,7 @@ import { DAY_ETH } from "../../apps/sponsor/src/config.ts";
 import { TOP_UP_LEAST_GWEI, TOP_UP_MOST_GWEI, needOf } from "../../apps/sponsor/src/sponsor.ts";
 import { PUBLIC_NETWORKS, SITES } from "../../apps/web/deploy.ts";
 import { LIMIT_COUNT } from "../../apps/web/src/screens/core/limits.ts";
-import { MARKS } from "../../infra/watch/marks.ts";
+import { MARKS, looksOf } from "../../infra/watch/marks.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -412,6 +412,16 @@ describe("what is on", () => {
     const logOut = /testId=\{TID\.shell\.personLogOut\}[\s\S]*?\/>/.exec(sheet)![0];
     expect(logOut).toContain("disconnectWallet()");
     expect(limit(21).includes("logging out does not turn them off")).toBe(!logOut.includes("stopPush"));
+  });
+
+  test("the watcher's page promises no pace GitHub does not keep, and counts the looks before a ring as the watcher does", () => {
+    const page = read("docs/watch.md");
+    const looks = /- cron: "([\d,]+) \* \* \* \*"/.exec(read(".github/workflows/watch.yml"))![1]!.split(",");
+    expect(looks).toHaveLength(4);
+    expect(page).toContain("asks GitHub for a look every quarter of an hour, and GitHub starts far fewer");
+    for (const path of PAGES) expect(read(path), path).not.toMatch(/(?:looks|asks it) every quarter of an hour/);
+    expect([looksOf("rpc:any"), looksOf("relay:any"), looksOf("core-payees"), looksOf("site-seen")]).toEqual([2, 8, 8, 8]);
+    expect(page).toContain("a service at the second in a row, one relay, `core-payees` and `site-seen` at the eighth");
   });
 
   test("the servers the site runs are counted on its page, and the one that pays is in the scope of SECURITY.md", () => {

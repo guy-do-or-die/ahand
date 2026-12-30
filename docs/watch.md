@@ -55,11 +55,11 @@ The site gets five requests a look, seven when a build is new or a day has passe
 
 ## What rings
 
-`.github/workflows/watch.yml` looks every quarter of an hour, at the site and at the test site, each in a job with a memory of its own. GitHub may start it late.
+`.github/workflows/watch.yml` looks at the site and at the test site, each in a job with a memory of its own. It asks GitHub for a look every quarter of an hour, and GitHub starts far fewer: from 24 to 30 December 2026 the looks stood 3 to 11 hours apart, six on average. So a trouble may stand for hours before anything looks at it. For a look now, run `bun run watch` in a clone or start the workflow by hand.
 
 - A trouble rings once: the run fails, which GitHub mails to whoever last changed the schedule, and an issue `watch: <check>` (for the test site `watch test: <check>`) opens, assigned to the repository's owner. Later looks pass while it goes on. A second payout that waits, or a second changed setting, rings again in the same issue. So does money that goes further wrong: when it passes the least amount in `marks.ts`, and each time it doubles. A loss that is mostly made good and then grows again rings again too.
 - The issue is closed, with a word, when the check holds again.
-- Every answer is asked for again before it counts as wrong. Money then rings at the first look, a service at the second in a row, one relay and `core-payees` after two hours.
+- Every answer is asked for again before it counts as wrong. Money then rings at the first look, a service at the second in a row, one relay, `core-payees` and `site-seen` at the eighth, which at that pace is about two days.
 - When the memory is lost, an open issue says that its trouble was told. Money that is still wrong then rings once more in the same issue: how far it had gone is lost too.
 - A look that finds no memory rings as `memory`, which is over at the next look that finds one. Without this a check that must fail twice in a row could never ring if the memory never came back. The very first look rings so, and means nothing more.
 - Whether Core holds what it owes is asked by two checks, and they do not ring alike. For the debts the watcher knows, one missing unit rings at once (`core-balance`). Money in Core that nobody is known for rings only from the least amount, 1 USDC, and after eight looks in a row (`core-payees`), since anyone may send Core a unit and old thanks take time to read. Both rest on what the watcher can know: which tokens the app lists, for one it does not list is not looked at, and the logs the nodes still give, for a payout whose log nobody gives is money nobody is known for, not a known debt.
