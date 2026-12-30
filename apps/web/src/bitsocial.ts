@@ -3,7 +3,7 @@ import { bitsocialAuthorOf, bitsocialWalletOf, bitsocialWalletProofText, handPos
 import { isAddress, type Address, type Hex } from "viem";
 
 import type { BitsocialListConfig } from "./config/schema";
-import { refKey, type Claim, type Comment, type HandWords, type ListedHand, type Listing, type Offered, type Thread, type Voice } from "./lists";
+import { refKey, type Claim, type Comment, type HandWords, type ListedHand, type Listing, type Offered, type Thread, type Voice, type WhyPlace } from "./lists";
 
 /**
  * The Bitsocial kind of open list (lists.ts): a community and the node that takes its posts. The
@@ -32,7 +32,7 @@ export function bitsocialListing(config: BitsocialListConfig): Listing {
     hands: () => listedHands(config),
     thread: (hand, inbox) => threadOf(config, hand, inbox),
     claim: claimOf,
-    say: (hand, entry, text, voice) => sayComment(config, hand, entry, text, voice),
+    say: (hand, entry, text, voice, down) => sayComment(config, hand, entry, text, voice, {}, down),
   };
 }
 
@@ -114,13 +114,20 @@ export async function threadOf(config: Place, hand: HandRef, inbox: Hex | undefi
   const at = { communityPublicKey: config.community, ...(config.name ? { communityName: config.name } : {}), postCid: thread.post };
   const all = Array.isArray(thread.comments) ? thread.comments : [];
   const last = (all.at(-1) as { id?: unknown } | undefined)?.id;
-  const comments = all.flatMap(({ id, publication, raiser }: Record<string, unknown>): Comment[] => {
+  const comments = all.flatMap(({ id, publication, raiser, down }: Record<string, unknown>): Comment[] => {
     const said = readHandComment(publication, at);
     if (!said || typeof id !== "string") return [];
     const mark = { chainId: hand.chainId, core: hand.core, handId: BigInt(hand.handId), author: said.author };
-    return [{ id, author: said.author, publicKey: said.publicKey, ...(said.wallet ? { account: said.wallet } : {}), raiser: inbox !== undefined && isRaiserMark(raiser, inbox, mark), text: said.content, at: said.timestamp }];
+    const place = placeOf(down);
+    return [{ id, author: said.author, publicKey: said.publicKey, ...(said.wallet ? { account: said.wallet } : {}), raiser: inbox !== undefined && isRaiserMark(raiser, inbox, mark), ...(place ? { down: place } : {}), text: said.content, at: said.timestamp }];
   });
   return { entry: thread.post, open: thread.open === true, count: all.length, ...(typeof last === "string" ? { last } : {}), comments: comments.sort((a, b) => a.at - b.at) };
+}
+
+/** A 👎's place as the node names it, or undefined for anything that is not one. */
+function placeOf(down: unknown): WhyPlace | undefined {
+  const { tx, log } = (down ?? {}) as { tx?: unknown; log?: unknown };
+  return typeof tx === "string" && /^0x[0-9a-f]{64}$/.test(tx) && Number.isSafeInteger(log) && (log as number) >= 0 ? { tx: tx as Hex, log: log as number } : undefined;
 }
 
 /** BSIP-22: the account signs a fixed text that names the comment key, itself and the time. */
@@ -130,8 +137,8 @@ export function claimOf(secret: Hex, account: Address, now: () => number = Date.
   return { text: bitsocialWalletProofText(address, account, timestamp), read: (signature) => bitsocialWalletOf(address, account, timestamp, signature) };
 }
 
-/** Signs a comment and hands it to the node, with the raiser's mark when the raiser writes. */
-export async function sayComment(config: Place, to: HandRef, entry: string, text: string, voice: Voice, ports: Ports = {}): Promise<Offered> {
+/** Signs a comment and hands it to the node, with the raiser's mark when the raiser writes, and with the 👎 its words are the why of. */
+export async function sayComment(config: Place, to: HandRef, entry: string, text: string, voice: Voice, ports: Ports = {}, down?: WhyPlace): Promise<Offered> {
   const { address: author } = bitsocialAuthorOf(voice.secret);
   const publication = signHandComment(voice.secret, {
     communityPublicKey: config.community,
@@ -142,5 +149,5 @@ export async function sayComment(config: Place, to: HandRef, entry: string, text
     timestamp: Math.floor((ports.now ?? Date.now)() / 1000),
   });
   const raiser = voice.inboxSecret ? signRaiserMark(voice.inboxSecret, { chainId: to.chainId, core: to.core, handId: BigInt(to.handId), author }) : undefined;
-  return hand(`${config.node}/comment`, { publication, ...(raiser ? { raiser } : {}) }, author, ports);
+  return hand(`${config.node}/comment`, { publication, ...(raiser ? { raiser } : {}), ...(down ? { down } : {}) }, author, ports);
 }

@@ -163,6 +163,21 @@ test("a comment goes signed by its own key, and carries the raiser's mark only w
   expect(seen.body.raiser).toMatch(/^0x[0-9a-f]+$/);
 });
 
+test("a 👎's why goes with its place, and the place comes back on the comment only where the node names one", async () => {
+  const seen: { url?: string; body?: any } = {};
+  const place = { tx: `0x${"ab".repeat(32)}` as const, log: 3 };
+  await sayComment(config, hand, entry, "👎 ghosted", { secret }, { fetch: node(201, { ok: true, cid: "QmWhy" }, seen) }, place);
+  expect(seen.body.down).toEqual(place);
+  const comments = [
+    { id: "1", publication: seen.body.publication, down: place },
+    { id: "2", publication: seen.body.publication, down: { tx: "0x12", log: 3 } },
+  ];
+  const thread = await threadOf(config, hand, inbox, { fetch: (async () => Response.json({ listed: true, post: entry, open: false, comments })) as unknown as typeof fetch });
+  expect(thread!.comments.map((one) => one.down)).toEqual([place, undefined]);
+  await sayComment(config, hand, entry, "Which day?", { secret }, { fetch: node(201, { ok: true, cid: "QmComment" }, seen) });
+  expect(seen.body.down).toBeUndefined();
+});
+
 test("a name on a comment is the account's own word for that comment's key, and is read back as that account", async () => {
   const me = privateKeyToAccount(`0x${"44".repeat(32)}`);
   const seen: { url?: string; body?: any } = {};

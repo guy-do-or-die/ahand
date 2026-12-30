@@ -55,9 +55,17 @@ export interface Comment {
   account?: Address;
   /** The Hand's own inbox key says the author is the raiser. */
   raiser: boolean;
+  /** The 👎 whose why it says, as the list names it: its transaction and the place of its `Down`. The reader proves it again (screens/down/why.ts). */
+  down?: WhyPlace;
   text: string;
   /** Unix seconds, by the author's clock. */
   at: number;
+}
+
+/** Where a 👎 stands on the chain: its transaction and the place of its `Down` among the block's logs. */
+export interface WhyPlace {
+  tx: Hex;
+  log: number;
 }
 
 /** What is said of a Hand in a list. */
@@ -111,8 +119,8 @@ export interface Listing {
   thread(hand: HandRef, inbox: Hex | undefined): Promise<Thread | undefined>;
   /** What `account` signs to say the comments of `secret` are its own. */
   claim(secret: Hex, account: Address): Claim;
-  /** Says a comment under the Hand's entry. */
-  say(hand: HandRef, entry: string, text: string, voice: Voice): Promise<Offered>;
+  /** Says a comment under the Hand's entry; with `down`, the why of that 👎, which the list proves before it takes it. */
+  say(hand: HandRef, entry: string, text: string, voice: Voice, down?: WhyPlace): Promise<Offered>;
 }
 
 /** The Hand's keys for its lists, one per kind. In memory only. */
