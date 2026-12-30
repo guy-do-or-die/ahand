@@ -15,6 +15,7 @@ import { resolve, type Resolved } from "../routes";
 import { useMyAnswers } from "../screens/give/deliver";
 import { ChangeKeys } from "../screens/my/ChangeKeys";
 import { useListVersion, useRaised, useShaken } from "../screens/my/hooks";
+import { all } from "../store/db";
 import { setSync, useCopyState, useRaisedCopies, useSyncOn } from "../store/copies";
 import { TID } from "../testids";
 import { CopyRow, LogIn, Proof, Qr, Row, Sheet, ThemeToggle, money, shortAddress, Dots } from "../ui";
@@ -616,6 +617,45 @@ function knownOf(account: Address): Required<Pick<WaitingWays, "never" | "failed
   return known;
 }
 
+/** How long the store must stand still before a record that came in starts another look: records come in bursts. */
+const RECORDS_SETTLE_MS = 1_000;
+
+/**
+ * The account's records of its raises on this chain's Core as one word, which changes only when one
+ * comes, goes or opens: read at once, then again a moment after the store last changed. A look for
+ * what waits starts on this, not on every change of the store, since only these records change
+ * what it finds (a 🙏's list).
+ */
+function useRaiseRecords(account: Address, on: boolean): string | undefined {
+  const version = useListVersion();
+  const [records, setRecords] = useState<string>();
+  const first = useRef(true);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const wait = first.current ? 0 : RECORDS_SETTLE_MS;
+    first.current = false;
+    const timer = setTimeout(() => {
+      all("hands").then(
+        (kept) =>
+          live &&
+          setRecords(
+            kept
+              .filter((record) => record.chainId === config.chain.id && CANONICAL_CORE !== undefined && isAddressEqual(record.core as Address, CANONICAL_CORE) && isAddressEqual(record.raiser as Address, account) && record.handId !== undefined)
+              .map((record) => `${record.handId}${record.sealed ? ":sealed" : ""}`)
+              .sort()
+              .join(","),
+          ),
+        () => live && setRecords((was) => was ?? ""),
+      );
+    }, wait);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [on, account, version]);
+  return records;
+}
 
 /**
  * What Signals holds of a person (signals.tsx): in the viewer's own sheet and in anyone's. The
@@ -658,15 +698,15 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
   // an answer just sent, or a pass, a read of the raiser's shelf would tell a relay whose it was.
   const here = raisersSide(resolve(usePlace()));
   useRaisedCopies(own && signals !== undefined && here);
-  // A record that came later is a reason to look again.
-  const hands = useListVersion();
+  // A record of a raise that came later is a reason to look again.
+  const records = useRaiseRecords(address, own && place !== undefined);
   const passes = shaken.status === "ok" ? shaken.value.filter((record) => record.chainId === config.chain.id && core !== undefined && isAddressEqual(record.core as Address, core) && record.payee !== undefined && isAddressEqual(record.payee as Address, address)).map((record) => record.handId).join(",") : undefined;
   const [waiting, setWaiting] = useState<Waiting>();
   const [look, setLook] = useState(0);
   // Kept while the sheet stands: what went from here, which a node a block behind would offer again.
   const went = useRef({ raise: new Set<bigint>(), shake: new Set<bigint>(), thank: new Set<bigint>() });
   useEffect(() => {
-    if (!own || !place || passes === undefined) return;
+    if (!own || !place || passes === undefined || records === undefined) return;
     let live = true;
     // A 🙏 of a Hand with data takes its whole list: the account's record of the raise holds it, and so does an answer kept here.
     const listOf = (handId: bigint, dataHash: Hex, thanked: Hex) => keptListOf(config.chain.id, place.core, handId, dataHash, thanked);
@@ -684,7 +724,7 @@ function Signals({ address, facts, own = false }: { address: Address; facts: boo
     return () => {
       live = false;
     };
-  }, [own, place, address, passes, look, hands]);
+  }, [own, place, address, passes, look, records]);
   const onTaken = useCallback((kind: WaitingKind, hands: bigint[]) => {
     // What went is no longer offered, at once and in the next look, which says what else the chain has.
     for (const handId of hands) went.current[kind].add(handId);
