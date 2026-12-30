@@ -56,6 +56,7 @@ import {
   readAccountSignals,
   readDonees,
   readDowns,
+  findDownsOn,
   readRaiseMinted,
   readRaiserDownedBy,
   readDownWindow,
@@ -75,6 +76,7 @@ import { donateCall, donationCalls, donationCounts, donationOf, readDonation, ro
 import { routeHash } from "../src/hash.js";
 import { collectRecord, routeOf } from "../src/proof.js";
 import { replyAddressOf, signReply } from "../src/reply.js";
+import { verifyWhy, whyHandOf } from "../src/why.js";
 import { newKey, signGiveWithKey, signGiveWithWallet, signShake, toCoreSignature } from "../src/sign.js";
 import { CORE_ABI, approveCall, type Call } from "../src/tx.js";
 import { domain, type Give, type Hand, type Shake, type SignedShake } from "../src/types.js";
@@ -423,6 +425,29 @@ describe.skipIf(!existsSync(signalsBuilt))("downs and donations on a running Sig
     const downs = await readDowns(chain.client, signals, handId, { fromBlock: 0n });
     expect(downs.map((down) => down.role)).toEqual(["raiser", "giver"]);
     expect(downs[1]).toMatchObject({ from: raiser.address, to: thankedGiver.address, amount: 1_000_000n, base: REWARD });
+  });
+
+  it("finds the Downs on an account by `downed` at past blocks, and proves a 👎's words by its receipt alone", async () => {
+    const onRaiser = await findDownsOn(chain.client, signals, raiser.address);
+    expect(onRaiser).toHaveLength(1);
+    expect(onRaiser[0]).toMatchObject({ from: giver.address, to: raiser.address, role: "raiser", weight: 250_000n });
+    const onGiver = await findDownsOn(chain.client, signals, thankedGiver.address, { fromBlock: 1n });
+    expect(onGiver.map((one) => one.role)).toEqual(["giver"]);
+    expect(await findDownsOn(chain.client, signals, donee)).toEqual([]);
+    // The same as a search of the Hand's logs gives.
+    const all = await readDowns(chain.client, signals, handId, { fromBlock: 0n });
+    expect([...onRaiser, ...onGiver].map((one) => one.transactionHash).sort()).toEqual(all.map((one) => one.transactionHash).sort());
+
+    const put = onRaiser[0]!;
+    const hand = { chainId: foundry.id, core: chain.core, handId };
+    const record = { v: 1 as const, hand: whyHandOf(hand), kind: "down" as const, text: "Replied, then thanked someone else.", tx: put.transactionHash, log: put.logIndex };
+    expect(await verifyWhy(chain.client, record, { signals, hand })).toMatchObject({ from: giver.address, role: "raiser" });
+    expect(await verifyWhy(chain.client, { ...record, text: "Something else." }, { signals, hand })).toBeUndefined();
+    // Another emitter at that place, another Hand, another place: none of them is this 👎.
+    expect(await verifyWhy(chain.client, record, { signals: chain.core, hand })).toBeUndefined();
+    expect(await verifyWhy(chain.client, { ...record, hand: whyHandOf({ ...hand, handId: handId + 1n }) }, { signals, hand: { ...hand, handId: handId + 1n } })).toBeUndefined();
+    expect(await verifyWhy(chain.client, { ...record, log: put.logIndex + 1 }, { signals, hand })).toBeUndefined();
+    expect(await verifyWhy(chain.client, { ...record, tx: `0x${"ee".repeat(32)}` }, { signals, hand })).toBeUndefined();
   });
 
   it("takes one donation a side, straight to the donee, counted half and half, the giver's own half to it alone", async () => {

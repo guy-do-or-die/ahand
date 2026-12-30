@@ -2524,6 +2524,22 @@ readDowns(client: PublicClient, signals: Address, handId: bigint, range: { fromB
 
 A Hand's Downs from `fromBlock` (e.g. the block of its end) to `toBlock` (default: the latest), read in windows of at most 2 000 blocks as chain.ts reads Core's logs, in chain order. (`src/down.ts`)
 
+### `downLogOf`
+
+```ts
+downLogOf(log: { args: { handId: bigint; from: Address; to: Address; role: number; amount: bigint; weight: bigint; base: bigint; byCounted: boolean; doneeId: bigint; textHash: Hex; }; blockNumber: bigint | null; transactionHash: Hex | null; logIndex: number | null; }): DownLog
+```
+
+A `Down` event as `DownLog` says it. (`src/down.ts`)
+
+### `findDownsOn`
+
+```ts
+findDownsOn(client: PublicClient, signals: Address, account: Address, range?: { fromBlock?: bigint; toBlock?: bigint; }): Promise<DownLog[]>
+```
+
+The Downs put on `account`, the newest first, found without a search of logs over the range: Signals' `downed` of the account only grows, and every Down makes it grow (`ZeroDown` refuses a weight of nothing), so the blocks where it grew are found by halving the range wherever its two ends differ, reading `downed` at past blocks, about k·log2(N/k) reads for k Downs over N blocks. Each such block's logs are then read alone. Past state needs a node that keeps it: one that refuses a block makes this throw. `fromBlock` is Signals' deployment, or 0 where none is known (a read before the contract stands counts as nothing). (`src/down.ts`)
+
 ### `downRaiserCall`
 
 ```ts
@@ -2883,6 +2899,142 @@ type DonationStep = "mint" | "approve" | "donate";
 ```
 
 Which step of a donation a call is. (`src/donation.ts`)
+
+### `WHY_MAX`
+
+```ts
+const WHY_MAX: 280
+```
+
+The longest why, in characters, as the /down field takes it. (`src/why.ts`)
+
+### `WHY_BUCKET`
+
+```ts
+const WHY_BUCKET: 4096
+```
+
+Every record is padded to this bucket at least, so the length of the words says nothing. (`src/why.ts`)
+
+### `whyKeysOf`
+
+```ts
+whyKeysOf(mode: WhyMode, ikm: Hex, hand: WhyHand): WhyKeys
+```
+
+The words keys of one Hand, from `ikm`: the salt of an unlisted or hidden Hand ("link"), or the dataHash of a public one ("public"). The Hand's chain, Core and number go into the key. (`src/why.ts`)
+
+### `publicWhyKeys`
+
+```ts
+publicWhyKeys(dataHash: Hex, hand: WhyHand): WhyKeys
+```
+
+A public Hand's words keys: anyone works them out from the dataHash Core keeps. (`src/why.ts`)
+
+### `whyKeysOfHand`
+
+```ts
+whyKeysOfHand(dataHash: Hex, ofHand: MatchedData, hand: WhyHand): WhyKeys | undefined
+```
+
+The words keys of a Hand from what an opened link of it holds (`opened.ofHand`): the salt of an unlisted or hidden Hand, or the dataHash of a public one. Undefined where the Hand hides its words and the link does not carry the list behind `private`, or the root list is not there. (`src/why.ts`)
+
+### `whyTextOf`
+
+```ts
+whyTextOf(text: string): string
+```
+
+The words as they are committed to: NFC, line ends as LF, trimmed. (`src/why.ts`)
+
+### `textCommitOf`
+
+```ts
+textCommitOf(text: string, commit?: Hex): Hex
+```
+
+What a 👎's `textHash` is for these words: zero for none; the bare keccak256 of their UTF-8 on a public Hand; on one that hides its words, keccak256 of (domain, `commit`, keccak256 of the words), so nobody without the Hand's link can test a guess. (`src/why.ts`)
+
+### `whyHandOf`
+
+```ts
+whyHandOf(hand: WhyHand): string
+```
+
+A Hand's name in a record, the same however its Core's address is written. (`src/why.ts`)
+
+### `encodeWhy`
+
+```ts
+encodeWhy(record: WhyRecord): string
+```
+
+The record as a blob's text: printable, without spaces. (`src/why.ts`)
+
+### `decodeWhy`
+
+```ts
+decodeWhy(text: string): WhyRecord | undefined
+```
+
+A record read back, or undefined for any text that is not one. (`src/why.ts`)
+
+### `whyFits`
+
+```ts
+whyFits(record: WhyRecord, down: Pick<DownLog, "handId" | "textHash" | "transactionHash" | "logIndex">, commit?: Hex): boolean
+```
+
+Whether a record's words are this 👎's: its transaction and place, its Hand, and the `textHash` the words make. (`src/why.ts`)
+
+### `verifyWhy`
+
+```ts
+verifyWhy(client: PublicClient, record: WhyRecord, at: { signals: Address; hand: WhyHand; commit?: Hex; }): Promise<DownLog | undefined>
+```
+
+The 👎 a record's words belong to, from its transaction's receipt: the log at its place, emitted by `signals` and no other contract, Signals' `Down` of this Hand, in a transaction that went through, whose `textHash` the words make. Undefined for anything else, a receipt not found included. (`src/why.ts`)
+
+### `downInLogs`
+
+```ts
+downInLogs(logs: readonly Log[], signals: Address, logIndex: number): DownLog | undefined
+```
+
+Signals' `Down` at one place among a receipt's logs, if that log is one. (`src/why.ts`)
+
+### `WhyHand`
+
+```ts
+interface WhyHand { chainId: number; core: Address; handId: bigint; }
+```
+
+Where a Hand stands: a 👎's words are keyed to this Hand alone, not to another raised with the same salt. (`src/why.ts`)
+
+### `WhyMode`
+
+```ts
+type WhyMode = "public" | "link";
+```
+
+Who reads a Hand's whys: everyone ("public"), or whoever holds a link of the Hand ("link"). (`src/why.ts`)
+
+### `WhyKeys`
+
+```ts
+interface WhyKeys { mode: WhyMode; key: Hex; commit?: Hex; reader: { rcpt: Hex; conversation: Hex; }; }
+```
+
+What the words of one Hand's 👎 are sealed and committed with. (`src/why.ts`)
+
+### `WhyRecord`
+
+```ts
+interface WhyRecord { v: 1; hand: string; kind: "down"; text: string; tx: Hex; log: number; }
+```
+
+One 👎's words as they travel: the Hand, the words, and where the 👎 stands on the chain. (`src/why.ts`)
 
 ## Application
 

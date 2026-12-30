@@ -112,7 +112,7 @@ export const SECTIONS: readonly Section[] = [
       "decodeSignalsError", "readSignalsSetup", "readThankedGiver", "readHandDowns", "readRoom",
       "readRaiserDownedBy", "readDownWindow", "readDonees", "readAccountSignals", "readRaiseMinted",
       "readShakeMinted", "signalsListOf", "signalsReplyOf",
-      "checkReplyOnChain", "readDowns", "downRaiserCall", "downGiverCall", "downApprovalCall", "downCalls",
+      "checkReplyOnChain", "readDowns", "downLogOf", "findDownsOn", "downRaiserCall", "downGiverCall", "downApprovalCall", "downCalls",
       "namesAuthor", "readAsker", "askingSideOf", "mintThankCall", "mintGiveCall", "authorTypedData",
       "mintRaiseCall", "mintShakeCall", "shakerTypedData", "donationOf",
       "rootOf", "donationCounts", "readDonation", "donateCall", "donationCalls", "REPLY_TYPES", "SIGNALS_DOMAIN",
@@ -120,6 +120,8 @@ export const SECTIONS: readonly Section[] = [
       "AUTHOR_TYPES", "SHAKER_TYPES", "ReplyFields", "HandTimes", "DownPrice", "SignalsErrorName", "Donee", "AccountSignals",
       "SignalsList", "SignalsReply", "ReplyCheck", "DownLog", "DownPayment", "DownTerms", "RaiserDownTerms", "DonationSide",
       "Donation", "DonationStep",
+      "WHY_MAX", "WHY_BUCKET", "whyKeysOf", "publicWhyKeys", "whyKeysOfHand", "whyTextOf", "textCommitOf", "whyHandOf",
+      "encodeWhy", "decodeWhy", "whyFits", "verifyWhy", "downInLogs", "WhyHand", "WhyMode", "WhyKeys", "WhyRecord",
     ],
   },
   {
