@@ -318,6 +318,8 @@ export interface NamesConfig {
 export interface SignalsConfig {
   address: Address;
   measure: Address;
+  /** The block Signals was deployed in, where a search of its past state starts (the 👎 of a person's sheet); 0 when absent. */
+  fromBlock?: number;
 }
 
 /**

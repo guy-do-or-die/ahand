@@ -268,7 +268,7 @@ export function parseExitConfig(input: unknown): AppConfig {
       ? {}
       : (() => {
           const g = object(root.signals, "signals");
-          return { signals: { address: address(g.address, "signals.address"), measure: address(g.measure, "signals.measure") } };
+          return { signals: { address: address(g.address, "signals.address"), measure: address(g.measure, "signals.measure"), ...(g.fromBlock === undefined ? {} : { fromBlock: integer(g.fromBlock, "signals.fromBlock") }) } };
         })()),
     ...(root.funds === undefined || root.funds === null
       ? {}
