@@ -30,6 +30,7 @@ import { openedLink, remember } from "../../store/memory";
 import { handDescriptionOf, type HandDescription } from "../../ui";
 import { routeHandsOf, withPeople, type RouteHand } from "../../ui/route-hands";
 import { forHand, handKey, type Mode } from "../../store/db";
+import { onCopies } from "../../store/copies";
 import { ownPasses } from "../shake/own";
 import { seenAs } from "../shake/seen";
 import { failureOf, notShownFailure, openHeld, type Failure, type Held } from "./held";
@@ -253,15 +254,18 @@ export function useRouteHands(opened: OpenedAddress | undefined, seen?: Mode): R
   return opened ? withPeople(routeHandsOf(opened, { lists: LIST_SHAKERS, ours }), accounts, names) : [];
 }
 
-/** The keys this device's own passes on the Hand handed it to; none until read. */
+/** The keys the person's own passes on the Hand handed it to; none until read, and read again when passes of their other devices open. */
 function useOurKeys(opened: OpenedAddress | undefined): ReadonlySet<string> {
   const [read, setRead] = useState<{ of: OpenedAddress; keys: ReadonlySet<string> }>();
   useEffect(() => {
     if (!opened || opened.signedShakes.length === 0) return;
     let live = true;
-    void ownPasses({ chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId }).then((passes) => live && setRead({ of: opened, keys: new Set(passes.map((pass) => pass.key)) }));
+    const read = () => void ownPasses({ chainId: opened.head.chainId, core: opened.head.core, handId: opened.hand.handId }).then((passes) => live && setRead({ of: opened, keys: new Set(passes.map((pass) => pass.key)) }));
+    read();
+    const off = onCopies(read);
     return () => {
       live = false;
+      off();
     };
   }, [opened]);
   return opened && read?.of === opened ? read.keys : NONE;

@@ -1,7 +1,7 @@
 import { checkEnvelope, publicKeyOf, type OutboxEntry } from "@ahand/deliver";
 import type { Address, Hex } from "viem";
 
-import { handKey, type HandRecord, type HeldRecord, type ShakenRecord } from "./db";
+import { handKey, MADE_KEPT, type HandRecord, type HeldRecord, type OwnPass, type ShakenRecord } from "./db";
 
 /**
  * What came to this device from elsewhere, made anew from the fields it may have. Whoever holds a
@@ -20,6 +20,8 @@ const SEED = /^0x[0-9a-f]{32}$/i;
 const ADDRESS = /^0x[0-9a-f]{40}$/i;
 const MESSAGE = /^[0-9a-f]{64}$/i;
 const KEY = /^[0-9a-z-]{1,80}$/i;
+/** An open short link's path, as `openKeyIn` reads it. */
+const OPEN_PATH = /^\/[A-Za-z0-9_-]{12}$/;
 /** The last second of 2099: a later time is no time, and one that no calendar has would break the page that says it. */
 const LATEST = 4_102_444_799;
 
@@ -116,10 +118,17 @@ export function cleanRaised(value: unknown): HandRecord | undefined {
 }
 
 /** A Hand passed on from another device of the account. */
+/** The passes a record says its device made: each a key's address and, where there is one, the path of an open short link. */
+function cleanMade(value: unknown): OwnPass[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-MADE_KEPT).flatMap((one: Partial<OwnPass> | null | undefined) => (isAddress(one?.key) ? [{ key: one.key.toLowerCase(), ...(typeof one.from === "string" && OPEN_PATH.test(one.from) ? { from: one.from } : {}) }] : []));
+}
+
 export function cleanShaken(value: unknown): ShakenRecord | undefined {
   const r = value as Partial<ShakenRecord> | null | undefined;
   if (!r || typeof r !== "object" || !Number.isSafeInteger(r.chainId) || !isAddress(r.core) || typeof r.handId !== "string" || !/^\d{1,78}$/.test(r.handId)) return undefined;
   if (!Number.isInteger(r.position) || r.position! < 0 || r.position! > 1000 || (r.payee !== undefined && !isAddress(r.payee)) || (r.by !== undefined && !isAddress(r.by))) return undefined;
   const hand = handKey(r.chainId!, r.core, r.handId);
-  return { id: `${hand}:${r.position}`, hand, chainId: r.chainId!, core: r.core, handId: r.handId, position: r.position!, ...(r.payee ? { payee: r.payee } : {}), ...(r.by ? { by: r.by } : {}) };
+  const made = cleanMade(r.made);
+  return { id: `${hand}:${r.position}`, hand, chainId: r.chainId!, core: r.core, handId: r.handId, position: r.position!, ...(r.payee ? { payee: r.payee } : {}), ...(r.by ? { by: r.by } : {}), ...(made.length > 0 ? { made } : {}) };
 }

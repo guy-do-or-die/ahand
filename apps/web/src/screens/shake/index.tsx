@@ -27,7 +27,7 @@ import { Unreachable } from "../hand/Unreachable";
 import { LINK_OPTIONS, cardDescription, isListed, knownToken, pollNow, useDecimals, useOpening, useReread, raiserOf, useRouteHands } from "../hand/useHeld";
 import { Unfurl } from "../raise/parts";
 import { seenAs } from "./seen";
-import { get, handKey, put, type Mode } from "../../store/db";
+import { get, handKey, MADE_KEPT, put, type Mode } from "../../store/db";
 import { madeHere, ownPasses } from "./own";
 
 /**
@@ -53,8 +53,6 @@ import { madeHere, ownPasses } from "./own";
  */
 /** The shares offered ready, in basis points: nothing and three small ones, few and short enough to stand in one row on a phone with the chip for any other share. Those above what can be kept here are left out. */
 const READY_KEEPS = [0, 100, 300, 500];
-/** How many links made at one place on a route the device knows as its own. */
-const MADE_KEPT = 20;
 
 export default function ShakeScreen() {
   const opened = useOpened();

@@ -285,3 +285,10 @@ test("the account's keys changed on one device: the others follow, and the earli
   expect(said).toMatch(/^ 1 pass$/m);
   expect(run.exitCode, said).toBe(0);
 }, 120_000);
+
+test("the links an account made are known as its own on its other devices", () => {
+  const run = Bun.spawnSync([process.execPath, "test", `${import.meta.dir}/own-passes.case.tsx`], { cwd: `${import.meta.dir}/../..` });
+  const said = `${run.stdout}${run.stderr}`;
+  expect(said).toMatch(/^ 2 pass$/m);
+  expect(run.exitCode, said).toBe(0);
+}, 120_000);

@@ -8,9 +8,10 @@ import { config } from "../../config";
 import { originHere } from "../../here";
 import { openOpenShort } from "../../short";
 import { forHand, handKey, type OwnPass } from "../../store/db";
+import { arrivedShaken } from "../../store/helped";
 
 /**
- * A link this device made, opened on it again: from the person's own post, say. The route in it has
+ * A link the person made, opened by them again: from the person's own post, say. The route in it has
  * their own pass at its end, so an answer from it would put them on the way to themselves. The device
  * keeps the key each of its passes handed the Hand to (an address, no secret), so it knows such a
  * link, and for a public Hand the open short link the person had come by, which hides nothing. "Me"
@@ -18,10 +19,11 @@ import { forHand, handKey, type OwnPass } from "../../store/db";
  * without the pass: the key before it is not in it.
  */
 
-/** Every pass this device made on a Hand, wherever on a route; none where storage refuses. */
+/** Every pass the person made on a Hand, wherever on a route: on this device, and what is here of their account's other devices. */
 export async function ownPasses(hand: { chainId: number; core: string; handId: bigint }): Promise<OwnPass[]> {
-  const records = await forHand("shaken", handKey(hand.chainId, hand.core, hand.handId)).catch(() => []);
-  return records.flatMap((record) => record.made ?? []);
+  const key = handKey(hand.chainId, hand.core, hand.handId);
+  const here = await forHand("shaken", key).catch(() => []);
+  return [...here, ...arrivedShaken().filter((record) => record.hand === key)].flatMap((record) => record.made ?? []);
 }
 
 type Route = Pick<OpenedAddress, "signedShakes">;

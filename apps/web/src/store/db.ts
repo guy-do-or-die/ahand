@@ -317,6 +317,9 @@ export interface ShakenRecord {
   made?: OwnPass[];
 }
 
+/** How many of the links made at one place are kept. */
+export const MADE_KEPT = 20;
+
 /** A pass this device made. */
 export interface OwnPass {
   /** The key the pass handed the Hand to, as an address, lower case. Not a secret. */

@@ -6,7 +6,7 @@ import { onWake } from "../shell/wake";
 import { areLatest, closeLines, followAccount, FRESH_MS, openOlder, readShelf, ringOf, settleShelf, shelfSettled, stillOurs, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
 import { cleanAnswer, cleanShaken, type HelpedRecord } from "./clean";
 import { provenKeys } from "./keys";
-import { all, copiesOf, get, heardIn, onOwnWrite, onThreadOwner, outboxStore, remove, type HeldRecord, type ShakenRecord } from "./db";
+import { all, copiesOf, get, heardIn, onOwnWrite, MADE_KEPT, onThreadOwner, outboxStore, remove, type HeldRecord, type ShakenRecord } from "./db";
 
 /**
  * The helper's side of what a person's devices keep (copies.ts): the answers they sent and the
@@ -36,6 +36,17 @@ const passed = new Map<string, ShakenRecord>();
 export function arrivedShaken(): ShakenRecord[] {
   return [...passed.values()];
 }
+/**
+ * A pass's name on the shelf: its place on the route and the last link made there. A record is added
+ * and never changed, so each further link made at the same place is a record of its own, and a
+ * device joins what it reads of one place (`joined`).
+ */
+const passName = (r: ShakenRecord): string => `shaken:${r.id}${r.made?.length ? `:${r.made.at(-1)!.key}` : ""}`;
+const withoutMade = ({ made: _made, ...rest }: ShakenRecord): ShakenRecord => rest;
+const joined = (r: ShakenRecord, had: ShakenRecord | undefined): ShakenRecord => {
+  const made = [...new Map([...(had?.made ?? []), ...(r.made ?? [])].map((one) => [one.key, one])).values()].slice(-MADE_KEPT);
+  return { ...withoutMade(r), ...(made.length > 0 ? { made } : {}) };
+};
 const threadOf = (record: HelpedRecord): string => record.entry.envelope.replyTo.toLowerCase();
 
 export function arrivedAnswers(): OutboxEntry[] {
@@ -110,7 +121,7 @@ const passedBy = (r: ShakenRecord, who: string): boolean => (r.by ?? r.payee)?.t
 
 /** The Hands `who` passed on from this device. */
 async function passes(place: Place, who: string): Promise<Copied[]> {
-  return (await all("shaken")).filter((r) => r.chainId === place.chainId && r.core.toLowerCase() === place.core.toLowerCase() && passedBy(r, who)).map((r) => ({ id: `shaken:${r.id}`, k: "shaken", r }));
+  return (await all("shaken")).filter((r) => r.chainId === place.chainId && r.core.toLowerCase() === place.core.toLowerCase() && passedBy(r, who)).map((r) => ({ id: passName(r), k: "shaken", r }));
 }
 
 /** How many keys beyond the last one in use are asked for: another device may have gone that far ahead. */
@@ -146,7 +157,7 @@ function shelfOver(by: string, secret: Hex, { mine, write, idOf, reads }: Pick<S
 /* ──────────────────────────────────────────────────── an account's own ── */
 
 let account: { shelf: Shelf; at: Opening } | undefined;
-/** Set by the first screen of the helper's side that this tab shows: before it nothing of the shelf is touched. */
+/** Set by the first screen of the helper's side that this tab shows: before it no relay is asked for the shelf, and of what is here only the passes are opened. */
 let wanted = false;
 /** Set by a screen that lists the answers: the one of an answer just sent only gives that answer, and asks for no other. */
 let listed = false;
@@ -164,7 +175,7 @@ function shelfOfAccount(at: Opening): Shelf {
   };
   const idOf = (one: Copied) => {
     const [shaken, given] = [pass(one), answer(one)];
-    return shaken ? `shaken:${shaken.id}` : given && `given:${threadOf(given)}`;
+    return shaken ? passName(shaken) : given && `given:${threadOf(given)}`;
   };
   // Whoever had the account's keys can write an answer under any name, and none that the account signed.
   const signed = async (record: HelpedRecord): Promise<boolean> => (await import("./by-link")).isGiven(record);
@@ -175,7 +186,10 @@ function shelfOfAccount(at: Opening): Shelf {
   };
   const keeps = async (one: Copied): Promise<boolean> => {
     const r = pass(one);
-    if (r) return same(r, passed.get(r.id)) || (await get("shaken", r.id)) !== undefined;
+    if (r) {
+      const shown = passed.get(r.id);
+      return (shown !== undefined && same(withoutMade(r), withoutMade(shown)) && (r.made ?? []).every((one) => shown.made?.some((had) => same(one, had)))) || (await get("shaken", r.id)) !== undefined;
+    }
     const record = answer(one);
     if (!record) return false;
     const own = await get("held", threadOf(record));
@@ -191,7 +205,15 @@ function shelfOfAccount(at: Opening): Shelf {
       const own = [...(await answers({ chainId, core }, raiser)), ...(await passes({ chainId, core }, raiser))];
       const ids = new Set(own.map((one) => one.id));
       // What came from other devices under earlier keys is on this one in its sealed events alone: it goes over with the rest, as it was shown here.
-      const as = ({ id, k, r }: Copied): Copied => ({ id, k, r: (account?.at === at && (k === "given" ? arrived.get(id.slice("given:".length)) : passed.get(id.slice("shaken:".length)))) || r });
+      const as = (one: Copied): Copied => {
+        const { id, k, r } = one;
+        if (account?.at !== at) return { id, k, r };
+        if (k === "given") return { id, k, r: arrived.get(id.slice("given:".length)) ?? r };
+        const record = pass(one);
+        const shown = record && passed.get(record.id);
+        // Its own links stay with it: its name says the last of them.
+        return { id, k, r: shown ? { ...withoutMade(shown), ...(record.made ? { made: record.made } : {}) } : r };
+      };
       return [...own, ...(await openOlder({ older, idOf, before })).filter((one) => !ids.has(one.id)).map(as)];
     },
     async write(one) {
@@ -199,7 +221,7 @@ function shelfOfAccount(at: Opening): Shelf {
         const r = pass(one);
         if (!r) return false;
         if (account?.at !== at) throw new Error("the account left");
-        passed.set(r.id, r);
+        passed.set(r.id, joined(r, passed.get(r.id)));
         return true;
       }
       const record = answer(one);
@@ -225,18 +247,24 @@ function shelfOfAccount(at: Opening): Shelf {
   return { ...shelf, older, before, keeps, proved: () => void provenKeys(at.by), may: (fresh) => areLatest(at, "given", () => void visitAccount(), fresh ? FRESH_MS : undefined) };
 }
 
-/** What other devices put on the shelf before is here in its sealed events: opened into this tab's memory, then the shelf is visited. */
-async function openAccount(): Promise<void> {
-  const mine = account;
-  if (!mine || !wanted) return;
+type Account = NonNullable<typeof account>;
+
+/** What other devices put on the shelf before is here in its sealed events: `which` of it is opened into this tab's memory. No relay is asked. */
+async function openKept(mine: Account, which: (one: Copied) => boolean = () => true): Promise<void> {
   const { openCopy, publicKeyOf } = await import("@ahand/deliver");
   const kept = await copiesOf(mine.shelf.by).catch(() => []);
   const keys = kept.length > 0 ? new Map([...(await mine.shelf.ring()).values()].map((one) => [publicKeyOf(one.rcpt).slice(-64).toLowerCase(), one])) : new Map();
   for (const copy of kept) {
     const own = keys.get(copy.event.pubkey);
-    for (const one of ((own && openCopy(own, copy.event)) ?? []) as Copied[]) if (account === mine && copy.ids.includes(one.id)) await mine.shelf.write(one).catch(() => false);
+    for (const one of ((own && openCopy(own, copy.event)) ?? []) as Copied[]) if (account === mine && which(one) && copy.ids.includes(one.id)) await mine.shelf.write(one).catch(() => false);
   }
-  for (const one of await openOlder(mine.shelf).catch(() => [])) if (account === mine) await mine.shelf.write(one).catch(() => false);
+  for (const one of await openOlder(mine.shelf).catch(() => [])) if (account === mine && which(one)) await mine.shelf.write(one).catch(() => false);
+}
+
+async function openAccount(): Promise<void> {
+  const mine = account;
+  if (!mine || !wanted) return;
+  await openKept(mine);
   if (account !== mine) return;
   tellCopies();
   await visitAccount();
@@ -254,6 +282,8 @@ followAccount({
     const mine = (account = { shelf: shelfOfAccount(at), at });
     // A read that could not begin is not going: no screen waits for it.
     void openAccount().catch(() => account === mine && settleShelf(mine.shelf.by, "unread"));
+    // The passes are opened on every screen: a link says whether it is the person's own wherever it is opened (screens/shake/own.ts).
+    if (!wanted) void openKept(mine, (one) => one.k === "shaken").then(() => account === mine && passed.size > 0 && tellCopies(), () => undefined);
   },
   async readAll() {
     [wanted, listed] = [true, true];
