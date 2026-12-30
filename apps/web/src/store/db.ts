@@ -833,6 +833,12 @@ async function ownerOfHand(hand: string): Promise<string | undefined> {
   return by;
 }
 
+/** Whether a conversation may be shown now: its account's store key is in, or it has no account (a giver's own, on this device). */
+export async function threadOpens(thread: string): Promise<boolean> {
+  const by = await ownerOf("heard", { thread });
+  return by === undefined ? !thread.includes("|") : storeKeys.has(by);
+}
+
 const ID_FIELD = { hands: "intent", inbox: "id", heard: "id" } as const;
 
 function ownerOf(store: keyof typeof SEALED_FIELDS, record: Record<string, unknown>): Promise<string | undefined> {

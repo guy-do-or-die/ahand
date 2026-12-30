@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-import { deviceClock, get, heardIn, onStoreKeys, putIfAbsent, threadOwned, type HeardRecord } from "../../store/db";
+import { deviceClock, get, heardIn, onStoreKeys, putIfAbsent, threadOpens, threadOwned, type HeardRecord } from "../../store/db";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { placeOf, type HeardLine } from "./conversation";
 
@@ -166,12 +166,16 @@ export async function keepHeard(thread: string): Promise<void> {
 
 // An account's store key arrived or left. A conversation under a Hand (its id names the Hand
 // before a bar) is that Hand's raiser's: what this tab holds of it in the clear is let go of, and
-// what the device keeps is read again, opened or counted as the key allows. A giver's
-// conversations have no account and stay as they are.
+// what the device keeps is read again, opened or counted as the key allows. A message the device
+// does not hold yet (its write is still going, or its answer has not come) is nowhere else in this
+// tab, so it is put back while the account is in. A giver's conversations have no account and stay as they are.
 onStoreKeys(() => {
   let changed = false;
+  const only = new Map<string, HeardLine[]>();
   for (const thread of [...lines.keys()]) {
     if (!thread.includes("|") && !threadOwned(thread)) continue;
+    const here = (lines.get(thread) ?? []).filter((line) => !stored.has(idOf(thread, line.id)));
+    if (here.length > 0) only.set(thread, here);
     lines.delete(thread);
     changed = true;
   }
@@ -181,6 +185,7 @@ onStoreKeys(() => {
     loads.delete(thread);
     void loadHeard(thread);
   }
+  for (const [thread, here] of only) void putBack(thread, here).catch(() => undefined);
   if (changed) emit();
 });
 
@@ -188,3 +193,11 @@ onStoreKeys(() => {
 onTabs((word) => {
   if (word.heard && loads.has(word.heard)) void read(word.heard).catch(() => undefined);
 });
+
+async function putBack(thread: string, here: readonly HeardLine[]): Promise<void> {
+  await loadHeard(thread);
+  if (!(await threadOpens(thread))) return;
+  const missing = here.filter((line) => !lines.get(thread)?.some((have) => have.id === line.id));
+  for (const line of missing) take(thread, line);
+  if (missing.length > 0) emit();
+}
