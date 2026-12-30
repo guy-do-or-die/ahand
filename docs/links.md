@@ -37,7 +37,7 @@ A link or an address that leaves Core's address out names the canonical Core, `0
 
 | Mode | Address | Server and preview robots | The page's code in your browser | On chain, always public |
 |---|---|---|---|---|
-| public | described; title, details and the inbox key in `d` | Hand number, title, details | everything, and the link's secret | raiser, token, reward, dates, root key, the description's hash |
+| public | described; title, details and the inbox key in `d` | Hand number, title, details, and by its open short link how many times it was passed on | everything, and the link's secret | raiser, token, reward, dates, root key, the description's hash |
 | **unlisted** (default) | described; the title in `d`; details, salt and inbox key inside the link | Hand number, title | everything, and the link's secret | the same |
 | hidden | bare; everything inside | nothing | everything, and the link's secret | the same |
 

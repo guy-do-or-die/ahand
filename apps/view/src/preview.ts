@@ -252,10 +252,23 @@ async function shortPartsOf(config: ViewConfig, pathname: string, fetchOpen: Non
  * part names no hidden list): its open record is meant to be read by anyone with the path, so the
  * count shows nothing that path does not already give. An unlisted or a hidden Hand, a forged
  * route, a seed of another Hand, anything that does not open: no count, and the card as before.
- * Nothing about the link is logged. A record is at most MAX_STORED_CHARS long, so the check is
- * bounded, and it is done once per path while the path's record is remembered.
+ * Nothing about the link is logged. A record is at most MAX_RECORD_CHARS long, so the check is
+ * bounded, it is done once per path while the path's record is remembered, and it has the
+ * reading's own deadline.
  */
-async function passesIn(config: ViewConfig, rest: string, preview: Extract<Preview, { kind: "hand" }>, hand: Hand): Promise<number | undefined> {
+async function passesIn(config: ViewConfig, rest: string, preview: Extract<Preview, { kind: "hand" }>, hand: Hand, deadlineMs: number): Promise<number | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((done) => {
+    timer = setTimeout(() => done(undefined), deadlineMs);
+  });
+  try {
+    return await Promise.race([countIn(config, rest, preview, hand), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function countIn(config: ViewConfig, rest: string, preview: Extract<Preview, { kind: "hand" }>, hand: Hand): Promise<number | undefined> {
   try {
     const getHand = async (head: { chainId: number; core: Address; handId: bigint }) => {
       if (head.chainId !== preview.chainId || !isAddressEqual(head.core, preview.core) || head.handId !== preview.handId) throw new Refused("another Hand");
@@ -277,7 +290,10 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
   const fetchOpen = options.fetchOpen ?? fetchWithDeliver;
   const now = options.now ?? Date.now;
   // A short link's open part never changes while it lives: a page and its card read it once, and
-  // the passes on its route are counted once (a Hand's root key never changes either).
+  // the passes on its route are counted once (a Hand's root key never changes either). The whole
+  // address is let go once it was counted, or once the Hand is read as not open: it is kept for
+  // that one use and no longer.
+  const deadlineMs = options.deadlineMs ?? PREVIEW_DEADLINE_MS;
   const opens = new Lru<{ until: number; parts: Promise<ShortParts | undefined>; passes?: Promise<number | undefined> }>(options.entries ?? 1_024);
   async function shortPreview(pathname: string): Promise<Preview> {
     let found = opens.get(pathname);
@@ -292,10 +308,9 @@ export function readerFor(config: ViewConfig, client?: PublicClient, options: Re
     if (preview.kind !== "hand") return preview;
     // An open Hand's route is counted from an open record only; a thanked Hand's count is Core's.
     let passes = preview.passes;
-    if (passes === undefined && preview.state === "open" && parts.rest !== undefined && hand) {
-      found.passes ??= passesIn(config, parts.rest, preview, hand);
-      passes = await found.passes;
-    }
+    if (preview.state === "open" && parts.rest !== undefined && hand) found.passes ??= passesIn(config, parts.rest, preview, hand, deadlineMs);
+    if (found.passes || preview.state !== "open") delete parts.rest;
+    if (passes === undefined && preview.state === "open" && found.passes) passes = await found.passes;
     // The card and the page are this path's: `d` is not in it, the image is drawn from it again.
     const { d: _d, passes: _passes, ...rest } = preview;
     return { ...rest, path: pathname, ...(passes !== undefined ? { passes } : {}), ...(inkIn(parts.query) ? { ink: true as const } : {}) };

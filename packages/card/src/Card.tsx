@@ -16,12 +16,12 @@ import type { CardModel } from "./model.ts";
  * money from a site nobody knows reads as a trap. So the amount keeps the receiver's card's size,
  * on amber, and never stands without its condition ("Whoever helps and is thanked"), since thanks
  * are the raiser's own choice. A Hand without a reward has the same card and the same places. A
- * Hand that is over says how it ended in the reader's place.
- * Between them, when it was checked (a thanked Hand's Shakes, or a public Hand's open short link),
- * a quiet place says how many times the Hand was passed on, in the receiver's card's words.
- * The places stand on a hairline, as the app draws a route: the raiser's is the raised hand, the
- * passes a small quiet dot, the reader's a dot. On a page the hand is the reader's own emoji; a picture has no reader's set, so
- * it carries one drawing, Noto's (as the lockup's hands are), the same in a chat and on /raise.
+ * Hand that is over says how it ended in the reader's place. Between them, when it was checked
+ * (a thanked Hand's Shakes, or a public Hand's open short link), a quiet place says how many times
+ * the Hand was passed on, in the receiver's card's words. The places stand on a hairline, as the
+ * app draws a route: the raiser's is the raised hand, the passes a small quiet dot, the reader's a
+ * dot. On a page the hand is the reader's own emoji; a picture has no reader's set, so it carries
+ * one drawing, Noto's (as the lockup's hands are), the same in a chat and on /raise.
  * No frame, no band, no button: a picture in a chat cannot be pressed, and the whole preview
  * already opens the link.
  *
