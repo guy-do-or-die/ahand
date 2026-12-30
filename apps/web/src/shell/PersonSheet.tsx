@@ -6,7 +6,7 @@ import { config, TESTNET } from "../config";
 import { counting } from "../count";
 import { t, useLang } from "../i18n";
 import { chainName } from "../i18n/common/chain";
-import { NAME_SOURCE, farcasterNameFits, indexQuietHere, useNames, type AccountName, type NameSource } from "../names";
+import { NAME_SOURCE, farcasterNameFits, indexQuietHere, keepOwnName, setNamesAsked, useNames, useNamesAsked, useOwnNameKept, type AccountName, type NameSource } from "../names";
 import { openProfile, useClientUser, useInMiniApp } from "../miniapp";
 import { whoByClient } from "../wallet/who";
 import { originHere } from "../here";
@@ -155,20 +155,23 @@ function Head({ address, title, sub, onName, onNameSays }: { address?: Address |
 /**
  * The viewer's own name. Inside a Farcaster client, logged in with the client's own account, it is
  * the name the client calls that account by (`context.user.username`, as "@name"): the client knows
- * it without asking anyone. Elsewhere it is the one worked out from the address (names.ts,
- * default-name.ts), the name a Hand's card gives an account no index knows. The sheet asks no index
- * for it: opening one's own sheet would tell the index this reader's network address and account
- * together, on any screen, a hidden Hand's too. A name the account has elsewhere stands where the
- * viewer chose to pass a Hand on under it (/shake).
+ * it without asking anyone. Elsewhere it is the name "How others see you" read from the index the
+ * last time the person pressed for it, kept on this device (names.ts `keepOwnName`), and until then
+ * the one worked out from the address (names.ts, default-name.ts), the name a Hand's card gives an
+ * account no index knows. The sheet asks no index for it: opening one's own sheet would tell the
+ * index this reader's network address and account together, on any screen, a hidden Hand's too.
+ * `asked` says the name came from the index once. A name the account has elsewhere also stands where
+ * the viewer chose to pass a Hand on under it (/shake).
  */
-function useOwnName(address: Address | undefined): AccountName | undefined {
+function useOwnName(address: Address | undefined): (AccountName & { asked?: true }) | undefined {
   const own = useMemo(() => (address ? [address] : []), [address]);
   const worked = useNames(own, false).get(address?.toLowerCase() ?? "");
+  const kept = useOwnNameKept(address);
   const user = useClientUser();
   // Worked out as the sheet is drawn, never swapped in a moment later: a name is never changed under the reader's eyes.
   const name = user?.username;
   const said = name && address && whoByClient() && farcasterNameFits(name) ? `@${name}` : undefined;
-  return said ? { name: said, source: "farcaster" } : worked;
+  return said ? { name: said, source: "farcaster" } : kept ? { ...kept, asked: true } : worked;
 }
 
 /** Where a name is from, in one quiet line; `asked` false for a name no index was asked for (the client's own word). */
@@ -209,8 +212,8 @@ function Me({ address }: { address: Address | undefined }) {
         {address ? <Money address={address} /> : null}
         {address ? <Signals key={address} address={address} facts={false} own /> : null}
         {/* Where the viewer's own name is from is a detail: they did not pick whom to trust by it. */}
-        {/* The own sheet asks no index: a name from Farcaster here is the client's own word. */}
-        {lens && named ? <NameFrom from={named.source} asked={false} /> : null}
+        {/* The own sheet asks no index: a name here is the client's own word, or the one "How others see you" read. */}
+        {lens && named ? <NameFrom from={named.source} asked={named.asked === true} /> : null}
       </div>
 
       {/* Only an account whose wallet Privy keeps has a count (wallet/state.ts `passkeys`). */}
@@ -369,8 +372,9 @@ function SyncGlyph({ on }: { on: boolean }) {
  * and why stands at the page's foot). All three are the footer's own controls (one control for one
  * thing, wherever it is), so a person who knows them there knows them here. Then whether this
  * browser tells the person by Web Push (shell/TellMe.tsx `Notifications`), where it can, with an
- * account in or not. With an account in, two more which no edge carries: `Sync`, and whether links
- * and replies stay unlocked on this device (`Unlocks`).
+ * account in or not, and in a build with an index of names whether this device asks it (`Names`).
+ * With an account in, two more which no edge carries: `Sync`, and whether links and replies stay
+ * unlocked on this device (`Unlocks`).
  *
  * They stand shut under one row, "Settings", the row that opens something under itself (ui/Rows.tsx
  * `expanded`, as the fund's row after a thank): a press opens them in place and a second shuts them.
@@ -407,6 +411,7 @@ function Settings({ address }: { address: Address | undefined }) {
             <LensToggle testId={TID.shell.personLens} className="ah-person__glyph" />
           </div>
           <Notifications />
+          {config.names ? <Names /> : null}
           {address ? <Unlocks /> : null}
           {/* Last: the only row with words and an action of its own under it. */}
           {address && config.relays.length > 0 ? <Sync address={address} /> : null}
@@ -438,6 +443,33 @@ function Unlocks() {
   );
 }
 
+/**
+ * Whether this device asks the index for the names accounts have elsewhere (names.ts
+ * `setNamesAsked`): on by default. Off, every account goes by the name worked out from its address,
+ * as when the index fails, and the viewer's own name kept here is forgotten.
+ */
+function Names() {
+  const on = useNamesAsked();
+  return (
+    <div className="ah-person__row" data-testid={TID.shell.personNames} data-value={on ? "on" : "off"}>
+      <span id="person-names">{t("common.person.settings.names")}</span>
+      <button type="button" role="switch" aria-checked={on} aria-labelledby="person-names" data-testid={TID.shell.personNamesChoice} className="ah-person__glyph inline-flex h-11 min-w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[color:var(--ink)]" onClick={() => setNamesAsked(!on)}>
+        <TagGlyph on={on} />
+      </button>
+    </div>
+  );
+}
+
+/** A name tag, in the hand of the other switches' glyphs: filled while names are asked. */
+function TagGlyph({ on }: { on: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* The hole stays open when the tag is filled (evenodd), so on and off differ by fill alone. */}
+      <path d="M2.5 5.2A1.7 1.7 0 0 1 4.2 3.5H11l6.5 6.5L11 16.5H4.2a1.7 1.7 0 0 1-1.7-1.7ZM7.7 10a1.2 1.2 0 1 1-2.4 0a1.2 1.2 0 1 1 2.4 0Z" fillRule="evenodd" fill={on ? "currentColor" : "none"} />
+    </svg>
+  );
+}
+
 /** A padlock: open while links and replies are kept unlocked, shut while each visit asks. */
 function LockGlyph({ open }: { open: boolean }) {
   return (
@@ -465,7 +497,14 @@ export function Other({ address, name: given, nameFrom: givenFrom, role, mine = 
   const asks = mine || (ask && given === undefined);
   const asked = useMemo(() => (asks ? [address] : []), [asks, address]);
   // Over a hidden Hand's screen nothing is asked: the name is then the worked-out one, as readers there see it.
-  const indexed = useNames(asked, asks && !indexQuietHere()).get(address.toLowerCase());
+  const quiet = indexQuietHere();
+  const indexed = useNames(asked, asks && !quiet).get(address.toLowerCase());
+  const inClient = useInMiniApp();
+  // What the index said of the viewer's own account is kept, so their own sheet stands under it without asking.
+  const said = mine && !quiet && indexed ? `${indexed.source}:${indexed.name}` : undefined;
+  useEffect(() => {
+    if (said) keepOwnName(address, inClient);
+  }, [said, address, inClient]);
   const name = asks ? indexed?.name : given;
   const nameFrom = asks ? indexed?.source : givenFrom;
   const sub = mine ? (

@@ -18,7 +18,7 @@ import type { Intent } from "../wallet/send";
  * | inbox   | Gives received or pasted, as give links, with first-seen times         | id             |
  * | outbox  | the giver's envelopes on their way (packages/deliver's OutboxStore)    | any string     |
  * | shaken  | Hands this device passed on: chain, handId, position, payee            | id             |
- * | prefs   | language, lens, theme; whether an unlock is asked on every visit | name |
+ * | prefs   | language, lens, theme; whether an unlock is asked on every visit; names off, the viewer's own name | name |
  * | vault   | one AES-GCM key per device, made non-extractable; under it, an account's kept unlock and key-file secret | "device", "unlock:…", "own:…" |
  * | escrow  | the locked copy of a new Hand's seed (signers that do not repeat)      | intent         |
  * | sends   | a money action on its way from this device (care, /waiting, refund, Take out, a tip, money to a fund, recording Signals) | action + place |
@@ -360,6 +360,19 @@ export interface Prefs {
   cardInk?: boolean;
   /** Links and replies are unlocked anew on every visit, and nothing of an unlock is kept (store/keys.ts "kept unlocks"). */
   askUnlock?: boolean;
+  /** The person turned "Names from other services" off: the index of names is asked nothing from this device (names.ts). */
+  namesOff?: true;
+  /** The viewer's own name, as "How others see you" read it from the index last: one record, replaced, never a list (names.ts `keepOwnName`). */
+  ownName?: OwnName;
+}
+
+/** A name the index gave the viewer's own account. */
+export interface OwnName {
+  /** The account, lower case. */
+  address: string;
+  /** As it is written on screen: "@mila", "mila.eth". */
+  name: string;
+  source: "farcaster" | "ens" | "basenames";
 }
 
 /**

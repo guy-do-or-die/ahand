@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 
 import { config } from "./config";
 import { routeNames } from "./default-name";
 import { useInMiniApp } from "./miniapp";
+import { setPref, type OwnName, type Prefs } from "./store/db";
 
 /**
  * The names people already have elsewhere, read for an account: Farcaster, ENS, Basenames. An
@@ -20,6 +21,7 @@ import { useInMiniApp } from "./miniapp";
  * What the index learns is the reader's network address and the accounts asked about, together. So
  * only accounts that showed themselves are asked: the raiser, whose account Core records, whoever
  * signed their own pass and whoever put their account on a public comment. None for a hidden Hand.
+ * And none at all on a device whose person turned "Names from other services" off (`setNamesAsked`).
  */
 
 /** Where a name was read. */
@@ -148,6 +150,106 @@ export async function askNames(resolver: string, accounts: readonly string[], fe
   }
 }
 
+/**
+ * Whether this device asks the index at all: on unless the person turned "Names from other
+ * services" off in the person sheet's settings, kept in `prefs` (`namesOff`). Off, nothing is asked
+ * anywhere and every account goes by its default name, as when the index fails.
+ *
+ * One name is written down: the viewer's own, the one record `ownName`. It is kept when the person
+ * pressed their own name and "How others see you" asked the index for it (`keepOwnName`), so their
+ * own sheet can stand under it later without asking anything. A later answer replaces it, an answer
+ * with no name takes it out, and turning the names off forgets it. It is the person's own account,
+ * which this device knows anyway: the accounts a reader looked at are still written nowhere.
+ */
+let namesOff = false;
+let ownName: OwnName | undefined;
+const choiceListeners = new Set<() => void>();
+const tellChoice = () => {
+  for (const listener of [...choiceListeners]) listener();
+};
+
+/** A kept own name, if it is one this build would show: anything else in storage is dropped. */
+function ownNameFits(kept: unknown): kept is OwnName {
+  if (typeof kept !== "object" || kept === null) return false;
+  const { address, name, source } = kept as Record<string, unknown>;
+  if (typeof address !== "string" || !/^0x[0-9a-f]{40}$/.test(address) || typeof name !== "string" || !SOURCES.some((each) => each === source)) return false;
+  return source === "farcaster" ? name.startsWith("@") && farcasterNameFits(name.slice(1)) : name.length > 0 && name.length <= LONGEST;
+}
+
+/** Starts with what this device kept: whether names are asked, and the viewer's own. Called at boot, and again when storage answers late. */
+export function initNames(saved: Pick<Prefs, "namesOff" | "ownName">): void {
+  namesOff = saved.namesOff === true;
+  ownName = !namesOff && ownNameFits(saved.ownName) ? saved.ownName : undefined;
+  tellChoice();
+}
+
+/** Whether this device asks the index for names. */
+export function namesAsked(): boolean {
+  return !namesOff;
+}
+
+/** The writes of the choice and of the own name, one after another, so the last one made is the one kept (as shell/lens.ts). */
+let saving: Promise<void> = Promise.resolve();
+const save = <K extends keyof Prefs>(key: K, value: Prefs[K]) => {
+  saving = saving.then(() => setPref(key, value)).catch(() => undefined);
+};
+
+/** Resolves once every write made so far is done (for tests). */
+export function namesSaved(): Promise<void> {
+  return saving;
+}
+
+/** The person's choice. Off: nothing is asked from now on, and the own name kept is forgotten. */
+export function setNamesAsked(on: boolean): void {
+  namesOff = !on;
+  save("namesOff", on ? undefined : true);
+  if (!on && ownName) {
+    ownName = undefined;
+    save("ownName", undefined);
+  }
+  tellChoice();
+}
+
+/** Whether names are asked on this device, re-rendering the caller when it flips. */
+export function useNamesAsked(): boolean {
+  return useSyncExternalStore(watchChoice, namesAsked, namesAsked);
+}
+
+function watchChoice(listener: () => void): () => void {
+  choiceListeners.add(listener);
+  return () => choiceListeners.delete(listener);
+}
+
+/**
+ * What the index said of the viewer's own account, once "How others see you" asked it: a name from
+ * it is kept in place of any earlier one, and an answer with no name takes the kept one out. Nothing
+ * is kept while names are off, nor when the index did not answer.
+ */
+export function keepOwnName(address: Address, inFarcaster: boolean): void {
+  if (namesOff) return;
+  const account = address.toLowerCase();
+  if (!read.has(account)) return;
+  // In the order that view stood under, so the own sheet says what it said.
+  const found = pickName(read.get(account), nameOrder(inFarcaster));
+  const next: OwnName | undefined = found ? { address: account, name: found.name, source: found.source as ReadSource } : undefined;
+  const same = next ? ownName?.address === next.address && ownName.name === next.name && ownName.source === next.source : ownName?.address !== account;
+  if (same) return;
+  ownName = next;
+  save("ownName", next);
+  tellChoice();
+}
+
+/** The name kept for the viewer's own account, if it is this one; nothing is asked for it. */
+export function ownNameKept(address: Address | undefined): AccountName | undefined {
+  return ownName && address && ownName.address === address.toLowerCase() ? { name: ownName.name, source: ownName.source } : undefined;
+}
+
+/** `ownNameKept`, re-rendering the caller when it changes. */
+export function useOwnNameKept(address: Address | undefined): AccountName | undefined {
+  useSyncExternalStore(watchChoice, () => ownName, () => ownName);
+  return ownNameKept(address);
+}
+
 /** What this tab has read, kept in its memory only: which accounts a reader looked at is written nowhere. */
 const read = new Map<string, FoundNames>();
 
@@ -177,12 +279,13 @@ const NOBODY: ReadonlySet<string> = new Set();
 
 /**
  * The names of `accounts`, in the route's order, by account in lower case. With `ask` false (a
- * hidden Hand) the index is not asked and every account goes by its default name; so does one the
- * index does not know, or that it did not answer for.
+ * hidden Hand), or with names off on this device, the index is not asked and every account goes by
+ * its default name; so does one the index does not know, or that it did not answer for.
  */
 export function useNames(accounts: readonly Address[], ask: boolean): ReadonlyMap<string, AccountName> {
   const inFarcaster = useInMiniApp();
-  const resolver = ask ? config.names?.resolver : undefined;
+  const asked = useNamesAsked();
+  const resolver = ask && asked ? config.names?.resolver : undefined;
   const key = accounts.map((account) => account.toLowerCase()).join(",");
   // Whom the index has answered or failed for. It only grows: when one more account is met, the names already on screen stay.
   const [settled, setSettled] = useState<ReadonlySet<string>>(NOBODY);

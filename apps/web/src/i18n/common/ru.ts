@@ -157,6 +157,7 @@ const ru: Record<keyof typeof en, string> = {
   "common.person.settings.sync.change.relays": "Не удалось связаться с достаточным числом реле, чтобы сообщить другим вашим устройствам. Попробуйте позже.",
   "common.person.settings.sync.change.failed": "Не удалось сменить ключи. Попробуйте ещё раз.",
   "common.person.settings.sync.jammedWhy": "Возможно, ключи этого аккаунта есть у кого-то ещё, поэтому синхронизация остановлена. С новыми ключами она пойдёт дальше. Что уже прочитано, то прочитано.",
+  "common.person.settings.names": "Имена из других сервисов",
   "common.person.settings.unlocks": "Держать ссылки и ответы открытыми",
   "common.person.counts": "Уходят только числа: какой экран, какой шаг, какая ошибка. Ни имени, ни руки в них нет.",
   "common.person.address": "Адрес",

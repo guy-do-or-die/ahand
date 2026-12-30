@@ -13,6 +13,7 @@ import { framed, inWebClient, launchedLink, miniApp, miniAppAtLast, miniAppBack,
 import { stillDelivering } from "./screens/give/waiting";
 import { initLens, listenForLensKey } from "./shell/lens";
 import { initCardInk } from "./shell/card-ink";
+import { initNames } from "./names";
 import { initAskUnlock } from "./store/keys";
 import { applyTheme, watchTheme } from "./shell/theme";
 import { keepFocusFromZooming } from "./shell/viewport";
@@ -50,6 +51,9 @@ async function boot(): Promise<void> {
   initAskUnlock(prefs.askUnlock);
   // A choice to be asked on every visit holds once storage answers, however late (store/keys.ts also reads it before it keeps anything).
   void loaded.then((late) => late.askUnlock === true && initAskUnlock(true));
+  initNames(prefs);
+  // Names turned off, and the viewer's own name kept, hold once storage answers too.
+  void loaded.then((late) => late !== prefs && initNames(late));
   applyTheme(prefs.theme);
   watchTheme();
   listenForLensKey();

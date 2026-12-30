@@ -91,6 +91,8 @@ export const TID = {
     personKeysSaid: "shell-person-keys-said", // data-value: changing | changed | rejected | relays | failed
     personPush: "shell-person-push", // data-state as shell-push's: whether this browser tells, under Settings
     personPushChoice: "shell-person-push-choice", // the bell switch: aria-checked while this browser tells
+    personNames: "shell-person-names", // data-value: "on" or "off", whether this device asks the index of names
+    personNamesChoice: "shell-person-names-choice", // the tag switch: aria-checked while names are asked
     personUnlocks: "shell-person-unlocks", // data-value: "keep" or "ask"
     personUnlocksChoice: "shell-person-unlocks-choice", // the switch: aria-checked while kept
     personLang: "shell-person-lang", // the footer's language bubble in the sheet; its items are shell-person-lang-en and -ru

@@ -171,6 +171,56 @@ test("on a hidden Hand nobody is asked for names: the one passing starts anonymo
   await page.context().close();
 });
 
+test("one's own sheet asks no index, and stands under the name \"How others see you\" read, kept on this device; with names off nothing is asked and that name is forgotten", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await quietDevServer(context, stand.site!);
+  const page = await context.newPage();
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/ns/batch/")) asked.push(decodeURIComponent(request.url()));
+  });
+  await page.goto("/raise");
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  await pickDevAccount(page, 5);
+  const sheet = page.getByTestId("shell-person");
+  const name = sheet.getByTestId("shell-person-as-others");
+  const worked = nameOnScreen(nameLabel(MILA));
+  if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  await expect(name).toContainText(worked);
+  expect(asked).toEqual([]);
+  // The press asks the index for this one account, and the name it gives stands back in the own sheet with nothing more asked.
+  await name.click();
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText("mila.eth");
+  expect(asked).toHaveLength(1);
+  await sheet.getByTestId("shell-person-back").click();
+  await expect(name).toContainText("mila.eth");
+  // A later visit on this device: the same name, and still nothing asked for it.
+  await page.reload();
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  if (!(await page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(page, 5);
+  if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  await expect(name).toContainText("mila.eth");
+  expect(asked).toHaveLength(1);
+  // Off: the worked-out name at once, and "How others see you" asks nothing either.
+  await sheet.getByTestId("shell-person-settings").click();
+  const names = sheet.getByTestId("shell-person-names");
+  await expect(names).toHaveAttribute("data-value", "on");
+  await names.getByRole("switch", { name: "Names from other services" }).click();
+  await expect(names).toHaveAttribute("data-value", "off");
+  await expect(name).toContainText(worked);
+  await name.click();
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(worked);
+  await page.reload();
+  await expect(page.getByTestId("raise-what")).toBeVisible({ timeout: 20_000 });
+  if (!(await page.getByTestId("shell-person-open").isVisible())) await pickDevAccount(page, 5);
+  if (!(await sheet.isVisible())) await page.getByTestId("shell-person-open").click();
+  await expect(name).toContainText(worked);
+  await name.click();
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(worked);
+  expect(asked).toHaveLength(1);
+  await context.close();
+});
+
 // The last test of the file: it closes the `signed` Hand the tests above read open.
 test("after the thanks the receipt names who passed it on: to the raiser, on the raiser's page of the Hand, and to whoever holds that route, but to nobody who came by its number", async ({ browser }) => {
   const nobody = nameOnScreen(nameLabel(account(9).address));

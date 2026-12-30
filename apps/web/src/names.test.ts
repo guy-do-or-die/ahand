@@ -13,7 +13,7 @@ plugin({
   },
 });
 
-const { askNames, nameFits, nameOrder, namesIn, namesOf, pickName } = await import("./names");
+const { askNames, initNames, keepOwnName, nameFits, nameOrder, namesAsked, namesIn, namesOf, namesSaved, ownNameKept, pickName, setNamesAsked } = await import("./names");
 const { nameLabel, nameOnScreen } = await import("./default-name");
 
 const MILA = "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955";
@@ -111,4 +111,54 @@ test("the index is asked once for every source of each account, with nothing abo
   const ids = JSON.parse(decodeURIComponent(calls[0]!.url.replace("https://names.example/ns/batch/", "")));
   expect(ids).toEqual([MILA, RAVI].flatMap((account) => ["farcaster", "ens", "basenames"].map((source) => `${source},${account.toLowerCase()}`)));
   expect(calls[0]!.init).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
+});
+
+describe("names off, and the viewer's own name kept", () => {
+  const kept = { address: MILA.toLowerCase(), name: "mila.eth", source: "ens" as const };
+
+  test("names are asked unless this device turned them off; the own name kept stands for its account only", () => {
+    initNames({});
+    expect(namesAsked()).toBe(true);
+    expect(ownNameKept(MILA)).toBeUndefined();
+    initNames({ ownName: kept });
+    expect(ownNameKept(MILA)).toEqual({ name: "mila.eth", source: "ens" });
+    expect(ownNameKept(RAVI)).toBeUndefined();
+    expect(ownNameKept(undefined)).toBeUndefined();
+    // Names off: the kept one does not stand, whatever storage holds.
+    initNames({ namesOff: true, ownName: kept });
+    expect(namesAsked()).toBe(false);
+    expect(ownNameKept(MILA)).toBeUndefined();
+  });
+
+  test("a kept own name this build would not show is dropped", () => {
+    const odd = [
+      { ...kept, address: MILA },
+      { ...kept, address: "0x12" },
+      { ...kept, source: "lens" },
+      { ...kept, name: "" },
+      { ...kept, name: "x".repeat(65) },
+      { ...kept, source: "farcaster", name: "mila" },
+      { ...kept, source: "farcaster", name: "@Mila\u202e" },
+      "mila.eth",
+      null,
+    ];
+    for (const ownName of odd) {
+      initNames({ ownName } as never);
+      expect(ownNameKept(MILA), JSON.stringify(ownName)).toBeUndefined();
+    }
+    initNames({ ownName: { address: MILA.toLowerCase(), name: "@mila", source: "farcaster" } });
+    expect(ownNameKept(MILA)).toEqual({ name: "@mila", source: "farcaster" });
+  });
+
+  test("turning names off forgets the own name kept; nothing is kept from an index not asked", async () => {
+    initNames({ ownName: kept });
+    setNamesAsked(false);
+    expect(namesAsked()).toBe(false);
+    expect(ownNameKept(MILA)).toBeUndefined();
+    // The index never answered for this account in this tab: there is nothing to keep.
+    setNamesAsked(true);
+    keepOwnName(MILA, false);
+    expect(ownNameKept(MILA)).toBeUndefined();
+    await namesSaved();
+  });
 });

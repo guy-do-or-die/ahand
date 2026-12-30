@@ -215,7 +215,7 @@ test("logging in from the header brings the person sheet connected: the header c
   await settings.click();
   await expect(settings).toHaveAttribute("aria-expanded", "true");
   const rows = sheet.locator(`[id="${await settings.getAttribute("aria-controls")}"] .ah-person__row > span:first-child`);
-  expect((await rows.allTextContents()).slice(0, 4)).toEqual(["Language", "Theme", "Details?", "Keep links and replies unlocked"]);
+  expect((await rows.allTextContents()).slice(0, 5)).toEqual(["Language", "Theme", "Details?", "Names from other services", "Keep links and replies unlocked"]);
   // Beside "Details" a key cap names the lens's key, only with a keyboard and a fine pointer (none on a phone); the switch itself names it for a screen reader.
   const cap = sheet.locator(".ah-key");
   await expect(cap).toHaveText("?");
