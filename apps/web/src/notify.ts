@@ -443,6 +443,13 @@ async function pushRegistration(): Promise<ServiceWorkerRegistration | undefined
   return found && new URL(found.scope).pathname === PUSH_SCOPE ? found : undefined;
 }
 
+/** Once the registration's worker is active: at once when it is, else when the one installing gets there. */
+async function activated(registration: ServiceWorkerRegistration): Promise<void> {
+  const worker = registration.installing ?? registration.waiting;
+  if (registration.active || !worker) return;
+  await new Promise<void>((done) => worker.addEventListener("statechange", () => worker.state === "activated" && done()));
+}
+
 function subOf(subscription: PushSubscription): PushSub {
   return { endpoint: subscription.endpoint, p256dh: base64url(subscription.getKey("p256dh")), auth: base64url(subscription.getKey("auth")) };
 }
@@ -489,6 +496,8 @@ export async function askPush(): Promise<PushAsk> {
   if (!key) return "none";
   try {
     const registration = await navigator.serviceWorker.register(PUSH_WORKER, { scope: PUSH_SCOPE, updateViaCache: "none" });
+    // A worker just registered is still installing, and a push manager subscribes only with an active one.
+    await activated(registration);
     let subscription = await registration.pushManager.getSubscription();
     // One made with another key, the server's before it changed, cannot be pushed to: made anew.
     if (subscription && base64url(subscription.options.applicationServerKey) !== key) {
