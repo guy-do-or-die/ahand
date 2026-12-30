@@ -144,3 +144,7 @@ A 🤝 goes only to an address a Shake of the thanked route names. A pass that n
 A 🤝 ties an address to the Hand in public, for good. Core's `Shaken` event already did that at the thank, for every address the route names and whether a margin was kept or not, so whoever does not want to be seen on a route names nobody, or an address not known as theirs.
 
 A 🤝 is taken by showing Signals the whole route, 160 bytes a Shake, so a route of more than about 815 Shakes does not fit one ordinary transaction. This SDK never thanks one longer than 369. One thanked by other means brings a 🤝 only through a contract that writes the route out itself, with the shaker's signed consent.
+
+### 29. A 👎's words are as safe as the relays and as private as the Hand's link
+
+The words of a 👎 are not on the chain: the relays keep them, promise nothing, and keep them 180 days, while the 👎 stays for good. Whoever holds a link of an unlisted or hidden Hand reads every 👎's words on it, and a link passed on passes them on. The relay that takes a record right after a `Down` from an account sees the network address it came from and may tie the two by time, as for answers. An observer of the Hand's tag learns nothing the chain does not show, since a `textHash` that is not zero already says there are words. A 👎 put before the words were keyed had its words stored nowhere.

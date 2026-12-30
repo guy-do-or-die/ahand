@@ -21,6 +21,16 @@ Each side of a thanked Hand can send 1 % of its reward, once, to a donee the own
 
 Within 30 days of a Hand's end (`DOWN_WINDOW`), a giver whom the raiser replied to and did not thank can put a 👎 on the raiser (`downRaiser`), and the one who asked can put one on the thanked giver (`downGiver`). Whoever puts it pays 1 % of the reward, to a donee or out of what was counted for them. All the 👎 of one Hand on its raiser take at most 1 % of its reward together. The marked account gets nothing. That the raiser replied is shown by a [signed reply](sdk.md#the-signed-reply).
 
+A Down carries `textHash`, which Signals keeps in its `Down` event and never reads: what its words commit to. The words themselves are not on the chain. The app seals them into one record a 👎 and keeps it on the delivery relays under the Hand's own tag (`packages/sdk/src/why.ts`, [delivery](delivery.md#the-words-of-a-)). Who can read them goes by what the Hand hides:
+
+| | public | unlisted | hidden |
+|---|---|---|---|
+| `textHash` | `keccak256` of the words | keyed by the Hand's salt: `keccak256(abi.encode(keccak256("aHand.down.text/1"), commitKey, keccak256(words)))` | the same as unlisted |
+| who reads the words | everyone: the key comes from the dataHash | whoever holds a link of the Hand, the raiser too: the key comes from the salt inside the link | the same as unlisted |
+| what is hidden | nothing | the words, from anyone without the link, and that a record is this Hand's | the same |
+
+The words are trimmed, NFC, with line ends as LF, and zero stands for none. A record names its 👎's transaction and the place of its `Down` in it, so a reader proves it with one receipt (`verifyWhy`): Signals' own event, of this Hand, whose `textHash` these words make. A 👎's words are never anonymous: they commit to the account that put it.
+
 ## What the owner can do
 
 Name the measure, name the contract that answers how the Signals look (`contracts/src/AHandSignalsMeta.sol`), list donees and take them off, and hand Signals over or give it up. The owner cannot mint, take away or move a Signal, and has no say in any Hand. What a donee's word is worth: [limits](limits.md#24-the-donees-are-the-owners-word).

@@ -89,6 +89,10 @@ check    the signature recovers to that address
 
 Tests: `packages/sdk/tests/reply.test.ts` (another Hand, giver, reward, dataHash, Signals or chain, another Hand's reply key or the inbox key, a high `s`, a 64-byte form; `reply.a1` in the root list in every mode).
 
+## The words of a 👎
+
+`why.ts` is the format's one place: `whyKeysOf` and `whyKeysOfHand` (the salt of an unlisted or hidden Hand from an opened link, else the dataHash of a public one), `textCommitOf` (bare on a public Hand, keyed elsewhere), `encodeWhy` and `decodeWhy` (the record as printable text, `w1.` and base64url of its JSON), `whyFits` and `verifyWhy` (the record against its 👎's receipt: Signals' own `Down`, of this Hand, at its place, whose `textHash` the words make). `findDownsOn` (`down.ts`) finds the Downs on an account without a search of logs: Signals' `downed` only grows and every Down makes it grow, so it halves the range of blocks wherever `downed` differs at its two ends, about k·log2(N/k) reads at past blocks for k Downs over N blocks, then reads the logs of each such block alone. It needs a node that keeps past state; the configuration's `signals.fromBlock` is where it starts.
+
 ## Gas in USDC
 
 `usdcgas.ts` holds what an app needs to let a person pay gas in USDC with no ETH, through an EIP-7702 account on their own address (Simple7702Account, ERC-4337 EntryPoint 0.8) and Circle Paymaster v0.8, whose addresses are `@ahand/abi`'s `usdcGasOf(chainId)`. Nothing here signs or sends.

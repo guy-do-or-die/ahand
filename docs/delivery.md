@@ -59,6 +59,10 @@ A person's own devices give each other what only they need, sealed (`packages/de
 - **Nothing is replaced.** A copy only adds records, so two devices that write at once lose nothing of each other's. A copy asks to be kept for a year from its back-dated time and is made anew 60 days before that ends. Each device keeps the signed events and once a day gives a relay those it lost.
 - **Nothing is believed.** A Hand that came is shown only if Core keeps it for this account, with the root key and the words' hash the record stands for.
 
+### The words of a 👎
+
+The words of a 👎 ([signals](signals.md#a-down)) are one record a 👎, sealed as a short link's record is (`sealBlob`, `@ahand/deliver` short.ts): kind 1059, one `p` tag, NIP-44 v2 under a conversation key shared by the Hand's readers, signed by a key used once and thrown away, back-dated up to two days, always padded to the 4 096 bucket so the length of the words says nothing. The tag is the Hand's own (`whyKeysOf`): every 👎 of one Hand stands under it, and its readers read them all with one request (`fetchBlobs`). To someone without the key the tag is a random key among everyone's private messages. The records go to the configuration's `relays`, never to `firstRelays`, which keep one event a tag. They live as long as a short link's record (180 days); the author's device keeps the signed event (store `whys`) and sends it again while no relay served it back, and every reader that finds them gives them back to a relay that lost them (`tendBlobs`). The record goes once the 👎's receipt names its place.
+
 ## Sending: the outbox and the "delivered" rule
 
 `openOutbox(transport, store)` (`packages/deliver/src/outbox.ts`) writes every envelope down before sending it, in a small key-value store (IndexedDB in the app), and keeps it until the caller forgets it.

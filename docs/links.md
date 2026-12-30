@@ -61,6 +61,10 @@ This build uses `title`, `content`, `salt`, `private`, `inbox.n1` (the raiser's 
 
 The arrangements (`describeHand`): a public Hand's root list holds `title`, `content`, `inbox.n1` and `reply.a1`; an unlisted Hand's holds `title`, `private` and `reply.a1`, where `private` is the `dataHash` of {`content`, `salt`, `inbox.n1`}; a hidden Hand's holds only `private` and `reply.a1`, where `private` is the `dataHash` of {`title`, `content`, `salt`, `inbox.n1`}. So every word of an unlisted or hidden Hand stands behind the salt, except an unlisted title, which `d` shows anyway: publishing the root list (Signals' `mintThank`, [sdk](sdk.md)) confirms no guess of what stands behind the salt, while an unlisted title can then be guessed and checked by anyone, not only by those who had the link ([limits](limits.md#23-only-the-one-recorded-as-having-asked-speaks-for-the-asking-side)).
 
+### The salt is also the key of a 👎's words
+
+The salt of an unlisted or hidden Hand is in every link of it, live, passed on or a give link, and in the raiser's record on the device, and never before `#` or on the chain. So it is the one secret that every holder of a link shares with the raiser and nobody else has. The words of a 👎 on such a Hand are keyed by it: `whyKeysOf("link", salt, hand)` (`packages/sdk/src/why.ts`), a labelled SHA-256 (`aHand.why/1 `) of the chain, Core, number and salt, from which come the key that commits `textHash` and the recipient and conversation keys of the record on the relays. Unlisted and hidden do not differ here. A card's short link alone carries no salt and reads no words. A public Hand has no salt, and its words key comes from its dataHash, which anyone reads in Core ([signals](signals.md#a-down)).
+
 ## The root key
 
 The first key of a Hand's link is derived, not stored (`packages/sdk/src/keys.ts`):
