@@ -299,6 +299,13 @@ describe("deploy", () => {
     expect(read("contracts/script/Deploy.s.sol")).toContain('SALT = keccak256("aHand.core/1")');
   });
 
+  test("the deployments page has one section for each network's record, and no two that disagree", () => {
+    const page = read("contracts/deployments/README.md");
+    const records = readdirSync(join(ROOT, "contracts/deployments")).filter((file) => /^\d+\.json$/.test(file) && !file.startsWith("31337"));
+    expect([...page.matchAll(/^## `(\d+\.json)`/gm)].map((match) => match[1]!).sort()).toEqual(records.sort());
+    for (const file of records) expect(page, file).toContain(JSON.parse(read(`contracts/deployments/${file}`)).core);
+  });
+
   test("each package the advisories name is at the versions the lockfile holds, and the vitest UI is ruled out", () => {
     // `bun audit` asks the registry, so it is not run here: this holds the table to bun.lock, and a bump that
     // lifts an advisory fails until its row goes. A new advisory shows only in a fresh `bun audit`.

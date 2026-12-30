@@ -26,12 +26,6 @@ this tree's source. It lists no donee, and the app's configuration does not name
 The earlier Core it replaced, the same code built by solc 0.8.35, is the last entry of
 `84532-history.json` ([history](history.md)), with its record and its Tip in that record.
 
-## `8453.json`: Base
-
-A file whose `core` is the zero address is a placeholder: Core is not on that chain yet
-([deploy](../../docs/deploy.md#the-deployment-file)). The deploy to Base writes the real record over it,
-with the same `core` and `tip` as on Base Sepolia.
-
 ## Ethereum Sepolia: no file
 
 Core is not there. `DeploymentRecordTest` holds the Core this tree builds to the same pin for that
