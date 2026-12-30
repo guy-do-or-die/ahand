@@ -2,15 +2,17 @@
  * /down where a 👎 can't be put, or is not put as it is in the plain case: before the Hand's end and
  * after its 30 days, a second one, from another account, out of what the account has counted, and
  * with the wallet's answer lost. A 👎 put end to end is chat.spec.ts (a helper's) and fund.spec.ts
- * (the raiser's); a "no" to it is why.spec.ts; a fund taken off the list is fund.spec.ts.
+ * (the raiser's); a "no" to it is why.spec.ts; a fund taken off the list is fund.spec.ts. Here too: a
+ * 👎's words, on a public hand and on an unlisted one, read on the hand's page and in the marked
+ * account's sheet by whoever can read the hand, and by nobody else.
  *
  *   STAND_SLOT=3 bunx playwright test tests/e2e/smoke/down.spec.ts
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
-import type { Address } from "viem";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 import { answerOpen, answerTo, BROKE, holdDown, logIn, newcomer, phoneOf, raisedBy, SEND, type Person } from "../lib/people";
 import { abiOf, balanceOf, jump, pauseBlocks, resumeBlocks, rpc, type Rpc } from "../lib/rpc";
@@ -49,6 +51,52 @@ async function thanked(page: Page, asking: Person, helping: Person, reward: stri
   await holdDown(page, "thank-swipe");
   await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
   return handId;
+}
+
+/** Moves inside the app, as a link on a screen does, keeping this tab's memory (the link it opened). */
+async function inApp(page: Page, to: string): Promise<void> {
+  await page.evaluate((path) => {
+    history.pushState(null, "", path);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, to);
+}
+
+/** The words of the 👎 on this Hand as the chain keeps them: what they commit to. */
+async function textHashOn(handId: string): Promise<Hex> {
+  const logs = (await chain.client.getContractEvents({ address: signals, abi: abiOf("AHandSignals"), eventName: "Down", fromBlock: 0n })) as unknown as { args: { handId: bigint; textHash: Hex } }[];
+  return logs.find((log) => log.args.handId === BigInt(handId))!.args.textHash;
+}
+
+/** The 👎 put by the asker on the helper it thanked, with words, on a Hand of `mode`: what the asker's own screen says. */
+async function downWithWords(browser: Browser, mode: "public" | "unlisted", words: string): Promise<{ handId: string; address: string; helping: Person }> {
+  const [asking, helping] = [await newcomer(chain, stand, 20n * USD), await newcomer(chain, stand, 0n)];
+  const { context, page } = await phoneOf(browser, stand, asking);
+  const raised = raisedBy(asking, "5", "--mode", mode);
+  await answerOpen(page, "/thank", answerTo(raised.address, helping));
+  await holdDown(page, "thank-swipe");
+  await expect(page.getByTestId("thank-done")).toBeVisible({ timeout: 45_000 });
+  await downOpen(page, raised.handId);
+  await expect(page.getByTestId("down-reach")).toHaveAttribute("data-value", mode === "public" ? "public" : "link", { timeout: 20_000 });
+  await expect(page.getByTestId("down-reach")).toHaveText(mode === "public" ? "Everyone will read it, with your 👎." : "Whoever has this hand's link will read it, with your 👎.");
+  await page.getByTestId("down-text").fill(words);
+  await holdDown(page, "down-swipe");
+  await expect(page.getByTestId("down-done")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("down-words")).toHaveAttribute("data-state", "out", { timeout: 30_000 });
+  await expect(page.getByTestId("down-words")).toContainText(words);
+  await expect(page.getByTestId("down-words")).toContainText(mode === "public" ? "Your words are under the hand." : "Your words are with the hand.");
+  // Back on the screen later, the words stand with the 👎 already put.
+  await downOpen(page, raised.handId);
+  await expect(page.getByTestId("down-said")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("down-words")).toHaveAttribute("data-state", "out", { timeout: 20_000 });
+  await context.close();
+  return { handId: raised.handId, address: raised.address, helping };
+}
+
+/** What a reader finds under the marked account's 👎 in its sheet. */
+async function downsIn(page: Page): Promise<ReturnType<Page["getByTestId"]>> {
+  await page.getByTestId("shell-person-down-press").click({ timeout: 30_000 });
+  await expect(page.getByTestId("shell-person-downs")).toHaveAttribute("data-state", "read", { timeout: 30_000 });
+  return page.getByTestId("shell-person-down");
 }
 
 async function downOpen(page: Page, handId: string): Promise<void> {
@@ -173,4 +221,50 @@ test("the 30 days end while the screen stands open: the 👎 is no longer offere
   await expect(page.getByTestId("down-asker-row")).toHaveCount(0);
   expect(await against(helping)).toBe(0n);
   await context.close();
+});
+
+test("a 👎's words on an unlisted hand are read by whoever holds its link, on the hand's page and in the helper's sheet, and by nobody else", async ({ browser }) => {
+  const words = "Thanked, then never came.";
+  const { handId, address, helping } = await downWithWords(browser, "unlisted", words);
+  // The chain keeps a hash keyed by the hand's link: a guess of the words checks nothing there.
+  const textHash = await textHashOn(handId);
+  expect(textHash).not.toBe(keccak256(stringToBytes(words)));
+  expect(textHash).not.toBe(`0x${"00".repeat(32)}`);
+
+  const holder = await phoneOf(browser, stand, await newcomer(chain, stand, 0n));
+  await holder.page.goto(address);
+  await expect(holder.page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
+  await expect(holder.page.getByTestId("hand-whys")).toContainText("Why the 👎");
+  await inApp(holder.page, `/p/${helping.address}`);
+  const held = await downsIn(holder.page);
+  await expect(held).toHaveCount(1);
+  await expect(held.first()).toContainText(words);
+  await expect(held.first()).toContainText("as helper");
+  // No hand is named outside the lens.
+  await expect(held.first()).not.toContainText(`#${handId}`);
+  await holder.context.close();
+
+  const stranger = await phoneOf(browser, stand, await newcomer(chain, stand, 0n));
+  await stranger.page.goto(`/p/${helping.address}`);
+  const sealed = await downsIn(stranger.page);
+  await expect(sealed.first()).toHaveAttribute("data-quiet", "sealed");
+  await expect(sealed.first()).toContainText("Only those with the hand's link can read why.");
+  await expect(sealed.first()).not.toContainText(words);
+  await stranger.context.close();
+});
+
+test("a 👎's words on a public hand are read by everyone: under the hand and in the helper's sheet, with no link", async ({ browser }) => {
+  const words = "Took the reward and stopped answering.";
+  const { handId, address, helping } = await downWithWords(browser, "public", words);
+  expect(await textHashOn(handId)).toBe(keccak256(stringToBytes(words)));
+
+  const reader = await phoneOf(browser, stand, await newcomer(chain, stand, 0n));
+  // The hand's own public address, with nothing after #.
+  await reader.page.goto(address.split("#")[0]!);
+  await expect(reader.page.getByTestId("hand-whys")).toContainText(words, { timeout: 30_000 });
+  await reader.page.goto(`/p/${helping.address}`);
+  const read = await downsIn(reader.page);
+  await expect(read.first()).toContainText(words);
+  await expect(read.first()).toHaveAttribute("data-quiet", "");
+  await reader.context.close();
 });
