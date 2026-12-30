@@ -41,6 +41,7 @@ The protocol's own terms, as Core defines them, are in [core](core.md) and in Co
 | Author | author | автор | `down.none.author` | `author` in a Hand's data (Signals' `mintThankByAuthor`); only this person is «автор» |
 | Giver | helper | помощник | `thank.answer.them` | `giver`, `signer` |
 | Anyone else | Someone | Кто-то | `common.person.other` | an address |
+| An account's own page | Copy the link to this account's page | Скопировать ссылку на страницу этого аккаунта | `common.person.copyLink` | none: `/p/<address>`, the page a person's name leads to; its heading is "Account" («Аккаунт», `person.title`) |
 | Public | Public | Открытая | `common.word.public` | `d` with title and details |
 | Unlisted | Unlisted | По ссылке | `common.word.unlisted` | `d` with the title |
 | Hidden | Hidden | Скрытая | `common.word.hidden` | a bare address |
