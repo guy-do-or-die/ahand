@@ -1,4 +1,4 @@
-import { marginOf, shakesLeft, readDescription, readDescriptionOf, viewOf, type Hand, type OpenedAddress } from "@ahand/sdk";
+import { marginOf, publicWhyKeys, shakesLeft, readDescription, readDescriptionOf, viewOf, whyKeysOfHand, type Hand, type OpenedAddress } from "@ahand/sdk";
 import { messageIdOf } from "@ahand/sdk/app";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
@@ -24,6 +24,7 @@ import { CopyRow, HandCard, handDescriptionOf, ErrorBand, Proof, QuietButton, Ro
 import { LogInButton, LinkAgain, useWallet } from "../../wallet";
 import { Closed } from "./Closed";
 import { Comments } from "./Comments";
+import { keepWhyKeys } from "../down/why";
 import { arrivalOf, failureOf, notShownFailure, shakerStatements, type Failure, type Held } from "./held";
 import { OtherNetwork } from "../../shell/OtherNetwork";
 import { showPerson } from "../../shell/person";
@@ -284,6 +285,10 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
   };
 
   const onRaiser = () => showPerson(view.raiser, { role: "raiser", ...(raiserName ? { name: raiserName.name, nameFrom: raiserName.source } : {}) });
+  // The keys of the 👎's words: the link's salt, or a public Hand's dataHash (screens/down/why.ts). A link opened here is noted, so a person's sheet in this tab reads them too.
+  const at = { chainId: opened?.head.chainId ?? config.chain.id, core, handId: view.handId };
+  const whys = opened ? whyKeysOfHand(view.dataHash, opened.ofHand, at) : talk ? publicWhyKeys(view.dataHash, at) : undefined;
+  if (opened) keepWhyKeys(at, whys);
 
   const card = (
     <div data-testid={TID.hand.card} data-state={shown ?? "unknown"} data-offline={cut} data-description={description.status} data-reward={view.reward.toString()}>
@@ -366,7 +371,7 @@ function HandBody({ core, hand, opened, description, own = false, talk, onRetry 
 
       {opened || talk ? (
         <div className="flex min-w-0 flex-col gap-6 md:col-start-1 md:row-start-2">
-          {talk ? <Comments hand={{ chainId: opened?.head.chainId ?? config.chain.id, core, handId: hand.handId.toString() }} inbox={talk.inbox} asker={{ account: hand.raiser, onPerson: onRaiser }} /> : null}
+          {talk || whys ? <Comments hand={{ chainId: at.chainId, core, handId: hand.handId.toString() }} inbox={talk?.inbox} asker={{ account: hand.raiser, onPerson: onRaiser }} listed={talk !== undefined} {...(state !== "open" && whys ? { whys } : {})} /> : null}
           {opened ? <Evidence opened={opened} left={left ?? 0} proof={proof} check={state === "open"} /> : null}
         </div>
       ) : null}

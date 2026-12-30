@@ -1,4 +1,4 @@
-import { readDescription, openAddress } from "@ahand/sdk";
+import { publicWhyKeys, readDescription, openAddress, whyKeysOf } from "@ahand/sdk";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { withInk } from "@ahand/card";
 import { isAddressEqual, type Address, type Hex } from "viem";
@@ -125,6 +125,9 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
   const title = shown ? record?.title : undefined;
   const description: HandDescription = handDescriptionOf(shown && words === "attached" && record ? { status: "attached", title: record.title, ...(record.content !== undefined ? { content: record.content } : {}) } : undefined);
   const care = view && now && wantsCare(state, left) ? daysTo(now.timestamp, view.expiry) : undefined;
+  // Once it ended, the words of the 👎 put on either side: by the dataHash of a public Hand, by the salt this device keeps of any other.
+  const at = core ? { chainId, core, handId } : undefined;
+  const whys = !over || !view || !at || !record ? undefined : record.mode === "public" ? publicWhyKeys(view.dataHash, at) : record.salt ? whyKeysOf("link", record.salt, at) : undefined;
   // Read down into the conversation, the Hand stays a press away: one line pinned over the window's
   // top while its card is out of view, as a messenger pins a message over a chat (docs/phone.md).
   const hand = usePinned();
@@ -286,9 +289,11 @@ export default function HandPage({ chainId, handId }: { chainId: number; handId:
       {/* 4. What else can be done with the Hand, as a short list: none of it is the page's action. */}
       <Rows label={t("my.hand.more")}>
         {/* What everyone says of a public Hand: a row, for this page's work is the answers. The raiser writes as the raiser, so the field waits for the Hand's keys. */}
-        {record?.mode === "public" && core ? (
+        {(record?.mode === "public" || whys) && core ? (
           <Comments
             row
+            listed={record?.mode === "public"}
+            {...(whys ? { whys } : {})}
             hand={{ chainId, core, handId: handId.toString() }}
             inbox={secrets?.inbox?.pub}
             raiser={secrets?.inbox ? { inboxSecret: secrets.inbox.secret, ...(secrets.post ? { post: secrets.post } : {}) } : undefined}
