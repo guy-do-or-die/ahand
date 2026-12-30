@@ -55,3 +55,32 @@ test("the details are on the device before the answer leaves, while its first tr
   expect((await sending).chatKey).toBe(chatKey!);
   (await giverOutbox()).close();
 }, 20_000);
+
+test("a record is this tab's from the moment it is written, though the store is read meanwhile, and a late read brings no older one back", async () => {
+  const { configureDb, get } = await import("../../store/db");
+  const { allHeld, heldOf, keepHeld, letGoHeld, onHeldGone } = await import("./signed-reply");
+  configureDb({ name: `ahand-held-${process.pid}` });
+  const { tellCopies } = await import("../../store/copies");
+  const record = { id: `0x${"5e".repeat(32)}`, hand: { chainId: 31337, core: "0x62b211df8cee1b1b30e2bc0e265dd22238c78251", handId: "7" }, giveLink: "https://ahand.test/#g", giver: "0x00000000000000000000000000000000000b0b01" as const, gist: "Ask for Rosa", at: 1 };
+  // The store is read again while the first write still goes, then while a later one does.
+  const first = keepHeld(record);
+  tellCopies();
+  expect(await heldOf(record.id)).toEqual(record);
+  await first;
+  tellCopies();
+  const second = keepHeld({ ...record, sent: 2 });
+  expect((await allHeld()).find(({ id }) => id === record.id)?.sent).toBe(2);
+  await second;
+  expect((await get("held", record.id))?.sent).toBe(2);
+
+  let gone = 0;
+  const stop = onHeldGone(record.id, () => gone++);
+  letGoHeld(record.id);
+  stop();
+  expect(gone).toBe(1);
+  // What comes after it is let go of writes nothing back.
+  const { remove } = await import("../../store/db");
+  await remove("held", record.id);
+  tellCopies();
+  expect(await heldOf(record.id)).toBeUndefined();
+});

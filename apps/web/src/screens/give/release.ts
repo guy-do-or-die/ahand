@@ -5,11 +5,11 @@ import type { Address, Hex } from "viem";
 import { clientOf, trusts } from "../../chain";
 import { config } from "../../config";
 import { deviceClock, type HeldRecord } from "../../store/db";
-import { listenFor, outboxNow, sendToInbox } from "./deliver";
+import { listenFor, openGivenLines, outboxNow, sendToInbox } from "./deliver";
 import type { HeardLine } from "./conversation";
 import { heardOf, loadHeard, onHeard } from "./heard";
 import { arrivedAnswers } from "../../store/helped";
-import { allHeld, heldOf, keepHeld, signedReplyHolds } from "./signed-reply";
+import { allHeld, heldOf, keepHeld, onHeldGone, signedReplyHolds } from "./signed-reply";
 
 /**
  * The details a giver held back leave here, on any screen: the giver said when writing that they go
@@ -89,9 +89,16 @@ export function release(id: string, asked = false, at?: number): Promise<boolean
     const entries = [...(await outboxNow()), ...arrivedAnswers()];
     const give = giveOf(entries, id);
     if (!give?.chatKey) return false;
-    const gone = entries.some((entry) => entry.envelope.kind === "note" && entry.envelope.replyTo.toLowerCase() === id && entry.envelope.text === record.gist);
+    const goneIn = (some: readonly OutboxEntry[]) => some.some((entry) => entry.envelope.kind === "note" && entry.envelope.replyTo.toLowerCase() === id && entry.envelope.text === record.gist);
+    let gone = goneIn(entries);
+    if (!gone && !asked && !(await mayGo(record))) return false;
+    // By themselves they go only where the person has not sent them from another device by hand: such
+    // a message has another time and another id, and its line may not have been read here yet.
+    if (!gone && !(asked && at === undefined)) {
+      await openGivenLines(give.chatKey);
+      gone = goneIn(await outboxNow());
+    }
     if (!gone) {
-      if (!asked && !(await mayGo(record))) return false;
       const time = asked ? at : afterReply(heardOf(id));
       await sendToInbox(give.to, { v: 1, kind: "note", hand: give.envelope.hand, text: record.gist }, give.chatKey, time === undefined ? {} : { at: time });
     }
@@ -133,7 +140,10 @@ function wait({ id }: HeldRecord, give: OutboxEntry): void {
     waited.delete(id);
     unhear();
     unwatch();
+    unhold();
   };
+  // An answer a link brought may be let go of: nothing of it is listened for, or written here, any more.
+  const unhold = onHeldGone(id, stop);
   void loadHeard(id).then(look);
 }
 

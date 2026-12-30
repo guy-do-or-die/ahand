@@ -13,6 +13,7 @@ import { useHoldsLink } from "../../link-carry";
 import { navigate, usePlace } from "../../router";
 import type { ScreenProps } from "../../routes";
 import { openOpenShort } from "../../short";
+import { arrived } from "../../store/arrived";
 import { all, handKey } from "../../store/db";
 import { addressOf, remember, useOpened } from "../../store/memory";
 import { TID } from "../../testids";
@@ -192,7 +193,7 @@ function PublicView({ chainId, core, handId, path, search }: { chainId: number; 
 const AnswersTo = lazy(() => import("../give/Mine").then((module) => ({ default: module.AnswersTo })));
 
 /**
- * Whoever answered this Hand from this device and opens its link again finds the answer here, with
+ * Whoever answered this Hand from this device, or from another of the account whose answers this tab has read, and opens its link again finds the answer here, with
  * what came back to it, and not only the way to answer once more. A device that sent this Hand no
  * answer loads no delivery code for it and asks no relay.
  */
@@ -201,9 +202,10 @@ function Answered({ hand }: { hand: { chainId: number; core: string; handId: str
   const key = handKey(hand.chainId, hand.core, hand.handId);
   useEffect(() => {
     let live = true;
-    setAny(false);
+    // One from another device of the account is in this tab's memory alone (store/arrived.ts).
+    setAny([...arrived.values()].some(({ entry: { envelope } }) => handKey(envelope.hand.chainId, envelope.hand.core, envelope.hand.handId) === key));
     void Promise.all([all("held"), all("given")]).then(
-      ([sent, byHand]) => live && setAny([...sent, ...byHand].some(({ hand: one }) => handKey(one.chainId, one.core, one.handId) === key)),
+      ([sent, byHand]) => live && [...sent, ...byHand].some(({ hand: one }) => handKey(one.chainId, one.core, one.handId) === key) && setAny(true),
       () => undefined, // storage refused: nothing is kept here
     );
     return () => {

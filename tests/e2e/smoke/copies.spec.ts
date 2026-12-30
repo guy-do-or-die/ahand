@@ -95,6 +95,9 @@ test("what a person answered and passed on stands on their other device, the con
   await pickDevAccount(b, 4);
   await b.getByTestId("give-swipe").click({ delay: HOLD_PRESS_MS });
   await expect(b.getByTestId("give-delivered")).toHaveAttribute("data-value", /^[1-9]/, { timeout: 30_000 });
+  // It goes to the other devices as soon as it got through, with nothing more done here.
+  const kept = async () => (await deviceAll<{ ids?: string[] }>(b, "copies")).flatMap((one) => one.ids ?? []).map((id) => id.split(":")[0]).sort();
+  await expect.poll(kept, { timeout: 20_000 }).toEqual(["given"]);
   await onward(b, address, "/shake");
   await expect(b.getByTestId("shake-swipe")).toBeVisible({ timeout: 20_000 });
   if (!(await b.getByTestId("shell-person-open").isVisible())) await pickDevAccount(b, 4);
@@ -102,7 +105,7 @@ test("what a person answered and passed on stands on their other device, the con
   await b.getByTestId("shake-swipe").click();
   await expect(b.getByTestId("shake-read-back")).toHaveAttribute("data-payee", "", { timeout: 20_000 });
   // Both are on their way from the screens they were done on.
-  await expect.poll(async () => (await deviceAll<{ ids?: string[] }>(b, "copies")).flatMap((one) => one.ids ?? []).map((id) => id.split(":")[0]).sort(), { timeout: 20_000 }).toEqual(["given", "shaken"]);
+  await expect.poll(kept, { timeout: 20_000 }).toEqual(["given", "shaken"]);
 
   const a = await device(browser);
   // The relay is slow: until it has answered the list says that something is on its way, never that there is nothing.
@@ -129,6 +132,9 @@ test("what a person answered and passed on stands on their other device, the con
   await a.getByTestId("give-reply-send").click();
   await into(r, `/my/raised/${handId}`, 2);
   await expect(r.getByTestId("my-thread")).toContainText("Is Monday good?", { timeout: 30_000 });
+  // The Hand's own page says it was answered, though the answer came from the other device.
+  await a.getByTestId("my-given-page").getByText("Open the hand").click();
+  await expect(a.getByTestId("hand-answered")).toContainText(words, { timeout: 20_000 });
 
   await a.getByTestId("shell-person-open").click();
   await a.getByTestId("shell-person-log-out").click();
@@ -173,9 +179,10 @@ test("sync turned off on a device: a hand raised there stays there, and turned o
 });
 
 /** Answers with nobody logged in: a throwaway account of the page signs. */
-async function answeredAlone(page: Page, address: string, words: string, payee: string): Promise<void> {
+async function answeredAlone(page: Page, address: string, words: string, payee: string, details = ""): Promise<void> {
   await onward(page, address, "/give");
   await page.getByTestId("give-words").fill(words);
+  if (details) await page.getByTestId("give-gist").fill(details);
   await page.getByRole("radio", { name: "Someone else" }).click();
   await page.getByLabel("The address", { exact: true }).fill(payee);
   await expect(page.getByTestId("give-payee-choice")).toHaveAttribute("data-value", payee);
@@ -219,6 +226,42 @@ test("with no account a link carries the answers that are here now to another de
   await c.getByTestId("my-other-take").click();
   await expect(c.getByText("This link has nothing to bring.")).toBeVisible({ timeout: 20_000 });
   for (const page of [r, a, b, c]) await page.context().close();
+});
+
+test("an answer a link brought is let go of while its details wait for a reply: the reply that comes later writes nothing of it back", async ({ browser }) => {
+  const at = Date.now() % 1_000_000;
+  const words = `I know a glazier, since ${at}`;
+  const details = `Ring twice, ${at}.`;
+  const r = await device(browser);
+  const { handId, address } = await raised(r, 2, `Who knows a glazier ${at}`);
+  const a = await device(browser);
+  await answeredAlone(a, address, words, "0x90F79bf6EB2c4f870365E785982E1f101E93b906", details);
+  await a.goto("/my/given");
+  await a.getByTestId("my-other-make").click();
+  const carried = (await a.getByTestId("my-other-link").getAttribute("data-value", { timeout: 20_000 }))!;
+  await a.close();
+
+  const b = await device(browser);
+  await b.goto(carried);
+  await b.getByTestId("my-other-take").click();
+  const row = b.getByTestId("my-given-item").filter({ hasText: words });
+  await expect(row).toHaveCount(1, { timeout: 20_000 });
+  // Opened anew, the site waits for the reply on every page (screens/give/release.ts).
+  await b.goto("/my/given");
+  await row.locator("a").first().click();
+  await expect(b.getByTestId("my-given-page")).toContainText(details, { timeout: 20_000 });
+  await b.getByTestId("my-other-drop").click();
+  await expect(row).toHaveCount(0);
+  expect(await dumpDb(b)).not.toContain(details);
+
+  await into(r, `/my/raised/${handId}`, 2);
+  await r.getByTestId("my-reply-input").fill("Which floor?", { timeout: 30_000 });
+  await r.getByTestId("my-reply-send").click();
+  await expect(r.getByTestId("my-thread").locator('[data-from="you"]')).toHaveAttribute("data-state", /sent|seen/, { timeout: 20_000 });
+  await b.waitForTimeout(5_000);
+  const left = await dumpDb(b);
+  for (const one of [words, details, "Which floor?"]) expect(left).not.toContain(one);
+  for (const page of [r, a, b]) await page.context().close();
 });
 
 test("a second answer written with the first one's chat key stops the raiser before the money: the address stands to be compared, and only a press brings the button", async ({ browser }) => {

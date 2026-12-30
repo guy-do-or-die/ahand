@@ -8,12 +8,12 @@ import { toldSent, watchKey } from "../../notify";
 import { onWake } from "../../shell/wake";
 import { onStoreKeys, openDb, outboxStore } from "../../store/db";
 import { giveLines, onCopies, openLines } from "../../store/copies";
-import { arrivedAnswers, dropBrought, isArrived, isShared } from "../../store/helped";
+import { arrivedAnswers, dropBrought, giveAnswers, isArrived, isShared } from "../../store/helped";
 import { onTabs, tellTabs } from "../../store/tabs";
 import { msOf, type HeardLine } from "./conversation";
 import { fromInbox } from "./flow";
 import { hear, useHeard, useHeardReady } from "./heard";
-import { heldOf, keepHeld } from "./signed-reply";
+import { heldOf, keepHeld, letGoHeld } from "./signed-reply";
 import { stillDelivering } from "./waiting";
 
 /**
@@ -80,9 +80,11 @@ function changed(entry: OutboxEntry): void {
   tellTabs({ outbox: entry.key });
   // A relay took it: the site's notify server may tell the one it is for (notify.ts).
   toldSent(entry);
-  if (entry.envelope.kind === "note" && entry.deliveredAt !== undefined && !gotThrough.has(entry.key)) {
+  if (entry.deliveredAt !== undefined && !gotThrough.has(entry.key)) {
     gotThrough.add(entry.key);
-    ownLineThrough(entry);
+    if (entry.envelope.kind === "note") ownLineThrough(entry);
+    // An answer that got through, now or on a later try, goes to the account's other devices.
+    if (entry.envelope.kind === "give") giveAnswers();
   }
 }
 
@@ -264,6 +266,8 @@ export async function openGivenLines(chatKey: Hex): Promise<void> {
 /** Lets go of an answer a link brought here, with its conversation. */
 export async function forgetBrought(thread: string): Promise<void> {
   for (const key of await dropBrought(thread)) entries.delete(key);
+  // The tab's own copy of its record goes too, and with it the wait for a reply to it (release.ts).
+  letGoHeld(thread);
   notify();
 }
 

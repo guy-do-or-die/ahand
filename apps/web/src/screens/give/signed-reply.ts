@@ -206,6 +206,11 @@ export function signedReplyFileOf(input: {
 const records = new Map<string, HeldRecord>();
 /** Those the storage refused: this tab is all that has them. */
 const unkept = new Set<string>();
+/** The writes still going: a record is this tab's before the store has it. */
+const writes = new Set<Promise<unknown>>();
+/** `id` → which write of this tab was its last, so a read begun before that one does not bring the older record back. */
+const written = new Map<string, number>();
+let writesBegun = 0;
 const listeners = new Set<() => void>();
 let loaded: Promise<void> | undefined;
 let version = 0;
@@ -217,11 +222,14 @@ function notify(): void {
 
 function load(): Promise<void> {
   const had = [...records.keys()];
-  loaded ??= all("held")
-    .then((found) => {
+  const before = writesBegun;
+  loaded ??= Promise.allSettled([...writes])
+    .then(async () => {
+      const found = await all("held");
       const still = new Set(found.map((record) => record.id));
-      for (const id of had) if (!still.has(id) && !unkept.has(id)) records.delete(id);
-      for (const record of found) records.set(record.id, record);
+      const changed = (id: string) => (written.get(id) ?? 0) > before;
+      for (const id of had) if (!still.has(id) && !unkept.has(id) && !changed(id)) records.delete(id);
+      for (const record of found) if (!changed(record.id)) records.set(record.id, record);
     })
     .catch(() => undefined)
     .then(notify);
@@ -250,16 +258,21 @@ export async function keepHeld(record: HeldRecord): Promise<boolean> {
     return true;
   }
   records.set(record.id, record);
+  written.set(record.id, ++writesBegun);
+  // Over what stands there now: a link made meanwhile has marked it (`byLink`).
+  const write = get("held", record.id).then((there) => put("held", { ...there, ...record }));
+  writes.add(write);
   notify();
   try {
-    // Over what stands there now: a link made meanwhile has marked it (`byLink`).
-    await put("held", { ...(await get("held", record.id)), ...record });
+    await write;
     unkept.delete(record.id);
     tellTabs({ held: record.id });
     return true;
   } catch {
     unkept.add(record.id);
     return false;
+  } finally {
+    writes.delete(write);
   }
 }
 
@@ -278,6 +291,22 @@ export async function heldOf(id: string): Promise<HeldRecord | undefined> {
 export async function allHeld(): Promise<HeldRecord[]> {
   await load();
   return [...records.values()];
+}
+
+/** The store let go of a record (an answer a link brought): this tab and the others hold it no longer. */
+export function letGoHeld(id: string): void {
+  records.delete(id.toLowerCase());
+  unkept.delete(id.toLowerCase());
+  written.set(id.toLowerCase(), ++writesBegun);
+  notify();
+  tellTabs({ held: id.toLowerCase() });
+}
+
+/** Calls `gone` once this tab holds the record no longer. Returns how to stop. */
+export function onHeldGone(id: string, gone: () => void): () => void {
+  return subscribe(() => {
+    if (!records.has(id)) gone();
+  });
 }
 
 /** The record of one conversation (`id`: the chat key's public half), re-rendering when it changes. */

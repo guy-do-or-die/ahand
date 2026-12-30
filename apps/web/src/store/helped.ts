@@ -4,6 +4,7 @@ import { toHex, type Address, type Hex } from "viem";
 
 import { onWake } from "../shell/wake";
 import { areLatest, closeLines, followAccount, FRESH_MS, openOlder, readShelf, ringOf, settleShelf, shelfSettled, stillOurs, syncOn, syncShelf, tellCopies, useShelfRead, type Copied, type Opening, type Ring, type Shelf, type ShelfRead } from "./copies";
+import { arrived } from "./arrived";
 import { cleanAnswer, cleanShaken, type HelpedRecord } from "./clean";
 import { provenKeys } from "./keys";
 import { all, copiesOf, get, heardIn, onOwnWrite, MADE_KEPT, onThreadOwner, outboxStore, remove, type HeldRecord, type ShakenRecord } from "./db";
@@ -29,8 +30,6 @@ import { all, copiesOf, get, heardIn, onOwnWrite, MADE_KEPT, onThreadOwner, outb
 
 /* ───────────────────────────────────── what came from another device ── */
 
-/** By the answer's chat key's public half. */
-const arrived = new Map<string, HelpedRecord>();
 const passed = new Map<string, ShakenRecord>();
 /** The Hands passed on from other devices of the account that is in. */
 export function arrivedShaken(): ShakenRecord[] {
@@ -313,11 +312,12 @@ export function useHelpedCopies(list = true): void {
   }, []);
 }
 
-// An answer got through, or a Hand was passed on.
-onOwnWrite((store) => {
-  if (store === "hands") return;
+/** What this device has for the account's other devices goes to them: called as an answer gets through. */
+export function giveAnswers(): void {
   void visitAccount().catch(() => undefined);
-});
+}
+// What is kept of an answer was written, or a Hand was passed on.
+onOwnWrite((store) => store !== "hands" && giveAnswers());
 onWake(() => {
   void visitAccount().catch(() => undefined);
 });
